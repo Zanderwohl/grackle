@@ -116,7 +116,7 @@ const LIMIT_RELAXATION: f32 = 0.5;
 /// Per tick, the share of the way back toward its center a joint is pulled at its soft stop, and
 /// at its hard one; squared in between, so the pull comes in gently past the soft stop. See
 /// `documentation/skeleton-files.md`.
-const SOFT_SPRING: [f32; 2] = [0.02, 0.3];
+const SOFT_SPRING: [f32; 2] = [0.04, 0.6];
 
 /// Per tick, the share of a joint's turn since the last tick taken back while it is inside its
 /// soft stops. Damping, not a spring: it pulls toward nothing, so it cannot hold a corpse up or
@@ -1656,28 +1656,40 @@ mod tests {
         }
     }
 
-    /// Fails if the twist's soft stops do nothing: past them it springs back toward its soft range,
-    /// and inside them it is left where it is.
+    /// Fails if the twist's soft stops do nothing: past them it springs back into its soft range,
+    /// never past a hard stop, and settles there; inside them it is left where it is. The spring
+    /// is strong enough to swing it through its center, so where it comes to rest is not asked.
     #[test]
     fn a_twist_past_its_soft_stop_springs_back() {
         let skeleton = rig();
         let world = a_room();
         let stops = skeleton.bones()[skeleton.index_of(bone::THIGH_L).unwrap()].constraint.twist;
-        let after = |twist: f32| {
+        let after = |twist: f32, ticks: usize| {
             let (mut corpse, thigh) = thigh_twisted(&skeleton, twist);
-            for _ in 0..32 {
+            for _ in 0..ticks {
                 corpse.step(&skeleton, &world, 0.0, DT);
+                let roll = corpse.roll[thigh].at;
+                assert!(
+                    roll >= stops.hard[0] - 1e-3 && roll <= stops.hard[1] + 1e-3,
+                    "a thigh twisted {twist} rad swung past a hard stop to {roll}"
+                );
             }
-            corpse.roll[thigh].at
+            corpse.roll[thigh]
         };
 
         let deep = (stops.soft[1] + stops.hard[1]) * 0.5;
-        let back = after(deep);
-        assert!(back < deep - 0.05, "a thigh twisted {deep} rad only came back to {back}");
-        assert!(back > stops.center, "a thigh twisted {deep} rad overshot its center to {back}");
+        let back = after(deep, 32).at;
+        assert!(back < stops.soft[1], "a thigh twisted {deep} rad only came back to {back}");
+        let rest = after(deep, 192);
+        assert!(
+            rest.at > stops.soft[0] - 0.02 && rest.at < stops.soft[1],
+            "a thigh twisted {deep} rad came to rest at {} outside its soft stops",
+            rest.at
+        );
+        assert!((rest.at - rest.previous).abs() < 1e-3, "a thigh twisted {deep} rad is still turning after 3 s");
 
         let comfortable = (stops.soft[0] + stops.center) * 0.5;
-        let kept = after(comfortable);
+        let kept = after(comfortable, 32).at;
         assert!((kept - comfortable).abs() < 0.02, "a thigh twisted {comfortable} rad inside its soft stops moved to {kept}");
     }
 

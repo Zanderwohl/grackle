@@ -129,7 +129,7 @@ ragdoll then compressed the clavicle under a hard throw, so it was dropped.
 | Zone | Response |
 | --- | --- |
 | Inside the soft region | Damping: the bone's direction relative to its parent is eased `SOFT_DAMPING` (5%) per tick toward where it was last tick. |
-| Between soft and hard | A spring toward the center: from `SOFT_SPRING[0]` (2%) per tick at the soft stop to `SOFT_SPRING[1]` (30%) at the hard one, by depth squared. |
+| Between soft and hard | A spring toward the center: from `SOFT_SPRING[0]` (4%) per tick at the soft stop to `SOFT_SPRING[1]` (60%) at the hard one, by depth squared. |
 | At or past hard | The projection, as before. |
 
 The spring and the damping shape the direction a joint is headed toward. The joint still moves
