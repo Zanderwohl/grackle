@@ -21,7 +21,8 @@ use super::state::{AnimationState, PoseInputs, AIRBORNE_PERIOD};
 
 const PELVIS: &str = "pelvis";
 const SPINE: &str = "spine";
-const NECK: &str = "neck";
+/// The neck's segments, base first. A posture's neck turn is shared equally among them.
+const NECK: [&str; 3] = ["neck.1", "neck.2", "neck.3"];
 const HEAD: &str = "head";
 const TAIL: [&str; 3] = ["tail.1", "tail.2", "tail.3"];
 /// Each arm's upper bone and forearm.
@@ -174,6 +175,10 @@ impl Turn {
         Turn { yaw: self.yaw + other.yaw, pitch: self.pitch + other.pitch, roll: self.roll + other.roll }
     }
 
+    fn scaled(self, by: f32) -> Turn {
+        Turn { yaw: self.yaw * by, pitch: self.pitch * by, roll: self.roll * by }
+    }
+
     /// A tail bone's swing and lift as a turn: it points backwards, so a yaw to the left swings
     /// its tip right and a pitch up lowers it.
     fn of_tail(swing: f32, lift: f32) -> Turn {
@@ -217,7 +222,9 @@ impl Posture {
         pose.root_offset = self.root;
         self.pelvis.onto(skeleton, &mut pose, PELVIS);
         self.spine.onto(skeleton, &mut pose, SPINE);
-        self.neck.onto(skeleton, &mut pose, NECK);
+        for bone in NECK {
+            self.neck.scaled(1.0 / NECK.len() as f32).onto(skeleton, &mut pose, bone);
+        }
         self.head.onto(skeleton, &mut pose, HEAD);
         for (bone, turn) in TAIL.into_iter().zip(self.tail) {
             turn.onto(skeleton, &mut pose, bone);
@@ -448,6 +455,8 @@ pub const FLINCHES: [&str; 4] = ["flinch_back", "flinch_forward", "flinch_left",
 const FLINCH_LENGTH: f32 = 0.5;
 const FLINCH_PEAK: f32 = 0.07;
 const FLINCH_TAIL_LAG: f32 = 0.05;
+/// Seconds each neck segment, then the head, peaks after the bone below it.
+const FLINCH_NECK_LAG: f32 = 0.005;
 
 /// The jolt at its peak, as turns about the body's axes: the front thrown away from the hit and
 /// the tail swung against it.
@@ -488,8 +497,11 @@ pub fn flinch(name: &str, skeleton: &Skeleton) -> super::clip::Clip {
     use super::clip::{Channel, Clip, Clock, Combine, Key, Space, Track, Unit};
     use super::Interpolation;
     let peak = flinch_posture(name);
-    let bones: Vec<(&str, Turn, f32)> = [(SPINE, peak.spine, 0.0), (NECK, peak.neck, 0.01), (HEAD, peak.head, 0.02)]
+    let neck = peak.neck.scaled(1.0 / NECK.len() as f32);
+    let bones: Vec<(&str, Turn, f32)> = [(SPINE, peak.spine, 0.0)]
         .into_iter()
+        .chain(NECK.into_iter().enumerate().map(|(at, bone)| (bone, neck, FLINCH_NECK_LAG * (at + 1) as f32)))
+        .chain([(HEAD, peak.head, FLINCH_NECK_LAG * (NECK.len() + 1) as f32)])
         .chain(TAIL.into_iter().zip(peak.tail).enumerate().map(|(at, (bone, turn))| (bone, turn, FLINCH_TAIL_LAG * (at + 1) as f32)))
         .collect();
     let tracks = bones
@@ -544,7 +556,7 @@ mod tests {
     fn every_bone_named_here_is_the_raptors() {
         let rig = raptor();
         let arms = ARMS.iter().flat_map(|(upper, forearm)| [*upper, *forearm]);
-        for name in [PELVIS, SPINE, NECK, HEAD].into_iter().chain(TAIL).chain(LEGS.iter().map(|(_, foot, _)| *foot)).chain(arms) {
+        for name in [PELVIS, SPINE, HEAD].into_iter().chain(NECK).chain(TAIL).chain(LEGS.iter().map(|(_, foot, _)| *foot)).chain(arms) {
             assert!(rig.index_of(name).is_some(), "the raptor has no {name}");
         }
         for (limb, _, _) in LEGS {

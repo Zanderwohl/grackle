@@ -983,15 +983,31 @@ to = [0.0, -0.6, 0.1]
         }
     }
 
-    /// The raptor's is the fossils': its head drawn back and up, its tail raised, its legs crouched.
+    /// The raptor's is the fossils': its neck an S, the base drawn back past vertical and the
+    /// segments above it and the head bending forward, the head ending higher and further back, its
+    /// tail raised, its legs crouched.
     #[test]
     fn the_raptors_natural_posture_is_drawn_back() {
         let rig = sized(1.0, &[]);
         let root = Transform::IDENTITY;
         let rest = rig.posed_bones(&Pose::rest(), &root);
         let natural = rig.posed_bones(&RigFile::natural_pose(&rig), &root);
+        let along = |bones, name: &str| {
+            let bone = at(bones, name);
+            (bone.tail - bone.head).normalize()
+        };
+        let base = along(&natural, "neck.1");
+        assert!(base.z > 0.05 && base.y > 0.0, "the neck's base does not lean back of vertical: {base}");
+        // Radians forward (toward -Z) from the parent's direction to the bone's, in the side view.
+        let bend = |bones, parent: &str, name: &str| -along(bones, parent).cross(along(bones, name)).x;
+        let chain = [("spine", "neck.1", -1.0), ("neck.1", "neck.2", 1.0), ("neck.2", "neck.3", 1.0), ("neck.3", "head", 1.0)];
+        for (parent, name, sign) in chain {
+            let change = bend(&natural, parent, name) - bend(&rest, parent, name);
+            assert!(change * sign > 0.05, "{name} bends {change:.3} rad from rest, the wrong way for an S");
+        }
         let (head_before, head_after) = (at(&rest, "head").tail, at(&natural, "head").tail);
         assert!(head_after.z > head_before.z + 0.1, "the head is not drawn back: {head_before} to {head_after}");
+        assert!(head_after.y > head_before.y, "the head is not raised: {head_before} to {head_after}");
         assert!(at(&natural, "tail.3").tail.y > at(&rest, "tail.3").tail.y + 0.1, "the tail is not raised");
         for side in ["l", "r"] {
             let foot = |bones| at(bones, &format!("foot.{side}")).tail;

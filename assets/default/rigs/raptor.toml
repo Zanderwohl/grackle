@@ -30,8 +30,8 @@ name = "spine"
 length = 0.31623
 
 [[lengths]]
-name = "neck"
-length = 0.38079
+name = "neck_segment"
+length = 0.12693
 
 [[lengths]]
 name = "head"
@@ -74,8 +74,8 @@ name = "foot"
 length = 0.22804
 
 # Centers are the raptor's natural posture, the opisthotonic pose fossil theropods are found in
-# and film raptors stalk in: the neck and head drawn back, the tail raised, the arms folded and
-# the legs crouched. A corpse's joints spring back toward it. See `rigs/humanoid.toml`.
+# and film raptors stalk in: the neck in an S with its base drawn back, the tail raised, the arms
+# folded and the legs crouched. A corpse's joints spring back toward it. See `rigs/humanoid.toml`.
 
 [[constraints]]
 name = "fixed"
@@ -85,15 +85,29 @@ name = "spine"
 flex = { hard = [-51.5662, 51.5662], soft = [-20.0, 25.0] }
 abduct = { hard = [-51.5662, 51.5662], soft = [-20.0, 20.0] }
 
-# The posterior neck ligaments contracted: the neck drawn back over the body.
+# The neck is an S: the posterior ligaments contracted draw its base back over the body, the
+# upper segments curve forward, and the head tips down at the end. The three segments' stops add
+# up to -52 to +40 flex and +-40 abduct: the base bends back further than it bends forward and the
+# upper two the other way, so each center stays inside. Upper segments stopped at -5 held a corpse
+# lying with its neck bent back against their stops, and it did not settle.
 [[constraints]]
-name = "neck"
-flex = { hard = [-40.107, 40.107], soft = [-38.0, 25.0], center = -35.0 }
-abduct = { hard = [-40.107, 40.107], soft = [-25.0, 25.0] }
+name = "neck_base"
+flex = { hard = [-36.0, 10.0], soft = [-35.0, 8.0], center = -33.0 }
+abduct = { hard = [-13.4, 13.4], soft = [-8.3, 8.3] }
+
+[[constraints]]
+name = "neck_middle"
+flex = { hard = [-8.0, 15.0], soft = [-7.0, 13.0], center = 10.0 }
+abduct = { hard = [-13.4, 13.4], soft = [-8.3, 8.3] }
+
+[[constraints]]
+name = "neck_top"
+flex = { hard = [-8.0, 15.0], soft = [-7.0, 13.0], center = 12.0 }
+abduct = { hard = [-13.4, 13.4], soft = [-8.3, 8.3] }
 
 [[constraints]]
 name = "head"
-flex = { hard = [-28.6479, 28.6479], soft = [-25.0, 20.0], center = -20.0 }
+flex = { hard = [-28.6479, 28.6479], soft = [-25.0, 20.0], center = 10.0 }
 abduct = { hard = [-28.6479, 28.6479], soft = [-15.0, 15.0] }
 
 # Raised a little at each joint, so the tip curls up.
@@ -161,18 +175,38 @@ constraint = "spine"
 profile = "chest"
 
 [[bones]]
-name = "neck"
+name = "neck.1"
 parent = "spine"
 direction = [0.0, 0.35, -0.15]
-length = "neck"
+length = "neck_segment"
 thickness = [0.09, 0.09]
 region = "head"
-constraint = "neck"
+constraint = "neck_base"
+profile = "neck"
+
+[[bones]]
+name = "neck.2"
+parent = "neck.1"
+direction = [0.0, 0.35, -0.15]
+length = "neck_segment"
+thickness = [0.09, 0.09]
+region = "head"
+constraint = "neck_middle"
+profile = "neck"
+
+[[bones]]
+name = "neck.3"
+parent = "neck.2"
+direction = [0.0, 0.35, -0.15]
+length = "neck_segment"
+thickness = [0.09, 0.09]
+region = "head"
+constraint = "neck_top"
 profile = "neck"
 
 [[bones]]
 name = "head"
-parent = "neck"
+parent = "neck.3"
 direction = [0.0, 0.2, -0.1]
 length = "head"
 thickness = [0.14, 0.18]
@@ -429,8 +463,16 @@ bone = "hand.l"
 hand = 1
 
 [[look]]
-bone = "neck"
-share = 0.4
+bone = "neck.1"
+share = 0.13333333
+
+[[look]]
+bone = "neck.2"
+share = 0.13333333
+
+[[look]]
+bone = "neck.3"
+share = 0.13333334
 
 [[look]]
 bone = "head"
@@ -443,8 +485,16 @@ bone = "spine"
 share = 0.5
 
 [[twist]]
-bone = "neck"
-share = 0.25
+bone = "neck.1"
+share = 0.08333333
+
+[[twist]]
+bone = "neck.2"
+share = 0.08333333
+
+[[twist]]
+bone = "neck.3"
+share = 0.08333334
 
 [[twist]]
 bone = "head"

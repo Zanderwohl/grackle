@@ -196,17 +196,44 @@ posture reads.
 
 ### Raptor
 
-The opisthotonic pose of fossil theropods and film raptors: neck flex −35°, head −20°, each tail
-joint +12°, the arms folded (shoulder −15°, elbow +30°, wrist −40°), and the legs crouched (hip
+The opisthotonic pose of fossil theropods and film raptors, with the neck an S as Jurassic Park
+draws it: the neck's base drawn back past vertical, the segments above it curving forward and the
+head tipped down at the end, each tail joint +12°, the arms folded (shoulder −15°, elbow +30°,
+wrist −40°), and the legs crouched (hip
 +20°, knee −25°, hock +20°, ankle −15°, which keeps the foot flat). The tail and the three arm
 joints have constraints of their own so each can have its own center.
 
-The raptor has two neck-side bones, so its S-curve is the neck drawn back and the head with it. A
-real S needs `neck.1`–`neck.3` naming one `neck_segment` length. That renames `neck`, which
-`raptor_seed` and the raptor's clips key on, so it is left for later.
+The neck is three bones, `neck.1`–`neck.3`, each naming one `neck_segment` length (0.12693 m),
+laid along one direction so they rest as one straight neck. Each has its own constraint so each
+has its own center:
 
-`the_raptors_natural_posture_is_drawn_back` checks the head is drawn back, the tail raised and the
-legs crouched.
+| Joint | Flex center | Flex soft | Flex hard | Abduct soft, hard |
+| --- | --- | --- | --- | --- |
+| `neck_base` (`neck.1`) | −33° | −35° to 8° | −36° to 10° | ±8.3°, ±13.4° |
+| `neck_middle` (`neck.2`) | 10° | −7° to 13° | −8° to 15° | ±8.3°, ±13.4° |
+| `neck_top` (`neck.3`) | 12° | −7° to 13° | −8° to 15° | ±8.3°, ±13.4° |
+| `head` | 10° | −25° to 20° | ±28.6° | ±15°, ±28.6° |
+
+The three segments' hard stops add up to −52° to 40° of flex and ±40° of abduct, near what one
+neck bone with ±40° allowed. Three bones each allowed ±40° would let the neck fold back on itself.
+With the upper two stopped at −5°, one of `every_corpse_settles_however_it_lands`'s forty raptor
+drops lay with its neck bent back against those stops and did not settle in 30 s; at −8° all
+forty settle.
+
+The base bends back further than it bends forward and the upper two the other way, so each center
+stays inside its soft stops while the hard ranges still hold rest. At rest the neck leans 23°
+forward of vertical, so the base's −33° leans it 10° back of vertical. The head's tip ends about
+3 cm higher and 15 cm further back than at rest.
+
+`raptor_seed` states a neck turn once and sets a third of it on each segment. The raptor's clips
+key each segment with a third of what the one neck had (each Euler angle divided by three). The
+three segments rest in one frame, so this composes to the old turn exactly for a turn about one
+axis and closely for a small turn about several. The look shares the
+neck's 0.4 of the pitch and the twist its 0.25 equally among the segments.
+
+`the_raptors_natural_posture_is_drawn_back` checks the S: the base leans back of vertical, the
+base bends back from rest while the two segments and the head above it bend forward, and the
+head ends higher and further back. It also checks the tail is raised and the legs crouched.
 
 ## The character editor
 
@@ -251,5 +278,6 @@ Girth and Belly. One code path serves every rig.
    - [x] FABRIK started from the NBP, kept only if `every_rig_clip_reaches_its_targets` and the
          digitigrade tests hold.
    - [ ] Twist enforced in the ragdoll (a third point or an orientation per bone).
-   - [ ] A raptor neck of three segments for a real S-curve.
+   - [x] A raptor neck of three segments for a real S-curve. The eleven hand-edited clips' neck
+         tracks were split into thirds; the four flinches were rebaked.
    - [ ] Editing bones, joints and connections in the character editor.

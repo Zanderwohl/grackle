@@ -212,77 +212,241 @@ enabled = true
 
 [tracks.channel]
 channel = "rotation"
-bone = "neck"
+bone = "neck.1"
 
 [[tracks.channel.keys]]
 at = 0.0
 to = [
-    1.221417,
-    0.0023083927,
-    -0.013367796,
+    0.40713432,
+    0.0026406238,
+    -0.0038737087,
 ]
 ease = "spline"
 
 [[tracks.channel.keys]]
 at = 0.121875
 to = [
-    1.2242237,
-    -0.00455078,
-    -0.02031849,
+    0.40807566,
+    0.0019001282,
+    -0.004653555,
 ]
 ease = "spline"
 
 [[tracks.channel.keys]]
 at = 0.25
 to = [
-    1.245642,
-    -0.009370301,
-    -0.015863907,
+    0.41522008,
+    3.0316474e-05,
+    -0.0026727214,
 ]
 ease = "spline"
 
 [[tracks.channel.keys]]
 at = 0.365625
 to = [
-    1.2437286,
-    -0.007677981,
-    -0.0021914076,
+    0.41457656,
+    -0.0016611847,
+    0.00062236364,
 ]
 ease = "spline"
 
 [[tracks.channel.keys]]
 at = 0.5
 to = [
-    1.221417,
-    -0.00230839,
-    0.013367799,
+    0.40713432,
+    -0.0026406236,
+    0.0038737091,
 ]
 ease = "spline"
 
 [[tracks.channel.keys]]
 at = 0.621875
 to = [
-    1.2242237,
-    0.004550776,
-    0.020318488,
+    0.40807566,
+    -0.001900129,
+    0.004653555,
 ]
 ease = "spline"
 
 [[tracks.channel.keys]]
 at = 0.75
 to = [
-    1.245642,
-    0.0093703,
-    0.015863907,
+    0.41522008,
+    -3.0316734e-05,
+    0.0026727214,
 ]
 ease = "spline"
 
 [[tracks.channel.keys]]
 at = 0.865625
 to = [
-    1.2437286,
-    0.0076779784,
-    0.0021914004,
+    0.41457656,
+    0.0016611851,
+    -0.00062236516,
+]
+ease = "spline"
+
+[[tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[tracks.channel]
+channel = "rotation"
+bone = "neck.2"
+
+[[tracks.channel.keys]]
+at = 0.0
+to = [
+    0.40713432,
+    0.0026406238,
+    -0.0038737087,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.121875
+to = [
+    0.40807566,
+    0.0019001282,
+    -0.004653555,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.25
+to = [
+    0.41522008,
+    3.0316474e-05,
+    -0.0026727214,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.365625
+to = [
+    0.41457656,
+    -0.0016611847,
+    0.00062236364,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.5
+to = [
+    0.40713432,
+    -0.0026406236,
+    0.0038737091,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.621875
+to = [
+    0.40807566,
+    -0.001900129,
+    0.004653555,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.75
+to = [
+    0.41522008,
+    -3.0316734e-05,
+    0.0026727214,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.865625
+to = [
+    0.41457656,
+    0.0016611851,
+    -0.00062236516,
+]
+ease = "spline"
+
+[[tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[tracks.channel]
+channel = "rotation"
+bone = "neck.3"
+
+[[tracks.channel.keys]]
+at = 0.0
+to = [
+    0.40713432,
+    0.0026406238,
+    -0.0038737087,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.121875
+to = [
+    0.40807566,
+    0.0019001282,
+    -0.004653555,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.25
+to = [
+    0.41522008,
+    3.0316474e-05,
+    -0.0026727214,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.365625
+to = [
+    0.41457656,
+    -0.0016611847,
+    0.00062236364,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.5
+to = [
+    0.40713432,
+    -0.0026406236,
+    0.0038737091,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.621875
+to = [
+    0.40807566,
+    -0.001900129,
+    0.004653555,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.75
+to = [
+    0.41522008,
+    -3.0316734e-05,
+    0.0026727214,
+]
+ease = "spline"
+
+[[tracks.channel.keys]]
+at = 0.865625
+to = [
+    0.41457656,
+    0.0016611851,
+    -0.00062236516,
 ]
 ease = "spline"
 
