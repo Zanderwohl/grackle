@@ -208,6 +208,8 @@ actions! {
     NavOverlay => "nav_overlay", Play, false, true;
     BotRoutes => "bot_routes", Play, false, true;
     SafeZone => "safe_zone", Play, false, true;
+    NextFilter => "next_filter", Play, false, true;
+    PreviousFilter => "previous_filter", Play, false, true;
 }
 
 impl Action {

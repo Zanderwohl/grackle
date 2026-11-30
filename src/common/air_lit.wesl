@@ -17,6 +17,10 @@ struct Sun {
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> sun: Sun;
+// `x` is `common::camera_filter::CameraFilter::code`.
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var<uniform> view_filter: vec4<u32>;
+
+const FILTER_LIGHT: u32 = 2u;
 
 // Decodes `common::air_light::pack`: the exponent is biased by 64, plus 8 for the mantissa's bits.
 // No tag reads 0, which leaves the ambient alone.
@@ -37,6 +41,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.alpha_cutoff,
         pbr_input.material.base_color,
     );
+    if view_filter.x == FILTER_LIGHT {
+        pbr_input.material.base_color = vec4<f32>(1.0, 1.0, 1.0, pbr_input.material.base_color.a);
+    }
     let tag = get_tag(in.instance_index);
     // Bevy scales its ambient term by the diffuse occlusion, so this rescales it in place.
     pbr_input.diffuse_occlusion *= ambient_scale(tag);

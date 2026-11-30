@@ -122,6 +122,8 @@ fn defaults(action: Action) -> Vec<Chord> {
         Action::NavOverlay => vec![key(K::F7)],
         Action::BotRoutes => vec![key(K::F8)],
         Action::SafeZone => vec![key(K::F9)],
+        Action::NextFilter => vec![],
+        Action::PreviousFilter => vec![],
     }
 }
 

@@ -15,6 +15,10 @@ pub struct AirLit {
     /// Unit, toward the sun, and its illuminance in `w`.
     #[uniform(100)]
     pub sun: Vec4,
+    /// `x` is the [`CameraFilter::code`](crate::common::camera_filter::CameraFilter::code) in
+    /// force for the play view; the rest is padding.
+    #[uniform(101)]
+    pub filter: UVec4,
 }
 
 impl MaterialExtension for AirLit {

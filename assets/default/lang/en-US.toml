@@ -661,6 +661,7 @@ double_kill = "{ name } got a double kill!"
 multi_kill = "{ name } got a multi-kill!"
 next_round_in = "Next round begins in { seconds } seconds."
 next_round_in_a_second = "Next round begins in 1 second."
+filter_switched = "Filter: { name }"
 too_fast = "That was too soon after your last message, so it was not sent."
 
 # The voice menu's lines, as the menu lists them and as the chat shows them.
@@ -2068,6 +2069,8 @@ mute_music_on_lan = "Mute music on LAN"
 sample = "The quick brown fox jumps over the lazy dog 0123456789"
 
 [settings.developer]
+view = "View"
+filter = "Filter"
 icons = "Icons"
 logging = "Logging"
 log_level = "Log level"
@@ -2077,6 +2080,13 @@ downloads = "Downloads"
 download_days = "Keep downloads for"
 delete_downloads = "Delete All Downloads"
 log_level_restart = "The log level at startup was { startup }. To apply the new log level ({ chosen }), restart the application."
+
+[settings.developer.filters]
+none = "None"
+monochrome = "Monochrome"
+light = "Light"
+normal = "Normal"
+lightness = "Perceptual lightness (OKLab)"
 
 [settings.developer.log_levels]
 error = "Error"
@@ -2249,6 +2259,8 @@ behead = "Headshot self"
 nav_overlay = "Nav overlay"
 bot_routes = "Bot routes and senses"
 safe_zone = "Safe zone outlines"
+next_filter = "Next filter"
+previous_filter = "Previous filter"
 
 # The File menu's Library: every file of a kind in every pack, and the New dialog it opens.
 [library]

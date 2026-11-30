@@ -202,9 +202,11 @@ pub fn paint_rooms(
     pit: Res<Pit>,
     rooms: Query<(&RoomSurfaces, Option<&Side>)>,
     parts: Query<(Entity, &RoomSlotMesh, Option<&MeshMaterial3d<StandardMaterial>>, Has<MeshMaterial3d<SkyMaterial>>)>,
+    mut light_only: crate::common::camera_filter::LightOnly,
     // Baking waits on the GPU gate; see `gpu::submitting`.
     _main_thread: bevy::ecs::system::NonSendMarker,
 ) {
+    let white = light_only.white(&mut standard);
     for (entity, part, drawn, drawn_as_sky) in &parts {
         let named =
             rooms.get(part.room).ok().and_then(|(surfaces, side)| palette.paint(surfaces, part.slot, side.copied()));
@@ -227,6 +229,8 @@ pub fn paint_rooms(
         };
         let wanted = if named == Some(PIT) {
             pit.material.clone()
+        } else if let Some(white) = &white {
+            white.clone()
         } else {
             match named.and_then(&mut material).or_else(|| material(default_material(part.slot))) {
                 Some(material) => material,

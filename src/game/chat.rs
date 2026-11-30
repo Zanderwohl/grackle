@@ -12,6 +12,7 @@ use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
+use crate::common::camera_filter::CameraFilter;
 use crate::common::damage::PlayerId;
 use crate::common::match_phase::{MatchNumber, MatchPhase};
 use crate::common::net::{has_authority, is_remote_client, NetRole};
@@ -284,6 +285,17 @@ pub enum ChatEntry {
     /// Empties the log at a pre-game. Sent with the chat rather than read off the phase, which
     /// comes on another channel and could arrive before or after lines sent around it.
     Clear,
+    /// This machine's own: pushed straight into its log when the camera filter changes, never
+    /// written as a message or sent. Last, so the variants before it keep their wire indices.
+    FilterSwitched(CameraFilter),
+}
+
+impl ChatEntry {
+    /// Floats and fades with the latest lines but is not part of the round's log, so the open
+    /// window leaves it out.
+    pub fn is_transient(&self) -> bool {
+        matches!(self, ChatEntry::TooFast { .. } | ChatEntry::FilterSwitched(_))
+    }
 }
 
 /// `at` is on [`Time<Real>`], which the closed log fades by.
@@ -300,7 +312,7 @@ pub struct ChatLog {
 }
 
 impl ChatLog {
-    fn push(&mut self, entry: ChatEntry, at: f32) {
+    pub fn push(&mut self, entry: ChatEntry, at: f32) {
         self.lines.push(LoggedLine { entry, at });
         if self.lines.len() > LOG_LIMIT {
             let over = self.lines.len() - LOG_LIMIT;
@@ -398,7 +410,9 @@ fn log_the_chat(
                     log.push(entry.clone(), time.elapsed_secs());
                 }
             }
-            ChatEntry::Said { .. } | ChatEntry::Voice { .. } | ChatEntry::Round(_) => log.push(entry.clone(), time.elapsed_secs()),
+            ChatEntry::Said { .. } | ChatEntry::Voice { .. } | ChatEntry::Round(_) | ChatEntry::FilterSwitched(_) => {
+                log.push(entry.clone(), time.elapsed_secs())
+            }
         }
     }
 }
@@ -631,6 +645,7 @@ fn relay_the_chat(
                 Some((_, remote)) => NetworkTarget::Single(remote.0),
                 None => continue,
             },
+            ChatEntry::FilterSwitched(_) => continue,
         };
         sender.send::<_, ChatChannel>(entry, &server, &target)?;
     }

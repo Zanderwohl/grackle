@@ -183,6 +183,10 @@ fn line(entry: &ChatEntry, alpha: f32, width: f32) -> egui::text::LayoutJob {
             job.append(&command.said(*rand), 0.0, format(white));
         }
         ChatEntry::TooFast { .. } => job.append(&get!("chat.too_fast"), 0.0, format(egui::Color32::LIGHT_GRAY)),
+        ChatEntry::FilterSwitched(filter) => {
+            let name = get!(format!("settings.developer.filters.{}", filter.name()));
+            job.append(&get!("chat.filter_switched", "name", name), 0.0, format(egui::Color32::LIGHT_GRAY))
+        }
         ChatEntry::Round(event) => job.append(&event.words(), 0.0, format(ROUND_EVENT_COLOR)),
         // Never kept in the log.
         ChatEntry::Clear => {}
@@ -261,9 +265,7 @@ fn show_the_window(ctx: &egui::Context, log: &ChatLog, chat: &mut ChatWindow, zo
                     .max_height(log_height)
                     .show(ui, |ui| {
                         let width = ui.available_width();
-                        // A refusal floats and fades with the latest lines but is not part of
-                        // the round's log.
-                        for logged in log.lines.iter().filter(|logged| !matches!(logged.entry, ChatEntry::TooFast { .. })) {
+                        for logged in log.lines.iter().filter(|logged| !logged.entry.is_transient()) {
                             ui.label(line(&logged.entry, 1.0, width));
                         }
                     });

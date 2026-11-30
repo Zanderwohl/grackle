@@ -53,6 +53,7 @@ pub mod airblast;
 pub mod flame;
 pub mod flinch;
 pub mod forward_camera;
+pub mod camera_filter;
 pub mod hitscan;
 pub mod melee;
 pub mod nav;

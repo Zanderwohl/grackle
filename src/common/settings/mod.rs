@@ -10,6 +10,8 @@ use std::path::PathBuf;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::camera_filter::CameraFilter;
+
 pub use window::{request_settings, OpenSettings, SettingsPlugin, SettingsWindow};
 
 #[derive(Resource, Serialize, Deserialize, Clone, PartialEq, Debug)]
@@ -24,11 +26,14 @@ pub struct Settings {
     pub log_days: u32,
     /// What servers sent and no session in this many days used is deleted at startup.
     pub download_days: u32,
+    /// Also stepped by the Next Filter and Previous Filter keys, which change it in force and
+    /// leave the file to the next Apply.
+    pub camera_filter: CameraFilter,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { language: None, log_level: LogLevel::default(), log_days: DEFAULT_LOG_DAYS, download_days: DEFAULT_DOWNLOAD_DAYS }
+        Settings { language: None, log_level: LogLevel::default(), log_days: DEFAULT_LOG_DAYS, download_days: DEFAULT_DOWNLOAD_DAYS, camera_filter: CameraFilter::None }
     }
 }
 
@@ -109,7 +114,7 @@ mod tests {
 
     #[test]
     fn settings_round_trip() {
-        let settings = Settings { language: Some("de-DE".to_owned()), log_level: LogLevel::Debug, log_days: 30, download_days: 3 };
+        let settings = Settings { language: Some("de-DE".to_owned()), log_level: LogLevel::Debug, log_days: 30, download_days: 3, camera_filter: CameraFilter::Normal };
         let text = toml::to_string_pretty(&settings).unwrap();
         assert_eq!(toml::from_str::<Settings>(&text).unwrap(), settings);
     }

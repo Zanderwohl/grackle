@@ -25,6 +25,7 @@ use crate::common::skeleton::{Pose, Skeleton};
 use crate::common::player_color::PlayerColor;
 use crate::common::team::Team;
 use crate::common::weapon::{WeaponCatalog, WeaponId};
+use crate::game::camera_filter::OwnMaterial;
 use crate::common::air_lit::LitMaterial;
 use crate::game::body_mesh::{body_look, BodyMaterials, BodyMeshCache, BodyTint};
 use crate::common::skeleton::clip::Clip;
@@ -216,7 +217,7 @@ pub fn dress_the_viewmodel(
     held: Query<&HeldModel, Viewed>,
     // Copied off the body's own parts rather than a second cache lookup that
     // could disagree.
-    drawn: Query<(&Mesh3d, &MeshMaterial3d<LitMaterial>, Option<&OnPropBone>), With<HeldPart>>,
+    drawn: Query<(&Mesh3d, &MeshMaterial3d<LitMaterial>, Option<&OnPropBone>, Option<&OwnMaterial>), With<HeldPart>>,
     mut views: Query<(Entity, &mut Viewmodel)>,
     cameras: Query<Entity, With<ViewmodelCamera>>,
 ) {
@@ -248,11 +249,13 @@ pub fn dress_the_viewmodel(
         let mut parts = Vec::new();
         commands.entity(camera).with_children(|camera| {
             for part in held.parts() {
-                let Ok((mesh, material, bone)) = drawn.get(*part) else { continue };
+                let Ok((mesh, material, bone, own)) = drawn.get(*part) else { continue };
+                // The world's copy may be the Light filter's white one, which the viewmodel never is.
+                let material = own.map_or_else(|| material.clone(), |own| MeshMaterial3d(own.0.clone()));
                 let mut spawning = camera.spawn((
                     ViewmodelPart,
                     mesh.clone(),
-                    material.clone(),
+                    material,
                     RenderLayers::layer(VIEWMODEL_LAYER),
                     // Written by `place_the_viewmodel`, which needs the
                     // camera's shape.

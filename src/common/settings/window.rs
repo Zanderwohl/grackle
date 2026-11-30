@@ -12,6 +12,7 @@ use bevy_egui::egui::{self, Id, Ui};
 use bevy_egui::{EguiContexts, EguiPrimaryContextPass};
 
 use super::{LogLevel, Settings};
+use crate::common::camera_filter::CameraFilter;
 use crate::common::app_mode::{authoring, AppMode};
 use crate::common::credits;
 use crate::common::fonts::{self, PackFonts};
@@ -469,6 +470,19 @@ impl SettingsWindow {
     }
 
     fn developer(&mut self, ui: &mut Ui) {
+        ui.heading(get!("settings.developer.view"));
+        ui.add_space(5.0);
+        egui::Grid::new("settings_view").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
+            ui.label(get!("settings.developer.filter"));
+            let filter = &mut self.draft.camera_filter;
+            egui::ComboBox::from_id_salt("camera_filter").selected_text(filter_name(*filter)).width(180.0).show_ui(ui, |ui| {
+                for choice in CameraFilter::ALL {
+                    ui.selectable_value(filter, choice, filter_name(choice));
+                }
+            });
+            ui.end_row();
+        });
+        ui.add_space(15.0);
         ui.heading(get!("settings.developer.logging"));
         ui.add_space(5.0);
         egui::Grid::new("settings_logging").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
@@ -1016,6 +1030,10 @@ mod tests {
         assert!(names.iter().any(|name| name == icons::FALLBACK), "{names:?}");
         assert!(names.windows(2).all(|pair| pair[0] < pair[1]), "not sorted and unique");
     }
+}
+
+fn filter_name(filter: CameraFilter) -> String {
+    get!(format!("settings.developer.filters.{}", filter.name()))
 }
 
 fn level_name(level: LogLevel) -> String {
