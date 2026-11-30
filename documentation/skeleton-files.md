@@ -144,8 +144,10 @@ pass; the second fails with the spring off.
 
 ### IK
 
-FABRIK, a clip's `LookAt` and the digitigrade solver clamp to the hard stops. Starting FABRIK from
-the natural posture instead of its arc bowed toward the pole is not done; see the checklist.
+FABRIK, a clip's `LookAt` and the digitigrade solver clamp to the hard stops. FABRIK starts
+from the natural posture, swung whole about the chain's base so its tip points at the target, and
+from the arc bowed toward the pole only when that falls short (the raptor's raised tail lifted
+high). `a_tail_swung_about_its_base_keeps_its_natural_bend` checks the first.
 
 ## Natural body posture
 
@@ -246,7 +248,7 @@ Girth and Belly. One code path serves every rig.
    - [x] Soft stops for both rigs; restlessness surveyed against the base commit.
    - [ ] Tune `SOFT_SPRING` and `SOFT_DAMPING` by eye in a match.
 7. **Later.**
-   - [ ] FABRIK started from the NBP, kept only if `every_rig_clip_reaches_its_targets` and the
+   - [x] FABRIK started from the NBP, kept only if `every_rig_clip_reaches_its_targets` and the
          digitigrade tests hold.
    - [ ] Twist enforced in the ragdoll (a third point or an orientation per bone).
    - [ ] A raptor neck of three segments for a real S-curve.

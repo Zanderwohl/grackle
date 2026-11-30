@@ -847,50 +847,55 @@ fn fabrik(skeleton: &Skeleton, pose: &mut Pose, root: &Transform, chain: &Chain,
         None => rest_hinge,
     };
 
-    for round in 0..FABRIK_ROUNDS {
-        let mut points = joints(pose);
-        if round == 0 {
-            // Started as an arc from the base to the target bowed toward the pole, so the chain
-            // settles bending that way. Nudged from where it rests instead, a chain hanging the
-            // other way kept its bend and folded against its limits short of a target in reach.
-            let across = target - base;
-            let bow = (pole - across * pole.dot(across) / across.length_squared()).normalize_or_zero();
-            let total = lengths.iter().sum::<f32>();
-            let rise = (total * total - across.length_squared()).max(0.0).sqrt() * 0.5;
-            let mut along = 0.0;
-            let count = points.len();
-            for (at, point) in points.iter_mut().enumerate().take(count - 1).skip(1) {
-                along += lengths[at - 1] / total;
-                *point = base + across * along + bow * rise * (std::f32::consts::PI * along).sin();
+    // From the natural posture first, as the bend the rig rests in; from the arc bowed toward the
+    // pole when that falls short, since a natural bend the other way folds against the limits
+    // short of some targets in reach (the raptor's raised tail lifted high).
+    let start: Vec<Quat> = indices.iter().map(|index| skeleton.joint(pose, *index)).collect();
+    let run = |pose: &mut Pose, seed: &[Vec3]| -> f32 {
+        for round in 0..FABRIK_ROUNDS {
+            let mut points = if round == 0 { seed.to_vec() } else { joints(pose) };
+            for _ in 0..FABRIK_PASSES {
+                let last = points.len() - 1;
+                points[last] = target;
+                for at in (0..last).rev() {
+                    let toward = (points[at] - points[at + 1]).normalize_or(Vec3::Y);
+                    points[at] = points[at + 1] + toward * lengths[at];
+                }
+                points[0] = base;
+                for at in 0..last {
+                    let toward = (points[at + 1] - points[at]).normalize_or(Vec3::Y);
+                    points[at + 1] = points[at] + toward * lengths[at];
+                }
             }
-        }
-        for _ in 0..FABRIK_PASSES {
-            let last = points.len() - 1;
-            points[last] = target;
-            for at in (0..last).rev() {
-                let toward = (points[at] - points[at + 1]).normalize_or(Vec3::Y);
-                points[at] = points[at + 1] + toward * lengths[at];
-            }
-            points[0] = base;
-            for at in 0..last {
-                let toward = (points[at + 1] - points[at]).normalize_or(Vec3::Y);
-                points[at + 1] = points[at] + toward * lengths[at];
-            }
-        }
 
-        // Root first, each from where the bones before it actually ended up.
-        for (at, index) in indices.iter().enumerate() {
-            let bone = &bones[*index];
-            let head = skeleton.posed_bone(pose, root, *index).head;
-            let parent = match bone.parent {
-                Some(parent) => skeleton.posed_bone(pose, root, parent).rotation,
-                None => root.rotation,
-            };
-            let frame = parent * bone.rest;
-            let wanted = (points[at + 1] - head).normalize_or(frame * Vec3::Y);
-            let allowed = frame * bone.constraint.nearest(frame.inverse() * wanted);
-            let rotation = aim(allowed, hinge);
-            skeleton.set_joint(pose, *index, frame.inverse() * rotation);
+            // Root first, each from where the bones before it actually ended up.
+            for (at, index) in indices.iter().enumerate() {
+                let bone = &bones[*index];
+                let head = skeleton.posed_bone(pose, root, *index).head;
+                let parent = match bone.parent {
+                    Some(parent) => skeleton.posed_bone(pose, root, parent).rotation,
+                    None => root.rotation,
+                };
+                let frame = parent * bone.rest;
+                let wanted = (points[at + 1] - head).normalize_or(frame * Vec3::Y);
+                let allowed = frame * bone.constraint.nearest(frame.inverse() * wanted);
+                let rotation = aim(allowed, hinge);
+                skeleton.set_joint(pose, *index, frame.inverse() * rotation);
+            }
+        }
+        joints(pose).last().copied().unwrap_or(base).distance(target)
+    };
+    let off = match natural_seed(skeleton, pose, root, &indices, &lengths, base, target) {
+        Some(seed) => run(pose, &seed),
+        None => f32::INFINITY,
+    };
+    if off > FABRIK_REACHED {
+        let mut bowed = pose.clone();
+        for (index, rotation) in indices.iter().zip(&start) {
+            skeleton.set_joint(&mut bowed, *index, *rotation);
+        }
+        if run(&mut bowed, &bowed_seed(&lengths, base, target, pole)) < off {
+            *pose = bowed;
         }
     }
 
@@ -903,6 +908,41 @@ fn fabrik(skeleton: &Skeleton, pose: &mut Pose, root: &Transform, chain: &Chain,
         true => Reach::Reached,
         false => Reach::Short,
     }
+}
+
+/// The chain in its natural posture (each bone at its joint's center, under the chain root's
+/// parent), swung whole about `base` so its tip points at `target`, which leaves the passes only
+/// the distance to correct.
+fn natural_seed(skeleton: &Skeleton, pose: &Pose, root: &Transform, indices: &[usize], lengths: &[f32], base: Vec3, target: Vec3) -> Option<Vec<Vec3>> {
+    let bones = skeleton.bones();
+    let mut frame = parent_rotation(skeleton, pose, root, indices[0]);
+    let mut points = vec![base];
+    for (at, index) in indices.iter().enumerate() {
+        frame = frame * bones[*index].rest * bones[*index].constraint.center_rotation();
+        points.push(points[at] + frame * Vec3::Y * lengths[at]);
+    }
+    let tip = *points.last()?;
+    let swing = Quat::from_rotation_arc((tip - base).try_normalize()?, (target - base).try_normalize()?);
+    for point in points.iter_mut().skip(1) {
+        *point = base + swing * (*point - base);
+    }
+    Some(points)
+}
+
+/// An arc from `base` to `target` bowed toward `pole`, so the chain settles bending that way.
+fn bowed_seed(lengths: &[f32], base: Vec3, target: Vec3, pole: Vec3) -> Vec<Vec3> {
+    let across = target - base;
+    let bow = (pole - across * pole.dot(across) / across.length_squared()).normalize_or_zero();
+    let total = lengths.iter().sum::<f32>();
+    let rise = (total * total - across.length_squared()).max(0.0).sqrt() * 0.5;
+    let mut along = 0.0;
+    let mut points = vec![base];
+    for length in &lengths[..lengths.len() - 1] {
+        along += length / total;
+        points.push(base + across * along + bow * rise * (PI * along).sin());
+    }
+    points.push(target);
+    points
 }
 
 /// Points local `+Y` along `along` with local `+X` along `hinge`. The roll

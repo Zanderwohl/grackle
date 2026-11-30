@@ -817,6 +817,33 @@ to = [0.0, -0.6, 0.1]
         }
     }
 
+    /// Fails if FABRIK stops starting from the natural posture: a target where the natural tail's
+    /// tip would be, were the whole tail raised or lowered about its base, is reached in that same
+    /// shape. Started from the arc bowed toward the pole, bones came out up to 0.9° off it.
+    /// Swung sideways it is about 1° off, since the roll comes from the bend plane's hinge.
+    #[test]
+    fn a_tail_swung_about_its_base_keeps_its_natural_bend() {
+        let rig = sized(1.0, &[]);
+        let tail = *rig.anatomy().limb("tail").unwrap();
+        let root = Transform::IDENTITY;
+        let natural = RigFile::natural_pose(&rig);
+        let direction = |pose: &Pose, name: &str| {
+            let bone = rig.posed_bone(pose, &root, rig.index_of(name).unwrap());
+            (bone.tail - bone.head).normalize()
+        };
+        let tip = rig.posed_bone(&natural, &root, rig.index_of("tail.3").unwrap()).tail;
+        let base = rig.posed_bone(&natural, &root, rig.index_of("tail.1").unwrap()).head;
+        for angle in [0.25, 0.1, -0.1, -0.25] {
+            let swing = Quat::from_rotation_x(angle);
+            let mut pose = Pose::rest();
+            assert_eq!(solve(&rig, &mut pose, &root, &tail.chain, base + swing * (tip - base), tail.pole), Reach::Reached);
+            for name in tail.chain.bones() {
+                let off = direction(&pose, name).angle_between(swing * direction(&natural, name)).to_degrees();
+                assert!(off < 0.2, "{name} is {off:.2} degrees off the natural tail swung {angle} rad");
+            }
+        }
+    }
+
     /// Breaks if the tail rolls half a turn as its target passes over its base.
     #[test]
     fn a_tail_swept_over_its_base_does_not_roll_over() {

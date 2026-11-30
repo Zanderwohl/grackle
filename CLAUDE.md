@@ -379,9 +379,10 @@ the crown stays at the box's top, since the legs need the room.
 
 A chain of three or more bones (a limb's `between`) is solved by FABRIK within
 each joint's limit, at a fixed round count so every machine agrees; two bones
-stay on the exact solver. It starts as an arc bowed toward the limb's pole,
-since a chain left in a bend the other way folds against its limits short of
-a target in reach; `every_rig_clip_reaches_its_targets` samples each rig's
+stay on the exact solver. It starts from the rig's natural posture swung to
+point at the target, and again from an arc bowed toward the limb's pole if that
+falls short, since a chain in a bend the other way can fold against its limits
+short of a target in reach; `every_rig_clip_reaches_its_targets` samples each rig's
 clips for it. A clip's `LookAt` turns a bone toward a target, and
 its `Weight` tracks turn down the procedural passes — feet planted, head
 following the aim, hands on the weapon (`play::controller_weight`). The look
