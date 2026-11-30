@@ -633,7 +633,10 @@ impl Ragdoll {
         if fresh {
             self.last_local = vec![Vec3::Y; bones.len()];
         }
-        let before: Vec<Vec3> = self.points.iter().map(|point| point.previous).collect();
+        let mut added = Scratch::<Vec3, POINTS_ON_THE_STACK>::new(self.points.len(), Vec3::ZERO);
+        for (was, point) in added.iter_mut().zip(&self.points) {
+            *was = point.previous;
+        }
         let mut momentum = Vec3::ZERO;
         // Faded out as the corpse grows drowsy: a joint the floor will not let reach its soft stop
         // otherwise keeps rolling the body over.
@@ -679,7 +682,9 @@ impl Ragdoll {
         }
         // Lying still, the floor takes the torque a joint pressing on it gives the body, and
         // turning the body back about a level axis walked it across the floor.
-        let added: Vec<Vec3> = self.points.iter().zip(&before).map(|(point, was)| *was - point.previous).collect();
+        for (change, point) in added.iter_mut().zip(&self.points) {
+            *change -= point.previous;
+        }
         self.take_back_turn(&added, Moves::Velocities, drowsy > 0.0);
     }
 
