@@ -128,31 +128,49 @@ ragdoll then compressed the clavicle under a hard throw, so it was dropped.
 
 | Zone | Response |
 | --- | --- |
-| Inside the soft region | Damping: the bone's direction relative to its parent is eased `SOFT_DAMPING` (5%) per tick toward where it was last tick. |
-| Between soft and hard | A spring toward the center: from `SOFT_SPRING[0]` (4%) per tick at the soft stop to `SOFT_SPRING[1]` (60%) at the hard one, by depth squared. |
-| At or past hard | The projection, as before. |
+| Anywhere | Damping: `JOINT_DAMPING` (5%) of the bone's turn against its parent taken away per tick. |
+| Between soft and hard | A spring toward the soft stop, as a change of speed: `(nearest soft direction − direction) × s` per tick, with `s` from `SOFT_SPRING[0]` (0.04) at the soft stop to `SOFT_SPRING[1]` (0.6) at the hard one, by depth squared; and more damping, `SPRING_DAMPING_RATIO` (0.5) of the spring's critical damping. |
+| At or past hard | The projection, in every solver pass. |
 
-The spring and the damping shape the direction a joint is headed toward. The joint still moves
-only `LIMIT_RELAXATION` of the way there per pass, as before: an earlier version re-projected onto
-the hard stop after easing, which snapped limits and made more corpses restless. The shares are
-per tick and converted per pass (`per_pass`), so changing `SOLVER_ITERATIONS` does not retune them.
-Their momentum goes through the same return as the hard limits', which `shift` takes back.
+The twist is driven the same way, on its `Roll`.
 
-There is no spring toward the center inside the soft region, deliberately. A spring active on
-every bone every tick is a force that does not die out as the corpse settles, and the ragdoll's
-documented failures (corpses crawling, never sleeping) come from exactly that kind of force.
-Damping only removes energy.
+**The spring and damping change velocities, once a tick** (`Ragdoll::drive_joints`), after the
+positions are final. An earlier version moved positions toward the target each pass, and the
+velocity that move left behind carried the joint through its range: with the spring doubled, a
+thigh twisted past its soft stop swung through its center to the far soft stop. As velocities,
+the damping works against the spring wherever the joint is. The spring pulls toward the soft stop,
+not the center, so it starts at nothing there; a pull toward the center jumped from nothing to
+`0.04 × (soft − center)` at the boundary.
 
-Measured with `survey_restless_corpses` at 600 seeds per shipped map:
+The spring fades as the corpse grows drowsy (`DROWSY_AFTER`), since a joint the floor will not
+let reach its soft stop otherwise rolls the body over for good; the damping stays.
 
-| Build | Restless of 1,800 |
-| --- | --- |
-| Base commit | 2 (1 still moving fast) |
-| New constraints, spring and damping off | 1 (1 moving fast) |
-| New constraints, spring and damping on | 1 (0 moving fast) |
+**A joint never turns the whole body** (`Ragdoll::take_back_turn`). A joint acts on its child
+alone, so each projection and each spring kick added angular momentum to the body: a body
+floating with no gravity in a contorted pose spun itself up until 93% of its motion was rigid
+rotation, and a stop-sign kill spun a body up to 2.5 turns on the floor. After each joint pass,
+and after the spring kicks, the turn they gave the body about its center of mass is taken back by
+turning every point together, which changes no length or joint angle. Pushing back on each parent
+directly did conserve it, but sent short parents like the pelvis flying. The inertia is padded by
+`TURN_BACK_PADDING` (1% of its trace) on each axis, or a torn-off straight leg is spun like a drill
+about its length. Once the corpse is drowsy, the spring kicks' turn is taken back about the
+vertical alone: turning a lying body back about a level axis pressed it into the floor and walked
+it across the room. The kicks' net push is taken back off the whole body too, for the same reason.
 
-`every_corpse_settles_however_it_lands` (forty drops) and `a_joint_past_its_soft_stop_springs_back`
-pass; the second fails with the spring off.
+Measured with `survey_stop_sign_kills` (360 kills: eight facings, three heights, three offsets,
+standing, running three ways and critical) and `survey_restless_corpses` at 600 seeds per map:
+
+| Model | Mean / worst spin (turns) | Mean / slowest settle (s) | Restless of 1,800 |
+| --- | --- | --- | --- |
+| Moves toward the center, spring `[0.02, 0.3]` | | | 1 |
+| Moves toward the center, spring doubled | 0.59 / 2.56 | 3.0 / 6.6 | 4 |
+| Moves toward the soft stop | 0.57 / 2.52 | 3.1 / 6.7 | 5 |
+| Velocities, joints turn the body back | 0.13 / 0.69 | 2.8 / 5.8 | 4 |
+
+`a_contorted_body_untangles_without_spinning` floats each rig with every joint halfway from its
+soft stop to its hard one and fails if its angular momentum passes a tenth of its total motion;
+the position model reached 93%. `stop_sign_kills_settle_without_spinning` checks a fifth of the
+kills for under a turn and asleep within 8 s; the position model spun one 1.28 turns.
 
 ### IK
 
@@ -282,10 +300,11 @@ Girth and Belly. One code path serves every rig.
          shoulder's abduction, the hips' abduction and the knee's frontal angle were corrected,
          and the shoulder and hip got twist centers.
 6. **Soft response in the ragdoll.**
-   - [x] Damping inside soft, a rising spring between soft and hard, projection at hard; per-tick
-         shares; momentum returned as before.
+   - [x] Damping, a rising spring between soft and hard, projection at hard.
+   - [x] Spring and damping as velocities, toward the soft stop; joints' turn of the whole body
+         taken back.
    - [x] Soft stops for both rigs; restlessness surveyed against the base commit.
-   - [ ] Tune `SOFT_SPRING` and `SOFT_DAMPING` by eye in a match.
+   - [ ] Tune `SOFT_SPRING`, `JOINT_DAMPING` and `SPRING_DAMPING_RATIO` by eye in a match.
 7. **Later.**
    - [x] FABRIK started from the NBP, kept only if `every_rig_clip_reaches_its_targets` and the
          digitigrade tests hold.

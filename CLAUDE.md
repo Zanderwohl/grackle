@@ -2637,10 +2637,19 @@ joint constraints its rig file names
 new class ragdolls correctly because its bones are already the right length.
 **A joint has soft stops inside its hard ones and a center**, the rig's natural
 body posture (NASA's for the humanoid, the fossil death pose for the raptor):
-inside the soft stops it is only damped, between soft and hard it springs
-toward its center, harder the deeper, and the hard stop is the projection it
-always was. No spring acts inside the soft stops, since a force that never dies
-out is what makes a corpse crawl. **Twist is enforced the same way**: two
+every joint is damped, between soft and hard it springs back toward the soft
+stop, harder the deeper, and the hard stop is the projection it always was. The
+spring and damping change velocities once a tick (`drive_joints`), so the
+damping works against the spring; moved as positions, a sprung joint swung
+through its range. No spring acts inside the soft stops, since a force that
+never dies out is what makes a corpse crawl, and the spring fades as the corpse
+grows drowsy. **A joint never turns the whole body**: it acts on its child
+alone, so the turn each joint pass and spring kick gives the body is taken back
+by turning every point together (`take_back_turn`), about the vertical alone
+for the kicks once drowsy. Without it a stop-sign kill spun a body two and a
+half turns on the floor, and a contorted body floating with no gravity spun
+itself up; `a_contorted_body_untangles_without_spinning` and
+`stop_sign_kills_settle_without_spinning` are what fail. **Twist is enforced the same way**: two
 points cannot see a bone's roll, so every jointed bone carries its twist from
 its joint's rest as an angle of its own (`Roll`), seeded from the death pose,
 under Verlet like the points and held by its joint's `twist` axis; a frame a

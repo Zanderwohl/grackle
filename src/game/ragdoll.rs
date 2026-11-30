@@ -113,16 +113,23 @@ const STICK_SPEED: f32 = 0.25;
 /// percent.
 const LIMIT_RELAXATION: f32 = 0.5;
 
-/// Per tick, the share of the way back to its soft stop a joint past it is pulled, at the soft stop
-/// and at its hard one; squared in between. Pulled to the soft stop rather than the center, the
-/// pull starts at nothing there, so a joint resting against it is not kicked. See
-/// `documentation/skeleton-files.md`.
+/// Past a soft stop, the turn per tick a joint gains toward the stop for each radian it is past,
+/// at the soft stop and at the hard one; squared in between. A velocity, not a move: see
+/// [`Ragdoll::drive_joints`]. Toward the stop rather than the center, so it starts at nothing.
 const SOFT_SPRING: [f32; 2] = [0.04, 0.6];
 
-/// Per tick, the share of a joint's turn since the last tick taken back while it is inside its
-/// soft stops. Damping, not a spring: it pulls toward nothing, so it cannot hold a corpse up or
-/// walk it across a floor.
-const SOFT_DAMPING: f32 = 0.05;
+/// The share of a joint's turn relative to its parent taken away each tick, anywhere in its range.
+/// Damping, not a spring: it pulls toward nothing, so it cannot hold a corpse up or walk it across
+/// a floor.
+const JOINT_DAMPING: f32 = 0.05;
+
+/// Extra damping past a soft stop, as a share of the spring's critical damping, so a joint sprung
+/// back does not swing through its range.
+const SPRING_DAMPING_RATIO: f32 = 0.5;
+
+/// See [`Ragdoll::take_back_turn`]: a share of the sum of the body's moments of inertia added to
+/// each, so a turn about an axis it has little inertia about is mostly left alone.
+const TURN_BACK_PADDING: f32 = 0.01;
 
 /// Per pass, the share of a hinge's bend out of its plane taken up by turning its parent's twist
 /// rather than by pushing the bone back into the plane, at a right-angle bend; less as it
@@ -130,12 +137,6 @@ const SOFT_DAMPING: f32 = 0.05;
 /// turned by anything, and a knee lying across a floor it cannot fold against flails rather than
 /// rolling its thigh to fold along it.
 const ROLL_FOLLOWS: f32 = 0.5;
-
-/// A share per tick as a share per pass, so the joints do not stiffen with
-/// [`SOLVER_ITERATIONS`].
-fn per_pass(per_tick: f32) -> f32 {
-    1.0 - (1.0 - per_tick.clamp(0.0, 1.0)).powf(1.0 / SOLVER_ITERATIONS as f32)
-}
 
 /// How far, in meters, the furthest point may drift over [`SLEEP_AFTER`]
 /// before a corpse counts as settled.
@@ -285,8 +286,9 @@ pub struct Ragdoll {
     /// on arriving, so a leg landing foot, knee, then hip is one strike.
     #[serde(skip)]
     grounded: bool,
-    /// Per bone, where it pointed in its own rest frame at the end of the last step: what the
-    /// joints' damping eases toward. Empty until a step has run.
+    /// Per bone, where it pointed in its own rest frame at the end of the last step, so
+    /// [`Ragdoll::drive_joints`] can read how fast it turns against its parent. Empty until a step
+    /// has run.
     #[serde(skip)]
     last_local: Vec<Vec3>,
 }
@@ -311,6 +313,13 @@ pub enum BlownApart {
 /// tick.
 #[derive(Component, Debug)]
 pub struct Ragdolled;
+
+/// What [`Ragdoll::nudge`] changes.
+#[derive(Clone, Copy)]
+enum Moves {
+    Positions,
+    Velocities,
+}
 
 /// One end of one bone, under Verlet integration.
 ///
@@ -552,9 +561,21 @@ impl Ragdoll {
         // bone left slightly the wrong length does not show, because
         // [`Ragdoll::pose`] draws through forward kinematics.
         let root = self.root_frame();
-        for pass in 0..SOLVER_ITERATIONS {
+        for _ in 0..SOLVER_ITERATIONS {
             self.hold_together(skeleton);
-            let limited = self.hold_joints(skeleton, root, &touching, &rolled, pass + 1 == SOLVER_ITERATIONS);
+            let before: Scratch<Vec3, POINTS_ON_THE_STACK> = {
+                let mut was = Scratch::new(self.points.len(), Vec3::ZERO);
+                for (was, point) in was.iter_mut().zip(&self.points) {
+                    *was = point.at;
+                }
+                was
+            };
+            let limited = self.hold_joints(skeleton, root, &touching);
+            let mut added = Scratch::<Vec3, POINTS_ON_THE_STACK>::new(self.points.len(), Vec3::ZERO);
+            for ((added, point), was) in added.iter_mut().zip(&self.points).zip(before.iter()) {
+                *added = point.at - *was;
+            }
+            self.take_back_turn(&added, Moves::Positions, false);
             // Where a limit and the distances disagree, the limits add
             // momentum every pass, the same way, and a leg skated across a
             // floor at 0.6 m/s on it. The whole piece moving back changes no
@@ -595,6 +616,133 @@ impl Ragdoll {
             let turned = turn_to(*was, roll.at) * (1.0 - drowsy * DROWSY_DRAG);
             roll.at = turn_to(0.0, *was + turned);
             roll.previous = roll.at - turned * (1.0 - drowsy * DROWSY_DRAG);
+        }
+        self.drive_joints(skeleton, drowsy);
+    }
+
+    /// The soft stops and damping, as changes to each joint's turn relative to its parent, once a
+    /// tick once the bones are where they end up. As velocities rather than moves, the damping
+    /// works against the spring wherever the joint is, so a joint sprung back slows rather than
+    /// carrying the spring's speed through its range. Each is a turn of the bone about its middle
+    /// and the opposite turn of its parent, so no joint propels or spins the corpse.
+    fn drive_joints(&mut self, skeleton: &Skeleton, drowsy: f32) {
+        let bones = skeleton.bones();
+        let root = self.root_frame();
+        let mut frames = Scratch::<Quat, BONES_ON_THE_STACK>::new(bones.len(), Quat::IDENTITY);
+        let fresh = self.last_local.len() != bones.len();
+        if fresh {
+            self.last_local = vec![Vec3::Y; bones.len()];
+        }
+        let before: Vec<Vec3> = self.points.iter().map(|point| point.previous).collect();
+        let mut momentum = Vec3::ZERO;
+        // Faded out as the corpse grows drowsy: a joint the floor will not let reach its soft stop
+        // otherwise keeps rolling the body over.
+        let spring = |depth: f32| (SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth) * (1.0 - drowsy);
+        let damping = |depth: f32, spring: f32| {
+            let past = if depth > 0.0 { SPRING_DAMPING_RATIO * 2.0 * spring.sqrt() } else { 0.0 };
+            (JOINT_DAMPING + past).min(1.0)
+        };
+        for (index, bone) in bones.iter().enumerate() {
+            if !self.kept[index] {
+                frames[index] = loose_frame(bone, &frames[..index]);
+                continue;
+            }
+            let (rest, world, _) = self.frame(index, bone, &frames[..index], root);
+            frames[index] = world;
+            if !bone.parent.is_some_and(|parent| self.kept[parent]) {
+                continue;
+            }
+            let along = self.points[index * 2 + 1].at - self.points[index * 2].at;
+            let Some(local) = (rest.inverse() * along).try_normalize() else { continue };
+            let turning = if fresh { Vec3::ZERO } else { local - self.last_local[index] };
+            self.last_local[index] = local;
+            let constraint = &bone.constraint;
+            let depth = constraint.depth(local);
+            let pull = if depth > 0.0 { spring(depth) } else { 0.0 };
+            let change = (constraint.nearest_soft(local) - local) * pull - turning * damping(depth, pull);
+            let push = rest * change * bone.length / self.points[index * 2 + 1].inverse_mass;
+            self.nudge(index * 2 + 1, push, Moves::Velocities);
+            momentum += push;
+
+            let twist = &constraint.twist;
+            let roll = &mut self.roll[index];
+            let depth = twist.depth(roll.at);
+            let pull = if depth > 0.0 { spring(depth) } else { 0.0 };
+            let turned = turn_to(roll.previous, roll.at);
+            roll.previous -= turn_to(roll.at, twist.soft_clamp(roll.at)) * pull - turned * damping(depth, pull);
+        }
+        // A joint pushes only its child, so the push it gives the whole body is taken back off all
+        // of it, or a joint pressed against the floor walks the corpse across it.
+        let back = momentum / self.mass();
+        for point in kept_points(&self.kept, self.points.iter_mut()) {
+            point.previous += back;
+        }
+        // Lying still, the floor takes the torque a joint pressing on it gives the body, and
+        // turning the body back about a level axis walked it across the floor.
+        let added: Vec<Vec3> = self.points.iter().zip(&before).map(|(point, was)| *was - point.previous).collect();
+        self.take_back_turn(&added, Moves::Velocities, drowsy > 0.0);
+    }
+
+    /// Undo the turn of the whole body that `added`, a change to each point (a move or a change
+    /// of speed), makes about its center of mass, by turning every point back together. Changes
+    /// no length or joint angle, so it leaves what the joints did and takes away only the spin
+    /// they gave the body: a joint acts on its child alone, with nothing pushing back on its
+    /// parent, and pushing back on the parent directly sent short parents like the pelvis flying.
+    fn take_back_turn(&mut self, added: &[Vec3], moves: Moves, upright_only: bool) {
+        let kept = &self.kept;
+        let mut mass = 0.0;
+        let mut center = Vec3::ZERO;
+        for point in kept_points(kept, self.points.iter()) {
+            mass += 1.0 / point.inverse_mass;
+            center += point.at / point.inverse_mass;
+        }
+        if mass <= 0.0 {
+            return;
+        }
+        center /= mass;
+        let mut turn = Vec3::ZERO;
+        let mut inertia = Mat3::ZERO;
+        for (point, change) in kept_points(kept, self.points.iter().zip(added)) {
+            let arm = point.at - center;
+            let weight = 1.0 / point.inverse_mass;
+            turn += arm.cross(*change) * weight;
+            inertia += (Mat3::IDENTITY * arm.length_squared() - Mat3::from_cols(arm * arm.x, arm * arm.y, arm * arm.z)) * weight;
+        }
+        if upright_only {
+            // About the vertical alone, which moves every point along a level floor, never into it.
+            let about = inertia.y_axis.y;
+            if about > 1.0e-9 {
+                self.turn_every_point(Vec3::Y * (turn.y / about), center, moves);
+            }
+            return;
+        }
+        // A straight limb has almost no inertia about its length, and undoing a turn about it
+        // exactly spins it like a drill; so each axis is padded by a share of the largest.
+        let padding = (inertia.x_axis.x + inertia.y_axis.y + inertia.z_axis.z) * TURN_BACK_PADDING;
+        let inertia = inertia + Mat3::IDENTITY * padding;
+        if inertia.determinant().abs() < 1.0e-12 {
+            return;
+        }
+        self.turn_every_point(inertia.inverse() * turn, center, moves);
+    }
+
+    /// Every kept point turned back by `back` (radians, or radians a tick) about `center`.
+    fn turn_every_point(&mut self, back: Vec3, center: Vec3, moves: Moves) {
+        for point in kept_points(&self.kept, self.points.iter_mut()) {
+            let undo = back.cross(point.at - center);
+            match moves {
+                Moves::Positions => point.at -= undo,
+                Moves::Velocities => point.previous += undo,
+            }
+        }
+    }
+
+    /// Point `index` given `push`, a momentum: as a move, or as a change of speed.
+    fn nudge(&mut self, index: usize, push: Vec3, moves: Moves) {
+        let point = &mut self.points[index];
+        match moves {
+            Moves::Positions => point.at += push * point.inverse_mass,
+            Moves::Velocities => point.previous -= push * point.inverse_mass,
         }
     }
 
@@ -860,10 +1008,8 @@ impl Ragdoll {
         }
     }
 
-    /// Bring every bone back inside what its joint allows: past its hard stop by projection,
-    /// between its soft and hard stops by a spring toward its center, and inside its soft stops
-    /// by damping alone. The same for its twist, whose damping eases toward `rolled`, each bone's
-    /// twist at the start of the tick.
+    /// Bring every bone back inside its joint's hard stops, its twist included. The soft stops
+    /// and damping are [`Ragdoll::drive_joints`]'s.
     ///
     /// Parents first (see [`Ragdoll::frame`]). Only the tail moves: moving the
     /// head too would fight the joint constraints and the corpse hums.
@@ -873,24 +1019,12 @@ impl Ragdoll {
     /// the corpse across the room.
     ///
     /// Returns the momentum it added, in per-tick units: moving a tail alone is
-    /// not balanced by anything. `last` records where each bone ends up, for the next step's
-    /// damping.
-    fn hold_joints(&mut self, skeleton: &Skeleton, root: Quat, touching: &[Touched], rolled: &[f32], last: bool) -> Vec3 {
+    /// not balanced by anything. The turn it gives the body the caller takes back
+    /// ([`Ragdoll::take_back_turn`]).
+    fn hold_joints(&mut self, skeleton: &Skeleton, root: Quat, touching: &[Touched]) -> Vec3 {
         let bones = skeleton.bones();
         let mut frames = Scratch::<Quat, BONES_ON_THE_STACK>::new(bones.len(), Quat::IDENTITY);
         let mut momentum = Vec3::ZERO;
-        let damping = per_pass(SOFT_DAMPING);
-        if self.last_local.len() != bones.len() {
-            self.last_local = vec![Vec3::Y; bones.len()];
-            for (index, bone) in bones.iter().enumerate() {
-                if self.kept[index] {
-                    let (rest, _, _) = self.frame(index, bone, &frames[..index], root);
-                    let along = self.points[index * 2 + 1].at - self.points[index * 2].at;
-                    self.last_local[index] = (rest.inverse() * along).normalize_or(Vec3::Y);
-                    frames[index] = rest;
-                }
-            }
-        }
 
         for (index, bone) in bones.iter().enumerate() {
             if !self.kept[index] {
@@ -899,43 +1033,19 @@ impl Ragdoll {
             }
             let jointed = bone.parent.is_some_and(|parent| self.kept[parent]);
             if jointed {
-                let twist = &bone.constraint.twist;
                 let roll = self.roll[index].at;
-                let depth = twist.depth(roll);
-                let (toward, share) = if depth > 0.0 {
-                    (twist.soft_clamp(roll), per_pass(SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth))
-                } else {
-                    (rolled[index], damping)
-                };
-                let wanted = twist.clamp(roll + turn_to(roll, toward) * share);
+                let wanted = bone.constraint.twist.clamp(roll);
                 self.roll[index].at = turn_to(0.0, roll + turn_to(roll, wanted) * LIMIT_RELAXATION);
             }
             if let Some(parent) = bone.parent.filter(|_| jointed && bone.constraint.is_hinge()) {
                 self.roll_toward_the_hinge(index, parent, skeleton, &mut frames);
             }
-            let (rest, world, direction) = self.frame(index, bone, &frames[..index], root);
+            let (_, world, direction) = self.frame(index, bone, &frames[..index], root);
             let head = self.points[index * 2].at;
 
-            // The soft stops shape where the joint is headed; the hard stop is reached only
-            // partway, per `LIMIT_RELAXATION`.
-            let mut wanted = direction;
-            if jointed {
-                let constraint = &bone.constraint;
-                let local = rest.inverse() * direction;
-                let depth = constraint.depth(local);
-                let (toward, share) = if depth > 0.0 {
-                    let spring = SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth;
-                    (constraint.nearest_soft(local), per_pass(spring))
-                } else {
-                    (self.last_local[index], damping)
-                };
-                wanted = rest * local.lerp(toward, share).normalize_or(local);
-                if last {
-                    self.last_local[index] = local;
-                }
-            }
+            // The hard stop is reached only partway, per `LIMIT_RELAXATION`.
             let was = (self.points[index * 2 + 1].at - head).normalize_or(direction);
-            let eased = was.lerp(wanted, LIMIT_RELAXATION).normalize_or(wanted);
+            let eased = was.lerp(direction, LIMIT_RELAXATION).normalize_or(direction);
 
             let tail = &mut self.points[index * 2 + 1];
             let moved = touching[index * 2 + 1].clip(head + eased * bone.length - tail.at);
@@ -1876,6 +1986,70 @@ mod tests {
         }
     }
 
+    /// Angular momentum about the center of mass, and the most it could be if every point's speed
+    /// were at right angles to its arm, so a test can ask how much of that it is.
+    fn angular_momentum(corpse: &Ragdoll, dt: f32) -> (Vec3, f32) {
+        let kept: Vec<&Point> = kept_points(&corpse.kept, corpse.points.iter()).collect();
+        let mass: f32 = kept.iter().map(|point| 1.0 / point.inverse_mass).sum();
+        let center = kept.iter().map(|point| point.at / point.inverse_mass).sum::<Vec3>() / mass;
+        let mean = kept.iter().map(|point| (point.at - point.previous) / dt / point.inverse_mass).sum::<Vec3>() / mass;
+        let (mut momentum, mut most) = (Vec3::ZERO, 0.0);
+        for point in &kept {
+            let arm = point.at - center;
+            let velocity = (point.at - point.previous) / dt - mean;
+            momentum += arm.cross(velocity) / point.inverse_mass;
+            most += arm.length() * velocity.length() / point.inverse_mass;
+        }
+        (momentum, most)
+    }
+
+    /// Fails if the joints spin a body: one floating still with every joint between its soft and
+    /// hard stops, with no gravity and nothing to touch, springs back without picking up angular
+    /// momentum, though it may end up turned.
+    #[test]
+    fn a_contorted_body_untangles_without_spinning() {
+        let raptor = crate::common::class_file::tests::builds_with_a_raptor()
+            .rig_for(crate::common::class::Class::Mercenary);
+        let world = a_room();
+        for skeleton in [rig(), raptor] {
+            // Every jointed bone halfway from its soft stop to its hard one, a different side each.
+            let mut pose = Pose::rest();
+            let past = |axis: &mut crate::common::skeleton::joints::JointAxis, side: usize| {
+                let end = side % 2;
+                axis.center = (axis.soft[end] + axis.hard[end]) * 0.5;
+            };
+            for (index, bone) in skeleton.bones().iter().enumerate() {
+                if bone.parent.is_none() {
+                    continue;
+                }
+                let mut stops = bone.constraint;
+                past(&mut stops.flex, index);
+                past(&mut stops.abduct, index / 2);
+                past(&mut stops.twist, index / 3);
+                pose = pose.with(bone.name, stops.center_rotation());
+            }
+            let root = Transform::from_xyz(0.0, 3.0, 0.0);
+            let mut corpse = Ragdoll::from_body(&skeleton, &pose, &root, Vec3::ZERO);
+            let mut worst = (0.0f32, 0.0f32, 0);
+            for tick in 1..=64 * 3 {
+                corpse.step(&skeleton, &world, 0.0, DT);
+                let (momentum, most) = angular_momentum(&corpse, DT);
+                if momentum.length() > worst.0 {
+                    worst = (momentum.length(), most, tick);
+                }
+            }
+            // A whole body weighs one, so these are in m²/s per body.
+            let (momentum, most, tick) = worst;
+            assert!(
+                momentum <= 0.1 * most,
+                "a contorted {} picked up {momentum} at tick {tick}, against {most} if every point swung",
+                skeleton.kind()
+            );
+            let (left, _) = angular_momentum(&corpse, DT);
+            assert!(left.length() < 0.01, "a contorted {} is still turning after 3 s: {}", skeleton.kind(), left.length());
+        }
+    }
+
     /// One stop-sign kill: a body standing at the origin turned by `facing`, moving at `carried`,
     /// swung at along `-Z`; the sign lands `height` up it and `aside` off its middle.
     #[derive(Clone, Copy, Debug)]
@@ -1974,6 +2148,20 @@ mod tests {
         }
         let turn = std::f32::consts::TAU;
         Settling { asleep_after, spin: spin / turn, tumble: tumble / turn }
+    }
+
+    /// Fails if a stop-sign kill sets the body spinning: every fifth of the kills
+    /// `survey_stop_sign_kills` prints turns its length less than a full turn about the vertical
+    /// and lies still within 8 s. Before joints stopped spinning bodies, the worst turned 2.5.
+    #[test]
+    fn stop_sign_kills_settle_without_spinning() {
+        let skeleton = rig();
+        let world = a_room();
+        for kill in StopSignKill::all().into_iter().step_by(5) {
+            let settled = settling(&mut kill.corpse(&skeleton, &world), &skeleton, &world, 8.0);
+            assert!(settled.asleep_after.is_some(), "{kill:?} still moving after 8 s");
+            assert!(settled.spin < 1.0, "{kill:?} spun {} turns", settled.spin);
+        }
     }
 
     /// Prints how every stop-sign kill settles, worst first. Run with `--ignored --nocapture`.
