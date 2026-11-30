@@ -325,9 +325,8 @@ pub fn rig_of(seed: &Seed) -> Skeleton {
     if seed.rig == HUMANOID {
         return default_humanoid().clone();
     }
-    use strum::IntoEnumIterator;
     let builds = crate::common::class::ClassBuilds::shipped();
-    crate::common::class::Class::iter()
+    crate::common::class::Class::known().into_iter()
         .map(|class| builds.rig_for(class))
         .find(|rig| rig.kind() == seed.rig)
         .unwrap_or_else(|| panic!("no shipped class is built on the {} rig", seed.rig))

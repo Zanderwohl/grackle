@@ -290,6 +290,13 @@ checked for, and the gizmo the editor draws all read the same constants. Let
 those drift and a spawn point passes in the editor while wedging a head in the
 ceiling at runtime.
 
+**A class is a key** (`Class`, an interned `&'static str` sent as its key): the shipped ones are
+named constants (`Class::Scout`, `Class::SHIPPED` in display order), and a pack adds one by giving
+it a loadout in `loadouts.toml`, which every loader of class data declares first
+(`weapon_file::declare_classes`), so none depends on which loads first. `Class::known` is every
+class; a name comes from `class.names.{key}`, else the key read as words. The character editor's
+**New Class…** copies a class's build, loadout and modes into the user pack.
+
 What each class is *built* like is pack content: `assets/default/classes.toml`,
 read into the `ClassBuilds` resource by
 [`src/common/class_file.rs`](src/common/class_file.rs). A build taller than
@@ -1649,8 +1656,8 @@ the back of its wrist, and once the figure is no longer the source of that
 rotation it has to be stated on the hold.
 
 **A class may hold a thing differently**, through `HoldSpec::per_class` —
-keyed the way `loadouts.toml` keys a class, which is `Class::key`, moved onto
-the enum from `weapon_file` so how a class is written down lives in one place.
+keyed the way `loadouts.toml` keys a class, which is `Class::key`, so how a
+class is written down lives in one place.
 An override states only what differs. Absence means "not overridden" there and
 "use the default" in the base hold: opposite readings, both honest, because
 they are different questions — which is also why `two_handed` is an `Option` in

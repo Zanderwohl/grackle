@@ -1352,10 +1352,9 @@ mod tests {
     fn a_body_ducked_in_the_air_fits_its_short_box() {
         use crate::common::class::{Class, ClassBuilds};
         use crate::common::skeleton::state::AIRBORNE_PERIOD;
-        use strum::IntoEnumIterator;
         let builds = ClassBuilds::shipped();
         let root = Transform::IDENTITY;
-        for class in Class::iter() {
+        for class in Class::known().into_iter() {
             let skeleton = builds.rig_for(class);
             for step in 0..16 {
                 let seconds = AIRBORNE_PERIOD * step as f32 / 16.0;

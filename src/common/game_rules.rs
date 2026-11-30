@@ -19,7 +19,7 @@ use crate::common::class::Class;
 use crate::common::mode::GameMode;
 use crate::common::weapon::{WeaponCatalog, WeaponId};
 
-const MODES_FILE: &str = "modes.toml";
+pub const MODES_FILE: &str = "modes.toml";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ModeRules {
@@ -47,7 +47,7 @@ impl ModeRules {
     /// What the class picker offers, in its order.
     pub fn allowed_classes(&self) -> Vec<Class> {
         match self.classes.is_empty() {
-            true => Class::iter().collect(),
+            true => Class::known().into_iter().collect(),
             false => self.classes.clone(),
         }
     }
@@ -141,6 +141,7 @@ fn whole() -> f32 {
 
 /// Lowest priority first; a later pack replaces a mode's whole entry.
 pub fn load_modes(assets: &Assets, packs: &[PathBuf]) -> Modes {
+    crate::common::weapon_file::declare_classes(assets, packs);
     let mut modes = Modes::default();
     for pack in packs {
         load_pack(assets, pack, &mut modes);
@@ -251,7 +252,7 @@ mod tests {
         assert_eq!(two.class_for(Some(Class::Scout)), Some(Class::Scout));
         assert_eq!(two.class_for(Some(Class::Spy)), None, "a class the mode leaves out was played");
         assert_eq!(rules(vec![Class::Pyro]).class_for(None), Some(Class::Pyro));
-        assert_eq!(rules(Vec::new()).allowed_classes().len(), Class::iter().count(), "empty allows every class");
+        assert_eq!(rules(Vec::new()).allowed_classes().len(), Class::known().into_iter().count(), "empty allows every class");
     }
 
     /// Breaks if a bot is made a class with nothing to fight with when an armed one is allowed.

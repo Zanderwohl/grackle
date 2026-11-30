@@ -1382,6 +1382,12 @@ invalid = "Lowercase letters, digits and underscores only."
 taken = "A pack already has a rig called { name }."
 cancel = "Cancel"
 
+[character_editor.new_class]
+menu = "New Class…"
+title = "New Class"
+copies = "A copy of the { class }, its build, loadout and modes, in the user pack:"
+taken = "There is a class called { name } already."
+
 [character_editor.save]
 too_tall = "Not saved: { height } cm is taller than the { limit } cm a spawn point is checked for."
 

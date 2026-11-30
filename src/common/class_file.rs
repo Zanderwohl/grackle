@@ -11,7 +11,6 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
-use strum::IntoEnumIterator;
 
 use crate::common::assets::{AssetError, Assets};
 use crate::common::class::{Class, ClassBuilds, TALLEST_CLASS_HEIGHT};
@@ -65,6 +64,7 @@ fn one() -> f32 {
 
 /// Lowest priority first; a later pack replaces a class's whole build.
 pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
+    crate::common::weapon_file::declare_classes(assets, packs);
     let mut builds = ClassBuilds::default();
     for pack in packs {
         load_pack(assets, pack, &mut builds);
@@ -73,7 +73,7 @@ pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
     load_rigs(assets, packs, &mut builds);
     drop_the_too_tall(&mut builds);
 
-    let missing: Vec<String> = Class::iter()
+    let missing: Vec<String> = Class::SHIPPED.into_iter()
         .map(Class::key)
         .filter(|key| !builds.builds.contains_key(key))
         .collect();
@@ -219,7 +219,7 @@ pub(crate) mod tests {
     #[test]
     fn the_default_pack_builds_every_class() {
         let builds = ClassBuilds::shipped();
-        for class in Class::iter() {
+        for class in Class::SHIPPED {
             assert!(builds.builds.contains_key(&Class::key(class)), "{class:?} has no build");
         }
     }

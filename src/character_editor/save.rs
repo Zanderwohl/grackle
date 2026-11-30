@@ -60,19 +60,37 @@ pub fn rewrite_build(original: &str, key: &str, build: &Build) -> Result<String,
 /// A build the file does not have, written as the shipped ones are: `[builds.key]` and
 /// `[builds.key.lengths]`.
 fn insert_build(doc: &mut DocumentMut, key: &str, entry: toml::Table) -> Result<(), String> {
-    let mut builds = toml::Table::new();
-    builds.insert(key.to_owned(), toml::Value::Table(entry));
-    let mut wrapper = toml::Table::new();
-    wrapper.insert("builds".into(), toml::Value::Table(builds));
+    insert_table(doc, Some("builds"), key, entry)
+}
+
+/// `entry` written as a table of its own at `key`, under `parent` if given, nested tables as
+/// headers of their own. Written out by `toml` and read back, so it reads as a hand-written file.
+fn insert_table(doc: &mut DocumentMut, parent: Option<&str>, key: &str, entry: toml::Table) -> Result<(), String> {
+    let mut inner = toml::Table::new();
+    inner.insert(key.to_owned(), toml::Value::Table(entry));
+    let wrapper = match parent {
+        Some(parent) => {
+            let mut outer = toml::Table::new();
+            outer.insert(parent.to_owned(), toml::Value::Table(inner));
+            outer
+        }
+        None => inner,
+    };
     let written: DocumentMut = toml::to_string(&wrapper).map_err(|e| e.to_string())?.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-    let new = written["builds"][key].clone();
-    if doc.get("builds").and_then(Item::as_table_like).is_none() {
-        let mut table = toml_edit::Table::new();
-        table.set_implicit(true);
-        doc.insert("builds", Item::Table(table));
+    match parent {
+        Some(parent) => {
+            if doc.get(parent).and_then(Item::as_table_like).is_none() {
+                let mut table = toml_edit::Table::new();
+                table.set_implicit(true);
+                doc.insert(parent, Item::Table(table));
+            }
+            let new = written[parent][key].clone();
+            doc[parent].as_table_like_mut().ok_or_else(|| format!("`{parent}` is not a table"))?.insert(key, new);
+        }
+        None => {
+            doc.insert(key, written[key].clone());
+        }
     }
-    let builds = doc["builds"].as_table_like_mut().ok_or("`builds` is not a table")?;
-    builds.insert(key, new);
     Ok(())
 }
 
@@ -134,6 +152,88 @@ pub fn save_rig_as_new(pack: &Path, name: &str, rig: &RigFile, copied_from: &Pat
     let start = read_or_empty(copied_from)?;
     let text = rewrite_rig(&start, rig).map_err(|e| format!("{}: {e}", path.display()))?;
     write_atomically(&path, &text)
+}
+
+/// `from`'s build (as edited, `build`), loadout and place in every mode copied as a new class `to`,
+/// all into the `user` pack: its `classes.toml` and `loadouts.toml` gain an entry each, and each
+/// mode allowing `from` is written into its `modes.toml` with `to` after `from`. A later pack
+/// replaces a mode's whole entry, so a mode the user pack lacks is copied whole from the highest
+/// pack that has it. `packs` lowest priority first.
+pub fn copy_class(packs: &[PathBuf], user: &Path, from: &str, to: &str, build: &Build) -> Result<(), String> {
+    use crate::common::game_rules::MODES_FILE;
+    use crate::common::weapon_file::LOADOUTS_FILE;
+    let read = |pack: &Path, file: &str| toml::from_str::<toml::Table>(&std::fs::read_to_string(pack.join(file)).ok()?).ok();
+    let highest = |file: &str, outer: Option<&str>, key: &str| -> Option<toml::Table> {
+        packs.iter().rev().find_map(|pack| {
+            let table = read(pack, file)?;
+            let holder = match outer {
+                Some(outer) => table.get(outer)?.as_table()?.clone(),
+                None => table,
+            };
+            holder.get(key)?.as_table().cloned()
+        })
+    };
+
+    // Every file's text is made before any is written, so a refusal leaves the pack as it was.
+    let classes = classes_path(user);
+    let original = read_or_empty(&classes)?;
+    if build_in(&original, to)?.is_some() {
+        return Err(format!("{} already has a build for {to}", classes.display()));
+    }
+    let classes_text = rewrite_build(&original, to, build).map_err(|e| format!("{}: {e}", classes.display()))?;
+
+    let loadouts = user.join(LOADOUTS_FILE);
+    let original = read_or_empty(&loadouts)?;
+    let mut doc: DocumentMut = original.parse().map_err(|e: toml_edit::TomlError| format!("{}: {e}", loadouts.display()))?;
+    if doc.get("loadouts").and_then(|table| table.get(to)).is_some() {
+        return Err(format!("{} already has a loadout for {to}", loadouts.display()));
+    }
+    insert_table(&mut doc, Some("loadouts"), to, highest(LOADOUTS_FILE, Some("loadouts"), from).unwrap_or_default())?;
+    let loadouts_text = doc.to_string();
+
+    let modes = user.join(MODES_FILE);
+    let original = read_or_empty(&modes)?;
+    let mut doc: DocumentMut = original.parse().map_err(|e: toml_edit::TomlError| format!("{}: {e}", modes.display()))?;
+    let names: std::collections::BTreeSet<String> =
+        packs.iter().filter_map(|pack| read(pack, MODES_FILE)).flat_map(|table| table.keys().cloned().collect::<Vec<_>>()).collect();
+    let mut touched = false;
+    for mode in names {
+        let Some(mut entry) = highest(MODES_FILE, None, &mode) else { continue };
+        let Some(classes) = entry.get_mut("classes").and_then(toml::Value::as_array_mut) else { continue };
+        let Some(at) = classes.iter().position(|class| class.as_str() == Some(from)) else { continue };
+        if classes.iter().any(|class| class.as_str() == Some(to)) {
+            continue;
+        }
+        classes.insert(at + 1, toml::Value::String(to.to_owned()));
+        let listed = entry["classes"].clone();
+        match doc.get_mut(&mode).and_then(Item::as_table_like_mut) {
+            Some(existing) => {
+                existing.insert("classes", Item::Value(crate::common::toml_merge::convert(&listed)));
+            }
+            None => insert_table(&mut doc, None, &mode, entry)?,
+        }
+        touched = true;
+    }
+
+    write_atomically(&classes, &classes_text)?;
+    write_atomically(&loadouts, &loadouts_text)?;
+    if touched {
+        write_atomically(&modes, &doc.to_string())?;
+    }
+    Ok(())
+}
+
+/// Whether any pack's `classes.toml` builds `key` or its `loadouts.toml` gives `key` a loadout.
+pub fn class_in_packs(packs: &[PathBuf], key: &str) -> bool {
+    use crate::common::weapon_file::LOADOUTS_FILE;
+    packs.iter().any(|pack| {
+        [(CLASSES_FILE, "builds"), (LOADOUTS_FILE, "loadouts")].into_iter().any(|(file, table)| {
+            std::fs::read_to_string(pack.join(file))
+                .ok()
+                .and_then(|text| toml::from_str::<toml::Table>(&text).ok())
+                .is_some_and(|parsed| parsed.get(table).and_then(|entries| entries.get(key)).is_some())
+        })
+    })
 }
 
 fn changed(path: &Path) -> String {
@@ -207,5 +307,49 @@ mod tests {
         assert!(save_build(&folder, "scout", &edited, None).is_err(), "a file the editor did not read was written over");
         save_build(&folder, "scout", &edited, Some(&scout)).unwrap();
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// Fails if a copied class does not read back through the game's own loaders: a build, the
+    /// original's loadout and a place in every mode that allowed the original.
+    #[test]
+    fn a_copied_class_has_a_build_a_loadout_and_its_modes() {
+        let root = std::env::temp_dir().join(format!("grackle_copy_class_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (lower, user) = (root.join("default"), root.join("user"));
+        std::fs::create_dir_all(lower.join("rigs")).unwrap();
+        std::fs::create_dir_all(&user).unwrap();
+        for file in ["classes.toml", "loadouts.toml", "modes.toml", "rigs/humanoid.toml"] {
+            std::fs::copy(Path::new(DEFAULT).join(file), lower.join(file)).unwrap();
+        }
+        std::fs::create_dir_all(lower.join("weapons")).unwrap();
+        for entry in std::fs::read_dir(Path::new(DEFAULT).join("weapons")).unwrap().flatten() {
+            std::fs::copy(entry.path(), lower.join("weapons").join(entry.file_name())).unwrap();
+        }
+        let packs = vec![lower, user.clone()];
+        let mut build = crate::common::class::ClassBuilds::shipped().builds["scout"].clone();
+        build.girth = 0.7;
+
+        copy_class(&packs, &user, "scout", "scout_two", &build).unwrap();
+        let assets = crate::common::assets::Assets::default();
+        let copy = crate::common::class::Class::declare("scout_two").unwrap();
+        assert_eq!(crate::common::class_file::load_builds(&assets, &packs).builds["scout_two"], build);
+        let catalog = crate::common::weapon_file::load_catalog(&assets, &packs);
+        let (loadout, original) = (catalog.loadout(copy), catalog.loadout(crate::common::class::Class::Scout));
+        assert!(loadout.is_some() && loadout.map(|l| l.health) == original.map(|l| l.health), "the loadout did not come across");
+        let modes = crate::common::game_rules::load_modes(&assets, &packs);
+        let arena = &modes.0["arena"];
+        let scout = arena.classes.iter().position(|class| *class == crate::common::class::Class::Scout).unwrap();
+        assert_eq!(arena.classes.get(scout + 1), Some(&copy), "{:?}", arena.classes);
+        assert!(!arena.teams, "the arena's other settings were not copied with it");
+        assert!(copy_class(&packs, &user, "scout", "scout_two", &build).is_err(), "a second copy under the same key was written");
+
+        // A build with no loadout takes its key, and a copy refused for it writes nothing.
+        let classes = std::fs::read_to_string(user.join("classes.toml")).unwrap();
+        std::fs::write(user.join("classes.toml"), format!("{classes}\n[builds.half_made]\nscale = 0.9\n")).unwrap();
+        assert!(class_in_packs(&packs, "half_made") && !class_in_packs(&packs, "never_named"));
+        let loadouts = std::fs::read_to_string(user.join("loadouts.toml")).unwrap();
+        assert!(copy_class(&packs, &user, "scout", "half_made", &build).is_err());
+        assert_eq!(std::fs::read_to_string(user.join("loadouts.toml")).unwrap(), loadouts, "a refused copy wrote a loadout");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -2,12 +2,9 @@ use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
-use strum::IntoEnumIterator;
-use strum_macros::EnumIter;
 
 use crate::common::skeleton::rig::{humanoid, Build, Skeleton, HUMANOID};
 use crate::common::skeleton::rig_file::{build_rig, RigFile};
-use crate::get;
 
 /// Meters. The moving body, spawn clearance and the editor's spawn gizmo all
 /// read these constants, so they cannot drift apart. Must stay at least the
@@ -76,70 +73,143 @@ pub fn body_center_from_feet(feet: Vec3) -> Vec3 {
     feet + Vec3::Y * (TALLEST_CLASS_HEIGHT * 0.5)
 }
 
-/// Declaration order is display order only; nothing persists a class by
-/// index. A component because a viewer builds a remote body's rig from it.
-#[derive(
-    Component, EnumIter, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Reflect,
-    Serialize, Deserialize,
-)]
-pub enum Class {
-    #[default]
-    Scout,
-    Soldier,
-    Pyro,
-    Demoman,
-    Heavy,
-    Engineer,
-    Medic,
-    Sniper,
-    Spy,
+/// A class, by the key its pack files name it with (`loadouts.toml`, `classes.toml`,
+/// `modes.toml`). The shipped classes are named constants; a pack declares another by giving it a
+/// loadout ([`Class::declare`]). A component because a viewer builds a remote body's rig from it,
+/// and sent as its key, so a class only the server's pack has still arrives.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Class(&'static str);
+
+#[allow(non_upper_case_globals)]
+impl Class {
+    pub const Scout: Class = Class("scout");
+    pub const Soldier: Class = Class("soldier");
+    pub const Pyro: Class = Class("pyro");
+    pub const Demoman: Class = Class("demoman");
+    pub const Heavy: Class = Class("heavy");
+    pub const Engineer: Class = Class("engineer");
+    pub const Medic: Class = Class("medic");
+    pub const Sniper: Class = Class("sniper");
+    pub const Spy: Class = Class("spy");
     /// The one being escorted.
-    Civilian,
-    /// The placeholder everybody plays as until a class can be picked. Its
-    /// loadout carries one of every kind of action.
+    pub const Civilian: Class = Class("civilian");
+    /// The placeholder everybody plays as until a class can be picked. Its loadout carries one of
+    /// every kind of action.
     ///
-    /// A corpse's build is read off its rig, never keyed on a class; a body
-    /// need not have one.
-    Mercenary,
-    /// Two legs, a long neck, a tail and two short arms that grip a weapon: the first class
-    /// built on a rig file (`rigs/raptor.toml`).
-    Raptor,
+    /// A corpse's build is read off its rig, never keyed on a class; a body need not have one.
+    pub const Mercenary: Class = Class("mercenary");
+    /// Two legs, a long neck, a tail and two short arms that grip a weapon: the first class built
+    /// on a rig file (`rigs/raptor.toml`).
+    pub const Raptor: Class = Class("raptor");
+
+    /// In display order.
+    pub const SHIPPED: [Class; 12] = [
+        Class::Scout,
+        Class::Soldier,
+        Class::Pyro,
+        Class::Demoman,
+        Class::Heavy,
+        Class::Engineer,
+        Class::Medic,
+        Class::Sniper,
+        Class::Spy,
+        Class::Civilian,
+        Class::Mercenary,
+        Class::Raptor,
+    ];
+}
+
+/// Classes packs have declared beyond [`Class::SHIPPED`], in the order they were first named.
+static DECLARED: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+
+/// The most classes a process declares. Each is leaked for the process's life and a server's keys
+/// arrive off the wire, so a server sending endless new ones cannot grow a client without bound.
+const MOST_DECLARED: usize = 256;
+
+impl Default for Class {
+    fn default() -> Self {
+        Class::Scout
+    }
+}
+
+impl std::fmt::Debug for Class {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl Serialize for Class {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for Class {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let key = String::deserialize(deserializer)?;
+        Class::declare(&key).ok_or_else(|| serde::de::Error::custom(format!("`{key}` is not a class key")))
+    }
 }
 
 impl Class {
-    /// The data-file key, derived from the variant (`snake_case`) so no table
-    /// can fall out of step with the enum.
     pub fn key(class: Class) -> String {
-        let name = format!("{class:?}");
-        let mut key = String::with_capacity(name.len() + 2);
-        for (index, character) in name.char_indices() {
-            if character.is_uppercase() && index > 0 {
-                key.push('_');
-            }
-            key.extend(character.to_lowercase());
-        }
-        key
+        class.0.to_owned()
     }
 
+    pub fn as_str(self) -> &'static str {
+        self.0
+    }
+
+    /// Whether `key` can name a class: lowercase letters, digits and underscores, which keeps it a
+    /// TOML bare key and a lang key in every pack.
+    pub fn is_key(key: &str) -> bool {
+        !key.is_empty() && key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    }
+
+    /// A class already shipped or declared.
     pub fn named(key: &str) -> Option<Class> {
-        Class::iter().find(|class| Self::key(*class) == key)
+        if let Some(shipped) = Class::SHIPPED.into_iter().find(|class| class.0 == key) {
+            return Some(shipped);
+        }
+        let declared = DECLARED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        declared.iter().find(|known| **known == key).map(|known| Class(known))
     }
 
-    pub fn name(&self) -> String {
-        match self {
-            Class::Scout => get!("class.names.scout"),
-            Class::Soldier => get!("class.names.soldier"),
-            Class::Pyro => get!("class.names.pyro"),
-            Class::Demoman => get!("class.names.demoman"),
-            Class::Heavy => get!("class.names.heavy"),
-            Class::Engineer => get!("class.names.engineer"),
-            Class::Medic => get!("class.names.medic"),
-            Class::Sniper => get!("class.names.sniper"),
-            Class::Spy => get!("class.names.spy"),
-            Class::Mercenary => get!("class.names.mercenary"),
-            Class::Civilian => get!("class.names.civilian"),
-            Class::Raptor => get!("class.names.raptor"),
+    /// The class `key` names, declaring it if no pack has yet; `None` for a key that cannot be one.
+    pub fn declare(key: &str) -> Option<Class> {
+        if let Some(class) = Class::named(key) {
+            return Some(class);
         }
+        if !Class::is_key(key) {
+            return None;
+        }
+        let mut declared = DECLARED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(&known) = declared.iter().find(|known| **known == key) {
+            return Some(Class(known));
+        }
+        if declared.len() >= MOST_DECLARED {
+            warn!("`{key}` is not declared as a class: {MOST_DECLARED} already are");
+            return None;
+        }
+        // Leaked once per class for the process, which is what lets a class stay `Copy`.
+        let key: &'static str = Box::leak(key.to_owned().into_boxed_str());
+        declared.push(key);
+        Some(Class(key))
+    }
+
+    /// Every class: the shipped ones in display order, then those packs declared.
+    pub fn known() -> Vec<Class> {
+        let declared = DECLARED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        Class::SHIPPED.into_iter().chain(declared.iter().map(|key| Class(key))).collect()
+    }
+
+    /// The lang file's name for it, else its key read as words.
+    pub fn name(&self) -> String {
+        crate::common::lang::get_maybe(&["class", "names", self.0]).unwrap_or_else(|| {
+            let words = self.0.replace('_', " ");
+            let mut letters = words.chars();
+            letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+        })
     }
 }
 
@@ -169,7 +239,7 @@ impl ClassBuilds {
 
     /// The classes built as the humanoid, which the humanoid's own tests are about.
     pub fn humanoids(&self) -> impl Iterator<Item = Class> + '_ {
-        Class::iter().filter(|class| self.of(*class).rig == HUMANOID)
+        Class::known().into_iter().filter(|class| self.builds.get(&Class::key(*class)).is_some_and(|build| build.rig == HUMANOID))
     }
 
     pub fn rig_for(&self, class: Class) -> Skeleton {
@@ -200,7 +270,6 @@ impl ClassBuilds {
 
 #[cfg(test)]
 mod tests {
-    use strum::IntoEnumIterator;
 
     use super::*;
     
@@ -208,7 +277,7 @@ mod tests {
     /// would pass the editor and wedge a head in the ceiling at runtime.
     #[test]
     fn no_class_is_taller_than_the_clearance_a_spawn_is_checked_for() {
-        for class in Class::iter() {
+        for class in Class::SHIPPED {
             let height = ClassBuilds::shipped().rig_for(class).height();
             assert!(
                 height <= TALLEST_CLASS_HEIGHT + 1.0e-4,
@@ -221,7 +290,7 @@ mod tests {
     /// grid shows it, and the raptor.
     #[test]
     fn there_are_ten_classes_the_placeholder_and_the_raptor() {
-        assert_eq!(Class::iter().count(), 12);
+        assert_eq!(Class::SHIPPED.len(), 12);
         assert_eq!(ClassBuilds::shipped().humanoids().count(), 11);
     }
 
@@ -230,7 +299,7 @@ mod tests {
     #[test]
     fn every_class_has_a_silhouette_of_its_own() {
         let builds = ClassBuilds::shipped();
-        let all: Vec<Build> = Class::iter().map(|class| builds.of(class)).collect();
+        let all: Vec<Build> = Class::SHIPPED.into_iter().map(|class| builds.of(class)).collect();
         for (index, build) in all.iter().enumerate() {
             for other in &all[index + 1..] {
                 assert_ne!(build, other, "two classes are built identically");
@@ -292,5 +361,17 @@ mod tests {
             belly(&heavy)
         );
     }
-}
 
+    /// Fails if a class only a pack declares does not cross the wire as its key, or a key that
+    /// could not name a class is let in.
+    #[test]
+    fn a_declared_class_crosses_the_wire_by_its_key() {
+        let class = Class::declare("wire_test_class").unwrap();
+        assert_eq!(Class::named("wire_test_class"), Some(class));
+        let bytes = postcard::to_allocvec(&class).unwrap();
+        assert_eq!(postcard::from_bytes::<Class>(&bytes).unwrap(), class);
+        assert_eq!(Class::declare("Not A Key"), None);
+        assert_eq!(Class::Raptor.name(), crate::get!("class.names.raptor"));
+        assert_eq!(class.name(), "Wire test class");
+    }
+}

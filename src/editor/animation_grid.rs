@@ -10,7 +10,6 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy_egui::egui;
 use serde::{Deserialize, Serialize};
-use strum::IntoEnumIterator;
 
 use std::sync::OnceLock;
 
@@ -207,7 +206,7 @@ pub fn cell_table() -> &'static [GridCell] {
 
 /// One body per class, centered on the grid's point.
 pub fn cells() -> Vec<GridCell> {
-    let classes: Vec<Class> = Class::iter().collect();
+    let classes: Vec<Class> = Class::known().into_iter().collect();
     let columns = COLUMN_SPACING;
     let center = (classes.len() as f32 - 1.0) * 0.5;
 
@@ -487,9 +486,9 @@ mod tests {
     #[test]
     fn the_line_is_one_body_per_class() {
         let cells = cells();
-        assert_eq!(cells.len(), Class::iter().count());
+        assert_eq!(cells.len(), Class::known().into_iter().count());
 
-        for class in Class::iter() {
+        for class in Class::known().into_iter() {
             assert_eq!(
                 cells.iter().filter(|cell| cell.class == class).count(),
                 1,
@@ -502,7 +501,7 @@ mod tests {
     /// Catches a state added and never shown, since the rows are written by hand.
     #[test]
     fn every_state_has_a_row() {
-        for state in AnimationState::iter() {
+        for state in <AnimationState as strum::IntoEnumIterator>::iter() {
             assert!(
                 rows().iter().any(|row| row.state == state),
                 "{state:?} is never shown"
@@ -594,7 +593,7 @@ mod tests {
 
     #[test]
     fn neighboring_bodies_do_not_overlap() {
-        let widest = Class::iter().map(body_width).fold(0.0_f32, f32::max);
+        let widest = Class::known().into_iter().map(body_width).fold(0.0_f32, f32::max);
         assert!(
             COLUMN_SPACING >= widest + COLUMN_MARGIN,
             "columns are {COLUMN_SPACING} apart for bodies {widest} wide"

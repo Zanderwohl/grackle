@@ -197,10 +197,16 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
    - [x] Seconds to sleep and turns of spin shown as it falls and after; given up on at twice a
          corpse's life.
 4. **New classes.**
-   - [ ] `Class` as an interned key, the shipped classes as named constants; replication and
-         saved settings unchanged.
-   - [ ] New Class…: a class's build and loadout copied under a new key into the user pack, and
-         added to the modes that allowed the original.
+   - [x] `Class` as an interned key (`&'static str`, leaked once per class), the shipped classes
+         as named constants so code naming one is unchanged; serialized as its key, so a class only
+         the server's pack has still reaches a client. A pack declares a class by giving it a
+         loadout; the builds, catalog and modes loaders each declare first, so none depends on
+         load order. A build for a key no pack declares is still dropped.
+   - [x] New Class… (File menu): the class's build as edited and its loadout copied under a new
+         key into the user pack, and each mode that allowed it written into the user pack's
+         `modes.toml` with the copy after the original (a whole mode entry, since a later pack
+         replaces a mode's entry). The game's loaders read the three files again. Its name is the
+         key read as words until a lang file names it.
 5. **Later: structure.**
    - [ ] Add, rename and remove lengths, checked against every build's `[lengths]`.
    - [ ] A bone's parent, direction, offset, length and constraint.

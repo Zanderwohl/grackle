@@ -173,9 +173,21 @@ pub fn publish_game_rules(
     metadata: Res<MapMetadata>,
     modes: Res<Modes>,
     play_as: Option<Res<crate::common::game_rules::PlayAs>>,
+    catalog: Option<Res<crate::common::weapon::WeaponCatalog>>,
+    mut warned: Local<bool>,
     mut rules: ResMut<GameRules>,
 ) {
     let play_as = play_as.and_then(|play_as| play_as.0);
+    // `--class` takes any key, since it is read before the packs declare theirs.
+    if let (Some(class), Some(catalog)) = (play_as, catalog.as_deref())
+        && !*warned
+        && !catalog.weapons().is_empty()
+    {
+        *warned = true;
+        if catalog.loadout(class).is_none() {
+            warn!("--class {}: no pack gives that class a loadout, so its bodies start with nothing", class.as_str());
+        }
+    }
     if metadata.is_changed() || modes.is_changed() || rules.is_added() {
         let mut mode = modes.of(metadata.game_mode);
         if let Some(class) = play_as {

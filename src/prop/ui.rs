@@ -20,7 +20,6 @@ use bevy::window::PrimaryWindow;
 use bevy_egui::egui::{Id, LayerId, Ui, UiBuilder, UiKind, WidgetText};
 use bevy_egui::{egui, EguiContexts};
 use egui_dock::{DockArea, DockState, TabViewer};
-use strum::IntoEnumIterator;
 
 use crate::common::app_mode::{mode_menu, AppMode};
 use crate::common::edit_menu::{edit_menu, EditAction, EditAvailability};
@@ -2412,7 +2411,7 @@ fn stand_in_ui(ui: &mut Ui, editor: &mut PropEditor) {
             ui.horizontal(|ui| {
                 ui.label(get!("prop.stand_in.class"));
                 egui::ComboBox::from_id_salt("prop_stand_in_class").selected_text(class.name()).show_ui(ui, |ui| {
-                    for candidate in Class::iter() {
+                    for candidate in Class::known().into_iter() {
                         ui.selectable_value(&mut class, candidate, candidate.name());
                     }
                 });
@@ -2453,7 +2452,7 @@ fn fit_toolbar(ui: &mut Ui, figure: &mut ScaleFigure, frame: &mut Option<bool>) 
     egui::ComboBox::from_id_salt("prop_fit_class")
         .selected_text(figure.0.map(|class| class.name()).unwrap_or_default())
         .show_ui(ui, |ui| {
-            for class in Class::iter() {
+            for class in Class::known().into_iter() {
                 ui.selectable_value(&mut figure.0, Some(class), class.name());
             }
         });
@@ -3288,7 +3287,7 @@ mod tests {
 
         layout.switch_to(Workspace::Fit, &mut figure);
         assert_eq!(figure.0, Some(Class::Mercenary), "Fit is never fitted to nobody");
-        let other = Class::iter().find(|class| *class != Class::Mercenary);
+        let other = Class::known().into_iter().find(|class| *class != Class::Mercenary);
         figure.0 = other.or(Some(Class::Mercenary));
         let fitted = figure.0;
 

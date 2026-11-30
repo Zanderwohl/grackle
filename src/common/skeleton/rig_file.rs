@@ -968,10 +968,9 @@ to = [0.0, -0.6, 0.1]
         use crate::common::skeleton::clip::Clip;
         use crate::common::skeleton::play::{apply, Frames};
         use crate::common::skeleton::Reach;
-        use strum::IntoEnumIterator;
         let builds = ClassBuilds::shipped();
         let mut read = 0;
-        for class in Class::iter() {
+        for class in Class::known().into_iter() {
             let rig = builds.rig_for(class);
             let Ok(files) = std::fs::read_dir(format!("assets/default/animations/{}", rig.kind())) else { continue };
             for file in files.flatten() {

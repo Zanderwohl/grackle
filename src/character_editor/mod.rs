@@ -148,6 +148,8 @@ pub struct RigOnDisk {
 pub enum FileRequest {
     Save,
     SaveRigAs(String),
+    /// A copy of the class under this key, in the user pack.
+    NewClass(String),
     Revert,
 }
 
@@ -344,6 +346,17 @@ pub fn rig_name_problem(name: &str, assets: &crate::common::assets::Assets) -> O
     taken.then(|| crate::get!("character_editor.save_rig_as.taken", "name", name))
 }
 
+/// A key for a new class, or why it cannot be one: taken, or not lowercase letters, digits and
+/// underscores.
+pub fn class_name_problem(name: &str, assets: &crate::common::assets::Assets) -> Option<String> {
+    if !Class::is_key(name) {
+        return Some(crate::get!("character_editor.save_rig_as.invalid"));
+    }
+    // A pack file may name a key no loader has declared, as a build with no loadout does.
+    let taken = Class::named(name).is_some() || save::class_in_packs(&assets.packs(), name);
+    taken.then(|| crate::get!("character_editor.new_class.taken", "name", name))
+}
+
 /// Reads the rig the build names from disk once it names another.
 fn know_the_rig_on_disk(mut editor: ResMut<CharacterEditor>, assets: Res<crate::common::assets::Assets>) {
     if editor.rig_on_disk.as_ref().is_some_and(|disk| disk.name == editor.build.rig) {
@@ -363,11 +376,17 @@ fn answer_file_requests(
     mut editor: ResMut<CharacterEditor>,
     mut builds: ResMut<ClassBuilds>,
     assets: Res<crate::common::assets::Assets>,
+    mut changed: MessageWriter<crate::common::assets::PacksChanged>,
 ) {
     let Some(request) = editor.request.take() else { return };
     let outcome = match request {
         FileRequest::Save => save_the_character(&mut editor, &mut builds, &assets),
         FileRequest::SaveRigAs(name) => save_the_rig_as(&mut editor, &assets, &name),
+        FileRequest::NewClass(name) => copy_the_class(&mut editor, &mut builds, &assets, &name).map(|()| {
+            // The catalog and the modes read the new class's loadout and places again.
+            let only = ["classes.toml", "loadouts.toml", "modes.toml"].map(String::from).to_vec();
+            changed.write(crate::common::assets::PacksChanged { only: Some(only) });
+        }),
         FileRequest::Revert => {
             // One undo step, since the checkpoint sees the change.
             editor.build = builds.of(editor.class);
@@ -418,6 +437,21 @@ fn save_the_character(editor: &mut CharacterEditor, builds: &mut ClassBuilds, as
     info!("Saved the {key} build and the {} rig", disk.name);
     *builds = crate::common::class_file::load_builds(assets, &assets.match_packs());
     editor.rig_on_disk = Some(RigOnDisk { rig: editor.rig.clone(), ..disk });
+    Ok(())
+}
+
+/// The class being edited copied as `name` into the user pack, which the editor then edits.
+fn copy_the_class(editor: &mut CharacterEditor, builds: &mut ClassBuilds, assets: &crate::common::assets::Assets, name: &str) -> Result<(), String> {
+    if let Some(problem) = class_name_problem(name, assets) {
+        return Err(problem);
+    }
+    let user = std::path::PathBuf::from(crate::common::assets::USER_PACK);
+    let packs = assets.match_packs();
+    save::copy_class(&packs, &user, editor.class.as_str(), name, &editor.build)?;
+    let class = Class::declare(name).ok_or_else(|| format!("`{name}` cannot name a class"))?;
+    info!("Copied the {} class as {name} in {}", editor.class.as_str(), user.display());
+    *builds = crate::common::class_file::load_builds(assets, &packs);
+    editor.class = class;
     Ok(())
 }
 
@@ -747,11 +781,13 @@ fn forget_unless_a_class(cache: &mut crate::game::body_mesh::BodyMeshCache, buil
     }
 }
 
-/// Whether two rigs differ in their constraints, or which constraint a bone names, and nothing else.
+/// Whether two rigs differ in their constraints, which constraint a bone names, or `[ragdoll]`, and
+/// nothing else: none of it shapes a part.
 fn differs_only_in_limits(a: &RigFile, b: &RigFile) -> bool {
     let without = |rig: &RigFile| {
         let mut rig = rig.clone();
         rig.constraints.clear();
+        rig.ragdoll = Default::default();
         for bone in &mut rig.bones {
             bone.constraint.clear();
         }
@@ -1114,6 +1150,7 @@ impl Plugin for CharacterEditorPlugin {
                     .run_if(in_state(AppMode::Character)),
             )
             .add_plugins(ui::CharacterUiPlugin);
+        crate::common::assets::ensure_packs_changed(app);
         constraints::configure(app);
     }
 }

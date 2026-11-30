@@ -5,9 +5,8 @@ use bevy::prelude::*;
 use bevy_egui::egui::{self, Id, LayerId, Ui, UiBuilder};
 use bevy_egui::{EguiContexts, EguiTextureHandle};
 use egui_dock::{DockArea, DockState, TabViewer};
-use strum::IntoEnumIterator;
 
-use super::{clips_for_rig, rig_name_problem, shown_name, CharacterEditor, FileRequest, GaitSpeed, Layout, Orbit, Pane, Studio, ViewRects};
+use super::{class_name_problem, clips_for_rig, rig_name_problem, shown_name, CharacterEditor, FileRequest, GaitSpeed, Layout, Orbit, Pane, Studio, ViewRects};
 use crate::anim::body::BodyClips;
 use crate::common::app_mode::{mode_menu, AppMode};
 use crate::common::class::{Class, ClassBuilds};
@@ -35,12 +34,18 @@ enum CharacterTab {
     Rig,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Naming {
+    Rig,
+    Class,
+}
+
 #[derive(Resource)]
 struct CharacterPanels {
     left: DockState<CharacterTab>,
     right: DockState<CharacterTab>,
-    /// The name being typed for a copy of the rig, while that question is up.
-    save_rig_as: Option<String>,
+    /// The name being typed for a copy of the rig or the class, while that question is up.
+    naming: Option<(Naming, String)>,
 }
 
 impl Default for CharacterPanels {
@@ -48,7 +53,7 @@ impl Default for CharacterPanels {
         Self {
             left: DockState::new(vec![CharacterTab::Animations]),
             right: DockState::new(vec![CharacterTab::Proportions, CharacterTab::Rig]),
-            save_rig_as: None,
+            naming: None,
         }
     }
 }
@@ -141,7 +146,7 @@ impl Tabs<'_> {
         egui::ComboBox::from_label(get!("character_editor.class"))
             .selected_text(self.editor.class.name())
             .show_ui(ui, |ui| {
-                for class in Class::iter() {
+                for class in Class::known().into_iter() {
                     if ui.selectable_label(self.editor.class == class, class.name()).clicked() && self.editor.class != class {
                         self.editor.choose_class(class, self.builds);
                     }
@@ -235,7 +240,11 @@ fn panels(
                 }
                 if ui.button(get!("character_editor.save_rig_as.menu")).clicked() {
                     ui.close_kind(egui::UiKind::Menu);
-                    panels.save_rig_as = Some(String::new());
+                    panels.naming = Some((Naming::Rig, String::new()));
+                }
+                if ui.button(get!("character_editor.new_class.menu")).clicked() {
+                    ui.close_kind(egui::UiKind::Menu);
+                    panels.naming = Some((Naming::Class, String::new()));
                 }
                 ui.separator();
                 if ui.button(get!("file.menu.quit")).clicked() {
@@ -255,7 +264,7 @@ fn panels(
         });
     });
 
-    save_rig_as_question(&ctx, &mut panels.save_rig_as, &mut editor, &assets);
+    name_question(&ctx, &mut panels.naming, &mut editor, &assets);
     let mut tabs = Tabs { report: studio.drop_report(), editor: &mut editor, builds: &builds, clips: &clips, catalog: catalog.as_deref() };
     let CharacterPanels { left, right, .. } = &mut *panels;
     let dock_frame = crate::common::dock::dock_panel_frame(window_ui.style());
@@ -302,27 +311,38 @@ fn handle_edit(action: Option<EditAction>, editor: &mut CharacterEditor) {
     }
 }
 
-/// The name for a copy of the rig in the user pack, refused as it is typed while taken or not a
-/// file name.
-fn save_rig_as_question(ctx: &egui::Context, typing: &mut Option<String>, editor: &mut CharacterEditor, assets: &crate::common::assets::Assets) {
-    let Some(name) = typing.as_mut() else { return };
+/// The name for a copy of the rig or the class in the user pack, refused as it is typed while
+/// taken or not a key.
+fn name_question(ctx: &egui::Context, typing: &mut Option<(Naming, String)>, editor: &mut CharacterEditor, assets: &crate::common::assets::Assets) {
+    let Some((naming, name)) = typing.as_mut() else { return };
+    let naming = *naming;
+    let (title, copies) = match naming {
+        Naming::Rig => (get!("character_editor.save_rig_as.title"), get!("character_editor.save_rig_as.copies", "rig", editor.build.rig.as_str())),
+        Naming::Class => (get!("character_editor.new_class.title"), get!("character_editor.new_class.copies", "class", editor.class.name())),
+    };
     let mut close = false;
-    egui::Window::new(get!("character_editor.save_rig_as.title"))
+    egui::Window::new(title)
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .show(ctx, |ui| {
-            ui.label(get!("character_editor.save_rig_as.copies", "rig", editor.build.rig.as_str()));
+            ui.label(copies);
             let field = ui.text_edit_singleline(name);
             field.request_focus();
-            let problem = rig_name_problem(name, assets);
+            let problem = match naming {
+                Naming::Rig => rig_name_problem(name, assets),
+                Naming::Class => class_name_problem(name, assets),
+            };
             if let Some(problem) = &problem {
                 ui.colored_label(ui.visuals().error_fg_color, problem);
             }
             ui.horizontal(|ui| {
                 let enter = field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
                 if ui.add_enabled(problem.is_none(), egui::Button::new(get!("file.menu.save"))).clicked() || (enter && problem.is_none()) {
-                    editor.request = Some(FileRequest::SaveRigAs(name.clone()));
+                    editor.request = Some(match naming {
+                        Naming::Rig => FileRequest::SaveRigAs(name.clone()),
+                        Naming::Class => FileRequest::NewClass(name.clone()),
+                    });
                     close = true;
                 }
                 if ui.button(get!("character_editor.save_rig_as.cancel")).clicked() || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
@@ -347,7 +367,7 @@ fn character_shortcuts(
         editor.request = Some(FileRequest::Save);
     }
     if chords.save_as {
-        panels.save_rig_as = Some(String::new());
+        panels.naming = Some((Naming::Rig, String::new()));
     }
     handle_edit(
         match (chords.redo, chords.undo) {

@@ -228,6 +228,18 @@ pub fn read_loadouts(assets: &Assets, packs: &[PathBuf]) -> LoadoutFiles {
     LoadoutFiles(files)
 }
 
+/// Declares every class a pack's `loadouts.toml` gives a loadout to, which is how a pack adds a
+/// class. Each loader of class data calls it first, so none depends on which loads first.
+pub fn declare_classes(assets: &Assets, packs: &[PathBuf]) {
+    for (pack, file) in read_loadouts(assets, packs).0 {
+        for key in file.loadouts.keys() {
+            if Class::declare(key).is_none() {
+                warn!("{}/{LOADOUTS_FILE}: `{key}` cannot name a class: lowercase letters, digits and underscores only", pack.display());
+            }
+        }
+    }
+}
+
 /// The hats and weapons a `loadouts.toml` names, for [`crate::common::resource`].
 pub fn resources_named_in_loadouts(text: &str) -> Result<Vec<crate::common::resource::Named>, String> {
     use crate::common::resource::Named;
@@ -364,8 +376,8 @@ fn read(assets: &Assets, pack: &Path, file: &str) -> Option<String> {
 
 fn apply_loadouts(pack: &Path, file: &LoadoutFile, catalog: &mut WeaponCatalog) {
     for (key, entry) in &file.loadouts {
-        let Some(class) = Class::named(key) else {
-            warn!("{}/{LOADOUTS_FILE}: no class called {key}", pack.display());
+        let Some(class) = Class::declare(key) else {
+            warn!("{}/{LOADOUTS_FILE}: `{key}` cannot name a class", pack.display());
             continue;
         };
 
@@ -443,7 +455,6 @@ pub fn default_catalog() -> WeaponCatalog {
 
 #[cfg(test)]
 mod tests {
-    use strum::IntoEnumIterator;
 
     use super::*;
     use crate::common::weapon::WeaponAction;
@@ -467,10 +478,9 @@ mod tests {
     /// Fails if a class states no health of its own, and so silently gets the default.
     #[test]
     fn every_class_states_its_health() {
-        use strum::IntoEnumIterator;
         let catalog = the_default_pack();
         let missing: Vec<Class> =
-            Class::iter().filter(|class| catalog.loadout(*class).and_then(|loadout| loadout.health).is_none()).collect();
+            Class::SHIPPED.into_iter().filter(|class| catalog.loadout(*class).and_then(|loadout| loadout.health).is_none()).collect();
         assert!(missing.is_empty(), "{missing:?} state no health in loadouts.toml");
         assert_eq!(catalog.health_of(Class::Heavy), 300);
     }
@@ -582,7 +592,7 @@ mod tests {
     #[test]
     fn every_class_has_a_key_and_it_is_its_own() {
         let mut keys: Vec<String> = Vec::new();
-        for class in Class::iter() {
+        for class in Class::SHIPPED {
             let key = Class::key(class);
             assert_eq!(Class::named(&key), Some(class), "{key} did not come back as {class:?}");
             assert!(!keys.contains(&key), "two classes are written the same way: {key}");

@@ -252,7 +252,8 @@ impl EditorParams {
         }
 
         let class = match matches.get_one::<String>("class") {
-            Some(key) => Some(crate::common::class::Class::named(key).ok_or_else(|| format!("--class: there is no class called {key:?}"))?),
+            // Declared: the command line is read before the packs' classes are.
+            Some(key) => Some(crate::common::class::Class::declare(key).ok_or_else(|| format!("--class: {key:?} cannot name a class"))?),
             None => None,
         };
 
@@ -413,7 +414,7 @@ mod tests {
         assert_eq!(params.rounds, Some(2));
         assert!(parse(&["--rounds", "0"]).is_err());
         assert_eq!(parse(&["--class", "raptor"]).unwrap().class, Some(crate::common::class::Class::Raptor));
-        assert!(parse(&["--class", "wizard"]).is_err(), "a class nobody defines was taken");
+        assert!(parse(&["--class", "Not A Key"]).is_err(), "a key that cannot name a class was taken");
         let params = parse(&[]).unwrap();
         assert!(params.map.is_none() && params.server_config.is_none() && !params.start_spectating && params.rounds.is_none());
     }

@@ -1547,7 +1547,7 @@ impl AnimTabs<'_> {
             })
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut self.figure.0, None, get!("prop.scene.no_figure"));
-                for class in <Class as strum::IntoEnumIterator>::iter() {
+                for class in Class::known().into_iter() {
                     ui.selectable_value(&mut self.figure.0, Some(class), class.name());
                 }
             });

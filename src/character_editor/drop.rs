@@ -57,7 +57,6 @@ impl Shove {
     }
 }
 
-/// How the last drop went, for the Rig tab.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Report {
     pub seconds: f32,
@@ -127,7 +126,6 @@ impl Dropped {
         self.ragdoll.bounds().map(|(least, most)| (least + most) * 0.5)
     }
 
-    /// Where the body is drawn and how it is posed.
     pub fn pose(&self, skeleton: &Skeleton) -> (Transform, Pose) {
         self.ragdoll.pose(skeleton)
     }
@@ -148,8 +146,7 @@ mod tests {
     use super::*;
     use crate::common::skeleton::rig::{humanoid, Build};
 
-    /// Fails if a dropped body does not come to rest on the studio's floor, or a stop-sign hit spins
-    /// it a turn or more, as the solver's own test bounds it.
+    /// Fails if a dropped body does not come to rest on the studio's floor, or spins a turn or more.
     #[test]
     fn a_dropped_body_falls_asleep_on_the_floor() {
         let skeleton = humanoid(Build::default());

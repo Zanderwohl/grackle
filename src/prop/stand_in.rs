@@ -64,7 +64,8 @@ mod class_key {
 
     pub fn deserialize<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Class, D::Error> {
         let key = String::deserialize(deserializer)?;
-        Class::named(&key).ok_or_else(|| serde::de::Error::custom(format!("no class is called {key:?}")))
+        // Declared, since the loaders that declare a pack's classes may not have run yet.
+        Class::declare(&key).ok_or_else(|| serde::de::Error::custom(format!("{key:?} cannot name a class")))
     }
 }
 
@@ -323,6 +324,13 @@ fn wrap(radians: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fails if a stand-in naming a class no loader has declared yet does not read.
+    #[test]
+    fn a_stand_in_reads_a_class_not_yet_declared() {
+        let stand_in: StandIn = toml::from_str("class = \"stand_in_test_class\"").unwrap();
+        assert_eq!(stand_in.class.as_str(), "stand_in_test_class");
+    }
 
     /// Fails if a yaw measured off the ring disagrees with the turn the body is given.
     #[test]
