@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
 
 use crate::common::assets::{AssetError, Assets};
@@ -18,19 +18,19 @@ use crate::common::class::{Class, ClassBuilds, TALLEST_CLASS_HEIGHT};
 use crate::common::skeleton::rig::{Build, HUMANOID};
 use crate::common::skeleton::rig_file::RigFile;
 
-const CLASSES_FILE: &str = "classes.toml";
+pub const CLASSES_FILE: &str = "classes.toml";
 pub const RIGS_DIR: &str = "rigs";
 
 #[derive(Deserialize)]
-struct ClassFile {
+pub(crate) struct ClassFile {
     #[serde(default)]
-    builds: BTreeMap<String, BuildEntry>,
+    pub(crate) builds: BTreeMap<String, BuildEntry>,
 }
 
 /// A build as written; see [`Build`]. Absent fields are the default build's.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
-struct BuildEntry {
+pub(crate) struct BuildEntry {
     #[serde(default = "humanoid")]
     rig: String,
     #[serde(default = "one")]
@@ -41,6 +41,18 @@ struct BuildEntry {
     girth: f32,
     #[serde(default = "one")]
     belly: f32,
+}
+
+impl From<&Build> for BuildEntry {
+    fn from(build: &Build) -> Self {
+        BuildEntry { rig: build.rig.clone(), scale: build.scale, lengths: build.lengths.clone(), girth: build.girth, belly: build.belly }
+    }
+}
+
+impl From<BuildEntry> for Build {
+    fn from(entry: BuildEntry) -> Self {
+        Build { rig: entry.rig, scale: entry.scale, lengths: entry.lengths, girth: entry.girth, belly: entry.belly }
+    }
 }
 
 fn humanoid() -> String {
@@ -90,27 +102,36 @@ fn load_pack(assets: &Assets, pack: &Path, builds: &mut ClassBuilds) {
         Err(AssetError::NotFound(_)) => return,
         Err(e) => return warn!("{e}; skipping it"),
     };
-    merge(&named, &text, builds);
+    for key in merge(&named, &text, builds) {
+        builds.build_packs.insert(key, pack.to_path_buf());
+    }
 }
 
-fn merge(named: &str, text: &str, builds: &mut ClassBuilds) {
+/// The classes whose builds it took.
+fn merge(named: &str, text: &str, builds: &mut ClassBuilds) -> Vec<String> {
     let file: ClassFile = match toml::from_str(text) {
         Ok(file) => file,
-        Err(e) => return warn!("{named} will not parse, so it is skipped: {e}"),
+        Err(e) => {
+            warn!("{named} will not parse, so it is skipped: {e}");
+            return Vec::new();
+        }
     };
 
+    let mut taken = Vec::new();
     for (key, build) in file.builds {
         if Class::named(&key).is_none() {
             warn!("{named}: there is no class called `{key}`");
             continue;
         }
-        let build = Build { rig: build.rig, scale: build.scale, lengths: build.lengths, girth: build.girth, belly: build.belly };
+        let build = Build::from(build);
         if let Err(why) = check(&build) {
             warn!("{named}: the build for `{key}` is dropped: {why}");
             continue;
         }
-        builds.builds.insert(key, build);
+        builds.builds.insert(key.clone(), build);
+        taken.push(key);
     }
+    taken
 }
 
 /// Every rig a build names, from the highest-priority pack that has it. Named rather than listed,
@@ -118,8 +139,9 @@ fn merge(named: &str, text: &str, builds: &mut ClassBuilds) {
 fn load_rigs(assets: &Assets, packs: &[PathBuf], builds: &mut ClassBuilds) {
     let wanted: std::collections::BTreeSet<String> = builds.builds.values().map(|build| build.rig.clone()).collect();
     for name in wanted {
-        match load_rig(assets, packs, &name) {
-            Ok(rig) => {
+        match find_rig(assets, packs, &name) {
+            Ok((rig, pack)) => {
+                builds.rig_packs.insert(name.clone(), pack);
                 builds.rigs.insert(name, rig);
             }
             Err(why) => {
@@ -133,6 +155,11 @@ fn load_rigs(assets: &Assets, packs: &[PathBuf], builds: &mut ClassBuilds) {
 }
 
 pub fn load_rig(assets: &Assets, packs: &[PathBuf], name: &str) -> Result<RigFile, String> {
+    find_rig(assets, packs, name).map(|(rig, _)| rig)
+}
+
+/// A rig file from the highest-priority pack that has it, and that pack.
+pub fn find_rig(assets: &Assets, packs: &[PathBuf], name: &str) -> Result<(RigFile, PathBuf), String> {
     let relative = format!("{RIGS_DIR}/{name}.toml");
     let mut found = None;
     for pack in packs {
@@ -146,7 +173,7 @@ pub fn load_rig(assets: &Assets, packs: &[PathBuf], name: &str) -> Result<RigFil
     let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
     let rig: RigFile = toml::from_str(&text).map_err(|e| format!("{}/{relative}: {e}", pack.display()))?;
     rig.check(name).map_err(|why| format!("{}/{relative}: {why}", pack.display()))?;
-    Ok(rig)
+    Ok((rig, pack.clone()))
 }
 
 fn check(build: &Build) -> Result<(), String> {
@@ -185,7 +212,7 @@ pub(crate) mod tests {
 
     fn parse(text: &str) -> ClassBuilds {
         let mut builds = ClassBuilds::default();
-        merge("test.toml", text, &mut builds);
+        let _ = merge("test.toml", text, &mut builds);
         builds
     }
 

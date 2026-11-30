@@ -7,7 +7,7 @@ use bevy_egui::{EguiContexts, EguiTextureHandle};
 use egui_dock::{DockArea, DockState, TabViewer};
 use strum::IntoEnumIterator;
 
-use super::{clips_for_rig, shown_name, CharacterEditor, GaitSpeed, Layout, Orbit, Pane, Studio, ViewRects};
+use super::{clips_for_rig, rig_name_problem, shown_name, CharacterEditor, FileRequest, GaitSpeed, Layout, Orbit, Pane, Studio, ViewRects};
 use crate::anim::body::BodyClips;
 use crate::common::app_mode::{mode_menu, AppMode};
 use crate::common::class::{Class, ClassBuilds};
@@ -38,11 +38,17 @@ enum CharacterTab {
 struct CharacterPanels {
     left: DockState<CharacterTab>,
     right: DockState<CharacterTab>,
+    /// The name being typed for a copy of the rig, while that question is up.
+    save_rig_as: Option<String>,
 }
 
 impl Default for CharacterPanels {
     fn default() -> Self {
-        Self { left: DockState::new(vec![CharacterTab::Animations]), right: DockState::new(vec![CharacterTab::Proportions]) }
+        Self {
+            left: DockState::new(vec![CharacterTab::Animations]),
+            right: DockState::new(vec![CharacterTab::Proportions]),
+            save_rig_as: None,
+        }
     }
 }
 
@@ -143,7 +149,7 @@ impl Tabs<'_> {
         ui.checkbox(&mut self.editor.show_bones, get!("character_editor.show_bones"));
         ui.separator();
 
-        let skeleton = self.builds.skeleton(&self.editor.build);
+        let skeleton = self.editor.skeleton(self.builds);
         ui.label(get!("character_editor.constraints.title"));
         let none = get!("character_editor.constraints.none");
         egui::ComboBox::from_label(get!("character_editor.constraints.joint"))
@@ -213,7 +219,7 @@ fn panels(
     mut orbit: ResMut<Orbit>,
     mut rects: ResMut<ViewRects>,
     studio: Res<Studio>,
-    (builds, clips, catalog): (Res<ClassBuilds>, Res<BodyClips>, Option<Res<WeaponCatalog>>),
+    (builds, clips, catalog, assets): (Res<ClassBuilds>, Res<BodyClips>, Option<Res<WeaponCatalog>>, Res<crate::common::assets::Assets>),
     mut next_mode: ResMut<NextState<AppMode>>,
     // Optional: a build with no `NetPlugin` is a closed game, its own authority.
     role: Option<Res<NetRole>>,
@@ -233,23 +239,37 @@ fn panels(
     let mut quit = false;
     egui::Panel::top("character_menu_bar").resizable(false).show(&mut window_ui, |ui| {
         egui::MenuBar::new().ui(ui, |ui| {
-            // Nothing in this mode is a file yet, so the File menu holds only Quit.
+            let unsaved = editor.unsaved(&builds);
             ui.menu_button(get!("file.menu.title"), |ui| {
+                if ui.add_enabled(unsaved, egui::Button::new(get!("file.menu.save"))).clicked() {
+                    ui.close_kind(egui::UiKind::Menu);
+                    editor.request = Some(FileRequest::Save);
+                }
+                if ui.button(get!("character_editor.save_rig_as.menu")).clicked() {
+                    ui.close_kind(egui::UiKind::Menu);
+                    panels.save_rig_as = Some(String::new());
+                }
+                ui.separator();
                 if ui.button(get!("file.menu.quit")).clicked() {
                     ui.close_kind(egui::UiKind::Menu);
                     quit = true;
                 }
             });
-            let available = EditAvailability { undo: editor.can_undo(), redo: editor.can_redo(), revert: false };
+            let available = EditAvailability { undo: editor.can_undo(), redo: editor.can_redo(), revert: unsaved };
             edit_menu(ui, available, &mut edit);
             mode_menu(ui, AppMode::Character, role.as_deref(), &mut mode);
             ui.separator();
-            ui.label(editor.class.name());
+            let star = if unsaved { "*" } else { "" };
+            ui.label(format!("{} · {}{star}", editor.class.name(), editor.build.rig));
+            if let Some(why) = &editor.save_error {
+                ui.colored_label(ui.visuals().error_fg_color, why);
+            }
         });
     });
 
+    save_rig_as_question(&ctx, &mut panels.save_rig_as, &mut editor, &assets);
     let mut tabs = Tabs { editor: &mut editor, builds: &builds, clips: &clips, catalog: catalog.as_deref() };
-    let CharacterPanels { left, right } = &mut *panels;
+    let CharacterPanels { left, right, .. } = &mut *panels;
     let dock_frame = crate::common::dock::dock_panel_frame(window_ui.style());
     egui::Panel::left("character_left").resizable(true).default_size(260.0).frame(dock_frame).show(&mut window_ui, |ui| {
         DockArea::new(left)
@@ -289,14 +309,58 @@ fn handle_edit(action: Option<EditAction>, editor: &mut CharacterEditor) {
     match action {
         Some(EditAction::Undo) => editor.undo(),
         Some(EditAction::Redo) => editor.redo(),
-        // Nothing is saved, so the menu grays Revert out.
-        Some(EditAction::Revert) | None => {}
+        Some(EditAction::Revert) => editor.request = Some(FileRequest::Revert),
+        None => {}
+    }
+}
+
+/// The name for a copy of the rig in the user pack, refused as it is typed while taken or not a
+/// file name.
+fn save_rig_as_question(ctx: &egui::Context, typing: &mut Option<String>, editor: &mut CharacterEditor, assets: &crate::common::assets::Assets) {
+    let Some(name) = typing.as_mut() else { return };
+    let mut close = false;
+    egui::Window::new(get!("character_editor.save_rig_as.title"))
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+        .show(ctx, |ui| {
+            ui.label(get!("character_editor.save_rig_as.copies", "rig", editor.build.rig.as_str()));
+            let field = ui.text_edit_singleline(name);
+            field.request_focus();
+            let problem = rig_name_problem(name, assets);
+            if let Some(problem) = &problem {
+                ui.colored_label(ui.visuals().error_fg_color, problem);
+            }
+            ui.horizontal(|ui| {
+                let enter = field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                if ui.add_enabled(problem.is_none(), egui::Button::new(get!("file.menu.save"))).clicked() || (enter && problem.is_none()) {
+                    editor.request = Some(FileRequest::SaveRigAs(name.clone()));
+                    close = true;
+                }
+                if ui.button(get!("character_editor.save_rig_as.cancel")).clicked() || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+                    close = true;
+                }
+            });
+        });
+    if close {
+        *typing = None;
     }
 }
 
 /// Through the menu's handler, so a chord and its menu entry are one action.
-fn character_shortcuts(actions: Res<crate::common::keybind::Actions>, mut editor: ResMut<CharacterEditor>) {
+fn character_shortcuts(
+    actions: Res<crate::common::keybind::Actions>,
+    builds: Res<ClassBuilds>,
+    mut editor: ResMut<CharacterEditor>,
+    mut panels: ResMut<CharacterPanels>,
+) {
     let chords = crate::common::shortcuts::chords(&actions);
+    if chords.save && editor.unsaved(&builds) {
+        editor.request = Some(FileRequest::Save);
+    }
+    if chords.save_as {
+        panels.save_rig_as = Some(String::new());
+    }
     handle_edit(
         match (chords.redo, chords.undo) {
             (true, _) => Some(EditAction::Redo),

@@ -153,6 +153,12 @@ pub struct ClassBuilds {
     pub builds: BTreeMap<String, Build>,
     /// The rig files the builds name, by name, each already checked.
     pub rigs: BTreeMap<String, RigFile>,
+    /// The pack each build was read from, for the character editor to save it back there.
+    #[serde(skip)]
+    pub build_packs: BTreeMap<String, std::path::PathBuf>,
+    /// The pack each rig file was read from.
+    #[serde(skip)]
+    pub rig_packs: BTreeMap<String, std::path::PathBuf>,
 }
 
 impl ClassBuilds {

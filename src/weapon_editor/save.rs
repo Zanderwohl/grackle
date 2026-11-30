@@ -8,7 +8,9 @@
 
 use std::path::Path;
 
-use toml_edit::{Array, DocumentMut, InlineTable, Item, TableLike, Value};
+use toml_edit::{DocumentMut, Item, Value};
+
+use crate::common::toml_merge::{convert, merge, to_table};
 
 use crate::common::weapon_file::{parse_weapon, weapon_path, WeaponEntry};
 
@@ -167,70 +169,6 @@ pub fn rename_in_pack(pack: &Path, renames: &[(String, String)]) -> Result<bool,
     std::fs::write(&partial, text).map_err(|e| format!("{}: {e}", partial.display()))?;
     std::fs::rename(&partial, &path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(true)
-}
-
-fn to_table(entry: &WeaponEntry) -> Result<toml::Table, String> {
-    match toml::Value::try_from(entry).map_err(|e| e.to_string())? {
-        toml::Value::Table(table) => Ok(table),
-        _ => Err("a weapon did not serialize as a table".into()),
-    }
-}
-
-/// `before` is what `old` parsed to, so a key it has and `old` lacks was left to its default.
-fn merge(old: &mut dyn TableLike, before: &toml::Table, after: &toml::Table) {
-    for (key, new) in after {
-        let was = before.get(key);
-        if was == Some(new) {
-            continue;
-        }
-        match old.get_mut(key) {
-            Some(item) => match (was, new, item.as_table_like_mut()) {
-                (Some(toml::Value::Table(was)), toml::Value::Table(new), Some(nested)) => {
-                    merge(nested, was, new)
-                }
-                _ => replace(item, new),
-            },
-            None => {
-                old.insert(key, Item::Value(convert(new)));
-            }
-        }
-    }
-    // Only keys serde knows: one it ignores is somebody's, not ours to drop.
-    for key in before.keys().filter(|key| !after.contains_key(*key)) {
-        old.remove(key);
-    }
-}
-
-/// Keeps the spacing around the value it replaces.
-fn replace(item: &mut Item, new: &toml::Value) {
-    match item.as_value_mut() {
-        Some(value) => {
-            let decor = value.decor().clone();
-            *value = convert(new);
-            *value.decor_mut() = decor;
-        }
-        None => *item = Item::Value(convert(new)),
-    }
-}
-
-/// Nested tables become inline, the shipped style.
-fn convert(value: &toml::Value) -> Value {
-    match value {
-        toml::Value::String(s) => Value::from(s.as_str()),
-        toml::Value::Integer(i) => Value::from(*i),
-        // Every float in a weapon is an `f32`, widened on the way through serde.
-        toml::Value::Float(f) => Value::from(crate::prop::nice_f32::widen(*f as f32)),
-        toml::Value::Boolean(b) => Value::from(*b),
-        toml::Value::Datetime(d) => Value::from(d.to_string()),
-        toml::Value::Array(items) => Value::Array(items.iter().map(convert).collect::<Array>()),
-        toml::Value::Table(table) => {
-            let mut inline = InlineTable::new();
-            for (key, value) in table {
-                inline.insert(key, convert(value));
-            }
-            Value::InlineTable(inline)
-        }
-    }
 }
 
 #[cfg(test)]

@@ -49,6 +49,7 @@ pub mod picker;
 pub mod preview_grid;
 pub mod library;
 pub mod list_row;
+pub mod toml_merge;
 pub mod trash;
 pub(crate) mod painter;
 pub(crate) mod ray;

@@ -1332,6 +1332,17 @@ joint = "Joint"
 none = "None"
 show_all = "Show all constraints"
 
+[character_editor.save_rig_as]
+menu = "Save Rig as New…"
+title = "Save Rig as New"
+copies = "A copy of { rig } in the user pack, which this class's build will name:"
+invalid = "Lowercase letters, digits and underscores only."
+taken = "A pack already has a rig called { name }."
+cancel = "Cancel"
+
+[character_editor.save]
+too_tall = "Not saved: { height } cm is taller than the { limit } cm a spawn point is checked for."
+
 # A bone named for its side of the body, in the Joint list.
 [character_editor.sides]
 left = "{ name } (left)"

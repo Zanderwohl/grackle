@@ -6,6 +6,7 @@
 //! [`walk_in_place`] drive this body themselves, before the game's pose chain.
 
 pub mod constraints;
+pub mod save;
 pub mod ui;
 
 use bevy::camera::visibility::RenderLayers;
@@ -25,6 +26,7 @@ use crate::common::skeleton::play::{ClipStack, Layer, Playing};
 use crate::common::skeleton::gait::{direction_of, Gait};
 use crate::common::skeleton::ik::{leg_length, stepping};
 use crate::common::skeleton::rig::{Build, Pose, Skeleton, HUMANOID};
+use crate::common::skeleton::rig_file::RigFile;
 use crate::common::skeleton::state::{AnimationPhase, AnimationState, ForcedAnimation};
 use crate::common::skeleton::{PoseInputs, SkeletonAnimator};
 use crate::common::taunt::TauntSpec;
@@ -126,8 +128,25 @@ impl GaitSpeed {
     }
 }
 
-/// What undo walks: the class and its build. The clip, weapon and views are view state.
-type Shape = (Class, Build);
+/// What undo walks: the class, its build and the draft of its rig. The clip, weapon and views are
+/// view state.
+type Shape = (Class, Build, RigFile);
+
+/// A rig file as last read from or written to disk, which a save is checked against.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RigOnDisk {
+    pub name: String,
+    pub pack: std::path::PathBuf,
+    pub rig: RigFile,
+}
+
+/// Asked of [`answer_file_requests`], which has the class table and the packs.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FileRequest {
+    Save,
+    SaveRigAs(String),
+    Revert,
+}
 
 const UNDO_DEPTH: usize = 256;
 
@@ -135,6 +154,12 @@ const UNDO_DEPTH: usize = 256;
 pub struct CharacterEditor {
     pub class: Class,
     pub build: Build,
+    /// The rig `build` names, as edited. The class table holds it as saved.
+    pub rig: RigFile,
+    rig_on_disk: Option<RigOnDisk>,
+    pub request: Option<FileRequest>,
+    /// Why the last save or save-as failed.
+    pub save_error: Option<String>,
     /// A name [`BodyClips`] answers; `None` is A-Pose.
     pub clip: Option<String>,
     /// With no clip: the rig's natural body posture rather than its rest.
@@ -161,6 +186,10 @@ impl Default for CharacterEditor {
         Self {
             class: Class::Mercenary,
             build: Build::default(),
+            rig: crate::common::skeleton::rig::humanoid_file().clone(),
+            rig_on_disk: None,
+            request: None,
+            save_error: None,
             clip: None,
             natural: false,
             weapon: None,
@@ -174,7 +203,7 @@ impl Default for CharacterEditor {
             loaded: false,
             undo: Vec::new(),
             redo: Vec::new(),
-            checkpoint: (Class::Mercenary, Build::default()),
+            checkpoint: (Class::Mercenary, Build::default(), crate::common::skeleton::rig::humanoid_file().clone()),
         }
     }
 }
@@ -187,13 +216,26 @@ impl CharacterEditor {
         if build.kind() != self.build.kind() {
             self.clip = None;
             self.joint = None;
+            self.rig = saved_rig(&build, builds);
         }
         self.class = class;
         self.build = build;
     }
 
     fn shape(&self) -> Shape {
-        (self.class, self.build.clone())
+        (self.class, self.build.clone(), self.rig.clone())
+    }
+
+    /// Built from the draft rig, or from the class table's while the draft does not build.
+    pub fn skeleton(&self, builds: &ClassBuilds) -> Skeleton {
+        crate::common::skeleton::rig_file::build_rig(&self.rig, &self.build).unwrap_or_else(|_| builds.skeleton(&self.build))
+    }
+
+    /// Whether the build or the rig differs from what is on disk, as the class table holds it.
+    pub fn unsaved(&self, builds: &ClassBuilds) -> bool {
+        let build = builds.builds.get(&Class::key(self.class)) != Some(&self.build);
+        let rig = self.rig_on_disk.as_ref().is_some_and(|disk| disk.name == self.build.rig && disk.rig != self.rig);
+        build || rig
     }
 
     /// One step per drag or typed number, taken once the pointer and keyboard are free.
@@ -237,7 +279,7 @@ impl CharacterEditor {
         }
     }
 
-    fn restore(&mut self, (class, build): Shape) -> Shape {
+    fn restore(&mut self, (class, build, rig): Shape) -> Shape {
         if build.kind() != self.build.kind() {
             self.clip = None;
             self.joint = None;
@@ -245,6 +287,7 @@ impl CharacterEditor {
         let was = self.shape();
         self.class = class;
         self.build = build;
+        self.rig = rig;
         self.checkpoint = self.shape();
         was
     }
@@ -252,10 +295,118 @@ impl CharacterEditor {
     /// The class table's build, with no history before it.
     fn start_from(&mut self, class: Class, builds: &ClassBuilds) {
         self.choose_class(class, builds);
+        self.rig = saved_rig(&self.build, builds);
         self.checkpoint = self.shape();
         self.undo.clear();
         self.redo.clear();
     }
+}
+
+/// The rig `build` names as the class table holds it, or the compiled-in humanoid.
+fn saved_rig(build: &Build, builds: &ClassBuilds) -> RigFile {
+    builds.rigs.get(&build.rig).cloned().unwrap_or_else(|| crate::common::skeleton::rig::humanoid_file().clone())
+}
+
+/// A name for a new rig file, or why it cannot be one: taken in a pack, or not lowercase letters,
+/// digits and underscores, which a rig file's name has to be to be a path in every pack.
+pub fn rig_name_problem(name: &str, assets: &crate::common::assets::Assets) -> Option<String> {
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+        return Some(crate::get!("character_editor.save_rig_as.invalid"));
+    }
+    let taken = assets.packs().iter().any(|pack| save::rig_path(pack, name).exists());
+    taken.then(|| crate::get!("character_editor.save_rig_as.taken", "name", name))
+}
+
+/// Reads the rig the build names from disk once it names another.
+fn know_the_rig_on_disk(mut editor: ResMut<CharacterEditor>, assets: Res<crate::common::assets::Assets>) {
+    if editor.rig_on_disk.as_ref().is_some_and(|disk| disk.name == editor.build.rig) {
+        return;
+    }
+    let name = editor.build.rig.clone();
+    editor.rig_on_disk = match crate::common::class_file::find_rig(&assets, &assets.match_packs(), &name) {
+        Ok((rig, pack)) => Some(RigOnDisk { name, pack, rig }),
+        Err(why) => {
+            warn!("The character editor could not read the {name} rig: {why}");
+            None
+        }
+    };
+}
+
+fn answer_file_requests(
+    mut editor: ResMut<CharacterEditor>,
+    mut builds: ResMut<ClassBuilds>,
+    assets: Res<crate::common::assets::Assets>,
+) {
+    let Some(request) = editor.request.take() else { return };
+    let outcome = match request {
+        FileRequest::Save => save_the_character(&mut editor, &mut builds, &assets),
+        FileRequest::SaveRigAs(name) => save_the_rig_as(&mut editor, &assets, &name),
+        FileRequest::Revert => {
+            // One undo step, since the checkpoint sees the change.
+            editor.build = builds.of(editor.class);
+            editor.rig = saved_rig(&editor.build, &builds);
+            Ok(())
+        }
+    };
+    match outcome {
+        Ok(()) => editor.save_error = None,
+        Err(why) => {
+            error!("The character editor could not save: {why}");
+            editor.save_error = Some(why);
+        }
+    }
+}
+
+/// The rig in place in its pack, and the build where it came from; a build naming a rig only the
+/// user pack has goes to the user pack, so the default pack never names a file it lacks.
+fn save_the_character(editor: &mut CharacterEditor, builds: &mut ClassBuilds, assets: &crate::common::assets::Assets) -> Result<(), String> {
+    let key = Class::key(editor.class);
+    let disk = editor.rig_on_disk.clone().filter(|disk| disk.name == editor.build.rig).ok_or_else(|| format!("the {} rig's file has not been read", editor.build.rig))?;
+    let build_changed = builds.builds.get(&key) != Some(&editor.build);
+    if build_changed {
+        let height = editor.skeleton(builds).height();
+        if height > TALLEST_CLASS_HEIGHT + 1.0e-4 {
+            return Err(crate::get!(
+                "character_editor.save.too_tall",
+                "height",
+                format!("{:.1}", height * 100.0),
+                "limit",
+                format!("{:.0}", TALLEST_CLASS_HEIGHT * 100.0)
+            ));
+        }
+    }
+    if disk.rig != editor.rig {
+        editor.rig.check(&disk.name)?;
+        save::save_rig(&disk.pack, &disk.name, &editor.rig, &disk.rig)?;
+    }
+    if build_changed {
+        let user = std::path::PathBuf::from(crate::common::assets::USER_PACK);
+        let pack = match disk.pack == user {
+            true => user.clone(),
+            false => builds.build_packs.get(&key).cloned().unwrap_or(user),
+        };
+        let expected = builds.builds.get(&key).filter(|_| builds.build_packs.get(&key) == Some(&pack));
+        save::save_build(&pack, &key, &editor.build, expected)?;
+    }
+    info!("Saved the {key} build and the {} rig", disk.name);
+    *builds = crate::common::class_file::load_builds(assets, &assets.match_packs());
+    editor.rig_on_disk = Some(RigOnDisk { rig: editor.rig.clone(), ..disk });
+    Ok(())
+}
+
+/// A copy of the draft rig under `name` in the user pack, which the build then names.
+fn save_the_rig_as(editor: &mut CharacterEditor, assets: &crate::common::assets::Assets, name: &str) -> Result<(), String> {
+    if let Some(problem) = rig_name_problem(name, assets) {
+        return Err(problem);
+    }
+    let disk = editor.rig_on_disk.clone().ok_or("the rig's file has not been read")?;
+    editor.rig.check(name)?;
+    let user = std::path::PathBuf::from(crate::common::assets::USER_PACK);
+    save::save_rig_as_new(&user, name, &editor.rig, &save::rig_path(&disk.pack, &disk.name))?;
+    info!("Saved the {} rig as {name} in {}", disk.name, user.display());
+    editor.build.rig = name.to_owned();
+    editor.rig_on_disk = Some(RigOnDisk { name: name.to_owned(), pack: user, rig: editor.rig.clone() });
+    Ok(())
 }
 
 /// One orbit for both cameras, so they stay in step.
@@ -340,6 +491,8 @@ pub struct Studio {
     clip: Option<(String, u64, Handle<Clip>)>,
     /// Images whose cameras are being despawned, freed a frame later.
     retired: Vec<Handle<Image>>,
+    /// The draft rig the body was last built from.
+    built_from: Option<RigFile>,
 }
 
 /// Another rig's clips are filed under `{kind}/`, the humanoid's under no folder. A blended state
@@ -483,7 +636,7 @@ fn open_the_studio(
         .spawn((
             CharacterBody,
             editor.class,
-            builds.skeleton(&editor.build),
+            editor.skeleton(&builds),
             Pose::rest(),
             ClipStack::default(),
             Gait::default(),
@@ -497,6 +650,7 @@ fn open_the_studio(
         .id();
     studio.entities.push(body);
     studio.body = Some(body);
+    studio.built_from = Some(editor.rig.clone());
 }
 
 fn equipped(weapon: Option<WeaponId>) -> Equipped {
@@ -515,6 +669,7 @@ fn close_the_studio(
         commands.entity(entity).despawn();
     }
     studio.body = None;
+    studio.built_from = None;
     // Freed a frame later, once the cameras drawing into them are despawned.
     let retiring: Vec<Handle<Image>> = studio.images.iter_mut().filter_map(Option::take).collect();
     studio.retired.extend(retiring);
@@ -605,11 +760,12 @@ fn pose_the_body(
         return;
     };
     class.set_if_neq(editor.class);
-    if *skeleton.build() != editor.build {
+    if *skeleton.build() != editor.build || studio.built_from.as_ref() != Some(&editor.rig) {
         if let Some(cache) = cache.as_deref_mut() {
             forget_unless_a_class(cache, skeleton.build(), &builds);
         }
-        commands.entity(body).insert(builds.skeleton(&editor.build));
+        commands.entity(body).insert(editor.skeleton(&builds));
+        studio.built_from = Some(editor.rig.clone());
     }
 
     let showing = showing(editor.clip.as_deref(), editor.natural);
@@ -852,6 +1008,7 @@ impl Plugin for CharacterEditorPlugin {
                 (
                     (pose_the_body, walk_in_place).chain().before(crate::game::skeleton::advance_animators),
                     (size_the_views, place_the_cameras, measure_the_labels, tint_the_labels),
+                    (know_the_rig_on_disk, answer_file_requests).chain(),
                 )
                     .run_if(in_state(AppMode::Character)),
             )
@@ -970,6 +1127,73 @@ mod tests {
         editor.choose_class(Class::Raptor, &builds);
         assert_eq!(editor.clip, None);
         assert_eq!(editor.joint, None);
+    }
+
+    fn edit_the_knee(rig: &mut RigFile, center: f32) {
+        rig.constraints.iter_mut().find(|entry| entry.name == "knee").unwrap().flex.as_mut().unwrap().center = center;
+    }
+
+    /// Fails if undo does not take back an edit to the draft rig, or the editor does not see it as
+    /// unsaved.
+    #[test]
+    fn undo_takes_back_a_rig_edit_and_it_reads_as_unsaved() {
+        let builds = ClassBuilds::shipped();
+        let mut editor = CharacterEditor::default();
+        editor.start_from(Class::Scout, &builds);
+        editor.rig_on_disk = Some(RigOnDisk { name: HUMANOID.into(), pack: "assets/default".into(), rig: editor.rig.clone() });
+        assert!(!editor.unsaved(&builds), "a fresh class reads as unsaved");
+        let saved = editor.rig.clone();
+        edit_the_knee(&mut editor.rig, -50.0);
+        editor.checkpoint_when_idle(true);
+        assert!(editor.unsaved(&builds));
+        editor.undo();
+        assert_eq!(editor.rig, saved);
+        assert!(!editor.unsaved(&builds));
+    }
+
+    fn a_pack_like_the_default() -> std::path::PathBuf {
+        let folder = std::env::temp_dir().join(format!("grackle_character_pack_{}_{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(folder.join("rigs")).unwrap();
+        std::fs::copy("assets/default/classes.toml", folder.join("classes.toml")).unwrap();
+        std::fs::copy("assets/default/rigs/humanoid.toml", folder.join("rigs/humanoid.toml")).unwrap();
+        folder
+    }
+
+    /// Fails if a save does not write the build and the rig into the pack each came from.
+    #[test]
+    fn a_save_writes_the_build_and_rig_where_they_came_from() {
+        let pack = a_pack_like_the_default();
+        let mut builds = ClassBuilds::shipped();
+        builds.build_packs.insert("scout".into(), pack.clone());
+        let mut editor = CharacterEditor::default();
+        editor.start_from(Class::Scout, &builds);
+        editor.rig_on_disk = Some(RigOnDisk { name: HUMANOID.into(), pack: pack.clone(), rig: editor.rig.clone() });
+        editor.build.girth = 0.8;
+        edit_the_knee(&mut editor.rig, -50.0);
+
+        save_the_character(&mut editor, &mut builds, &crate::common::assets::Assets::default()).unwrap();
+        let classes: crate::common::class_file::ClassFile = toml::from_str(&std::fs::read_to_string(pack.join("classes.toml")).unwrap()).unwrap();
+        assert_eq!(Build::from(classes.builds["scout"].clone()).girth, 0.8);
+        let rig: RigFile = toml::from_str(&std::fs::read_to_string(pack.join("rigs/humanoid.toml")).unwrap()).unwrap();
+        assert_eq!(rig, editor.rig);
+        let _ = std::fs::remove_dir_all(&pack);
+    }
+
+    /// Fails if a build taller than spawns are checked for is written.
+    #[test]
+    fn a_build_too_tall_for_a_spawn_is_not_saved() {
+        let pack = a_pack_like_the_default();
+        let before = std::fs::read_to_string(pack.join("classes.toml")).unwrap();
+        let mut builds = ClassBuilds::shipped();
+        builds.build_packs.insert("scout".into(), pack.clone());
+        let mut editor = CharacterEditor::default();
+        editor.start_from(Class::Scout, &builds);
+        editor.rig_on_disk = Some(RigOnDisk { name: HUMANOID.into(), pack: pack.clone(), rig: editor.rig.clone() });
+        editor.build.scale = 1.5;
+        assert!(save_the_character(&mut editor, &mut builds, &crate::common::assets::Assets::default()).is_err());
+        assert_eq!(std::fs::read_to_string(pack.join("classes.toml")).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&pack);
     }
 
     fn studio_world(clip: Option<&str>) -> (World, Entity) {

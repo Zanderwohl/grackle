@@ -1,0 +1,200 @@
+# Character editing: saving, constraints and a drop test
+
+The character editor shows a class's build under sliders and draws each joint's constraints over
+the body ([skeleton-files.md](skeleton-files.md), "The character editor"). Nothing it does is
+saved. This plan covers:
+
+1. **Saving**: a class's build to `classes.toml` and a rig to `rigs/<name>.toml`, either in place
+   or as a copy under a new name in the user pack.
+2. **Editing constraints**, with a ragdoll dropped in the studio to test them, tuned by a
+   `[ragdoll]` section in the rig file.
+3. **New classes**, made by copying an existing one, which needs `Class` to be data rather than
+   an enum.
+
+Editing a rig's structure (bones, lengths, parents) comes after, listed at the end and not
+planned in detail here.
+
+## Where things are
+
+| Piece | File |
+| --- | --- |
+| The editor's state, undo and studio | `src/character_editor/mod.rs` |
+| Its panels | `src/character_editor/ui.rs` |
+| The constraint display | `src/character_editor/constraints.rs` |
+| Class builds: format and loading | `assets/default/classes.toml`, `src/common/class_file.rs` |
+| Rig files: format, `build_rig`, `RigFile::check` | `src/common/skeleton/rig_file.rs` |
+| In-place TOML saving, the pattern to follow | `src/weapon_editor/save.rs` |
+| The ragdoll solver | `src/game/ragdoll.rs` |
+
+## Decisions
+
+### Two files, and the editor says which
+
+A class's **build** is `rig`, `scale`, `girth`, `belly` and `[lengths]`, one entry per class in
+`classes.toml`. A **rig** is its lengths, constraints and bones, in `rigs/<name>.toml`, shared by
+every class built on it: every humanoid class shares `humanoid.toml`.
+
+The Proportions tab edits the build. A new **Rig** tab, beside it, edits the rig. The Rig tab
+names the file it writes and lists the classes built on it, since an edit there changes all of
+them.
+
+### Saved in place, or copied into the user pack
+
+Both files are edited through `toml_edit`, as the weapon editor saves weapon files: an untouched
+entry is not touched, an edited one is merged so only changed values move, and comments survive.
+`saving_an_untouched_weapon_changes_no_bytes` is the guard to copy.
+
+The default pack always ships with the game, so editing it in place is allowed. There are two
+ways to save:
+
+- **Save** writes in place: a build to the `classes.toml` of the pack it was read from, a rig to
+  the pack its file was read from, the default pack included. `ClassBuilds` does not record either
+  today, so loading has to.
+- **Save as New…** writes a copy under a new name into the user pack: a rig as
+  `assets/user/rigs/<new>.toml`, starting from the original's text so its comments carry over; a
+  class as a new entry in the user pack's `classes.toml`, `loadouts.toml` and `modes.toml` lists
+  (see "New classes"). The editor then edits the copy. A name already taken in any pack is refused
+  as it is typed, as the `NewDialog` refuses one.
+- `rigs/humanoid.toml` in the default pack is also compiled in (`rig::humanoid_file`), so saving
+  it changes the compiled copy at the next build. They stay one file.
+- A file changed on disk since it was read is refused, as the weapon editor refuses one.
+- `[[constraints]]` is an array of tables matched by `name`, not by position, so reordering in the
+  file does not misdirect a save.
+
+### The draft is the editor's, and Save publishes it
+
+The editor holds a draft rig (`RigFile`) and builds its own skeleton from it with `build_rig`, so
+an edit shows at once without touching `ClassBuilds`. Save writes the files, then reloads
+`ClassBuilds` from the packs, so F5 plays what is on disk. This is the weapon editor's rule:
+"Saving writes and then publishes."
+
+The draft is checked with `RigFile::check` on every edit. A draft that fails keeps the last
+skeleton that built and shows the problem in red; Save is refused while it fails.
+
+### Undo covers the draft
+
+Undo today walks `(Class, Build)`. It becomes `(Class, Build, RigFile)`, still whole snapshots
+taken when idle. A rig file is a few kilobytes, so a snapshot per step costs nothing, as the prop
+editor's does. **Revert to Saved** reloads both files as one undo step.
+
+### Constraints are edited as the file states them
+
+The panel shows the picked joint's constraint by its `name` (`shoulder`, `knee`), with flex,
+abduct and twist each as hard, soft and center, in degrees, as the file writes them.
+
+- **A constraint is shared.** Both shoulders name `shoulder`, so the panel lists every bone that
+  uses it. Editing it edits all of them.
+- **Values are shown unmirrored.** A right-side bone carries its constraint mirrored (abduct and
+  twist negated, `JointConstraint::mirrored`), but the file states one set of numbers, positive
+  away from the midline. The panel shows and edits the file's numbers whichever side was picked,
+  and the display draws each side as the solver will.
+- **A bone's constraint is picked from the file's list**, with a button that duplicates the
+  current one under a new name, so one bone can be given its own limits without editing the
+  others'.
+- **Soft stops left absent stay absent.** `AxisEntry::soft` is optional, meaning "at the hard
+  stops". The panel shows it as equal to hard and only writes it once it differs.
+- **Order is enforced as it is typed.** `JointAxis::problem` already refuses stops out of order or
+  a rest outside the hard stops; the field that breaks it turns red.
+
+### A drop test in the studio
+
+A **Drop** button raises a ragdoll from the current pose, as `raise_ragdolls` would, and runs the
+real solver on a floor at the studio's feet. While it runs, the studio body shows the corpse's pose
+(`Ragdoll::pose`) instead of the animator's, with the constraint display drawn over it. A second
+press, or any edit, stands the body back up.
+
+- The floor is a `CollisionWorld` with one room around the studio, built once.
+- It steps at the game's tick (`TICK_HZ`) from a fixed accumulator, so it behaves as in a match.
+- A **Shove** control (none, a stop-sign hit, a rocket blast) throws it as the game's kills do,
+  reusing the shoves `survey_stop_sign_kills` writes.
+- It reports seconds to sleep and turns of spin, as the survey does, so a change can be compared
+  with the last.
+
+### The ragdoll's tuning is a `[ragdoll]` section per rig
+
+`SOFT_SPRING`, `JOINT_DAMPING` and `SPRING_DAMPING_RATIO` move out of `ragdoll.rs` into the rig
+file, so the raptor can be tuned apart from the humanoid:
+
+```toml
+[ragdoll]
+spring = [0.04, 0.6]     # turn per tick per radian past the soft stop, at the soft and hard stop
+damping = 0.05           # share of a joint's turn against its parent taken away per tick
+spring_damping = 0.5     # extra damping past the soft stop, as a share of critical
+```
+
+Each field is optional and defaults to today's constant, so a rig file without the section plays
+as now. The section rides with the rig in `ClassBuilds`, so a client is sent it with the rig. A
+corpse reads it from its `CorpseBuild`'s rig, as it reads its constraints. The Rig tab edits it,
+and the drop test uses the draft's values, so a change is tried before it is saved.
+
+The ragdoll's other constants (`DRAG`, `FRICTION`, the sleep thresholds) stay in code: they are
+about contact and settling, the same for every body.
+
+### New classes are copies, so `Class` becomes data
+
+A new rig is a copy of an existing rig file, and needs no code. A new class does: `Class` is an
+enum (`src/common/class.rs`), named in 254 places across 44 files, mostly tests and the
+`Mercenary` placeholder.
+
+`Class` becomes a key: a name read from `loadouts.toml` and `classes.toml`, interned so it stays
+`Copy` and cheap to replicate, with the shipped classes still available as named constants for
+code and tests that mean a particular one. **New Class…** copies an existing class's build and
+loadout entry under a new key into the user pack, and adds it to the modes that allowed the
+original. The class picker, `modes.toml`'s class lists, `--class KEY` and the portraits already
+read classes by key, so they take a new one with no change.
+
+What a class is beyond its build and loadout (the picker's portrait taunt, its hat) is already in
+`loadouts.toml`, so a copied entry carries it.
+
+## Checklist
+
+1. **Saving.**
+   - [x] `ClassBuilds` records the pack each build and each rig was read from (`build_packs`,
+         `rig_packs`).
+   - [x] `save_build` (`src/character_editor/save.rs`): one class's entry rewritten in place; an
+         untouched file changes no bytes.
+   - [x] `save_rig`: a rig file rewritten in place, `[[constraints]]` and `[[bones]]` matched by
+         name (`common::toml_merge`, which the weapon editor's saver now uses too); an untouched
+         file changes no bytes.
+   - [x] Refuse a file changed on disk since it was read.
+   - [x] File menu: Save (`Ctrl+S`), and Revert to Saved on the Edit menu while anything is
+         unsaved; the menu bar names the class and rig, with `*` when unsaved.
+   - [x] Save Rig as New… (`Ctrl+Shift+S`): the draft rig copied under a new name into the user
+         pack, starting from the original's text, and the build then names it; a build naming a
+         rig only the user pack has is saved to the user pack. Names taken or not
+         `[a-z0-9_]` are refused as typed. Copying a class waits for stage 4.
+   - [x] Save refuses a build taller than spawns are checked for, and reloads `ClassBuilds`.
+   - [x] Undo snapshots `(Class, Build, RigFile)`.
+2. **Editing constraints.**
+   - [x] The editor builds its skeleton from a draft `RigFile` (`CharacterEditor::skeleton`),
+         falling back to the class table's rig while the draft does not build.
+   - [ ] The draft checked on every edit, its problem shown.
+   - [ ] Rig tab: the file it writes, the classes built on it.
+   - [ ] The picked joint's constraint: name, bones that share it, flex, abduct and twist as
+         hard, soft and center in degrees, as the file states them.
+   - [ ] Pick a bone's constraint from the file's list; duplicate one under a new name.
+   - [ ] A field that breaks the stops' order turns red, and Save is refused.
+   - [ ] Tests: an edited constraint round-trips through save and load; a right-side bone's panel
+         shows the file's numbers; a shared constraint's edit reaches every bone naming it.
+3. **Drop test and ragdoll tuning.**
+   - [ ] `[ragdoll]` in the rig file: `spring`, `damping`, `spring_damping`, each defaulting to
+         today's constant; `ragdoll.rs` reads them from the corpse's rig.
+   - [ ] The shipped rigs state today's values; the corpse survey unchanged.
+   - [ ] The Rig tab edits the section.
+   - [ ] Drop: a ragdoll raised from the current pose on a floor, at the game's tick, using the
+         draft's tuning.
+   - [ ] The body shows the corpse while it runs; a second press or an edit stands it up.
+   - [ ] Shove choices from the stop-sign survey and a blast.
+   - [ ] Seconds to sleep and turns of spin shown after each drop.
+4. **New classes.**
+   - [ ] `Class` as an interned key, the shipped classes as named constants; replication and
+         saved settings unchanged.
+   - [ ] New Class…: a class's build and loadout copied under a new key into the user pack, and
+         added to the modes that allowed the original.
+5. **Later: structure.**
+   - [ ] Add, rename and remove lengths, checked against every build's `[lengths]`.
+   - [ ] A bone's parent, direction, offset, length and constraint.
+   - [ ] Add and remove bones, with renames and removals checked against clips, limbs, feet,
+         hands and the anatomy by name; `RigFile::check` is where the check goes.
+   - [ ] Per-bone mesh profiles.
+   - [ ] Drag handles on the cones and arcs, editing the stops directly.

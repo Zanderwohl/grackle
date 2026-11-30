@@ -265,7 +265,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/game/` | Playing the open map: `AppMode` swap, player body, collision, weapons, damage, ragdolls, placed props, hats. |
 | `src/prop/` | The prop editor: a CSG kernel, the modeling feature list, and the mode around it. |
 | `src/material/` | The material editor: texture-graph's panels as an authoring mode. See "Editing a material". |
-| `src/character_editor/` | The character editor: a class's build under sliders, posed by any clip, holding any weapon, in a lit View and a black Silhouette that orbit together, with each joint's constraints drawn over the body (`constraints.rs`). Nothing is saved yet. `--character` opens it. |
+| `src/character_editor/` | The character editor: a class's build under sliders, posed by any clip, holding any weapon, in a lit View and a black Silhouette that orbit together, with each joint's constraints drawn over the body (`constraints.rs`). Save writes the class's build and its rig back in place, and Save Rig as New… copies the rig into the user pack (`save.rs`); constraint editing and a ragdoll drop test are planned in [documentation/character-editing.md](documentation/character-editing.md). `--character` opens it. |
 | `src/weapon_editor/` | The weapon editor: every pack's weapon files (`weapons/{key}.toml`), edited and written back in place. See "Editing a weapon". |
 | `src/lang_editor/` | The lang editor: a pack's strings for one language. See "Editing a lang file". |
 | `src/common/` | Shared: i18n, geometry, rays, gamemodes, items. |
@@ -1834,7 +1834,7 @@ The plan and what is left is
   (`read_pack_weapons`), and `catalog_of` and `problems` apply one rule
   (`problem`) to both the startup catalog and the draft, so the editor lists
   exactly what the loader would drop.
-- **Saving edits each file in place** (`weapon_editor::save`, `toml_edit`): an
+- **Saving edits each file in place** (`weapon_editor::save`, through `common::toml_merge`, which the character editor's saving shares; `[[arrays of tables]]` there are matched by `name`): an
   untouched weapon is not touched, an edited one is merged three ways (the
   file's tree, what it parsed to, the edit) so only changed values move, a
   key serde ignores is kept, and floats are written as their `f32`'s shortest

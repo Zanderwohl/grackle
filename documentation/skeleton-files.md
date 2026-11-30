@@ -342,4 +342,5 @@ length slider rebuilds nothing.
          commit over 3,600 seeds.
    - [x] A raptor neck of three segments for a real S-curve. The eleven hand-edited clips' neck
          tracks were split into thirds; the four flinches were rebaked.
-   - [ ] Editing bones, joints and connections in the character editor.
+   - [ ] Editing bones, joints and connections in the character editor: planned in
+         [character-editing.md](character-editing.md).
