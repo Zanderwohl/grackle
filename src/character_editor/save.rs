@@ -12,7 +12,7 @@ use toml_edit::{DocumentMut, Item, TableLike};
 use crate::common::class_file::{BuildEntry, ClassFile, CLASSES_FILE, RIGS_DIR};
 use crate::common::skeleton::rig::Build;
 use crate::common::skeleton::rig_file::RigFile;
-use crate::common::toml_merge::{merge, to_table, write_atomically};
+use crate::common::toml_merge::{merge, renumber, to_table, write_atomically};
 
 pub fn classes_path(pack: &Path) -> PathBuf {
     pack.join(CLASSES_FILE)
@@ -105,6 +105,7 @@ pub fn rewrite_rig(original: &str, rig: &RigFile) -> Result<String, String> {
     }
     let mut doc: DocumentMut = original.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
     merge(doc.as_table_mut() as &mut dyn TableLike, &to_table(&before)?, &to_table(rig)?);
+    renumber(&mut doc);
     Ok(doc.to_string())
 }
 

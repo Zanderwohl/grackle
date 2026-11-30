@@ -56,35 +56,89 @@ fn name_of(table: &toml::Value) -> Option<&str> {
     table.get("name").and_then(toml::Value::as_str)
 }
 
-/// `[[entries]]` matched by `name` where every entry has one, else by position. A new entry goes
-/// at the end; a removed one is taken out.
+/// `[[entries]]` matched by `name` where every entry has one, else by position, and written in
+/// `after`'s order. A table that moves takes its comments with it; a new one is written fresh and
+/// a removed one is dropped.
 fn merge_tables(old: &mut ArrayOfTables, before: &[toml::Value], after: &[toml::Value]) {
     let named = before.iter().chain(after).all(|table| name_of(table).is_some());
-    let find = |list: &[toml::Value], table: &toml::Value, index: usize| match named {
-        true => list.iter().position(|other| name_of(other) == name_of(table)),
-        false => (index < list.len()).then_some(index),
-    };
-
-    let gone: Vec<usize> = before.iter().enumerate().filter(|&(index, table)| find(after, table, index).is_none()).map(|(index, _)| index).collect();
-    // Back to front, so the indices still point where they did.
-    for &index in gone.iter().rev() {
-        old.remove(index);
-    }
-    let kept: Vec<&toml::Value> = before.iter().enumerate().filter(|(index, _)| !gone.contains(index)).map(|(_, table)| table).collect();
-
+    let mut existing: Vec<Option<Table>> = old.iter().cloned().map(Some).collect();
+    let mut written = Vec::with_capacity(after.len());
     for (index, table) in after.iter().enumerate() {
         let toml::Value::Table(new) = table else { continue };
         let at = match named {
-            true => kept.iter().position(|other| name_of(other) == name_of(table)),
-            false => (index < kept.len()).then_some(index),
+            true => before.iter().position(|other| name_of(other) == name_of(table)),
+            false => (index < before.len()).then_some(index),
         };
-        match at {
-            Some(at) => {
-                if let (Some(toml::Value::Table(was)), Some(existing)) = (kept.get(at).copied(), old.get_mut(at)) {
-                    merge(existing, was, new);
+        let matched = at.and_then(|at| Some((before.get(at)?, existing.get_mut(at)?.take()?)));
+        written.push(match matched {
+            Some((toml::Value::Table(was), mut kept)) => {
+                merge(&mut kept, was, new);
+                kept
+            }
+            _ => table_of(new),
+        });
+    }
+    old.clear();
+    for table in written {
+        old.push(table);
+    }
+}
+
+/// Tables are drawn in the order of their positions in the file they were parsed from, not in the
+/// order they stand in, so a reordered or added `[[entry]]` is drawn where it was or at the end.
+/// This numbers every table again: each where it stood, an array's entries together at its first
+/// one's place and in the array's order.
+pub fn renumber(doc: &mut toml_edit::DocumentMut) {
+    let mut keys = Vec::new();
+    collect(doc.as_table(), &mut keys);
+    let mut order: Vec<usize> = (0..keys.len()).collect();
+    order.sort_by_key(|&index| (keys[index], index));
+    let mut rank = vec![0; keys.len()];
+    for (place, &index) in order.iter().enumerate() {
+        rank[index] = place;
+    }
+    let mut next = 0;
+    assign(doc.as_table_mut(), &rank, &mut next);
+}
+
+/// Each table's sort key in walk order: its position, or for an array's entry its array's first
+/// position and its index.
+fn collect(table: &Table, keys: &mut Vec<(usize, usize)>) {
+    for (_, item) in table.iter() {
+        match item {
+            Item::Table(nested) => {
+                keys.push((nested.position().unwrap_or(usize::MAX), 0));
+                collect(nested, keys);
+            }
+            Item::ArrayOfTables(tables) => {
+                let anchor = tables.iter().filter_map(Table::position).min().unwrap_or(usize::MAX);
+                for (index, nested) in tables.iter().enumerate() {
+                    keys.push((anchor, index));
+                    collect(nested, keys);
                 }
             }
-            None => old.push(table_of(new)),
+            _ => {}
+        }
+    }
+}
+
+/// Walks as [`collect`] does.
+fn assign(table: &mut Table, rank: &[usize], next: &mut usize) {
+    for (_, item) in table.iter_mut() {
+        match item {
+            Item::Table(nested) => {
+                nested.set_position(rank[*next]);
+                *next += 1;
+                assign(nested, rank, next);
+            }
+            Item::ArrayOfTables(tables) => {
+                for nested in tables.iter_mut() {
+                    nested.set_position(rank[*next]);
+                    *next += 1;
+                    assign(nested, rank, next);
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -150,6 +204,7 @@ mod tests {
         let before: toml::Table = toml::from_str(text).unwrap();
         let after: toml::Table = toml::from_str(after).unwrap();
         merge(doc.as_table_mut(), &before, &after);
+        renumber(&mut doc);
         doc.to_string()
     }
 
@@ -161,15 +216,16 @@ mod tests {
         let out = merged(text, after);
         assert!(out.contains("# keep") && out.contains("size = 1 # a's"), "comments were lost:\n{out}");
         assert!(out.contains("name = \"b\"\nsize = 5"), "b's edit went elsewhere:\n{out}");
+        assert!(out.find("\"b\"") < out.find("\"a\""), "the order was not the edited one:\n{out}");
     }
 
     /// Fails if a new entry is not added at the end or a removed one stays.
     #[test]
     fn an_array_of_tables_gains_and_loses_entries() {
         let text = "[[things]]\nname = \"a\"\n\n[[things]]\nname = \"b\"\n";
-        let out = merged(text, "[[things]]\nname = \"b\"\n\n[[things]]\nname = \"c\"\n");
+        let out = merged(text, "[[things]]\nname = \"c\"\n\n[[things]]\nname = \"b\"\n");
         let parsed: toml::Table = toml::from_str(&out).unwrap();
         let names: Vec<&str> = parsed["things"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["b", "c"]);
+        assert_eq!(names, ["c", "b"]);
     }
 }

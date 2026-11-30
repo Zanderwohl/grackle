@@ -32,6 +32,7 @@ impl Plugin for CharacterUiPlugin {
 enum CharacterTab {
     Animations,
     Proportions,
+    Rig,
 }
 
 #[derive(Resource)]
@@ -46,7 +47,7 @@ impl Default for CharacterPanels {
     fn default() -> Self {
         Self {
             left: DockState::new(vec![CharacterTab::Animations]),
-            right: DockState::new(vec![CharacterTab::Proportions]),
+            right: DockState::new(vec![CharacterTab::Proportions, CharacterTab::Rig]),
             save_rig_as: None,
         }
     }
@@ -71,6 +72,7 @@ impl TabViewer for Tabs<'_> {
         Id::new(match tab {
             CharacterTab::Animations => "character_animations",
             CharacterTab::Proportions => "character_proportions",
+            CharacterTab::Rig => "character_rig",
         })
     }
 
@@ -78,6 +80,7 @@ impl TabViewer for Tabs<'_> {
         match tab {
             CharacterTab::Animations => get!("character_editor.tabs.animations").into(),
             CharacterTab::Proportions => get!("character_editor.tabs.proportions").into(),
+            CharacterTab::Rig => get!("character_editor.tabs.rig").into(),
         }
     }
 
@@ -86,6 +89,9 @@ impl TabViewer for Tabs<'_> {
             CharacterTab::Animations => self.animations_ui(ui),
             CharacterTab::Proportions => {
                 egui::ScrollArea::vertical().show(ui, |ui| self.proportions_ui(ui));
+            }
+            CharacterTab::Rig => {
+                egui::ScrollArea::vertical().show(ui, |ui| super::rig_tab::rig_ui(ui, self.editor, self.builds));
             }
         }
     }
@@ -149,26 +155,7 @@ impl Tabs<'_> {
         ui.checkbox(&mut self.editor.show_bones, get!("character_editor.show_bones"));
         ui.separator();
 
-        let skeleton = self.editor.skeleton(self.builds);
-        ui.label(get!("character_editor.constraints.title"));
-        let none = get!("character_editor.constraints.none");
-        egui::ComboBox::from_label(get!("character_editor.constraints.joint"))
-            .selected_text(self.editor.joint.as_deref().map_or_else(|| none.clone(), bone_label))
-            .show_ui(ui, |ui| {
-                if ui.selectable_label(self.editor.joint.is_none(), none).clicked() {
-                    self.editor.joint = None;
-                }
-                for bone in skeleton.bones().iter().filter(|bone| bone.parent.is_some()) {
-                    let chosen = self.editor.joint.as_deref() == Some(bone.name);
-                    if ui.selectable_label(chosen, bone_label(bone.name)).clicked() {
-                        self.editor.joint = Some(bone.name.to_owned());
-                    }
-                }
-            });
-        ui.checkbox(&mut self.editor.show_all_constraints, get!("character_editor.constraints.show_all"));
-        ui.separator();
-
-        let height = skeleton.height();
+        let height = self.editor.skeleton(self.builds).height();
         let build = &mut self.editor.build;
         let label = |key: &str| get!(&format!("character_editor.proportions.{key}"));
         let (cm, times) = (get!("character_editor.units.cm"), get!("character_editor.units.times"));
@@ -195,7 +182,7 @@ fn length_label(name: &str) -> String {
 }
 
 /// A bone's name as a rig file writes it, `upper_arm.l` or `tail.2`, read as words.
-fn bone_label(name: &str) -> String {
+pub(super) fn bone_label(name: &str) -> String {
     let (base, suffix) = name.split_once('.').unwrap_or((name, ""));
     let base = length_label(base);
     match suffix {

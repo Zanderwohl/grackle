@@ -6,6 +6,7 @@
 //! [`walk_in_place`] drive this body themselves, before the game's pose chain.
 
 pub mod constraints;
+pub mod rig_tab;
 pub mod save;
 pub mod ui;
 
@@ -229,6 +230,12 @@ impl CharacterEditor {
     /// Built from the draft rig, or from the class table's while the draft does not build.
     pub fn skeleton(&self, builds: &ClassBuilds) -> Skeleton {
         crate::common::skeleton::rig_file::build_rig(&self.rig, &self.build).unwrap_or_else(|_| builds.skeleton(&self.build))
+    }
+
+    /// The rig file Save writes, once it has been read.
+    pub fn rig_file(&self) -> Option<std::path::PathBuf> {
+        let disk = self.rig_on_disk.as_ref().filter(|disk| disk.name == self.build.rig)?;
+        Some(save::rig_path(&disk.pack, &disk.name))
     }
 
     /// Whether the build or the rig differs from what is on disk, as the class table holds it.

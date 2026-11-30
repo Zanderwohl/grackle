@@ -1,0 +1,184 @@
+//! The Rig tab: the rig file the build names, which classes share it, and the picked joint's
+//! constraint, edited as the file states it. See `documentation/character-editing.md`.
+//!
+//! A constraint is named and shared by every bone naming it, and stated once for the left side:
+//! a bone on the right is built with it mirrored (`JointConstraint::mirrored`), so the numbers here
+//! are the file's whichever side was picked.
+
+use bevy_egui::egui::{self, Ui};
+
+use super::CharacterEditor;
+use crate::common::class::{Class, ClassBuilds};
+use crate::common::skeleton::rig_file::{AxisEntry, ConstraintEntry, RigFile};
+use crate::get;
+
+/// Degrees: a stop past half a turn is refused by the loader.
+const DEGREES: std::ops::RangeInclusive<f32> = -180.0..=180.0;
+/// What an axis starts as when it is first allowed to move, degrees.
+const NEW_AXIS: AxisEntry = AxisEntry { hard: [-10.0, 10.0], soft: None, center: 0.0 };
+
+/// The bones naming `constraint`, in the file's order.
+pub fn bones_sharing<'a>(rig: &'a RigFile, constraint: &str) -> Vec<&'a str> {
+    rig.bones.iter().filter(|bone| bone.constraint == constraint).map(|bone| bone.name.as_str()).collect()
+}
+
+/// A copy of `bone`'s constraint under a name no constraint has, put after the original, which
+/// `bone` then names. The copy's name, or `None` for a bone the file does not have.
+pub fn duplicate_constraint(rig: &mut RigFile, bone: &str) -> Option<String> {
+    let current = rig.bones.iter().find(|entry| entry.name == bone)?.constraint.clone();
+    let at = rig.constraints.iter().position(|entry| entry.name == current)?;
+    let name = (2..).map(|n| format!("{current}_{n}")).find(|name| rig.constraints.iter().all(|entry| &entry.name != name))?;
+    let copy = ConstraintEntry { name: name.clone(), ..rig.constraints[at].clone() };
+    rig.constraints.insert(at + 1, copy);
+    rig.bones.iter_mut().find(|entry| entry.name == bone)?.constraint = name.clone();
+    Some(name)
+}
+
+pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds) {
+    let name = editor.build.rig.clone();
+    match editor.rig_file() {
+        Some(path) => ui.label(get!("character_editor.rig.file", "path", path.display().to_string())),
+        None => ui.label(name.as_str()),
+    };
+    let classes: Vec<String> = builds
+        .builds
+        .iter()
+        .filter(|(_, build)| build.rig == name)
+        .filter_map(|(key, _)| Class::named(key).map(|class| class.name()))
+        .collect();
+    ui.label(get!("character_editor.rig.built_on", "classes", classes.join(", ")));
+    if let Err(problem) = editor.rig.check(&name) {
+        ui.colored_label(ui.visuals().error_fg_color, problem);
+    }
+    ui.separator();
+
+    ui.label(get!("character_editor.constraints.title"));
+    let none = get!("character_editor.constraints.none");
+    egui::ComboBox::from_label(get!("character_editor.constraints.joint"))
+        .selected_text(editor.joint.as_deref().map_or_else(|| none.clone(), super::ui::bone_label))
+        .show_ui(ui, |ui| {
+            if ui.selectable_label(editor.joint.is_none(), none).clicked() {
+                editor.joint = None;
+            }
+            let jointed: Vec<String> = editor.skeleton(builds).bones().iter().filter(|bone| bone.parent.is_some()).map(|bone| bone.name.to_owned()).collect();
+            for bone in jointed {
+                let chosen = editor.joint.as_deref() == Some(bone.as_str());
+                if ui.selectable_label(chosen, super::ui::bone_label(&bone)).clicked() {
+                    editor.joint = Some(bone);
+                }
+            }
+        });
+    ui.checkbox(&mut editor.show_all_constraints, get!("character_editor.constraints.show_all"));
+
+    let Some(bone) = editor.joint.clone() else { return };
+    let Some(current) = editor.rig.bones.iter().find(|entry| entry.name == bone).map(|entry| entry.constraint.clone()) else { return };
+    ui.separator();
+    ui.horizontal(|ui| {
+        egui::ComboBox::from_label(get!("character_editor.rig.constraint")).selected_text(current.as_str()).show_ui(ui, |ui| {
+            let names: Vec<String> = editor.rig.constraints.iter().map(|entry| entry.name.clone()).collect();
+            for other in names {
+                if ui.selectable_label(other == current, other.as_str()).clicked()
+                    && let Some(entry) = editor.rig.bones.iter_mut().find(|entry| entry.name == bone)
+                {
+                    entry.constraint = other;
+                }
+            }
+        });
+        if ui.button(get!("character_editor.rig.duplicate")).clicked() {
+            duplicate_constraint(&mut editor.rig, &bone);
+        }
+    });
+    let sharing: Vec<String> = bones_sharing(&editor.rig, &current).into_iter().map(super::ui::bone_label).collect();
+    ui.label(get!("character_editor.rig.used_by", "bones", sharing.join(", ")));
+
+    let Some(entry) = editor.rig.constraints.iter_mut().find(|entry| entry.name == current) else { return };
+    for (key, axis) in [("flex", &mut entry.flex), ("abduct", &mut entry.abduct), ("twist", &mut entry.twist)] {
+        ui.separator();
+        axis_ui(ui, key, axis);
+    }
+}
+
+/// One axis's stops, in degrees. Soft stops left out of the file read as the hard ones and are
+/// written only once they differ.
+fn axis_ui(ui: &mut Ui, key: &str, axis: &mut Option<AxisEntry>) {
+    let mut moves = axis.is_some();
+    if ui.checkbox(&mut moves, get!(&format!("character_editor.rig.axes.{key}"))).changed() {
+        *axis = moves.then_some(NEW_AXIS);
+    }
+    let Some(entry) = axis.as_mut() else { return };
+    egui::Grid::new(("character_rig_axis", key)).num_columns(3).show(ui, |ui| {
+        ui.label(get!("character_editor.rig.hard"));
+        degrees(ui, &mut entry.hard[0]);
+        degrees(ui, &mut entry.hard[1]);
+        ui.end_row();
+
+        ui.label(get!("character_editor.rig.soft"));
+        let mut soft = entry.soft.unwrap_or(entry.hard);
+        let changed = degrees(ui, &mut soft[0]) | degrees(ui, &mut soft[1]);
+        if changed {
+            entry.soft = Some(soft);
+        }
+        ui.end_row();
+
+        ui.label(get!("character_editor.rig.center"));
+        degrees(ui, &mut entry.center);
+        ui.end_row();
+    });
+    if let Some(problem) = entry.radians().problem() {
+        ui.colored_label(ui.visuals().error_fg_color, problem);
+    }
+}
+
+fn degrees(ui: &mut Ui, value: &mut f32) -> bool {
+    ui.add(egui::DragValue::new(value).range(DEGREES).speed(0.5).max_decimals(1).suffix("°")).changed()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn humanoid() -> RigFile {
+        crate::common::skeleton::rig::humanoid_file().clone()
+    }
+
+    /// Fails if editing a shared constraint does not reach every bone naming it, mirrored on the
+    /// right as the file states.
+    #[test]
+    fn an_edit_to_a_shared_constraint_reaches_both_sides() {
+        let mut rig = humanoid();
+        let shared = rig.bones.iter().find(|bone| bone.name == "thigh.l").unwrap().constraint.clone();
+        assert!(bones_sharing(&rig, &shared).contains(&"thigh.r"), "the hips do not share a constraint");
+        rig.constraints.iter_mut().find(|entry| entry.name == shared).unwrap().abduct.as_mut().unwrap().center = 20.0;
+        let skeleton = crate::common::skeleton::rig_file::build_rig(&rig, &crate::common::skeleton::rig::Build::default()).unwrap();
+        let abduct = |name: &str| skeleton.bones()[skeleton.index_of(name).unwrap()].constraint.abduct.center.to_degrees();
+        assert!((abduct("thigh.l") - 20.0).abs() < 1.0e-3 && (abduct("thigh.r") + 20.0).abs() < 1.0e-3, "{} and {}", abduct("thigh.l"), abduct("thigh.r"));
+    }
+
+    /// Fails if a duplicate is not the original's copy, named apart, or reaches another bone.
+    #[test]
+    fn a_duplicate_constraint_gives_one_bone_its_own() {
+        let mut rig = humanoid();
+        let shared = rig.bones.iter().find(|bone| bone.name == "thigh.l").unwrap().constraint.clone();
+        let copy = duplicate_constraint(&mut rig, "thigh.l").unwrap();
+        assert_ne!(copy, shared);
+        assert_eq!(bones_sharing(&rig, &copy), ["thigh.l"]);
+        assert!(bones_sharing(&rig, &shared).contains(&"thigh.r"));
+        let constraint = |name: &str| rig.constraints.iter().find(|entry| entry.name == name).unwrap().clone();
+        assert_eq!(ConstraintEntry { name: shared.clone(), ..constraint(&copy) }, constraint(&shared));
+        assert!(rig.check("humanoid").is_ok());
+        assert_ne!(duplicate_constraint(&mut rig, "thigh.l").unwrap(), copy, "a second copy took the first's name");
+    }
+
+    /// Fails if an edited constraint does not survive a save and a load.
+    #[test]
+    fn an_edited_constraint_survives_a_save_and_load() {
+        let text = std::fs::read_to_string("assets/default/rigs/humanoid.toml").unwrap();
+        let mut rig = humanoid();
+        duplicate_constraint(&mut rig, "shin.l");
+        let knee = rig.bones.iter().find(|bone| bone.name == "shin.l").unwrap().constraint.clone();
+        rig.constraints.iter_mut().find(|entry| entry.name == knee).unwrap().flex.as_mut().unwrap().soft = Some([-100.0, -5.0]);
+        let saved = super::super::save::rewrite_rig(&text, &rig).unwrap();
+        let loaded: RigFile = toml::from_str(&saved).unwrap();
+        assert_eq!(loaded, rig);
+    }
+}

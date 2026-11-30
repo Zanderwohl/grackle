@@ -168,14 +168,20 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
 2. **Editing constraints.**
    - [x] The editor builds its skeleton from a draft `RigFile` (`CharacterEditor::skeleton`),
          falling back to the class table's rig while the draft does not build.
-   - [ ] The draft checked on every edit, its problem shown.
-   - [ ] Rig tab: the file it writes, the classes built on it.
-   - [ ] The picked joint's constraint: name, bones that share it, flex, abduct and twist as
-         hard, soft and center in degrees, as the file states them.
-   - [ ] Pick a bone's constraint from the file's list; duplicate one under a new name.
-   - [ ] A field that breaks the stops' order turns red, and Save is refused.
-   - [ ] Tests: an edited constraint round-trips through save and load; a right-side bone's panel
-         shows the file's numbers; a shared constraint's edit reaches every bone naming it.
+   - [x] The draft checked on every edit (`RigFile::check`), its problem shown in red at the top
+         of the Rig tab; Save is refused while it fails.
+   - [x] Rig tab (`src/character_editor/rig_tab.rs`), beside Proportions: the file it writes, the
+         classes built on it. The joint picker and Show all moved there from Proportions.
+   - [x] The picked joint's constraint: name, bones that share it, flex, abduct and twist as
+         hard, soft and center in degrees, as the file states them. An axis's checkbox lets it
+         move or holds it; an axis whose stops are out of order shows why in red.
+   - [x] Pick a bone's constraint from the file's list; Duplicate copies it under a new name,
+         after the original, for that bone alone.
+   - [x] `[[constraints]]` saved in the draft's order: `toml_merge::renumber` draws each array of
+         tables in its new order, each table keeping its comments.
+   - [x] Tests: an edited constraint round-trips through save and load; a shared constraint's
+         edit reaches both sides, mirrored on the right; a duplicate is the original's copy for
+         one bone.
 3. **Drop test and ragdoll tuning.**
    - [ ] `[ragdoll]` in the rig file: `spring`, `damping`, `spring_damping`, each defaulting to
          today's constant; `ragdoll.rs` reads them from the corpse's rig.

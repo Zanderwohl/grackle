@@ -1332,6 +1332,21 @@ joint = "Joint"
 none = "None"
 show_all = "Show all constraints"
 
+[character_editor.rig]
+file = "File: { path }"
+built_on = "Built on it: { classes }"
+constraint = "Constraint"
+duplicate = "Duplicate"
+used_by = "Used by: { bones }"
+hard = "Hard"
+soft = "Soft"
+center = "Center"
+
+[character_editor.rig.axes]
+flex = "Flex"
+abduct = "Abduct"
+twist = "Twist"
+
 [character_editor.save_rig_as]
 menu = "Save Rig as New…"
 title = "Save Rig as New"
@@ -1351,6 +1366,7 @@ right = "{ name } (right)"
 [character_editor.tabs]
 animations = "Animations"
 proportions = "Proportions"
+rig = "Rig"
 
 [character_editor.speed]
 title = "Speed"
