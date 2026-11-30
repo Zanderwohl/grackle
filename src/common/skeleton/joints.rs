@@ -145,14 +145,29 @@ pub struct JointConstraint {
 }
 
 /// How a constraint reads a direction; see the module docs.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Shape {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
     Held,
     /// Only `flex`, read in the `YZ` plane.
     Flex,
     /// Only `abduct`, read in the `XY` plane.
     Abduct,
     Swing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stops {
+    Hard,
+    Soft,
+}
+
+impl Stops {
+    pub fn of(self, axis: &JointAxis) -> [f32; 2] {
+        match self {
+            Stops::Hard => axis.hard,
+            Stops::Soft => axis.soft,
+        }
+    }
 }
 
 impl JointConstraint {
@@ -185,7 +200,7 @@ impl JointConstraint {
         self.shape() == Shape::Flex
     }
 
-    fn shape(&self) -> Shape {
+    pub fn shape(&self) -> Shape {
         match (self.flex.is_held(), self.abduct.is_held()) {
             (true, true) => Shape::Held,
             (false, true) => Shape::Flex,
@@ -219,6 +234,22 @@ impl JointConstraint {
             Shape::Flex => Vec3::new(-abduct.sin(), abduct.cos() * flex.cos(), abduct.cos() * flex.sin()),
             Shape::Abduct => Vec3::new(-abduct.sin() * flex.cos(), abduct.cos() * flex.cos(), flex.sin()),
         }
+    }
+
+    /// The direction in the bone's rest frame that `flex` and `abduct` (radians) name, read as
+    /// this constraint's [`Shape`] reads them.
+    pub fn pointing(&self, flex: f32, abduct: f32) -> Vec3 {
+        self.direction(Vec2::new(flex, abduct))
+    }
+
+    /// A point on the edge of a swing's region, `around` radians round it from `+flex` toward
+    /// `+abduct`, in the bone's rest frame: each quarter's ellipse, where [`JointConstraint::nearest`]
+    /// (for [`Stops::Hard`]) stops. A side with no room collapses onto the axis between.
+    pub fn edge(&self, stops: Stops, around: f32) -> Vec3 {
+        let (u, v) = (around.cos(), around.sin());
+        let flex = u * JointAxis::reach(stops.of(&self.flex), u);
+        let abduct = v * JointAxis::reach(stops.of(&self.abduct), v);
+        self.direction(Vec2::new(flex, abduct))
     }
 
     /// The nearest direction the hard stops accept, in the bone's rest frame. A
@@ -507,5 +538,26 @@ mod tests {
         assert!(joint.problem().is_some());
         joint = JointConstraint::hinge(0.2, 1.0);
         assert!(joint.problem().is_some(), "rest is outside");
+    }
+
+    /// Fails if the drawn edge of a swing is not where the solver stops: a point on it is left
+    /// alone by [`JointConstraint::nearest`], and one a little past it is brought back.
+    #[test]
+    fn a_swings_edge_is_where_its_hard_stops_hold() {
+        let hip = JointConstraint {
+            flex: JointAxis { hard: [-1.3, 1.3], soft: [-0.26, 1.22], center: 0.9 },
+            abduct: JointAxis { hard: [-0.6, 1.0], soft: [-0.17, 0.52], center: 0.13 },
+            twist: JointAxis::HELD,
+        };
+        for step in 0..24 {
+            let around = step as f32 * std::f32::consts::TAU / 24.0;
+            let edge = hip.edge(Stops::Hard, around);
+            assert!(hip.nearest(edge).distance(edge) < 1.0e-4, "the edge at {around} is outside its stops");
+            let angles = swing_of(edge);
+            let past = hip.pointing(angles.x * 1.05, angles.y * 1.05);
+            assert!(hip.nearest(past).distance(past) > 1.0e-3, "a point past the edge at {around} is inside its stops");
+            let soft = hip.edge(Stops::Soft, around);
+            assert!(hip.nearest(soft).distance(soft) < 1.0e-4, "the soft edge at {around} is outside the hard stops");
+        }
     }
 }

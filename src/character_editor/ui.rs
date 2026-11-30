@@ -140,9 +140,29 @@ impl Tabs<'_> {
         }
         ui.checkbox(&mut self.editor.show_controller, get!("character_editor.show_controller"));
         ui.checkbox(&mut self.editor.show_hitboxes, get!("character_editor.show_hitboxes"));
+        ui.checkbox(&mut self.editor.show_bones, get!("character_editor.show_bones"));
         ui.separator();
 
-        let height = self.builds.skeleton(&self.editor.build).height();
+        let skeleton = self.builds.skeleton(&self.editor.build);
+        ui.label(get!("character_editor.constraints.title"));
+        let none = get!("character_editor.constraints.none");
+        egui::ComboBox::from_label(get!("character_editor.constraints.joint"))
+            .selected_text(self.editor.joint.as_deref().map_or_else(|| none.clone(), bone_label))
+            .show_ui(ui, |ui| {
+                if ui.selectable_label(self.editor.joint.is_none(), none).clicked() {
+                    self.editor.joint = None;
+                }
+                for bone in skeleton.bones().iter().filter(|bone| bone.parent.is_some()) {
+                    let chosen = self.editor.joint.as_deref() == Some(bone.name);
+                    if ui.selectable_label(chosen, bone_label(bone.name)).clicked() {
+                        self.editor.joint = Some(bone.name.to_owned());
+                    }
+                }
+            });
+        ui.checkbox(&mut self.editor.show_all_constraints, get!("character_editor.constraints.show_all"));
+        ui.separator();
+
+        let height = skeleton.height();
         let build = &mut self.editor.build;
         let label = |key: &str| get!(&format!("character_editor.proportions.{key}"));
         let (cm, times) = (get!("character_editor.units.cm"), get!("character_editor.units.times"));
@@ -166,6 +186,18 @@ fn length_label(name: &str) -> String {
     let words = name.replace('_', " ");
     let mut letters = words.chars();
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+}
+
+/// A bone's name as a rig file writes it, `upper_arm.l` or `tail.2`, read as words.
+fn bone_label(name: &str) -> String {
+    let (base, suffix) = name.split_once('.').unwrap_or((name, ""));
+    let base = length_label(base);
+    match suffix {
+        "" => base,
+        "l" => get!("character_editor.sides.left", "name", base),
+        "r" => get!("character_editor.sides.right", "name", base),
+        other => format!("{base} {other}"),
+    }
 }
 
 fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>, suffix: &str) -> bool {
@@ -336,18 +368,34 @@ fn views(
             }
         }
 
-        let label = match pane {
-            Pane::View => get!("character_editor.views.view"),
-            Pane::Silhouette => get!("character_editor.views.silhouette"),
-        };
-        let solo = layout != Layout::Both;
-        let at = egui::Rect::from_min_size(rect.min + egui::vec2(8.0, 8.0), egui::vec2(120.0, 24.0));
-        let button = ui.put(at, egui::Button::new(label).selected(solo));
-        if button.clicked() {
-            editor.layout = editor.layout.clicked(pane);
+        // Where a click on the Bevy UI label lands.
+        let size = rects.labels[index];
+        if size.x > 0.0 {
+            use crate::editor::multicam::{LABEL_INSET, SIDE_TOGGLE_PADDING};
+            let at = egui::Rect::from_min_size(
+                rect.min + egui::Vec2::splat(LABEL_INSET - SIDE_TOGGLE_PADDING),
+                egui::vec2(size.x, size.y) + egui::Vec2::splat(2.0 * SIDE_TOGGLE_PADDING),
+            );
+            let label = ui.interact(at, Id::new(("character_view_label", index)), egui::Sense::click());
+            if label.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                editor.layout = editor.layout.clicked(pane);
+            }
         }
     }
     if layout == Layout::Both {
         painter.vline(middle.center().x, middle.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bone_is_named_in_words_with_its_side() {
+        assert_eq!(bone_label("pelvis"), "Pelvis");
+        assert_eq!(bone_label("upper_arm.l"), get!("character_editor.sides.left", "name", "Upper arm"));
+        assert_eq!(bone_label("thigh.r"), get!("character_editor.sides.right", "name", "Thigh"));
+        assert_eq!(bone_label("tail.2"), "Tail 2");
     }
 }

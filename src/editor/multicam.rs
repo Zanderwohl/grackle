@@ -177,8 +177,8 @@ struct SideName {
 }
 
 /// Padding round a side label's click area, in logical pixels.
-const SIDE_TOGGLE_PADDING: f32 = 5.0;
-const LABEL_INSET: f32 = 12.0;
+pub(crate) const SIDE_TOGGLE_PADDING: f32 = 5.0;
+pub(crate) const LABEL_INSET: f32 = 12.0;
 
 impl MulticamState {
     /// The one place a window size is divided by, so a zero-width window is handled once (see

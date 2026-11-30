@@ -265,7 +265,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/game/` | Playing the open map: `AppMode` swap, player body, collision, weapons, damage, ragdolls, placed props, hats. |
 | `src/prop/` | The prop editor: a CSG kernel, the modeling feature list, and the mode around it. |
 | `src/material/` | The material editor: texture-graph's panels as an authoring mode. See "Editing a material". |
-| `src/character_editor/` | The character editor: a class's build under sliders, posed by any clip, holding any weapon, in a lit View and a black Silhouette that orbit together. Nothing is saved yet. `--character` opens it. |
+| `src/character_editor/` | The character editor: a class's build under sliders, posed by any clip, holding any weapon, in a lit View and a black Silhouette that orbit together, with each joint's constraints drawn over the body (`constraints.rs`). Nothing is saved yet. `--character` opens it. |
 | `src/weapon_editor/` | The weapon editor: every pack's weapon files (`weapons/{key}.toml`), edited and written back in place. See "Editing a weapon". |
 | `src/lang_editor/` | The lang editor: a pack's strings for one language. See "Editing a lang file". |
 | `src/common/` | Shared: i18n, geometry, rays, gamemodes, items. |

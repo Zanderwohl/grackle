@@ -5,6 +5,7 @@
 //! The game's animation clock and gait run only in a round, so [`pose_the_body`] and
 //! [`walk_in_place`] drive this body themselves, before the game's pose chain.
 
+pub mod constraints;
 pub mod ui;
 
 use bevy::camera::visibility::RenderLayers;
@@ -45,6 +46,8 @@ const LIGHTS: [(Vec3, f32); 3] = [
     (Vec3::new(0.8, 0.3, -0.5), 3000.0),
     (Vec3::new(0.2, 0.6, 1.0), 5000.0),
 ];
+
+const SOLO_LABEL_COLOR: Color = Color::srgb(0.55, 0.78, 1.0);
 
 const CONTROLLER_COLOR: Color = Color::srgb(1.0, 0.85, 0.2);
 /// The game's own hitbox colors (`game::hitbox::draw_hitboxes`).
@@ -140,6 +143,10 @@ pub struct CharacterEditor {
     pub speed: GaitSpeed,
     pub show_controller: bool,
     pub show_hitboxes: bool,
+    /// The bone whose joint's constraint is drawn bright.
+    pub joint: Option<String>,
+    pub show_all_constraints: bool,
+    pub show_bones: bool,
     pub layout: Layout,
     /// Whether `build` has been taken from the class table, which waits for the mode to open.
     loaded: bool,
@@ -160,6 +167,9 @@ impl Default for CharacterEditor {
             speed: GaitSpeed::default(),
             show_controller: false,
             show_hitboxes: false,
+            joint: None,
+            show_all_constraints: false,
+            show_bones: false,
             layout: Layout::default(),
             loaded: false,
             undo: Vec::new(),
@@ -176,6 +186,7 @@ impl CharacterEditor {
         // Another rig's clips are named apart, so a clip chosen for the last rig may mean nothing.
         if build.kind() != self.build.kind() {
             self.clip = None;
+            self.joint = None;
         }
         self.class = class;
         self.build = build;
@@ -229,6 +240,7 @@ impl CharacterEditor {
     fn restore(&mut self, (class, build): Shape) -> Shape {
         if build.kind() != self.build.kind() {
             self.clip = None;
+            self.joint = None;
         }
         let was = self.shape();
         self.class = class;
@@ -302,7 +314,12 @@ impl Orbit {
 pub struct ViewRects {
     pub rects: [Option<bevy_egui::egui::Rect>; 2],
     pub pixels_per_point: f32,
+    /// Each view's label as laid out, in egui points, so the panels can make it clickable.
+    pub labels: [Vec2; 2],
 }
+
+#[derive(Component)]
+struct ViewLabel(Pane);
 
 #[derive(Component)]
 pub struct CharacterBody;
@@ -424,6 +441,29 @@ fn open_the_studio(
             ))
             .id();
         studio.entities.push(camera);
+        // On the top camera of the view's stack, so nothing is drawn over it.
+        let mut labeled = camera;
+        if pane == Pane::View {
+            let over = constraints::spawn_the_cameras(&mut commands, &image);
+            labeled = over.last().copied().unwrap_or(camera);
+            studio.entities.extend(over);
+        }
+        let name = match pane {
+            Pane::View => crate::get!("character_editor.views.view"),
+            Pane::Silhouette => crate::get!("character_editor.views.silhouette"),
+        };
+        let inset = Val::Px(crate::editor::multicam::LABEL_INSET);
+        let label = commands
+            .spawn((UiTargetCamera(labeled), Node { width: Val::Percent(100.0), height: Val::Percent(100.0), ..default() }))
+            .with_children(|parent| {
+                parent.spawn((
+                    ViewLabel(pane),
+                    Node { position_type: PositionType::Absolute, top: inset, left: inset, ..default() },
+                    Text::new(name),
+                ));
+            })
+            .id();
+        studio.entities.push(label);
         studio.images[pane.index()] = Some(image);
     }
 
@@ -683,17 +723,25 @@ fn walk_in_place(
     }
 }
 
-/// Each image the size its rect is drawn at, and only the cameras whose view shows drawing.
+/// Each image the size its rect is drawn at, and only the cameras whose view shows drawing. An
+/// image's scale factor is egui's, so a label laid out in it is as big as the panels' text.
 fn size_the_views(
     rects: Res<ViewRects>,
     editor: Res<CharacterEditor>,
     studio: Res<Studio>,
     mut images: ResMut<Assets<Image>>,
-    mut cameras: Query<(&CharacterCamera, &mut Camera)>,
+    mut cameras: Query<(&CharacterCamera, &mut Camera, &mut RenderTarget, Has<constraints::RegionCamera>)>,
 ) {
-    for (CharacterCamera(pane), mut camera) in &mut cameras {
+    let scale = rects.pixels_per_point.max(1.0);
+    let regions_shown = constraints::any_shown(&editor);
+    for (CharacterCamera(pane), mut camera, mut target, draws_regions) in &mut cameras {
+        if let RenderTarget::Image(image) = &mut *target
+            && image.scale_factor != scale
+        {
+            image.scale_factor = scale;
+        }
         let rect = rects.rects[pane.index()].filter(|_| editor.layout.shows(*pane));
-        let active = rect.is_some();
+        let active = rect.is_some() && (regions_shown || !draws_regions);
         if camera.is_active != active {
             camera.is_active = active;
         }
@@ -705,6 +753,22 @@ fn size_the_views(
             && let Some(mut image) = images.get_mut(handle)
         {
             *image = Image::new_target_texture(width, height, TextureFormat::Rgba8UnormSrgb, None);
+        }
+    }
+}
+
+fn tint_the_labels(editor: Res<CharacterEditor>, mut labels: Query<&mut TextColor, With<ViewLabel>>) {
+    let color = if editor.layout == Layout::Both { Color::WHITE } else { SOLO_LABEL_COLOR };
+    for mut text in &mut labels {
+        text.set_if_neq(TextColor(color));
+    }
+}
+
+fn measure_the_labels(mut rects: ResMut<ViewRects>, labels: Query<(&ViewLabel, &ComputedNode)>) {
+    for (ViewLabel(pane), computed) in &labels {
+        let size = computed.size() * computed.inverse_scale_factor();
+        if rects.labels[pane.index()] != size {
+            rects.labels[pane.index()] = size;
         }
     }
 }
@@ -782,20 +846,25 @@ impl Plugin for CharacterEditorPlugin {
             // Ungated: it has to run in whatever mode the process started in.
             .add_systems(Update, (start_in_the_character_editor, free_retired_images))
             .add_systems(OnEnter(AppMode::Character), open_the_studio)
-            .add_systems(OnExit(AppMode::Character), close_the_studio)
+            .add_systems(OnExit(AppMode::Character), (close_the_studio, constraints::clear_the_marks))
             .add_systems(
                 Update,
                 (
                     (pose_the_body, walk_in_place).chain().before(crate::game::skeleton::advance_animators),
-                    (size_the_views, place_the_cameras),
+                    (size_the_views, place_the_cameras, measure_the_labels, tint_the_labels),
                 )
                     .run_if(in_state(AppMode::Character)),
             )
             .add_systems(
                 PostUpdate,
-                draw_the_hitboxes.after(TransformSystems::Propagate).run_if(in_state(AppMode::Character)),
+                (
+                    draw_the_hitboxes.after(TransformSystems::Propagate),
+                    (constraints::build_the_marks, constraints::place_the_marks).chain().before(TransformSystems::Propagate),
+                )
+                    .run_if(in_state(AppMode::Character)),
             )
             .add_plugins(ui::CharacterUiPlugin);
+        constraints::configure(app);
     }
 }
 
@@ -889,15 +958,18 @@ mod tests {
 
     /// Fails if a clip both classes have is dropped on switching between them.
     #[test]
-    fn switching_class_keeps_the_clip_unless_the_rig_changes() {
+    fn switching_class_keeps_the_clip_and_joint_unless_the_rig_changes() {
         let builds = ClassBuilds::shipped();
         let mut editor = CharacterEditor::default();
         editor.start_from(Class::Scout, &builds);
         editor.clip = Some("run_forward".into());
+        editor.joint = Some("thigh.l".into());
         editor.choose_class(Class::Heavy, &builds);
         assert_eq!(editor.clip.as_deref(), Some("run_forward"));
+        assert_eq!(editor.joint.as_deref(), Some("thigh.l"));
         editor.choose_class(Class::Raptor, &builds);
         assert_eq!(editor.clip, None);
+        assert_eq!(editor.joint, None);
     }
 
     fn studio_world(clip: Option<&str>) -> (World, Entity) {

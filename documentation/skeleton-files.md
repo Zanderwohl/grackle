@@ -17,6 +17,7 @@ bones, joints and connections in the editor is later work.
 | Class builds | `assets/default/classes.toml`, read by `src/common/class_file.rs` |
 | The ragdoll's soft response | `Ragdoll::hold_joints` in `src/game/ragdoll.rs` |
 | Sliders and the NBP row | `src/character_editor/ui.rs`, `src/character_editor/mod.rs` |
+| The constraint display | `src/character_editor/constraints.rs` |
 
 There is no `Proportions` and no humanoid built in Rust. `humanoid(build)` builds the compiled-in
 `humanoid.toml`; `ClassBuilds::skeleton(build)` builds whichever rig file the build names, a
@@ -271,6 +272,32 @@ The Proportions tab shows the built height (read-only), a Scale slider, a slider
 rig file names (in centimeters at the build's scale, read as words from the length's name), then
 Girth and Belly. One code path serves every rig.
 
+**Joint constraints** are drawn over the body in the View, for the joint picked under **Joint
+constraints** and, with **Show all constraints**, faintly for every other. **Show bones** draws
+each bone as a cyan line from head to tail.
+
+| Mark | What it shows |
+| --- | --- |
+| Yellow cone or slice | Where the bone may point within the hard stops |
+| Green cone or slice | Within the soft stops |
+| Gray circle | A hinge's plane |
+| Black line | The joint's center, the natural posture |
+| White line | Where the bone points now |
+| Ring half way down the bone, square to it | Its twist: yellow hard and green soft slices, a black tick at the center and a white one at the twist it has now |
+
+A swing's cone is walked round its edge (`JointConstraint::edge`), so it is lopsided as the four
+quarter-ellipses are, and its edge is where the solver stops
+(`a_swings_edge_is_where_its_hard_stops_hold`). Each mark is placed in the frame the solver
+measures in: the parent as posed, turned by the bone's rest, at the bone's head. In the natural
+posture every black line lies along its bone
+(`in_the_natural_posture_every_center_line_lies_along_its_bone`).
+
+Three cameras stacked over the View draw the hard regions, then the soft ones, then the lines and
+bones, each on a layer of its own (`CHARACTER_HARD`, `CHARACTER_SOFT`, `CHARACTER_MARKS`) and
+clearing depth, so the body hides none of it and green always lands on yellow. The Silhouette
+draws none of it. The marks are rebuilt only when the body's constraints change, so dragging a
+length slider rebuilds nothing.
+
 ## Checklist
 
 1. **Constraint model.**
@@ -291,6 +318,8 @@ Girth and Belly. One code path serves every rig.
 4. **Character editor.**
    - [x] Sliders read from `lengths`, plus scale, girth and belly; height read-only.
    - [x] Natural Body Posture row under A-Pose.
+   - [x] Constraints drawn over the body: hard and soft regions, twist rings, center and current
+         lines, bones; the picked joint bright and, with Show all, the rest faint.
 5. **NBP centers.**
    - [x] Humanoid centers from NASA-STD-3000 as read above.
    - [x] Raptor opisthotonic centers.

@@ -54,6 +54,16 @@ pub const CHARACTER: usize = 13;
 /// gizmos and the floor.
 pub const CHARACTER_VIEW: usize = 14;
 
+/// The character editor's hard joint regions, drawn by a camera of their own over the View so the
+/// body hides none of them. See [`crate::character_editor::constraints`].
+pub const CHARACTER_HARD: usize = 15;
+
+/// Its soft joint regions, drawn by a camera over [`CHARACTER_HARD`]'s.
+pub const CHARACTER_SOFT: usize = 16;
+
+/// Its constraint lines and bones, drawn by a camera over [`CHARACTER_SOFT`]'s.
+pub const CHARACTER_MARKS: usize = 17;
+
 /// The editor's 2D shape painter and the egui camera.
 pub const PAINTER: usize = 31;
 

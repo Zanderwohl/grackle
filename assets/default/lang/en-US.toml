@@ -1324,6 +1324,18 @@ no_weapon = "None"
 class = "Class"
 show_controller = "Show controller hitbox"
 show_hitboxes = "Show weapon hitboxes"
+show_bones = "Show bones"
+
+[character_editor.constraints]
+title = "Joint constraints"
+joint = "Joint"
+none = "None"
+show_all = "Show all constraints"
+
+# A bone named for its side of the body, in the Joint list.
+[character_editor.sides]
+left = "{ name } (left)"
+right = "{ name } (right)"
 
 [character_editor.tabs]
 animations = "Animations"
