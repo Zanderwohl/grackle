@@ -1,128 +1,134 @@
+# What each class is built like: a rig file under `rigs/` (absent: `humanoid`), and what sizes
+# it. `scale` multiplies every length, offset and thickness; `girth` and `belly` widen each bone
+# by its share of them; `[lengths]` override the rig file's lengths by name, in meters at scale 1.
+# See `rigs/humanoid.toml` for the lengths it names. A build whose crown stands above 2 m is
+# dropped, since spawn points are checked for no more.
+
 [builds.scout]
-height = 1.78
-hip_height = 0.57
-torso_length = 0.25
-arm_length = 0.30
-head_length = 0.135
-shoulder_half_width = 0.100
-hip_half_width = 0.048
+scale = 0.89
 girth = 0.78
-belly = 1.0
+
+[builds.scout.lengths]
+arm = 0.6
+head = 0.27
+hip_width = 0.096
+leg = 1.06048
+neck = 0.09
+shoulder = 0.20069
+torso = 0.5
 
 [builds.soldier]
-height = 1.90
-hip_height = 0.52
-torso_length = 0.29
-arm_length = 0.31
-head_length = 0.125
-shoulder_half_width = 0.135
-hip_half_width = 0.058
+scale = 0.95
 girth = 1.25
-belly = 1.0
+
+[builds.soldier.lengths]
+head = 0.25
+hip_width = 0.116
+leg = 0.96043
+neck = 0.13
+shoulder = 0.30104
+torso = 0.58
 
 [builds.pyro]
-height = 1.80
-hip_height = 0.50
-torso_length = 0.30
-arm_length = 0.30
-head_length = 0.150
-shoulder_half_width = 0.125
-hip_half_width = 0.062
+scale = 0.9
 girth = 1.35
 belly = 1.08
 
+[builds.pyro.lengths]
+arm = 0.6
+head = 0.3
+hip_width = 0.124
+leg = 0.92041
+neck = 0.1
+shoulder = 0.33163
+torso = 0.6
+
 [builds.demoman]
-height = 1.86
-hip_height = 0.52
-torso_length = 0.29
-arm_length = 0.32
-head_length = 0.130
-shoulder_half_width = 0.120
-hip_half_width = 0.060
+scale = 0.93
 girth = 1.12
 belly = 1.15
 
+[builds.demoman.lengths]
+arm = 0.64
+hip_width = 0.12
+leg = 0.96043
+shoulder = 0.27985
+torso = 0.58
+
 [builds.heavy]
-height = 2.00
-hip_height = 0.47
-torso_length = 0.34
-arm_length = 0.32
-head_length = 0.125
-shoulder_half_width = 0.155
-hip_half_width = 0.075
 girth = 1.75
-belly = 1.0
+
+[builds.heavy.lengths]
+arm = 0.64
+head = 0.25
+hip_width = 0.15
+leg = 0.86039
+neck = 0.13
+shoulder = 0.42146
+torso = 0.68
 
 [builds.engineer]
-height = 1.76
-hip_height = 0.50
-torso_length = 0.30
-arm_length = 0.30
-head_length = 0.140
-shoulder_half_width = 0.130
-hip_half_width = 0.062
-girth = 1.20
-belly = 1.0
+scale = 0.88
+girth = 1.2
+
+[builds.engineer.lengths]
+arm = 0.6
+head = 0.28
+hip_width = 0.124
+leg = 0.92041
+shoulder = 0.289
+torso = 0.6
 
 [builds.medic]
-height = 1.88
-hip_height = 0.55
-torso_length = 0.27
-arm_length = 0.31
-head_length = 0.125
-shoulder_half_width = 0.108
-hip_half_width = 0.050
+scale = 0.94
 girth = 0.88
-belly = 1.0
+
+[builds.medic.lengths]
+head = 0.25
+hip_width = 0.1
+leg = 1.02046
+neck = 0.11
+shoulder = 0.21675
+torso = 0.54
 
 [builds.sniper]
-height = 1.95
-hip_height = 0.58
-torso_length = 0.25
-arm_length = 0.34
-head_length = 0.120
-shoulder_half_width = 0.105
-hip_half_width = 0.048
+scale = 0.975
 girth = 0.82
-belly = 1.0
+
+[builds.sniper.lengths]
+arm = 0.68
+head = 0.24
+hip_width = 0.096
+leg = 1.08049
+neck = 0.1
+shoulder = 0.21073
+torso = 0.5
 
 [builds.spy]
-height = 1.86
-hip_height = 0.55
-torso_length = 0.27
-arm_length = 0.31
-head_length = 0.120
-shoulder_half_width = 0.105
-hip_half_width = 0.048
+scale = 0.93
 girth = 0.85
-belly = 1.0
+
+[builds.spy.lengths]
+head = 0.24
+hip_width = 0.096
+leg = 1.02046
+shoulder = 0.21073
+torso = 0.54
 
 [builds.civilian]
-height = 1.70
-hip_height = 0.48
-torso_length = 0.32
-arm_length = 0.29
-head_length = 0.140
-shoulder_half_width = 0.100
-hip_half_width = 0.075
-girth = 1.40
-belly = 1.60
+scale = 0.85
+girth = 1.4
+belly = 1.6
+
+[builds.civilian.lengths]
+arm = 0.58
+head = 0.28
+hip_width = 0.15
+leg = 0.8804
+shoulder = 0.38774
+torso = 0.64
 
 [builds.mercenary]
-height = 2.0
-hip_height = 0.53
-torso_length = 0.28
-arm_length = 0.31
-head_length = 0.13
-shoulder_half_width = 0.115
-hip_half_width = 0.055
-girth = 1.0
-belly = 1.0
 
-# Built on a rig file rather than the humanoid: `rigs/raptor.toml` states its
-# bones, and a build of one names it with `rig`, a `height` and a `girth`, and a
-# scale per bone group.
 [builds.raptor]
 rig = "raptor"
-height = 1.6
-girth = 1.0

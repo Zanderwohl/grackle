@@ -464,7 +464,7 @@ mod tests {
         let mut file = crate::common::class_file::load_rig(&Assets::default(), &default_packs(), "raptor").unwrap();
         file.hands.clear();
         file.mount = Some(MountEntry { bone: "spine".into(), offset: [0.0, 0.14, -0.1] });
-        let rig = build_rig(&file, &crate::common::skeleton::rig::Build { rig: Some("raptor".into()), ..default() }).unwrap();
+        let rig = build_rig(&file, &crate::common::skeleton::rig::Build { rig: "raptor".into(), ..default() }).unwrap();
         let (bone, offset) = rig.anatomy().mount.expect("the rig has a mount");
         let root = Transform::IDENTITY;
         let aim = Quat::from_rotation_y(0.4) * Quat::from_rotation_x(0.2);
@@ -655,7 +655,9 @@ mod tests {
         let (turned, after) = grip(Quat::from_euler(EulerRot::YXZ, 1.1, 0.4, -0.3));
         assert_eq!(straight, turned);
         for name in [bone::UPPER_ARM_R, bone::FOREARM_R, bone::UPPER_ARM_L, bone::FOREARM_L] {
-            let angle = at_rest.joint(name).angle_between(after.joint(name));
+            // From the vector part, which keeps its precision at small angles where the dot
+            // product's does not.
+            let angle = 2.0 * (at_rest.joint(name).inverse() * after.joint(name)).xyz().length();
             assert!(angle < 1e-3, "{name} bends {angle} rad differently once the body is turned");
         }
     }

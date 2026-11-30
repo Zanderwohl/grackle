@@ -323,14 +323,13 @@ mod tests {
     /// first and last keys disagree; the walk wraps round to include the seam.
     #[test]
     fn no_migrated_clip_lurches_anywhere_including_its_seam() {
-        use crate::common::skeleton::rig::Proportions;
-
+        
         const STEPS: usize = 400;
         // Same budget as `a_solved_limb_never_lurches`.
         const MOST: f32 = 0.2;
 
-        for proportions in [Proportions::DEFAULT, crate::common::class::ClassBuilds::shipped().of(Class::Heavy)] {
-            let rig = humanoid(proportions);
+        for proportions in [crate::common::skeleton::rig::Build::default(), crate::common::class::ClassBuilds::shipped().of(Class::Heavy)] {
+            let rig = humanoid(proportions.clone());
             let root = Transform::IDENTITY;
 
             for state in AnimationState::iter() {

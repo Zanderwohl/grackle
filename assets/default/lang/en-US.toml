@@ -1318,6 +1318,7 @@ settings = "Settings…"
 
 [character_editor]
 a_pose = "A-Pose"
+natural_posture = "Natural Body Posture"
 held_weapon = "Held weapon"
 no_weapon = "None"
 class = "Class"
@@ -1343,17 +1344,12 @@ times = "×"
 view = "View"
 silhouette = "Silhouette"
 
+# Every other slider is a length the rig file names.
 [character_editor.proportions]
-height = "Height"
-hip_height = "Hip height"
-torso_length = "Torso length"
-arm_length = "Arm length (shoulder to wrist)"
-head_length = "Head length"
-shoulder_half_width = "Half shoulder width"
-hip_half_width = "Half hip width"
+height = "Height: { cm } cm"
+scale = "Scale"
 girth = "Girth"
 belly = "Belly"
-group = "{ group } length"
 
 [app_mode.menu]
 title = "Mode"

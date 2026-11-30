@@ -817,14 +817,10 @@ fn other_rig_name<'a>(anim: &'a AnimEditor, body: &body::BodyClips) -> Option<&'
 }
 
 fn other_rig(anim: &AnimEditor, body: &body::BodyClips) -> Option<crate::common::skeleton::Skeleton> {
-    use crate::common::skeleton::rig::{Build, Proportions};
+    use crate::common::skeleton::rig::Build;
     let rig = other_rig_name(anim, body)?;
     let file = body.rigs().get(rig)?;
-    let build = Build {
-        rig: Some(rig.to_string()),
-        proportions: Proportions { height: file.height, ..default() },
-        scales: Default::default(),
-    };
+    let build = Build { rig: rig.to_string(), ..default() };
     crate::common::skeleton::rig_file::build_rig(file, &build).ok()
 }
 

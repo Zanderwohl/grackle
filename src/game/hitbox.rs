@@ -208,7 +208,7 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
-    use crate::common::skeleton::{humanoid, Pose, Proportions};
+    use crate::common::skeleton::{humanoid, Pose};
 
     /// The boxes follow the body, and the body box stands on its feet.
     #[test]
@@ -218,7 +218,7 @@ mod tests {
         let feet = Vec3::new(3.0, 1.0, -2.0);
         let body = world
             .spawn((
-                humanoid(Proportions::DEFAULT),
+                humanoid(crate::common::skeleton::rig::Build::default()),
                 Pose::rest(),
                 SkeletonAnimator::default(),
                 Hitboxes::default(),
@@ -245,7 +245,7 @@ mod tests {
         world.init_resource::<AnimationClock>();
         let body = world
             .spawn((
-                humanoid(Proportions::DEFAULT),
+                humanoid(crate::common::skeleton::rig::Build::default()),
                 Pose::rest(),
                 SkeletonAnimator::default(),
                 // Deliberately at odds: ducking animation, standing stance.
@@ -277,7 +277,7 @@ mod tests {
         world.init_resource::<AnimationClock>();
         let body = world
             .spawn((
-                humanoid(Proportions::DEFAULT),
+                humanoid(crate::common::skeleton::rig::Build::default()),
                 Pose::rest(),
                 SkeletonAnimator::default(),
                 ForcedAnimation(AnimationState::Crouch),
@@ -312,7 +312,7 @@ mod tests {
         let drawn = Vec3::new(-10.0, 0.0, 0.0);
         let body = world
             .spawn((
-                humanoid(Proportions::DEFAULT),
+                humanoid(crate::common::skeleton::rig::Build::default()),
                 Pose::rest(),
                 SkeletonAnimator::default(),
                 Hitboxes::default(),
@@ -339,7 +339,7 @@ mod tests {
         world.insert_resource(clips);
         let body = world
             .spawn((
-                humanoid(Proportions::DEFAULT),
+                humanoid(crate::common::skeleton::rig::Build::default()),
                 Pose::rest(),
                 SkeletonAnimator::default(),
                 Player { pitch, ..default() },

@@ -18,7 +18,6 @@ use std::f32::consts::{FRAC_PI_2, PI};
 #[cfg(test)]
 use std::f32::consts::FRAC_PI_4;
 
-use crate::common::skeleton::joints::JointLimit;
 use crate::common::skeleton::rig::{bone, Bone, Pose, Scratch, ScratchPose, Skeleton};
 use crate::common::skeleton::clip::{Clip, StateAnimation};
 use crate::common::skeleton::play::{apply_masked_into, Frames, Regions};
@@ -766,9 +765,9 @@ impl DigitigradeLeg {
         let (first, offset) = (along.hypot(across), across.atan2(along));
 
         // The hock turns as far as the knee, the other way, so both stops limit the knee.
-        let stops = |joint: usize| match bones[joint].limit {
-            JointLimit::Hinge(hinge) => (hinge.min, hinge.max),
-            _ => (-PI, PI),
+        let stops = |joint: usize| {
+            let flex = bones[joint].constraint.flex;
+            if bones[joint].constraint.abduct.is_held() { (flex.hard[0], flex.hard[1]) } else { (-PI, PI) }
         };
         let ((knee_min, knee_max), (hock_min, hock_max)) = (stops(shin), stops(meta));
         let (least, most) = (knee_min.max(-hock_max), knee_max.min(-hock_min));
@@ -817,7 +816,7 @@ const FABRIK_REACHED: f32 = 1e-3;
 
 /// A chain of three or more bones onto `target`, bending toward `pole` (world space). FABRIK:
 /// joint positions are pulled to the target and back to the root, then each bone is turned to
-/// its new direction as far as its [`JointLimit`](super::joints::JointLimit) allows.
+/// its new direction as far as its [`JointConstraint`](super::joints::JointConstraint) allows.
 fn fabrik(skeleton: &Skeleton, pose: &mut Pose, root: &Transform, chain: &Chain, target: Vec3, pole: Vec3) -> Reach {
     let bones = skeleton.bones();
     let Some(indices) = chain.bones().map(|name| skeleton.index_of(name)).collect::<Option<Vec<_>>>() else {
@@ -889,7 +888,7 @@ fn fabrik(skeleton: &Skeleton, pose: &mut Pose, root: &Transform, chain: &Chain,
             };
             let frame = parent * bone.rest;
             let wanted = (points[at + 1] - head).normalize_or(frame * Vec3::Y);
-            let allowed = frame * bone.limit.nearest(frame.inverse() * wanted);
+            let allowed = frame * bone.constraint.nearest(frame.inverse() * wanted);
             let rotation = aim(allowed, hinge);
             skeleton.set_joint(pose, *index, frame.inverse() * rotation);
         }
@@ -959,14 +958,14 @@ pub(crate) fn left_foot_contact(skeleton: &Skeleton, pose: &Pose, root: &Transfo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::skeleton::rig::{humanoid, Proportions};
+    use crate::common::skeleton::rig::humanoid;
 
     /// Breaks if a duck blends knees without replanting them, so the feet sink through the floor
     /// halfway down, or the body leans in as early as the hips drop and the head swings forward.
     #[test]
     fn a_duck_squats_with_the_feet_on_the_floor_and_hunches_late() {
         use super::super::rig::bone;
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         let inputs = PoseInputs::default();
         let at = |crouch: f32, name: &str| {
@@ -996,8 +995,8 @@ mod tests {
 
     #[test]
     fn the_end_of_a_chain_lands_on_its_target() {
-        for proportions in [Proportions::DEFAULT, Proportions::STOCKY, Proportions::LANKY] {
-            let skeleton = humanoid(proportions);
+        for proportions in [crate::common::skeleton::rig::Build::default(), crate::common::skeleton::rig::Build::stocky(), crate::common::skeleton::rig::Build::lanky()] {
+            let skeleton = humanoid(proportions.clone());
             let root = Transform::from_xyz(1.0, 0.0, -2.0);
             let standing = tip_of(&skeleton, &Pose::rest(), &root, bone::SHIN_L);
 
@@ -1022,7 +1021,7 @@ mod tests {
 
     #[test]
     fn an_arm_reaches_too() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         let target = Vec3::new(0.35, 1.4, -0.45);
 
@@ -1035,7 +1034,7 @@ mod tests {
 
     #[test]
     fn an_unreachable_target_is_reported_rather_than_stretched_to() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         let hip = skeleton
             .posed_bones(&Pose::rest(), &root)
@@ -1065,7 +1064,7 @@ mod tests {
 
     #[test]
     fn the_joint_bends_towards_the_pole() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         let target = tip_of(&skeleton, &Pose::rest(), &root, bone::SHIN_L) + Vec3::Y * 0.3;
 
@@ -1085,7 +1084,7 @@ mod tests {
 
     #[test]
     fn the_foot_keeps_its_orientation() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         let facing = |pose: &Pose| {
             let posed = skeleton
@@ -1110,8 +1109,8 @@ mod tests {
 
     #[test]
     fn planting_holds_the_feet_while_the_hips_drop() {
-        for proportions in [Proportions::DEFAULT, Proportions::STOCKY, Proportions::LANKY] {
-            let skeleton = humanoid(proportions);
+        for proportions in [crate::common::skeleton::rig::Build::default(), crate::common::skeleton::rig::Build::stocky(), crate::common::skeleton::rig::Build::lanky()] {
+            let skeleton = humanoid(proportions.clone());
             let root = Transform::from_xyz(-3.0, 1.0, 4.0)
                 .with_rotation(Quat::from_rotation_y(0.9));
             let standing: Vec<Vec3> = [bone::FOOT_L, bone::FOOT_R]
@@ -1141,11 +1140,11 @@ mod tests {
     #[test]
     fn a_solved_limb_never_lurches() {
         use crate::common::class::Class;
-        use crate::common::skeleton::rig::{humanoid, Proportions};
+        use crate::common::skeleton::rig::humanoid;
 
         let corner = Vec2::new(1.0, 1.0).normalize();
-        for proportions in [Proportions::DEFAULT, crate::common::class::ClassBuilds::shipped().of(Class::Heavy)] {
-            let skeleton = humanoid(proportions);
+        for proportions in [crate::common::skeleton::rig::Build::default(), crate::common::class::ClassBuilds::shipped().of(Class::Heavy)] {
+            let skeleton = humanoid(proportions.clone());
             let root = Transform::IDENTITY;
 
             for (state, speed, travel) in [
@@ -1189,7 +1188,7 @@ mod tests {
     /// An airborne body with planted feet does the splits.
     #[test]
     fn only_states_that_ask_for_it_get_their_feet_planted() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
 
         assert!(AnimationState::Idle.plants_feet());
@@ -1219,7 +1218,7 @@ mod tests {
     #[test]
     fn a_strafe_turns_the_legs_and_the_head_keeps_the_aim() {
         use super::super::rig::bone;
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         let tolerance = 6f32.to_radians();
         let back_left = Vec2::new(-1.0, -1.0).normalize();

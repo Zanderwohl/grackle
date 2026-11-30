@@ -95,10 +95,10 @@ mod tests {
     use super::*;
     use crate::common::class::CLASS_HALF_EXTENTS;
     use crate::common::skeleton::state::{AnimationState, PoseInputs};
-    use crate::common::skeleton::{humanoid, Proportions};
+    use crate::common::skeleton::humanoid;
 
     fn rig() -> Skeleton {
-        humanoid(Proportions::DEFAULT)
+        humanoid(crate::common::skeleton::rig::Build::default())
     }
 
     #[test]

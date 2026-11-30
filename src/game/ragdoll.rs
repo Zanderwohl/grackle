@@ -108,6 +108,22 @@ const STICK_SPEED: f32 = 0.25;
 /// percent.
 const LIMIT_RELAXATION: f32 = 0.5;
 
+/// Per tick, the share of the way back toward its center a joint is pulled at its soft stop, and
+/// at its hard one; squared in between, so the pull comes in gently past the soft stop. See
+/// `documentation/skeleton-files.md`.
+const SOFT_SPRING: [f32; 2] = [0.02, 0.3];
+
+/// Per tick, the share of a joint's turn since the last tick taken back while it is inside its
+/// soft stops. Damping, not a spring: it pulls toward nothing, so it cannot hold a corpse up or
+/// walk it across a floor.
+const SOFT_DAMPING: f32 = 0.05;
+
+/// A share per tick as a share per pass, so the joints do not stiffen with
+/// [`SOLVER_ITERATIONS`].
+fn per_pass(per_tick: f32) -> f32 {
+    1.0 - (1.0 - per_tick.clamp(0.0, 1.0)).powf(1.0 / SOLVER_ITERATIONS as f32)
+}
+
 /// How far, in meters, the furthest point may drift over [`SLEEP_AFTER`]
 /// before a corpse counts as settled.
 ///
@@ -253,6 +269,10 @@ pub struct Ragdoll {
     /// on arriving, so a leg landing foot, knee, then hip is one strike.
     #[serde(skip)]
     grounded: bool,
+    /// Per bone, where it pointed in its own rest frame at the end of the last step: what the
+    /// joints' damping eases toward. Empty until a step has run.
+    #[serde(skip)]
+    last_local: Vec<Vec3>,
 }
 
 /// The body is torn apart as it dies. Never sent, since the pieces are.
@@ -419,6 +439,7 @@ impl Ragdoll {
             stump: None,
             struck: None,
             grounded: false,
+            last_local: Vec::new(),
         }
     }
 
@@ -491,9 +512,9 @@ impl Ragdoll {
         // bone left slightly the wrong length does not show, because
         // [`Ragdoll::pose`] draws through forward kinematics.
         let root = self.root_frame();
-        for _ in 0..SOLVER_ITERATIONS {
+        for pass in 0..SOLVER_ITERATIONS {
             self.hold_together(skeleton);
-            let limited = self.hold_joints(skeleton, root, &touching);
+            let limited = self.hold_joints(skeleton, root, &touching, pass + 1 == SOLVER_ITERATIONS);
             // Where a limit and the distances disagree, the limits add
             // momentum every pass, the same way, and a leg skated across a
             // floor at 0.6 m/s on it. The whole piece moving back changes no
@@ -794,7 +815,9 @@ impl Ragdoll {
         }
     }
 
-    /// Bring every bone back inside what its joint allows.
+    /// Bring every bone back inside what its joint allows: past its hard stop by projection,
+    /// between its soft and hard stops by a spring toward its center, and inside its soft stops
+    /// by damping alone.
     ///
     /// Parents first (see [`Ragdoll::frame`]). Only the tail moves: moving the
     /// head too would fight the joint constraints and the corpse hums.
@@ -804,23 +827,54 @@ impl Ragdoll {
     /// the corpse across the room.
     ///
     /// Returns the momentum it added, in per-tick units: moving a tail alone is
-    /// not balanced by anything.
-    fn hold_joints(&mut self, skeleton: &Skeleton, root: Quat, touching: &[Touched]) -> Vec3 {
+    /// not balanced by anything. `last` records where each bone ends up, for the next step's
+    /// damping.
+    fn hold_joints(&mut self, skeleton: &Skeleton, root: Quat, touching: &[Touched], last: bool) -> Vec3 {
         let bones = skeleton.bones();
         let mut frames = Scratch::<Quat, BONES_ON_THE_STACK>::new(bones.len(), Quat::IDENTITY);
         let mut momentum = Vec3::ZERO;
+        let damping = per_pass(SOFT_DAMPING);
+        if self.last_local.len() != bones.len() {
+            self.last_local = vec![Vec3::Y; bones.len()];
+            for (index, bone) in bones.iter().enumerate() {
+                if self.kept[index] {
+                    let (rest, _, _) = self.frame(index, bone, &frames[..index], root);
+                    let along = self.points[index * 2 + 1].at - self.points[index * 2].at;
+                    self.last_local[index] = (rest.inverse() * along).normalize_or(Vec3::Y);
+                    frames[index] = rest;
+                }
+            }
+        }
 
         for (index, bone) in bones.iter().enumerate() {
             if !self.kept[index] {
                 frames[index] = loose_frame(bone, &frames[..index]);
                 continue;
             }
-            let (_, world, direction) = self.frame(index, bone, &frames[..index], root);
+            let (rest, world, direction) = self.frame(index, bone, &frames[..index], root);
             let head = self.points[index * 2].at;
 
-            // Partway, per `LIMIT_RELAXATION`.
+            // The soft stops shape where the joint is headed; the hard stop is reached only
+            // partway, per `LIMIT_RELAXATION`.
+            let mut wanted = direction;
+            let jointed = bone.parent.is_some_and(|parent| self.kept[parent]);
+            if jointed {
+                let constraint = &bone.constraint;
+                let local = rest.inverse() * direction;
+                let depth = constraint.depth(local);
+                let (toward, share) = if depth > 0.0 {
+                    let spring = SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth;
+                    (constraint.center(), per_pass(spring))
+                } else {
+                    (self.last_local[index], damping)
+                };
+                wanted = rest * local.lerp(toward, share).normalize_or(local);
+                if last {
+                    self.last_local[index] = local;
+                }
+            }
             let was = (self.points[index * 2 + 1].at - head).normalize_or(direction);
-            let eased = was.lerp(direction, LIMIT_RELAXATION).normalize_or(direction);
+            let eased = was.lerp(wanted, LIMIT_RELAXATION).normalize_or(wanted);
 
             let tail = &mut self.points[index * 2 + 1];
             let moved = touching[index * 2 + 1].clip(head + eased * bone.length - tail.at);
@@ -855,7 +909,7 @@ impl Ragdoll {
         // Limits are in the bone's own rest frame, which is why one table
         // covers both sides of the body.
         let rest = frames[parent] * bone.rest;
-        let direction = rest * bone.limit.nearest(rest.inverse() * along);
+        let direction = rest * bone.constraint.nearest(rest.inverse() * along);
         (rest, Quat::from_rotation_arc(rest * Vec3::Y, direction) * rest, direction)
     }
 
@@ -1191,7 +1245,7 @@ pub fn dress_corpses_from_elsewhere(
     for (entity, ragdoll, build) in &corpses {
         let skeleton = match builds.as_deref() {
             Some(builds) => builds.skeleton(&build.0),
-            None => humanoid(build.0.proportions),
+            None => humanoid(build.0.clone()),
         };
         let (transform, pose) = ragdoll.pose(&skeleton);
         commands
@@ -1310,7 +1364,7 @@ mod tests {
 
     use super::*;
     use crate::common::damage::{DamageLog, PlayerId};
-    use crate::common::skeleton::rig::{bone, humanoid, PosedBone, Proportions};
+    use crate::common::skeleton::rig::{bone, humanoid, PosedBone};
     use crate::tool::room::Room;
 
     /// One fixed step at 64 Hz, in seconds.
@@ -1318,7 +1372,7 @@ mod tests {
     const FALL: f32 = -crate::common::movement_rules::DEFAULT_GRAVITY;
 
     fn rig() -> Skeleton {
-        humanoid(Proportions::DEFAULT)
+        humanoid(crate::common::skeleton::rig::Build::default())
     }
 
     /// A body standing on the floor, freshly dead.
@@ -1437,7 +1491,7 @@ mod tests {
     fn a_corpse_falls_over_on_its_own() {
         let skeleton = rig();
         let world = a_room();
-        let standing = skeleton.proportions().height;
+        let standing = skeleton.height();
         let mut corpse = stood_up(&skeleton, &Pose::rest());
 
         run(&mut corpse, &skeleton, &world, 64 * 8);
@@ -1448,6 +1502,38 @@ mod tests {
             "still standing: the crown is at {} of a {standing} m body",
             head.y
         );
+    }
+
+    /// Fails if the soft stops do nothing: a knee folded past its soft stop, floating with nothing
+    /// to push it, opens back toward its soft range, and one inside it is left where it is.
+    #[test]
+    fn a_joint_past_its_soft_stop_springs_back() {
+        let skeleton = rig();
+        let world = a_room();
+        let knee = skeleton.bones()[skeleton.index_of(bone::SHIN_L).unwrap()].constraint.flex;
+        let bend = |corpse: &Ragdoll| {
+            let (hip, knee) = corpse.bone_points(skeleton.index_of(bone::THIGH_L).unwrap());
+            let (_, ankle) = corpse.bone_points(skeleton.index_of(bone::SHIN_L).unwrap());
+            (knee - hip).angle_between(ankle - knee)
+        };
+        let folded = |angle: f32| {
+            let pose = Pose::rest().with(bone::SHIN_L, Quat::from_rotation_x(angle));
+            let mut corpse = Ragdoll::from_body(&skeleton, &pose, &Transform::from_xyz(0.0, 1.0, 0.0), Vec3::ZERO);
+            let before = bend(&corpse);
+            for _ in 0..32 {
+                corpse.step(&skeleton, &world, 0.0, DT);
+            }
+            (before, bend(&corpse))
+        };
+
+        let deep = knee.hard[0] * 0.95;
+        assert!(deep < knee.soft[0], "the test bends the knee only {} rad", -deep);
+        let (before, after) = folded(deep);
+        assert!(after < before - 0.05, "a knee folded {before} rad only came back to {after}");
+
+        let comfortable = (knee.soft[0] + knee.center) * 0.5;
+        let (before, after) = folded(comfortable);
+        assert!((after - before).abs() < 0.02, "a knee bent {before} rad inside its soft stops moved to {after}");
     }
 
     /// Bones do not stretch. Asks the solver directly, since forward kinematics
@@ -1989,7 +2075,7 @@ mod tests {
     fn a_corpse_from_the_wire_is_dressed_by_its_build() {
         use crate::common::skeleton::SkeletonAnimator;
 
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let placed = Transform::from_translation(Vec3::new(2.0, 1.0, -3.0));
         let seed = Ragdoll::from_body(&skeleton, &Pose::rest(), &placed, Vec3::ZERO);
 
@@ -1997,7 +2083,7 @@ mod tests {
         app.add_systems(Update, dress_corpses_from_elsewhere);
         let corpse = app
             .world_mut()
-            .spawn((seed, CorpseBuild(Build::humanoid(crate::common::skeleton::rig::Proportions::DEFAULT))))
+            .spawn((seed, CorpseBuild(Build::default())))
             .id();
         app.update();
 
@@ -2110,7 +2196,7 @@ mod tests {
         let mut corpses = app.world_mut().query::<&Ragdoll>();
         let corpse = corpses.single(app.world()).expect("no corpse");
         assert!(
-            corpse.bone_points(0).0.distance(feet + Vec3::Y * rig().proportions().hip_meters())
+            corpse.bone_points(0).0.distance(feet + Vec3::Y * rig().anatomy().hip)
                 < 0.05,
             "the corpse was not raised where the body was standing"
         );

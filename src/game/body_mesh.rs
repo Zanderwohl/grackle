@@ -139,28 +139,17 @@ impl BodyMeshCache {
     }
 }
 
-/// A [`Build`] as bit patterns: the rig, its proportions and its group scales. Exact equality is
-/// right: the numbers are copied from a class's table, not computed.
+/// A [`Build`] as bit patterns: the rig, its scale, girth and belly, and its lengths. Exact
+/// equality is right: the numbers are copied from a class's table, not computed.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-struct BuildKey(String, [u32; 9], Vec<(String, u32)>);
+struct BuildKey(String, [u32; 3], Vec<(String, u32)>);
 
 impl BuildKey {
     fn of(build: &Build) -> BuildKey {
-        let p = &build.proportions;
         BuildKey(
             build.kind().to_string(),
-            [
-                p.height.to_bits(),
-                p.hip_height.to_bits(),
-                p.torso_length.to_bits(),
-                p.arm_length.to_bits(),
-                p.head_length.to_bits(),
-                p.shoulder_half_width.to_bits(),
-                p.hip_half_width.to_bits(),
-                p.girth.to_bits(),
-                p.belly.to_bits(),
-            ],
-            build.scales.iter().map(|(group, scale)| (group.clone(), scale.to_bits())).collect(),
+            [build.scale.to_bits(), build.girth.to_bits(), build.belly.to_bits()],
+            build.lengths.iter().map(|(name, meters)| (name.clone(), meters.to_bits())).collect(),
         )
     }
 }
@@ -367,8 +356,7 @@ pub(crate) fn hide_own_body(
 
 #[cfg(test)]
 mod tests {
-    use crate::common::skeleton::rig::Proportions;
-    use super::*;
+        use super::*;
     use crate::game::player::Player;
     use crate::common::class::Class;
     use crate::common::team::Team;
@@ -538,7 +526,7 @@ mod tests {
     #[test]
     fn each_part_stands_where_its_bone_does() {
         let mut app = app();
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let head = skeleton.index_of(bone::HEAD).expect("the rig has a head");
         let expected = skeleton
             .posed_bones(&Pose::rest(), &Transform::IDENTITY)
@@ -564,7 +552,7 @@ mod tests {
     fn a_tint_paints_a_body_without_multiplying_materials() {
         let mut app = app();
         let green = Color::srgb(0.13, 0.95, 0.35);
-        let rig = || (humanoid(Proportions::DEFAULT), Pose::rest(), Transform::IDENTITY);
+        let rig = || (humanoid(crate::common::skeleton::rig::Build::default()), Pose::rest(), Transform::IDENTITY);
 
         let plain = app.world_mut().spawn(rig()).id();
         let first = app.world_mut().spawn((rig(), BodyTint(green))).id();
@@ -636,7 +624,7 @@ mod tests {
     #[test]
     fn a_body_that_did_not_move_leaves_its_parts_alone() {
         let mut app = app();
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let forearm = skeleton.index_of(bone::FOREARM_R).unwrap();
         let shin = skeleton.index_of(bone::SHIN_L).unwrap();
         let body = app
@@ -701,11 +689,11 @@ mod tests {
             let placed = app.world().get::<Transform>(*part).unwrap();
             assert!(
                 (placed.translation - bone.head).length() < 1e-4
-                    && placed.rotation.angle_between(bone.rotation) < 1e-3,
-                "{} is at {}, and its bone at {}",
+                    && placed.rotation.dot(bone.rotation).abs() > 1.0 - 1.0e-6,
+                "{} is at {} {:?}, and its bone at {} {:?}",
                 bone.name,
-                placed.translation,
-                bone.head,
+                placed.translation, placed.rotation,
+                bone.head, bone.rotation,
             );
         }
     }

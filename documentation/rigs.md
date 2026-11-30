@@ -114,7 +114,12 @@ runtime, never a panic, as the prop evaluator does.
 
 ### Where a rig comes from
 
-There are two producers:
+> Superseded by [skeleton-files.md](skeleton-files.md): the humanoid is now
+> `rigs/humanoid.toml`, compiled in, and every rig states named lengths and joint
+> constraints that its bones refer to. A build is a rig, a scale, a girth, a
+> belly and lengths by name. What follows is the plan as it was.
+
+There were two producers:
 
 1. **`humanoid(Proportions)`**, kept as code. Its geometry has rules that are
    not just scaling (the shoulders are floored by the chest's width, the ankle
@@ -314,6 +319,8 @@ None of these is animation, but a creature is not playable without them:
   spellings. `Regions` stays six bits until a rig names other regions.
 
 ### Stage 2: rig files
+
+The format below was replaced by the one in [skeleton-files.md](skeleton-files.md).
 - [x] `rigs/<name>.toml` ([`rig_file.rs`](../src/common/skeleton/rig_file.rs)):
       bones at a reference height (parent, head, tail, thickness, group,
       region, and a joint kind and shape by the humanoid's names), limbs,

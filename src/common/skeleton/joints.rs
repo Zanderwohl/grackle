@@ -1,67 +1,195 @@
-//! How far a joint is allowed to bend.
+//! How far a joint is allowed to bend; see `documentation/skeleton-files.md`.
 //!
 //! A [`Pose`](super::Pose) is unchecked rotations, since an animation's author
 //! already knows a knee goes one way. A ragdoll solver is handed positions and
 //! does not, so the limits live here. They are angles, so valid on every build.
 //!
-//! Every limit is in the bone's own rest frame (`+Y` along the bone, rest is
-//! identity). The rig mirrors left and right rest rotations (see
-//! `rig::bone_rotation`), so one entry covers both sides.
+//! Every constraint is in the bone's own rest frame (`+Y` along the bone, rest
+//! is identity), in three axes:
 //!
-//! - A cone (shoulder, neck) swings any direction up to an angle. Twist is not
-//!   limited: a position solver cannot see it.
-//! - A hinge (elbow, knee) has one axis and hard stops; off-axis motion is
-//!   removed, which keeps a knee out of the other leg.
+//! - `flex`, about local `+X`: positive swings the tail toward local `+Z`,
+//!   which the rig points at the front of the body.
+//! - `abduct`, about local `+Z`. In a [`Bone`](super::Bone) positive swings the
+//!   tail toward local `-X`; a rig file states it as positive away from the
+//!   body's midline, and [`JointConstraint::mirrored`] turns one into the other
+//!   for a bone on the right.
+//! - `twist`, about the bone's length. Stored, never enforced: a position
+//!   solver cannot see a bone's roll.
 //!
-//! Numbers are a human's rough range of motion in radians, not measured.
+//! Each axis has hard stops, soft stops inside them and a center, the natural
+//! body posture. The hard stops are a projection; the soft ones are read by the
+//! ragdoll's springs.
+//!
+//! A swing is read as the rotation from rest to the tail's direction, its axis
+//! times its angle split onto `X` and `Z`, and allowed inside four
+//! quarter-ellipses, one per sign of each. Two equal axes are a cone. An axis
+//! held at zero leaves a hinge, read instead as the angle in the other axis's
+//! plane, so motion off that plane is removed rather than limited and a knee
+//! stays out of the other leg.
 
 use bevy::prelude::*;
+use std::f32::consts::PI;
 
-use super::rig::bone;
-
-/// Stops in radians about the bone's local `+X`. Positive swings the tail
-/// toward local `+Z`, which the rig points at the front of the body.
+/// One axis of a joint, radians from rest. `hard[0] <= soft[0] <= center <= soft[1] <= hard[1]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Hinge {
-    pub min: f32,
-    pub max: f32,
+pub struct JointAxis {
+    pub hard: [f32; 2],
+    pub soft: [f32; 2],
+    pub center: f32,
 }
 
-impl Hinge {
-    /// The nearest stop measured around the circle, not `f32::clamp`: an
-    /// `atan2` angle driven past a stop wraps across `±π`, and a plain clamp
-    /// would then pick the opposite stop and snap the knee through straight.
-    fn clamp(&self, angle: f32) -> f32 {
-        if angle >= self.min && angle <= self.max {
-            return angle;
+impl JointAxis {
+    pub const HELD: JointAxis = JointAxis { hard: [0.0; 2], soft: [0.0; 2], center: 0.0 };
+
+    /// Soft stops at the hard ones and the center at rest.
+    pub const fn hard(min: f32, max: f32) -> JointAxis {
+        JointAxis { hard: [min, max], soft: [min, max], center: 0.0 }
+    }
+
+    /// Symmetric about rest, soft at hard.
+    pub const fn either_way(radians: f32) -> JointAxis {
+        JointAxis::hard(-radians, radians)
+    }
+
+    /// Below this a stop is treated as no room at all, so an ellipse never divides by it.
+    const ROOM: f32 = 1.0e-6;
+
+    pub fn is_held(&self) -> bool {
+        self.hard[0] > -Self::ROOM && self.hard[1] < Self::ROOM
+    }
+
+    /// The stop on `angle`'s side of rest.
+    fn reach(stops: [f32; 2], angle: f32) -> f32 {
+        if angle >= 0.0 { stops[1] } else { -stops[0] }
+    }
+
+    /// Why it would not load, or `None`.
+    pub fn problem(&self) -> Option<String> {
+        let [hard_min, hard_max] = self.hard;
+        let [soft_min, soft_max] = self.soft;
+        let ordered = hard_min <= soft_min && soft_min <= self.center && self.center <= soft_max && soft_max <= hard_max;
+        if !ordered {
+            return Some(format!(
+                "its stops are out of order: hard {:.1}°, soft {:.1}°, center {:.1}°, soft {:.1}°, hard {:.1}°",
+                hard_min.to_degrees(),
+                soft_min.to_degrees(),
+                self.center.to_degrees(),
+                soft_max.to_degrees(),
+                hard_max.to_degrees()
+            ));
         }
-        if turn_to(angle, self.min).abs() <= turn_to(angle, self.max).abs() {
-            self.min
-        } else {
-            self.max
+        if hard_min > 0.0 || hard_max < 0.0 {
+            return Some("its hard stops leave out its rest".into());
         }
+        if hard_min < -PI || hard_max > PI {
+            return Some("its hard stops go past half a turn".into());
+        }
+        None
+    }
+
+    fn negated(self) -> JointAxis {
+        JointAxis { hard: [-self.hard[1], -self.hard[0]], soft: [-self.soft[1], -self.soft[0]], center: -self.center }
     }
 }
 
 /// The signed short way round from `from` to `to`, in `-π..=π`.
 fn turn_to(from: f32, to: f32) -> f32 {
-    use std::f32::consts::{PI, TAU};
+    use std::f32::consts::TAU;
     (to - from + PI).rem_euclid(TAU) - PI
+}
+
+/// One angle against stops, the nearest measured around the circle rather than
+/// by `f32::clamp`: an `atan2` angle driven past a stop wraps across `±π`, and a
+/// plain clamp would then pick the opposite stop and snap a knee through
+/// straight.
+fn clamp_around(angle: f32, [min, max]: [f32; 2]) -> f32 {
+    if angle >= min && angle <= max {
+        return angle;
+    }
+    if turn_to(angle, min).abs() <= turn_to(angle, max).abs() { min } else { max }
 }
 
 /// What a joint will let its bone do.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum JointLimit {
-    /// Anywhere within `radians` of rest, in any direction.
-    Cone { radians: f32 },
-    /// One axis only, between two stops.
-    Hinge(Hinge),
-    /// Held at rest: the pelvis, which has no parent to bend against.
-    Fixed,
+pub struct JointConstraint {
+    pub flex: JointAxis,
+    pub abduct: JointAxis,
+    pub twist: JointAxis,
 }
 
-impl JointLimit {
-    /// The nearest direction this joint accepts, in the bone's rest frame. A
+/// How a constraint reads a direction; see the module docs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Shape {
+    Held,
+    /// Only `flex`, read in the `YZ` plane.
+    Flex,
+    /// Only `abduct`, read in the `XY` plane.
+    Abduct,
+    Swing,
+}
+
+impl JointConstraint {
+    /// Held at rest: the pelvis, which has no parent to bend against.
+    pub const FIXED: JointConstraint = JointConstraint { flex: JointAxis::HELD, abduct: JointAxis::HELD, twist: JointAxis::HELD };
+
+    /// Anywhere within `radians` of rest, in any direction.
+    pub const fn cone(radians: f32) -> JointConstraint {
+        JointConstraint { flex: JointAxis::either_way(radians), abduct: JointAxis::either_way(radians), twist: JointAxis::HELD }
+    }
+
+    /// One axis only, between two stops.
+    pub const fn hinge(min: f32, max: f32) -> JointConstraint {
+        JointConstraint { flex: JointAxis::hard(min, max), abduct: JointAxis::HELD, twist: JointAxis::HELD }
+    }
+
+    /// The same joint on a bone on the other side of the body: abduct's sign flips.
+    pub fn mirrored(self) -> JointConstraint {
+        JointConstraint { abduct: self.abduct.negated(), ..self }
+    }
+
+    pub fn problem(&self) -> Option<String> {
+        [("flex", self.flex), ("abduct", self.abduct), ("twist", self.twist)]
+            .into_iter()
+            .find_map(|(name, axis)| axis.problem().map(|problem| format!("{name}: {problem}")))
+    }
+
+    fn shape(&self) -> Shape {
+        match (self.flex.is_held(), self.abduct.is_held()) {
+            (true, true) => Shape::Held,
+            (false, true) => Shape::Flex,
+            (true, false) => Shape::Abduct,
+            (false, false) => Shape::Swing,
+        }
+    }
+
+    /// `(flex, abduct)` of a unit direction in the bone's rest frame.
+    fn angles(&self, direction: Vec3) -> Vec2 {
+        match self.shape() {
+            Shape::Held | Shape::Swing => swing_of(direction),
+            Shape::Flex => Vec2::new(direction.z.atan2(direction.y), (-direction.x).atan2(direction.y.hypot(direction.z))),
+            Shape::Abduct => Vec2::new(direction.z.atan2(direction.x.hypot(direction.y)), (-direction.x).atan2(direction.y)),
+        }
+    }
+
+    /// The direction [`JointConstraint::angles`] reads `(flex, abduct)` from.
+    fn direction(&self, angles: Vec2) -> Vec3 {
+        let (flex, abduct) = (angles.x, angles.y);
+        match self.shape() {
+            Shape::Held | Shape::Swing => {
+                let angle = angles.length();
+                if angle < 1.0e-9 {
+                    return Vec3::Y;
+                }
+                let (ax, az) = (flex / angle, abduct / angle);
+                // `+Y` turned by `angle` about `(ax, 0, az)`.
+                Vec3::new(-az * angle.sin(), angle.cos(), ax * angle.sin())
+            }
+            Shape::Flex => Vec3::new(-abduct.sin(), abduct.cos() * flex.cos(), abduct.cos() * flex.sin()),
+            Shape::Abduct => Vec3::new(-abduct.sin() * flex.cos(), abduct.cos() * flex.cos(), flex.sin()),
+        }
+    }
+
+    /// The nearest direction the hard stops accept, in the bone's rest frame. A
     /// direction already inside comes back unchanged, so this is a projection
     /// and safe to iterate.
     pub fn nearest(&self, direction: Vec3) -> Vec3 {
@@ -69,111 +197,123 @@ impl JointLimit {
             // A collapsed bone.
             return Vec3::Y;
         };
+        let angles = self.angles(direction);
+        let inside = |stops: fn(&JointAxis) -> [f32; 2]| self.inside(angles, stops);
+        match inside(|axis| axis.hard) {
+            Some(within) if within == angles => direction,
+            Some(within) => self.direction(within),
+            None => Vec3::Y,
+        }
+    }
 
-        match self {
-            JointLimit::Fixed => Vec3::Y,
-            JointLimit::Cone { radians } => {
-                let angle = direction.y.clamp(-1.0, 1.0).acos();
-                if angle <= *radians {
-                    return direction;
+    /// How far past its soft stops `direction` is, toward the hard ones: 0 inside the soft
+    /// region, 1 at or past the hard edge.
+    pub fn depth(&self, direction: Vec3) -> f32 {
+        let Some(direction) = direction.try_normalize() else { return 0.0 };
+        let angles = self.angles(direction);
+        let soft = self.radius(angles, |axis| axis.soft);
+        let hard = self.radius(angles, |axis| axis.hard);
+        match (soft, hard) {
+            (Some(soft), Some(hard)) if soft > 1.0 => {
+                // Along the ray from rest through `angles`, the soft edge is at `1 / soft` and
+                // the hard one at `1 / hard` of the way.
+                let (soft_edge, hard_edge) = (1.0 / soft, 1.0 / hard.max(1.0e-9));
+                if hard_edge <= soft_edge + 1.0e-9 {
+                    return 1.0;
                 }
-                // Straight down `-Y` has no swing axis; `+Z` brings the limb
-                // forward.
-                let axis = Vec3::Y
-                    .cross(direction)
-                    .try_normalize()
-                    .unwrap_or(Vec3::Z);
-                Quat::from_axis_angle(axis, *radians) * Vec3::Y
+                ((1.0 - soft_edge) / (hard_edge - soft_edge)).clamp(0.0, 1.0)
             }
-            JointLimit::Hinge(hinge) => {
-                let flat = Vec2::new(direction.y, direction.z);
-                // Exactly along the hinge axis: no bend angle to read.
-                let Some(flat) = flat.try_normalize() else { return Vec3::Y };
+            _ => 0.0,
+        }
+    }
 
-                // Rotating `+Y` about `+X` by `angle` gives `(0, cos, sin)`.
-                let angle = hinge.clamp(flat.y.atan2(flat.x));
-                Vec3::new(0.0, angle.cos(), angle.sin())
+    /// The direction every axis's center gives, in the bone's rest frame.
+    pub fn center(&self) -> Vec3 {
+        self.direction(Vec2::new(self.flex.center, self.abduct.center))
+    }
+
+    /// The rotation from rest that points the bone at its center, twist included.
+    pub fn center_rotation(&self) -> Quat {
+        Quat::from_rotation_arc(Vec3::Y, self.center()) * Quat::from_rotation_y(self.twist.center)
+    }
+
+    /// `angles` brought inside the region `stops` bounds, or `None` for a direction with no
+    /// room at all.
+    fn inside(&self, angles: Vec2, stops: fn(&JointAxis) -> [f32; 2]) -> Option<Vec2> {
+        match self.shape() {
+            Shape::Held => Some(Vec2::ZERO),
+            Shape::Flex => Some(Vec2::new(clamp_around(angles.x, stops(&self.flex)), 0.0)),
+            Shape::Abduct => Some(Vec2::new(0.0, clamp_around(angles.y, stops(&self.abduct)))),
+            Shape::Swing => {
+                let radius = self.radius(angles, stops)?;
+                if radius <= 1.0 {
+                    return Some(angles);
+                }
+                let flat = self.flatten(angles, stops);
+                let radius = self.radius(flat, stops)?;
+                Some(if radius <= 1.0 { flat } else { flat / radius })
             }
+        }
+    }
+
+    /// Each component with no room on its side set to zero.
+    fn flatten(&self, angles: Vec2, stops: fn(&JointAxis) -> [f32; 2]) -> Vec2 {
+        let room = |axis: &JointAxis, angle: f32| JointAxis::reach(stops(axis), angle) > JointAxis::ROOM;
+        Vec2::new(
+            if room(&self.flex, angles.x) { angles.x } else { 0.0 },
+            if room(&self.abduct, angles.y) { angles.y } else { 0.0 },
+        )
+    }
+
+    /// Where `angles` sits against the quarter-ellipse it falls in: 1 on its edge. A component
+    /// with no room on its side counts as infinitely far out unless it is zero.
+    fn radius(&self, angles: Vec2, stops: fn(&JointAxis) -> [f32; 2]) -> Option<f32> {
+        if self.shape() != Shape::Swing {
+            let (axis, angle) = match self.shape() {
+                Shape::Flex => (&self.flex, angles.x),
+                Shape::Abduct => (&self.abduct, angles.y),
+                _ => return Some(if angles == Vec2::ZERO { 0.0 } else { f32::INFINITY }),
+            };
+            let reach = JointAxis::reach(stops(axis), angle);
+            return Some(if reach > JointAxis::ROOM { angle.abs() / reach } else if angle == 0.0 { 0.0 } else { f32::INFINITY });
+        }
+        let part = |axis: &JointAxis, angle: f32| {
+            let reach = JointAxis::reach(stops(axis), angle);
+            if reach > JointAxis::ROOM {
+                Some(angle / reach)
+            } else if angle.abs() < 1.0e-9 {
+                Some(0.0)
+            } else {
+                None
+            }
+        };
+        match (part(&self.flex, angles.x), part(&self.abduct, angles.y)) {
+            (Some(f), Some(a)) => Some(f.hypot(a)),
+            _ => Some(f32::INFINITY),
         }
     }
 }
 
-/// Forward fold is wider than sideways, which a cone cannot say; this takes
-/// the forward range, since doubled over reads as dead.
-const SPINE: JointLimit = JointLimit::Cone { radians: 0.9 };
-
-const NECK: JointLimit = JointLimit::Cone { radians: 0.7 };
-
-const HEAD: JointLimit = JointLimit::Cone { radians: 0.5 };
-
-/// A shrug only; swinging the clavicle moves the whole arm off the body.
-const CLAVICLE: JointLimit = JointLimit::Cone { radians: 0.35 };
-
-const SHOULDER: JointLimit = JointLimit::Cone { radians: 1.9 };
-
-/// The straight stop is just past rest, so rest sits inside the limit.
-const ELBOW: JointLimit = JointLimit::Hinge(Hinge { min: -0.05, max: 2.6 });
-
-/// A wrist bends two ways, so a cone rather than a hinge.
-const WRIST: JointLimit = JointLimit::Cone { radians: 0.8 };
-
-/// Narrow enough that a corpse's legs do not fold up over the chest.
-const HIP: JointLimit = JointLimit::Cone { radians: 1.3 };
-
-const KNEE: JointLimit = JointLimit::Hinge(Hinge { min: -2.4, max: 0.05 });
-
-const ANKLE: JointLimit = JointLimit::Cone { radians: 0.6 };
-
-/// Narrow, so a bone missing from [`limit_of`] is not a limb that bends anywhere.
-const UNLISTED: JointLimit = JointLimit::Cone { radians: 0.3 };
-
-/// What each humanoid joint will do, which its builder copies onto each bone.
-pub fn limit_of(bone_name: &str) -> JointLimit {
-    let kind = match bone_name {
-        bone::PELVIS => "fixed",
-        bone::CHEST => "spine",
-        bone::NECK => "neck",
-        bone::HEAD => "head",
-        bone::CLAVICLE_L | bone::CLAVICLE_R => "clavicle",
-        bone::UPPER_ARM_L | bone::UPPER_ARM_R => "shoulder",
-        bone::FOREARM_L | bone::FOREARM_R => "elbow",
-        bone::HAND_L | bone::HAND_R => "wrist",
-        bone::THIGH_L | bone::THIGH_R => "hip",
-        bone::SHIN_L | bone::SHIN_R => "knee",
-        bone::FOOT_L | bone::FOOT_R => "ankle",
-        _ => "unlisted",
-    };
-    limit_named(kind).unwrap_or(UNLISTED)
-}
-
-/// A joint by the name a rig file gives it.
-pub fn limit_named(kind: &str) -> Option<JointLimit> {
-    Some(match kind {
-        "fixed" => JointLimit::Fixed,
-        "spine" => SPINE,
-        "neck" => NECK,
-        "head" => HEAD,
-        "clavicle" => CLAVICLE,
-        "shoulder" => SHOULDER,
-        "elbow" => ELBOW,
-        "wrist" => WRIST,
-        "hip" => HIP,
-        "knee" => KNEE,
-        "ankle" => ANKLE,
-        "unlisted" => UNLISTED,
-        _ => return None,
-    })
+/// The swing from `+Y` to `direction` as axis times angle, split onto `X` (flex)
+/// and `Z` (abduct).
+fn swing_of(direction: Vec3) -> Vec2 {
+    let angle = direction.y.clamp(-1.0, 1.0).acos();
+    // `Y × d` is `(d.z, 0, -d.x)`. Straight down has no swing axis; `+Z` it is.
+    let axis = Vec2::new(direction.z, -direction.x).try_normalize().unwrap_or(Vec2::new(0.0, 1.0));
+    axis * angle
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::skeleton::rig::{humanoid, Proportions};
+
+    const KNEE: JointConstraint = JointConstraint::hinge(-2.4, 0.05);
+    const ELBOW: JointConstraint = JointConstraint::hinge(-0.05, 2.6);
 
     /// Otherwise every solve drags joints toward rest and a corpse stands up.
     #[test]
     fn a_cone_leaves_a_direction_it_allows_alone() {
-        let limit = JointLimit::Cone { radians: 1.0 };
+        let limit = JointConstraint::cone(1.0);
         let inside = Quat::from_rotation_z(0.5) * Vec3::Y;
         assert!(limit.nearest(inside).abs_diff_eq(inside, 1e-5));
     }
@@ -181,18 +321,48 @@ mod tests {
     /// Outside comes back to the edge in the same plane, not snapped to rest.
     #[test]
     fn a_cone_pulls_a_direction_back_to_its_edge() {
-        let limit = JointLimit::Cone { radians: 1.0 };
-        let outside = Quat::from_rotation_z(2.0) * Vec3::Y;
-        let nearest = limit.nearest(outside);
+        let limit = JointConstraint::cone(1.0);
+        for outside in [Quat::from_rotation_z(2.0) * Vec3::Y, Quat::from_rotation_x(-2.5) * Vec3::Y, Vec3::new(0.3, -0.2, 0.5).normalize()] {
+            let nearest = limit.nearest(outside);
+            assert!((nearest.angle_between(Vec3::Y) - 1.0).abs() < 1e-4, "{nearest}");
+            let plane = Vec3::Y.cross(outside).normalize();
+            assert!(nearest.dot(plane).abs() < 1e-4, "swung out of plane: {nearest}");
+        }
+    }
 
-        assert!((nearest.angle_between(Vec3::Y) - 1.0).abs() < 1e-4, "{nearest}");
-        assert!(nearest.x.signum() == outside.x.signum(), "swung out of plane: {nearest}");
+    /// Fails if the swing is read differently from the direction it is turned back into.
+    #[test]
+    fn a_swing_reads_back_as_the_direction_it_came_from() {
+        let joint = JointConstraint::cone(3.0);
+        for direction in [Vec3::new(0.2, 0.9, 0.3), Vec3::new(-0.7, -0.1, 0.4), Vec3::new(0.0, 0.5, -0.8)] {
+            let direction = direction.normalize();
+            let back = joint.direction(joint.angles(direction));
+            assert!(back.abs_diff_eq(direction, 1e-5), "{direction} read back as {back}");
+        }
+        let hinge = JointConstraint::hinge(-3.0, 3.0);
+        let direction = Vec3::new(0.3, 0.5, -0.6).normalize();
+        assert!(hinge.direction(hinge.angles(direction)).abs_diff_eq(direction, 1e-5));
+    }
+
+    /// The four stops of an elliptical swing are each its own.
+    #[test]
+    fn each_side_of_a_swing_stops_at_its_own_angle() {
+        let joint = JointConstraint {
+            flex: JointAxis::hard(-0.3, 1.5),
+            abduct: JointAxis::hard(-0.2, 0.8),
+            twist: JointAxis::HELD,
+        };
+        let far = 3.0;
+        for (axis, wanted) in [(Vec2::X, 1.5), (-Vec2::X, 0.3), (Vec2::Y, 0.8), (-Vec2::Y, 0.2)] {
+            let nearest = joint.nearest(joint.direction(axis * far));
+            assert!((nearest.angle_between(Vec3::Y) - wanted).abs() < 1e-4, "{axis}: {nearest}");
+        }
     }
 
     /// Otherwise the legs cross.
     #[test]
     fn a_hinge_removes_sideways_motion_rather_than_limiting_it() {
-        let limit = JointLimit::Hinge(Hinge { min: -1.0, max: 1.0 });
+        let limit = JointConstraint::hinge(-1.0, 1.0);
         let sideways = Vec3::new(0.6, 0.8, 0.0).normalize();
         assert!(limit.nearest(sideways).x.abs() < 1e-5);
     }
@@ -207,13 +377,12 @@ mod tests {
 
     #[test]
     fn a_knee_bends_backwards_as_far_as_it_is_told_to() {
-        let JointLimit::Hinge(hinge) = KNEE else { panic!("a knee is a hinge") };
-
-        let folded = Quat::from_rotation_x(hinge.min * 0.9) * Vec3::Y;
+        let min = KNEE.flex.hard[0];
+        let folded = Quat::from_rotation_x(min * 0.9) * Vec3::Y;
         assert!(KNEE.nearest(folded).abs_diff_eq(folded, 1e-5), "the bend was refused");
 
-        let past = Quat::from_rotation_x(hinge.min - 1.0) * Vec3::Y;
-        let stopped = Quat::from_rotation_x(hinge.min) * Vec3::Y;
+        let past = Quat::from_rotation_x(min - 1.0) * Vec3::Y;
+        let stopped = Quat::from_rotation_x(min) * Vec3::Y;
         assert!(KNEE.nearest(past).abs_diff_eq(stopped, 1e-4));
     }
 
@@ -228,41 +397,41 @@ mod tests {
         assert!(KNEE.nearest(backwards).z < -0.5, "a knee must bend backwards");
     }
 
-    /// A joint rejecting rest twitches the moment the solver takes the body.
     #[test]
-    fn every_joint_accepts_the_pose_it_starts_in() {
-        for bone in humanoid(Proportions::DEFAULT).bones() {
-            let nearest = limit_of(bone.name).nearest(Vec3::Y);
-            assert!(
-                nearest.abs_diff_eq(Vec3::Y, 1e-5),
-                "{} moves at rest, to {nearest}",
-                bone.name
-            );
-        }
+    fn a_held_joint_points_at_rest() {
+        assert!(JointConstraint::FIXED.nearest(Vec3::X).abs_diff_eq(Vec3::Y, 1e-6));
     }
 
-    /// Limits are in the bone's own frame, so both sides share one entry.
+    /// Depth is what the ragdoll's spring is scaled by.
     #[test]
-    fn the_two_sides_of_the_body_are_limited_alike() {
-        let skeleton = humanoid(Proportions::DEFAULT);
-        for bone in skeleton.bones() {
-            let Some(other) = bone.name.strip_suffix(".l") else { continue };
-            let mirrored = format!("{other}.r");
-            assert_eq!(
-                limit_of(bone.name),
-                limit_of(&mirrored),
-                "{} and {mirrored} are limited differently",
-                bone.name
-            );
-        }
-    }
-
-    /// A new bone must not silently become the loosest joint on the body.
-    #[test]
-    fn an_unlisted_bone_is_not_left_free() {
-        let JointLimit::Cone { radians } = limit_of("tail") else {
-            panic!("the fallback should be a cone")
+    fn depth_runs_from_the_soft_stop_to_the_hard_one() {
+        let joint = JointConstraint {
+            flex: JointAxis { hard: [-1.0, 1.0], soft: [-0.5, 0.5], center: 0.0 },
+            abduct: JointAxis { hard: [-1.0, 1.0], soft: [-0.5, 0.5], center: 0.0 },
+            twist: JointAxis::HELD,
         };
-        assert!(radians < 0.5, "the fallback cone is wide enough to hide a missing entry");
+        let at = |angle: f32| joint.depth(Quat::from_rotation_x(angle) * Vec3::Y);
+        assert_eq!(at(0.3), 0.0);
+        assert!((at(0.75) - 0.5).abs() < 1e-4, "{}", at(0.75));
+        assert_eq!(at(1.4), 1.0);
+    }
+
+    #[test]
+    fn a_mirrored_joint_abducts_the_other_way() {
+        let joint = JointConstraint { abduct: JointAxis { hard: [-0.2, 1.0], soft: [-0.1, 0.5], center: 0.3 }, ..JointConstraint::cone(1.0) };
+        let mirrored = joint.mirrored();
+        assert_eq!(mirrored.abduct.hard, [-1.0, 0.2]);
+        assert_eq!(mirrored.abduct.center, -0.3);
+        assert_eq!(mirrored.mirrored(), joint);
+    }
+
+    #[test]
+    fn stops_out_of_order_are_a_problem() {
+        let mut joint = JointConstraint::cone(1.0);
+        assert_eq!(joint.problem(), None);
+        joint.flex.center = 2.0;
+        assert!(joint.problem().is_some());
+        joint = JointConstraint::hinge(0.2, 1.0);
+        assert!(joint.problem().is_some(), "rest is outside");
     }
 }

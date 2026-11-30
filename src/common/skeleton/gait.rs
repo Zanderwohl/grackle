@@ -675,20 +675,20 @@ pub fn direction_of(state: AnimationState) -> Vec2 {
 mod tests {
     use super::*;
     use crate::common::skeleton::ik::{finish_pose, leg_length, plant_feet, Reach};
-    use crate::common::skeleton::rig::{bone, humanoid, Proportions};
+    use crate::common::skeleton::rig::{bone, humanoid};
 
     /// A brisk walk and a hard run, in leg-lengths per second.
     const WALKING: f32 = 2.5;
     const RUNNING: f32 = 7.0;
 
     /// Every class's build plus the two extreme sample builds.
-    fn every_build() -> Vec<Proportions> {
+    fn every_build() -> Vec<crate::common::skeleton::rig::Build> {
 
         let builds = crate::common::class::ClassBuilds::shipped();
         builds
             .humanoids()
             .map(|class| builds.of(class))
-            .chain([Proportions::STOCKY, Proportions::LANKY])
+            .chain([crate::common::skeleton::rig::Build::stocky(), crate::common::skeleton::rig::Build::lanky()])
             .collect()
     }
 
@@ -730,9 +730,9 @@ mod tests {
     /// mix-up between stride and leg length that the offsets alone would hide.
     #[test]
     fn a_planted_foot_holds_still_through_the_whole_pipeline() {
-        for proportions in [Proportions::DEFAULT, Proportions::LANKY] {
+        for proportions in [crate::common::skeleton::rig::Build::default(), crate::common::skeleton::rig::Build::lanky()] {
             for speed in [WALKING, RUNNING] {
-                let skeleton = humanoid(proportions);
+                let skeleton = humanoid(proportions.clone());
                 let leg = leg_length(&skeleton);
                 let shape = GaitShape::for_speed(speed);
                 let travel = Vec2::Y;
@@ -784,7 +784,7 @@ mod tests {
         ];
 
         for proportions in every_build() {
-            let skeleton = humanoid(proportions);
+            let skeleton = humanoid(proportions.clone());
             let root = Transform::IDENTITY;
 
             for speed_step in 0..4 {
@@ -971,7 +971,7 @@ mod tests {
         use crate::common::class::CROUCH_HEIGHT;
 
         for proportions in every_build() {
-            let skeleton = humanoid(proportions);
+            let skeleton = humanoid(proportions.clone());
             let root = Transform::IDENTITY;
 
             for (state, strides) in [
@@ -1027,7 +1027,7 @@ mod tests {
             (AnimationState::CrouchStrafeRight, 1.0),
             (AnimationState::CrouchStrafeLeft, -1.0),
         ] {
-            let skeleton = humanoid(Proportions::DEFAULT);
+            let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
             let leg = leg_length(&skeleton);
             let shape = if state.ducks() {
                 GaitShape::CROUCHED_SIDESTEP
@@ -1090,7 +1090,7 @@ mod tests {
     /// The body tips the way it is going.
     #[test]
     fn a_sidestep_leans_towards_where_it_is_going() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         // Mirrored half a stride along, where the other foot is down.
         let crown = |state: AnimationState, stride: f32| {
@@ -1147,7 +1147,7 @@ mod tests {
     /// missed.
     #[test]
     fn a_planted_foot_does_not_slide_on_a_diagonal() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let leg = leg_length(&skeleton);
         let shape = GaitShape::for_speed(RUNNING);
         let travel = Vec2::new(1.0, 1.0).normalize();
@@ -1244,7 +1244,7 @@ mod tests {
     /// The arms come in from the A-pose and stay symmetric.
     #[test]
     fn the_arms_come_in_from_the_a_pose() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         let hand = |pose: &Pose, name: &str| {
             skeleton
@@ -1293,7 +1293,7 @@ mod tests {
     }
 
     fn posed_at(pose: &Pose, name: &str) -> crate::common::skeleton::rig::PosedBone {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         skeleton.posed_bone(pose, &Transform::IDENTITY, skeleton.index_of(name).unwrap())
     }
 

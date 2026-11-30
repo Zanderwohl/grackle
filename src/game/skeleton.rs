@@ -450,7 +450,7 @@ fn rebuild_rigs_for_new_builds(
     // A rig file can change under an unchanged build, as when the server's replaces this pack's.
     let changed = |kind: &str| rigs_seen.get(kind) != builds.rigs.get(kind);
     for (body, class, skeleton) in &bodies {
-        let wanted = builds.build(*class);
+        let wanted = builds.of(*class);
         if *skeleton.build() != wanted || changed(skeleton.kind()) {
             commands.entity(body).insert(builds.skeleton(&wanted));
         }
@@ -656,7 +656,7 @@ mod tests {
 
     use super::*;
     use crate::common::hitbox::Hitboxes;
-    use crate::common::skeleton::rig::{humanoid, Proportions};
+    use crate::common::skeleton::rig::humanoid;
     use bevy::ecs::system::RunSystemOnce;
 
     /// One frame of animation. An animator handed a `dt` of zero never leaves
@@ -689,7 +689,7 @@ mod tests {
 
         let rig = world.get::<Skeleton>(body).expect("a body with a class went undressed");
         assert_eq!(
-            rig.proportions(), ClassBuilds::shipped().of(Class::Heavy),
+            rig.build().clone(), ClassBuilds::shipped().of(Class::Heavy),
             "the body was built from something other than its class"
         );
     }
@@ -710,7 +710,7 @@ mod tests {
         dress(&mut world);
 
         let rig = world.get::<Skeleton>(body).expect("the class arrived and nothing dressed it");
-        assert_eq!(rig.proportions(), ClassBuilds::shipped().of(Class::Sniper));
+        assert_eq!(rig.build().clone(), ClassBuilds::shipped().of(Class::Sniper));
     }
 
     /// Fails if a body whose id arrived before its rig is never phased.
@@ -745,14 +745,14 @@ mod tests {
         world.insert_resource(ClassBuilds::default());
         let body = world.spawn((Player::default(), Class::Heavy)).id();
         dress(&mut world);
-        assert_eq!(world.get::<Skeleton>(body).unwrap().proportions(), Proportions::DEFAULT);
+        assert_eq!(world.get::<Skeleton>(body).unwrap().build().clone(), crate::common::skeleton::rig::Build::default());
 
         world.insert_resource(ClassBuilds::shipped());
         world.run_system_once(rebuild_rigs_for_new_builds).unwrap();
         world.flush();
 
         assert_eq!(
-            world.get::<Skeleton>(body).unwrap().proportions(),
+            world.get::<Skeleton>(body).unwrap().build().clone(),
             ClassBuilds::shipped().of(Class::Heavy),
         );
     }
@@ -789,7 +789,7 @@ mod tests {
         use crate::tool::animation_grid::CarouselBody;
 
         let mut world = World::new();
-        let rig = || (humanoid(Proportions::DEFAULT), Pose::rest(), Transform::IDENTITY);
+        let rig = || (humanoid(crate::common::skeleton::rig::Build::default()), Pose::rest(), Transform::IDENTITY);
 
         let real = [
             world.spawn((CarouselBody(0), rig())).id(),
@@ -844,7 +844,7 @@ mod tests {
         let body = app
             .world_mut()
             .spawn((
-                humanoid(Proportions::DEFAULT),
+                humanoid(crate::common::skeleton::rig::Build::default()),
                 Pose::rest(),
                 SkeletonAnimator::default(),
                 BodyRequests { running_forward: true, ..default() },
@@ -870,7 +870,7 @@ mod tests {
         let body = app
             .world_mut()
             .spawn((
-                humanoid(Proportions::DEFAULT),
+                humanoid(crate::common::skeleton::rig::Build::default()),
                 Pose::rest(),
                 SkeletonAnimator::default(),
                 BodyRequests { running_forward: true, ..default() },
@@ -894,7 +894,7 @@ mod tests {
     /// The head bone's rest rotation is not identity: its local `-Z` points
     /// behind the body, so the face is `rotation * Z`.
     fn face_of(pose: &Pose) -> Vec3 {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let bones = skeleton.posed_bones(pose, &Transform::IDENTITY);
         let head = bones
             .iter()

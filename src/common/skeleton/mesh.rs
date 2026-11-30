@@ -1,6 +1,6 @@
 //! The shape a body is drawn as: one mesh per bone, built from the bone's own
 //! length and thickness plus a [`Profile`] of cross-sections down it. Built
-//! rather than imported so each class's [`Proportions`] reach its silhouette.
+//! rather than imported so each class's build reaches its silhouette.
 //!
 //! Meshes are in bone space (local `+Y` head to tail, as
 //! [`crate::common::skeleton::rig::Bone`] describes), so placing one is a
@@ -9,7 +9,7 @@
 use bevy::prelude::*;
 
 use crate::common::mesh::{rect_ring, rounded_ring, MeshBuilder};
-use crate::common::skeleton::rig::{bone, Bone, Skeleton};
+use crate::common::skeleton::rig::{Bone, Skeleton};
 
 /// One cross-section across a bone.
 #[derive(Clone, Copy, Debug)]
@@ -111,25 +111,6 @@ const FOOT: Profile = Profile {
     ],
 };
 
-/// The shape of each bone in the humanoid rig, which its builder copies onto each [`Bone`].
-pub fn profile(name: &str) -> Profile {
-    let kind = match name {
-        bone::PELVIS => "pelvis",
-        bone::CHEST => "chest",
-        bone::NECK => "neck",
-        bone::HEAD => "head",
-        bone::CLAVICLE_L | bone::CLAVICLE_R => "clavicle",
-        bone::UPPER_ARM_L | bone::UPPER_ARM_R => "upper_arm",
-        bone::FOREARM_L | bone::FOREARM_R => "forearm",
-        bone::HAND_L | bone::HAND_R => "hand",
-        bone::THIGH_L | bone::THIGH_R => "thigh",
-        bone::SHIN_L | bone::SHIN_R => "shin",
-        bone::FOOT_L | bone::FOOT_R => "foot",
-        _ => "default",
-    };
-    profile_named(kind).unwrap_or(DEFAULT)
-}
-
 /// A shape by the name a rig file gives it.
 pub fn profile_named(kind: &str) -> Option<Profile> {
     Some(match kind {
@@ -181,7 +162,7 @@ pub fn body_meshes(skeleton: &Skeleton) -> Vec<Mesh> {
 mod tests {
     use super::*;
     use crate::common::class::Class;
-    use crate::common::skeleton::rig::{humanoid, Proportions};
+    use crate::common::skeleton::rig::{bone, humanoid};
 
     fn bounds(mesh: &Mesh) -> (Vec3, Vec3) {
         let positions = match mesh
@@ -234,7 +215,7 @@ mod tests {
     /// bone along `+Y`. The foot is exempt.
     #[test]
     fn a_bones_mesh_spans_its_own_length() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         for bone in skeleton.bones() {
             if bone.name == bone::FOOT_L || bone.name == bone::FOOT_R {
                 continue;
@@ -254,7 +235,7 @@ mod tests {
     /// Without the heel every body stands on the balls of its feet.
     #[test]
     fn a_foot_has_a_heel_behind_its_ankle() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let (min, _) = bounds(&named(&skeleton, bone::FOOT_L));
         assert!(min.y < -0.01, "no heel: the foot starts at {}", min.y);
     }

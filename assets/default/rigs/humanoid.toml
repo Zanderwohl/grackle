@@ -1,0 +1,399 @@
+# The humanoid: every class not built on another rig. Compiled into the game as well, so a
+# body can be drawn before any pack is read; a pack's own `rigs/humanoid.toml` replaces it.
+#
+# The format is in `documentation/skeleton-files.md`. In short:
+# - `lengths` are meters at a build's scale of 1, and a build overrides any of them by name.
+# - `constraints` are degrees from rest. `flex` is about the bone's local X (positive swings the
+#   tail forward), `abduct` about its local Z (positive away from the body's midline; on the
+#   midline, to the right), `twist` about its length. Each axis has `hard` stops, `soft` stops
+#   inside them (absent: the hard ones) and a `center`, the natural body posture. An axis left out
+#   is held at rest.
+# - A bone hangs `at` a share of the way along its parent (absent: its tail), moved by `offset`
+#   (meters, or a length along a direction), and points along `direction` in the body's rest frame
+#   (feet on the floor, facing -Z, +X the body's right) for its `length`: a length's name, or a
+#   `share` `of` one. `thickness` is meters at scale 1, multiplied by the build's girth by the
+#   bone's `girth` share and by its belly by its `belly` share.
+#
+# Rests in an A-pose, arms 45 degrees down, which is nearer the middle of a shoulder's range
+# than a T.
+
+# The ankle's height off the floor: the foot's mesh is below its bone.
+sole = 0.08
+carry = "chest"
+head = "head"
+hands = ["right_arm", "left_arm"]
+
+[measures]
+leg = "left_leg"
+# Shoulder to wrist, the unit of a hold's carry; not the arm's bones, which overlap the hand.
+arm = { length = "arm" }
+hip = "pelvis"
+
+[[lengths]]
+name = "torso"
+length = 0.56
+
+[[lengths]]
+name = "neck"
+length = 0.12
+
+[[lengths]]
+name = "head"
+length = 0.26
+
+# From the top of the chest to the shoulder joint.
+[[lengths]]
+name = "shoulder"
+length = 0.24083
+
+[[lengths]]
+name = "arm"
+length = 0.62
+
+[[lengths]]
+name = "hip_width"
+length = 0.11
+
+[[lengths]]
+name = "leg"
+length = 0.9804409
+
+[[lengths]]
+name = "foot"
+length = 0.28
+
+# Centers are NASA's neutral body posture (NASA-STD-3000, Vol. I, 3.3.4.3): the posture a body
+# relaxes into in microgravity, and what a ragdoll's joints spring back toward. Soft stops are a
+# comfortable range, hard stops the furthest a joint goes. See `documentation/skeleton-files.md`.
+
+# Held at rest: the pelvis, which has no parent to bend against.
+[[constraints]]
+name = "fixed"
+
+# Forward fold is wider than sideways; this takes the forward range, since doubled over reads as
+# dead.
+[[constraints]]
+name = "spine"
+flex = { hard = [-51.5662, 51.5662], soft = [-15.0, 30.0] }
+abduct = { hard = [-51.5662, 51.5662], soft = [-15.0, 15.0] }
+
+# The head tilts 24 degrees forward of the body's vertical, shared 0.4 to the neck and 0.6 to the
+# head as the look pass shares pitch.
+[[constraints]]
+name = "neck"
+flex = { hard = [-40.107, 40.107], soft = [-20.0, 30.0], center = 9.6 }
+abduct = { hard = [-40.107, 40.107], soft = [-20.0, 20.0] }
+
+[[constraints]]
+name = "head"
+flex = { hard = [-28.6479, 28.6479], soft = [-15.0, 25.0], center = 14.4 }
+abduct = { hard = [-28.6479, 28.6479], soft = [-15.0, 15.0] }
+
+# A shrug only; swinging the clavicle moves the whole arm off the body.
+[[constraints]]
+name = "clavicle"
+flex = { hard = [-20.0535, 20.0535], soft = [-10.0, 10.0] }
+abduct = { hard = [-20.0535, 20.0535], soft = [-10.0, 10.0] }
+
+# The upper arm 36 degrees forward of the body's vertical and about 20 degrees out from it: from
+# the A-pose's 45 degrees out, that is 37 degrees of flex and 21.5 back in.
+[[constraints]]
+name = "shoulder"
+flex = { hard = [-108.862, 108.862], soft = [-30.0, 90.0], center = 37.0 }
+abduct = { hard = [-108.862, 108.862], soft = [-60.0, 45.0], center = -21.5 }
+
+# 122 degrees between the upper arm and the forearm. The straight stop is just past rest, so rest
+# sits inside the limit.
+[[constraints]]
+name = "elbow"
+flex = { hard = [-2.8648, 148.969], soft = [0.0, 130.0], center = 58.0 }
+
+[[constraints]]
+name = "wrist"
+flex = { hard = [-45.8366, 45.8366], soft = [-30.0, 30.0] }
+abduct = { hard = [-45.8366, 45.8366], soft = [-30.0, 30.0] }
+
+# 128 degrees between the trunk and the thigh, the thighs a little apart. Narrow enough that a
+# corpse's legs do not fold up over the chest.
+[[constraints]]
+name = "hip"
+flex = { hard = [-74.4845, 74.4845], soft = [-15.0, 70.0], center = 52.0 }
+abduct = { hard = [-74.4845, 74.4845], soft = [-10.0, 30.0], center = 8.0 }
+
+# 133 degrees between the thigh and the shin.
+[[constraints]]
+name = "knee"
+flex = { hard = [-137.5099, 2.8648], soft = [-120.0, 0.0], center = -47.0 }
+
+# 111 degrees between the shin and the foot: pointed 21 degrees.
+[[constraints]]
+name = "ankle"
+flex = { hard = [-34.3775, 34.3775], soft = [-25.0, 25.0], center = -21.0 }
+abduct = { hard = [-34.3775, 34.3775], soft = [-20.0, 20.0] }
+
+[[bones]]
+name = "pelvis"
+direction = [0.0, 1.0, 0.0]
+length = { of = "torso", share = 0.45 }
+thickness = [0.40, 0.28]
+belly = 1.0
+region = "legs"
+constraint = "fixed"
+profile = "pelvis"
+
+[[bones]]
+name = "chest"
+parent = "pelvis"
+direction = [0.0, 1.0, 0.0]
+length = { of = "torso", share = 0.55 }
+thickness = [0.48, 0.30]
+belly = 0.25
+region = "torso"
+constraint = "spine"
+profile = "chest"
+
+[[bones]]
+name = "neck"
+parent = "chest"
+direction = [0.0, 1.0, 0.0]
+length = "neck"
+thickness = [0.14, 0.14]
+region = "head"
+constraint = "neck"
+profile = "neck"
+
+# The head does not grow with girth.
+[[bones]]
+name = "head"
+parent = "neck"
+direction = [0.0, 1.0, 0.0]
+length = "head"
+thickness = [0.26, 0.30]
+girth = 0.0
+region = "head"
+constraint = "head"
+profile = "head"
+
+[[bones]]
+name = "clavicle.l"
+parent = "chest"
+direction = [-12.0, -1.0, 0.0]
+length = "shoulder"
+thickness = [0.10, 0.10]
+region = "arm.l"
+constraint = "clavicle"
+profile = "clavicle"
+
+[[bones]]
+name = "upper_arm.l"
+parent = "clavicle.l"
+direction = [-1.0, -1.0, 0.0]
+length = { of = "arm", share = 0.45 }
+thickness = [0.15, 0.15]
+region = "arm.l"
+constraint = "shoulder"
+profile = "upper_arm"
+
+[[bones]]
+name = "forearm.l"
+parent = "upper_arm.l"
+direction = [-1.0, -1.0, 0.0]
+length = { of = "arm", share = 0.40 }
+thickness = [0.13, 0.13]
+region = "arm.l"
+constraint = "elbow"
+profile = "forearm"
+
+[[bones]]
+name = "hand.l"
+parent = "forearm.l"
+direction = [-1.0, -1.0, 0.0]
+length = { of = "arm", share = 0.28 }
+thickness = [0.09, 0.16]
+region = "arm.l"
+constraint = "wrist"
+profile = "hand"
+
+# Slightly splayed, so IK's knee bend direction is not degenerate.
+[[bones]]
+name = "thigh.l"
+parent = "pelvis"
+at = 0.0
+offset = { length = "hip_width", along = [-1.0, 0.0, 0.0] }
+direction = [-0.03, -1.0, 0.0]
+length = { of = "leg", share = 0.5 }
+thickness = [0.22, 0.22]
+region = "legs"
+constraint = "hip"
+profile = "thigh"
+
+[[bones]]
+name = "shin.l"
+parent = "thigh.l"
+direction = [-0.03, -1.0, 0.0]
+length = { of = "leg", share = 0.5 }
+thickness = [0.18, 0.18]
+region = "legs"
+constraint = "knee"
+profile = "shin"
+
+[[bones]]
+name = "foot.l"
+parent = "shin.l"
+direction = [0.0, 0.0, -1.0]
+length = "foot"
+thickness = [0.18, 0.12]
+region = "legs"
+constraint = "ankle"
+profile = "foot"
+
+[[bones]]
+name = "clavicle.r"
+parent = "chest"
+direction = [12.0, -1.0, 0.0]
+length = "shoulder"
+thickness = [0.10, 0.10]
+region = "arm.r"
+constraint = "clavicle"
+profile = "clavicle"
+
+[[bones]]
+name = "upper_arm.r"
+parent = "clavicle.r"
+direction = [1.0, -1.0, 0.0]
+length = { of = "arm", share = 0.45 }
+thickness = [0.15, 0.15]
+region = "arm.r"
+constraint = "shoulder"
+profile = "upper_arm"
+
+[[bones]]
+name = "forearm.r"
+parent = "upper_arm.r"
+direction = [1.0, -1.0, 0.0]
+length = { of = "arm", share = 0.40 }
+thickness = [0.13, 0.13]
+region = "arm.r"
+constraint = "elbow"
+profile = "forearm"
+
+[[bones]]
+name = "hand.r"
+parent = "forearm.r"
+direction = [1.0, -1.0, 0.0]
+length = { of = "arm", share = 0.28 }
+thickness = [0.09, 0.16]
+region = "arm.r"
+constraint = "wrist"
+profile = "hand"
+
+[[bones]]
+name = "thigh.r"
+parent = "pelvis"
+at = 0.0
+offset = { length = "hip_width", along = [1.0, 0.0, 0.0] }
+direction = [0.03, -1.0, 0.0]
+length = { of = "leg", share = 0.5 }
+thickness = [0.22, 0.22]
+region = "legs"
+constraint = "hip"
+profile = "thigh"
+
+[[bones]]
+name = "shin.r"
+parent = "thigh.r"
+direction = [0.03, -1.0, 0.0]
+length = { of = "leg", share = 0.5 }
+thickness = [0.18, 0.18]
+region = "legs"
+constraint = "knee"
+profile = "shin"
+
+[[bones]]
+name = "foot.r"
+parent = "shin.r"
+direction = [0.0, 0.0, -1.0]
+length = "foot"
+thickness = [0.18, 0.12]
+region = "legs"
+constraint = "ankle"
+profile = "foot"
+
+[[limbs]]
+name = "right_arm"
+upper = "upper_arm.r"
+lower = "forearm.r"
+tip = "hand.r"
+side = 1.0
+
+[[limbs]]
+name = "left_arm"
+upper = "upper_arm.l"
+lower = "forearm.l"
+tip = "hand.l"
+side = -1.0
+
+# Knees bend forwards, even in a sidestep.
+[[limbs]]
+name = "right_leg"
+upper = "thigh.r"
+lower = "shin.r"
+tip = "foot.r"
+side = 1.0
+straightens = true
+
+[[limbs]]
+name = "left_leg"
+upper = "thigh.l"
+lower = "shin.l"
+tip = "foot.l"
+side = -1.0
+straightens = true
+
+[[feet]]
+limb = "left_leg"
+phase = 0.0
+
+[[feet]]
+limb = "right_leg"
+phase = 0.5
+
+# Forearms and hands only: an upper arm runs back to a shoulder beside the camera and at a 5 mm
+# near plane reads as a slab in the screen corner.
+[[viewmodel]]
+bone = "forearm.r"
+hand = 0
+
+[[viewmodel]]
+bone = "hand.r"
+hand = 0
+
+[[viewmodel]]
+bone = "forearm.l"
+hand = 1
+
+[[viewmodel]]
+bone = "hand.l"
+hand = 1
+
+# A head alone at eighty degrees reads as a broken neck.
+[[look]]
+bone = "neck"
+share = 0.4
+
+[[look]]
+bone = "head"
+share = 0.6
+
+# The chest faces halfway between the legs and the aim.
+[[twist]]
+bone = "chest"
+share = 0.5
+
+[[twist]]
+bone = "neck"
+share = 0.2
+
+[[twist]]
+bone = "head"
+share = 0.3

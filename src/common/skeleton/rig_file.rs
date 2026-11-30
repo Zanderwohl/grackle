@@ -1,26 +1,31 @@
-//! A rig read from a pack's `rigs/<name>.toml`: its bones at a reference build, and the
-//! [`Anatomy`] that says what they are for. A class names one in `classes.toml`; see
-//! `documentation/rigs.md`.
+//! A rig read from a pack's `rigs/<name>.toml`: named lengths, joint constraints, bones that
+//! refer to both, and the [`Anatomy`] that says what the bones are for. A class names one in
+//! `classes.toml`; see `documentation/skeleton-files.md` and `documentation/rigs.md`.
 //!
-//! Bones are stated where they rest in a body `height` meters tall, feet on the floor, facing
-//! `-Z`. A build resizes the whole rig to its own height, then lengthens each bone by its group's
-//! scale; a child keeps its place along its parent, and the feet are put back on the floor.
+//! A bone states no length of its own and no position: it names a length (or a share of one),
+//! a direction in the body's rest frame, and where along its parent it hangs. A build overrides
+//! any length by name and scales the whole rig, so a slider is a length and the rig cannot
+//! disagree with itself about how long a limb is.
 
-use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::anatomy::{Anatomy, Foot, Limb};
 use super::ik::Chain;
+use super::joints::{JointAxis, JointConstraint};
 use super::play::Regions;
 use super::rig::{intern, intern_list, Build, Builder, Skeleton};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RigFile {
-    /// Ground to crown at the reference build, meters.
-    pub height: f32,
+    /// The lowest bone end's height off the floor at scale 1, meters: what a foot's mesh adds
+    /// below its bone.
+    #[serde(default)]
+    pub sole: f32,
+    pub lengths: Vec<LengthEntry>,
+    pub constraints: Vec<ConstraintEntry>,
     /// Parents before children.
     pub bones: Vec<BoneEntry>,
     #[serde(default)]
@@ -51,31 +56,125 @@ pub struct RigFile {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct LengthEntry {
+    pub name: String,
+    /// Meters at scale 1.
+    pub length: f32,
+}
+
+/// A joint's three axes in degrees; an axis left out is held at rest. See [`JointConstraint`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConstraintEntry {
+    pub name: String,
+    #[serde(default)]
+    pub flex: Option<AxisEntry>,
+    #[serde(default)]
+    pub abduct: Option<AxisEntry>,
+    #[serde(default)]
+    pub twist: Option<AxisEntry>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AxisEntry {
+    pub hard: [f32; 2],
+    /// Absent: the hard stops.
+    #[serde(default)]
+    pub soft: Option<[f32; 2]>,
+    /// The natural body posture.
+    #[serde(default)]
+    pub center: f32,
+}
+
+impl AxisEntry {
+    pub fn radians(&self) -> JointAxis {
+        let soft = self.soft.unwrap_or(self.hard);
+        JointAxis {
+            hard: self.hard.map(f32::to_radians),
+            soft: soft.map(f32::to_radians),
+            center: self.center.to_radians(),
+        }
+    }
+}
+
+impl ConstraintEntry {
+    pub fn constraint(&self) -> Result<JointConstraint, String> {
+        let axis = |axis: &Option<AxisEntry>| axis.map_or(JointAxis::HELD, |axis| axis.radians());
+        let constraint = JointConstraint { flex: axis(&self.flex), abduct: axis(&self.abduct), twist: axis(&self.twist) };
+        match constraint.problem() {
+            Some(problem) => Err(format!("constraint {}: {problem}", self.name)),
+            None => Ok(constraint),
+        }
+    }
+}
+
+/// A length's name, or a share of one: a limb whose bones grow together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum LengthRef {
+    Named(String),
+    Share { of: String, share: f32 },
+}
+
+impl LengthRef {
+    pub fn name(&self) -> &str {
+        match self {
+            LengthRef::Named(name) | LengthRef::Share { of: name, .. } => name,
+        }
+    }
+
+    fn share(&self) -> f32 {
+        match self {
+            LengthRef::Named(_) => 1.0,
+            LengthRef::Share { share, .. } => *share,
+        }
+    }
+}
+
+/// Meters at scale 1 in the body's rest frame, or a length along a direction.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Offset {
+    Meters([f32; 3]),
+    Length { length: String, along: [f32; 3] },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BoneEntry {
     pub name: String,
     #[serde(default)]
     pub parent: Option<String>,
-    /// Meters, at the reference build.
-    pub head: [f32; 3],
-    pub tail: [f32; 3],
-    /// Full width on the bone's own X and Z, meters.
-    pub thickness: [f32; 2],
-    /// Which of a build's `scales` lengthens it.
+    /// How far along its parent its head sits, 0 the parent's head and 1 its tail.
+    #[serde(default = "one")]
+    pub at: f32,
+    /// From there, before the build's scale.
     #[serde(default)]
-    pub group: Option<String>,
-    /// One of `Regions::NAMED`; absent is never masked.
+    pub offset: Option<Offset>,
+    /// Head to tail at rest, in the body's frame; normalized on load.
+    pub direction: [f32; 3],
+    pub length: LengthRef,
+    /// Full width on the bone's own X and Z, meters at scale 1.
+    pub thickness: [f32; 2],
+    /// How much of the build's girth its thickness takes.
+    #[serde(default = "one")]
+    pub girth: f32,
+    /// How much of the build's belly its thickness takes.
+    #[serde(default)]
+    pub belly: f32,
+    /// One of `Regions::NAMED`, or a name of the rig's own; absent is never masked.
     #[serde(default)]
     pub region: Option<String>,
-    /// A joint kind from `joints::limit_named`; absent is narrow.
-    #[serde(default)]
-    pub limit: Option<String>,
-    /// A hinge's stops in degrees from rest, instead of a `limit`, for a joint that rests bent:
-    /// named kinds are measured from straight.
-    #[serde(default)]
-    pub stops: Option<[f32; 2]>,
+    /// One of the file's `constraints`.
+    pub constraint: String,
     /// A shape from `mesh::profile_named`.
     #[serde(default)]
     pub profile: Option<String>,
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -115,7 +214,7 @@ pub struct FootEntry {
 #[serde(deny_unknown_fields)]
 pub struct MountEntry {
     pub bone: String,
-    /// Meters at the reference build, from the bone's tail, in the aim's frame (`-Z` along it).
+    /// Meters at scale 1, from the bone's tail, in the aim's frame (`-Z` along it).
     #[serde(default)]
     pub offset: [f32; 3],
 }
@@ -140,9 +239,10 @@ pub struct ViewmodelEntry {
 pub struct Measures {
     /// The limb whose length is a leg-length.
     pub leg: String,
-    /// The limb whose length is an arm-length; absent is a leg-length.
+    /// What an arm-length is: a limb's reach, or one of the file's lengths. Absent is a
+    /// leg-length.
     #[serde(default)]
-    pub arm: Option<String>,
+    pub arm: Option<ArmMeasure>,
     /// The bone whose head's height off the floor is a hip-height.
     pub hip: String,
     /// Where a crouched body's crown sits, as a share of the crouched box's height; see
@@ -159,80 +259,122 @@ fn the_box_top() -> f32 {
     1.0
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ArmMeasure {
+    Limb(String),
+    Length { length: String },
+}
+
 impl RigFile {
-    /// Builds it as the file states it, as a check: anything [`build_rig`] or
-    /// [`Anatomy::problems`] objects to.
+    /// Builds it at scale 1, as a check: anything [`build_rig`] or [`Anatomy::problems`] objects
+    /// to.
     pub fn check(&self, name: &str) -> Result<(), String> {
-        let build = Build {
-            rig: Some(name.to_string()),
-            proportions: super::rig::Proportions { height: self.height, girth: 1.0, ..default() },
-            scales: BTreeMap::new(),
-        };
-        let skeleton = build_rig(self, &build)?;
+        let skeleton = build_rig(self, &Build { rig: name.to_string(), ..default() })?;
         match skeleton.anatomy().problems(skeleton.bones()).as_slice() {
             [] => Ok(()),
             problems => Err(problems.join("; ")),
         }
     }
+
+    /// A length at scale 1 as `build` has it: its own value, else the file's.
+    pub fn length(&self, build: &Build, name: &str) -> Option<f32> {
+        let stated = self.lengths.iter().find(|length| length.name == name)?.length;
+        Some(build.lengths.get(name).copied().unwrap_or(stated))
+    }
+
+    /// Every joint at its constraint's center: the rig's natural body posture.
+    pub fn natural_pose(skeleton: &Skeleton) -> super::rig::Pose {
+        let mut pose = super::rig::Pose::rest();
+        for (index, bone) in skeleton.bones().iter().enumerate() {
+            if bone.parent.is_some() {
+                skeleton.set_joint(&mut pose, index, bone.constraint.center_rotation());
+            }
+        }
+        pose
+    }
 }
 
-/// `file` sized by `build`. Fails on a file that names a bone, limb, region, joint or shape it
-/// does not define, or lists a child before its parent.
+/// `file` sized by `build`. Fails on a file that names a bone, length, limb, region, constraint or
+/// shape it does not define, or lists a child before its parent.
 pub fn build_rig(file: &RigFile, build: &Build) -> Result<Skeleton, String> {
-    if !(file.height.is_finite() && file.height > 0.0) {
-        return Err(format!("a rig is some meters tall, not {}", file.height));
+    if !(build.scale.is_finite() && build.scale > 0.0) {
+        return Err(format!("a build's scale is above zero, not {}", build.scale));
     }
-    let index_of = |name: &str| file.bones.iter().position(|bone| bone.name == name);
-    let uniform = build.proportions.height / file.height;
-    let girth = build.proportions.girth;
-    let scale_of = |bone: &BoneEntry| {
-        bone.group.as_ref().and_then(|group| build.scales.get(group)).copied().unwrap_or(1.0)
+    for length in &file.lengths {
+        if !(length.length.is_finite() && length.length > 0.0) {
+            return Err(format!("length {} is {} m, not above zero", length.name, length.length));
+        }
+    }
+    let scale = build.scale;
+    let length = |name: &str| {
+        file.length(build, name).map(|meters| meters * scale).ok_or_else(|| format!("no length called {name}"))
     };
+    let index_of = |name: &str| file.bones.iter().position(|bone| bone.name == name);
 
-    // Placed parents first, each child offset from its parent's head by the parent's scale.
     let mut placed: Vec<(Vec3, Vec3)> = Vec::with_capacity(file.bones.len());
     for (index, bone) in file.bones.iter().enumerate() {
-        let (head, tail) = (Vec3::from_array(bone.head), Vec3::from_array(bone.tail));
-        let new_head = match &bone.parent {
-            None => head * uniform,
+        let start = match &bone.parent {
+            None => Vec3::ZERO,
             Some(parent) => {
                 let parent_index = index_of(parent)
                     .filter(|at| *at < index)
                     .ok_or_else(|| format!("bone {} hangs from {parent}, which is not listed before it", bone.name))?;
-                let parent_entry = &file.bones[parent_index];
-                let offset = head - Vec3::from_array(parent_entry.head);
-                placed[parent_index].0 + offset * uniform * scale_of(parent_entry)
+                let (head, tail) = placed[parent_index];
+                head.lerp(tail, bone.at)
             }
         };
-        placed.push((new_head, new_head + (tail - head) * uniform * scale_of(bone)));
+        let offset = match &bone.offset {
+            None => Vec3::ZERO,
+            Some(Offset::Meters(meters)) => Vec3::from_array(*meters) * scale,
+            Some(Offset::Length { length: name, along }) => {
+                Vec3::from_array(*along).try_normalize().ok_or_else(|| format!("bone {}: its offset goes nowhere", bone.name))?
+                    * length(name)?
+            }
+        };
+        let direction = Vec3::from_array(bone.direction)
+            .try_normalize()
+            .ok_or_else(|| format!("bone {}: its direction is no direction", bone.name))?;
+        let meters = length(bone.length.name())? * bone.length.share();
+        if !(meters.is_finite() && meters > 0.0) {
+            return Err(format!("bone {} is {meters} m long", bone.name));
+        }
+        let head = start + offset;
+        placed.push((head, head + direction * meters));
     }
-    let lowest = |points: &mut dyn Iterator<Item = Vec3>| points.map(|point| point.y).fold(f32::MAX, f32::min);
-    let reference_floor = lowest(&mut file.bones.iter().flat_map(|bone| [bone.head[1], bone.tail[1]].map(|y| Vec3::Y * y)));
-    let floor = lowest(&mut placed.iter().flat_map(|(head, tail)| [*head, *tail]));
-    let lift = Vec3::Y * (reference_floor * uniform - floor);
+    let floor = placed.iter().flat_map(|(head, tail)| [head.y, tail.y]).fold(f32::MAX, f32::min);
+    let lift = Vec3::Y * (file.sole * scale - floor);
 
+    let constraints = file
+        .constraints
+        .iter()
+        .map(|entry| Ok((entry.name.as_str(), entry.constraint()?)))
+        .collect::<Result<Vec<_>, String>>()?;
     let mut builder = Builder::default();
     for (bone, (head, tail)) in file.bones.iter().zip(&placed) {
-        let limit = match (&bone.limit, bone.stops) {
-            (Some(_), Some(_)) => return Err(format!("bone {}: both a limit and stops", bone.name)),
-            (Some(kind), None) => super::joints::limit_named(kind).ok_or_else(|| format!("bone {}: no joint called {kind}", bone.name))?,
-            (None, Some([min, max])) if min <= 0.0 && 0.0 <= max => {
-                super::joints::JointLimit::Hinge(super::joints::Hinge { min: min.to_radians(), max: max.to_radians() })
-            }
-            (None, Some(_)) => return Err(format!("bone {}: its stops leave out its rest", bone.name)),
-            (None, None) => super::joints::limit_named("unlisted").unwrap_or(super::joints::JointLimit::Fixed),
-        };
+        let constraint = constraints
+            .iter()
+            .find(|(name, _)| *name == bone.constraint)
+            .map(|(_, constraint)| *constraint)
+            .ok_or_else(|| format!("bone {}: no constraint called {}", bone.name, bone.constraint))?;
+        // Stated as away from the midline; a bone's own abduct is toward its local `-X`, which
+        // is outward on the left only.
+        let constraint = if (head.x + tail.x) * 0.5 > 1.0e-4 { constraint.mirrored() } else { constraint };
         let profile = match &bone.profile {
             Some(kind) => super::mesh::profile_named(kind).ok_or_else(|| format!("bone {}: no shape called {kind}", bone.name))?,
             None => super::mesh::profile_named("default").ok_or("the default shape is missing")?,
         };
+        let thickness = Vec2::from_array(bone.thickness)
+            * scale
+            * (1.0 + (build.girth - 1.0) * bone.girth)
+            * (1.0 + (build.belly - 1.0) * bone.belly);
         builder.bone_shaped(
             intern(&bone.name),
             bone.parent.as_deref().map(intern),
             *head + lift,
             *tail + lift,
-            Vec2::from_array(bone.thickness) * uniform * girth,
-            (limit, profile),
+            thickness,
+            (constraint, profile),
         );
     }
     let bones = builder.bones;
@@ -324,7 +466,8 @@ pub fn build_rig(file: &RigFile, build: &Build) -> Result<Skeleton, String> {
     let reach = |limb: usize| super::ik::reach_of(&bones, &limbs[limb].chain);
     let leg = reach(limb(&file.measures.leg)?);
     let arm = match &file.measures.arm {
-        Some(name) => reach(limb(name)?),
+        Some(ArmMeasure::Limb(name)) => reach(limb(name)?),
+        Some(ArmMeasure::Length { length: name }) => length(name)?,
         None => leg,
     };
     let hip = bone(&file.measures.hip)?;
@@ -345,7 +488,7 @@ pub fn build_rig(file: &RigFile, build: &Build) -> Result<Skeleton, String> {
         mount: file
             .mount
             .as_ref()
-            .map(|mount| Ok::<_, String>((bone(&mount.bone)?, Vec3::from_array(mount.offset) * uniform)))
+            .map(|mount| Ok::<_, String>((bone(&mount.bone)?, Vec3::from_array(mount.offset) * scale)))
             .transpose()?,
         look: file.look.iter().map(|look| Ok((bone(&look.bone)?, look.share))).collect::<Result<_, String>>()?,
         twist: file.twist.iter().map(|twist| Ok((bone(&twist.bone)?, twist.share))).collect::<Result<_, String>>()?,
@@ -375,11 +518,13 @@ mod tests {
             .expect("the default pack's raptor should load")
     }
 
-    fn sized(height: f32, scales: &[(&str, f32)]) -> Skeleton {
+    /// The raptor at `scale`, with `lengths` overridden in meters at scale 1.
+    fn sized(scale: f32, lengths: &[(&str, f32)]) -> Skeleton {
         let build = Build {
-            rig: Some("raptor".into()),
-            proportions: crate::common::skeleton::Proportions { height, ..default() },
-            scales: scales.iter().map(|(group, scale)| (group.to_string(), *scale)).collect(),
+            rig: "raptor".into(),
+            scale,
+            lengths: lengths.iter().map(|(name, meters)| (name.to_string(), *meters)).collect(),
+            ..default()
         };
         build_rig(&raptor(), &build).unwrap()
     }
@@ -395,7 +540,7 @@ mod tests {
     /// Fails if the shipped example stops building, or names something it does not define.
     #[test]
     fn the_raptor_builds_with_nothing_to_complain_about() {
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         assert_eq!(rig.kind(), "raptor");
         assert_eq!(rig.anatomy().problems(rig.bones()), Vec::<String>::new());
         assert_eq!(rig.anatomy().feet.len(), 2);
@@ -404,15 +549,18 @@ mod tests {
         assert!(lowest(&rig).abs() < 1e-4, "the raptor's feet are off the floor at {}", lowest(&rig));
     }
 
-    /// A build resizes the whole rig to its height and each group by its scale, feet on the floor.
+    /// A build scales the whole rig and overrides each length by name, feet on the floor.
     #[test]
     fn a_build_sizes_the_rig_and_keeps_its_feet_down() {
-        let reference = sized(1.6, &[]);
-        let short = sized(0.8, &[]);
+        let reference = sized(1.0, &[]);
+        let short = sized(0.5, &[]);
         assert!((short.anatomy().leg - reference.anatomy().leg * 0.5).abs() < 1e-4);
+        assert!((short.height() - reference.height() * 0.5).abs() < 1e-4);
 
-        let long_legged = sized(1.6, &[("leg", 1.25)]);
-        assert!((long_legged.anatomy().leg - reference.anatomy().leg * 1.25).abs() < 1e-4);
+        let file = raptor();
+        let lengthened = |name: &'static str| (name, file.length(&Build::default(), name).unwrap() * 1.25);
+        let long_legged = sized(1.0, &[lengthened("thigh"), lengthened("shin"), lengthened("metatarsus")]);
+        assert!((long_legged.anatomy().leg - reference.anatomy().leg * 1.25).abs() < 1e-3);
         assert!(lowest(&long_legged).abs() < 1e-4, "longer legs put the feet at {}", lowest(&long_legged));
         assert!(long_legged.anatomy().hip > reference.anatomy().hip, "longer legs did not lift the hips");
     }
@@ -428,15 +576,23 @@ mod tests {
         assert!(bad_limb.check("raptor").is_err(), "a limb on a missing bone built");
 
         let mut bad_joint = raptor();
-        bad_joint.bones[1].limit = Some("swivel".into());
-        assert!(bad_joint.check("raptor").is_err(), "an unknown joint built");
+        bad_joint.bones[1].constraint = "swivel".into();
+        assert!(bad_joint.check("raptor").is_err(), "an unknown constraint built");
+
+        let mut bad_length = raptor();
+        bad_length.bones[1].length = LengthRef::Named("wingspan".into());
+        assert!(bad_length.check("raptor").is_err(), "an unknown length built");
+
+        let mut out_of_order = raptor();
+        out_of_order.constraints[1].flex = Some(AxisEntry { hard: [-10.0, 10.0], soft: Some([-20.0, 5.0]), center: 0.0 });
+        assert!(out_of_order.check("raptor").is_err(), "soft stops outside the hard ones built");
     }
 
     /// The feet plant and the walk reaches, through the same path a match poses a body by; with no
     /// clip of its own a state stands in rest, never in the humanoid's pose functions.
     #[test]
     fn a_raptor_stands_and_walks_on_its_own_feet() {
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let root = Transform::IDENTITY;
         let mut pose = Pose::rest();
         let reached = plant_feet(&rig, &mut pose, &root, &[Default::default(); 2]);
@@ -486,7 +642,7 @@ to = [0.0, -0.6, 0.1]
         let written = toml::to_string(&clip).unwrap();
         assert_eq!(toml::from_str::<Clip>(&written).unwrap(), clip, "{written}");
 
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let root = Transform::IDENTITY;
         let mut pose = Pose::rest();
         let ground = |_: Vec3| 0.0;
@@ -503,7 +659,7 @@ to = [0.0, -0.6, 0.1]
     /// A rig names regions of its own after every rig's six, and a claim by that name finds them.
     #[test]
     fn a_rig_names_its_own_regions() {
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let anatomy = rig.anatomy();
         let tail = anatomy.region_named("tail").expect("the raptor names its tail");
         assert_eq!(tail, Regions::bit(Regions::FIRST_OWN));
@@ -517,7 +673,7 @@ to = [0.0, -0.6, 0.1]
     /// same every time, and points straight at what it cannot reach.
     #[test]
     fn a_longer_limb_reaches_within_its_joints() {
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let tail = *rig.anatomy().limb("tail").expect("the raptor's tail is a limb");
         assert_eq!(tail.chain.middle, ["tail.2"]);
         let root = Transform::IDENTITY;
@@ -536,7 +692,7 @@ to = [0.0, -0.6, 0.1]
             let bone = &rig.bones()[index];
             let parent = rig.posed_bone(&pose, &root, bone.parent.unwrap()).rotation;
             let along = (parent * bone.rest).inverse() * rig.posed_bone(&pose, &root, index).rotation * Vec3::Y;
-            assert!(bone.limit.nearest(along).distance(along) < 1e-3, "{name} is outside its joint");
+            assert!(bone.constraint.nearest(along).distance(along) < 1e-3, "{name} is outside its joint");
         }
 
         let mut again = Pose::rest();
@@ -555,7 +711,7 @@ to = [0.0, -0.6, 0.1]
     /// Breaks if the hock bends forward with the knee, or a roll flips mid-stride.
     #[test]
     fn a_digitigrade_leg_keeps_its_knee_forward_and_its_hock_back() {
-        let rig = sized(1.6, &[("leg", 1.1)]);
+        let rig = sized(1.0, &[("thigh", 0.34), ("shin", 0.37), ("metatarsus", 0.3)]);
         let root = Transform::from_xyz(2.0, 0.0, -1.0).with_rotation(Quat::from_rotation_y(0.7));
         let forward = root.rotation * Vec3::NEG_Z;
         let at = |pose: &Pose, name: &str| rig.posed_bone(pose, &root, rig.index_of(name).unwrap());
@@ -596,43 +752,36 @@ to = [0.0, -0.6, 0.1]
         }
     }
 
-    /// Fails if `stops` or `bends_away` is misread.
+    /// Fails if a hinge's stops or `bends_away` is misread.
     #[test]
     fn a_rig_file_states_stops_and_which_joints_bend_away() {
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let shin = &rig.bones()[rig.index_of("shin.l").unwrap()];
-        assert_eq!(
-            shin.limit,
-            crate::common::skeleton::joints::JointLimit::Hinge(crate::common::skeleton::joints::Hinge {
-                min: (-80.0f32).to_radians(),
-                max: 55.0f32.to_radians()
-            })
-        );
+        assert_eq!(shin.constraint.flex.hard, [(-80.0f32).to_radians(), 55.0f32.to_radians()]);
+        assert!(shin.constraint.abduct.is_held(), "a hinge swings sideways");
         let leg = rig.anatomy().limb("left_leg").unwrap().chain;
         assert_eq!(leg.away, 1 << 2, "the hock is the third bone's head");
 
         let mut file = raptor();
         file.limbs[0].bends_away = vec!["thigh.l".into()];
-        assert!(build_rig(&file, &Build { rig: Some("raptor".into()), ..default() }).is_err());
+        assert!(build_rig(&file, &Build { rig: "raptor".into(), ..default() }).is_err());
         let mut file = raptor();
-        let shin = file.bones.iter().position(|bone| bone.name == "shin.l").unwrap();
-        file.bones[shin].stops = Some([10.0, 20.0]);
-        assert!(build_rig(&file, &Build { rig: Some("raptor".into()), ..default() }).is_err());
+        let knee = file.constraints.iter().position(|constraint| constraint.name == "knee").unwrap();
+        file.constraints[knee].flex = Some(AxisEntry { hard: [10.0, 20.0], soft: None, center: 15.0 });
+        assert!(build_rig(&file, &Build { rig: "raptor".into(), ..default() }).is_err(), "stops leaving out rest built");
     }
 
     /// Fails if a reversed knee or a splayed digitigrade leg loads.
     #[test]
     fn a_rig_file_refuses_a_leg_it_cannot_solve() {
-        let build = Build { rig: Some("raptor".into()), ..default() };
+        let build = Build { rig: "raptor".into(), ..default() };
         let mut reversed = raptor();
         reversed.limbs[0].bends_away = vec!["shin.l".into()];
         assert!(build_rig(&reversed, &build).is_err(), "a reversed knee loaded");
 
         let mut splayed = raptor();
         let meta = splayed.bones.iter().position(|bone| bone.name == "metatarsus.l").unwrap();
-        splayed.bones[meta].tail[0] -= 0.1;
-        let foot = splayed.bones.iter().position(|bone| bone.name == "foot.l").unwrap();
-        splayed.bones[foot].head[0] -= 0.1;
+        splayed.bones[meta].direction[0] -= 0.1;
         assert!(build_rig(&splayed, &build).is_err(), "a splayed digitigrade leg loaded");
     }
 
@@ -640,7 +789,7 @@ to = [0.0, -0.6, 0.1]
     /// length.
     #[test]
     fn a_digitigrade_leg_stays_inside_its_stops_and_reaches_its_length() {
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let root = Transform::IDENTITY;
         let leg = *rig.anatomy().limb("left_leg").unwrap();
         let hip = rig.posed_bone(&Pose::rest(), &root, rig.index_of("thigh.l").unwrap()).head;
@@ -657,7 +806,7 @@ to = [0.0, -0.6, 0.1]
                     let bone = &rig.bones()[index];
                     let parent = rig.posed_bone(&pose, &root, bone.parent.unwrap()).rotation;
                     let along = (parent * bone.rest).inverse() * rig.posed_bone(&pose, &root, index).rotation * Vec3::Y;
-                    assert!(bone.limit.nearest(along).distance(along) < 1e-3, "{name} is past its stops reaching {distance} m");
+                    assert!(bone.constraint.nearest(along).distance(along) < 1e-3, "{name} is past its stops reaching {distance} m");
                 }
                 if distance < 1.0 && distance > 0.4 {
                     assert_eq!(reach, Reach::Reached, "{distance} m is within the leg's {} m", rig.anatomy().leg);
@@ -671,7 +820,7 @@ to = [0.0, -0.6, 0.1]
     /// Breaks if the tail rolls half a turn as its target passes over its base.
     #[test]
     fn a_tail_swept_over_its_base_does_not_roll_over() {
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let tail = *rig.anatomy().limb("tail").unwrap();
         let root = Transform::IDENTITY;
         let base = rig.posed_bone(&Pose::rest(), &root, rig.index_of("tail.1").unwrap()).head;
@@ -694,7 +843,7 @@ to = [0.0, -0.6, 0.1]
     /// Feet let go by a clip's plant weight are where the walk put them, not on the floor.
     #[test]
     fn feet_let_go_are_not_planted() {
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let root = Transform::IDENTITY;
         let inputs = PoseInputs { seconds: 0.0, stride: 0.3, speed: 4.0, travel: Vec2::Y, feet_free: 0.0 };
         let planted = finish_pose(&rig, AnimationState::RunForward, &inputs, &root, None);
@@ -710,7 +859,7 @@ to = [0.0, -0.6, 0.1]
         use crate::common::skeleton::play::{apply, Frames};
         use crate::common::skeleton::Interpolation;
 
-        let rig = sized(1.6, &[]);
+        let rig = sized(1.0, &[]);
         let root = Transform::IDENTITY;
         let in_body = Vec3::new(-0.12, 0.2, -0.15);
         let on_pelvis = Vec3::new(0.0, -0.55, 0.0);
@@ -768,4 +917,64 @@ to = [0.0, -0.6, 0.1]
         }
         assert!(read > 0, "no rig clip was found, so this checked nothing");
     }
+
+    fn at<'a>(bones: &'a [crate::common::skeleton::rig::PosedBone], name: &str) -> &'a crate::common::skeleton::rig::PosedBone {
+        bones.iter().find(|bone| bone.name == name).unwrap()
+    }
+
+    /// Fails if a center is read in the wrong frame or with the wrong sign: the humanoid floats with
+    /// its knees and hands forward, its upper arms nearer its sides than the A-pose and its head
+    /// tipped forward. Forward is `-Z`.
+    #[test]
+    fn the_humanoids_natural_posture_is_nasas() {
+        let rig = crate::common::skeleton::default_humanoid();
+        let root = Transform::IDENTITY;
+        let rest = rig.posed_bones(&Pose::rest(), &root);
+        let natural = rig.posed_bones(&RigFile::natural_pose(rig), &root);
+        for side in ["l", "r"] {
+            let bone = |bones, name: &str| at(bones, &format!("{name}.{side}")).clone();
+            let (thigh, shin) = (bone(&natural, "thigh"), bone(&natural, "shin"));
+            assert!(shin.head.z < thigh.head.z - 0.2, "the {side} knee is not forward: {}", shin.head);
+            let bend = (thigh.tail - thigh.head).angle_between(shin.tail - shin.head);
+            assert!((bend.to_degrees() - 47.0).abs() < 1.0, "the {side} knee bends {} degrees", bend.to_degrees());
+            let hand = bone(&natural, "hand");
+            assert!(hand.tail.z < at(&natural, "chest").tail.z - 0.15, "the {side} hand is not in front: {}", hand.tail);
+            let out = |bone: &crate::common::skeleton::rig::PosedBone| {
+                let along = (bone.tail - bone.head).normalize();
+                along.x.abs().atan2(-along.y)
+            };
+            let (resting, floating) = (out(&bone(&rest, "upper_arm")), out(&bone(&natural, "upper_arm")));
+            assert!(floating < resting - 0.2, "the {side} upper arm is {floating} rad out, against {resting} at rest");
+        }
+        let head = at(&natural, "head");
+        assert!(head.tail.z < head.head.z - 0.05, "the head is not tipped forward");
+    }
+
+    /// The raptor's is the fossils': its head drawn back and up, its tail raised, its legs crouched.
+    #[test]
+    fn the_raptors_natural_posture_is_drawn_back() {
+        let rig = sized(1.0, &[]);
+        let root = Transform::IDENTITY;
+        let rest = rig.posed_bones(&Pose::rest(), &root);
+        let natural = rig.posed_bones(&RigFile::natural_pose(&rig), &root);
+        let (head_before, head_after) = (at(&rest, "head").tail, at(&natural, "head").tail);
+        assert!(head_after.z > head_before.z + 0.1, "the head is not drawn back: {head_before} to {head_after}");
+        assert!(at(&natural, "tail.3").tail.y > at(&rest, "tail.3").tail.y + 0.1, "the tail is not raised");
+        for side in ["l", "r"] {
+            let foot = |bones| at(bones, &format!("foot.{side}")).tail;
+            assert!(foot(&natural).y > foot(&rest).y + 0.05, "the {side} leg is not crouched");
+        }
+    }
+
+    /// Every shipped rig's centers sit inside their soft stops and rest inside the hard ones, which
+    /// loading refuses otherwise.
+    #[test]
+    fn every_shipped_constraint_is_in_order() {
+        for file in [crate::common::skeleton::rig::humanoid_file().clone(), raptor()] {
+            for constraint in &file.constraints {
+                constraint.constraint().unwrap();
+            }
+        }
+    }
 }
+

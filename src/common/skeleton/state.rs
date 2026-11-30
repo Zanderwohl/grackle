@@ -659,7 +659,7 @@ fn idle_pose(seconds: f32) -> Pose {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::skeleton::rig::{humanoid, Proportions};
+    use crate::common::skeleton::rig::humanoid;
 
     /// The idle's own pose, before corrections.
     fn idle_at(seconds: f32) -> Pose {
@@ -668,8 +668,8 @@ mod tests {
 
     /// Where a named bone's head and tail end up, for a body standing at the
     /// origin.
-    fn bone_at(proportions: Proportions, pose: &Pose, name: &str) -> (Vec3, Vec3) {
-        let skeleton = humanoid(proportions);
+    fn bone_at(proportions: crate::common::skeleton::rig::Build, pose: &Pose, name: &str) -> (Vec3, Vec3) {
+        let skeleton = humanoid(proportions.clone());
         let posed = skeleton
             .posed_bones(pose, &Transform::IDENTITY)
             .into_iter()
@@ -684,9 +684,9 @@ mod tests {
     fn feet_stay_planted_through_the_whole_idle_cycle() {
         use crate::common::skeleton::ik::finish_pose;
 
-        for proportions in [Proportions::DEFAULT, Proportions::STOCKY, Proportions::LANKY] {
-            let skeleton = humanoid(proportions);
-            let (_, resting_toe) = bone_at(proportions, &Pose::rest(), bone::FOOT_L);
+        for proportions in [crate::common::skeleton::rig::Build::default(), crate::common::skeleton::rig::Build::stocky(), crate::common::skeleton::rig::Build::lanky()] {
+            let skeleton = humanoid(proportions.clone());
+            let (_, resting_toe) = bone_at(proportions.clone(), &Pose::rest(), bone::FOOT_L);
 
             for step in 0..40 {
                 let seconds = step as f32 * IDLE_PERIOD / 40.0;
@@ -697,7 +697,7 @@ mod tests {
                     &Transform::IDENTITY,
                     None,
                 );
-                let (ankle, toe) = bone_at(proportions, &pose, bone::FOOT_L);
+                let (ankle, toe) = bone_at(proportions.clone(), &pose, bone::FOOT_L);
 
                 assert!(
                     (toe - resting_toe).length() < 1e-4,
@@ -712,9 +712,9 @@ mod tests {
     /// A planted-feet test passes on an animation that does nothing.
     #[test]
     fn the_idle_settles_and_comes_back_up() {
-        let standing = bone_at(Proportions::DEFAULT, &Pose::rest(), bone::HEAD).1.y;
-        let bottom = bone_at(Proportions::DEFAULT, &idle_at(IDLE_PERIOD * 0.5), bone::HEAD).1.y;
-        let back_up = bone_at(Proportions::DEFAULT, &idle_at(IDLE_PERIOD), bone::HEAD).1.y;
+        let standing = bone_at(crate::common::skeleton::rig::Build::default(), &Pose::rest(), bone::HEAD).1.y;
+        let bottom = bone_at(crate::common::skeleton::rig::Build::default(), &idle_at(IDLE_PERIOD * 0.5), bone::HEAD).1.y;
+        let back_up = bone_at(crate::common::skeleton::rig::Build::default(), &idle_at(IDLE_PERIOD), bone::HEAD).1.y;
 
         assert!(standing - bottom > 0.015, "the head only dropped {} m", standing - bottom);
         assert!((standing - back_up).abs() < 1e-4, "the cycle does not return to where it started");
@@ -723,7 +723,7 @@ mod tests {
     /// The idle hangs its arms at its sides, not in the A-pose.
     #[test]
     fn the_idle_stands_with_its_arms_at_its_sides() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let hand = |pose: &Pose| {
             skeleton
                 .posed_bones(pose, &Transform::IDENTITY)
@@ -747,7 +747,7 @@ mod tests {
     /// the feet stay up, pass each other only briefly, and each draws a loop.
     #[test]
     fn the_airborne_legs_pedal_apart() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::IDENTITY;
         let ankle = |pose: &Pose, name: &str| {
             skeleton.posed_bone(pose, &root, skeleton.index_of(name).unwrap()).tail
@@ -778,8 +778,8 @@ mod tests {
     #[test]
     fn the_idle_is_symmetric() {
         let pose = idle_at(0.9);
-        let (_, left) = bone_at(Proportions::DEFAULT, &pose, bone::HAND_L);
-        let (_, right) = bone_at(Proportions::DEFAULT, &pose, bone::HAND_R);
+        let (_, left) = bone_at(crate::common::skeleton::rig::Build::default(), &pose, bone::HAND_L);
+        let (_, right) = bone_at(crate::common::skeleton::rig::Build::default(), &pose, bone::HAND_R);
 
         assert!(
             (left - Vec3::new(-right.x, right.y, right.z)).length() < 1e-5,

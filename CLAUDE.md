@@ -293,19 +293,25 @@ ceiling at runtime.
 What each class is *built* like is pack content: `assets/default/classes.toml`,
 read into the `ClassBuilds` resource by
 [`src/common/class_file.rs`](src/common/class_file.rs). A build taller than
-`TALLEST_CLASS_HEIGHT` is dropped at load for the reason above, and a class
-with no build is drawn as `Proportions::DEFAULT` rather than not at all. Tests
-and tools read `ClassBuilds::shipped()`; there is no table in Rust to drift
-from the file.
+`TALLEST_CLASS_HEIGHT`, measured on the built rig, is dropped at load for the
+reason above, and a class with no build is drawn as the default build rather
+than not at all. Tests and tools read `ClassBuilds::shipped()`; there is no
+table in Rust to drift from the file.
 
-A build may name a **rig file** instead (`rig = "raptor"`, with `height`,
-`girth` and `[scales]` per bone group): `rigs/<name>.toml`
-([`src/common/skeleton/rig_file.rs`](src/common/skeleton/rig_file.rs)), loaded
-because a build names it and checked by building it. The rigs ride in
-`ClassBuilds`, so a client is sent them with the builds. Everything that rigs a
-body asks `ClassBuilds::rig_for` or `skeleton(build)`, never `humanoid`
-directly, and a `Build` — rig, proportions, scales — is what a skeleton, a
-corpse and the mesh cache remember. Another rig's state clips are
+**Every body is a rig file**, `rigs/<name>.toml`
+([`src/common/skeleton/rig_file.rs`](src/common/skeleton/rig_file.rs),
+[documentation/skeleton-files.md](documentation/skeleton-files.md)): named
+`lengths`, joint `constraints`, and bones that refer to both, each a direction,
+a length (or a share of one) and where on its parent it hangs. A bone states no
+literal length. A `Build` is `rig` (default `humanoid`), `scale`, `girth`,
+`belly` and `[lengths]` overriding the file's by name; it is what a skeleton, a
+corpse and the mesh cache remember, and the character editor's sliders are the
+rig's lengths. The humanoid is `rigs/humanoid.toml`, also compiled in
+(`rig::humanoid_file`), so `humanoid(build)` works before any pack is read; a
+pack's own copy replaces it through `ClassBuilds`. A rig file is loaded because
+a build names it and checked by building it. The rigs ride in `ClassBuilds`, so
+a client is sent them with the builds. Everything that rigs a body asks
+`ClassBuilds::rig_for` or `skeleton(build)`, never `humanoid` directly. Another rig's state clips are
 `animations/<rig>/<state>.gpa`; without one a state stands in rest. The
 raptor's, its taunt included, are written by `bake_body_clips` from
 [`raptor_seed`](src/common/skeleton/raptor_seed.rs), the one place besides
@@ -334,7 +340,7 @@ the shared heights' share. Without one, as on the humanoid, the eye is the
 shared 1.8 m. The hull stays the same for every class. A limb's `bends_away` names the joint that bends away from its pole,
 and only a three-bone leg's last (knee forward, hock back) is accepted: it is
 solved exactly by `ik::digitigrade`, the metatarsus keeping its rest angle to
-the thigh, within the knee's and hock's own hinge `stops`. A
+the thigh, within the knee's and hock's own hinge stops. A
 taunt names another rig's clip in its `rigs`, and a body is offered only the
 taunts it has a clip for. `--class KEY` makes it the mode's only class, so
 nobody is asked (`PlayAs`, read by `publish_game_rules`). The humanoid's
@@ -2360,7 +2366,7 @@ name until a rig lays it out, so one pose still fits every build.
 A bone's shape is a `Profile`: a handful of rings down its length, each a
 multiplier on the bone's own thickness. So nothing here is a second opinion
 about how big a body is — `girth` and `belly` already differ per class, and a
-new class is nine numbers rather than a model somebody authored. Meshes are
+new class is a few lengths rather than a model somebody authored. Meshes are
 cached per build, not per body, which is what makes the sixty-body animation
 grid ten meshes; materials are cached per color, `BodyTint` overriding the
 default on a body that wants its own.
@@ -2625,8 +2631,15 @@ Simulation is position-based dynamics over **two points per bone**, a head and
 a tail, hand-written for the same reasons the rest of the physics is: no C
 library, so it builds for wasm, and every constraint is something the rig
 already states — a bone's length, a joint's offset from its parent, and the
-limits in [`src/common/skeleton/joints.rs`](src/common/skeleton/joints.rs). A
+joint constraints its rig file names
+([`src/common/skeleton/joints.rs`](src/common/skeleton/joints.rs)). A
 new class ragdolls correctly because its bones are already the right length.
+**A joint has soft stops inside its hard ones and a center**, the rig's natural
+body posture (NASA's for the humanoid, the fossil death pose for the raptor):
+inside the soft stops it is only damped, between soft and hard it springs
+toward its center, harder the deeper, and the hard stop is the projection it
+always was. No spring acts inside the soft stops, since a force that never dies
+out is what makes a corpse crawl. Twist is stored and enforced by nothing.
 Four things about it are load-bearing and easy to undo by accident:
 
 - **The walls are solved *with* the rig, not before or after.** Rig last and a
@@ -3216,8 +3229,7 @@ loadout or a pickup. A slot with no `default` spawns empty; the Mercenary
 starts with no rifle and no wrench.
 `the_placeholder_class_carries_one_of_everything` is what fails when a new
 variant is wired to nothing. It decides what a body *carries* and nothing
-else: the rig is still built from `Proportions::DEFAULT` and a corpse's build
-is still read off the rig, because keying a *corpse* on a class is the bug
+else: a corpse's build is still read off the rig, because keying a *corpse* on a class is the bug
 that replicated every corpse in the game correctly except a player's.
 
 `dress_new_players` does build a body's rig from its `Class` now, which is a

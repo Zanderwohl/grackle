@@ -43,7 +43,7 @@ pub struct AnimationDisplay {
 impl FeatureTrait for AnimationDisplay {
     fn get_point(&self, key: &str) -> Result<Vec3, PointResolutionError> {
         match key {
-            "head" => Ok(self.resolved_location + Vec3::Y * default_humanoid().proportions().height),
+            "head" => Ok(self.resolved_location + Vec3::Y * default_humanoid().height()),
             _ => Ok(self.resolved_location),
         }
     }
@@ -155,7 +155,7 @@ impl FeatureTrait for AnimationDisplay {
     fn reference_points_for_ray(&self, _ray: &Ray3d) -> Vec<(String, Vec3)> {
         vec![
             ("".into(), self.resolved_location),
-            ("head".into(), self.resolved_location + Vec3::Y * default_humanoid().proportions().height),
+            ("head".into(), self.resolved_location + Vec3::Y * default_humanoid().height()),
         ]
     }
 

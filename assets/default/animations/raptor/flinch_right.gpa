@@ -63,9 +63,9 @@ ease = "quadratic_out"
 [[tracks.channel.keys]]
 at = 0.08
 to = [
-    0.006581899,
-    -0.18238494,
-    0.13218306,
+    0.006581897,
+    -0.18238495,
+    0.13218302,
 ]
 ease = "cubic_in_out"
 
@@ -100,9 +100,9 @@ ease = "quadratic_out"
 [[tracks.channel.keys]]
 at = 0.09
 to = [
-    0.0028765516,
+    0.002876552,
     -0.10728008,
-    0.053562786,
+    0.0535628,
 ]
 ease = "cubic_in_out"
 
@@ -137,9 +137,9 @@ ease = "quadratic_out"
 [[tracks.channel.keys]]
 at = 0.120000005
 to = [
-    0.0007328259,
-    0.014809882,
-    -0.09889006,
+    0.00073282706,
+    0.0148099065,
+    -0.09889004,
 ]
 ease = "cubic_in_out"
 
@@ -174,9 +174,9 @@ ease = "quadratic_out"
 [[tracks.channel.keys]]
 at = 0.17
 to = [
-    0.0014353691,
-    0.020701429,
-    -0.13844132,
+    0.0014353663,
+    0.020701388,
+    -0.13844123,
 ]
 ease = "cubic_in_out"
 
@@ -211,9 +211,9 @@ ease = "quadratic_out"
 [[tracks.channel.keys]]
 at = 0.22
 to = [
-    0.0031069878,
-    0.03511798,
-    -0.17646845,
+    0.0031069864,
+    0.035117965,
+    -0.17646828,
 ]
 ease = "cubic_in_out"
 

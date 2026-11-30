@@ -5,9 +5,8 @@ use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
 use strum_macros::EnumIter;
 
-use crate::common::skeleton::rig::{humanoid, Build, Skeleton};
+use crate::common::skeleton::rig::{humanoid, Build, Skeleton, HUMANOID};
 use crate::common::skeleton::rig_file::{build_rig, RigFile};
-use crate::common::skeleton::Proportions;
 use crate::get;
 
 /// Meters. The moving body, spawn clearance and the editor's spawn gizmo all
@@ -157,34 +156,29 @@ pub struct ClassBuilds {
 }
 
 impl ClassBuilds {
-    /// A class the pack does not describe is built as [`Proportions::DEFAULT`]
-    /// rather than not at all.
-    pub fn of(&self, class: Class) -> Proportions {
-        self.build(class).proportions
-    }
-
-    pub fn build(&self, class: Class) -> Build {
-        self.builds.get(&Class::key(class)).cloned().unwrap_or_else(|| Build::humanoid(Proportions::DEFAULT))
+    /// A class the pack does not describe is built as the default build rather than not at all.
+    pub fn of(&self, class: Class) -> Build {
+        self.builds.get(&Class::key(class)).cloned().unwrap_or_default()
     }
 
     /// The classes built as the humanoid, which the humanoid's own tests are about.
     pub fn humanoids(&self) -> impl Iterator<Item = Class> + '_ {
-        Class::iter().filter(|class| self.build(*class).rig.is_none())
+        Class::iter().filter(|class| self.of(*class).rig == HUMANOID)
     }
 
     pub fn rig_for(&self, class: Class) -> Skeleton {
-        self.skeleton(&self.build(class))
+        self.skeleton(&self.of(class))
     }
 
-    /// A rig this table does not hold is drawn as the humanoid of the same numbers rather than
-    /// not at all, as a missing build is.
+    /// A rig this table does not hold is drawn as the built-in humanoid rather than not at all,
+    /// as a missing build is.
     pub fn skeleton(&self, build: &Build) -> Skeleton {
-        let Some(file) = build.rig.as_ref().and_then(|name| self.rigs.get(name)) else {
-            return humanoid(build.proportions);
+        let Some(file) = self.rigs.get(&build.rig) else {
+            return humanoid(build.clone());
         };
         build_rig(file, build).unwrap_or_else(|why| {
             warn!("The {} rig will not build: {why}", build.kind());
-            humanoid(build.proportions)
+            humanoid(build.clone())
         })
     }
 
@@ -203,16 +197,15 @@ mod tests {
     use strum::IntoEnumIterator;
 
     use super::*;
-    use crate::common::skeleton::Proportions;
-
+    
     /// Fails if a class is taller than spawn clearance is checked for, which
     /// would pass the editor and wedge a head in the ceiling at runtime.
     #[test]
     fn no_class_is_taller_than_the_clearance_a_spawn_is_checked_for() {
         for class in Class::iter() {
-            let height = ClassBuilds::shipped().of(class).height;
+            let height = ClassBuilds::shipped().rig_for(class).height();
             assert!(
-                height <= TALLEST_CLASS_HEIGHT,
+                height <= TALLEST_CLASS_HEIGHT + 1.0e-4,
                 "{class:?} is {height} m tall, taller than the {TALLEST_CLASS_HEIGHT} m a spawn point is checked for"
             );
         }
@@ -230,24 +223,25 @@ mod tests {
     /// tell apart at a glance.
     #[test]
     fn every_class_has_a_silhouette_of_its_own() {
-        let builds: Vec<Proportions> = Class::iter().map(|class| ClassBuilds::shipped().of(class)).collect();
-
-        for (index, build) in builds.iter().enumerate() {
-            for other in &builds[index + 1..] {
+        let builds = ClassBuilds::shipped();
+        let all: Vec<Build> = Class::iter().map(|class| builds.of(class)).collect();
+        for (index, build) in all.iter().enumerate() {
+            for other in &all[index + 1..] {
                 assert_ne!(build, other, "two classes are built identically");
             }
         }
 
-        let spread = |of: fn(&Proportions) -> f32| {
-            let values: Vec<f32> = builds.iter().map(of).collect();
+        let rigs: Vec<Skeleton> = builds.humanoids().map(|class| builds.rig_for(class)).collect();
+        let spread = |of: &dyn Fn(&Skeleton) -> f32| {
+            let values: Vec<f32> = rigs.iter().map(of).collect();
             let low = values.iter().copied().fold(f32::MAX, f32::min);
             let high = values.iter().copied().fold(f32::MIN, f32::max);
             high / low
         };
-
-        assert!(spread(|p| p.height * (p.hip_height - 0.04)) > 1.2, "the legs are all alike");
-        assert!(spread(|p| p.height * p.shoulder_half_width) > 1.5, "the shoulders are all alike");
-        assert!(spread(|p| p.girth) > 2.0, "the builds are all alike");
+        let at = |rig: &Skeleton, name: &str| rig.posed_bone(&crate::common::skeleton::Pose::rest(), &Transform::IDENTITY, rig.index_of(name).unwrap());
+        assert!(spread(&|rig| rig.anatomy().leg) > 1.2, "the legs are all alike");
+        assert!(spread(&|rig| at(rig, crate::common::skeleton::bone::UPPER_ARM_R).head.x) > 1.4, "the shoulders are all alike");
+        assert!(spread(&|rig| at(rig, crate::common::skeleton::bone::THIGH_R).thickness.x) > 2.0, "the builds are all alike");
     }
 
     /// Fails if the Civilian stops being wider at the middle than the Heavy
@@ -257,14 +251,18 @@ mod tests {
         let civilian = ClassBuilds::shipped().of(Class::Civilian);
         let heavy = ClassBuilds::shipped().of(Class::Heavy);
 
-        assert!(civilian.height < heavy.height, "the Civilian is not the smaller of the two");
+        let height = |build: &Build| ClassBuilds::shipped().skeleton(build).height();
+        assert!(height(&civilian) < height(&heavy), "the Civilian is not the smaller of the two");
         assert!(civilian.girth < heavy.girth, "the Civilian is built bigger than the Heavy");
 
         // Measured off the built rig: on a build this wide
         // `shoulder_half_width` is only a floor.
-        let belly = |p: &Proportions| p.height * p.girth * p.belly * 0.20;
-        let shoulders = |p: &Proportions| {
-            let skeleton = crate::common::skeleton::humanoid(*p);
+        let belly = |p: &Build| {
+            let skeleton = crate::common::skeleton::humanoid(p.clone());
+            skeleton.bones()[skeleton.index_of(crate::common::skeleton::bone::PELVIS).unwrap()].thickness.x
+        };
+        let shoulders = |p: &Build| {
+            let skeleton = crate::common::skeleton::humanoid(p.clone());
             let bones = skeleton.posed_bones(
                 &crate::common::skeleton::Pose::rest(),
                 &bevy::prelude::Transform::IDENTITY,

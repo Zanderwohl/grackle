@@ -45,10 +45,10 @@ pub use draw::{draw_skeleton, SkeletonPalette};
 pub use interpolation::Interpolation;
 pub use play::{apply, apply_stack, ClipAssetsPlugin, ClipStack, Frames, Playing};
 pub use mesh::{body_meshes, bone_mesh, Profile, Ring};
-pub use joints::{limit_of, Hinge, JointLimit};
+pub use joints::{JointAxis, JointConstraint};
 pub use gait::{direction_of, DisplaySpeed, FootOffset, Gait, GaitShape};
 pub use ik::{animator_pose, duck_under, finish_pose, leg_length, plant_feet, solve, Chain, Reach};
-pub use rig::{bone, default_humanoid, humanoid, Bone, Pose, PosedBone, Proportions, Side, Skeleton};
+pub use rig::{bone, default_humanoid, humanoid, Bone, Build, Pose, PosedBone, Side, Skeleton};
 pub use state::{
     AnimationClock, AnimationPhase, AnimationState, BodyRequests, ForcedAnimation, PoseInputs,
     SkeletonAnimator,

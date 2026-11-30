@@ -71,10 +71,10 @@ mod tests {
     use super::*;
     use crate::common::class::Stance;
     use crate::common::skeleton::rig::Pose;
-    use crate::common::skeleton::{humanoid, Proportions};
+    use crate::common::skeleton::humanoid;
 
     fn body(feet: Vec3) -> Hitboxes {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let root = Transform::from_translation(feet);
         crate::common::hitbox::hitboxes(&skeleton, &Pose::rest(), &root, Stance::Standing)
     }

@@ -7,14 +7,13 @@ use bevy_egui::{EguiContexts, EguiTextureHandle};
 use egui_dock::{DockArea, DockState, TabViewer};
 use strum::IntoEnumIterator;
 
-use super::{centimeters, clips_for_rig, set_height_keeping_lengths, share_of, shown_name, CharacterEditor, GaitSpeed, Layout, Orbit, Pane, Studio, ViewRects};
+use super::{clips_for_rig, shown_name, CharacterEditor, GaitSpeed, Layout, Orbit, Pane, Studio, ViewRects};
 use crate::anim::body::BodyClips;
 use crate::common::app_mode::{mode_menu, AppMode};
 use crate::common::class::{Class, ClassBuilds};
 use crate::common::edit_menu::{edit_menu, EditAction, EditAvailability};
 use crate::common::list_row::row;
 use crate::common::net::NetRole;
-use crate::common::skeleton::rig::Proportions;
 use crate::common::weapon::WeaponCatalog;
 use crate::get;
 
@@ -48,23 +47,9 @@ impl Default for CharacterPanels {
 }
 
 /// Wide on purpose: a mapper trying a shape out should not meet a wall first.
-const HEIGHT_CM: std::ops::RangeInclusive<f32> = 30.0..=400.0;
-const LENGTH_CM: std::ops::RangeInclusive<f32> = 5.0..=200.0;
-const HEAD_CM: std::ops::RangeInclusive<f32> = 5.0..=100.0;
-const HALF_WIDTH_CM: std::ops::RangeInclusive<f32> = 2.0..=100.0;
+const LENGTH_CM: std::ops::RangeInclusive<f32> = 1.0..=200.0;
+const SCALE: std::ops::RangeInclusive<f32> = 0.2..=2.0;
 const MULTIPLIER: std::ops::RangeInclusive<f32> = 0.1..=5.0;
-
-/// A humanoid's lengths, each a share of its height shown in centimeters.
-type ShareField = (&'static str, fn(&mut Proportions) -> &mut f32, std::ops::RangeInclusive<f32>);
-
-const LENGTHS: [ShareField; 6] = [
-    ("hip_height", |p| &mut p.hip_height, LENGTH_CM),
-    ("torso_length", |p| &mut p.torso_length, LENGTH_CM),
-    ("arm_length", |p| &mut p.arm_length, LENGTH_CM),
-    ("head_length", |p| &mut p.head_length, HEAD_CM),
-    ("shoulder_half_width", |p| &mut p.shoulder_half_width, HALF_WIDTH_CM),
-    ("hip_half_width", |p| &mut p.hip_half_width, HALF_WIDTH_CM),
-];
 
 struct Tabs<'a> {
     editor: &'a mut CharacterEditor,
@@ -105,8 +90,13 @@ impl Tabs<'_> {
         let half = (ui.available_height() - ui.spacing().interact_size.y * 2.0).max(80.0) * 0.5;
         let names = clips_for_rig(&self.clips.names(), self.editor.build.kind());
         egui::ScrollArea::vertical().id_salt("character_clips").max_height(half).auto_shrink([false, false]).show(ui, |ui| {
-            if row(ui, self.editor.clip.is_none(), get!("character_editor.a_pose"), None).clicked() {
+            if row(ui, self.editor.clip.is_none() && !self.editor.natural, get!("character_editor.a_pose"), None).clicked() {
                 self.editor.clip = None;
+                self.editor.natural = false;
+            }
+            if row(ui, self.editor.clip.is_none() && self.editor.natural, get!("character_editor.natural_posture"), None).clicked() {
+                self.editor.clip = None;
+                self.editor.natural = true;
             }
             for name in names {
                 let selected = self.editor.clip.as_deref() == Some(name.as_str());
@@ -152,45 +142,30 @@ impl Tabs<'_> {
         ui.checkbox(&mut self.editor.show_hitboxes, get!("character_editor.show_hitboxes"));
         ui.separator();
 
+        let height = self.builds.skeleton(&self.editor.build).height();
         let build = &mut self.editor.build;
         let label = |key: &str| get!(&format!("character_editor.proportions.{key}"));
         let (cm, times) = (get!("character_editor.units.cm"), get!("character_editor.units.times"));
-        let mut height = build.proportions.height * 100.0;
-        let file_rig = build.rig.as_ref().is_some_and(|rig| self.builds.rigs.contains_key(rig));
-        if slider(ui, &label("height"), &mut height, HEIGHT_CM, &cm) {
-            match file_rig {
-                // A rig file's bone groups are scales, not lengths, so the whole rig grows.
-                true => build.proportions.height = height / 100.0,
-                false => set_height_keeping_lengths(&mut build.proportions, height / 100.0),
+        ui.label(get!("character_editor.proportions.height", "cm", format!("{:.1}", height * 100.0)));
+        slider(ui, &label("scale"), &mut build.scale, SCALE, &times);
+        let file = self.builds.rigs.get(&build.rig).unwrap_or_else(|| crate::common::skeleton::rig::humanoid_file());
+        for entry in &file.lengths {
+            let meters = file.length(build, &entry.name).unwrap_or(entry.length);
+            let mut shown = meters * build.scale * 100.0;
+            if slider(ui, &length_label(&entry.name), &mut shown, LENGTH_CM, &cm) {
+                build.lengths.insert(entry.name.clone(), shown / 100.0 / build.scale.max(f32::EPSILON));
             }
         }
-        let height = build.proportions.height;
-        match build.rig.as_ref().and_then(|rig| self.builds.rigs.get(rig)) {
-            // A rig file reads only `height` and `girth`, and lengthens each bone group by its scale.
-            Some(rig) => {
-                slider(ui, &label("girth"), &mut build.proportions.girth, MULTIPLIER, &times);
-                let groups: std::collections::BTreeSet<&str> = rig.bones.iter().filter_map(|bone| bone.group.as_deref()).collect();
-                for group in groups {
-                    let mut scale = build.scales.get(group).copied().unwrap_or(1.0);
-                    let name = get!("character_editor.proportions.group", "group", group);
-                    if slider(ui, &name, &mut scale, MULTIPLIER, &times) {
-                        build.scales.insert(group.to_owned(), scale);
-                    }
-                }
-            }
-            None => {
-                for (key, field, range) in LENGTHS {
-                    let share = field(&mut build.proportions);
-                    let mut shown = centimeters(*share, height);
-                    if slider(ui, &label(key), &mut shown, range, &cm) {
-                        *share = share_of(shown, height);
-                    }
-                }
-                slider(ui, &label("girth"), &mut build.proportions.girth, MULTIPLIER, &times);
-                slider(ui, &label("belly"), &mut build.proportions.belly, MULTIPLIER, &times);
-            }
-        }
+        slider(ui, &label("girth"), &mut build.girth, MULTIPLIER, &times);
+        slider(ui, &label("belly"), &mut build.belly, MULTIPLIER, &times);
     }
+}
+
+/// A length's name as a rig file writes it, `snake_case`, read as words.
+fn length_label(name: &str) -> String {
+    let words = name.replace('_', " ");
+    let mut letters = words.chars();
+    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
 
 fn slider(ui: &mut Ui, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>, suffix: &str) -> bool {

@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use rand::{rngs::StdRng, Rng, SeedableRng};
 
 use crate::common::class::CLASS_HALF_EXTENTS;
-use crate::common::skeleton::rig::{humanoid, Proportions};
+use crate::common::skeleton::rig::humanoid;
 use crate::common::skeleton::{Pose, Skeleton};
 use crate::constants::MAP_BLUEPRINT_EXTENSION;
 use crate::game::collision::CollisionWorld;
@@ -193,7 +193,7 @@ pub(crate) fn soak(corpse: &mut Ragdoll, skeleton: &Skeleton, world: &CollisionW
 }
 
 pub(crate) fn humanoid_rig() -> Skeleton {
-    humanoid(Proportions::DEFAULT)
+    humanoid(crate::common::skeleton::rig::Build::default())
 }
 
 /// Every corpse and piece, by seed, that is still moving at the end of its lifetime or has a

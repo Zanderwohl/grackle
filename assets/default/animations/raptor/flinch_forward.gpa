@@ -137,7 +137,7 @@ ease = "quadratic_out"
 [[tracks.channel.keys]]
 at = 0.120000005
 to = [
-    0.12000018,
+    0.1200001,
     0.0,
     0.0,
 ]
@@ -174,7 +174,7 @@ ease = "quadratic_out"
 [[tracks.channel.keys]]
 at = 0.17
 to = [
-    0.16000009,
+    0.15999994,
     0.0,
     0.0,
 ]
@@ -211,7 +211,7 @@ ease = "quadratic_out"
 [[tracks.channel.keys]]
 at = 0.22
 to = [
-    0.20000017,
+    0.19999993,
     0.0,
     0.0,
 ]

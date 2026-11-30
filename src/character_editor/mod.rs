@@ -16,14 +16,14 @@ use bevy::transform::TransformSystems;
 
 use crate::anim::body::BodyClips;
 use crate::common::app_mode::AppMode;
-use crate::common::class::{Class, ClassBuilds, Stance};
+use crate::common::class::{Class, ClassBuilds, Stance, TALLEST_CLASS_HEIGHT};
 use crate::common::hitbox::{hitboxes, Box3};
 use crate::common::render_layers;
 use crate::common::skeleton::clip::Clip;
 use crate::common::skeleton::play::{ClipStack, Layer, Playing};
 use crate::common::skeleton::gait::{direction_of, Gait};
 use crate::common::skeleton::ik::{leg_length, stepping};
-use crate::common::skeleton::rig::{Build, Pose, Proportions, Skeleton, HUMANOID};
+use crate::common::skeleton::rig::{Build, Pose, Skeleton, HUMANOID};
 use crate::common::skeleton::state::{AnimationPhase, AnimationState, ForcedAnimation};
 use crate::common::skeleton::{PoseInputs, SkeletonAnimator};
 use crate::common::taunt::TauntSpec;
@@ -134,6 +134,8 @@ pub struct CharacterEditor {
     pub build: Build,
     /// A name [`BodyClips`] answers; `None` is A-Pose.
     pub clip: Option<String>,
+    /// With no clip: the rig's natural body posture rather than its rest.
+    pub natural: bool,
     pub weapon: Option<WeaponId>,
     pub speed: GaitSpeed,
     pub show_controller: bool,
@@ -153,6 +155,7 @@ impl Default for CharacterEditor {
             class: Class::Mercenary,
             build: Build::default(),
             clip: None,
+            natural: false,
             weapon: None,
             speed: GaitSpeed::default(),
             show_controller: false,
@@ -169,7 +172,7 @@ impl Default for CharacterEditor {
 impl CharacterEditor {
     /// Throws away slider changes.
     pub fn choose_class(&mut self, class: Class, builds: &ClassBuilds) {
-        let build = builds.build(class);
+        let build = builds.of(class);
         // Another rig's clips are named apart, so a clip chosen for the last rig may mean nothing.
         if build.kind() != self.build.kind() {
             self.clip = None;
@@ -354,32 +357,6 @@ fn taunt_playing<'a>(taunts: &'a [(String, TauntSpec)], name: &str, kind: &str) 
     })
 }
 
-/// Lengths in the panel are centimeters; a humanoid's build stores them as shares of its height.
-pub fn centimeters(share: f32, height: f32) -> f32 {
-    share * height * 100.0
-}
-
-pub fn share_of(centimeters: f32, height: f32) -> f32 {
-    centimeters / 100.0 / height.max(f32::EPSILON)
-}
-
-/// The panel shows lengths in centimeters, so a new height keeps each one at the same length
-/// rather than the same share.
-pub fn set_height_keeping_lengths(proportions: &mut Proportions, height: f32) {
-    let ratio = proportions.height / height.max(f32::EPSILON);
-    for share in [
-        &mut proportions.hip_height,
-        &mut proportions.torso_length,
-        &mut proportions.arm_length,
-        &mut proportions.head_length,
-        &mut proportions.shoulder_half_width,
-        &mut proportions.hip_half_width,
-    ] {
-        *share *= ratio;
-    }
-    proportions.height = height;
-}
-
 fn open_the_studio(
     mut commands: Commands,
     mut editor: ResMut<CharacterEditor>,
@@ -536,14 +513,17 @@ fn forget_unless_a_class(cache: &mut crate::game::body_mesh::BodyMeshCache, buil
 enum Showing<'a> {
     /// The rig's rest pose, with no animator.
     Rest,
+    /// Every joint at its constraint's center, with no animator.
+    Natural,
     /// Played by the animator, whose legs come from the gait.
     State(AnimationState),
     /// A clip played by name over a forced idle, so the legs stand planted beneath it.
     Clip(&'a str),
 }
 
-fn showing(clip: Option<&str>) -> Showing<'_> {
+fn showing(clip: Option<&str>, natural: bool) -> Showing<'_> {
     match clip {
+        None if natural => Showing::Natural,
         None => Showing::Rest,
         Some(name) => match BodyClips::rig_and_state(name) {
             Some((_, state)) => Showing::State(state),
@@ -592,7 +572,7 @@ fn pose_the_body(
         commands.entity(body).insert(builds.skeleton(&editor.build));
     }
 
-    let showing = showing(editor.clip.as_deref());
+    let showing = showing(editor.clip.as_deref(), editor.natural);
     // A match hides the weapon through the taunting body's condition, which this body has none of.
     let hides_the_weapon = match showing {
         Showing::Clip(name) => taunt_playing(clips.taunts(), name, skeleton.kind())
@@ -601,7 +581,7 @@ fn pose_the_body(
     };
     held.set_if_neq(equipped(editor.weapon.filter(|_| !hides_the_weapon)));
     let wanted_state = match showing {
-        Showing::Rest => None,
+        Showing::Rest | Showing::Natural => None,
         Showing::State(state) => Some(state),
         Showing::Clip(_) => Some(AnimationState::Idle),
     };
@@ -612,7 +592,10 @@ fn pose_the_body(
             if forced.is_some() {
                 commands.entity(body).remove::<(SkeletonAnimator, ForcedAnimation)>();
             }
-            *pose.bypass_change_detection() = Pose::rest();
+            *pose.bypass_change_detection() = match showing {
+                Showing::Natural => crate::common::skeleton::rig_file::RigFile::natural_pose(skeleton),
+                _ => Pose::rest(),
+            };
         }
         Some(state) if forced.map(|forced| forced.0) != Some(state) => {
             commands.entity(body).insert((ForcedAnimation(state), SkeletonAnimator::default()));
@@ -731,7 +714,7 @@ fn place_the_cameras(
     editor: Res<CharacterEditor>,
     mut cameras: Query<&mut Transform, With<CharacterCamera>>,
 ) {
-    let pivot = STUDIO + Vec3::Y * editor.build.proportions.height * 0.5;
+    let pivot = STUDIO + Vec3::Y * TALLEST_CLASS_HEIGHT * 0.5 * editor.build.scale;
     let placed = orbit.transform(pivot);
     for mut transform in &mut cameras {
         transform.set_if_neq(placed);
@@ -830,16 +813,6 @@ mod tests {
         assert!(Pane::BOTH.iter().all(|pane| Layout::Both.shows(*pane)));
     }
 
-    #[test]
-    fn centimeters_and_shares_round_trip() {
-        for height in [0.5, 1.6, 2.0, 3.7] {
-            for share in [0.05, 0.31, 0.53] {
-                let back = share_of(centimeters(share, height), height);
-                assert!((back - share).abs() < 1e-6, "{share} at {height} m came back as {back}");
-            }
-        }
-    }
-
     /// Fails if a rig is offered another rig's clips, which name bones it does not have.
     #[test]
     fn each_rig_lists_only_its_own_clips() {
@@ -852,10 +825,11 @@ mod tests {
     /// Fails if a state is not played by the animator.
     #[test]
     fn a_state_is_played_by_the_animator_and_other_clips_over_idle() {
-        assert_eq!(showing(None), Showing::Rest);
-        assert_eq!(showing(Some("run_forward")), Showing::State(AnimationState::RunForward));
-        assert_eq!(showing(Some("raptor/idle")), Showing::State(AnimationState::Idle));
-        assert_eq!(showing(Some("taunt_wave")), Showing::Clip("taunt_wave"));
+        assert_eq!(showing(None, false), Showing::Rest);
+        assert_eq!(showing(None, true), Showing::Natural);
+        assert_eq!(showing(Some("run_forward"), true), Showing::State(AnimationState::RunForward));
+        assert_eq!(showing(Some("raptor/idle"), false), Showing::State(AnimationState::Idle));
+        assert_eq!(showing(Some("taunt_wave"), false), Showing::Clip("taunt_wave"));
         assert_eq!(layer_of("raptor/flinch_back"), Layer::Flinch);
         assert_eq!(layer_of("humiliated"), Layer::Humiliation);
     }
@@ -879,7 +853,7 @@ mod tests {
         let start = editor.build.clone();
         assert!(!editor.can_undo());
         for frame in 1..=40 {
-            editor.build.proportions.height = start.proportions.height + frame as f32 * 0.01;
+            editor.build.scale = start.scale + frame as f32 * 0.01;
             editor.checkpoint_when_idle(false);
         }
         assert!(editor.undo.is_empty(), "a step was taken while the slider was held");
@@ -907,20 +881,10 @@ mod tests {
         let mut editor = CharacterEditor::default();
         editor.start_from(Class::Scout, &ClassBuilds::shipped());
         let start = editor.build.clone();
-        editor.build.proportions.girth = 3.0;
+        editor.build.girth = 3.0;
         assert!(editor.can_undo());
         editor.undo();
         assert_eq!(editor.build, start);
-    }
-
-    /// Fails if moving Height changes a length the panel shows in centimeters.
-    #[test]
-    fn height_leaves_every_other_length_where_it_was() {
-        let mut proportions = Proportions::DEFAULT;
-        let arm = centimeters(proportions.arm_length, proportions.height);
-        set_height_keeping_lengths(&mut proportions, 2.2);
-        assert_eq!(proportions.height, 2.2);
-        assert!((centimeters(proportions.arm_length, proportions.height) - arm).abs() < 1e-3);
     }
 
     /// Fails if a clip both classes have is dropped on switching between them.

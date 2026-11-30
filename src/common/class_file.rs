@@ -2,7 +2,7 @@
 //! `rigs/` those builds name.
 //!
 //! A bad entry is dropped with a line naming the file and the class, and that
-//! class is then built as [`Proportions::DEFAULT`]: a body that looks wrong is
+//! class is then built as the default build: a body that looks wrong is
 //! something you can see, where a panic on a listen server is not. A bad rig file
 //! leaves the classes naming it built as the humanoid.
 
@@ -15,9 +15,8 @@ use strum::IntoEnumIterator;
 
 use crate::common::assets::{AssetError, Assets};
 use crate::common::class::{Class, ClassBuilds, TALLEST_CLASS_HEIGHT};
-use crate::common::skeleton::rig::Build;
+use crate::common::skeleton::rig::{Build, HUMANOID};
 use crate::common::skeleton::rig_file::RigFile;
-use crate::common::skeleton::Proportions;
 
 const CLASSES_FILE: &str = "classes.toml";
 pub const RIGS_DIR: &str = "rigs";
@@ -28,15 +27,28 @@ struct ClassFile {
     builds: BTreeMap<String, BuildEntry>,
 }
 
-/// A build as written: a humanoid's nine numbers, or `rig`, `height`, `girth` and `scales`.
+/// A build as written; see [`Build`]. Absent fields are the default build's.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct BuildEntry {
+    #[serde(default = "humanoid")]
+    rig: String,
+    #[serde(default = "one")]
+    scale: f32,
     #[serde(default)]
-    rig: Option<String>,
-    #[serde(default)]
-    scales: BTreeMap<String, f32>,
-    #[serde(flatten)]
-    proportions: Proportions,
+    lengths: BTreeMap<String, f32>,
+    #[serde(default = "one")]
+    girth: f32,
+    #[serde(default = "one")]
+    belly: f32,
+}
+
+fn humanoid() -> String {
+    HUMANOID.to_string()
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 /// Lowest priority first; a later pack replaces a class's whole build.
@@ -47,6 +59,7 @@ pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
     }
 
     load_rigs(assets, packs, &mut builds);
+    drop_the_too_tall(&mut builds);
 
     let missing: Vec<String> = Class::iter()
         .map(Class::key)
@@ -61,7 +74,7 @@ pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
 /// The rig files a `classes.toml` names, for [`crate::common::resource`].
 pub fn rigs_named_in(text: &str) -> Result<Vec<String>, String> {
     let file: ClassFile = toml::from_str(text).map_err(|e| e.to_string())?;
-    let mut rigs: Vec<String> = file.builds.into_values().filter_map(|build| build.rig).collect();
+    let mut rigs: Vec<String> = file.builds.into_values().map(|build| build.rig).collect();
     rigs.sort();
     rigs.dedup();
     Ok(rigs)
@@ -91,7 +104,7 @@ fn merge(named: &str, text: &str, builds: &mut ClassBuilds) {
             warn!("{named}: there is no class called `{key}`");
             continue;
         }
-        let build = Build { rig: build.rig, proportions: build.proportions, scales: build.scales };
+        let build = Build { rig: build.rig, scale: build.scale, lengths: build.lengths, girth: build.girth, belly: build.belly };
         if let Err(why) = check(&build) {
             warn!("{named}: the build for `{key}` is dropped: {why}");
             continue;
@@ -103,17 +116,16 @@ fn merge(named: &str, text: &str, builds: &mut ClassBuilds) {
 /// Every rig a build names, from the highest-priority pack that has it. Named rather than listed,
 /// since nothing behind a `fetch` can list a directory.
 fn load_rigs(assets: &Assets, packs: &[PathBuf], builds: &mut ClassBuilds) {
-    let wanted: std::collections::BTreeSet<String> =
-        builds.builds.values().filter_map(|build| build.rig.clone()).collect();
+    let wanted: std::collections::BTreeSet<String> = builds.builds.values().map(|build| build.rig.clone()).collect();
     for name in wanted {
         match load_rig(assets, packs, &name) {
             Ok(rig) => {
                 builds.rigs.insert(name, rig);
             }
             Err(why) => {
-                warn!("The {name} rig is dropped, and the classes built on it are humanoids: {why}");
-                for build in builds.builds.values_mut().filter(|build| build.rig.as_deref() == Some(&name)) {
-                    build.rig = None;
+                warn!("The {name} rig is dropped, and the classes built on it are the built-in humanoid: {why}");
+                for build in builds.builds.values_mut().filter(|build| build.rig == name) {
+                    *build = Build::default();
                 }
             }
         }
@@ -137,37 +149,27 @@ pub fn load_rig(assets: &Assets, packs: &[PathBuf], name: &str) -> Result<RigFil
     Ok(rig)
 }
 
-/// A build taller than spawns are checked for passes the editor and wedges a
-/// head in the ceiling at runtime.
 fn check(build: &Build) -> Result<(), String> {
-    if build.scales.values().any(|scale| !scale.is_finite() || *scale <= 0.0) {
-        return Err("every scale must be positive".into());
-    }
-    check_proportions(&build.proportions)
-}
-
-fn check_proportions(build: &Proportions) -> Result<(), String> {
-    if build.height > TALLEST_CLASS_HEIGHT {
-        return Err(format!(
-            "{} m is taller than the {TALLEST_CLASS_HEIGHT} m a spawn point is checked for",
-            build.height
-        ));
-    }
-    let fields = [
-        build.height,
-        build.hip_height,
-        build.torso_length,
-        build.arm_length,
-        build.head_length,
-        build.shoulder_half_width,
-        build.hip_half_width,
-        build.girth,
-        build.belly,
-    ];
-    if fields.iter().any(|value| !value.is_finite() || *value <= 0.0) {
+    let numbers = [build.scale, build.girth, build.belly].into_iter().chain(build.lengths.values().copied());
+    if numbers.into_iter().any(|value| !value.is_finite() || value <= 0.0) {
         return Err("every number must be positive".into());
     }
     Ok(())
+}
+
+/// A build taller than spawns are checked for passes the editor and wedges a head in the ceiling
+/// at runtime. Measured off the built rig, so after the rigs are read.
+fn drop_the_too_tall(builds: &mut ClassBuilds) {
+    let too_tall: Vec<(String, f32)> = builds
+        .builds
+        .iter()
+        .map(|(key, build)| (key.clone(), builds.skeleton(build).height()))
+        .filter(|(_, height)| *height > TALLEST_CLASS_HEIGHT + 1.0e-4)
+        .collect();
+    for (key, height) in too_tall {
+        warn!("The build for `{key}` is dropped: {height} m is taller than the {TALLEST_CLASS_HEIGHT} m a spawn point is checked for");
+        builds.builds.remove(&key);
+    }
 }
 
 /// In every process: a client's is replaced by the server's on connect.
@@ -195,31 +197,35 @@ pub(crate) mod tests {
         }
     }
 
+    /// Loads what `parse` read the way `load_builds` does after merging.
+    fn finish(mut builds: ClassBuilds) -> ClassBuilds {
+        load_rigs(&Assets::default(), &crate::common::assets::default_packs(), &mut builds);
+        drop_the_too_tall(&mut builds);
+        builds
+    }
+
     #[test]
     fn a_build_taller_than_the_clearance_is_dropped() {
-        let builds = parse(
-            "[builds.heavy]\nheight = 2.4\nhip_height = 0.47\ntorso_length = 0.34\n\
-             arm_length = 0.32\nhead_length = 0.125\nshoulder_half_width = 0.155\n\
-             hip_half_width = 0.075\ngirth = 1.75\nbelly = 1.0\n",
-        );
-        assert_eq!(builds.of(Class::Heavy), Proportions::DEFAULT);
+        let builds = finish(parse("[builds.heavy]\nscale = 1.2\n"));
+        assert!(!builds.builds.contains_key("heavy"), "a 2.4 m Heavy was kept");
+        assert_eq!(builds.of(Class::Heavy), Build::default());
     }
 
     #[test]
     fn an_unknown_class_is_dropped() {
-        let builds = parse(
-            "[builds.wizard]\nheight = 1.8\nhip_height = 0.5\ntorso_length = 0.3\n\
-             arm_length = 0.3\nhead_length = 0.13\nshoulder_half_width = 0.1\n\
-             hip_half_width = 0.05\ngirth = 1.0\nbelly = 1.0\n",
-        );
+        let builds = parse("[builds.wizard]\nscale = 0.9\n");
+        assert!(builds.builds.is_empty());
+    }
+
+    #[test]
+    fn a_length_that_is_not_positive_is_dropped() {
+        let builds = parse("[builds.scout]\n[builds.scout.lengths]\nleg = -0.5\n");
         assert!(builds.builds.is_empty());
     }
 
     /// The Mercenary built on the default pack's raptor.
     pub(crate) fn builds_with_a_raptor() -> ClassBuilds {
-        let mut builds = parse("[builds.mercenary]\nrig = \"raptor\"\nheight = 1.5\n\n[builds.mercenary.scales]\nleg = 1.1\n");
-        load_rigs(&Assets::default(), &crate::common::assets::default_packs(), &mut builds);
-        builds
+        finish(parse("[builds.mercenary]\nrig = \"raptor\"\nscale = 0.9\n\n[builds.mercenary.lengths]\nthigh = 0.34\n"))
     }
 
     /// Fails if a class cannot name a rig file, or a missing one is not put back on the humanoid.
@@ -228,12 +234,12 @@ pub(crate) mod tests {
         let builds = builds_with_a_raptor();
         let rig = builds.rig_for(Class::Mercenary);
         assert_eq!(rig.kind(), "raptor");
-        assert_eq!(rig.proportions().height, 1.5);
-        assert_eq!(rig.build().scales.get("leg"), Some(&1.1));
+        assert_eq!(rig.build().scale, 0.9);
+        let thigh = &rig.bones()[rig.index_of("thigh.l").unwrap()];
+        assert!((thigh.length - 0.34 * 0.9).abs() < 1e-5, "the thigh is {} m", thigh.length);
 
-        let mut missing = parse("[builds.mercenary]\nrig = \"nothing_here\"\nheight = 1.5\n");
-        load_rigs(&Assets::default(), &crate::common::assets::default_packs(), &mut missing);
-        assert_eq!(missing.build(Class::Mercenary).rig, None, "a missing rig was kept");
+        let missing = finish(parse("[builds.mercenary]\nrig = \"nothing_here\"\n"));
+        assert_eq!(missing.of(Class::Mercenary).rig, crate::common::skeleton::rig::HUMANOID, "a missing rig was kept");
         assert_eq!(missing.rig_for(Class::Mercenary).kind(), crate::common::skeleton::rig::HUMANOID);
     }
 }

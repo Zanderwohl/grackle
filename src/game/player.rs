@@ -1493,10 +1493,10 @@ mod tests {
     /// Eased toward our own corpse, not whichever corpse is nearest.
     #[test]
     fn the_death_cam_follows_our_own_corpse() {
-        use crate::common::skeleton::{rig::{humanoid, Proportions}, Pose};
+        use crate::common::skeleton::{rig::{humanoid}, Pose};
         use crate::game::ragdoll::{CorpseOf, Ragdoll};
 
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(crate::common::skeleton::rig::Build::default());
         let corpse_at = |x: f32| {
             Ragdoll::from_body(&skeleton, &Pose::rest(), &Transform::from_xyz(x, 0.0, 0.0), Vec3::ZERO)
         };

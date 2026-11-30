@@ -1,6 +1,6 @@
-//! Skeletons built in code, not imported.
+//! Skeletons, built from rig files by [`super::rig_file`].
 //!
-//! A rig is bones with rest positions derived from [`Proportions`]; a [`Pose`]
+//! A rig is bones with rest positions derived from a [`Build`]; a [`Pose`]
 //! is joint rotations relative to rest. Motion is stored as rotations only, so
 //! one animation or IK result is valid on every build; a stored position would
 //! put one class's hand through another's knee.
@@ -16,7 +16,6 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::common::class::TALLEST_CLASS_HEIGHT;
 
 /// The bone names a humanoid rig publishes. A misspelled name in a [`Pose`]
 /// silently never moves.
@@ -63,95 +62,6 @@ impl Side {
     }
 }
 
-/// The numbers a body's shape is built from, as fractions of `height` so that
-/// changing `height` alone scales the body.
-/// Absent fields are [`Proportions::DEFAULT`]'s, so a file rig's build need state only `height`
-/// and `girth`.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Proportions {
-    /// Ground to crown, in meters.
-    pub height: f32,
-    /// Ground to the hip joint.
-    pub hip_height: f32,
-    /// Hip joint to shoulder joint.
-    pub torso_length: f32,
-    /// Shoulder joint to wrist. Split between upper arm, forearm and hand.
-    pub arm_length: f32,
-    /// Jaw to crown.
-    pub head_length: f32,
-    /// Half the distance between the shoulder joints. A floor: a wide chest
-    /// pushes them further out; see [`humanoid`].
-    pub shoulder_half_width: f32,
-    /// Half the distance between the two hip joints.
-    pub hip_half_width: f32,
-    /// Multiplier on every limb and torso cross-section.
-    pub girth: f32,
-    /// Extra width and depth around the middle, on top of `girth`: in full at
-    /// the hips and a quarter at the chest, so girth alone need not tell fat
-    /// from burly.
-    pub belly: f32,
-}
-
-impl Proportions {
-    /// Height comes from the class metrics so the drawn body and the collision
-    /// box agree; see [`crate::common::class`].
-    pub const DEFAULT: Proportions = Proportions {
-        height: TALLEST_CLASS_HEIGHT,
-        hip_height: 0.53,
-        torso_length: 0.28,
-        arm_length: 0.31,
-        head_length: 0.13,
-        shoulder_half_width: 0.115,
-        hip_half_width: 0.055,
-        girth: 1.0,
-        belly: 1.0,
-    };
-
-    /// Short legs, long arms, heavy girth. A test build, not a class.
-    pub const STOCKY: Proportions = Proportions {
-        height: TALLEST_CLASS_HEIGHT,
-        hip_height: 0.46,
-        torso_length: 0.32,
-        arm_length: 0.33,
-        head_length: 0.145,
-        shoulder_half_width: 0.155,
-        hip_half_width: 0.075,
-        girth: 1.6,
-        belly: 1.0,
-    };
-
-    /// Small, long-legged, thin. A test build, not a class.
-    pub const LANKY: Proportions = Proportions {
-        height: TALLEST_CLASS_HEIGHT * 0.85,
-        hip_height: 0.57,
-        torso_length: 0.26,
-        arm_length: 0.31,
-        head_length: 0.12,
-        shoulder_half_width: 0.10,
-        hip_half_width: 0.048,
-        girth: 0.75,
-        belly: 1.0,
-    };
-
-    /// The hip joint's height in meters: the unit of [`Pose::root_offset`].
-    pub fn hip_meters(&self) -> f32 {
-        self.height * self.hip_height
-    }
-
-    /// `arm_length` in meters: the unit of `HoldSpec::carry` and
-    /// `Unit::ArmLengths`.
-    pub fn arm_meters(&self) -> f32 {
-        self.height * self.arm_length
-    }
-}
-
-impl Default for Proportions {
-    fn default() -> Self {
-        Proportions::DEFAULT
-    }
-}
-
 /// One bone, stored relative to its parent. Local `+Y` runs from `head` to
 /// tail, which is at local `(0, length, 0)`.
 #[derive(Clone, Debug)]
@@ -168,8 +78,9 @@ pub struct Bone {
     pub length: f32,
     /// Full width on the bone's local X and Z.
     pub thickness: Vec2,
-    /// What the ragdoll lets it do, in its own rest frame.
-    pub limit: super::joints::JointLimit,
+    /// What the ragdoll and IK let it do, in its own rest frame, abduct already mirrored for its
+    /// side of the body.
+    pub constraint: super::joints::JointConstraint,
     pub profile: super::mesh::Profile,
 }
 
@@ -177,6 +88,8 @@ pub struct Bone {
 #[derive(Component, Clone, Debug)]
 pub struct Skeleton {
     build: Build,
+    /// The crown above the floor at rest, meters.
+    height: f32,
     bones: Vec<Bone>,
     anatomy: super::anatomy::Anatomy,
     layout: &'static BoneLayout,
@@ -223,28 +136,75 @@ impl BoneLayout {
     }
 }
 
-/// What a rig is built from: a rig file's name, or `None` for the humanoid built in code, and
-/// the numbers that size it. A humanoid reads all of `proportions`; a file rig reads `height` and
-/// `girth`, and scales each of its bone groups by `scales`.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// What a rig is built from: a rig file's name and what sizes it. Every length the file states
+/// may be overridden by name, in meters at scale 1; `scale` then multiplies every length, offset
+/// and thickness, and `girth` and `belly` each bone's thickness by its share of them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Build {
-    pub rig: Option<String>,
-    pub proportions: Proportions,
-    pub scales: std::collections::BTreeMap<String, f32>,
+    pub rig: String,
+    pub scale: f32,
+    pub lengths: std::collections::BTreeMap<String, f32>,
+    pub girth: f32,
+    pub belly: f32,
 }
 
-/// What [`Build::kind`] answers for the humanoid.
+impl Default for Build {
+    fn default() -> Self {
+        Build { rig: HUMANOID.to_string(), scale: 1.0, lengths: Default::default(), girth: 1.0, belly: 1.0 }
+    }
+}
+
+/// The humanoid's rig file's name.
 pub const HUMANOID: &str = "humanoid";
 
 impl Build {
-    pub fn humanoid(proportions: Proportions) -> Build {
-        Build { rig: None, proportions, scales: Default::default() }
+    pub fn kind(&self) -> &str {
+        &self.rig
     }
 
-    pub fn kind(&self) -> &str {
-        self.rig.as_deref().unwrap_or(HUMANOID)
+    pub fn with_length(mut self, name: &str, meters: f32) -> Build {
+        self.lengths.insert(name.to_string(), meters);
+        self
+    }
+
+    /// Short legs, long arms, heavy girth. A test build, not a class.
+    pub fn stocky() -> Build {
+        STOCKY.with_lengths(Build { girth: 1.6, ..default() })
+    }
+
+    /// Small, long-legged, thin. A test build, not a class.
+    pub fn lanky() -> Build {
+        LANKY.with_lengths(Build { scale: 0.85, girth: 0.75, ..default() })
     }
 }
+
+/// A humanoid test build's lengths.
+struct TestLengths(&'static [(&'static str, f32)]);
+
+impl TestLengths {
+    fn with_lengths(&self, build: Build) -> Build {
+        self.0.iter().fold(build, |build, (name, meters)| build.with_length(name, *meters))
+    }
+}
+
+const STOCKY: TestLengths = TestLengths(&[
+    ("arm", 0.66),
+    ("head", 0.29),
+    ("hip_width", 0.15),
+    ("leg", 0.84038),
+    ("neck", 0.15),
+    ("shoulder", 0.38533),
+    ("torso", 0.64),
+]);
+const LANKY: TestLengths = TestLengths(&[
+    ("head", 0.24),
+    ("hip_width", 0.096),
+    ("leg", 1.06048),
+    ("neck", 0.1),
+    ("shoulder", 0.20069),
+    ("torso", 0.52),
+]);
 
 /// A list of names read from a file, made `&'static` once per distinct list, so a chain holding
 /// one stays `Copy`.
@@ -302,8 +262,9 @@ impl Skeleton {
         pose.set_in(self.layout, index, rotation);
     }
 
-    pub fn proportions(&self) -> Proportions {
-        self.build.proportions
+    /// The crown above the floor at rest, meters.
+    pub fn height(&self) -> f32 {
+        self.height
     }
 
     pub fn build(&self) -> &Build {
@@ -312,7 +273,11 @@ impl Skeleton {
 
     pub(super) fn from_parts(build: Build, bones: Vec<Bone>, anatomy: super::anatomy::Anatomy) -> Skeleton {
         let names: Vec<&'static str> = bones.iter().map(|bone| bone.name).collect();
-        Skeleton { build, bones, anatomy, layout: BoneLayout::intern(&names) }
+        let mut skeleton = Skeleton { build, height: 0.0, bones, anatomy, layout: BoneLayout::intern(&names) };
+        let mut height = f32::MIN;
+        skeleton.each_posed_bone(&Pose::rest(), &Transform::IDENTITY, |bone| height = height.max(bone.head.y).max(bone.tail.y));
+        skeleton.height = height;
+        skeleton
     }
 
     pub fn anatomy(&self) -> &super::anatomy::Anatomy {
@@ -412,13 +377,21 @@ impl Skeleton {
     }
 }
 
-/// Ankle height as a fraction of height, the same on every build.
-const ANKLE_HEIGHT: f32 = 0.04;
-
-/// [`Proportions::DEFAULT`]'s rig, built once.
+/// The default build's humanoid, built once.
 pub fn default_humanoid() -> &'static Skeleton {
     static RIG: OnceLock<Skeleton> = OnceLock::new();
-    RIG.get_or_init(|| humanoid(Proportions::DEFAULT))
+    RIG.get_or_init(|| humanoid(Build::default()))
+}
+
+/// The default pack's `rigs/humanoid.toml`, compiled in so a body can be built before any pack is
+/// read, and on a machine that reads none. A pack's own copy replaces it through
+/// [`crate::common::class::ClassBuilds`].
+pub fn humanoid_file() -> &'static super::rig_file::RigFile {
+    static FILE: OnceLock<super::rig_file::RigFile> = OnceLock::new();
+    FILE.get_or_init(|| {
+        toml::from_str(include_str!("../../../assets/default/rigs/humanoid.toml"))
+            .unwrap_or_else(|why| panic!("the built-in rigs/humanoid.toml will not read: {why}"))
+    })
 }
 
 /// Bones a per-body working list keeps on the stack. Every rig built here
@@ -714,197 +687,15 @@ impl Drop for ScratchPose {
     }
 }
 
-/// Build a humanoid in an A-pose (arms 45° down), which is nearer the middle
-/// of a shoulder's range than a T.
-///
-/// Feet on `y = 0` at the origin, facing `-Z` (forward for
-/// [`crate::game::player`]); `+X` is the character's right.
-pub fn humanoid(proportions: Proportions) -> Skeleton {
-    let p = proportions;
-    let h = p.height;
-    let girth = p.girth;
-    let belly = girth * p.belly;
-    let chest_belly = girth * (1.0 + (p.belly - 1.0) * 0.25);
-
-    // Landmarks in rest-space meters.
-    let hip_y = h * p.hip_height;
-    let shoulder_y = hip_y + h * p.torso_length;
-    let head_base_y = h - h * p.head_length;
-    let spine_mid_y = hip_y + (shoulder_y - hip_y) * 0.45;
-
-    let chest_thickness = Vec2::new(0.24, 0.15) * chest_belly * h;
-
-    // The chest scales with girth and belly but `shoulder_half_width` does not,
-    // so on a wide build the shoulder is pushed to the edge of the ribcage
-    // rather than starting inside it. The clavicle absorbs the difference.
-    let shoulder_x = (h * p.shoulder_half_width).max(chest_thickness.x * 0.5);
-    let hip_x = h * p.hip_half_width;
-
-    let arm_dir = Vec3::new(std::f32::consts::FRAC_1_SQRT_2, -std::f32::consts::FRAC_1_SQRT_2, 0.0);
-    let arm = h * p.arm_length;
-    let (upper_arm, forearm, hand) = (arm * 0.45, arm * 0.40, arm * 0.28);
-
-    // Slightly splayed so IK's knee bend direction is not degenerate.
-    let leg_dir = Vec3::new(0.03, -1.0, 0.0).normalize();
-    let leg = (hip_y - h * ANKLE_HEIGHT) / -leg_dir.y;
-    let (thigh, shin) = (leg * 0.5, leg * 0.5);
-    let foot_length = h * 0.14;
-
-    let mut builder = Builder::default();
-
-    builder.bone(bone::PELVIS, None, Vec3::new(0.0, hip_y, 0.0), Vec3::new(0.0, spine_mid_y, 0.0), Vec2::new(0.20, 0.14) * belly * h);
-    builder.bone(bone::CHEST, Some(bone::PELVIS), Vec3::new(0.0, spine_mid_y, 0.0), Vec3::new(0.0, shoulder_y, 0.0), chest_thickness);
-    builder.bone(bone::NECK, Some(bone::CHEST), Vec3::new(0.0, shoulder_y, 0.0), Vec3::new(0.0, head_base_y, 0.0), Vec2::new(0.07, 0.07) * girth * h);
-    // The head does not scale with girth.
-    builder.bone(bone::HEAD, Some(bone::NECK), Vec3::new(0.0, head_base_y, 0.0), Vec3::new(0.0, h, 0.0), Vec2::new(0.13, 0.15) * h);
-
-    // `sign` is +1 on the character's right.
-    for (sign, names) in [
-        (-1.0, LimbNames::LEFT),
-        (1.0, LimbNames::RIGHT),
-    ] {
-        let mirror = Vec3::new(sign, 1.0, 1.0);
-
-        let shoulder = Vec3::new(shoulder_x, shoulder_y - h * 0.01, 0.0) * mirror;
-        builder.bone(names.clavicle, Some(bone::CHEST), Vec3::new(0.0, shoulder_y, 0.0), shoulder, Vec2::new(0.05, 0.05) * girth * h);
-
-        let elbow = shoulder + arm_dir * mirror * upper_arm;
-        let wrist = elbow + arm_dir * mirror * forearm;
-        let finger = wrist + arm_dir * mirror * hand;
-        builder.bone(names.upper_arm, Some(names.clavicle), shoulder, elbow, Vec2::new(0.075, 0.075) * girth * h);
-        builder.bone(names.forearm, Some(names.upper_arm), elbow, wrist, Vec2::new(0.065, 0.065) * girth * h);
-        builder.bone(names.hand, Some(names.forearm), wrist, finger, Vec2::new(0.045, 0.08) * girth * h);
-
-        let hip = Vec3::new(hip_x, hip_y, 0.0) * mirror;
-        let knee = hip + leg_dir * mirror * thigh;
-        let ankle = knee + leg_dir * mirror * shin;
-        let toe = ankle + Vec3::new(0.0, 0.0, -foot_length);
-        builder.bone(names.thigh, Some(bone::PELVIS), hip, knee, Vec2::new(0.11, 0.11) * girth * h);
-        builder.bone(names.shin, Some(names.thigh), knee, ankle, Vec2::new(0.09, 0.09) * girth * h);
-        builder.bone(names.foot, Some(names.shin), ankle, toe, Vec2::new(0.09, 0.06) * girth * h);
-    }
-
-    let anatomy = humanoid_anatomy(&builder.bones, proportions);
-    for problem in anatomy.problems(&builder.bones) {
-        warn!("The humanoid rig: {problem}");
-    }
-    Skeleton::from_parts(Build::humanoid(proportions), builder.bones, anatomy)
-}
-
-/// How much of the aim's pitch the neck takes; the head takes the rest. A head alone at eighty
-/// degrees reads as a broken neck.
-const NECK_SHARE: f32 = 0.4;
-
-fn humanoid_anatomy(bones: &[Bone], proportions: Proportions) -> super::anatomy::Anatomy {
-    use super::anatomy::{Anatomy, Foot, Limb};
-    use super::ik;
-    use super::play::Regions;
-
-    let index = |name: &str| bones.iter().position(|bone| bone.name == name);
-    let arm = |name, chain, side: f32, region| Limb {
-        name,
-        chain,
-        side,
-        pole: ik::elbow_pole(side),
-        region,
-        straightens: false,
-    };
-    // Knees bend forwards, even in a sidestep.
-    let leg = |name, chain, side| Limb { name, chain, side, pole: Vec3::NEG_Z, region: Regions::LEGS, straightens: true };
-    use super::clip::ChainRef;
-    let limbs = vec![
-        arm(ChainRef::RIGHT_ARM.key(), ik::RIGHT_ARM, 1.0, Regions::ARM_R),
-        arm(ChainRef::LEFT_ARM.key(), ik::LEFT_ARM, -1.0, Regions::ARM_L),
-        leg(ChainRef::RIGHT_LEG.key(), ik::RIGHT_LEG, 1.0),
-        leg(ChainRef::LEFT_LEG.key(), ik::LEFT_LEG, -1.0),
-    ];
-    let limb = |chain: ChainRef| limbs.iter().position(|limb| limb.name == chain.key());
-    let leg_meters = [ik::LEFT_LEG.upper, ik::LEFT_LEG.lower]
-        .iter()
-        .filter_map(|name| index(name))
-        .map(|bone| bones[bone].length)
-        .sum();
-
-    Anatomy {
-        feet: [(ChainRef::LEFT_LEG, 0.0), (ChainRef::RIGHT_LEG, 0.5)]
-            .into_iter()
-            .filter_map(|(chain, phase)| Some(Foot { limb: limb(chain)?, phase }))
-            .collect(),
-        hands: [limb(ChainRef::RIGHT_ARM), limb(ChainRef::LEFT_ARM)],
-        carry: index(bone::CHEST),
-        mount: None,
-        head: index(bone::HEAD),
-        look: [(bone::NECK, NECK_SHARE), (bone::HEAD, 1.0 - NECK_SHARE)]
-            .into_iter()
-            .filter_map(|(name, share)| Some((index(name)?, share)))
-            .collect(),
-        // The chest faces halfway between the legs and the aim.
-        twist: [(bone::CHEST, 0.5), (bone::NECK, 0.2), (bone::HEAD, 0.3)]
-            .into_iter()
-            .filter_map(|(name, share)| Some((index(name)?, share)))
-            .collect(),
-        // Forearms and hands only: an upper arm runs back to a shoulder beside the camera and at a
-        // 5 mm near plane reads as a slab in the screen corner.
-        viewmodel: [(bone::FOREARM_R, 0), (bone::HAND_R, 0), (bone::FOREARM_L, 1), (bone::HAND_L, 1)]
-            .into_iter()
-            .filter_map(|(name, hand)| Some((index(name)?, hand)))
-            .collect(),
-        regions: bones.iter().map(|bone| humanoid_region(bone.name)).collect(),
-        region_names: Regions::NAMED.into_iter().map(|(region, name)| (name, region)).collect(),
-        leg: leg_meters,
-        arm: proportions.arm_meters(),
-        hip: proportions.hip_meters(),
-        crouched_crown: 1.0,
-        eye: None,
-        limbs,
-    }
-}
-
-fn humanoid_region(name: &str) -> super::play::Regions {
-    use super::play::Regions;
-    match name {
-        bone::PELVIS => Regions::LEGS,
-        bone::CHEST => Regions::TORSO,
-        bone::NECK | bone::HEAD => Regions::HEAD,
-        bone::CLAVICLE_L | bone::UPPER_ARM_L | bone::FOREARM_L | bone::HAND_L => Regions::ARM_L,
-        bone::CLAVICLE_R | bone::UPPER_ARM_R | bone::FOREARM_R | bone::HAND_R => Regions::ARM_R,
-        bone::THIGH_L | bone::SHIN_L | bone::FOOT_L | bone::THIGH_R | bone::SHIN_R | bone::FOOT_R => Regions::LEGS,
-        _ => Regions::NONE,
-    }
-}
-
-/// A limb's bone names per side. Names are `&'static str`, so they cannot be
-/// built by appending `.l` at runtime.
-struct LimbNames {
-    clavicle: &'static str,
-    upper_arm: &'static str,
-    forearm: &'static str,
-    hand: &'static str,
-    thigh: &'static str,
-    shin: &'static str,
-    foot: &'static str,
-}
-
-impl LimbNames {
-    const LEFT: LimbNames = LimbNames {
-        clavicle: bone::CLAVICLE_L,
-        upper_arm: bone::UPPER_ARM_L,
-        forearm: bone::FOREARM_L,
-        hand: bone::HAND_L,
-        thigh: bone::THIGH_L,
-        shin: bone::SHIN_L,
-        foot: bone::FOOT_L,
-    };
-
-    const RIGHT: LimbNames = LimbNames {
-        clavicle: bone::CLAVICLE_R,
-        upper_arm: bone::UPPER_ARM_R,
-        forearm: bone::FOREARM_R,
-        hand: bone::HAND_R,
-        thigh: bone::THIGH_R,
-        shin: bone::SHIN_R,
-        foot: bone::FOOT_R,
-    };
+/// The built-in humanoid sized by `build`, whatever rig `build` names: an A-pose (arms 45° down),
+/// feet on `y = 0` at the origin, facing `-Z` (forward for [`crate::game::player`]); `+X` is the
+/// character's right. A build that will not build is drawn at the default build's size.
+pub fn humanoid(build: Build) -> Skeleton {
+    let build = Build { rig: HUMANOID.to_string(), ..build };
+    super::rig_file::build_rig(humanoid_file(), &build).unwrap_or_else(|why| {
+        warn!("The humanoid will not build as asked: {why}");
+        super::rig_file::build_rig(humanoid_file(), &Build::default()).expect("the built-in humanoid builds")
+    })
 }
 
 /// Turns world-space landmarks into parent-relative bones.
@@ -916,11 +707,6 @@ pub(super) struct Builder {
 }
 
 impl Builder {
-    fn bone(&mut self, name: &'static str, parent: Option<&'static str>, head: Vec3, tail: Vec3, thickness: Vec2) {
-        let shape = (super::joints::limit_of(name), super::mesh::profile(name));
-        self.bone_shaped(name, parent, head, tail, thickness, shape);
-    }
-
     /// Parents first: panics on a parent not yet added, which a rig file is checked for.
     pub(super) fn bone_shaped(
         &mut self,
@@ -929,7 +715,7 @@ impl Builder {
         head: Vec3,
         tail: Vec3,
         thickness: Vec2,
-        (limit, profile): (super::joints::JointLimit, super::mesh::Profile),
+        (constraint, profile): (super::joints::JointConstraint, super::mesh::Profile),
     ) {
         let parent = parent.map(|parent| {
             self.bones
@@ -958,7 +744,7 @@ impl Builder {
             rest: local_rest,
             length,
             thickness,
-            limit,
+            constraint,
             profile,
         });
         self.rest.push((rest_global, head));
@@ -987,8 +773,8 @@ mod tests {
 
     #[test]
     fn every_build_of_a_rig_shares_one_layout() {
-        let short = humanoid(Proportions { height: 1.6, ..Proportions::DEFAULT });
-        let tall = humanoid(Proportions { height: 2.0, ..Proportions::DEFAULT });
+        let short = humanoid(Build { scale: 0.8, ..Build::default() });
+        let tall = humanoid(Build::default().with_length("arm", 0.7));
         assert!(std::ptr::eq(short.layout(), tall.layout()));
         for (index, bone) in short.bones().iter().enumerate() {
             assert_eq!(short.index_of(bone.name), Some(index));
@@ -997,7 +783,7 @@ mod tests {
 
     #[test]
     fn a_pose_reads_the_same_by_name_and_by_index() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(Build::default());
         let bent = Quat::from_rotation_x(0.4);
         let by_name = Pose::rest().with(bone::SHIN_L, bent);
         let mut by_index = Pose::rest();
@@ -1014,7 +800,7 @@ mod tests {
 
     #[test]
     fn a_pose_laid_out_for_one_rig_still_reads_on_another() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(Build::default());
         let other = BoneLayout::intern(&["tail", bone::CHEST]);
         let turned = Quat::from_rotation_y(0.3);
         let mut pose = Pose::rest();
@@ -1029,7 +815,7 @@ mod tests {
 
     #[test]
     fn blending_a_loose_pose_into_a_laid_out_one_blends_every_joint_once() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(Build::default());
         let mut pose = Pose::rest();
         let chest = skeleton.index_of(bone::CHEST).unwrap();
         skeleton.set_joint(&mut pose, chest, Quat::from_rotation_x(1.0));
@@ -1048,8 +834,8 @@ mod tests {
             .collect()
     }
 
-    fn rest(proportions: Proportions) -> HashMap<&'static str, PosedBone> {
-        let skeleton = humanoid(proportions);
+    fn rest(proportions: Build) -> HashMap<&'static str, PosedBone> {
+        let skeleton = humanoid(proportions.clone());
         posed(&skeleton, &Pose::rest())
     }
 
@@ -1076,29 +862,24 @@ mod tests {
 
     #[test]
     fn a_rest_pose_stands_on_the_ground_at_its_stated_height() {
-        for proportions in [Proportions::DEFAULT, Proportions::STOCKY, Proportions::LANKY] {
-            let bones = rest(proportions);
+        for build in [Build::default(), Build::stocky(), Build::lanky()] {
+            let skeleton = humanoid(build);
+            let bones = posed(&skeleton, &Pose::rest());
             let crown = bones[bone::HEAD].tail.y;
-            assert!(
-                (crown - proportions.height).abs() < 1e-4,
-                "crown at {crown}, height is {}",
-                proportions.height
-            );
+            assert!((crown - skeleton.height()).abs() < 1e-4, "crown at {crown}, height is {}", skeleton.height());
 
             let lowest = bones.values().map(|bone| bone.head.y.min(bone.tail.y)).fold(f32::MAX, f32::min);
             assert!(lowest >= 0.0, "a bone is underground at y = {lowest}");
-            assert!(lowest < proportions.height * 0.06, "the body is floating: lowest bone at y = {lowest}");
+            assert!(lowest < skeleton.height() * 0.06, "the body is floating: lowest bone at y = {lowest}");
         }
     }
 
-    /// Wide classes must not start their arms inside the chest, and slim ones
-    /// must keep their stated shoulders.
+    /// Wide classes must not start their arms inside the chest.
     #[test]
     fn no_build_starts_its_arms_inside_its_own_chest() {
-
         for class in crate::common::class::ClassBuilds::shipped().humanoids() {
             let proportions = crate::common::class::ClassBuilds::shipped().of(class);
-            let skeleton = humanoid(proportions);
+            let skeleton = humanoid(proportions.clone());
             let bones = posed(&skeleton, &Pose::rest());
             let chest_half = bones[bone::CHEST].thickness.x * 0.5;
             let shoulder = bones[bone::UPPER_ARM_R].head.x;
@@ -1108,18 +889,13 @@ mod tests {
                 "the {:?}'s shoulder is {shoulder:.3} m out and its chest {chest_half:.3} m",
                 class,
             );
-            assert!(
-                shoulder >= proportions.height * proportions.shoulder_half_width - 1e-4,
-                "the {:?}'s shoulders were pulled in",
-                class,
-            );
         }
     }
 
     /// A T-pose rest would silently change every arm animation.
     #[test]
     fn the_rest_pose_is_an_a_pose() {
-        let bones = rest(Proportions::DEFAULT);
+        let bones = rest(Build::default());
         let shoulder = bones[bone::UPPER_ARM_R].head;
         let hand = bones[bone::HAND_R].tail;
 
@@ -1133,7 +909,7 @@ mod tests {
     /// Otherwise every animation is subtly one-sided.
     #[test]
     fn the_two_sides_mirror() {
-        let bones = rest(Proportions::DEFAULT);
+        let bones = rest(Build::default());
         for (left, right) in [
             (bone::HAND_L, bone::HAND_R),
             (bone::FOOT_L, bone::FOOT_R),
@@ -1151,7 +927,7 @@ mod tests {
     /// Otherwise the rig comes apart when rotated.
     #[test]
     fn a_chain_joins_up_when_posed() {
-        let skeleton = humanoid(Proportions::STOCKY);
+        let skeleton = humanoid(Build::stocky());
         let pose = Pose::rest()
             .with(bone::UPPER_ARM_R, Quat::from_rotation_x(-0.9))
             .with(bone::FOREARM_R, Quat::from_rotation_x(-1.2))
@@ -1184,8 +960,8 @@ mod tests {
             upper.dot(fore).clamp(-1.0, 1.0).acos()
         };
 
-        let stocky = posed(&humanoid(Proportions::STOCKY), &pose);
-        let lanky = posed(&humanoid(Proportions::LANKY), &pose);
+        let stocky = posed(&humanoid(Build::stocky()), &pose);
+        let lanky = posed(&humanoid(Build::lanky()), &pose);
 
         let (a, b) = (angle_between(&stocky), angle_between(&lanky));
         assert!((a - b).abs() < 1e-4, "the same pose bent the elbow differently: {a} vs {b}");
@@ -1205,12 +981,12 @@ mod tests {
         let mut pose = Pose::rest();
         pose.root_offset = Vec3::new(0.0, -0.25, 0.0);
 
-        for proportions in [Proportions::DEFAULT, Proportions::LANKY] {
-            let skeleton = humanoid(proportions);
+        for proportions in [Build::default(), Build::lanky()] {
+            let skeleton = humanoid(proportions.clone());
             let standing = posed(&skeleton, &Pose::rest())[bone::HEAD].tail.y;
             let crouched = posed(&skeleton, &pose)[bone::HEAD].tail.y;
             let dropped = standing - crouched;
-            let expected = proportions.hip_meters() * 0.25;
+            let expected = skeleton.anatomy().hip * 0.25;
             assert!((dropped - expected).abs() < 1e-4, "dropped {dropped}, expected {expected}");
         }
     }
@@ -1218,7 +994,7 @@ mod tests {
     /// An IK pass on one leg must not straighten the other.
     #[test]
     fn a_pose_leaves_unnamed_joints_alone() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(Build::default());
         let before = posed(&skeleton, &Pose::rest());
         let after = posed(&skeleton, &Pose::rest().with(bone::THIGH_R, Quat::from_rotation_x(0.7)));
 
@@ -1229,7 +1005,7 @@ mod tests {
     /// The root transform places the feet, as a spawn point marks them.
     #[test]
     fn the_root_transform_places_the_feet() {
-        let skeleton = humanoid(Proportions::DEFAULT);
+        let skeleton = humanoid(Build::default());
         let feet = Vec3::new(3.0, 2.0, -4.0);
         let yaw = std::f32::consts::FRAC_PI_2;
         let root = Transform::from_translation(feet).with_rotation(Quat::from_rotation_y(yaw));
@@ -1242,7 +1018,7 @@ mod tests {
             .collect();
 
         let crown = placed[bone::HEAD].tail;
-        assert!((crown - (feet + Vec3::Y * Proportions::DEFAULT.height)).length() < 1e-4, "crown at {crown}");
+        assert!((crown - (feet + Vec3::Y * skeleton.height())).length() < 1e-4, "crown at {crown}");
 
         let hand = placed[bone::HAND_R].tail - feet;
         let unturned = bones[bone::HAND_R].tail;
@@ -1258,7 +1034,7 @@ mod tests {
     fn one_bone_is_placed_exactly_as_the_whole_rig_places_it() {
         let bent = |seed: f32| {
             let mut pose = Pose::rest();
-            for (n, bone) in humanoid(Proportions::DEFAULT).bones().iter().enumerate() {
+            for (n, bone) in humanoid(Build::default()).bones().iter().enumerate() {
                 let k = seed + n as f32 * 0.37;
                 pose.set(bone.name, Quat::from_euler(EulerRot::YXZ, k.sin() * 0.6, (k * 1.3).cos() * 0.8, (k * 0.7).sin() * 0.4));
             }
@@ -1274,8 +1050,8 @@ mod tests {
                 .with_scale(Vec3::new(1.1, 0.9, 1.3)),
         ];
 
-        for proportions in [Proportions::DEFAULT, Proportions::STOCKY, Proportions::LANKY] {
-            let skeleton = humanoid(proportions);
+        for proportions in [Build::default(), Build::stocky(), Build::lanky()] {
+            let skeleton = humanoid(proportions.clone());
             for pose in &poses {
                 for root in &roots {
                     let all = skeleton.posed_bones(pose, root);

@@ -899,7 +899,7 @@ pub(crate) fn apply_masked_into(
                     .parent
                     .map_or(frames.body.rotation, |parent| skeleton.posed_bone(pose, &frames.body, parent).rotation);
                 let rest = parent * rig_bone.rest;
-                let allowed = rest * rig_bone.limit.nearest(rest.inverse() * wanted);
+                let allowed = rest * rig_bone.constraint.nearest(rest.inverse() * wanted);
                 let turned = Quat::from_rotation_arc(posed.rotation * Vec3::Y, allowed) * posed.rotation;
                 skeleton.set_joint(pose, index, rest.inverse() * turned);
             }
