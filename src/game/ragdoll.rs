@@ -113,8 +113,9 @@ const STICK_SPEED: f32 = 0.25;
 /// percent.
 const LIMIT_RELAXATION: f32 = 0.5;
 
-/// Per tick, the share of the way back toward its center a joint is pulled at its soft stop, and
-/// at its hard one; squared in between, so the pull comes in gently past the soft stop. See
+/// Per tick, the share of the way back to its soft stop a joint past it is pulled, at the soft stop
+/// and at its hard one; squared in between. Pulled to the soft stop rather than the center, the
+/// pull starts at nothing there, so a joint resting against it is not kicked. See
 /// `documentation/skeleton-files.md`.
 const SOFT_SPRING: [f32; 2] = [0.04, 0.6];
 
@@ -902,7 +903,7 @@ impl Ragdoll {
                 let roll = self.roll[index].at;
                 let depth = twist.depth(roll);
                 let (toward, share) = if depth > 0.0 {
-                    (twist.center, per_pass(SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth))
+                    (twist.soft_clamp(roll), per_pass(SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth))
                 } else {
                     (rolled[index], damping)
                 };
@@ -924,7 +925,7 @@ impl Ragdoll {
                 let depth = constraint.depth(local);
                 let (toward, share) = if depth > 0.0 {
                     let spring = SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth;
-                    (constraint.center(), per_pass(spring))
+                    (constraint.nearest_soft(local), per_pass(spring))
                 } else {
                     (self.last_local[index], damping)
                 };
@@ -1872,6 +1873,145 @@ mod tests {
             }
 
             assert!(restless.is_empty(), "a {} still moving after {seconds} seconds: {restless:?}", skeleton.kind());
+        }
+    }
+
+    /// One stop-sign kill: a body standing at the origin turned by `facing`, moving at `carried`,
+    /// swung at along `-Z`; the sign lands `height` up it and `aside` off its middle.
+    #[derive(Clone, Copy, Debug)]
+    struct StopSignKill {
+        facing: f32,
+        height: f32,
+        aside: f32,
+        carried: Vec3,
+        critical: bool,
+    }
+
+    impl StopSignKill {
+        /// The corpse, with the swing's own shove and the kill shove both at where the sign
+        /// lands, as `swing` and `apply_damage` write them.
+        fn corpse(&self, skeleton: &Skeleton, world: &CollisionWorld) -> Ragdoll {
+            let root = Transform::from_rotation(Quat::from_rotation_y(self.facing));
+            let mut corpse = Ragdoll::from_body(skeleton, &Pose::rest(), &root, self.carried).seated(skeleton, world);
+            let worth = if self.critical { 35.0 * crate::common::damage::CRIT_MULTIPLIER } else { 35.0 };
+            let at = Vec3::new(self.aside, self.height, 0.3);
+            corpse.shove(at, Push::Along(Vec3::NEG_Z * worth * 0.15), 0.4, DT);
+            corpse.shove(at, Push::Along(Vec3::NEG_Z * 9.0 + Vec3::Y * 3.0), 1.2, DT);
+            corpse
+        }
+
+        /// Every way round, from the hips to the head, off either side, standing or running
+        /// toward, away from or across the swing, and some crits.
+        fn all() -> Vec<StopSignKill> {
+            let mut kills = Vec::new();
+            for facing in 0..8 {
+                for height in [1.0, 1.4, 1.75] {
+                    for aside in [-0.25, 0.0, 0.25] {
+                        for (carried, critical) in [
+                            (Vec3::ZERO, false),
+                            (Vec3::Z * 6.0, false),
+                            (Vec3::NEG_Z * 6.0, false),
+                            (Vec3::X * 6.0, false),
+                            (Vec3::ZERO, true),
+                        ] {
+                            let facing = facing as f32 * std::f32::consts::FRAC_PI_4;
+                            kills.push(StopSignKill { facing, height, aside, carried, critical });
+                        }
+                    }
+                }
+            }
+            kills
+        }
+    }
+
+    /// How a corpse moved after a kill: seconds until it slept (`None` if not within the limit),
+    /// and revolutions about the vertical of the line from its feet to its head and of its torso
+    /// about every axis. Sampled every eighth of a second, so a shudder does not add up to turns.
+    #[derive(Clone, Copy, Debug)]
+    struct Settling {
+        asleep_after: Option<f32>,
+        spin: f32,
+        tumble: f32,
+    }
+
+    fn settling(corpse: &mut Ragdoll, skeleton: &Skeleton, world: &CollisionWorld, limit: f32) -> Settling {
+        const EVERY: usize = 8;
+        let index = |name: &str| skeleton.index_of(name).unwrap();
+        let (pelvis, chest, head) = (index(bone::PELVIS), index(bone::CHEST), index(bone::HEAD));
+        let (thigh_l, thigh_r, foot_l, foot_r) =
+            (index(bone::THIGH_L), index(bone::THIGH_R), index(bone::FOOT_L), index(bone::FOOT_R));
+        let frame = |corpse: &Ragdoll| {
+            let up = (corpse.bone_points(chest).1 - corpse.bone_points(pelvis).0).normalize_or(Vec3::Y);
+            let across = corpse.bone_points(thigh_l).0 - corpse.bone_points(thigh_r).0;
+            let across = (across - up * across.dot(up)).normalize_or(Vec3::X);
+            Quat::from_mat3(&Mat3::from_cols(across, up, across.cross(up)))
+        };
+        // Only while the body lies down enough for a heading to mean anything.
+        let heading = |corpse: &Ragdoll| {
+            let feet = (corpse.bone_points(foot_l).0 + corpse.bone_points(foot_r).0) * 0.5;
+            let length = corpse.bone_points(head).1 - feet;
+            (length.x.hypot(length.z) > 0.5).then(|| length.x.atan2(length.z))
+        };
+        let (mut spin, mut tumble) = (0.0, 0.0);
+        let (mut was, mut was_heading) = (frame(corpse), heading(corpse));
+        let mut asleep_after = None;
+        for tick in 1..=(limit / DT) as usize {
+            corpse.step(skeleton, world, FALL, DT);
+            let asleep = corpse.is_asleep();
+            if tick % EVERY == 0 || asleep {
+                let now = frame(corpse);
+                tumble += (now * was.inverse()).to_axis_angle().1.abs();
+                let now_heading = heading(corpse);
+                if let (Some(a), Some(b)) = (was_heading, now_heading) {
+                    spin += crate::common::skeleton::joints::turn_to(a, b).abs();
+                }
+                (was, was_heading) = (now, now_heading);
+            }
+            if asleep {
+                asleep_after = Some(tick as f32 * DT);
+                break;
+            }
+        }
+        let turn = std::f32::consts::TAU;
+        Settling { asleep_after, spin: spin / turn, tumble: tumble / turn }
+    }
+
+    /// Prints how every stop-sign kill settles, worst first. Run with `--ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn survey_stop_sign_kills() {
+        let skeleton = rig();
+        let world = a_room();
+        let mut rows: Vec<_> = StopSignKill::all()
+            .into_iter()
+            .map(|kill| (kill, settling(&mut kill.corpse(&skeleton, &world), &skeleton, &world, 30.0)))
+            .collect();
+        let slept: Vec<f32> = rows.iter().filter_map(|row| row.1.asleep_after).collect();
+        println!(
+            "{} kills, {} asleep within 30 s, mean {:.2} s, slowest {:.2} s",
+            rows.len(),
+            slept.len(),
+            slept.iter().sum::<f32>() / slept.len().max(1) as f32,
+            slept.iter().copied().fold(0.0, f32::max),
+        );
+        let mean = |f: fn(&Settling) -> f32| rows.iter().map(|row| f(&row.1)).sum::<f32>() / rows.len() as f32;
+        println!("mean spin {:.2} turns, mean tumble {:.2} turns", mean(|s| s.spin), mean(|s| s.tumble));
+        for (label, key) in [("spin", (|s: &Settling| s.spin) as fn(&Settling) -> f32), ("tumble", |s| s.tumble)] {
+            rows.sort_by(|a, b| key(&b.1).total_cmp(&key(&a.1)));
+            println!("worst by {label}:");
+            for (kill, s) in rows.iter().take(6) {
+                println!(
+                    "  facing {:>4.0}° height {:.2} aside {:+.2} carried {:?} crit {}: asleep {:?} s, spin {:.2}, tumble {:.2}",
+                    kill.facing.to_degrees(),
+                    kill.height,
+                    kill.aside,
+                    kill.carried,
+                    kill.critical,
+                    s.asleep_after,
+                    s.spin,
+                    s.tumble
+                );
+            }
         }
     }
 

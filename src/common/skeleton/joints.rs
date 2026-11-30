@@ -95,6 +95,11 @@ impl JointAxis {
         clamp_around(angle, self.hard)
     }
 
+    /// `angle` brought inside the soft stops, measured around the circle.
+    pub fn soft_clamp(&self, angle: f32) -> f32 {
+        clamp_around(angle, self.soft)
+    }
+
     /// How far past its soft stops `angle` is, toward the hard ones: 0 inside the soft stops, 1 at
     /// or past the hard one.
     pub fn depth(&self, angle: f32) -> f32 {
@@ -220,13 +225,22 @@ impl JointConstraint {
     /// direction already inside comes back unchanged, so this is a projection
     /// and safe to iterate.
     pub fn nearest(&self, direction: Vec3) -> Vec3 {
+        self.nearest_within(direction, |axis| axis.hard)
+    }
+
+    /// The nearest direction the soft stops accept, as [`JointConstraint::nearest`] is for the
+    /// hard ones: where a direction past them is pulled back to.
+    pub fn nearest_soft(&self, direction: Vec3) -> Vec3 {
+        self.nearest_within(direction, |axis| axis.soft)
+    }
+
+    fn nearest_within(&self, direction: Vec3, stops: fn(&JointAxis) -> [f32; 2]) -> Vec3 {
         let Some(direction) = direction.try_normalize() else {
             // A collapsed bone.
             return Vec3::Y;
         };
         let angles = self.angles(direction);
-        let inside = |stops: fn(&JointAxis) -> [f32; 2]| self.inside(angles, stops);
-        match inside(|axis| axis.hard) {
+        match self.inside(angles, stops) {
             Some(within) if within == angles => direction,
             Some(within) => self.direction(within),
             None => Vec3::Y,
