@@ -6,9 +6,8 @@
 # - `constraints` are degrees from rest. `flex` is about the bone's local X (positive swings the
 #   tail forward), `abduct` about its local Z (positive away from the body's midline; on the
 #   midline, to the right), `twist` about its length (positive turns its front toward the midline;
-#   on the midline, to the left). Twist is posed by the natural posture and enforced by nothing. Each axis has `hard` stops, `soft` stops
-#   inside them (absent: the hard ones) and a `center`, the natural body posture. An axis left out
-#   is held at rest.
+#   on the midline, to the left). Each axis has `hard` stops, `soft` stops inside them (absent:
+#   the hard ones) and a `center`, the natural body posture. An axis left out is held at rest.
 # - A bone hangs `at` a share of the way along its parent (absent: its tail), moved by `offset`
 #   (meters, or a length along a direction), and points along `direction` in the body's rest frame
 #   (feet on the floor, facing -Z, +X the body's right) for its `length`: a length's name, or a

@@ -15,9 +15,13 @@
 //! limit the rig already states ([`crate::common::skeleton::joints`]); and it
 //! is a function of `(state, dt)` only.
 //!
-//! Two points cannot express a twist, so a bone's orientation is the shortest
-//! rotation from rest to where it points. The root is the exception that
-//! matters, because every limit is stated against its frame; see
+//! Two points cannot express a twist, so each jointed bone carries its twist
+//! about its own length as an angle of its own ([`Roll`]), seeded from the pose
+//! it died in and held by its joint's `twist` axis as the swing is held by the
+//! others. A bone's orientation is the shortest rotation from rest to where it
+//! points, then that twist. The one thing the points turn is a hinge's parent
+//! ([`ROLL_FOLLOWS`]). The root is the one bone with no joint, every limit is
+//! stated against its frame, and no roll is ever read back into it; see
 //! [`Ragdoll::root_seed`].
 //!
 //! The failures here are silent: a corpse that crawls, buzzes, hovers,
@@ -64,6 +68,7 @@ use crate::common::class::ClassBuilds;
 use crate::common::skeleton::rig::{humanoid, Build, PosedBone, Scratch, BONES_ON_THE_STACK};
 use crate::common::damage::{falloff, PlayerId};
 use crate::common::movement_rules::MovementRules;
+use crate::common::skeleton::joints::{turn_to, twist_of};
 use crate::common::skeleton::{Bone, Pose, Skeleton};
 use crate::common::player_color::PlayerColor;
 use crate::common::team::Team;
@@ -118,6 +123,13 @@ const SOFT_SPRING: [f32; 2] = [0.02, 0.3];
 /// walk it across a floor.
 const SOFT_DAMPING: f32 = 0.05;
 
+/// Per pass, the share of a hinge's bend out of its plane taken up by turning its parent's twist
+/// rather than by pushing the bone back into the plane, at a right-angle bend; less as it
+/// straightens, since a straight limb says nothing about its plane. Without it a twist is never
+/// turned by anything, and a knee lying across a floor it cannot fold against flails rather than
+/// rolling its thigh to fold along it.
+const ROLL_FOLLOWS: f32 = 0.5;
+
 /// A share per tick as a share per pass, so the joints do not stiffen with
 /// [`SOLVER_ITERATIONS`].
 fn per_pass(per_tick: f32) -> f32 {
@@ -147,8 +159,8 @@ const LIMITS_KEEP_MOMENTUM: f32 = 0.5;
 ///
 /// A backstop, not a cure: a crumpled body whose joint limits the floor will
 /// not let it meet (a knee folded past its stop while lying on its side) can
-/// flail for the whole of [`RAGDOLL_LIFETIME`], since two points per bone
-/// cannot track the roll the limits are stated in.
+/// flail for the whole of [`RAGDOLL_LIFETIME`], since only a hinge turns its
+/// parent's roll and nothing turns the root's.
 const DROWSY_AFTER: f32 = 3.0;
 
 /// Seconds over which the drowsiness comes fully in.
@@ -230,6 +242,9 @@ pub struct Ragdoll {
     /// Two per bone, in [`Skeleton::bones`] order: `2i` is bone `i`'s head and
     /// `2i + 1` its tail.
     points: Vec<Point>,
+    /// Per bone, in [`Skeleton::bones`] order: its twist from its joint's rest. Unused for a bone
+    /// with no joint, whose frame is [`Ragdoll::root_seed`]'s.
+    roll: Vec<Roll>,
     /// The root bone's orientation at the moment of death.
     ///
     /// Two points cannot express a roll, and for the root that roll is the
@@ -310,13 +325,21 @@ struct Point {
     half: Vec3,
 }
 
+/// A bone's twist about its own length from its joint's rest, radians in `-π..=π`, under Verlet
+/// integration as a [`Point`] is.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+struct Roll {
+    at: f32,
+    previous: f32,
+}
+
 impl Ragdoll {
     /// Take the pose a body is standing in and let go of it.
     ///
     /// `root` is the skeleton root (the feet) in world space. `carried` is the
     /// last tick's displacement, so a corpse keeps a runner's momentum.
     pub fn from_body(skeleton: &Skeleton, pose: &Pose, root: &Transform, carried: Vec3) -> Ragdoll {
-        Ragdoll::from_posed(&skeleton.posed_bones(pose, root), carried)
+        Ragdoll::from_posed(skeleton, &skeleton.posed_bones(pose, root), carried)
     }
 
     /// [`Ragdoll::from_body`], torn apart by a blast at `at`: whichever of the
@@ -402,8 +425,18 @@ impl Ragdoll {
             .collect()
     }
 
-    fn from_posed(posed: &[PosedBone], carried: Vec3) -> Ragdoll {
+    fn from_posed(skeleton: &Skeleton, posed: &[PosedBone], carried: Vec3) -> Ragdoll {
         let mut points = Vec::with_capacity(posed.len() * 2);
+        let roll = skeleton
+            .bones()
+            .iter()
+            .zip(posed)
+            .map(|(bone, at)| {
+                let rest = bone.parent.map_or(Quat::IDENTITY, |parent| posed[parent].rotation) * bone.rest;
+                let twist = twist_of(rest.inverse() * at.rotation);
+                Roll { at: twist, previous: twist }
+            })
+            .collect();
 
         for bone in posed {
             // A bone's own volume, halved between its ends.
@@ -427,6 +460,7 @@ impl Ragdoll {
         }
 
         Ragdoll {
+            roll,
             root_seed: posed[0].rotation,
             anchor: points.iter().map(|point| point.at).collect(),
             points,
@@ -461,6 +495,11 @@ impl Ragdoll {
             *was = point.at;
         }
         let mut touching = Scratch::<Touched, POINTS_ON_THE_STACK>::new(self.points.len(), Touched::default());
+        let mut rolled = Scratch::<f32, BONES_ON_THE_STACK>::new(self.roll.len(), 0.0);
+        for (was, roll) in rolled.iter_mut().zip(&mut self.roll) {
+            *was = roll.at;
+            roll.at += turn_to(roll.previous, roll.at) * (1.0 - DRAG);
+        }
 
         let fall = Vec3::Y * fall * dt * dt;
         let kept = &self.kept;
@@ -514,7 +553,7 @@ impl Ragdoll {
         let root = self.root_frame();
         for pass in 0..SOLVER_ITERATIONS {
             self.hold_together(skeleton);
-            let limited = self.hold_joints(skeleton, root, &touching, pass + 1 == SOLVER_ITERATIONS);
+            let limited = self.hold_joints(skeleton, root, &touching, &rolled, pass + 1 == SOLVER_ITERATIONS);
             // Where a limit and the distances disagree, the limits add
             // momentum every pass, the same way, and a leg skated across a
             // floor at 0.6 m/s on it. The whole piece moving back changes no
@@ -550,6 +589,11 @@ impl Ragdoll {
                 }
             }
             point.previous = point.at - velocity * (1.0 - drowsy * DROWSY_DRAG);
+        }
+        for (roll, was) in self.roll.iter_mut().zip(rolled.iter()) {
+            let turned = turn_to(*was, roll.at) * (1.0 - drowsy * DROWSY_DRAG);
+            roll.at = turn_to(0.0, *was + turned);
+            roll.previous = roll.at - turned * (1.0 - drowsy * DROWSY_DRAG);
         }
     }
 
@@ -817,7 +861,8 @@ impl Ragdoll {
 
     /// Bring every bone back inside what its joint allows: past its hard stop by projection,
     /// between its soft and hard stops by a spring toward its center, and inside its soft stops
-    /// by damping alone.
+    /// by damping alone. The same for its twist, whose damping eases toward `rolled`, each bone's
+    /// twist at the start of the tick.
     ///
     /// Parents first (see [`Ragdoll::frame`]). Only the tail moves: moving the
     /// head too would fight the joint constraints and the corpse hums.
@@ -829,7 +874,7 @@ impl Ragdoll {
     /// Returns the momentum it added, in per-tick units: moving a tail alone is
     /// not balanced by anything. `last` records where each bone ends up, for the next step's
     /// damping.
-    fn hold_joints(&mut self, skeleton: &Skeleton, root: Quat, touching: &[Touched], last: bool) -> Vec3 {
+    fn hold_joints(&mut self, skeleton: &Skeleton, root: Quat, touching: &[Touched], rolled: &[f32], last: bool) -> Vec3 {
         let bones = skeleton.bones();
         let mut frames = Scratch::<Quat, BONES_ON_THE_STACK>::new(bones.len(), Quat::IDENTITY);
         let mut momentum = Vec3::ZERO;
@@ -851,13 +896,28 @@ impl Ragdoll {
                 frames[index] = loose_frame(bone, &frames[..index]);
                 continue;
             }
+            let jointed = bone.parent.is_some_and(|parent| self.kept[parent]);
+            if jointed {
+                let twist = &bone.constraint.twist;
+                let roll = self.roll[index].at;
+                let depth = twist.depth(roll);
+                let (toward, share) = if depth > 0.0 {
+                    (twist.center, per_pass(SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth))
+                } else {
+                    (rolled[index], damping)
+                };
+                let wanted = twist.clamp(roll + turn_to(roll, toward) * share);
+                self.roll[index].at = turn_to(0.0, roll + turn_to(roll, wanted) * LIMIT_RELAXATION);
+            }
+            if let Some(parent) = bone.parent.filter(|_| jointed && bone.constraint.is_hinge()) {
+                self.roll_toward_the_hinge(index, parent, skeleton, &mut frames);
+            }
             let (rest, world, direction) = self.frame(index, bone, &frames[..index], root);
             let head = self.points[index * 2].at;
 
             // The soft stops shape where the joint is headed; the hard stop is reached only
             // partway, per `LIMIT_RELAXATION`.
             let mut wanted = direction;
-            let jointed = bone.parent.is_some_and(|parent| self.kept[parent]);
             if jointed {
                 let constraint = &bone.constraint;
                 let local = rest.inverse() * direction;
@@ -886,8 +946,38 @@ impl Ragdoll {
         momentum
     }
 
+    /// Turn hinge `index`'s parent's twist toward the plane `index` is bent in, by
+    /// [`ROLL_FOLLOWS`], and its frame in `frames` with it. Never a bone with no joint, whose
+    /// frame is the root's: reading a roll back into that closes the loop
+    /// [`Ragdoll::root_seed`] describes.
+    fn roll_toward_the_hinge(&mut self, index: usize, parent: usize, skeleton: &Skeleton, frames: &mut [Quat]) {
+        let bones = skeleton.bones();
+        if !bones[parent].parent.is_some_and(|grandparent| self.kept[grandparent]) {
+            return;
+        }
+        let bone = &bones[index];
+        let along = self.points[index * 2 + 1].at - self.points[index * 2].at;
+        let Some(bent) = (frames[parent].inverse() * along).try_normalize() else { return };
+        // The side of the plane the hinge folds to, in the parent's frame.
+        let flex = bone.constraint.flex;
+        let folds = bone.rest * if flex.hard[1] >= -flex.hard[0] { Vec3::Z } else { Vec3::NEG_Z };
+        let Some(folds) = folds.xz().try_normalize() else { return };
+        // How far the bone stands out of its plane, as the sine of its azimuth from the side it
+        // folds to (about the parent's length) times how bent it is. Turning the parent by `t`
+        // about its length adds `t` to that azimuth. A sine rather than the angle, so a bone
+        // folded the wrong way pulls no harder than one folded sideways, and its pull does not
+        // flip sign across the half turn.
+        let across = bent.x * folds.y - bent.z * folds.x;
+        let twist = &bones[parent].constraint.twist;
+        let roll = self.roll[parent].at;
+        let next = turn_to(0.0, roll + across * ROLL_FOLLOWS);
+        self.roll[parent].at = next;
+        frames[parent] *= Quat::from_rotation_y(turn_to(twist.clamp(roll), twist.clamp(next)));
+    }
+
     /// Where bone `index` has ended up: its frame with the joint at rest, the
-    /// frame it is actually in, and the direction it points once limited.
+    /// frame it is actually in, and the direction it points once limited. The
+    /// frame it is in is twisted by its [`Roll`] within its hard stops.
     ///
     /// `frames` holds the answer for every earlier bone, so callers walk the
     /// rig parents-first. A limit is stated against where the parent actually
@@ -910,7 +1000,8 @@ impl Ragdoll {
         // covers both sides of the body.
         let rest = frames[parent] * bone.rest;
         let direction = rest * bone.constraint.nearest(rest.inverse() * along);
-        (rest, Quat::from_rotation_arc(rest * Vec3::Y, direction) * rest, direction)
+        let twist = Quat::from_rotation_y(bone.constraint.twist.clamp(self.roll[index].at));
+        (rest, Quat::from_rotation_arc(rest * Vec3::Y, direction) * rest * twist, direction)
     }
 
     /// The root bone's frame now: [`Ragdoll::root_seed`] swung onto wherever its
@@ -1534,6 +1625,60 @@ mod tests {
         let comfortable = (knee.soft[0] + knee.center) * 0.5;
         let (before, after) = folded(comfortable);
         assert!((after - before).abs() < 0.02, "a knee bent {before} rad inside its soft stops moved to {after}");
+    }
+
+    /// A floating corpse whose left thigh died twisted by `twist` about its length, and that
+    /// thigh's index.
+    fn thigh_twisted(skeleton: &Skeleton, twist: f32) -> (Ragdoll, usize) {
+        let pose = Pose::rest().with(bone::THIGH_L, Quat::from_rotation_y(twist));
+        let corpse = Ragdoll::from_body(skeleton, &pose, &Transform::from_xyz(0.0, 1.0, 0.0), Vec3::ZERO);
+        (corpse, skeleton.index_of(bone::THIGH_L).unwrap())
+    }
+
+    /// Fails if twist is not enforced: a thigh that died twisted past its hard stop is brought
+    /// back within it, and is drawn as twisted as the solver has it.
+    #[test]
+    fn a_bone_twisted_past_its_hard_stop_is_brought_back_within_it() {
+        let skeleton = rig();
+        let world = a_room();
+        let stops = skeleton.bones()[skeleton.index_of(bone::THIGH_L).unwrap()].constraint.twist;
+        for past in [stops.hard[1] + 0.6, stops.hard[0] - 0.6] {
+            let (mut corpse, thigh) = thigh_twisted(&skeleton, past);
+            assert!((corpse.roll[thigh].at - past).abs() < 1e-4, "the corpse did not start in the pose's twist");
+            for _ in 0..16 {
+                corpse.step(&skeleton, &world, 0.0, DT);
+            }
+            let roll = corpse.roll[thigh].at;
+            assert!(roll >= stops.hard[0] - 1e-3 && roll <= stops.hard[1] + 1e-3, "twisted {past} rad, still {roll} after 16 ticks");
+            let (_, pose) = corpse.pose(&skeleton);
+            let drawn = crate::common::skeleton::joints::twist_of(skeleton.joint(&pose, thigh));
+            assert!((drawn - roll).abs() < 1e-3, "drawn twisted {drawn} rad, solved {roll}");
+        }
+    }
+
+    /// Fails if the twist's soft stops do nothing: past them it springs back toward its soft range,
+    /// and inside them it is left where it is.
+    #[test]
+    fn a_twist_past_its_soft_stop_springs_back() {
+        let skeleton = rig();
+        let world = a_room();
+        let stops = skeleton.bones()[skeleton.index_of(bone::THIGH_L).unwrap()].constraint.twist;
+        let after = |twist: f32| {
+            let (mut corpse, thigh) = thigh_twisted(&skeleton, twist);
+            for _ in 0..32 {
+                corpse.step(&skeleton, &world, 0.0, DT);
+            }
+            corpse.roll[thigh].at
+        };
+
+        let deep = (stops.soft[1] + stops.hard[1]) * 0.5;
+        let back = after(deep);
+        assert!(back < deep - 0.05, "a thigh twisted {deep} rad only came back to {back}");
+        assert!(back > stops.center, "a thigh twisted {deep} rad overshot its center to {back}");
+
+        let comfortable = (stops.soft[0] + stops.center) * 0.5;
+        let kept = after(comfortable);
+        assert!((kept - comfortable).abs() < 0.02, "a thigh twisted {comfortable} rad inside its soft stops moved to {kept}");
     }
 
     /// Bones do not stretch. Asks the solver directly, since forward kinematics
@@ -2684,3 +2829,4 @@ mod tests {
         assert_eq!(world.get::<Skeleton>(corpse).map(|rig| rig.kind().to_string()), Some("raptor".into()));
     }
 }
+

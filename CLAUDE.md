@@ -2640,7 +2640,15 @@ body posture (NASA's for the humanoid, the fossil death pose for the raptor):
 inside the soft stops it is only damped, between soft and hard it springs
 toward its center, harder the deeper, and the hard stop is the projection it
 always was. No spring acts inside the soft stops, since a force that never dies
-out is what makes a corpse crawl. Twist is stored and enforced by nothing.
+out is what makes a corpse crawl. **Twist is enforced the same way**: two
+points cannot see a bone's roll, so every jointed bone carries its twist from
+its joint's rest as an angle of its own (`Roll`), seeded from the death pose,
+under Verlet like the points and held by its joint's `twist` axis; a frame a
+limit is measured in is twisted by it. Only a hinge turns a roll: a knee or
+elbow bent out of its plane turns its parent's twist toward that plane
+(`ROLL_FOLLOWS`). Without it a twist kept from death froze each knee's plane,
+and a leg lying across a floor it could not fold against flailed: restless
+corpses went from 1 to 11 of 1,800. The root's roll is never turned (below).
 Four things about it are load-bearing and easy to undo by accident:
 
 - **The walls are solved *with* the rig, not before or after.** Rig last and a
@@ -2667,8 +2675,9 @@ Four things about it are load-bearing and easy to undo by accident:
 - **A limit never pushes a point into a surface it is touching.** A joint
   whose allowed direction points into the floor was lifted back out every
   pass, and the sideways remainder walked the corpse across the room. The
-  limits are measured in a parent's frame whose roll goes untracked once a
-  corpse rolls, which is also why the raptor's arm joints are all wide cones.
+  limits are measured in a parent's frame whose roll only a hinge turns, and
+  the root's not at all, which is why the raptor's arm joints are all wide
+  cones.
 - **Limits are relaxed toward, not snapped onto.** A hinge removes sideways
   motion outright, and a hard projection fighting the distance constraints
   overshoots — an arm flaps at the elbow for as long as you watch it.

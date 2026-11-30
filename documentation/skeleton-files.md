@@ -107,10 +107,22 @@ ragdoll then compressed the clavicle under a hard throw, so it was dropped.
   hinge clamps around the circle, so an angle driven past a stop does not wrap to the far stop.
 - **`depth`** is 0 inside the soft region and 1 at or past the hard edge, measured along the ray
   from rest through the direction.
-- **Twist is stored, posed by the natural posture and not enforced.** A rig file states it as
-  positive toward the midline, mirrored on the right as abduct is. The ragdoll has two points per
-  bone and IK solves directions, so neither can see a bone's roll. Enforcing it needs a third point or an
-  orientation per bone in the ragdoll.
+- **Twist is posed by the natural posture and enforced by the ragdoll.** A rig file states it as
+  positive toward the midline, mirrored on the right as abduct is. The ragdoll's two points per
+  bone cannot see a roll, so each jointed bone carries its twist from its joint's rest as an angle
+  of its own (`Roll` in `src/game/ragdoll.rs`): seeded from the death pose (`joints::twist_of`),
+  stepped under Verlet as a point is, and answered by zone as the swing is (below), in the same
+  per-tick shares. A bone's frame, which its children's limits are measured in, is its shortest
+  swing from rest and then that twist within its hard stops. A third point per bone was passed
+  over: it would add mass and collision to every bone, renumber every point, and still be turned
+  only by its own constraints.
+- **Only a hinge turns a roll.** A knee or elbow bent out of its plane turns its parent's twist
+  toward that plane, by `ROLL_FOLLOWS` (half per pass) of the sine of its azimuth off the side it
+  folds to times how bent it is, so a straight limb says nothing. Without it the twist a body died
+  with froze each knee's plane, and restless corpses in the survey went from 1 to 11 of 1,800; with
+  it, 4 of 3,600 before and after. The root's roll is still seeded once and never turned, and a
+  hinge hanging from the root turns nothing, so no roll is read back into the root's frame.
+  IK solves directions and still cannot see a roll.
 
 ### The ragdoll's response by zone
 
@@ -277,7 +289,9 @@ Girth and Belly. One code path serves every rig.
 7. **Later.**
    - [x] FABRIK started from the NBP, kept only if `every_rig_clip_reaches_its_targets` and the
          digitigrade tests hold.
-   - [ ] Twist enforced in the ragdoll (a third point or an orientation per bone).
+   - [x] Twist enforced in the ragdoll: an angle per bone, hard, soft and damped as the swing
+         is, and turned by a hinge bent out of its plane. Restlessness surveyed against the base
+         commit over 3,600 seeds.
    - [x] A raptor neck of three segments for a real S-curve. The eleven hand-edited clips' neck
          tracks were split into thirds; the four flinches were rebaked.
    - [ ] Editing bones, joints and connections in the character editor.

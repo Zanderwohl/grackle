@@ -15,9 +15,9 @@
 //!   for a bone on the right.
 //! - `twist`, about the bone's length. In a `Bone` positive turns its front
 //!   (local `+Z`) toward local `+X`; a rig file states it as positive toward
-//!   the midline (an inward turn), mirrored as abduct is. Stored and posed by
-//!   the natural posture, never enforced: a position solver cannot see a
-//!   bone's roll.
+//!   the midline (an inward turn), mirrored as abduct is. The ragdoll carries
+//!   each bone's twist as an angle of its own, since its two points per bone
+//!   cannot see a roll.
 //!
 //! Each axis has hard stops, soft stops inside them and a center, the natural
 //! body posture. The hard stops are a projection; the soft ones are read by the
@@ -90,13 +90,32 @@ impl JointAxis {
         None
     }
 
+    /// `angle` brought inside the hard stops, measured around the circle.
+    pub fn clamp(&self, angle: f32) -> f32 {
+        clamp_around(angle, self.hard)
+    }
+
+    /// How far past its soft stops `angle` is, toward the hard ones: 0 inside the soft stops, 1 at
+    /// or past the hard one.
+    pub fn depth(&self, angle: f32) -> f32 {
+        let (soft, hard, past) = if angle > self.soft[1] {
+            (self.soft[1], self.hard[1], angle - self.soft[1])
+        } else if angle < self.soft[0] {
+            (self.soft[0], self.hard[0], self.soft[0] - angle)
+        } else {
+            return 0.0;
+        };
+        let room = (hard - soft).abs();
+        if room < Self::ROOM { 1.0 } else { (past / room).min(1.0) }
+    }
+
     fn negated(self) -> JointAxis {
         JointAxis { hard: [-self.hard[1], -self.hard[0]], soft: [-self.soft[1], -self.soft[0]], center: -self.center }
     }
 }
 
 /// The signed short way round from `from` to `to`, in `-π..=π`.
-fn turn_to(from: f32, to: f32) -> f32 {
+pub fn turn_to(from: f32, to: f32) -> f32 {
     use std::f32::consts::TAU;
     (to - from + PI).rem_euclid(TAU) - PI
 }
@@ -154,6 +173,11 @@ impl JointConstraint {
         [("flex", self.flex), ("abduct", self.abduct), ("twist", self.twist)]
             .into_iter()
             .find_map(|(name, axis)| axis.problem().map(|problem| format!("{name}: {problem}")))
+    }
+
+    /// Bends about `flex` alone, as a knee or an elbow does.
+    pub fn is_hinge(&self) -> bool {
+        self.shape() == Shape::Flex
     }
 
     fn shape(&self) -> Shape {
@@ -297,6 +321,15 @@ impl JointConstraint {
     }
 }
 
+/// The twist about `+Y` left in `rotation` once the shortest swing taking `+Y` to where `rotation`
+/// takes it is undone, in `-π..=π`: the inverse of [`JointConstraint::center_rotation`]'s
+/// composition.
+pub fn twist_of(rotation: Quat) -> f32 {
+    let swing = Quat::from_rotation_arc(Vec3::Y, (rotation * Vec3::Y).normalize_or(Vec3::Y));
+    let twist = swing.inverse() * rotation;
+    turn_to(0.0, 2.0 * twist.y.atan2(twist.w))
+}
+
 /// The swing from `+Y` to `direction` as axis times angle, split onto `X` (flex)
 /// and `Z` (abduct).
 fn swing_of(direction: Vec3) -> Vec2 {
@@ -417,6 +450,29 @@ mod tests {
         assert_eq!(at(0.3), 0.0);
         assert!((at(0.75) - 0.5).abs() < 1e-4, "{}", at(0.75));
         assert_eq!(at(1.4), 1.0);
+    }
+
+    #[test]
+    fn twist_depth_runs_from_the_soft_stop_to_the_hard_one() {
+        let twist = JointAxis { hard: [-1.0, 0.5], soft: [-0.5, 0.25], center: 0.1 };
+        assert_eq!(twist.depth(0.0), 0.0);
+        assert!((twist.depth(0.375) - 0.5).abs() < 1e-5);
+        assert!((twist.depth(-0.75) - 0.5).abs() < 1e-5);
+        assert_eq!(twist.depth(2.0), 1.0);
+        assert_eq!(twist.clamp(0.7), 0.5);
+        assert_eq!(twist.clamp(-3.0), -1.0, "nearer -1 than 0.5 the short way round");
+        assert_eq!(JointAxis::HELD.depth(0.1), 1.0);
+    }
+
+    /// Fails if the twist is read differently from how a center composes it.
+    #[test]
+    fn a_twist_reads_back_as_the_twist_it_was_turned_by() {
+        let joint = JointConstraint {
+            flex: JointAxis { center: 0.6, ..JointAxis::either_way(1.0) },
+            abduct: JointAxis { center: -0.3, ..JointAxis::either_way(1.0) },
+            twist: JointAxis { center: 0.4, ..JointAxis::either_way(1.0) },
+        };
+        assert!((twist_of(joint.center_rotation()) - 0.4).abs() < 1e-5);
     }
 
     #[test]

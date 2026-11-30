@@ -116,8 +116,8 @@ name = "tail"
 flex = { hard = [-51.5662, 51.5662], soft = [-25.0, 35.0], center = 12.0 }
 abduct = { hard = [-51.5662, 51.5662], soft = [-30.0, 30.0] }
 
-# Every arm joint is the widest cone: a corpse's limits use its parent's frame, whose roll is
-# untracked once it rolls, and a narrower limit can point the arm into the floor. Folded as a bird
+# Every arm joint is the widest cone: a corpse's limits use its parent's frame, whose roll only a
+# hinge turns, and a narrower limit can point the arm into the floor. Folded as a bird
 # folds its wings: the upper arm back, the forearm up under the chest, the hand curled down.
 [[constraints]]
 name = "shoulder"
