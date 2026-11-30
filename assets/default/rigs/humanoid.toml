@@ -5,7 +5,8 @@
 # - `lengths` are meters at a build's scale of 1, and a build overrides any of them by name.
 # - `constraints` are degrees from rest. `flex` is about the bone's local X (positive swings the
 #   tail forward), `abduct` about its local Z (positive away from the body's midline; on the
-#   midline, to the right), `twist` about its length. Each axis has `hard` stops, `soft` stops
+#   midline, to the right), `twist` about its length (positive turns its front toward the midline;
+#   on the midline, to the left). Twist is posed by the natural posture and enforced by nothing. Each axis has `hard` stops, `soft` stops
 #   inside them (absent: the hard ones) and a `center`, the natural body posture. An axis left out
 #   is held at rest.
 # - A bone hangs `at` a share of the way along its parent (absent: its tail), moved by `offset`
@@ -95,12 +96,14 @@ name = "clavicle"
 flex = { hard = [-20.0535, 20.0535], soft = [-10.0, 10.0] }
 abduct = { hard = [-20.0535, 20.0535], soft = [-10.0, 10.0] }
 
-# The upper arm 36 degrees forward of the body's vertical and about 20 degrees out from it: from
-# the A-pose's 45 degrees out, that is 37 degrees of flex and 21.5 back in.
+# The upper arm 36 degrees forward of the body's vertical seen from the side and 39 degrees out
+# from it seen from the front. The figure's forearms cross in front of the body, which with its
+# 122 degree elbow would tip them down; a small inward turn keeps them level.
 [[constraints]]
 name = "shoulder"
-flex = { hard = [-108.862, 108.862], soft = [-30.0, 90.0], center = 37.0 }
-abduct = { hard = [-108.862, 108.862], soft = [-60.0, 45.0], center = -21.5 }
+flex = { hard = [-108.862, 108.862], soft = [-30.0, 90.0], center = 29.2 }
+abduct = { hard = [-108.862, 108.862], soft = [-60.0, 45.0], center = -5.4 }
+twist = { hard = [-90.0, 90.0], soft = [-60.0, 60.0], center = 10.0 }
 
 # 122 degrees between the upper arm and the forearm. The straight stop is just past rest, so rest
 # sits inside the limit.
@@ -113,12 +116,14 @@ name = "wrist"
 flex = { hard = [-45.8366, 45.8366], soft = [-30.0, 30.0] }
 abduct = { hard = [-45.8366, 45.8366], soft = [-30.0, 30.0] }
 
-# 128 degrees between the trunk and the thigh, the thighs a little apart. Narrow enough that a
-# corpse's legs do not fold up over the chest.
+# 128 degrees between the trunk and the thigh seen from the side, the thigh 12 degrees out seen from
+# the front, and turned out so the bent knee brings the shin back 20 degrees toward the midline.
+# Narrow enough that a corpse's legs do not fold up over the chest.
 [[constraints]]
 name = "hip"
-flex = { hard = [-74.4845, 74.4845], soft = [-15.0, 70.0], center = 52.0 }
-abduct = { hard = [-74.4845, 74.4845], soft = [-10.0, 30.0], center = 8.0 }
+flex = { hard = [-74.4845, 74.4845], soft = [-15.0, 70.0], center = 51.6 }
+abduct = { hard = [-74.4845, 74.4845], soft = [-10.0, 30.0], center = 7.4 }
+twist = { hard = [-45.0, 45.0], soft = [-30.0, 30.0], center = -22.0 }
 
 # 133 degrees between the thigh and the shin.
 [[constraints]]

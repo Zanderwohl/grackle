@@ -107,8 +107,9 @@ ragdoll then compressed the clavicle under a hard throw, so it was dropped.
   hinge clamps around the circle, so an angle driven past a stop does not wrap to the far stop.
 - **`depth`** is 0 inside the soft region and 1 at or past the hard edge, measured along the ray
   from rest through the direction.
-- **Twist is stored and not enforced.** The ragdoll has two points per bone and IK solves
-  directions, so neither can see a bone's roll. Enforcing it needs a third point or an
+- **Twist is stored, posed by the natural posture and not enforced.** A rig file states it as
+  positive toward the midline, mirrored on the right as abduct is. The ragdoll has two points per
+  bone and IK solves directions, so neither can see a bone's roll. Enforcing it needs a third point or an
   orientation per bone in the ragdoll.
 
 ### The ragdoll's response by zone
@@ -154,26 +155,42 @@ character editor's **Natural Body Posture** row, directly under A-Pose, shows it
 
 ### Humanoid (NASA)
 
-From NASA-STD-3000, Vol. I, §3.3.4.3, as I read the figures:
+From NASA-STD-3000, Vol. I, §3.3.4.3, Figure 3.3.4.3-1 (Skylab, 12 subjects, means with standard
+deviations), redrawn as Figure 4.3-2 of the Human Integration Design Handbook (NASA/SP-2010-3407).
+Neither document says what each arc measures, so the readings come from where each arc sits in the
+drawing. One sentence is explicit: the feet are tilted about 111° to a line through the torso.
 
-| Figure | Reading | Center |
-| --- | --- | --- |
-| 24° (±5) | Head forward of the body's vertical | neck flex 9.6°, head flex 14.4° (the look pass's 0.4 / 0.6) |
-| 36° (±19) | Shoulder flexion | shoulder flex 37°, abduct −21.5°: the upper arm 36° forward and about 20° out, from the A-pose's 45° out |
-| 122° (±24) | Elbow, interior | elbow flex 58° |
-| 128° (±7) | Trunk to thigh | hip flex 52° |
-| 200° (±10) | Between the thighs | hip abduct 8° |
-| 133° (±8) | Knee, interior | knee flex −47° |
-| 111° (±6) | Shin to foot | ankle flex −21° |
-| 49° (±20), 39° (±11) | Front view, arms | not used; the 20° of shoulder abduction is my estimate from the figure |
-| 126°, 114°, 92°, 12°, 9° | Top and front views | not used: thigh and arm angles in plan, forearm twist, toe-out |
+| Figure | View | What it measures | Center |
+| --- | --- | --- | --- |
+| 24° (±5) | side | Head from the body's vertical | neck flex 9.6°, head flex 14.4° (the look pass's 0.4 / 0.6) |
+| 36° (±19) | side | Upper arm forward of the trunk's vertical | shoulder flex 29.2° and abduct −5.4° give 36° and 39° as seen |
+| 39° (±11) | front | Upper arm out from the midline | (as above) |
+| 49° (±20) | front | Upper arm to the level forearm, at the elbow | not used; 49 + 39 is about 90, so it agrees |
+| 122° (±24) | side | Elbow, interior | elbow flex 58° |
+| 128° (±7) | side | Trunk to thigh, interior | hip flex 51.6° and abduct 7.4° give 52° and 12° as seen |
+| 12° (±6) | front | Thigh out from the midline | (as above) |
+| 200° (±10) | front | Knee, measured on the outside: the shin comes back 20° toward the midline | hip twist −22° (turned out), which with the knee's bend gives 19.5° |
+| 133° (±8) | side | Knee, interior | knee flex −47° |
+| 111° (±6) | side | Shin to the sole | ankle flex −21° |
+| 10°, 15° (±2) | side | Line of sight below horizontal in 1 g, and a further 15° in microgravity | not a joint |
+| 126°, 92°, 114°, 9° | top | Upper arm from the rear midline, elbow seen from above; 114° and 9° unresolved | not used |
 
-These readings should be checked against the standard's text. The ± values are the spread
-across the people measured, not a range of motion, so they set no stops. The soft stops are my
-estimate of a comfortable range, inside the old hard stops, which are unchanged.
+`the_humanoids_natural_posture_is_nasas` measures each of these as the figure does: projected onto
+the side or front plane where the figure is.
 
-`the_humanoids_natural_posture_is_nasas` checks the result: knees forward with a 47° bend, hands
-in front of the chest, upper arms nearer vertical than the A-pose, head tipped forward.
+The figure's angles are means measured separately, and they are not all consistent with each other.
+Its forearms are level and cross in front of the body. With a 122° elbow and the upper arm at 36°
+and 39°, turning the upper arm inward tips the forearm down instead. The STS-57 report (Mount et
+al., NASA/TM-2003-104805, Table 1) lists the same posture with a 90° elbow flexion and 86.6° of
+medial shoulder rotation, which would cross the forearms, but disagrees with the figure elsewhere
+(hip abduction 18.5° against 12°). The figure is the primary source, so the elbow stays at 122°.
+The shoulder is turned inward 10°, which leaves the forearm 6° inward of straight ahead and 9° below
+level.
+
+The ± values are the spread across the people measured, not a range of motion, so they set no
+stops. The soft stops are my estimate of a comfortable range, inside the old hard stops, which are
+unchanged. The shoulder and hip have twist axes now (±90° and ±45° hard), which only the natural
+posture reads.
 
 ### Raptor
 
@@ -220,7 +237,9 @@ Girth and Belly. One code path serves every rig.
    - [x] Raptor opisthotonic centers.
    - [x] Tests: rest inside every hard range and center inside every soft range (enforced by
          load), and each rig's posture checked.
-   - [ ] Check the NASA readings against the standard's text, especially the front and top views.
+   - [x] NASA readings checked against the figure, the HIDH redraw and the STS-57 table; the
+         shoulder's abduction, the hips' abduction and the knee's frontal angle were corrected,
+         and the shoulder and hip got twist centers.
 6. **Soft response in the ragdoll.**
    - [x] Damping inside soft, a rising spring between soft and hard, projection at hard; per-tick
          shares; momentum returned as before.

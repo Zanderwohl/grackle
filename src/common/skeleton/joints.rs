@@ -13,8 +13,11 @@
 //!   tail toward local `-X`; a rig file states it as positive away from the
 //!   body's midline, and [`JointConstraint::mirrored`] turns one into the other
 //!   for a bone on the right.
-//! - `twist`, about the bone's length. Stored, never enforced: a position
-//!   solver cannot see a bone's roll.
+//! - `twist`, about the bone's length. In a `Bone` positive turns its front
+//!   (local `+Z`) toward local `+X`; a rig file states it as positive toward
+//!   the midline (an inward turn), mirrored as abduct is. Stored and posed by
+//!   the natural posture, never enforced: a position solver cannot see a
+//!   bone's roll.
 //!
 //! Each axis has hard stops, soft stops inside them and a center, the natural
 //! body posture. The hard stops are a projection; the soft ones are read by the
@@ -142,9 +145,9 @@ impl JointConstraint {
         JointConstraint { flex: JointAxis::hard(min, max), abduct: JointAxis::HELD, twist: JointAxis::HELD }
     }
 
-    /// The same joint on a bone on the other side of the body: abduct's sign flips.
+    /// The same joint on a bone on the other side of the body: abduct's and twist's signs flip.
     pub fn mirrored(self) -> JointConstraint {
-        JointConstraint { abduct: self.abduct.negated(), ..self }
+        JointConstraint { abduct: self.abduct.negated(), twist: self.twist.negated(), ..self }
     }
 
     pub fn problem(&self) -> Option<String> {
@@ -422,6 +425,7 @@ mod tests {
         let mirrored = joint.mirrored();
         assert_eq!(mirrored.abduct.hard, [-1.0, 0.2]);
         assert_eq!(mirrored.abduct.center, -0.3);
+        assert_eq!(mirrored.twist, joint.twist.negated());
         assert_eq!(mirrored.mirrored(), joint);
     }
 

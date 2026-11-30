@@ -922,32 +922,38 @@ to = [0.0, -0.6, 0.1]
         bones.iter().find(|bone| bone.name == name).unwrap()
     }
 
-    /// Fails if a center is read in the wrong frame or with the wrong sign: the humanoid floats with
-    /// its knees and hands forward, its upper arms nearer its sides than the A-pose and its head
-    /// tipped forward. Forward is `-Z`.
+    /// Fails if a center is read in the wrong frame or with the wrong sign. The humanoid floats as
+    /// NASA-STD-3000's Figure 3.3.4.3-1 draws it: angles seen from the side and from the front,
+    /// as the figure measures them. Forward is `-Z`.
     #[test]
     fn the_humanoids_natural_posture_is_nasas() {
         let rig = crate::common::skeleton::default_humanoid();
-        let root = Transform::IDENTITY;
-        let rest = rig.posed_bones(&Pose::rest(), &root);
-        let natural = rig.posed_bones(&RigFile::natural_pose(rig), &root);
-        for side in ["l", "r"] {
-            let bone = |bones, name: &str| at(bones, &format!("{name}.{side}")).clone();
-            let (thigh, shin) = (bone(&natural, "thigh"), bone(&natural, "shin"));
-            assert!(shin.head.z < thigh.head.z - 0.2, "the {side} knee is not forward: {}", shin.head);
-            let bend = (thigh.tail - thigh.head).angle_between(shin.tail - shin.head);
-            assert!((bend.to_degrees() - 47.0).abs() < 1.0, "the {side} knee bends {} degrees", bend.to_degrees());
-            let hand = bone(&natural, "hand");
-            assert!(hand.tail.z < at(&natural, "chest").tail.z - 0.15, "the {side} hand is not in front: {}", hand.tail);
-            let out = |bone: &crate::common::skeleton::rig::PosedBone| {
-                let along = (bone.tail - bone.head).normalize();
-                along.x.abs().atan2(-along.y)
-            };
-            let (resting, floating) = (out(&bone(&rest, "upper_arm")), out(&bone(&natural, "upper_arm")));
-            assert!(floating < resting - 0.2, "the {side} upper arm is {floating} rad out, against {resting} at rest");
+        let natural = rig.posed_bones(&RigFile::natural_pose(rig), &Transform::IDENTITY);
+        let along = |name: &str| {
+            let bone = at(&natural, name);
+            (bone.tail - bone.head).normalize()
+        };
+        // From the body's vertical, seen from the front (outward on the right positive) and from
+        // the side (forward positive).
+        let front = |v: Vec3| v.x.atan2(-v.y).to_degrees();
+        let side = |v: Vec3| (-v.z).atan2(-v.y).to_degrees();
+        let near = |what: &str, got: f32, wanted: f32| {
+            assert!((got - wanted).abs() < 2.0, "{what} is {got:.1} degrees, not {wanted}");
+        };
+        near("the upper arm from the side", side(along("upper_arm.r")), 36.0);
+        near("the upper arm from the front", front(along("upper_arm.r")), 39.0);
+        near("the elbow", 180.0 - along("upper_arm.r").angle_between(along("forearm.r")).to_degrees(), 122.0);
+        near("the thigh from the side", side(along("thigh.r")), 52.0);
+        near("the thigh from the front", front(along("thigh.r")), 12.0);
+        near("the knee from the front", front(along("thigh.r")) - front(along("shin.r")), 20.0);
+        near("the knee", 180.0 - along("thigh.r").angle_between(along("shin.r")).to_degrees(), 133.0);
+        near("the head", side(-along("head")), -24.0);
+        let forearm = along("forearm.r");
+        assert!(forearm.y.abs() < 0.2 && forearm.x < 0.0, "the forearm is not level and across the body: {forearm}");
+        for (left, right) in [("hand.l", "hand.r"), ("foot.l", "foot.r")] {
+            let (l, r) = (at(&natural, left).tail, at(&natural, right).tail);
+            assert!(l.distance(Vec3::new(-r.x, r.y, r.z)) < 1e-4, "{left} at {l} does not mirror {right} at {r}");
         }
-        let head = at(&natural, "head");
-        assert!(head.tail.z < head.head.z - 0.05, "the head is not tipped forward");
     }
 
     /// The raptor's is the fossils': its head drawn back and up, its tail raised, its legs crouched.
@@ -977,4 +983,3 @@ to = [0.0, -0.6, 0.1]
         }
     }
 }
-
