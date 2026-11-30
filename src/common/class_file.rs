@@ -1,5 +1,6 @@
-//! Reading what each class is built like from a pack's `classes.toml`, and the rig files under
-//! `rigs/` those builds name.
+//! Reading what each class is built like from a pack's body files, `bodies/<class>.toml`, and the
+//! rig files under `rigs/` those builds name. A body is read by name for each class the packs
+//! declare, since nothing behind a `fetch` can list a folder.
 //!
 //! A bad entry is dropped with a line naming the file and the class, and that
 //! class is then built as the default build: a body that looks wrong is
@@ -17,16 +18,15 @@ use crate::common::class::{Class, ClassBuilds, TALLEST_CLASS_HEIGHT};
 use crate::common::skeleton::rig::{Build, HUMANOID};
 use crate::common::skeleton::rig_file::RigFile;
 
-pub const CLASSES_FILE: &str = "classes.toml";
+pub const BODIES_DIR: &str = "bodies";
 pub const RIGS_DIR: &str = "rigs";
 
-#[derive(Deserialize)]
-pub(crate) struct ClassFile {
-    #[serde(default)]
-    pub(crate) builds: BTreeMap<String, BuildEntry>,
+/// `class`'s body file within a pack.
+pub fn body_path(class: &str) -> String {
+    format!("{BODIES_DIR}/{class}.toml")
 }
 
-/// A build as written; see [`Build`]. Absent fields are the default build's.
+/// A body file as written; see [`Build`]. Absent fields are the default build's.
 #[derive(Deserialize, Serialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct BuildEntry {
@@ -66,8 +66,10 @@ fn one() -> f32 {
 pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
     crate::common::weapon_file::declare_classes(assets, packs);
     let mut builds = ClassBuilds::default();
-    for pack in packs {
-        load_pack(assets, pack, &mut builds);
+    for class in Class::known() {
+        for pack in packs {
+            load_body(assets, pack, class.as_str(), &mut builds);
+        }
     }
 
     load_rigs(assets, packs, &mut builds);
@@ -83,18 +85,20 @@ pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
     builds
 }
 
-/// The rig files a `classes.toml` names, for [`crate::common::resource`].
-pub fn rigs_named_in(text: &str) -> Result<Vec<String>, String> {
-    let file: ClassFile = toml::from_str(text).map_err(|e| e.to_string())?;
-    let mut rigs: Vec<String> = file.builds.into_values().map(|build| build.rig).collect();
-    rigs.sort();
-    rigs.dedup();
-    Ok(rigs)
+/// The rig a body file names, for [`crate::common::resource`].
+pub fn rig_named_in(text: &str) -> Result<String, String> {
+    toml::from_str::<BuildEntry>(text).map(|body| body.rig).map_err(|e| e.to_string())
 }
 
-fn load_pack(assets: &Assets, pack: &Path, builds: &mut ClassBuilds) {
-    let named = format!("{}/{CLASSES_FILE}", pack.display());
-    let text = match assets.read(pack, CLASSES_FILE) {
+/// A body file's build, unchecked.
+pub fn body_in(text: &str) -> Result<Build, String> {
+    toml::from_str::<BuildEntry>(text).map(Build::from).map_err(|e| e.to_string())
+}
+
+fn load_body(assets: &Assets, pack: &Path, class: &str, builds: &mut ClassBuilds) {
+    let relative = body_path(class);
+    let named = format!("{}/{relative}", pack.display());
+    let text = match assets.read(pack, &relative) {
         Ok(bytes) => match String::from_utf8(bytes) {
             Ok(text) => text,
             Err(e) => return warn!("{named} is not valid UTF-8, so it is skipped: {e}"),
@@ -102,36 +106,30 @@ fn load_pack(assets: &Assets, pack: &Path, builds: &mut ClassBuilds) {
         Err(AssetError::NotFound(_)) => return,
         Err(e) => return warn!("{e}; skipping it"),
     };
-    for key in merge(&named, &text, builds) {
-        builds.build_packs.insert(key, pack.to_path_buf());
+    if merge(&named, class, &text, builds) {
+        builds.build_packs.insert(class.to_owned(), pack.to_path_buf());
     }
 }
 
-/// The classes whose builds it took.
-fn merge(named: &str, text: &str, builds: &mut ClassBuilds) -> Vec<String> {
-    let file: ClassFile = match toml::from_str(text) {
-        Ok(file) => file,
+/// Whether it took `class`'s build from `text`; a later pack's replaces an earlier one's whole.
+fn merge(named: &str, class: &str, text: &str, builds: &mut ClassBuilds) -> bool {
+    if Class::named(class).is_none() {
+        warn!("{named}: there is no class called `{class}`");
+        return false;
+    }
+    let build = match body_in(text) {
+        Ok(build) => build,
         Err(e) => {
             warn!("{named} will not parse, so it is skipped: {e}");
-            return Vec::new();
+            return false;
         }
     };
-
-    let mut taken = Vec::new();
-    for (key, build) in file.builds {
-        if Class::named(&key).is_none() {
-            warn!("{named}: there is no class called `{key}`");
-            continue;
-        }
-        let build = Build::from(build);
-        if let Err(why) = check(&build) {
-            warn!("{named}: the build for `{key}` is dropped: {why}");
-            continue;
-        }
-        builds.builds.insert(key.clone(), build);
-        taken.push(key);
+    if let Err(why) = check(&build) {
+        warn!("{named}: the build is dropped: {why}");
+        return false;
     }
-    taken
+    builds.builds.insert(class.to_owned(), build);
+    true
 }
 
 /// Every rig a build names, from the highest-priority pack that has it. Named rather than listed,
@@ -210,9 +208,9 @@ pub fn load_builds_at_startup(assets: Res<Assets>, mut builds: ResMut<ClassBuild
 pub(crate) mod tests {
     use super::*;
 
-    fn parse(text: &str) -> ClassBuilds {
+    fn parse(class: &str, text: &str) -> ClassBuilds {
         let mut builds = ClassBuilds::default();
-        let _ = merge("test.toml", text, &mut builds);
+        let _ = merge("test.toml", class, text, &mut builds);
         builds
     }
 
@@ -233,26 +231,26 @@ pub(crate) mod tests {
 
     #[test]
     fn a_build_taller_than_the_clearance_is_dropped() {
-        let builds = finish(parse("[builds.heavy]\nscale = 1.2\n"));
+        let builds = finish(parse("heavy", "scale = 1.2\n"));
         assert!(!builds.builds.contains_key("heavy"), "a 2.4 m Heavy was kept");
         assert_eq!(builds.of(Class::Heavy), Build::default());
     }
 
     #[test]
     fn an_unknown_class_is_dropped() {
-        let builds = parse("[builds.wizard]\nscale = 0.9\n");
+        let builds = parse("wizard", "scale = 0.9\n");
         assert!(builds.builds.is_empty());
     }
 
     #[test]
     fn a_length_that_is_not_positive_is_dropped() {
-        let builds = parse("[builds.scout]\n[builds.scout.lengths]\nleg = -0.5\n");
+        let builds = parse("scout", "[lengths]\nleg = -0.5\n");
         assert!(builds.builds.is_empty());
     }
 
     /// The Mercenary built on the default pack's raptor.
     pub(crate) fn builds_with_a_raptor() -> ClassBuilds {
-        finish(parse("[builds.mercenary]\nrig = \"raptor\"\nscale = 0.9\n\n[builds.mercenary.lengths]\nthigh = 0.34\n"))
+        finish(parse("mercenary", "rig = \"raptor\"\nscale = 0.9\n\n[lengths]\nthigh = 0.34\n"))
     }
 
     /// Fails if a class cannot name a rig file, or a missing one is not put back on the humanoid.
@@ -265,7 +263,7 @@ pub(crate) mod tests {
         let thigh = &rig.bones()[rig.index_of("thigh.l").unwrap()];
         assert!((thigh.length - 0.34 * 0.9).abs() < 1e-5, "the thigh is {} m", thigh.length);
 
-        let missing = finish(parse("[builds.mercenary]\nrig = \"nothing_here\"\n"));
+        let missing = finish(parse("mercenary", "rig = \"nothing_here\"\n"));
         assert_eq!(missing.of(Class::Mercenary).rig, crate::common::skeleton::rig::HUMANOID, "a missing rig was kept");
         assert_eq!(missing.rig_for(Class::Mercenary).kind(), crate::common::skeleton::rig::HUMANOID);
     }

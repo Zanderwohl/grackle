@@ -297,7 +297,7 @@ it a loadout in `loadouts.toml`, which every loader of class data declares first
 class; a name comes from `class.names.{key}`, else the key read as words. The character editor's
 **New Class…** copies a class's build, loadout and modes into the user pack.
 
-What each class is *built* like is pack content: `assets/default/classes.toml`,
+What each class is *built* like is pack content: a body file per class, `assets/default/bodies/<class>.toml`,
 read into the `ClassBuilds` resource by
 [`src/common/class_file.rs`](src/common/class_file.rs). A build taller than
 `TALLEST_CLASS_HEIGHT`, measured on the built rig, is dropped at load for the
@@ -3272,7 +3272,7 @@ the ground.
 
 **The catalog and the class builds are one description each, held by the
 authority.** A client is sent the files they are read from — the weapon files,
-`loadouts.toml`, `classes.toml`, the rigs — and once the server's files are
+`loadouts.toml`, the body files, the rigs — and once the server's files are
 mounted it reads them with the same loaders the server used
 ([`resource::sync`](src/common/resource/sync.rs), `Assets::match_packs`), so a
 server can ship its own weapons and builds and nobody else needs the files.

@@ -84,6 +84,10 @@ pub fn describe(path: &LogicalPath, bytes: &[u8]) -> Result<Described, String> {
             Ok(Described { named, authors: Vec::new() })
         }
         ResourceKind::Table => describe_table(path, text()?),
+        ResourceKind::Body => {
+            let rig = crate::common::class_file::rig_named_in(text()?)?;
+            Ok(Described { named: vec![Named::Rig(rig)], authors: Vec::new() })
+        }
         ResourceKind::Rig
         | ResourceKind::Clip
         | ResourceKind::Material
@@ -106,7 +110,6 @@ fn check_toml(text: &str) -> Result<&str, String> {
 fn describe_table(path: &LogicalPath, text: &str) -> Result<Described, String> {
     let named = match path.as_str() {
         "loadouts.toml" => crate::common::weapon_file::resources_named_in_loadouts(text)?,
-        "classes.toml" => crate::common::class_file::rigs_named_in(text)?.into_iter().map(Named::Rig).collect(),
         // `taunt_specs_in` logs a file that will not parse and reads it as empty.
         "taunts.toml" => crate::common::taunt::taunt_specs_in(&check_toml(text)?)
             .into_iter()

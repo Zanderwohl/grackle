@@ -384,7 +384,7 @@ fn answer_file_requests(
         FileRequest::SaveRigAs(name) => save_the_rig_as(&mut editor, &assets, &name),
         FileRequest::NewClass(name) => copy_the_class(&mut editor, &mut builds, &assets, &name).map(|()| {
             // The catalog and the modes read the new class's loadout and places again.
-            let only = ["classes.toml", "loadouts.toml", "modes.toml"].map(String::from).to_vec();
+            let only = vec![crate::common::class_file::body_path(&name), "loadouts.toml".into(), "modes.toml".into()];
             changed.write(crate::common::assets::PacksChanged { only: Some(only) });
         }),
         FileRequest::Revert => {
@@ -1298,7 +1298,8 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("grackle_character_pack_{}_{:?}", std::process::id(), std::thread::current().id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("rigs")).unwrap();
-        std::fs::copy("assets/default/classes.toml", folder.join("classes.toml")).unwrap();
+        std::fs::create_dir_all(folder.join("bodies")).unwrap();
+        std::fs::copy("assets/default/bodies/scout.toml", folder.join("bodies/scout.toml")).unwrap();
         std::fs::copy("assets/default/rigs/humanoid.toml", folder.join("rigs/humanoid.toml")).unwrap();
         folder
     }
@@ -1316,8 +1317,8 @@ mod tests {
         edit_the_knee(&mut editor.rig, -50.0);
 
         save_the_character(&mut editor, &mut builds, &crate::common::assets::Assets::default()).unwrap();
-        let classes: crate::common::class_file::ClassFile = toml::from_str(&std::fs::read_to_string(pack.join("classes.toml")).unwrap()).unwrap();
-        assert_eq!(Build::from(classes.builds["scout"].clone()).girth, 0.8);
+        let body = crate::common::class_file::body_in(&std::fs::read_to_string(pack.join("bodies/scout.toml")).unwrap()).unwrap();
+        assert_eq!(body.girth, 0.8);
         let rig: RigFile = toml::from_str(&std::fs::read_to_string(pack.join("rigs/humanoid.toml")).unwrap()).unwrap();
         assert_eq!(rig, editor.rig);
         let _ = std::fs::remove_dir_all(&pack);
@@ -1327,7 +1328,7 @@ mod tests {
     #[test]
     fn a_build_too_tall_for_a_spawn_is_not_saved() {
         let pack = a_pack_like_the_default();
-        let before = std::fs::read_to_string(pack.join("classes.toml")).unwrap();
+        let before = std::fs::read_to_string(pack.join("bodies/scout.toml")).unwrap();
         let mut builds = ClassBuilds::shipped();
         builds.build_packs.insert("scout".into(), pack.clone());
         let mut editor = CharacterEditor::default();
@@ -1335,7 +1336,7 @@ mod tests {
         editor.rig_on_disk = Some(RigOnDisk { name: HUMANOID.into(), pack: pack.clone(), rig: editor.rig.clone() });
         editor.build.scale = 1.5;
         assert!(save_the_character(&mut editor, &mut builds, &crate::common::assets::Assets::default()).is_err());
-        assert_eq!(std::fs::read_to_string(pack.join("classes.toml")).unwrap(), before);
+        assert_eq!(std::fs::read_to_string(pack.join("bodies/scout.toml")).unwrap(), before);
         let _ = std::fs::remove_dir_all(&pack);
     }
 

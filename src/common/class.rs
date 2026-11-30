@@ -73,7 +73,7 @@ pub fn body_center_from_feet(feet: Vec3) -> Vec3 {
     feet + Vec3::Y * (TALLEST_CLASS_HEIGHT * 0.5)
 }
 
-/// A class, by the key its pack files name it with (`loadouts.toml`, `classes.toml`,
+/// A class, by the key its pack files name it with (`loadouts.toml`, `bodies/<key>.toml`,
 /// `modes.toml`). The shipped classes are named constants; a pack declares another by giving it a
 /// loadout ([`Class::declare`]). A component because a viewer builds a remote body's rig from it,
 /// and sent as its key, so a class only the server's pack has still arrives.
@@ -213,9 +213,9 @@ impl Class {
     }
 }
 
-/// What each class is built like, read from a pack's `classes.toml` by
+/// What each class is built like, read from the packs' body files by
 /// [`crate::common::class_file`]. A client builds it from the server's
-/// `classes.toml` and rigs once they are mounted, so every machine builds the same rigs.
+/// body files and rigs once they are mounted, so every machine builds the same rigs.
 ///
 /// Keyed by [`Class::key`] in a `BTreeMap` so two equal tables compare equal.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

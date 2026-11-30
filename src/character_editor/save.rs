@@ -1,6 +1,6 @@
-//! Writing a class's build into a pack's `classes.toml` and a rig into its `rigs/<name>.toml`, in
-//! place through [`crate::common::toml_merge`], so their comments survive. See
-//! `documentation/character-editing.md`.
+//! Writing a class's body into a pack's `bodies/<class>.toml` and a rig into its
+//! `rigs/<name>.toml`, in place through [`crate::common::toml_merge`], so their comments survive.
+//! See `documentation/character-editing.md`.
 //!
 //! Authoring side, so `std::fs`. A file is refused when it no longer holds what the editor read
 //! from it, since the merge would drop what was added there and undo what was edited.
@@ -9,13 +9,13 @@ use std::path::{Path, PathBuf};
 
 use toml_edit::{DocumentMut, Item};
 
-use crate::common::class_file::{BuildEntry, ClassFile, CLASSES_FILE, RIGS_DIR};
+use crate::common::class_file::{body_in, body_path, BuildEntry, RIGS_DIR};
 use crate::common::skeleton::rig::Build;
 use crate::common::skeleton::rig_file::RigFile;
 use crate::common::toml_merge::{merge_at, to_table, write_atomically};
 
-pub fn classes_path(pack: &Path) -> PathBuf {
-    pack.join(CLASSES_FILE)
+pub fn body_file(pack: &Path, class: &str) -> PathBuf {
+    pack.join(body_path(class))
 }
 
 pub fn rig_path(pack: &Path, name: &str) -> PathBuf {
@@ -30,37 +30,25 @@ fn read_or_empty(path: &Path) -> Result<String, String> {
     }
 }
 
-/// `key`'s build in a `classes.toml`'s text; `None` when the file or the entry is absent.
-fn build_in(text: &str, key: &str) -> Result<Option<Build>, String> {
-    if text.trim().is_empty() {
-        return Ok(None);
+/// A body file's build; `None` for an empty or missing one.
+fn build_in(text: &str) -> Result<Option<Build>, String> {
+    match text.trim().is_empty() {
+        true => Ok(None),
+        false => body_in(text).map(Some),
     }
-    let file: ClassFile = toml::from_str(text).map_err(|e| e.to_string())?;
-    Ok(file.builds.get(key).cloned().map(Build::from))
 }
 
-/// `original` as it would read with `key` built as `build`.
-pub fn rewrite_build(original: &str, key: &str, build: &Build) -> Result<String, String> {
-    let before = build_in(original, key)?;
-    if before.as_ref() == Some(build) {
+/// `original`, a body file's text, as it would read holding `build`.
+pub fn rewrite_build(original: &str, build: &Build) -> Result<String, String> {
+    let Some(before) = build_in(original)? else {
+        return toml::to_string(&BuildEntry::from(build)).map_err(|e| e.to_string());
+    };
+    if &before == build {
         return Ok(original.to_owned());
     }
     let mut doc: DocumentMut = original.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-    let after = to_table(&BuildEntry::from(build))?;
-    let merged = match &before {
-        Some(before) => merge_at(&mut doc, &["builds", key], &to_table(&BuildEntry::from(before))?, &after),
-        None => false,
-    };
-    if !merged {
-        insert_build(&mut doc, key, after)?;
-    }
+    merge_at(&mut doc, &[], &to_table(&BuildEntry::from(&before))?, &to_table(&BuildEntry::from(build))?);
     Ok(doc.to_string())
-}
-
-/// A build the file does not have, written as the shipped ones are: `[builds.key]` and
-/// `[builds.key.lengths]`.
-fn insert_build(doc: &mut DocumentMut, key: &str, entry: toml::Table) -> Result<(), String> {
-    insert_table(doc, Some("builds"), key, entry)
 }
 
 /// `entry` written as a table of its own at `key`, under `parent` if given, nested tables as
@@ -94,14 +82,14 @@ fn insert_table(doc: &mut DocumentMut, parent: Option<&str>, key: &str, entry: t
     Ok(())
 }
 
-/// `expected` is what the editor read from this file for `key`, `None` for none.
+/// `expected` is what the editor read from `key`'s body file, `None` for none.
 pub fn save_build(pack: &Path, key: &str, build: &Build, expected: Option<&Build>) -> Result<(), String> {
-    let path = classes_path(pack);
+    let path = body_file(pack, key);
     let original = read_or_empty(&path)?;
-    if build_in(&original, key).ok().flatten().as_ref() != expected {
+    if build_in(&original).ok().flatten().as_ref() != expected {
         return Err(changed(&path));
     }
-    let text = rewrite_build(&original, key, build).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = rewrite_build(&original, build).map_err(|e| format!("{}: {e}", path.display()))?;
     if text != original {
         write_atomically(&path, &text)?;
     }
@@ -155,7 +143,8 @@ pub fn save_rig_as_new(pack: &Path, name: &str, rig: &RigFile, copied_from: &Pat
 }
 
 /// `from`'s build (as edited, `build`), loadout and place in every mode copied as a new class `to`,
-/// all into the `user` pack: its `classes.toml` and `loadouts.toml` gain an entry each, and each
+/// all into the `user` pack: a body file, written from the original's text so its comments carry
+/// over, and an entry in its `loadouts.toml`; and each
 /// mode allowing `from` is written into its `modes.toml` with `to` after `from`. A later pack
 /// replaces a mode's whole entry, so a mode the user pack lacks is copied whole from the highest
 /// pack that has it. `packs` lowest priority first.
@@ -175,12 +164,12 @@ pub fn copy_class(packs: &[PathBuf], user: &Path, from: &str, to: &str, build: &
     };
 
     // Every file's text is made before any is written, so a refusal leaves the pack as it was.
-    let classes = classes_path(user);
-    let original = read_or_empty(&classes)?;
-    if build_in(&original, to)?.is_some() {
-        return Err(format!("{} already has a build for {to}", classes.display()));
+    let body = body_file(user, to);
+    if body.exists() {
+        return Err(format!("{} is there already", body.display()));
     }
-    let classes_text = rewrite_build(&original, to, build).map_err(|e| format!("{}: {e}", classes.display()))?;
+    let start = packs.iter().rev().find_map(|pack| std::fs::read_to_string(body_file(pack, from)).ok()).unwrap_or_default();
+    let body_text = rewrite_build(&start, build).map_err(|e| format!("{}: {e}", body.display()))?;
 
     let loadouts = user.join(LOADOUTS_FILE);
     let original = read_or_empty(&loadouts)?;
@@ -215,7 +204,7 @@ pub fn copy_class(packs: &[PathBuf], user: &Path, from: &str, to: &str, build: &
         touched = true;
     }
 
-    write_atomically(&classes, &classes_text)?;
+    write_atomically(&body, &body_text)?;
     write_atomically(&loadouts, &loadouts_text)?;
     if touched {
         write_atomically(&modes, &doc.to_string())?;
@@ -223,16 +212,15 @@ pub fn copy_class(packs: &[PathBuf], user: &Path, from: &str, to: &str, build: &
     Ok(())
 }
 
-/// Whether any pack's `classes.toml` builds `key` or its `loadouts.toml` gives `key` a loadout.
+/// Whether any pack has a body file for `key` or gives `key` a loadout in its `loadouts.toml`.
 pub fn class_in_packs(packs: &[PathBuf], key: &str) -> bool {
     use crate::common::weapon_file::LOADOUTS_FILE;
     packs.iter().any(|pack| {
-        [(CLASSES_FILE, "builds"), (LOADOUTS_FILE, "loadouts")].into_iter().any(|(file, table)| {
-            std::fs::read_to_string(pack.join(file))
+        body_file(pack, key).exists()
+            || std::fs::read_to_string(pack.join(LOADOUTS_FILE))
                 .ok()
                 .and_then(|text| toml::from_str::<toml::Table>(&text).ok())
-                .is_some_and(|parsed| parsed.get(table).and_then(|entries| entries.get(key)).is_some())
-        })
+                .is_some_and(|parsed| parsed.get("loadouts").and_then(|entries| entries.get(key)).is_some())
     })
 }
 
@@ -263,10 +251,10 @@ mod tests {
             let (text, rig) = shipped_rig(name);
             assert_eq!(rewrite_rig(&text, &rig).unwrap(), text, "{name} changed");
         }
-        let text = std::fs::read_to_string(classes_path(Path::new(DEFAULT))).unwrap();
         let builds = crate::common::class::ClassBuilds::shipped();
         for (key, build) in &builds.builds {
-            assert_eq!(rewrite_build(&text, key, build).unwrap(), text, "{key}'s build changed");
+            let text = std::fs::read_to_string(body_file(Path::new(DEFAULT), key)).unwrap();
+            assert_eq!(rewrite_build(&text, build).unwrap(), text, "{key}'s body changed");
         }
     }
 
@@ -285,14 +273,14 @@ mod tests {
 
     #[test]
     fn an_edited_build_changes_only_its_line_and_a_new_one_reads_back() {
-        let text = std::fs::read_to_string(classes_path(Path::new(DEFAULT))).unwrap();
+        let text = std::fs::read_to_string(body_file(Path::new(DEFAULT), "scout")).unwrap();
         let mut scout = crate::common::class::ClassBuilds::shipped().builds["scout"].clone();
         scout.girth = 0.8;
-        let out = rewrite_build(&text, "scout", &scout).unwrap();
+        let out = rewrite_build(&text, &scout).unwrap();
         assert_eq!(changed_lines(&text, &out), ["girth = 0.8"]);
 
-        let added = rewrite_build("", "scout", &scout).unwrap();
-        assert_eq!(build_in(&added, "scout").unwrap(), Some(scout));
+        let added = rewrite_build("", &scout).unwrap();
+        assert_eq!(build_in(&added).unwrap(), Some(scout));
     }
 
     /// Fails if a file edited since it was read is written over.
@@ -318,12 +306,14 @@ mod tests {
         let (lower, user) = (root.join("default"), root.join("user"));
         std::fs::create_dir_all(lower.join("rigs")).unwrap();
         std::fs::create_dir_all(&user).unwrap();
-        for file in ["classes.toml", "loadouts.toml", "modes.toml", "rigs/humanoid.toml"] {
+        for file in ["loadouts.toml", "modes.toml", "rigs/humanoid.toml"] {
             std::fs::copy(Path::new(DEFAULT).join(file), lower.join(file)).unwrap();
         }
-        std::fs::create_dir_all(lower.join("weapons")).unwrap();
-        for entry in std::fs::read_dir(Path::new(DEFAULT).join("weapons")).unwrap().flatten() {
-            std::fs::copy(entry.path(), lower.join("weapons").join(entry.file_name())).unwrap();
+        for folder in ["weapons", "bodies"] {
+            std::fs::create_dir_all(lower.join(folder)).unwrap();
+            for entry in std::fs::read_dir(Path::new(DEFAULT).join(folder)).unwrap().flatten() {
+                std::fs::copy(entry.path(), lower.join(folder).join(entry.file_name())).unwrap();
+            }
         }
         let packs = vec![lower, user.clone()];
         let mut build = crate::common::class::ClassBuilds::shipped().builds["scout"].clone();
@@ -344,8 +334,9 @@ mod tests {
         assert!(copy_class(&packs, &user, "scout", "scout_two", &build).is_err(), "a second copy under the same key was written");
 
         // A build with no loadout takes its key, and a copy refused for it writes nothing.
-        let classes = std::fs::read_to_string(user.join("classes.toml")).unwrap();
-        std::fs::write(user.join("classes.toml"), format!("{classes}\n[builds.half_made]\nscale = 0.9\n")).unwrap();
+        let copied = std::fs::read_to_string(body_file(&user, "scout_two")).unwrap();
+        assert!(copied.starts_with("# What the Scout is built like"), "the copy lost the original's comments:\n{copied}");
+        std::fs::write(body_file(&user, "half_made"), "scale = 0.9\n").unwrap();
         assert!(class_in_packs(&packs, "half_made") && !class_in_packs(&packs, "never_named"));
         let loadouts = std::fs::read_to_string(user.join("loadouts.toml")).unwrap();
         assert!(copy_class(&packs, &user, "scout", "half_made", &build).is_err());

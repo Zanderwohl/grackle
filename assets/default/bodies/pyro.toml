@@ -1,0 +1,18 @@
+# What the Pyro is built like: a rig file under `rigs/` (absent: `humanoid`), and what sizes
+# it. `scale` multiplies every length, offset and thickness; `girth` and `belly` widen each bone
+# by its share of them; `[lengths]` override the rig file's lengths by name, in meters at scale 1.
+# See the rig file for the lengths it names. A body whose crown stands above 2 m is dropped, since
+# spawn points are checked for no more.
+
+scale = 0.9
+girth = 1.35
+belly = 1.08
+
+[lengths]
+arm = 0.6
+head = 0.3
+hip_width = 0.124
+leg = 0.92041
+neck = 0.1
+shoulder = 0.33163
+torso = 0.6

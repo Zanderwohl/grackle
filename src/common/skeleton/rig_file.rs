@@ -1,6 +1,6 @@
 //! A rig read from a pack's `rigs/<name>.toml`: named lengths, joint constraints, bones that
 //! refer to both, and the [`Anatomy`] that says what the bones are for. A class names one in
-//! `classes.toml`; see `documentation/skeleton-files.md` and `documentation/rigs.md`.
+//! a body file (`bodies/<class>.toml`); see `documentation/skeleton-files.md` and `documentation/rigs.md`.
 //!
 //! A bone states no length of its own and no position: it names a length (or a share of one),
 //! a direction in the body's rest frame, and where along its parent it hangs. A build overrides

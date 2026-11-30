@@ -209,7 +209,7 @@ impl EditorParams {
                 Arg::new("class")
                     .long("class")
                     .value_name("KEY")
-                    .help("Play every body as this class, by the name classes.toml uses.")
+                    .help("Play every body as this class, by its key: the name of its body file under bodies/.")
             )
             .arg(
                 Arg::new("rounds")

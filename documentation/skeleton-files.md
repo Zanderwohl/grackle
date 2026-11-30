@@ -14,7 +14,7 @@ bones, joints and connections in the editor is later work.
 | The file format and `build_rig` | `src/common/skeleton/rig_file.rs` |
 | The humanoid | `assets/default/rigs/humanoid.toml`, compiled in by `rig::humanoid_file` |
 | The raptor | `assets/default/rigs/raptor.toml` |
-| Class builds | `assets/default/classes.toml`, read by `src/common/class_file.rs` |
+| Class builds | `assets/default/bodies/<class>.toml`, read by `src/common/class_file.rs` |
 | The ragdoll's soft response | `Ragdoll::hold_joints` in `src/game/ragdoll.rs` |
 | Sliders and the NBP row | `src/character_editor/ui.rs`, `src/character_editor/mod.rs` |
 | The constraint display | `src/character_editor/constraints.rs` |
@@ -66,7 +66,7 @@ How each part works:
   built rig.
 - **A build** is `rig` (default `humanoid`), `scale` (multiplies every length, offset, thickness
   and the sole), `girth`, `belly`, and `[lengths]` overriding the file's by name, in meters at
-  scale 1. `classes.toml` states only what differs from the default.
+  scale 1. A body file states only what differs from the default.
 - **`[measures] arm`** is a limb, whose reach is an arm-length, or `{ length = "arm" }`. The
   humanoid uses the length because a hold's carry is in shoulder-to-wrist lengths, and its arm
   bones add up to more than that (the hand overlaps).

@@ -172,8 +172,10 @@ pub enum ResourceKind {
     Blueprint,
     Prop,
     Weapon,
-    /// `loadouts.toml`, `classes.toml`, `taunts.toml`, `modes.toml`, `layers.toml`.
+    /// `loadouts.toml`, `taunts.toml`, `modes.toml`, `layers.toml`.
     Table,
+    /// `bodies/<class>.toml`: what a class is built like.
+    Body,
     Rig,
     Clip,
     Material,
@@ -191,14 +193,15 @@ pub enum ResourceKind {
 const KIB: u64 = 1024;
 const MIB: u64 = 1024 * KIB;
 
-pub const TABLES: [&str; 5] = ["loadouts.toml", "classes.toml", "taunts.toml", "modes.toml", "layers.toml"];
+pub const TABLES: [&str; 4] = ["loadouts.toml", "taunts.toml", "modes.toml", "layers.toml"];
 
 impl ResourceKind {
-    pub const ALL: [ResourceKind; 12] = [
+    pub const ALL: [ResourceKind; 13] = [
         ResourceKind::Blueprint,
         ResourceKind::Prop,
         ResourceKind::Weapon,
         ResourceKind::Table,
+        ResourceKind::Body,
         ResourceKind::Rig,
         ResourceKind::Clip,
         ResourceKind::Material,
@@ -216,6 +219,7 @@ impl ResourceKind {
             ResourceKind::Prop => crate::prop::document::PROPS_DIR,
             ResourceKind::Weapon => crate::common::weapon_file::WEAPONS_DIR,
             ResourceKind::Table => "",
+            ResourceKind::Body => crate::common::class_file::BODIES_DIR,
             ResourceKind::Rig => crate::common::class_file::RIGS_DIR,
             ResourceKind::Clip => "animations",
             ResourceKind::Material => crate::material::MATERIALS_DIR,
@@ -230,7 +234,7 @@ impl ResourceKind {
         match self {
             ResourceKind::Blueprint => &[crate::constants::MAP_BLUEPRINT_EXTENSION],
             ResourceKind::Prop => &["gpp"],
-            ResourceKind::Weapon | ResourceKind::Table | ResourceKind::Rig => &["toml"],
+            ResourceKind::Weapon | ResourceKind::Table | ResourceKind::Body | ResourceKind::Rig => &["toml"],
             ResourceKind::Clip => &["gpa"],
             ResourceKind::Material => &[crate::material::FILE_EXTENSION],
             ResourceKind::Decal => &["png"],
@@ -245,7 +249,7 @@ impl ResourceKind {
         match self {
             ResourceKind::Blueprint => 16 * MIB,
             ResourceKind::Prop | ResourceKind::Clip | ResourceKind::Material => MIB,
-            ResourceKind::Weapon | ResourceKind::Table | ResourceKind::Rig | ResourceKind::Icon => 256 * KIB,
+            ResourceKind::Weapon | ResourceKind::Table | ResourceKind::Body | ResourceKind::Rig | ResourceKind::Icon => 256 * KIB,
             ResourceKind::Decal => 8 * MIB,
             ResourceKind::Music => 32 * MIB,
             ResourceKind::Attribution => 64 * KIB,

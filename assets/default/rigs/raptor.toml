@@ -1,4 +1,4 @@
-# A rig a class can name in classes.toml with `rig = "raptor"`: two digitigrade legs, a long
+# A rig a class's body file can name with `rig = "raptor"`: two digitigrade legs, a long
 # neck, a tail, and short arms folded under the chest that grip a weapon as a humanoid's do.
 # The format is in `rigs/humanoid.toml`'s header and `documentation/skeleton-files.md`.
 #

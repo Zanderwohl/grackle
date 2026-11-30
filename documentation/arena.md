@@ -343,7 +343,7 @@ about 2.6 and 5.8 times a jump's height. Fired as you jump, airborne, it
 pushes 22.6 m/s, and crouched it hits the 25.4 m/s cap. The launcher's
 `damage` is the dial, and it is also what an enemy's splash costs.
 - **Mass, later.** Δv is the blast's number for every body today. A per-class
-  knockback scale (heavier classes are shoved less) goes in `classes.toml` when
+  knockback scale (heavier classes are shoved less) goes in a class's body file when
   there is more than one class to play.
 
 Hitscan gets no knockback to begin with.

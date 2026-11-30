@@ -170,7 +170,7 @@ Each layer has a **blend in** and a **blend out** in seconds, ramping
 blend out, so nothing pops. A finished one-shot fades out rather than being
 dropped, which replaces "seamless only because a deploy ends at zero offset".
 
-Defaults per layer are pack content, `layers.toml` beside `classes.toml`, so
+Defaults per layer are pack content, `layers.toml` beside `loadouts.toml`, so
 they are tuned without a rebuild. A clip may override its layer's numbers;
 absence means the layer's. The weapon layer fades in at zero, since a deploy
 starts below the frame and fading it in would show the hold first.

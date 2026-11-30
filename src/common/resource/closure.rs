@@ -25,8 +25,9 @@ pub struct Closure {
     pub problems: Vec<String>,
 }
 
-/// What every match loads whatever its map: the tables, every weapon file (the catalog is all of
-/// them) and the clips under `animations/` played by state or by name.
+/// What every match loads whatever its map: the tables, every weapon and body file (the catalog
+/// and the class builds are all of them) and the clips under `animations/` played by state or by
+/// name.
 pub fn match_roots(map: LogicalPath) -> Vec<Reference> {
     let mut roots = vec![Reference::File { path: map, optional: false }];
     roots.extend(TABLES.iter().map(|table| Reference::File {
@@ -34,6 +35,7 @@ pub fn match_roots(map: LogicalPath) -> Vec<Reference> {
         optional: true,
     }));
     roots.push(Reference::Folder { folder: ResourceKind::Weapon.folder().to_owned(), extension: "toml" });
+    roots.push(Reference::Folder { folder: ResourceKind::Body.folder().to_owned(), extension: "toml" });
     roots.push(Reference::Folder { folder: ResourceKind::Clip.folder().to_owned(), extension: "gpa" });
     roots
 }
@@ -204,7 +206,7 @@ mod tests {
         for needed in [
             "blueprints/arena.gmb",
             "loadouts.toml",
-            "classes.toml",
+            "bodies/raptor.toml",
             "taunts.toml",
             "weapons/rocket_launcher.toml",
             "props/rocket_launcher.gpp",

@@ -51,7 +51,7 @@ On connect and whenever anything changes, the server sends a **`Manifest`**: eve
 match needs, as `ResourceKey`, size, the label of the pack it came from, and its authors (below).
 It is the **closure** of what the match uses: the map, every prop, weapon, material, decal,
 spectator camera, music track and so on the map names, the weapon files and `loadouts.toml`,
-`classes.toml`, every rig and clip those name, `taunts.toml`, `modes.toml`, `layers.toml`, and the
+every body file under `bodies/`, every rig and clip those name, `taunts.toml`, `modes.toml`, `layers.toml`, and the
 sounds and particles the weapons name. Each kind states what it references (`fn references(bytes)
 -> Vec<LogicalPath>`), so the closure is computed by walking files, not by a list that has to be
 kept in step with the formats.

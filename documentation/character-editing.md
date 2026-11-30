@@ -4,7 +4,7 @@ The character editor shows a class's build under sliders and draws each joint's 
 the body ([skeleton-files.md](skeleton-files.md), "The character editor"). Nothing it does is
 saved. This plan covers:
 
-1. **Saving**: a class's build to `classes.toml` and a rig to `rigs/<name>.toml`, either in place
+1. **Saving**: a class's build to its body file and a rig to `rigs/<name>.toml`, either in place
    or as a copy under a new name in the user pack.
 2. **Editing constraints**, with a ragdoll dropped in the studio to test them, tuned by a
    `[ragdoll]` section in the rig file.
@@ -21,7 +21,7 @@ planned in detail here.
 | The editor's state, undo and studio | `src/character_editor/mod.rs` |
 | Its panels | `src/character_editor/ui.rs` |
 | The constraint display | `src/character_editor/constraints.rs` |
-| Class builds: format and loading | `assets/default/classes.toml`, `src/common/class_file.rs` |
+| Class builds: format and loading | `assets/default/bodies/<class>.toml`, `src/common/class_file.rs` |
 | Rig files: format, `build_rig`, `RigFile::check` | `src/common/skeleton/rig_file.rs` |
 | In-place TOML saving, the pattern to follow | `src/weapon_editor/save.rs` |
 | The ragdoll solver | `src/game/ragdoll.rs` |
@@ -30,8 +30,8 @@ planned in detail here.
 
 ### Two files, and the editor says which
 
-A class's **build** is `rig`, `scale`, `girth`, `belly` and `[lengths]`, one entry per class in
-`classes.toml`. A **rig** is its lengths, constraints and bones, in `rigs/<name>.toml`, shared by
+A class's **build** is `rig`, `scale`, `girth`, `belly` and `[lengths]`, its body file
+`bodies/<class>.toml`. A **rig** is its lengths, constraints and bones, in `rigs/<name>.toml`, shared by
 every class built on it: every humanoid class shares `humanoid.toml`.
 
 The Proportions tab edits the build. A new **Rig** tab, beside it, edits the rig. The Rig tab
@@ -47,12 +47,11 @@ entry is not touched, an edited one is merged so only changed values move, and c
 The default pack always ships with the game, so editing it in place is allowed. There are two
 ways to save:
 
-- **Save** writes in place: a build to the `classes.toml` of the pack it was read from, a rig to
-  the pack its file was read from, the default pack included. `ClassBuilds` does not record either
-  today, so loading has to.
+- **Save** writes in place: a build to its body file in the pack it was read from, a rig to the
+  pack its file was read from, the default pack included.
 - **Save as New…** writes a copy under a new name into the user pack: a rig as
   `assets/user/rigs/<new>.toml`, starting from the original's text so its comments carry over; a
-  class as a new entry in the user pack's `classes.toml`, `loadouts.toml` and `modes.toml` lists
+  class as a body file and entries in the user pack's `loadouts.toml` and `modes.toml` lists
   (see "New classes"). The editor then edits the copy. A name already taken in any pack is refused
   as it is typed, as the `NewDialog` refuses one.
 - `rigs/humanoid.toml` in the default pack is also compiled in (`rig::humanoid_file`), so saving
@@ -136,7 +135,7 @@ A new rig is a copy of an existing rig file, and needs no code. A new class does
 enum (`src/common/class.rs`), named in 254 places across 44 files, mostly tests and the
 `Mercenary` placeholder.
 
-`Class` becomes a key: a name read from `loadouts.toml` and `classes.toml`, interned so it stays
+`Class` becomes a key: a name read from `loadouts.toml` and the body files, interned so it stays
 `Copy` and cheap to replicate, with the shipped classes still available as named constants for
 code and tests that mean a particular one. **New Class…** copies an existing class's build and
 loadout entry under a new key into the user pack, and adds it to the modes that allowed the
@@ -207,10 +206,40 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
          `modes.toml` with the copy after the original (a whole mode entry, since a later pack
          replaces a mode's entry). The game's loaders read the three files again. Its name is the
          key read as words until a lang file names it.
-5. **Later: structure.**
-   - [ ] Add, rename and remove lengths, checked against every build's `[lengths]`.
-   - [ ] A bone's parent, direction, offset, length and constraint.
-   - [ ] Add and remove bones, with renames and removals checked against clips, limbs, feet,
-         hands and the anatomy by name; `RigFile::check` is where the check goes.
+5. **Characters modeled in the prop editor.** See "Characters from props" below.
+   - [x] Body files (`bodies/<class>.toml`) replace `classes.toml`, one per class; the shipped
+         file converted into twelve, identical in what they hold. Each is read by name for every
+         class the packs declare, sent to clients as a `Body` resource naming its rig, saved in
+         place, and copied whole (comments included) by New Class.
+   - [ ] `model` and `[[parts]]` on a body: the prop it is drawn from and which of its bodies
+         rides which bone, rigidly, bound in the rest pose at the body's own lengths; a bone
+         with no part keeps its generated mesh. The prop reaches clients with the body.
+   - [ ] A `character` archetype, and the prop editor's stand-in choosing a body to model round.
+   - [ ] The character editor's Model picker and part assignment: click a body then a bone, or
+         Auto by nearest bone; the mesh see-through while editing.
+   - [ ] Bone editing in the Rig tab: joint handles in the views, a bone's own or shared length,
+         rename, re-parent, add and remove, checked against clips, limbs, feet, hands and the
+         anatomy (`RigFile::check`).
+   - [ ] `clips_from`: a rig borrowing another rig's clips by bone name.
+6. **Later.**
+   - [ ] Skinning across joints.
    - [ ] Per-bone mesh profiles.
    - [ ] Drag handles on the cones and arcs, editing the stops directly.
+
+## Characters from props
+
+The flow: a character is modeled in the prop editor round a stand-in of its rig; the character
+editor imports it as the body's model; the skeleton is edited inside the mesh; the prop's bodies
+are assigned to bones; constraints and lengths are tuned; animations are watched on it.
+
+- **The rig file owns the skeleton; the prop is only the mesh.** Clips, limbs, feet, hands,
+  hitboxes, the ragdoll, IK and constraints all read a rig's bones by name, so a prop's own
+  `[[bones]]` do not become a second skeleton format.
+- **A body file is a character.** `bodies/<class>.toml` holds what `classes.toml` held for one
+  class (`rig`, `scale`, `girth`, `belly`, `[lengths]`) and, once modeled, its `model` and
+  `[[parts]]`. A rig keeps only the skeleton, so every humanoid still shares `humanoid.toml` and a
+  mesh of its own does not need a copy of it. New Class copies one body file.
+- **Parts are rigid first.** Each prop body rides one bone, its vertices taken into that bone's
+  frame in the rest pose at the body's own lengths, as today's generated meshes are placed. A
+  later length edit moves a part with its bone without reshaping it until it is bound again.
+  Skinning comes later, without changing the file.
