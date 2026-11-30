@@ -10,7 +10,7 @@ use std::path::Path;
 
 use toml_edit::{DocumentMut, Item, Value};
 
-use crate::common::toml_merge::{convert, merge, to_table};
+use crate::common::toml_merge::{convert, merge_at, to_table};
 
 use crate::common::weapon_file::{parse_weapon, weapon_path, WeaponEntry};
 
@@ -24,7 +24,9 @@ pub fn rewrite(original: &str, entry: &WeaponEntry) -> Result<String, String> {
     let mut doc: DocumentMut = original.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
     let after = to_table(entry)?;
     match &before {
-        Some(before) => merge(doc.as_table_mut(), &to_table(before)?, &after),
+        Some(before) => {
+            merge_at(&mut doc, &[], &to_table(before)?, &after);
+        }
         None => {
             for (field, value) in &after {
                 doc.insert(field, Item::Value(convert(value)));
@@ -200,7 +202,7 @@ mod tests {
             // Through the merge too, not only the shortcut for an unchanged entry.
             let mut doc: DocumentMut = text.parse().unwrap();
             let table = to_table(&entry).unwrap();
-            merge(doc.as_table_mut(), &table, &table);
+            merge_at(&mut doc, &[], &table, &table);
             assert_eq!(doc.to_string(), text, "{key}");
         }
     }

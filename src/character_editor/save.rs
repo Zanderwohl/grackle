@@ -7,12 +7,12 @@
 
 use std::path::{Path, PathBuf};
 
-use toml_edit::{DocumentMut, Item, TableLike};
+use toml_edit::{DocumentMut, Item};
 
 use crate::common::class_file::{BuildEntry, ClassFile, CLASSES_FILE, RIGS_DIR};
 use crate::common::skeleton::rig::Build;
 use crate::common::skeleton::rig_file::RigFile;
-use crate::common::toml_merge::{merge, renumber, to_table, write_atomically};
+use crate::common::toml_merge::{merge_at, to_table, write_atomically};
 
 pub fn classes_path(pack: &Path) -> PathBuf {
     pack.join(CLASSES_FILE)
@@ -47,10 +47,12 @@ pub fn rewrite_build(original: &str, key: &str, build: &Build) -> Result<String,
     }
     let mut doc: DocumentMut = original.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
     let after = to_table(&BuildEntry::from(build))?;
-    let entry = doc.get_mut("builds").and_then(Item::as_table_like_mut).and_then(|builds| builds.get_mut(key)).and_then(Item::as_table_like_mut);
-    match (before, entry) {
-        (Some(before), Some(entry)) => merge(entry, &to_table(&BuildEntry::from(&before))?, &after),
-        _ => insert_build(&mut doc, key, after)?,
+    let merged = match &before {
+        Some(before) => merge_at(&mut doc, &["builds", key], &to_table(&BuildEntry::from(before))?, &after),
+        None => false,
+    };
+    if !merged {
+        insert_build(&mut doc, key, after)?;
     }
     Ok(doc.to_string())
 }
@@ -104,8 +106,7 @@ pub fn rewrite_rig(original: &str, rig: &RigFile) -> Result<String, String> {
         return Ok(original.to_owned());
     }
     let mut doc: DocumentMut = original.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-    merge(doc.as_table_mut() as &mut dyn TableLike, &to_table(&before)?, &to_table(rig)?);
-    renumber(&mut doc);
+    merge_at(&mut doc, &[], &to_table(&before)?, &to_table(rig)?);
     Ok(doc.to_string())
 }
 

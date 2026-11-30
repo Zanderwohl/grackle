@@ -16,8 +16,24 @@ pub fn to_table<T: Serialize>(value: &T) -> Result<toml::Table, String> {
     }
 }
 
+/// `doc`'s table at `path` (keys from the root; empty for the root) merged with `after`, where
+/// `before` is what that table parsed to, then every table numbered again so arrays of tables are
+/// drawn in their edited order. `false` when there is no table at `path`.
+pub fn merge_at(doc: &mut toml_edit::DocumentMut, path: &[&str], before: &toml::Table, after: &toml::Table) -> bool {
+    let mut table: &mut dyn TableLike = doc.as_table_mut();
+    for key in path {
+        match table.get_mut(key).and_then(Item::as_table_like_mut) {
+            Some(nested) => table = nested,
+            None => return false,
+        }
+    }
+    merge(table, before, after);
+    renumber(doc);
+    true
+}
+
 /// `before` is what `old` parsed to, so a key it has and `old` lacks was left to its default.
-pub fn merge(old: &mut dyn TableLike, before: &toml::Table, after: &toml::Table) {
+fn merge(old: &mut dyn TableLike, before: &toml::Table, after: &toml::Table) {
     for (key, new) in after {
         let was = before.get(key);
         if was == Some(new) {
@@ -65,8 +81,12 @@ fn merge_tables(old: &mut ArrayOfTables, before: &[toml::Value], after: &[toml::
     let mut written = Vec::with_capacity(after.len());
     for (index, table) in after.iter().enumerate() {
         let toml::Value::Table(new) = table else { continue };
+        // By name, each original used once, so two entries sharing a name keep one each.
         let at = match named {
-            true => before.iter().position(|other| name_of(other) == name_of(table)),
+            true => before
+                .iter()
+                .enumerate()
+                .position(|(at, other)| name_of(other) == name_of(table) && existing.get(at).is_some_and(Option::is_some)),
             false => (index < before.len()).then_some(index),
         };
         let matched = at.and_then(|at| Some((before.get(at)?, existing.get_mut(at)?.take()?)));
@@ -87,12 +107,12 @@ fn merge_tables(old: &mut ArrayOfTables, before: &[toml::Value], after: &[toml::
 /// Tables are drawn in the order of their positions in the file they were parsed from, not in the
 /// order they stand in, so a reordered or added `[[entry]]` is drawn where it was or at the end.
 /// This numbers every table again: each where it stood, an array's entries together at its first
-/// one's place and in the array's order.
-pub fn renumber(doc: &mut toml_edit::DocumentMut) {
+/// one's place and in the array's order, and a table under an entry right after that entry.
+fn renumber(doc: &mut toml_edit::DocumentMut) {
     let mut keys = Vec::new();
-    collect(doc.as_table(), &mut keys);
+    collect(doc.as_table(), None, &mut keys);
     let mut order: Vec<usize> = (0..keys.len()).collect();
-    order.sort_by_key(|&index| (keys[index], index));
+    order.sort_by(|&a, &b| keys[a].cmp(&keys[b]).then(a.cmp(&b)));
     let mut rank = vec![0; keys.len()];
     for (place, &index) in order.iter().enumerate() {
         rank[index] = place;
@@ -101,20 +121,27 @@ pub fn renumber(doc: &mut toml_edit::DocumentMut) {
     assign(doc.as_table_mut(), &rank, &mut next);
 }
 
-/// Each table's sort key in walk order: its position, or for an array's entry its array's first
-/// position and its index.
-fn collect(table: &Table, keys: &mut Vec<(usize, usize)>) {
+/// Each table's sort key in walk order, compared element by element: its position; for an array's
+/// entry, its array's first position and its index; and under an entry, the entry's key, then 1,
+/// then its own, so it sorts after the entry and before the next one.
+fn collect(table: &Table, entry: Option<&[usize]>, keys: &mut Vec<Vec<usize>>) {
+    let under = |own: &[usize]| match entry {
+        Some(entry) => [entry, &[1], own].concat(),
+        None => own.to_vec(),
+    };
     for (_, item) in table.iter() {
         match item {
             Item::Table(nested) => {
-                keys.push((nested.position().unwrap_or(usize::MAX), 0));
-                collect(nested, keys);
+                let key = under(&[nested.position().unwrap_or(usize::MAX)]);
+                keys.push(key.clone());
+                collect(nested, entry.map(|_| key.as_slice()), keys);
             }
             Item::ArrayOfTables(tables) => {
                 let anchor = tables.iter().filter_map(Table::position).min().unwrap_or(usize::MAX);
                 for (index, nested) in tables.iter().enumerate() {
-                    keys.push((anchor, index));
-                    collect(nested, keys);
+                    let key = under(&[anchor, index]);
+                    keys.push(key.clone());
+                    collect(nested, Some(&key), keys);
                 }
             }
             _ => {}
@@ -203,8 +230,7 @@ mod tests {
         let mut doc: DocumentMut = text.parse().unwrap();
         let before: toml::Table = toml::from_str(text).unwrap();
         let after: toml::Table = toml::from_str(after).unwrap();
-        merge(doc.as_table_mut(), &before, &after);
-        renumber(&mut doc);
+        assert!(merge_at(&mut doc, &[], &before, &after));
         doc.to_string()
     }
 
@@ -219,7 +245,7 @@ mod tests {
         assert!(out.find("\"b\"") < out.find("\"a\""), "the order was not the edited one:\n{out}");
     }
 
-    /// Fails if a new entry is not added at the end or a removed one stays.
+    /// Fails if an added entry is missing or a removed one stays.
     #[test]
     fn an_array_of_tables_gains_and_loses_entries() {
         let text = "[[things]]\nname = \"a\"\n\n[[things]]\nname = \"b\"\n";
@@ -227,5 +253,24 @@ mod tests {
         let parsed: toml::Table = toml::from_str(&out).unwrap();
         let names: Vec<&str> = parsed["things"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["c", "b"]);
+    }
+
+    /// Fails if a table under an entry is left behind when its entry moves.
+    #[test]
+    fn a_table_under_an_entry_moves_with_it() {
+        let text = "[[things]]\nname = \"a\"\n[things.extra]\nsize = 1\n\n[[things]]\nname = \"b\"\n[things.extra]\nsize = 2\n";
+        let after = "[[things]]\nname = \"b\"\n[things.extra]\nsize = 2\n\n[[things]]\nname = \"new\"\n\n[[things]]\nname = \"a\"\n[things.extra]\nsize = 1\n";
+        let out = merged(text, after);
+        let parsed: toml::Table = toml::from_str(&out).unwrap();
+        let expected: toml::Table = toml::from_str(after).unwrap();
+        assert_eq!(parsed, expected, "an entry's table went to another entry:\n{out}");
+    }
+
+    /// Fails if a second entry with the same name loses its comments.
+    #[test]
+    fn two_entries_with_one_name_keep_one_each() {
+        let text = "[[things]]\nname = \"a\" # first\n\n[[things]]\nname = \"a\" # second\nsize = 1\n";
+        let out = merged(text, "[[things]]\nname = \"a\"\n\n[[things]]\nname = \"a\"\nsize = 2\n");
+        assert!(out.contains("# first") && out.contains("# second"), "a comment was lost:\n{out}");
     }
 }

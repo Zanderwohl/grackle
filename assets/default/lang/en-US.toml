@@ -1342,6 +1342,12 @@ hard = "Hard"
 soft = "Soft"
 center = "Center"
 
+[character_editor.rig.problems]
+rig = "The rig will not build: { why }"
+order = "Out of order: each value must be at or past the one to its left, hard to soft to center."
+rest = "The hard stops must include 0°, the rest pose."
+half_turn = "A hard stop cannot be past 180°."
+
 [character_editor.rig.axes]
 flex = "Flex"
 abduct = "Abduct"

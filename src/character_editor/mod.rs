@@ -159,6 +159,8 @@ pub struct CharacterEditor {
     pub rig: RigFile,
     rig_on_disk: Option<RigOnDisk>,
     pub request: Option<FileRequest>,
+    /// The draft rig and its name as last checked, and the problem found.
+    checked: Option<(RigFile, String, Option<String>)>,
     /// Why the last save or save-as failed.
     pub save_error: Option<String>,
     /// A name [`BodyClips`] answers; `None` is A-Pose.
@@ -190,6 +192,7 @@ impl Default for CharacterEditor {
             rig: crate::common::skeleton::rig::humanoid_file().clone(),
             rig_on_disk: None,
             request: None,
+            checked: None,
             save_error: None,
             clip: None,
             natural: false,
@@ -230,6 +233,16 @@ impl CharacterEditor {
     /// Built from the draft rig, or from the class table's while the draft does not build.
     pub fn skeleton(&self, builds: &ClassBuilds) -> Skeleton {
         crate::common::skeleton::rig_file::build_rig(&self.rig, &self.build).unwrap_or_else(|_| builds.skeleton(&self.build))
+    }
+
+    /// Why the draft rig will not build, checked again only when it changes.
+    pub fn rig_problem(&mut self) -> Option<String> {
+        let fresh = self.checked.as_ref().is_some_and(|(rig, name, _)| *rig == self.rig && *name == self.build.rig);
+        if !fresh {
+            let problem = self.rig.check(&self.build.rig).err();
+            self.checked = Some((self.rig.clone(), self.build.rig.clone(), problem));
+        }
+        self.checked.as_ref().and_then(|(_, _, problem)| problem.clone())
     }
 
     /// The rig file Save writes, once it has been read.
@@ -711,6 +724,19 @@ fn forget_unless_a_class(cache: &mut crate::game::body_mesh::BodyMeshCache, buil
     }
 }
 
+/// Whether two rigs differ in their constraints, or which constraint a bone names, and nothing else.
+fn differs_only_in_limits(a: &RigFile, b: &RigFile) -> bool {
+    let without = |rig: &RigFile| {
+        let mut rig = rig.clone();
+        rig.constraints.clear();
+        for bone in &mut rig.bones {
+            bone.constraint.clear();
+        }
+        rig
+    };
+    without(a) == without(b)
+}
+
 #[derive(Debug, Clone, PartialEq)]
 enum Showing<'a> {
     /// The rig's rest pose, with no animator.
@@ -757,21 +783,30 @@ fn pose_the_body(
     mut clip_assets: ResMut<Assets<Clip>>,
     mut cache: Option<ResMut<crate::game::body_mesh::BodyMeshCache>>,
     mut bodies: Query<
-        (Entity, &Skeleton, &mut Class, &mut Equipped, &mut ClipStack, &mut Pose, Option<&ForcedAnimation>),
+        (Entity, &mut Skeleton, &mut Class, &mut Equipped, &mut ClipStack, &mut Pose, Option<&ForcedAnimation>),
         With<CharacterBody>,
     >,
 ) {
-    let Some((body, skeleton, mut class, mut held, mut stack, mut pose, forced)) =
+    let Some((body, mut skeleton, mut class, mut held, mut stack, mut pose, forced)) =
         studio.body.and_then(|body| bodies.get_mut(body).ok())
     else {
         return;
     };
     class.set_if_neq(editor.class);
-    if *skeleton.build() != editor.build || studio.built_from.as_ref() != Some(&editor.rig) {
-        if let Some(cache) = cache.as_deref_mut() {
-            forget_unless_a_class(cache, skeleton.build(), &builds);
+    let build_changed = *skeleton.build() != editor.build;
+    if build_changed || studio.built_from.as_ref() != Some(&editor.rig) {
+        let only_limits = !build_changed && studio.built_from.as_ref().is_some_and(|was| differs_only_in_limits(was, &editor.rig));
+        let rebuilt = editor.skeleton(&builds);
+        if only_limits {
+            // Limits shape no part, and a changed `Skeleton` is a body whose parts are rebuilt, on
+            // every frame of a drag.
+            *skeleton.bypass_change_detection() = rebuilt;
+        } else {
+            if let Some(cache) = cache.as_deref_mut() {
+                forget_unless_a_class(cache, skeleton.build(), &builds);
+            }
+            commands.entity(body).insert(rebuilt);
         }
-        commands.entity(body).insert(editor.skeleton(&builds));
         studio.built_from = Some(editor.rig.clone());
     }
 
@@ -796,7 +831,7 @@ fn pose_the_body(
                 commands.entity(body).remove::<(SkeletonAnimator, ForcedAnimation)>();
             }
             *pose.bypass_change_detection() = match showing {
-                Showing::Natural => crate::common::skeleton::rig_file::RigFile::natural_pose(skeleton),
+                Showing::Natural => crate::common::skeleton::rig_file::RigFile::natural_pose(&skeleton),
                 _ => Pose::rest(),
             };
         }
@@ -1156,6 +1191,19 @@ mod tests {
         editor.undo();
         assert_eq!(editor.rig, saved);
         assert!(!editor.unsaved(&builds));
+    }
+
+    /// Fails if a limit edit is not told apart from one that changes a part's shape.
+    #[test]
+    fn only_a_limit_edit_keeps_the_bodys_parts() {
+        let rig = crate::common::skeleton::rig::humanoid_file().clone();
+        let mut limits = rig.clone();
+        edit_the_knee(&mut limits, -50.0);
+        limits.bones[1].constraint = "neck".into();
+        assert!(differs_only_in_limits(&rig, &limits));
+        let mut longer = rig.clone();
+        longer.lengths[0].length += 0.1;
+        assert!(!differs_only_in_limits(&rig, &longer));
     }
 
     fn a_pack_like_the_default() -> std::path::PathBuf {

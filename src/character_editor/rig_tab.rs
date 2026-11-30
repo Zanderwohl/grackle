@@ -17,13 +17,12 @@ const DEGREES: std::ops::RangeInclusive<f32> = -180.0..=180.0;
 /// What an axis starts as when it is first allowed to move, degrees.
 const NEW_AXIS: AxisEntry = AxisEntry { hard: [-10.0, 10.0], soft: None, center: 0.0 };
 
-/// The bones naming `constraint`, in the file's order.
 pub fn bones_sharing<'a>(rig: &'a RigFile, constraint: &str) -> Vec<&'a str> {
     rig.bones.iter().filter(|bone| bone.constraint == constraint).map(|bone| bone.name.as_str()).collect()
 }
 
-/// A copy of `bone`'s constraint under a name no constraint has, put after the original, which
-/// `bone` then names. The copy's name, or `None` for a bone the file does not have.
+/// `bone` given its own copy of its constraint, put after the original. The copy's name, or
+/// `None` for a bone the file lacks.
 pub fn duplicate_constraint(rig: &mut RigFile, bone: &str) -> Option<String> {
     let current = rig.bones.iter().find(|entry| entry.name == bone)?.constraint.clone();
     let at = rig.constraints.iter().position(|entry| entry.name == current)?;
@@ -47,8 +46,9 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds) {
         .filter_map(|(key, _)| Class::named(key).map(|class| class.name()))
         .collect();
     ui.label(get!("character_editor.rig.built_on", "classes", classes.join(", ")));
-    if let Err(problem) = editor.rig.check(&name) {
-        ui.colored_label(ui.visuals().error_fg_color, problem);
+    // The loader's own words for what failed; there are too many kinds to name each.
+    if let Some(problem) = editor.rig_problem() {
+        ui.colored_label(ui.visuals().error_fg_color, get!("character_editor.rig.problems.rig", "why", problem));
     }
     ui.separator();
 
@@ -60,7 +60,7 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds) {
             if ui.selectable_label(editor.joint.is_none(), none).clicked() {
                 editor.joint = None;
             }
-            let jointed: Vec<String> = editor.skeleton(builds).bones().iter().filter(|bone| bone.parent.is_some()).map(|bone| bone.name.to_owned()).collect();
+            let jointed: Vec<String> = editor.rig.bones.iter().filter(|bone| bone.parent.is_some()).map(|bone| bone.name.clone()).collect();
             for bone in jointed {
                 let chosen = editor.joint.as_deref() == Some(bone.as_str());
                 if ui.selectable_label(chosen, super::ui::bone_label(&bone)).clicked() {
@@ -124,9 +124,25 @@ fn axis_ui(ui: &mut Ui, key: &str, axis: &mut Option<AxisEntry>) {
         degrees(ui, &mut entry.center);
         ui.end_row();
     });
-    if let Some(problem) = entry.radians().problem() {
+    if let Some(problem) = axis_problem(entry) {
         ui.colored_label(ui.visuals().error_fg_color, problem);
     }
+}
+
+/// What `JointAxis::problem` refuses, in the reader's language, checked in the same order.
+pub fn axis_problem(entry: &AxisEntry) -> Option<String> {
+    let [hard_min, hard_max] = entry.hard;
+    let [soft_min, soft_max] = entry.soft.unwrap_or(entry.hard);
+    if !(hard_min <= soft_min && soft_min <= entry.center && entry.center <= soft_max && soft_max <= hard_max) {
+        return Some(get!("character_editor.rig.problems.order"));
+    }
+    if hard_min > 0.0 || hard_max < 0.0 {
+        return Some(get!("character_editor.rig.problems.rest"));
+    }
+    if hard_min < -180.0 || hard_max > 180.0 {
+        return Some(get!("character_editor.rig.problems.half_turn"));
+    }
+    None
 }
 
 fn degrees(ui: &mut Ui, value: &mut f32) -> bool {
@@ -141,8 +157,7 @@ mod tests {
         crate::common::skeleton::rig::humanoid_file().clone()
     }
 
-    /// Fails if editing a shared constraint does not reach every bone naming it, mirrored on the
-    /// right as the file states.
+    /// Fails if a shared constraint's edit misses a bone, or is not mirrored on the right.
     #[test]
     fn an_edit_to_a_shared_constraint_reaches_both_sides() {
         let mut rig = humanoid();
@@ -167,6 +182,21 @@ mod tests {
         assert_eq!(ConstraintEntry { name: shared.clone(), ..constraint(&copy) }, constraint(&shared));
         assert!(rig.check("humanoid").is_ok());
         assert_ne!(duplicate_constraint(&mut rig, "thigh.l").unwrap(), copy, "a second copy took the first's name");
+    }
+
+    /// Fails if the tab's problems and the loader's disagree about what is refused.
+    #[test]
+    fn the_tabs_problems_are_the_loaders() {
+        let cases = [
+            AxisEntry { hard: [-10.0, 10.0], soft: None, center: 0.0 },
+            AxisEntry { hard: [-10.0, 10.0], soft: Some([-12.0, 5.0]), center: 0.0 },
+            AxisEntry { hard: [-10.0, 10.0], soft: Some([-5.0, 5.0]), center: 8.0 },
+            AxisEntry { hard: [5.0, 10.0], soft: None, center: 6.0 },
+            AxisEntry { hard: [-190.0, 10.0], soft: None, center: 0.0 },
+        ];
+        for entry in cases {
+            assert_eq!(axis_problem(&entry).is_some(), entry.radians().problem().is_some(), "{entry:?}");
+        }
     }
 
     /// Fails if an edited constraint does not survive a save and a load.
