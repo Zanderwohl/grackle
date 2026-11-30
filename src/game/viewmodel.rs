@@ -406,6 +406,7 @@ fn dress_the_viewmodel_arms(
     mut palette: ResMut<BodyMaterials>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<LitMaterial>>,
+    mut models: crate::game::body_mesh::BodyModels,
     bodies: Query<
         (Entity, &Skeleton, Option<&Team>, Option<&PlayerColor>, Option<&BodyTint>, Option<&OnFire>),
         Viewed,
@@ -431,7 +432,8 @@ fn dress_the_viewmodel_arms(
         let Some((_, skeleton, team, player, tint, burning)) = body else { continue };
 
         let material = palette.get(body_look(team, player, tint, burning), &mut materials);
-        let handles = cache.handles(skeleton, &mut meshes).clone();
+        let model = models.model(skeleton.build(), &mut meshes, &mut materials);
+        let handles = cache.handles(skeleton, model, &mut meshes).clone();
 
         let mut arms = Vec::new();
         commands.entity(camera).with_children(|camera| {

@@ -297,7 +297,10 @@ it a loadout in `loadouts.toml`, which every loader of class data declares first
 class; a name comes from `class.names.{key}`, else the key read as words. The character editor's
 **New Class…** copies a class's build, loadout and modes into the user pack.
 
-What each class is *built* like is pack content: a body file per class, `assets/default/bodies/<class>.toml`,
+What each class is *built* like is pack content: a body file per class, `assets/default/bodies/<class>.toml`
+(its rig, sizes, and optionally a `model` prop whose `[[parts]]` each ride a bone rigidly, bound at
+the rest pose, drawn in the body's material by `BodyMeshCache` in place of that bone's generated
+mesh),
 read into the `ClassBuilds` resource by
 [`src/common/class_file.rs`](src/common/class_file.rs). A build taller than
 `TALLEST_CLASS_HEIGHT`, measured on the built rig, is dropped at load for the

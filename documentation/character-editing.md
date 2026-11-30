@@ -211,9 +211,11 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
          file converted into twelve, identical in what they hold. Each is read by name for every
          class the packs declare, sent to clients as a `Body` resource naming its rig, saved in
          place, and copied whole (comments included) by New Class.
-   - [ ] `model` and `[[parts]]` on a body: the prop it is drawn from and which of its bodies
+   - [x] `model` and `[[parts]]` on a body: the prop it is drawn from and which of its bodies
          rides which bone, rigidly, bound in the rest pose at the body's own lengths; a bone
-         with no part keeps its generated mesh. The prop reaches clients with the body.
+         with no part keeps its generated mesh. The prop reaches clients with the body. Parts
+         are drawn in the body's material, so a team's color still reads; a part on a bone the
+         rig lacks is dropped at load with a warning.
    - [ ] A `character` archetype, and the prop editor's stand-in choosing a body to model round.
    - [ ] The character editor's Model picker and part assignment: click a body then a bone, or
          Auto by nearest bone; the mesh see-through while editing.

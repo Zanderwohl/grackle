@@ -85,8 +85,9 @@ pub fn describe(path: &LogicalPath, bytes: &[u8]) -> Result<Described, String> {
         }
         ResourceKind::Table => describe_table(path, text()?),
         ResourceKind::Body => {
-            let rig = crate::common::class_file::rig_named_in(text()?)?;
-            Ok(Described { named: vec![Named::Rig(rig)], authors: Vec::new() })
+            let (rig, model) = crate::common::class_file::named_in_body(text()?)?;
+            let named = std::iter::once(Named::Rig(rig)).chain(model.map(Named::Prop)).collect();
+            Ok(Described { named, authors: Vec::new() })
         }
         ResourceKind::Rig
         | ResourceKind::Clip

@@ -283,6 +283,19 @@ mod tests {
         }
     }
 
+    /// Fails if a body's model is not sent with it.
+    #[test]
+    fn a_body_brings_its_model() {
+        let assets = Assets::new(Box::new(Memory(vec![
+            ("pack", "bodies/scout.toml", "rig = \"humanoid\"\nmodel = \"knight\"\n"),
+            ("pack", "props/knight.gpp", ""),
+            ("pack", "rigs/humanoid.toml", ""),
+        ])));
+        let roots = vec![Reference::Folder { folder: "bodies".into(), extension: "toml" }];
+        let closure = closure(&assets, &[PathBuf::from("pack")], &BTreeMap::new(), roots);
+        assert!(has(&closure, "props/knight.gpp"), "{:#?}", closure.manifest.entries);
+    }
+
     #[test]
     fn a_higher_pack_wins_and_a_folder_lists_each_path_once() {
         let assets = Assets::new(Box::new(Memory(vec![

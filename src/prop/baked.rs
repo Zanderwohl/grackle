@@ -145,6 +145,8 @@ pub struct BakedPart {
     pub material: Handle<LitMaterial>,
     /// Into [`BakedProp::rig`]; `None` rides on the prop itself.
     pub bone: Option<usize>,
+    /// The prop body it is part of, which a body file's parts name.
+    pub body: crate::prop::feature::BodyRef,
 }
 
 pub struct BakedProp {
@@ -328,7 +330,12 @@ fn bake_doc(
             if surface.style == Style::ForwardCamera {
                 fit_the_view_to_the_lens(&mut mesh, facing);
             }
-            BakedPart { mesh: meshes.add(mesh), material: surfaces.get(surface, materials), bone: bones[body] }
+            BakedPart {
+                mesh: meshes.add(mesh),
+                material: surfaces.get(surface, materials),
+                bone: bones[body],
+                body: built.bodies[body].0,
+            }
         })
         .collect();
     info!("Baked prop {name}");

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::assets::{AssetError, Assets};
 use crate::common::class::{Class, ClassBuilds, TALLEST_CLASS_HEIGHT};
-use crate::common::skeleton::rig::{Build, HUMANOID};
+use crate::common::skeleton::rig::{Build, Part, HUMANOID};
 use crate::common::skeleton::rig_file::RigFile;
 
 pub const BODIES_DIR: &str = "bodies";
@@ -40,17 +40,63 @@ pub(crate) struct BuildEntry {
     girth: f32,
     #[serde(default = "one")]
     belly: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    parts: Vec<PartEntry>,
+}
+
+/// A part as written: the body as the prop writes it (a feature id, or `{ feature, index, of }`)
+/// and the bone it rides.
+#[derive(Deserialize, Serialize, Clone, PartialEq, Debug)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PartEntry {
+    body: crate::prop::feature::BodyRef,
+    bone: String,
 }
 
 impl From<&Build> for BuildEntry {
     fn from(build: &Build) -> Self {
-        BuildEntry { rig: build.rig.clone(), scale: build.scale, lengths: build.lengths.clone(), girth: build.girth, belly: build.belly }
+        let parts = build
+            .parts
+            .iter()
+            .map(|part| PartEntry {
+                body: crate::prop::feature::BodyRef {
+                    feature: crate::prop::feature::PropFeatureId(part.feature),
+                    index: part.index,
+                    of: part.of,
+                },
+                bone: part.bone.clone(),
+            })
+            .collect();
+        BuildEntry {
+            rig: build.rig.clone(),
+            scale: build.scale,
+            lengths: build.lengths.clone(),
+            girth: build.girth,
+            belly: build.belly,
+            model: build.model.clone(),
+            parts,
+        }
     }
 }
 
 impl From<BuildEntry> for Build {
     fn from(entry: BuildEntry) -> Self {
-        Build { rig: entry.rig, scale: entry.scale, lengths: entry.lengths, girth: entry.girth, belly: entry.belly }
+        let parts = entry
+            .parts
+            .into_iter()
+            .map(|part| Part { feature: part.body.feature.0, index: part.body.index, of: part.body.of, bone: part.bone })
+            .collect();
+        Build {
+            rig: entry.rig,
+            scale: entry.scale,
+            lengths: entry.lengths,
+            girth: entry.girth,
+            belly: entry.belly,
+            model: entry.model,
+            parts,
+        }
     }
 }
 
@@ -73,6 +119,7 @@ pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
     }
 
     load_rigs(assets, packs, &mut builds);
+    drop_parts_on_no_bone(&mut builds);
     drop_the_too_tall(&mut builds);
 
     let missing: Vec<String> = Class::SHIPPED.into_iter()
@@ -85,9 +132,9 @@ pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
     builds
 }
 
-/// The rig a body file names, for [`crate::common::resource`].
-pub fn rig_named_in(text: &str) -> Result<String, String> {
-    toml::from_str::<BuildEntry>(text).map(|body| body.rig).map_err(|e| e.to_string())
+/// The rig a body file names, and its model if it has one, for [`crate::common::resource`].
+pub fn named_in_body(text: &str) -> Result<(String, Option<String>), String> {
+    toml::from_str::<BuildEntry>(text).map(|body| (body.rig, body.model)).map_err(|e| e.to_string())
 }
 
 /// A body file's build, unchecked.
@@ -182,6 +229,23 @@ fn check(build: &Build) -> Result<(), String> {
     Ok(())
 }
 
+/// A part naming a bone its rig lacks is dropped, so the bone keeps its generated mesh. Checked
+/// after the rigs are read, since a body file names its rig.
+fn drop_parts_on_no_bone(builds: &mut ClassBuilds) {
+    let keys: Vec<String> = builds.builds.keys().cloned().collect();
+    for key in keys {
+        let skeleton = builds.skeleton(&builds.builds[&key]);
+        let build = builds.builds.get_mut(&key).expect("listed above");
+        build.parts.retain(|part| {
+            let found = skeleton.index_of(&part.bone).is_some();
+            if !found {
+                warn!("The `{key}` body's part on `{}` is dropped: the {} rig has no such bone", part.bone, build.rig);
+            }
+            found
+        });
+    }
+}
+
 /// A build taller than spawns are checked for passes the editor and wedges a head in the ceiling
 /// at runtime. Measured off the built rig, so after the rigs are read.
 fn drop_the_too_tall(builds: &mut ClassBuilds) {
@@ -225,6 +289,7 @@ pub(crate) mod tests {
     /// Loads what `parse` read the way `load_builds` does after merging.
     fn finish(mut builds: ClassBuilds) -> ClassBuilds {
         load_rigs(&Assets::default(), &crate::common::assets::default_packs(), &mut builds);
+        drop_parts_on_no_bone(&mut builds);
         drop_the_too_tall(&mut builds);
         builds
     }
@@ -246,6 +311,24 @@ pub(crate) mod tests {
     fn a_length_that_is_not_positive_is_dropped() {
         let builds = parse("scout", "[lengths]\nleg = -0.5\n");
         assert!(builds.builds.is_empty());
+    }
+
+    /// Fails if a body file's model and parts are not read, a part on no bone is kept, or a build
+    /// with parts cannot cross the wire.
+    #[test]
+    fn a_body_names_its_model_and_which_bone_each_part_rides() {
+        let text = "model = \"knight\"\n\n[[parts]]\nbody = 3\nbone = \"head\"\n\n\
+                    [[parts]]\nbody = { feature = 4, index = 1, of = 2 }\nbone = \"tail\"\n";
+        let builds = finish(parse("scout", text));
+        let build = builds.of(Class::Scout);
+        assert_eq!(build.model.as_deref(), Some("knight"));
+        assert_eq!(build.parts, vec![Part { feature: 3, index: 0, of: 1, bone: "head".into() }], "the humanoid has no tail");
+
+        let bytes = postcard::to_allocvec(&build).unwrap();
+        assert_eq!(postcard::from_bytes::<Build>(&bytes).unwrap(), build);
+
+        let written = toml::to_string(&BuildEntry::from(&build)).unwrap();
+        assert_eq!(body_in(&written).unwrap(), build, "{written}");
     }
 
     /// The Mercenary built on the default pack's raptor.

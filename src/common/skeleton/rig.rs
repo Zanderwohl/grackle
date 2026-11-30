@@ -170,11 +170,35 @@ pub struct Build {
     pub lengths: std::collections::BTreeMap<String, f32>,
     pub girth: f32,
     pub belly: f32,
+    /// The prop under a pack's `props/` the body is drawn from, its frame the body's: feet at the
+    /// origin, facing `-Z`.
+    pub model: Option<String>,
+    /// Which of the model's bodies rides which bone. A bone with none keeps its generated mesh.
+    pub parts: Vec<Part>,
+}
+
+/// A body of a [`Build`]'s model that rides one bone rigidly, bound in the rest pose at the build's
+/// own lengths. The body is the prop's `BodyRef`, in plain fields so a corpse's build crosses the
+/// wire, where the `BodyRef`'s untagged form cannot.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Part {
+    pub feature: u32,
+    pub index: u32,
+    pub of: u32,
+    pub bone: String,
 }
 
 impl Default for Build {
     fn default() -> Self {
-        Build { rig: HUMANOID.to_string(), scale: 1.0, lengths: Default::default(), girth: 1.0, belly: 1.0 }
+        Build {
+            rig: HUMANOID.to_string(),
+            scale: 1.0,
+            lengths: Default::default(),
+            girth: 1.0,
+            belly: 1.0,
+            model: None,
+            parts: Vec::new(),
+        }
     }
 }
 

@@ -18,7 +18,10 @@ use crate::common::air_lit::{self, lit, LitMaterial};
 
 use crate::common::flame::OnFire;
 use crate::common::skeleton::mesh::body_meshes;
-use crate::common::skeleton::rig::Build;
+use crate::common::assets::Assets as PackAssets;
+use crate::common::skeleton::clip::Clip;
+use crate::common::skeleton::rig::{Build, Part};
+use crate::prop::baked::{BakedProp, PropCache, SurfaceMaterials};
 use crate::common::skeleton::{Pose, Skeleton};
 use crate::common::player_color::PlayerColor;
 use crate::common::team::Team;
@@ -31,6 +34,8 @@ use crate::game::skeleton::SkeletonRoot;
 #[derive(Component, Debug)]
 pub struct BodyMesh {
     parts: Vec<Entity>,
+    /// The [`BakedProp::bake`] of the build's model the parts were made from, if it had one.
+    model_bake: Option<u64>,
 }
 
 /// One drawn bone: an index into [`Skeleton::posed_bones`]'s list, read per
@@ -116,20 +121,42 @@ impl BodyMaterials {
     }
 }
 
+/// Each build's meshes, and the bake of its model they were made from.
 #[derive(Resource, Default)]
-pub struct BodyMeshCache(HashMap<BuildKey, Vec<Handle<Mesh>>>);
+pub struct BodyMeshCache(HashMap<BuildKey, (Option<u64>, Vec<Handle<Mesh>>)>);
 
 impl BodyMeshCache {
-    /// One handle per bone, in [`Skeleton::bones`] order, built on first ask.
+    /// One handle per bone, in [`Skeleton::bones`] order, built on first ask and again when the
+    /// build's model is baked anew. `model` is the build's model as baked, if it is.
     /// Public so the viewmodel's forearms use the same meshes.
     pub fn handles(
         &mut self,
         skeleton: &Skeleton,
+        model: Option<&BakedProp>,
         meshes: &mut Assets<Mesh>,
     ) -> &Vec<Handle<Mesh>> {
-        self.0.entry(BuildKey::of(skeleton.build())).or_insert_with(|| {
-            body_meshes(skeleton).into_iter().map(|mesh| meshes.add(mesh)).collect()
-        })
+        let bake = model.map(|model| model.bake);
+        let entry = self.0.entry(BuildKey::of(skeleton.build())).or_insert((bake, Vec::new()));
+        if entry.1.is_empty() || entry.0 != bake {
+            let pieces: Vec<(u32, u32, u32, Mesh)> = model
+                .into_iter()
+                .flat_map(|model| &model.parts)
+                .filter_map(|part| {
+                    let body = part.body;
+                    Some((body.feature.0, body.index, body.of, meshes.get(&part.mesh)?.clone()))
+                })
+                .collect();
+            let bound = bound_meshes(skeleton, &skeleton.build().parts, &pieces);
+            *entry = (
+                bake,
+                body_meshes(skeleton)
+                    .into_iter()
+                    .zip(bound)
+                    .map(|(generated, bound)| meshes.add(bound.unwrap_or(generated)))
+                    .collect(),
+            );
+        }
+        &entry.1
     }
 
     /// For a build nothing will ask for again: a character editor slider makes one per frame of a
@@ -139,10 +166,10 @@ impl BodyMeshCache {
     }
 }
 
-/// A [`Build`] as bit patterns: the rig, its scale, girth and belly, and its lengths. Exact
-/// equality is right: the numbers are copied from a class's table, not computed.
+/// A [`Build`] as bit patterns: the rig, its scale, girth and belly, its lengths, its model and
+/// its parts. Exact equality is right: the numbers are copied from a body file, not computed.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-struct BuildKey(String, [u32; 3], Vec<(String, u32)>);
+struct BuildKey(String, [u32; 3], Vec<(String, u32)>, Option<String>, Vec<Part>);
 
 impl BuildKey {
     fn of(build: &Build) -> BuildKey {
@@ -150,7 +177,111 @@ impl BuildKey {
             build.kind().to_string(),
             [build.scale.to_bits(), build.girth.to_bits(), build.belly.to_bits()],
             build.lengths.iter().map(|(name, meters)| (name.clone(), meters.to_bits())).collect(),
+            build.model.clone(),
+            build.parts.clone(),
         )
+    }
+}
+
+/// For each bone, the model's pieces its parts name, taken into that bone's frame in the rest
+/// pose, as one mesh; `None` for a bone with no part, or whose parts name nothing in the model.
+/// A piece is a prop body's `(feature, index, of)` and one of its meshes, in the prop's frame,
+/// which is the body's: feet at the origin, facing `-Z`.
+pub fn bound_meshes(skeleton: &Skeleton, parts: &[Part], pieces: &[(u32, u32, u32, Mesh)]) -> Vec<Option<Mesh>> {
+    let mut rest = Vec::with_capacity(skeleton.bones().len());
+    skeleton.each_posed_bone(&Pose::rest(), &Transform::IDENTITY, |bone| rest.push((bone.head, bone.rotation)));
+    (0..skeleton.bones().len())
+        .map(|index| {
+            let on: Vec<&Mesh> = parts
+                .iter()
+                .filter(|part| skeleton.index_of(&part.bone) == Some(index))
+                .flat_map(|part| {
+                    pieces
+                        .iter()
+                        .filter(move |(feature, at, of, _)| (*feature, *at, *of) == (part.feature, part.index, part.of))
+                        .map(|(.., mesh)| mesh)
+                })
+                .collect();
+            let (head, rotation) = rest[index];
+            (!on.is_empty()).then(|| into_bone_space(&on, head, rotation))
+        })
+        .collect()
+}
+
+/// `meshes` as one, moved from the body's frame into a bone's whose head and rotation are given.
+/// Laid out as a generated bone mesh is, positions, normals and UVs, so both draw with one pipeline.
+fn into_bone_space(meshes: &[&Mesh], head: Vec3, rotation: Quat) -> Mesh {
+    use bevy::mesh::{Indices, VertexAttributeValues};
+    let into = rotation.inverse();
+    let (mut positions, mut normals, mut uvs, mut indices) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for mesh in meshes {
+        let Some(VertexAttributeValues::Float32x3(from)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else { continue };
+        let first = positions.len() as u32;
+        positions.extend(from.iter().map(|p| (into * (Vec3::from_array(*p) - head)).to_array()));
+        match mesh.attribute(Mesh::ATTRIBUTE_NORMAL) {
+            Some(VertexAttributeValues::Float32x3(n)) if n.len() == from.len() => {
+                normals.extend(n.iter().map(|n| (into * Vec3::from_array(*n)).to_array()));
+            }
+            _ => normals.extend(std::iter::repeat_n([0.0, 1.0, 0.0], from.len())),
+        }
+        match mesh.attribute(Mesh::ATTRIBUTE_UV_0) {
+            Some(VertexAttributeValues::Float32x2(uv)) if uv.len() == from.len() => uvs.extend_from_slice(uv),
+            _ => uvs.extend(std::iter::repeat_n([0.0, 0.0], from.len())),
+        }
+        match mesh.indices() {
+            Some(found) => indices.extend(found.iter().map(|i| first + i as u32)),
+            None => indices.extend(first..positions.len() as u32),
+        }
+    }
+    Mesh::new(bevy::mesh::PrimitiveTopology::TriangleList, bevy::asset::RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+        .with_inserted_indices(Indices::U32(indices))
+}
+
+/// What baking a build's model needs. Optional, since the game's tests run with no prop cache;
+/// without one every bone keeps its generated mesh.
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct BodyModels<'w> {
+    cache: Option<ResMut<'w, PropCache>>,
+    packs: Option<Res<'w, PackAssets>>,
+    surfaces: Option<ResMut<'w, SurfaceMaterials>>,
+    clips: Option<ResMut<'w, Assets<Clip>>>,
+}
+
+impl BodyModels<'_> {
+    /// `build`'s model, baked on first ask; `None` if it has none or it cannot be found.
+    pub fn model(&mut self, build: &Build, meshes: &mut Assets<Mesh>, materials: &mut Assets<LitMaterial>) -> Option<&BakedProp> {
+        let name = build.model.as_deref()?;
+        let (Some(cache), Some(packs), Some(surfaces), Some(clips)) =
+            (self.cache.as_mut(), self.packs.as_ref(), self.surfaces.as_mut(), self.clips.as_mut())
+        else {
+            return None;
+        };
+        cache.ensure(name, packs, meshes, materials, surfaces, clips)
+    }
+}
+
+/// Marks a body's rig changed, so [`build_body_meshes`] dresses it again, when its build's model
+/// was baked anew or forgotten since its parts were made: saved in the prop editor, or the
+/// server's copy arriving on a client.
+fn rebuild_for_new_models(
+    models: Option<Res<PropCache>>,
+    mut seen: Local<(u64, u64)>,
+    mut bodies: Query<(&mut Skeleton, &BodyMesh)>,
+) {
+    let Some(models) = models else { return };
+    let now = (models.generation(), models.bakes());
+    if *seen == now {
+        return;
+    }
+    *seen = now;
+    for (mut skeleton, mesh) in &mut bodies {
+        let Some(name) = skeleton.build().model.as_deref() else { continue };
+        if !models.knows(name) || models.get(name).map(|model| model.bake) != mesh.model_bake {
+            skeleton.set_changed();
+        }
     }
 }
 
@@ -163,7 +294,7 @@ impl Plugin for BodyMeshPlugin {
             .init_resource::<BodyMaterials>()
             // `recolor_bodies` after the build, so a body lit on the frame it
             // is dressed ends up lit.
-            .add_systems(Update, (build_body_meshes, recolor_bodies).chain())
+            .add_systems(Update, (rebuild_for_new_models, build_body_meshes, recolor_bodies).chain())
             .add_systems(Update, hide_own_body)
             // Before propagation, or every body is drawn a frame behind its
             // bones.
@@ -180,6 +311,7 @@ fn build_body_meshes(
     mut cache: ResMut<BodyMeshCache>,
     mut palette: ResMut<BodyMaterials>,
     mut materials: ResMut<Assets<LitMaterial>>,
+    mut models: BodyModels,
     bodies: Query<
         (
             Entity,
@@ -204,7 +336,9 @@ fn build_body_meshes(
 
         let material = palette.get(body_look(team, player, tint, burning), &mut materials);
 
-        let handles = cache.handles(skeleton, &mut meshes);
+        let model = models.model(skeleton.build(), &mut meshes, &mut materials);
+        let model_bake = model.map(|model| model.bake);
+        let handles = cache.handles(skeleton, model, &mut meshes);
 
         let mut parts = Vec::with_capacity(handles.len());
         for (index, handle) in handles.iter().enumerate() {
@@ -229,7 +363,7 @@ fn build_body_meshes(
             }
             parts.push(part.id());
         }
-        hang_parts(&mut commands, body, parts.clone(), BodyMesh { parts });
+        hang_parts(&mut commands, body, parts.clone(), BodyMesh { parts, model_bake });
     }
 }
 
@@ -363,6 +497,35 @@ mod tests {
     use crate::common::skeleton::rig::{bone, humanoid};
 
     use bevy::ecs::system::RunSystemOnce;
+
+    fn positions(mesh: &Mesh) -> Vec<Vec3> {
+        match mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
+            Some(bevy::mesh::VertexAttributeValues::Float32x3(values)) => values.iter().copied().map(Vec3::from_array).collect(),
+            _ => panic!("no positions"),
+        }
+    }
+
+    /// Fails if a part is not taken into its bone's frame, so that placed at rest it is drawn where
+    /// it was modeled, or if a bone with no part loses its generated mesh.
+    #[test]
+    fn a_bound_part_is_drawn_where_it_was_modeled() {
+        let skeleton = humanoid(Build::default());
+        let modeled = [Vec3::new(0.0, 1.7, 0.0), Vec3::new(0.1, 1.8, 0.0), Vec3::new(0.0, 1.8, -0.1)];
+        let piece = Mesh::new(bevy::mesh::PrimitiveTopology::TriangleList, bevy::asset::RenderAssetUsages::default())
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, modeled.map(|p| p.to_array()).to_vec());
+        let parts = [Part { feature: 7, index: 0, of: 1, bone: "head".into() }];
+        let other = (8, 0, 1, piece.clone());
+        let bound = bound_meshes(&skeleton, &parts, &[(7, 0, 1, piece), other]);
+
+        let head = skeleton.index_of("head").unwrap();
+        let rest = skeleton.posed_bone(&Pose::rest(), &Transform::IDENTITY, head);
+        let drawn: Vec<Vec3> = positions(bound[head].as_ref().unwrap()).into_iter().map(|p| rest.rotation * p + rest.head).collect();
+        for (drawn, modeled) in drawn.iter().zip(modeled) {
+            assert!(drawn.abs_diff_eq(modeled, 1e-5), "drawn at {drawn}, modeled at {modeled}");
+        }
+        assert_eq!(drawn.len(), 3, "a piece of another prop body came along");
+        assert_eq!(bound.iter().filter(|mesh| mesh.is_some()).count(), 1);
+    }
 
     /// Only the local body is hidden; `With<Player>` would hide every body.
     #[test]
