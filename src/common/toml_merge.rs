@@ -27,13 +27,15 @@ pub fn merge_at(doc: &mut toml_edit::DocumentMut, path: &[&str], before: &toml::
             None => return false,
         }
     }
-    merge(table, before, after);
+    merge(table, before, after, true);
     renumber(doc);
     true
 }
 
 /// `before` is what `old` parsed to, so a key it has and `old` lacks was left to its default.
-fn merge(old: &mut dyn TableLike, before: &toml::Table, after: &toml::Table) {
+/// `headed` is whether `old` is written under a header rather than inline, so it may hold
+/// `[[arrays of tables]]`.
+fn merge(old: &mut dyn TableLike, before: &toml::Table, after: &toml::Table, headed: bool) {
     for (key, new) in after {
         let was = before.get(key);
         if was == Some(new) {
@@ -51,13 +53,25 @@ fn merge(old: &mut dyn TableLike, before: &toml::Table, after: &toml::Table) {
             continue;
         }
         match old.get_mut(key) {
-            Some(item) => match (was, new, item.as_table_like_mut()) {
-                (Some(toml::Value::Table(was)), toml::Value::Table(new), Some(nested)) => merge(nested, was, new),
-                _ => replace(item, new),
-            },
-            None => {
-                old.insert(key, Item::Value(convert(new)));
+            Some(item) => {
+                let nested_headed = item.is_table();
+                match (was, new, item.as_table_like_mut()) {
+                    (Some(toml::Value::Table(was)), toml::Value::Table(new), Some(nested)) => merge(nested, was, new, nested_headed),
+                    _ => replace(item, new),
+                }
             }
+            None => match new {
+                toml::Value::Array(items) if headed && !items.is_empty() && items.iter().all(toml::Value::is_table) => {
+                    let mut tables = ArrayOfTables::new();
+                    for item in items.iter().filter_map(toml::Value::as_table) {
+                        tables.push(table_of(item));
+                    }
+                    old.insert(key, Item::ArrayOfTables(tables));
+                }
+                _ => {
+                    old.insert(key, Item::Value(convert(new)));
+                }
+            },
         }
     }
     // Only keys serde knows: one it ignores is somebody's, not ours to drop.
@@ -92,7 +106,7 @@ fn merge_tables(old: &mut ArrayOfTables, before: &[toml::Value], after: &[toml::
         let matched = at.and_then(|at| Some((before.get(at)?, existing.get_mut(at)?.take()?)));
         written.push(match matched {
             Some((toml::Value::Table(was), mut kept)) => {
-                merge(&mut kept, was, new);
+                merge(&mut kept, was, new, true);
                 kept
             }
             _ => table_of(new),

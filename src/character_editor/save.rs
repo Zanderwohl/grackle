@@ -283,6 +283,27 @@ mod tests {
         assert_eq!(build_in(&added).unwrap(), Some(scout));
     }
 
+    /// Fails if a model and its parts are not written into a body file in place, or do not read
+    /// back, or rebinding one part rewrites another.
+    #[test]
+    fn a_model_and_its_parts_are_written_in_place() {
+        use crate::common::skeleton::rig::Part;
+        let text = std::fs::read_to_string(body_file(Path::new(DEFAULT), "scout")).unwrap();
+        let mut scout = crate::common::class::ClassBuilds::shipped().builds["scout"].clone();
+        scout.model = Some("knight".into());
+        scout.parts = vec![
+            Part { feature: 3, index: 0, of: 1, bone: "head".into() },
+            Part { feature: 5, index: 1, of: 2, bone: "chest".into() },
+        ];
+        let out = rewrite_build(&text, &scout).unwrap();
+        assert!(out.starts_with(text.lines().next().unwrap()), "the comments went:\n{out}");
+        assert_eq!(build_in(&out).unwrap(), Some(scout.clone()), "{out}");
+
+        scout.parts[1].bone = "spine".into();
+        let again = rewrite_build(&out, &scout).unwrap();
+        assert_eq!(changed_lines(&out, &again), ["bone = \"spine\""], "{again}");
+    }
+
     /// Fails if a file edited since it was read is written over.
     #[test]
     fn a_file_changed_on_disk_is_refused() {

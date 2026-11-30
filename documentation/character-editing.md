@@ -219,8 +219,12 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
    - [x] A `character` archetype, and the prop editor's stand-in choosing a body to model round:
          the chosen class's build stands at the origin facing `-Z` in both workspaces, not
          movable, and a new character prop starts with it shown.
-   - [ ] The character editor's Model picker and part assignment: click a body then a bone, or
-         Auto by nearest bone; the mesh see-through while editing.
+   - [x] The character editor's Model picker and part assignment: click a body then a bone, or
+         Auto by nearest bone; the mesh see-through while editing. A **Model** tab beside Rig
+         lists every pack's character props and a row per prop body with its bone; while it is up
+         the View draws the model at 35% over the bones in place of the body (the Silhouette
+         keeps the body as drawn in a match), a bound body carried by its bone and an unbound one
+         where it was modeled. A part naming a body the model lacks is listed with Remove.
    - [ ] Bone editing in the Rig tab: joint handles in the views, a bone's own or shared length,
          rename, re-parent, add and remove, checked against clips, limbs, feet, hands and the
          anatomy (`RigFile::check`).

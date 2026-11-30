@@ -32,6 +32,7 @@ enum CharacterTab {
     Animations,
     Proportions,
     Rig,
+    Model,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +53,7 @@ impl Default for CharacterPanels {
     fn default() -> Self {
         Self {
             left: DockState::new(vec![CharacterTab::Animations]),
-            right: DockState::new(vec![CharacterTab::Proportions, CharacterTab::Rig]),
+            right: DockState::new(vec![CharacterTab::Proportions, CharacterTab::Rig, CharacterTab::Model]),
             naming: None,
         }
     }
@@ -69,6 +70,7 @@ struct Tabs<'a> {
     builds: &'a ClassBuilds,
     clips: &'a BodyClips,
     catalog: Option<&'a WeaponCatalog>,
+    model: &'a super::model::CharacterModel,
 }
 
 impl TabViewer for Tabs<'_> {
@@ -79,6 +81,7 @@ impl TabViewer for Tabs<'_> {
             CharacterTab::Animations => "character_animations",
             CharacterTab::Proportions => "character_proportions",
             CharacterTab::Rig => "character_rig",
+            CharacterTab::Model => "character_model",
         })
     }
 
@@ -87,6 +90,7 @@ impl TabViewer for Tabs<'_> {
             CharacterTab::Animations => get!("character_editor.tabs.animations").into(),
             CharacterTab::Proportions => get!("character_editor.tabs.proportions").into(),
             CharacterTab::Rig => get!("character_editor.tabs.rig").into(),
+            CharacterTab::Model => get!("character_editor.tabs.model").into(),
         }
     }
 
@@ -98,6 +102,10 @@ impl TabViewer for Tabs<'_> {
             }
             CharacterTab::Rig => {
                 egui::ScrollArea::vertical().show(ui, |ui| super::rig_tab::rig_ui(ui, self.editor, self.builds, self.report));
+            }
+            CharacterTab::Model => {
+                self.editor.editing_parts = true;
+                egui::ScrollArea::vertical().show(ui, |ui| self.model_ui(ui));
             }
         }
     }
@@ -140,6 +148,101 @@ impl Tabs<'_> {
                 }
             }
         });
+    }
+
+    fn model_ui(&mut self, ui: &mut Ui) {
+        use super::model::{bind, body_of, bone_of, nearest_bones, names};
+        let current = self.editor.build.model.clone();
+        let mut chosen = current.clone();
+        egui::ComboBox::from_label(get!("character_editor.model.model"))
+            .selected_text(chosen.clone().unwrap_or_else(|| get!("character_editor.model.none")))
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut chosen, None, get!("character_editor.model.none"));
+                let listed = self.model.choices().iter().cloned().chain(current.clone().filter(|name| !self.model.choices().contains(name)));
+                for name in listed {
+                    ui.selectable_value(&mut chosen, Some(name.clone()), name);
+                }
+            });
+        if self.model.choices().is_empty() {
+            ui.weak(get!("character_editor.model.no_characters"));
+        }
+        if chosen != current {
+            // Parts name the old model's bodies, which mean nothing in another.
+            self.editor.build.model = chosen;
+            self.editor.build.parts.clear();
+            self.editor.part = None;
+        }
+        let Some(name) = self.editor.build.model.clone() else { return };
+        let pieces = match self.model.pieces(&name) {
+            None => return,
+            Some(Err(why)) => {
+                ui.colored_label(ui.visuals().error_fg_color, get!("character_editor.model.unreadable", "name", &name, "why", why));
+                return;
+            }
+            Some(Ok(pieces)) => pieces,
+        };
+        let skeleton = self.editor.skeleton(self.builds);
+        ui.horizontal(|ui| {
+            if ui.button(get!("character_editor.model.auto")).clicked() {
+                for (piece, bone) in pieces.iter().zip(nearest_bones(&skeleton, pieces)) {
+                    bind(&mut self.editor.build, piece.body, Some(bone));
+                }
+            }
+            if ui.add_enabled(!self.editor.build.parts.is_empty(), egui::Button::new(get!("character_editor.model.clear"))).clicked() {
+                self.editor.build.parts.clear();
+            }
+        });
+        if let Some(picked) = self.editor.part.and_then(|body| pieces.iter().find(|piece| piece.body == body)) {
+            ui.label(get!("character_editor.model.pick_bone", "name", &picked.name));
+        }
+        ui.separator();
+
+        let bones: Vec<&'static str> = skeleton.bones().iter().map(|bone| bone.name).collect();
+        let unbound = get!("character_editor.model.unbound");
+        egui::Grid::new("character_model_parts").num_columns(2).striped(true).show(ui, |ui| {
+            for piece in pieces {
+                let picked = self.editor.part == Some(piece.body);
+                if ui.selectable_label(picked, &piece.name).clicked() {
+                    self.editor.part = (!picked).then_some(piece.body);
+                }
+                let riding = bone_of(&self.editor.build, piece.body).map(str::to_owned);
+                let mut wanted = riding.clone();
+                egui::ComboBox::from_id_salt(("character_part_bone", piece.body))
+                    .selected_text(wanted.as_deref().map(super::ui::bone_label).unwrap_or_else(|| unbound.clone()))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut wanted, None, unbound.clone());
+                        for bone in &bones {
+                            ui.selectable_value(&mut wanted, Some((*bone).to_owned()), bone_label(bone));
+                        }
+                    });
+                if wanted != riding {
+                    bind(&mut self.editor.build, piece.body, wanted.as_deref());
+                }
+                ui.end_row();
+            }
+        });
+
+        // A part whose body the model no longer has, as after a feature is deleted.
+        let missing: Vec<crate::common::skeleton::rig::Part> = self
+            .editor
+            .build
+            .parts
+            .iter()
+            .filter(|part| !pieces.iter().any(|piece| names(part, piece.body)))
+            .cloned()
+            .collect();
+        for part in missing {
+            ui.horizontal(|ui| {
+                let body = body_of(&part);
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    get!("character_editor.model.missing", "body", format!("#{}", part.feature), "bone", bone_label(&part.bone)),
+                );
+                if ui.small_button(get!("character_editor.model.remove")).clicked() {
+                    bind(&mut self.editor.build, body, None);
+                }
+            });
+        }
     }
 
     fn proportions_ui(&mut self, ui: &mut Ui) {
@@ -212,7 +315,13 @@ fn panels(
     mut orbit: ResMut<Orbit>,
     mut rects: ResMut<ViewRects>,
     studio: Res<Studio>,
-    (builds, clips, catalog, assets): (Res<ClassBuilds>, Res<BodyClips>, Option<Res<WeaponCatalog>>, Res<crate::common::assets::Assets>),
+    (builds, clips, catalog, assets, model): (
+        Res<ClassBuilds>,
+        Res<BodyClips>,
+        Option<Res<WeaponCatalog>>,
+        Res<crate::common::assets::Assets>,
+        Res<super::model::CharacterModel>,
+    ),
     mut next_mode: ResMut<NextState<AppMode>>,
     // Optional: a build with no `NetPlugin` is a closed game, its own authority.
     role: Option<Res<NetRole>>,
@@ -265,7 +374,9 @@ fn panels(
     });
 
     name_question(&ctx, &mut panels.naming, &mut editor, &assets);
-    let mut tabs = Tabs { report: studio.drop_report(), editor: &mut editor, builds: &builds, clips: &clips, catalog: catalog.as_deref() };
+    editor.editing_parts = false;
+    let mut tabs =
+        Tabs { report: studio.drop_report(), editor: &mut editor, builds: &builds, clips: &clips, catalog: catalog.as_deref(), model: &model };
     let CharacterPanels { left, right, .. } = &mut *panels;
     let dock_frame = crate::common::dock::dock_panel_frame(window_ui.style());
     egui::Panel::left("character_left").resizable(true).default_size(260.0).frame(dock_frame).show(&mut window_ui, |ui| {
@@ -424,6 +535,18 @@ fn views(
         }
 
         let response = ui.interact(rect, Id::new(("character_view", index)), egui::Sense::click_and_drag());
+        if pane == Pane::View
+            && editor.editing_parts
+            && response.clicked()
+            && let Some(at) = response.interact_pointer_pos()
+        {
+            let from = at - rect.center();
+            editor.click = Some(super::model::ViewClick {
+                at: Vec2::new(from.x / (rect.width() * 0.5), -from.y / (rect.height() * 0.5)),
+                aspect: rect.width() / rect.height().max(1.0),
+                points_high: rect.height(),
+            });
+        }
         let delta = response.drag_delta();
         let sliding = response.dragged_by(egui::PointerButton::Middle)
             || (response.dragged() && ui.input(|input| input.modifiers.shift));

@@ -1396,10 +1396,24 @@ too_tall = "Not saved: { height } cm is taller than the { limit } cm a spawn poi
 left = "{ name } (left)"
 right = "{ name } (right)"
 
+[character_editor.model]
+model = "Model"
+none = "None"
+no_characters = "No prop's archetype is Character"
+not_found = "it is in no pack"
+unreadable = "{ name } could not be read: { why }"
+auto = "Bind Each to the Nearest Bone"
+clear = "Unbind All"
+pick_bone = "Pick a bone for { name }"
+unbound = "—"
+missing = "A part names body { body } on { bone }, which the model does not have"
+remove = "Remove"
+
 [character_editor.tabs]
 animations = "Animations"
 proportions = "Proportions"
 rig = "Rig"
+model = "Model"
 
 [character_editor.speed]
 title = "Speed"

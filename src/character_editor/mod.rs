@@ -6,6 +6,7 @@
 //! [`walk_in_place`] drive this body themselves, before the game's pose chain.
 
 pub mod constraints;
+pub mod model;
 pub mod drop;
 pub mod rig_tab;
 pub mod save;
@@ -183,6 +184,11 @@ pub struct CharacterEditor {
     pub dropping: bool,
     pub shove: drop::Shove,
     pub layout: Layout,
+    /// Whether the Model tab is up, set by the panels each frame it is drawn.
+    pub editing_parts: bool,
+    /// The prop body picked in the Model tab or the View, which a click on a bone binds.
+    pub part: Option<crate::prop::feature::BodyRef>,
+    pub click: Option<model::ViewClick>,
     /// Whether `build` has been taken from the class table, which waits for the mode to open.
     loaded: bool,
     undo: Vec<Shape>,
@@ -213,6 +219,9 @@ impl Default for CharacterEditor {
             dropping: false,
             shove: drop::Shove::default(),
             layout: Layout::default(),
+            editing_parts: false,
+            part: None,
+            click: None,
             loaded: false,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -1125,19 +1134,21 @@ impl Plugin for CharacterEditorPlugin {
             .init_resource::<Orbit>()
             .init_resource::<ViewRects>()
             .init_resource::<Studio>()
+            .init_resource::<model::CharacterModel>()
             .init_resource::<BodyClips>()
             .init_resource::<StartInCharacterEditor>()
             .insert_gizmo_config(CharacterGizmos, gizmos)
             // Ungated: it has to run in whatever mode the process started in.
             .add_systems(Update, (start_in_the_character_editor, free_retired_images))
-            .add_systems(OnEnter(AppMode::Character), open_the_studio)
-            .add_systems(OnExit(AppMode::Character), (close_the_studio, constraints::clear_the_marks))
+            .add_systems(OnEnter(AppMode::Character), (open_the_studio, model::forget_the_model))
+            .add_systems(OnExit(AppMode::Character), (close_the_studio, constraints::clear_the_marks, model::clear_the_model))
             .add_systems(
                 Update,
                 (
                     (pose_the_body, walk_in_place).chain().before(crate::game::skeleton::advance_animators),
                     (size_the_views, place_the_cameras, measure_the_labels, tint_the_labels),
                     (know_the_rig_on_disk, answer_file_requests).chain(),
+                    (model::read_the_model, model::pick_in_the_view, model::hide_the_body_while_modeling).chain(),
                 )
                     .run_if(in_state(AppMode::Character)),
             )
@@ -1146,6 +1157,7 @@ impl Plugin for CharacterEditorPlugin {
                 (
                     draw_the_hitboxes.after(TransformSystems::Propagate),
                     (constraints::build_the_marks, constraints::place_the_marks).chain().before(TransformSystems::Propagate),
+                    model::draw_the_model.before(TransformSystems::Propagate),
                 )
                     .run_if(in_state(AppMode::Character)),
             )

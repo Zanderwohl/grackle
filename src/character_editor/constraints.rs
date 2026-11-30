@@ -255,7 +255,7 @@ pub(super) fn place_the_marks(
 ) {
     let Some((skeleton, pose, root)) = bodies.iter().next() else { return };
     let Some(looks) = marks.materials.as_ref() else { return };
-    if !any_shown(&editor) && !editor.show_bones {
+    if !any_shown(&editor) && !editor.show_bones && !editor.editing_parts {
         for (_, _, mut visibility, _) in &mut entities {
             visibility.set_if_neq(Visibility::Hidden);
         }
@@ -285,7 +285,7 @@ pub(super) fn place_the_marks(
     }
 
     for (index, bone) in posed.iter().enumerate() {
-        if editor.show_bones {
+        if editor.show_bones || editor.editing_parts {
             gizmos.line(bone.head, bone.tail, BONE);
         }
         if !shown(index) {

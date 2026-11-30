@@ -418,7 +418,7 @@ pub fn point_under<T: Clone, P: Fn(Vec3) -> Option<Vec2>>(
 
 /// The point of segment `a`–`b` nearest the line through `origin` along
 /// `direction`.
-fn closest_on_segment(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3) -> Vec3 {
+pub(crate) fn closest_on_segment(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3) -> Vec3 {
     let along = b - a;
     let w = a - origin;
     let (dd, da, aa) = (direction.dot(direction), direction.dot(along), along.dot(along));

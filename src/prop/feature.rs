@@ -997,7 +997,7 @@ impl Evaluated {
 
 /// Möller–Trumbore, from either side: an inside-out face can still be seen
 /// and clicked.
-fn ray_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
+pub(crate) fn ray_triangle(origin: Vec3, direction: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
     let ab = b - a;
     let ac = c - a;
     let p = direction.cross(ac);
