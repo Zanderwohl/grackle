@@ -9,7 +9,7 @@ use bevy_egui::egui::{self, Ui};
 
 use super::CharacterEditor;
 use crate::common::class::{Class, ClassBuilds};
-use crate::common::skeleton::rig_file::{AxisEntry, ConstraintEntry, RigFile};
+use crate::common::skeleton::rig_file::{AxisEntry, ConstraintEntry, RagdollEntry, RigFile};
 use crate::get;
 
 /// Degrees: a stop past half a turn is refused by the loader.
@@ -33,7 +33,7 @@ pub fn duplicate_constraint(rig: &mut RigFile, bone: &str) -> Option<String> {
     Some(name)
 }
 
-pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds) {
+pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, report: Option<super::drop::Report>) {
     let name = editor.build.rig.clone();
     match editor.rig_file() {
         Some(path) => ui.label(get!("character_editor.rig.file", "path", path.display().to_string())),
@@ -69,6 +69,10 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds) {
             }
         });
     ui.checkbox(&mut editor.show_all_constraints, get!("character_editor.constraints.show_all"));
+    ui.separator();
+    ragdoll_ui(ui, &mut editor.rig.ragdoll);
+    ui.separator();
+    drop_ui(ui, editor, report);
 
     let Some(bone) = editor.joint.clone() else { return };
     let Some(current) = editor.rig.bones.iter().find(|entry| entry.name == bone).map(|entry| entry.constraint.clone()) else { return };
@@ -96,6 +100,65 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds) {
         ui.separator();
         axis_ui(ui, key, axis);
     }
+}
+
+/// `[ragdoll]`, shown as it is in force: a value the file leaves out reads as the default, and is
+/// written only once it is edited.
+fn ragdoll_ui(ui: &mut Ui, entry: &mut RagdollEntry) {
+    ui.label(get!("character_editor.ragdoll.title"));
+    let tuning = entry.tuning();
+    let share = |ui: &mut Ui, value: &mut f32| ui.add(egui::DragValue::new(value).range(0.0..=1.0).speed(0.005).max_decimals(3)).changed();
+    egui::Grid::new("character_ragdoll").num_columns(2).show(ui, |ui| {
+        let mut spring = tuning.spring;
+        ui.label(get!("character_editor.ragdoll.spring_soft"));
+        let soft = share(ui, &mut spring[0]);
+        ui.end_row();
+        ui.label(get!("character_editor.ragdoll.spring_hard"));
+        let hard = share(ui, &mut spring[1]);
+        ui.end_row();
+        if soft || hard {
+            entry.spring = Some(spring);
+        }
+        let mut damping = tuning.damping;
+        ui.label(get!("character_editor.ragdoll.damping"));
+        if share(ui, &mut damping) {
+            entry.damping = Some(damping);
+        }
+        ui.end_row();
+        let mut spring_damping = tuning.spring_damping;
+        ui.label(get!("character_editor.ragdoll.spring_damping"));
+        if ui.add(egui::DragValue::new(&mut spring_damping).range(0.0..=4.0).speed(0.01).max_decimals(2)).changed() {
+            entry.spring_damping = Some(spring_damping);
+        }
+        ui.end_row();
+    });
+    if entry.problem().is_some() {
+        ui.colored_label(ui.visuals().error_fg_color, get!("character_editor.ragdoll.problem"));
+    }
+}
+
+/// The Drop button, what throws the body, and how the last drop went.
+fn drop_ui(ui: &mut Ui, editor: &mut CharacterEditor, report: Option<super::drop::Report>) {
+    ui.horizontal(|ui| {
+        let label = if editor.dropping { get!("character_editor.drop.stand_up") } else { get!("character_editor.drop.drop") };
+        if ui.button(label).clicked() {
+            editor.dropping = !editor.dropping;
+        }
+        egui::ComboBox::from_label(get!("character_editor.drop.shove")).selected_text(get!(editor.shove.name_key())).show_ui(ui, |ui| {
+            for shove in super::drop::Shove::ALL {
+                ui.selectable_value(&mut editor.shove, shove, get!(shove.name_key()));
+            }
+        });
+    });
+    let Some(report) = report else { return };
+    let seconds = format!("{:.1}", report.seconds);
+    let turns = format!("{:.2}", report.spin);
+    let line = match report.asleep_after {
+        Some(after) => get!("character_editor.drop.asleep", "seconds", format!("{after:.1}"), "turns", turns),
+        None if report.gave_up => get!("character_editor.drop.gave_up", "seconds", seconds, "turns", turns),
+        None => get!("character_editor.drop.falling", "seconds", seconds, "turns", turns),
+    };
+    ui.label(line);
 }
 
 /// One axis's stops, in degrees. Soft stops left out of the file read as the hard ones and are

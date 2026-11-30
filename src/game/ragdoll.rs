@@ -113,20 +113,6 @@ const STICK_SPEED: f32 = 0.25;
 /// percent.
 const LIMIT_RELAXATION: f32 = 0.5;
 
-/// Past a soft stop, the turn per tick a joint gains toward the stop for each radian it is past,
-/// at the soft stop and at the hard one; squared in between. A velocity, not a move: see
-/// [`Ragdoll::drive_joints`]. Toward the stop rather than the center, so it starts at nothing.
-const SOFT_SPRING: [f32; 2] = [0.04, 0.6];
-
-/// The share of a joint's turn relative to its parent taken away each tick, anywhere in its range.
-/// Damping, not a spring: it pulls toward nothing, so it cannot hold a corpse up or walk it across
-/// a floor.
-const JOINT_DAMPING: f32 = 0.05;
-
-/// Extra damping past a soft stop, as a share of the spring's critical damping, so a joint sprung
-/// back does not swing through its range.
-const SPRING_DAMPING_RATIO: f32 = 0.5;
-
 /// See [`Ragdoll::take_back_turn`]: a share of the sum of the body's moments of inertia added to
 /// each, so a turn about an axis it has little inertia about is mostly left alone.
 const TURN_BACK_PADDING: f32 = 0.01;
@@ -640,10 +626,11 @@ impl Ragdoll {
         let mut momentum = Vec3::ZERO;
         // Faded out as the corpse grows drowsy: a joint the floor will not let reach its soft stop
         // otherwise keeps rolling the body over.
-        let spring = |depth: f32| (SOFT_SPRING[0] + (SOFT_SPRING[1] - SOFT_SPRING[0]) * depth * depth) * (1.0 - drowsy);
+        let tuning = skeleton.ragdoll();
+        let spring = |depth: f32| (tuning.spring[0] + (tuning.spring[1] - tuning.spring[0]) * depth * depth) * (1.0 - drowsy);
         let damping = |depth: f32, spring: f32| {
-            let past = if depth > 0.0 { SPRING_DAMPING_RATIO * 2.0 * spring.sqrt() } else { 0.0 };
-            (JOINT_DAMPING + past).min(1.0)
+            let past = if depth > 0.0 { tuning.spring_damping * 2.0 * spring.sqrt() } else { 0.0 };
+            (tuning.damping + past).min(1.0)
         };
         for (index, bone) in bones.iter().enumerate() {
             if !self.kept[index] {

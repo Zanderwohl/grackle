@@ -6,6 +6,7 @@
 //! [`walk_in_place`] drive this body themselves, before the game's pose chain.
 
 pub mod constraints;
+pub mod drop;
 pub mod rig_tab;
 pub mod save;
 pub mod ui;
@@ -40,7 +41,8 @@ const STUDIO: Vec3 = Vec3::new(0.0, -6000.0, 0.0);
 const FOV: f32 = 0.6;
 const VIEW_BACKGROUND: Color = Color::srgb(0.17, 0.17, 0.19);
 const AMBIENT: f32 = 400.0;
-const FLOOR_RADIUS: f32 = 1.5;
+/// Wide enough to show under a body a shove has thrown; the floor it falls onto is 20 m across.
+const FLOOR_RADIUS: f32 = 6.0;
 const FLOOR_THICKNESS: f32 = 0.02;
 const FLOOR_COLOR: Color = Color::srgb(0.42, 0.42, 0.40);
 /// Directions from the body toward each light, in the camera's starting frame, and lux.
@@ -175,6 +177,9 @@ pub struct CharacterEditor {
     pub joint: Option<String>,
     pub show_all_constraints: bool,
     pub show_bones: bool,
+    /// Whether the body is wanted dropped as a ragdoll; any edit stands it back up.
+    pub dropping: bool,
+    pub shove: drop::Shove,
     pub layout: Layout,
     /// Whether `build` has been taken from the class table, which waits for the mode to open.
     loaded: bool,
@@ -203,6 +208,8 @@ impl Default for CharacterEditor {
             joint: None,
             show_all_constraints: false,
             show_bones: false,
+            dropping: false,
+            shove: drop::Shove::default(),
             layout: Layout::default(),
             loaded: false,
             undo: Vec::new(),
@@ -513,6 +520,19 @@ pub struct Studio {
     retired: Vec<Handle<Image>>,
     /// The draft rig the body was last built from.
     built_from: Option<RigFile>,
+    /// What a dropped body falls onto.
+    floor: Option<crate::game::collision::CollisionWorld>,
+    dropped: Option<drop::Dropped>,
+}
+
+impl Studio {
+    pub fn drop_report(&self) -> Option<drop::Report> {
+        self.dropped.as_ref().map(|dropped| dropped.report)
+    }
+
+    fn dropped_middle(&self) -> Option<Vec3> {
+        self.dropped.as_ref().and_then(drop::Dropped::middle)
+    }
 }
 
 /// Another rig's clips are filed under `{kind}/`, the humanoid's under no folder. A blended state
@@ -671,6 +691,8 @@ fn open_the_studio(
     studio.entities.push(body);
     studio.body = Some(body);
     studio.built_from = Some(editor.rig.clone());
+    studio.floor = Some(drop::floor(STUDIO));
+    editor.dropping = false;
 }
 
 fn equipped(weapon: Option<WeaponId>) -> Equipped {
@@ -690,6 +712,7 @@ fn close_the_studio(
     }
     studio.body = None;
     studio.built_from = None;
+    studio.dropped = None;
     // Freed a frame later, once the cameras drawing into them are despawned.
     let retiring: Vec<Handle<Image>> = studio.images.iter_mut().filter_map(Option::take).collect();
     studio.retired.extend(retiring);
@@ -774,7 +797,7 @@ fn layer_of(name: &str) -> Layer {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn pose_the_body(
     mut commands: Commands,
-    editor: Res<CharacterEditor>,
+    mut editor: ResMut<CharacterEditor>,
     builds: Res<ClassBuilds>,
     clips: Res<BodyClips>,
     claims: Option<Res<crate::common::skeleton::play::LayerClaims>>,
@@ -783,11 +806,11 @@ fn pose_the_body(
     mut clip_assets: ResMut<Assets<Clip>>,
     mut cache: Option<ResMut<crate::game::body_mesh::BodyMeshCache>>,
     mut bodies: Query<
-        (Entity, &mut Skeleton, &mut Class, &mut Equipped, &mut ClipStack, &mut Pose, Option<&ForcedAnimation>),
+        (Entity, &mut Skeleton, &mut Class, &mut Equipped, &mut ClipStack, &mut Pose, &mut Transform, Option<&ForcedAnimation>),
         With<CharacterBody>,
     >,
 ) {
-    let Some((body, mut skeleton, mut class, mut held, mut stack, mut pose, forced)) =
+    let Some((body, mut skeleton, mut class, mut held, mut stack, mut pose, mut transform, forced)) =
         studio.body.and_then(|body| bodies.get_mut(body).ok())
     else {
         return;
@@ -808,7 +831,33 @@ fn pose_the_body(
             commands.entity(body).insert(rebuilt);
         }
         studio.built_from = Some(editor.rig.clone());
+        editor.dropping = false;
     }
+
+    let Studio { dropped, floor, .. } = &mut *studio;
+    match (editor.dropping, dropped.is_some(), floor.as_ref()) {
+        (true, false, Some(floor)) => {
+            *dropped = Some(drop::Dropped::start(&skeleton, &pose, &Transform::from_translation(STUDIO), floor, editor.shove));
+        }
+        (false, true, _) => *dropped = None,
+        _ => {}
+    }
+    if let (Some(falling), Some(floor)) = (dropped.as_mut(), floor.as_ref()) {
+        // The solver owns a corpse's pose, so nothing else may write it: no animator, clip or grip.
+        if forced.is_some() {
+            commands.entity(body).remove::<(SkeletonAnimator, ForcedAnimation)>();
+        }
+        if !stack.0.is_empty() {
+            stack.0.clear();
+        }
+        held.set_if_neq(Equipped::default());
+        falling.advance(&skeleton, floor, time.delta_secs());
+        let (root, lying) = falling.pose(&skeleton);
+        *pose.bypass_change_detection() = lying;
+        transform.set_if_neq(root);
+        return;
+    }
+    transform.set_if_neq(Transform::from_translation(STUDIO));
 
     let showing = showing(editor.clip.as_deref(), editor.natural);
     // A match hides the weapon through the taunting body's condition, which this body has none of.
@@ -974,9 +1023,11 @@ fn measure_the_labels(mut rects: ResMut<ViewRects>, labels: Query<(&ViewLabel, &
 fn place_the_cameras(
     orbit: Res<Orbit>,
     editor: Res<CharacterEditor>,
+    studio: Res<Studio>,
     mut cameras: Query<&mut Transform, With<CharacterCamera>>,
 ) {
-    let pivot = STUDIO + Vec3::Y * TALLEST_CLASS_HEIGHT * 0.5 * editor.build.scale;
+    // A shove can throw a dropped body meters away, so the views follow it.
+    let pivot = studio.dropped_middle().unwrap_or(STUDIO + Vec3::Y * TALLEST_CLASS_HEIGHT * 0.5 * editor.build.scale);
     let placed = orbit.transform(pivot);
     for mut transform in &mut cameras {
         transform.set_if_neq(placed);
@@ -1267,6 +1318,7 @@ mod tests {
                 Gait::default(),
                 AnimationPhase::default(),
                 Equipped::default(),
+                Transform::from_translation(STUDIO),
             ))
             .id();
         world.insert_resource(editor);

@@ -265,7 +265,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/game/` | Playing the open map: `AppMode` swap, player body, collision, weapons, damage, ragdolls, placed props, hats. |
 | `src/prop/` | The prop editor: a CSG kernel, the modeling feature list, and the mode around it. |
 | `src/material/` | The material editor: texture-graph's panels as an authoring mode. See "Editing a material". |
-| `src/character_editor/` | The character editor: a class's build under sliders, posed by any clip, holding any weapon, in a lit View and a black Silhouette that orbit together, with each joint's constraints drawn over the body (`constraints.rs`). Save writes the class's build and its rig back in place, and Save Rig as New… copies the rig into the user pack (`save.rs`); constraint editing and a ragdoll drop test are planned in [documentation/character-editing.md](documentation/character-editing.md). `--character` opens it. |
+| `src/character_editor/` | The character editor: a class's build under sliders, posed by any clip, holding any weapon, in a lit View and a black Silhouette that orbit together, with each joint's constraints drawn over the body (`constraints.rs`). Its Rig tab edits the rig's constraints and `[ragdoll]` tuning (`rig_tab.rs`), and Drop runs the real ragdoll in the studio (`drop.rs`). Save writes the class's build and its rig back in place, and Save Rig as New… copies the rig into the user pack (`save.rs`). The plan is [documentation/character-editing.md](documentation/character-editing.md). `--character` opens it. |
 | `src/weapon_editor/` | The weapon editor: every pack's weapon files (`weapons/{key}.toml`), edited and written back in place. See "Editing a weapon". |
 | `src/lang_editor/` | The lang editor: a pack's strings for one language. See "Editing a lang file". |
 | `src/common/` | Shared: i18n, geometry, rays, gamemodes, items. |
@@ -2641,7 +2641,7 @@ every joint is damped, between soft and hard it springs back toward the soft
 stop, harder the deeper, and the hard stop is the projection it always was. The
 spring and damping change velocities once a tick (`drive_joints`), so the
 damping works against the spring; moved as positions, a sprung joint swung
-through its range. No spring acts inside the soft stops, since a force that
+through its range. Their strengths are the rig file's `[ragdoll]` (`RagdollTuning`). No spring acts inside the soft stops, since a force that
 never dies out is what makes a corpse crawl, and the spring fades as the corpse
 grows drowsy. **A joint never turns the whole body**: it acts on its child
 alone, so the turn each joint pass and spring kick gives the body is taken back

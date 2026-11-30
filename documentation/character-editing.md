@@ -183,15 +183,19 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
          edit reaches both sides, mirrored on the right; a duplicate is the original's copy for
          one bone.
 3. **Drop test and ragdoll tuning.**
-   - [ ] `[ragdoll]` in the rig file: `spring`, `damping`, `spring_damping`, each defaulting to
-         today's constant; `ragdoll.rs` reads them from the corpse's rig.
-   - [ ] The shipped rigs state today's values; the corpse survey unchanged.
-   - [ ] The Rig tab edits the section.
-   - [ ] Drop: a ragdoll raised from the current pose on a floor, at the game's tick, using the
-         draft's tuning.
-   - [ ] The body shows the corpse while it runs; a second press or an edit stands it up.
-   - [ ] Shove choices from the stop-sign survey and a blast.
-   - [ ] Seconds to sleep and turns of spin shown after each drop.
+   - [x] `[ragdoll]` in the rig file (`RagdollEntry`): `spring`, `damping`, `spring_damping`, each
+         defaulting to today's constant (`RagdollTuning::default`), carried on the `Skeleton`, so
+         `drive_joints` reads the corpse's own rig. A spring weaker at the hard stop than the soft,
+         a negative value or damping past 1 is refused when the rig builds.
+   - [x] The shipped rigs state today's values; the stop-sign survey comes out identical.
+   - [x] The Rig tab edits the section, a value the file leaves out written once it is edited.
+   - [x] Drop (`src/character_editor/drop.rs`): a ragdoll raised from the current pose onto a
+         20 m floor of the studio's own, at the game's tick, with the draft's limits and tuning.
+   - [x] The body shows the corpse while it runs, with no animator, clip or weapon, and the
+         cameras follow it; Stand Up, or any edit to the build or rig, stands it back up.
+   - [x] Shoves: none, the stop sign's swing and kill shove, and a rocket's blast beside it.
+   - [x] Seconds to sleep and turns of spin shown as it falls and after; given up on at twice a
+         corpse's life.
 4. **New classes.**
    - [ ] `Class` as an interned key, the shipped classes as named constants; replication and
          saved settings unchanged.

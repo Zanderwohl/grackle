@@ -1348,6 +1348,27 @@ order = "Out of order: each value must be at or past the one to its left, hard t
 rest = "The hard stops must include 0°, the rest pose."
 half_turn = "A hard stop cannot be past 180°."
 
+[character_editor.ragdoll]
+title = "Ragdoll"
+spring_soft = "Spring at the soft stop"
+spring_hard = "Spring at the hard stop"
+damping = "Damping"
+spring_damping = "Damping past the soft stop"
+problem = "A spring at the soft stop stronger than at the hard one, or damping past 1, cannot be stepped."
+
+[character_editor.drop]
+drop = "Drop"
+stand_up = "Stand Up"
+shove = "Shove"
+falling = "Falling: { seconds } s, { turns } turns"
+asleep = "Asleep after { seconds } s, { turns } turns"
+gave_up = "Still moving after { seconds } s, { turns } turns"
+
+[character_editor.drop.shoves]
+none = "None"
+stop_sign = "Stop sign"
+blast = "Rocket blast"
+
 [character_editor.rig.axes]
 flex = "Flex"
 abduct = "Abduct"

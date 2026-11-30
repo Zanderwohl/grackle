@@ -84,6 +84,28 @@ pub struct Bone {
     pub profile: super::mesh::Profile,
 }
 
+/// How a corpse's joints spring back and are damped, from a rig file's `[ragdoll]`; see
+/// `Ragdoll::drive_joints` in `src/game/ragdoll.rs`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RagdollTuning {
+    /// Past a soft stop, the turn per tick a joint gains toward the stop for each radian it is
+    /// past, at the soft stop and at the hard one; squared in between. Toward the stop rather than
+    /// the center, so it starts at nothing.
+    pub spring: [f32; 2],
+    /// The share of a joint's turn relative to its parent taken away each tick, anywhere in its
+    /// range. It pulls toward nothing, so it cannot hold a corpse up or walk it across a floor.
+    pub damping: f32,
+    /// Extra damping past a soft stop, as a share of the spring's critical damping, so a joint
+    /// sprung back does not swing through its range.
+    pub spring_damping: f32,
+}
+
+impl Default for RagdollTuning {
+    fn default() -> Self {
+        RagdollTuning { spring: [0.04, 0.6], damping: 0.05, spring_damping: 0.5 }
+    }
+}
+
 /// A rig: bones in dependency order, plus the numbers they were built from.
 #[derive(Component, Clone, Debug)]
 pub struct Skeleton {
@@ -91,6 +113,7 @@ pub struct Skeleton {
     /// The crown above the floor at rest, meters.
     height: f32,
     bones: Vec<Bone>,
+    ragdoll: RagdollTuning,
     anatomy: super::anatomy::Anatomy,
     layout: &'static BoneLayout,
 }
@@ -271,13 +294,17 @@ impl Skeleton {
         &self.build
     }
 
-    pub(super) fn from_parts(build: Build, bones: Vec<Bone>, anatomy: super::anatomy::Anatomy) -> Skeleton {
+    pub(super) fn from_parts(build: Build, bones: Vec<Bone>, anatomy: super::anatomy::Anatomy, ragdoll: RagdollTuning) -> Skeleton {
         let names: Vec<&'static str> = bones.iter().map(|bone| bone.name).collect();
-        let mut skeleton = Skeleton { build, height: 0.0, bones, anatomy, layout: BoneLayout::intern(&names) };
+        let mut skeleton = Skeleton { build, height: 0.0, bones, ragdoll, anatomy, layout: BoneLayout::intern(&names) };
         let mut height = f32::MIN;
         skeleton.each_posed_bone(&Pose::rest(), &Transform::IDENTITY, |bone| height = height.max(bone.head.y).max(bone.tail.y));
         skeleton.height = height;
         skeleton
+    }
+
+    pub fn ragdoll(&self) -> RagdollTuning {
+        self.ragdoll
     }
 
     pub fn anatomy(&self) -> &super::anatomy::Anatomy {

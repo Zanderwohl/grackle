@@ -60,6 +60,7 @@ const MULTIPLIER: std::ops::RangeInclusive<f32> = 0.1..=5.0;
 
 struct Tabs<'a> {
     editor: &'a mut CharacterEditor,
+    report: Option<super::drop::Report>,
     builds: &'a ClassBuilds,
     clips: &'a BodyClips,
     catalog: Option<&'a WeaponCatalog>,
@@ -91,7 +92,7 @@ impl TabViewer for Tabs<'_> {
                 egui::ScrollArea::vertical().show(ui, |ui| self.proportions_ui(ui));
             }
             CharacterTab::Rig => {
-                egui::ScrollArea::vertical().show(ui, |ui| super::rig_tab::rig_ui(ui, self.editor, self.builds));
+                egui::ScrollArea::vertical().show(ui, |ui| super::rig_tab::rig_ui(ui, self.editor, self.builds, self.report));
             }
         }
     }
@@ -255,7 +256,7 @@ fn panels(
     });
 
     save_rig_as_question(&ctx, &mut panels.save_rig_as, &mut editor, &assets);
-    let mut tabs = Tabs { editor: &mut editor, builds: &builds, clips: &clips, catalog: catalog.as_deref() };
+    let mut tabs = Tabs { report: studio.drop_report(), editor: &mut editor, builds: &builds, clips: &clips, catalog: catalog.as_deref() };
     let CharacterPanels { left, right, .. } = &mut *panels;
     let dock_frame = crate::common::dock::dock_panel_frame(window_ui.style());
     egui::Panel::left("character_left").resizable(true).default_size(260.0).frame(dock_frame).show(&mut window_ui, |ui| {

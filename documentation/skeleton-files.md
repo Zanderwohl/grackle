@@ -129,8 +129,10 @@ ragdoll then compressed the clavicle under a hard throw, so it was dropped.
 
 | Zone | Response |
 | --- | --- |
-| Anywhere | Damping: `JOINT_DAMPING` (5%) of the bone's turn against its parent taken away per tick. |
-| Between soft and hard | A spring toward the soft stop, as a change of speed: `(nearest soft direction − direction) × s` per tick, with `s` from `SOFT_SPRING[0]` (0.04) at the soft stop to `SOFT_SPRING[1]` (0.6) at the hard one, by depth squared; and more damping, `SPRING_DAMPING_RATIO` (0.5) of the spring's critical damping. |
+| Anywhere | Damping: `damping` (5%) of the bone's turn against its parent taken away per tick. |
+| Between soft and hard | A spring toward the soft stop, as a change of speed: `(nearest soft direction − direction) × s` per tick, with `s` from `spring[0]` (0.04) at the soft stop to `spring[1]` (0.6) at the hard one, by depth squared; and more damping, `spring_damping` (0.5) of the spring's critical damping. |
+
+The three values are the rig file's `[ragdoll]` (`RagdollTuning`), each defaulting to the figure above, so the raptor can be tuned apart from the humanoid.
 | At or past hard | The projection, in every solver pass. |
 
 The twist is driven the same way, on its `Roll`.
@@ -333,7 +335,7 @@ length slider rebuilds nothing.
    - [x] Spring and damping as velocities, toward the soft stop; joints' turn of the whole body
          taken back.
    - [x] Soft stops for both rigs; restlessness surveyed against the base commit.
-   - [ ] Tune `SOFT_SPRING`, `JOINT_DAMPING` and `SPRING_DAMPING_RATIO` by eye in a match.
+   - [ ] Tune `[ragdoll]` by eye, with the character editor's Drop test.
 7. **Later.**
    - [x] FABRIK started from the NBP, kept only if `every_rig_clip_reaches_its_targets` and the
          digitigrade tests hold.

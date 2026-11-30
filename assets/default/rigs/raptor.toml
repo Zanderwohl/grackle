@@ -499,3 +499,12 @@ share = 0.08333334
 [[twist]]
 bone = "head"
 share = 0.25
+
+# How a corpse's joints spring back past a soft stop and are damped; see `RagdollTuning`.
+# spring: turn per tick per radian past the soft stop, at the soft stop and at the hard one.
+# damping: share of a joint's turn against its parent taken away each tick, anywhere.
+# spring_damping: extra damping past the soft stop, as a share of critical.
+[ragdoll]
+spring = [0.04, 0.6]
+damping = 0.05
+spring_damping = 0.5

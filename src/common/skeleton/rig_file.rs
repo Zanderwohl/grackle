@@ -15,7 +15,7 @@ use super::anatomy::{Anatomy, Foot, Limb};
 use super::ik::Chain;
 use super::joints::{JointAxis, JointConstraint};
 use super::play::Regions;
-use super::rig::{intern, intern_list, Build, Builder, Skeleton};
+use super::rig::{intern, intern_list, Build, Builder, RagdollTuning, Skeleton};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,6 +52,53 @@ pub struct RigFile {
     #[serde(default)]
     pub viewmodel: Vec<ViewmodelEntry>,
     pub measures: Measures,
+    #[serde(default, skip_serializing_if = "RagdollEntry::is_empty")]
+    pub ragdoll: RagdollEntry,
+}
+
+/// `[ragdoll]` as written: each field absent is [`RagdollTuning::default`]'s.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RagdollEntry {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spring: Option<[f32; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub damping: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spring_damping: Option<f32>,
+}
+
+impl RagdollEntry {
+    fn is_empty(&self) -> bool {
+        *self == RagdollEntry::default()
+    }
+
+    pub fn tuning(&self) -> RagdollTuning {
+        let default = RagdollTuning::default();
+        RagdollTuning {
+            spring: self.spring.unwrap_or(default.spring),
+            damping: self.damping.unwrap_or(default.damping),
+            spring_damping: self.spring_damping.unwrap_or(default.spring_damping),
+        }
+    }
+
+    /// Why a corpse could not be stepped with it: a spring or damping that adds speed rather than
+    /// taking it away, or a stronger spring at the soft stop than at the hard one.
+    pub fn problem(&self) -> Option<String> {
+        let tuning = self.tuning();
+        let [soft, hard] = tuning.spring;
+        let numbers = [soft, hard, tuning.damping, tuning.spring_damping];
+        if numbers.iter().any(|value| !value.is_finite() || *value < 0.0) {
+            return Some("[ragdoll]: every value must be a number of 0 or more".into());
+        }
+        if soft > hard {
+            return Some("[ragdoll]: spring at the soft stop is more than at the hard one".into());
+        }
+        if tuning.damping > 1.0 {
+            return Some("[ragdoll]: damping is a share of a turn, at most 1".into());
+        }
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -502,7 +549,10 @@ pub fn build_rig(file: &RigFile, build: &Build) -> Result<Skeleton, String> {
         eye,
         limbs,
     };
-    Ok(Skeleton::from_parts(build.clone(), bones, anatomy))
+    if let Some(problem) = file.ragdoll.problem() {
+        return Err(problem);
+    }
+    Ok(Skeleton::from_parts(build.clone(), bones, anatomy, file.ragdoll.tuning()))
 }
 
 #[cfg(test)]
@@ -1024,5 +1074,25 @@ to = [0.0, -0.6, 0.1]
                 constraint.constraint().unwrap();
             }
         }
+    }
+
+    /// Fails if `[ragdoll]` does not reach the skeleton, a file without it does not get the
+    /// defaults, or a spring that adds speed is let through.
+    #[test]
+    fn the_ragdolls_tuning_is_read_from_the_rig_file() {
+        let shipped = crate::common::skeleton::rig::humanoid_file().clone();
+        assert_eq!(build_rig(&shipped, &Build::default()).unwrap().ragdoll(), RagdollTuning::default());
+
+        let mut bare = shipped.clone();
+        bare.ragdoll = RagdollEntry::default();
+        assert_eq!(build_rig(&bare, &Build::default()).unwrap().ragdoll(), RagdollTuning::default());
+
+        let mut tuned = shipped.clone();
+        tuned.ragdoll.damping = Some(0.2);
+        assert_eq!(build_rig(&tuned, &Build::default()).unwrap().ragdoll().damping, 0.2);
+
+        let mut wrong = shipped;
+        wrong.ragdoll.spring = Some([0.5, 0.1]);
+        assert!(build_rig(&wrong, &Build::default()).is_err(), "a spring weaker at the hard stop was built");
     }
 }
