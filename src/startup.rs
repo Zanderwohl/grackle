@@ -15,6 +15,8 @@ pub struct EditorParams {
     /// `--editor`: the map editor rather than the main menu.
     pub start_editing: bool,
     pub start_animating: bool,
+    /// `--character`: the character editor.
+    pub start_characterizing: bool,
     pub start_modeling: bool,
     pub start_texturing: bool,
     pub start_arming: bool,
@@ -42,6 +44,7 @@ impl EditorParams {
         self.start_playing
             || self.start_editing
             || self.start_animating
+            || self.start_characterizing
             || self.start_modeling
             || self.start_texturing
             || self.start_arming
@@ -103,7 +106,7 @@ impl EditorParams {
                 Arg::new("editor")
                     .long("editor")
                     .action(ArgAction::SetTrue)
-                    .conflicts_with_all(["play", "prop", "anim", "material", "weapon", "lang-editor"])
+                    .conflicts_with_all(["play", "prop", "anim", "character", "material", "weapon", "lang-editor"])
                     .help("Open the map editor rather than the main menu.")
             )
             .arg(
@@ -122,6 +125,13 @@ impl EditorParams {
                     .conflicts_with("play")
                     .conflicts_with("prop")
                     .help("Open the animation editor rather than the main menu.")
+            )
+            .arg(
+                Arg::new("character")
+                    .long("character")
+                    .action(ArgAction::SetTrue)
+                    .conflicts_with_all(["play", "prop", "anim", "material", "weapon", "lang-editor"])
+                    .help("Open the character editor rather than the main menu.")
             )
             .arg(
                 Arg::new("material")
@@ -255,6 +265,7 @@ impl EditorParams {
             start_editing: matches.get_flag("editor"),
             start_modeling: matches.get_flag("prop"),
             start_animating: matches.get_flag("anim"),
+            start_characterizing: matches.get_flag("character"),
             start_texturing: matches.get_flag("material"),
             start_arming: matches.get_flag("weapon"),
             start_translating: matches.get_flag("lang-editor"),
@@ -306,6 +317,7 @@ mod tests {
             &["--editor"],
             &["--prop"],
             &["--anim"],
+            &["--character"],
             &["--material"],
             &["--weapon"],
             &["--lang-editor"],

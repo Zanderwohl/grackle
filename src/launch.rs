@@ -98,6 +98,7 @@ pub fn run() {
         .insert_resource(StartInMaterialEditor(editor_params.start_texturing))
         .insert_resource(crate::weapon_editor::StartInWeaponEditor(editor_params.start_arming))
         .insert_resource(StartInLangEditor(editor_params.start_translating))
+        .insert_resource(crate::character_editor::StartInCharacterEditor(editor_params.start_characterizing))
         .insert_resource(server.round())
         .insert_resource(server.listing())
         .insert_resource(BotsAtStartup(server.bots))
@@ -125,7 +126,7 @@ pub fn run() {
             EditorStepsPlugin,
             ToolPlugin,
             PropEditorPlugin,
-            (AnimPlugin, MaterialEditorPlugin, crate::weapon_editor::WeaponEditorPlugin, LangEditorPlugin),
+            (AnimPlugin, crate::character_editor::CharacterEditorPlugin, MaterialEditorPlugin, crate::weapon_editor::WeaponEditorPlugin, LangEditorPlugin),
             (GamePlugin, crate::game::match_cycle::MatchCyclePlugin, crate::game::match_banner::MatchBannerPlugin, crate::game::soundtrack::SoundtrackPlugin),
             (WorldPropPlugin, (ThumbnailPlugin, crate::tool::postcard_bake::PostcardBakePlugin, crate::game::postcards::PostcardHudPlugin), (ForwardCameraPlugin, crate::game::camera_filter::CameraFilterPlugin), SunlitPlugin, DecalPlugin, SprayPlugin, (crate::game::streak::StreakPlugin, crate::game::scope_vignette::ScopeVignettePlugin, crate::game::laser_dot::LaserDotPlugin, crate::game::muzzle_flash::MuzzleFlashPlugin), (crate::game::beam::BeamPlugin, crate::game::text_outline::TextOutlinePlugin), crate::game::class_picker::PortraitWarmUpPlugin, crate::game::gib_blood::GibBloodPlugin, crate::game::flame_jet::FlameJetPlugin, crate::game::hud_fire::HudFirePlugin, crate::game::gust_ring::GustRingPlugin, crate::game::blast_cloud::BlastCloudPlugin, crate::game::rocket_trail::RocketTrailPlugin),
             SkeletonPlugin,

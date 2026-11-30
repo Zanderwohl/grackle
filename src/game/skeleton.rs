@@ -479,7 +479,7 @@ fn phase_bodies_by_id(
 ///
 /// The only writer of an animated body's [`Pose`]. A look-at or IK pass runs
 /// after this and edits the pose it left.
-fn advance_animators(
+pub(crate) fn advance_animators(
     time: Res<Time>,
     fixed: Res<Time<Fixed>>,
     clock: Res<AnimationClock>,

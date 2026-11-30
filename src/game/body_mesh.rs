@@ -131,6 +131,12 @@ impl BodyMeshCache {
             body_meshes(skeleton).into_iter().map(|mesh| meshes.add(mesh)).collect()
         })
     }
+
+    /// For a build nothing will ask for again: a character editor slider makes one per frame of a
+    /// drag. A body still drawn in it keeps its parts' handles until rebuilt.
+    pub fn forget(&mut self, build: &Build) {
+        self.0.remove(&BuildKey::of(build));
+    }
 }
 
 /// A [`Build`] as bit patterns: the rig, its proportions and its group scales. Exact equality is

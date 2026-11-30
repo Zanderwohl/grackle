@@ -24,6 +24,8 @@ pub enum AppMode {
     /// The timeline over a weapon's clips. Its own mode rather than a prop
     /// editor tab because it wants the whole window and a body.
     Animation,
+    /// A class's body: its proportions, posed by any clip, holding any weapon. Edits are not saved.
+    Character,
     /// A texture-graph: a surface for the map, edited on its own.
     Material,
     /// Every pack's weapons, a file each under `weapons/`.
@@ -50,14 +52,20 @@ impl AppMode {
     pub fn is_authoring(self) -> bool {
         matches!(
             self,
-            AppMode::Editor | AppMode::Prop | AppMode::Animation | AppMode::Material | AppMode::Weapon | AppMode::Lang
+            AppMode::Editor
+                | AppMode::Prop
+                | AppMode::Animation
+                | AppMode::Character
+                | AppMode::Material
+                | AppMode::Weapon
+                | AppMode::Lang
         )
     }
 
-    /// Whether the four 3D viewports are drawn. The material, weapon and lang
+    /// Whether the four 3D viewports are drawn. The character, material, weapon and lang
     /// editors take the whole window.
     pub fn shows_the_viewports(self) -> bool {
-        self.is_authoring() && !matches!(self, AppMode::Material | AppMode::Weapon | AppMode::Lang)
+        self.is_authoring() && !matches!(self, AppMode::Character | AppMode::Material | AppMode::Weapon | AppMode::Lang)
     }
 
     /// For gizmo overlays: the prop modes hide the world's entities, but a
@@ -84,6 +92,7 @@ impl AppMode {
             AppMode::Editor => get!("app_mode.editor"),
             AppMode::Prop => get!("app_mode.prop"),
             AppMode::Animation => get!("app_mode.animation"),
+            AppMode::Character => get!("app_mode.character"),
             AppMode::Material => get!("app_mode.material"),
             AppMode::Weapon => get!("app_mode.weapon"),
             AppMode::Lang => get!("app_mode.lang"),
@@ -281,6 +290,7 @@ mod tests {
         assert!(AppMode::Play.shows_the_world());
         assert!(!AppMode::Prop.shows_the_world());
         assert!(!AppMode::Animation.shows_the_world());
+        assert!(!AppMode::Character.shows_the_world());
         assert!(!AppMode::Material.shows_the_world());
         assert!(!AppMode::Weapon.shows_the_world());
         assert!(!AppMode::Lang.shows_the_world());
@@ -310,7 +320,7 @@ mod tests {
         let host = NetRole::Listen { port: 1 };
         let client = NetRole::Client { host: "example".into(), port: 1 };
         for role in [&host, &client] {
-            for mode in [AppMode::Prop, AppMode::Animation, AppMode::Material, AppMode::Weapon, AppMode::Lang, AppMode::MainMenu] {
+            for mode in [AppMode::Prop, AppMode::Animation, AppMode::Character, AppMode::Material, AppMode::Weapon, AppMode::Lang, AppMode::MainMenu] {
                 assert!(!mode.selectable_from(AppMode::Editor, Some(role)), "{mode:?} offered to {role:?}");
             }
             // A host that was modeling when it started hosting can still get back.
@@ -331,6 +341,7 @@ mod tests {
                 AppMode::Editor,
                 AppMode::Prop,
                 AppMode::Animation,
+                AppMode::Character,
                 AppMode::Material,
                 AppMode::Weapon,
                 AppMode::Lang,

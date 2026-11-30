@@ -1268,6 +1268,7 @@ back = "Back"
 editor = "Map Editor"
 prop = "Prop Editor"
 animation = "Animation Editor"
+character = "Character Editor"
 material = "Material Editor"
 weapon = "Weapon Editor"
 lang = "Lang Editor"
@@ -1314,6 +1315,45 @@ undo = "Undo"
 redo = "Redo"
 revert = "Revert to Saved"
 settings = "Settings…"
+
+[character_editor]
+a_pose = "A-Pose"
+held_weapon = "Held weapon"
+no_weapon = "None"
+class = "Class"
+show_controller = "Show controller hitbox"
+show_hitboxes = "Show weapon hitboxes"
+
+[character_editor.tabs]
+animations = "Animations"
+proportions = "Proportions"
+
+[character_editor.speed]
+title = "Speed"
+crouch = "Crouch"
+walk = "Walk"
+run = "Run"
+
+# Suffixes on the Proportions sliders' numbers.
+[character_editor.units]
+cm = " cm"
+times = "×"
+
+[character_editor.views]
+view = "View"
+silhouette = "Silhouette"
+
+[character_editor.proportions]
+height = "Height"
+hip_height = "Hip height"
+torso_length = "Torso length"
+arm_length = "Arm length (shoulder to wrist)"
+head_length = "Head length"
+shoulder_half_width = "Half shoulder width"
+hip_half_width = "Half hip width"
+girth = "Girth"
+belly = "Belly"
+group = "{ group } length"
 
 [app_mode.menu]
 title = "Mode"

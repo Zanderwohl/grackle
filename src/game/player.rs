@@ -33,10 +33,10 @@ use crate::tool::room::Room;
 pub const PLAYER_HALF: Vec3 = CLASS_HALF_EXTENTS;
 /// Meters per second. The gait reads speed off the ground covered, so this is
 /// what makes it a walk.
-const WALK_SPEED: f32 = 2.6;
+pub const WALK_SPEED: f32 = 2.6;
 
 /// Meters per second.
-const SPRINT_SPEED: f32 = 7.0;
+pub const SPRINT_SPEED: f32 = 7.0;
 
 /// Meters per second. Wins over sprint.
 pub const CROUCH_SPEED: f32 = 1.2;

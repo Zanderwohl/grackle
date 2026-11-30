@@ -265,6 +265,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/game/` | Playing the open map: `AppMode` swap, player body, collision, weapons, damage, ragdolls, placed props, hats. |
 | `src/prop/` | The prop editor: a CSG kernel, the modeling feature list, and the mode around it. |
 | `src/material/` | The material editor: texture-graph's panels as an authoring mode. See "Editing a material". |
+| `src/character_editor/` | The character editor: a class's build under sliders, posed by any clip, holding any weapon, in a lit View and a black Silhouette that orbit together. Nothing is saved yet. `--character` opens it. |
 | `src/weapon_editor/` | The weapon editor: every pack's weapon files (`weapons/{key}.toml`), edited and written back in place. See "Editing a weapon". |
 | `src/lang_editor/` | The lang editor: a pack's strings for one language. See "Editing a lang file". |
 | `src/common/` | Shared: i18n, geometry, rays, gamemodes, items. |
@@ -471,7 +472,7 @@ in a team mode is still a gamemode question.
 ## Editor and game in one process
 
 `AppMode` ([`src/common/app_mode.rs`](src/common/app_mode.rs)) is `Editor`,
-`Prop`, `Animation`, `Material`, `Weapon`, `Lang`, `Play`, `MainMenu`, `Onboarding`, `Joining` or `Starting`, iterable in that order, which is
+`Prop`, `Animation`, `Character`, `Material`, `Weapon`, `Lang`, `Play`, `MainMenu`, `Onboarding`, `Joining` or `Starting`, iterable in that order, which is
 the Mode menu's order, with a separator above Play and above the main menu (`AppMode::in_the_menu`
 leaves out the last three). **`Starting`** ([`src/startup_screen.rs`](src/startup_screen.rs)) is the
 *initial* state of a bare launch: a title picture, the "pikaia.space" wordmark centered over it, and
@@ -637,7 +638,7 @@ every action quiet.
 **Every authoring mode has the same File menu**
 ([`src/common/file_menu.rs`](src/common/file_menu.rs)): New, Open, Save, Save As…, then
 **Library…**, then a **Recent** submenu and a **Demo** submenu named for what the mode edits (Demo Maps, Demo Props,
-…), then Quit. Each mode answers every `FileAction`. **Recent** lists, per `DocumentKind`, the
+…), then Quit. Each mode answers every `FileAction`. The one exception is the character editor, which edits no file yet, so its File menu holds only Quit. **Recent** lists, per `DocumentKind`, the
 files that mode last saved, newest first, ten at most, in `assets/user/recent.toml`
 ([`src/common/recent_files.rs`](src/common/recent_files.rs)) — a file joins when it is saved,
 never when it is opened, and a file that is gone is left out of the submenu. Its own file

@@ -293,7 +293,7 @@ fn toggle_mode(
         AppMode::Editor => AppMode::Play,
         AppMode::Play => came_from.as_deref().copied().unwrap_or_default().after_a_round(role.as_deref()),
         // No wildcard: a new mode should have to decide what F5 means to it.
-        mode @ (AppMode::Prop | AppMode::Animation | AppMode::Material | AppMode::Weapon | AppMode::Lang) => {
+        mode @ (AppMode::Prop | AppMode::Animation | AppMode::Character | AppMode::Material | AppMode::Weapon | AppMode::Lang) => {
             info!(
                 "F5 swaps the map editor and Play; use the Mode menu to leave {}.",
                 mode.name(),

@@ -47,6 +47,13 @@ pub const HUD_PORTRAIT: usize = 8;
 /// gizmos faded by that view's zoom. See [`crate::editor::viewport_gizmos`].
 pub const VIEWPORT_FIRST: usize = 9;
 
+/// The character editor's body, its lights and its two cameras. See [`crate::character_editor`].
+pub const CHARACTER: usize = 13;
+
+/// What the character editor's View camera draws and its Silhouette camera does not: the hitbox
+/// gizmos and the floor.
+pub const CHARACTER_VIEW: usize = 14;
+
 /// The editor's 2D shape painter and the egui camera.
 pub const PAINTER: usize = 31;
 
@@ -81,7 +88,7 @@ mod tests {
     #[test]
     fn no_two_features_share_a_layer() {
         let viewports = VIEWPORT_FIRST..VIEWPORT_FIRST + crate::editor::viewport_gizmos::VIEWPORTS as usize;
-        let all: Vec<usize> = [WORLD, VIEWMODEL, EDITOR_ONLY, THUMBNAIL, GIZMOS, WARM_UP, INSIDE_HEAD, PORTRAIT, HUD_PORTRAIT, PAINTER]
+        let all: Vec<usize> = [WORLD, VIEWMODEL, EDITOR_ONLY, THUMBNAIL, GIZMOS, WARM_UP, INSIDE_HEAD, PORTRAIT, HUD_PORTRAIT, CHARACTER, CHARACTER_VIEW, PAINTER]
             .into_iter()
             .chain(viewports)
             .collect();

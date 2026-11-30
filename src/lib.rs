@@ -1,5 +1,6 @@
 pub mod startup;
 pub mod anim;
+pub mod character_editor;
 pub mod common;
 pub mod constants;
 pub mod editor;
