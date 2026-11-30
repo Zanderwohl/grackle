@@ -2421,8 +2421,9 @@ fn stand_in_ui(ui: &mut Ui, editor: &mut PropEditor) {
                 edited.class = class;
             }
 
-            // A held or worn prop's figure stands where the hold or the hat puts it.
-            if crate::prop::stand_in::figure_holds(editor.doc().archetype) {
+            // A held or worn prop's figure stands where the hold or the hat puts it, a character's
+            // at the origin.
+            if !crate::prop::stand_in::placed_by_hand(editor.doc().archetype) {
                 return;
             }
             let mut moved = edited;
@@ -3137,6 +3138,9 @@ fn create_prop(editor: &mut PropEditor, item: &crate::common::library::NewItem, 
     let mut doc = PropDoc::new("prop.untitled");
     if let crate::common::library::NewExtra::Prop(archetype) = item.extra {
         doc.archetype = archetype;
+        if archetype == Archetype::Character {
+            doc.stand_in = Some(crate::prop::stand_in::StandIn::at_the_origin(Class::Mercenary));
+        }
     }
     let made = item.make_folder().and_then(|()| document::save(&item.path, &doc).map_err(|e| e.to_string()));
     match made {

@@ -5,7 +5,8 @@
 //! outside the prop editor reads it.
 //!
 //! On a held or worn prop the same record (shown, class) is the Model workspace's
-//! [`crate::prop::figure`], which holds or wears the prop, and the placement is unused.
+//! [`crate::prop::figure`], which holds or wears the prop, and the placement is unused. On a
+//! character the body stands at the origin facing `-Z`, as the body file binds the parts.
 
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,11 @@ impl StandIn {
             },
             yaw: 0.0,
         }
+    }
+
+    /// Shown, at the origin facing `-Z`: where a character is modeled round.
+    pub fn at_the_origin(class: Class) -> StandIn {
+        StandIn { shown: true, class, at: [0.0; 3], yaw: 0.0 }
     }
 
     pub fn transform(&self) -> Transform {
@@ -148,9 +154,18 @@ pub fn model_figure(doc: &PropDoc) -> Option<Class> {
         .map(|stand_in| stand_in.class)
 }
 
+/// Whether the stand-in is placed by hand. A character's stands at the origin.
+pub fn placed_by_hand(archetype: Archetype) -> bool {
+    !figure_holds(archetype) && archetype != Archetype::Character
+}
+
 fn wanted(editor: &PropEditor, modeling: bool) -> Option<StandIn> {
     let doc = editor.doc();
-    doc.stand_in.filter(|stand_in| stand_in.shown && modeling && !figure_holds(doc.archetype))
+    let stand_in = doc.stand_in.filter(|stand_in| stand_in.shown && modeling && !figure_holds(doc.archetype))?;
+    Some(match doc.archetype {
+        Archetype::Character => StandIn::at_the_origin(stand_in.class),
+        _ => stand_in,
+    })
 }
 
 pub fn stand_the_stand_in(
@@ -240,7 +255,7 @@ pub fn drag_the_stand_in(
     mut grab: ResMut<StandInGrab>,
     mut gizmos: Gizmos,
 ) {
-    let Some(stand_in) = wanted(&editor, modeling.0) else {
+    let Some(stand_in) = wanted(&editor, modeling.0).filter(|_| placed_by_hand(editor.doc().archetype)) else {
         if grab.held.take().is_some() {
             editor.end_gesture();
         }
@@ -371,6 +386,9 @@ mod tests {
             assert_eq!(model_figure(&doc), Some(Class::Heavy), "{archetype:?}");
             assert!(wanted(&editor(&doc), true).is_none(), "{archetype:?} stood a free body too");
         }
+        doc.archetype = Archetype::Character;
+        assert_eq!(model_figure(&doc), None);
+        assert_eq!(wanted(&editor(&doc), true), Some(StandIn::at_the_origin(Class::Heavy)), "a character's stand-in moved");
         doc.archetype = Archetype::Obstacle;
         assert_eq!(model_figure(&doc), None);
         assert!(wanted(&editor(&doc), true).is_some());

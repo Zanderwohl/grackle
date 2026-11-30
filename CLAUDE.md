@@ -1289,7 +1289,8 @@ outside the prop editor. On a held prop or a hat that body is the reference
 figure, holding or wearing it (`model_figure`, written each frame by the
 panels). On a placed prop it is a body in its rest pose (an A-pose on the
 humanoid) standing where it is put — the record's feet and turn, edited in the
-tab or dragged by three move arrows at its feet and a ring round them. Moving it is an undo step
+tab or dragged by three move arrows at its feet and a ring round them. On a character it stands at the
+origin facing `-Z`, the frame a body file binds its parts in, and does not move. Moving it is an undo step
 but no rebuild, since the rebuild compares features. Its handles go before a
 feature's and picking's, which stand back while one is under the pointer
 (`StandInGrab::busy`).
@@ -1741,8 +1742,8 @@ not from where its clips move it, so a swing moves the weapon and not the body.
 
 ## What a prop can be
 
-A prop names an **archetype** — `held`, `hat`, `obstacle`, `breakable` or
-`pickup` ([`src/prop/archetype.rs`](src/prop/archetype.rs)) — and the archetype
+A prop names an **archetype** — `held`, `hat`, `obstacle`, `breakable`,
+`pickup` or `character` ([`src/prop/archetype.rs`](src/prop/archetype.rs)) — and the archetype
 is a preset over components rather than a type: a breakable is a placed model
 with a `Damageable`, `Hitboxes` and colliders, a pickup one with a `Pickup`.
 The plan and what is left is

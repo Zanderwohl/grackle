@@ -233,6 +233,12 @@ pub fn pose_the_figure(
             continue;
         }
 
+        // A character is modeled round a body standing at its origin.
+        if editor.doc().archetype == Archetype::Character {
+            place(&mut pose, &mut transform, Pose::rest(), Transform::IDENTITY);
+            continue;
+        }
+
         // A placed prop stands on the floor at its origin, so the figure stands
         // on the same floor beside it.
         if editor.doc().archetype.is_placed() {

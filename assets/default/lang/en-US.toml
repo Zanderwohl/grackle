@@ -1562,6 +1562,7 @@ hat = "Hat"
 obstacle = "Obstacle"
 breakable = "Breakable"
 pickup = "Pickup"
+character = "Character"
 
 [prop.bones]
 parent = "Parent"

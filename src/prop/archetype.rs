@@ -1,5 +1,5 @@
-//! What a prop *is* to the game: held, worn, or placed in a map as an obstacle,
-//! a breakable or a pickup. See [the plan](../../documentation/prop-archetypes.md).
+//! What a prop *is* to the game: held, worn, placed in a map as an obstacle,
+//! a breakable or a pickup, or a character's body, which a body file names as its `model`. See [the plan](../../documentation/prop-archetypes.md).
 //!
 //! Every section is kept whatever the archetype, so switching archetype and
 //! back loses nothing.
@@ -23,15 +23,19 @@ pub enum Archetype {
     Obstacle,
     Breakable,
     Pickup,
+    /// Modeled round a body standing at the origin facing `-Z`, the frame a body file binds
+    /// its parts in.
+    Character,
 }
 
 impl Archetype {
-    pub const ALL: [Archetype; 5] = [
+    pub const ALL: [Archetype; 6] = [
         Archetype::Held,
         Archetype::Hat,
         Archetype::Obstacle,
         Archetype::Breakable,
         Archetype::Pickup,
+        Archetype::Character,
     ];
 
     pub fn name(self) -> String {
@@ -41,6 +45,7 @@ impl Archetype {
             Archetype::Obstacle => get!("prop.archetype.obstacle"),
             Archetype::Breakable => get!("prop.archetype.breakable"),
             Archetype::Pickup => get!("prop.archetype.pickup"),
+            Archetype::Character => get!("prop.archetype.character"),
         }
     }
 

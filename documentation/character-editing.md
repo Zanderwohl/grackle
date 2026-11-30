@@ -216,7 +216,9 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
          with no part keeps its generated mesh. The prop reaches clients with the body. Parts
          are drawn in the body's material, so a team's color still reads; a part on a bone the
          rig lacks is dropped at load with a warning.
-   - [ ] A `character` archetype, and the prop editor's stand-in choosing a body to model round.
+   - [x] A `character` archetype, and the prop editor's stand-in choosing a body to model round:
+         the chosen class's build stands at the origin facing `-Z` in both workspaces, not
+         movable, and a new character prop starts with it shown.
    - [ ] The character editor's Model picker and part assignment: click a body then a bone, or
          Auto by nearest bone; the mesh see-through while editing.
    - [ ] Bone editing in the Rig tab: joint handles in the views, a bone's own or shared length,
