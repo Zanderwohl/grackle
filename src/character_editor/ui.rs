@@ -101,7 +101,7 @@ impl TabViewer for Tabs<'_> {
                 egui::ScrollArea::vertical().show(ui, |ui| self.proportions_ui(ui));
             }
             CharacterTab::Rig => {
-                egui::ScrollArea::vertical().show(ui, |ui| super::rig_tab::rig_ui(ui, self.editor, self.builds, self.report));
+                egui::ScrollArea::vertical().show(ui, |ui| super::rig_tab::rig_ui(ui, self.editor, self.builds, self.clips, self.report));
             }
             CharacterTab::Model => {
                 self.editor.editing_parts = true;
@@ -284,7 +284,7 @@ impl Tabs<'_> {
 }
 
 /// A length's name as a rig file writes it, `snake_case`, read as words.
-fn length_label(name: &str) -> String {
+pub(super) fn length_label(name: &str) -> String {
     let words = name.replace('_', " ");
     let mut letters = words.chars();
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
@@ -510,6 +510,7 @@ fn views(
         _ => middle,
     };
     let painter = ui.painter_at(middle);
+    editor.pointer = super::bones::ViewPointer::default();
     for pane in Pane::BOTH {
         let index = pane.index();
         if !layout.shows(pane) {
@@ -547,10 +548,35 @@ fn views(
                 points_high: rect.height(),
             });
         }
+        let shift = ui.input(|input| input.modifiers.shift);
+        let mut on_the_handle = false;
+        if pane == Pane::View {
+            // Decided as the drag starts, so a drag that leaves the handle keeps it.
+            let id = Id::new("character_handle_drag");
+            let mut dragging = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
+            if response.drag_started_by(egui::PointerButton::Primary) && editor.handle_hovered && !shift {
+                dragging = true;
+            }
+            if !response.dragged_by(egui::PointerButton::Primary) {
+                dragging = false;
+            }
+            ui.data_mut(|data| data.insert_temp(id, dragging));
+            let at = response.hover_pos().or_else(|| dragging.then(|| ui.ctx().pointer_latest_pos()).flatten());
+            let over = at.map(|at| {
+                let from = at - rect.center();
+                super::model::ViewClick {
+                    at: Vec2::new(from.x / (rect.width() * 0.5), -from.y / (rect.height() * 0.5)),
+                    aspect: rect.width() / rect.height().max(1.0),
+                    points_high: rect.height(),
+                }
+            });
+            editor.pointer = super::bones::ViewPointer { over, dragging };
+            on_the_handle = dragging;
+        }
         let delta = response.drag_delta();
-        let sliding = response.dragged_by(egui::PointerButton::Middle)
-            || (response.dragged() && ui.input(|input| input.modifiers.shift));
-        if sliding {
+        let sliding = response.dragged_by(egui::PointerButton::Middle) || (response.dragged() && shift);
+        if on_the_handle {
+        } else if sliding {
             let meters_per_point = 2.0 * orbit.distance * (super::FOV * 0.5).tan() / rect.height().max(1.0);
             orbit.slide(Vec2::new(-delta.x, delta.y) * meters_per_point);
         } else if response.dragged() {

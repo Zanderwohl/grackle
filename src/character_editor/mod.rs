@@ -5,6 +5,7 @@
 //! The game's animation clock and gait run only in a round, so [`pose_the_body`] and
 //! [`walk_in_place`] drive this body themselves, before the game's pose chain.
 
+pub mod bones;
 pub mod constraints;
 pub mod model;
 pub mod drop;
@@ -189,6 +190,10 @@ pub struct CharacterEditor {
     /// The prop body picked in the Model tab or the View, which a click on a bone binds.
     pub part: Option<crate::prop::feature::BodyRef>,
     pub click: Option<model::ViewClick>,
+    /// The pointer over the View, for the bone handle.
+    pub pointer: bones::ViewPointer,
+    /// Whether the pointer is on the picked bone's handle, so a drag there moves it.
+    pub handle_hovered: bool,
     /// Whether `build` has been taken from the class table, which waits for the mode to open.
     loaded: bool,
     undo: Vec<Shape>,
@@ -222,6 +227,8 @@ impl Default for CharacterEditor {
             editing_parts: false,
             part: None,
             click: None,
+            pointer: bones::ViewPointer::default(),
+            handle_hovered: false,
             loaded: false,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -1149,6 +1156,7 @@ impl Plugin for CharacterEditorPlugin {
                     (size_the_views, place_the_cameras, measure_the_labels, tint_the_labels),
                     (know_the_rig_on_disk, answer_file_requests).chain(),
                     (model::read_the_model, model::pick_in_the_view, model::hide_the_body_while_modeling).chain(),
+                    bones::drag_the_handle.after(place_the_cameras),
                 )
                     .run_if(in_state(AppMode::Character)),
             )

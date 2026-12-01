@@ -33,7 +33,7 @@ pub fn duplicate_constraint(rig: &mut RigFile, bone: &str) -> Option<String> {
     Some(name)
 }
 
-pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, report: Option<super::drop::Report>) {
+pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, clips: &crate::anim::body::BodyClips, report: Option<super::drop::Report>) {
     let name = editor.build.rig.clone();
     match editor.rig_file() {
         Some(path) => ui.label(get!("character_editor.rig.file", "path", path.display().to_string())),
@@ -50,24 +50,36 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, r
     if let Some(problem) = editor.rig_problem() {
         ui.colored_label(ui.visuals().error_fg_color, get!("character_editor.rig.problems.rig", "why", problem));
     }
+    let names = super::clips_for_rig(&clips.names(), editor.build.kind());
+    let played = names.iter().filter_map(|name| {
+        let clip = clips.get(name).or_else(|| clips.get(&crate::anim::body::variant_name(name, 0)))?;
+        Some((super::shown_name(name), clip))
+    });
+    for (clip, missing) in super::bones::clips_missing_bones(&editor.rig, played) {
+        ui.colored_label(ui.visuals().warn_fg_color, get!("character_editor.bones.clip_misses", "clip", clip, "bones", missing.join(", ")));
+    }
     ui.separator();
 
-    ui.label(get!("character_editor.constraints.title"));
     let none = get!("character_editor.constraints.none");
-    egui::ComboBox::from_label(get!("character_editor.constraints.joint"))
+    egui::ComboBox::from_label(get!("character_editor.bones.bone"))
         .selected_text(editor.joint.as_deref().map_or_else(|| none.clone(), super::ui::bone_label))
         .show_ui(ui, |ui| {
             if ui.selectable_label(editor.joint.is_none(), none).clicked() {
                 editor.joint = None;
             }
-            let jointed: Vec<String> = editor.rig.bones.iter().filter(|bone| bone.parent.is_some()).map(|bone| bone.name.clone()).collect();
-            for bone in jointed {
+            let every: Vec<String> = editor.rig.bones.iter().map(|bone| bone.name.clone()).collect();
+            for bone in every {
                 let chosen = editor.joint.as_deref() == Some(bone.as_str());
                 if ui.selectable_label(chosen, super::ui::bone_label(&bone)).clicked() {
                     editor.joint = Some(bone);
                 }
             }
         });
+    if let Some(bone) = editor.joint.clone() {
+        bone_ui(ui, editor, &bone);
+    }
+    ui.separator();
+    ui.label(get!("character_editor.constraints.title"));
     ui.checkbox(&mut editor.show_all_constraints, get!("character_editor.constraints.show_all"));
     ui.separator();
     ragdoll_ui(ui, &mut editor.rig.ragdoll);
@@ -100,6 +112,134 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, r
         ui.separator();
         axis_ui(ui, key, axis);
     }
+}
+
+/// The picked bone as the file states it: its name, where it hangs, which way it points and how
+/// long it is, and adding a bone under it or taking it out.
+fn bone_ui(ui: &mut Ui, editor: &mut CharacterEditor, bone: &str) {
+    use super::bones;
+    use crate::common::skeleton::rig_file::LengthRef;
+    let Some(entry) = editor.rig.bones.iter().find(|entry| entry.name == bone).cloned() else { return };
+
+    // The name is renamed as the field is left, so each letter is not a rename.
+    let id = ui.make_persistent_id(("character_bone_name", bone));
+    let mut typed = ui.data_mut(|data| data.get_temp::<String>(id)).unwrap_or_else(|| bone.to_owned());
+    let mut problem = None;
+    ui.horizontal(|ui| {
+        ui.label(get!("character_editor.bones.name"));
+        let field = ui.text_edit_singleline(&mut typed);
+        if typed != bone {
+            problem = bones::name_problem(&editor.rig, &typed);
+        }
+        if field.lost_focus() && typed != bone {
+            match bones::rename(&mut editor.rig, &mut editor.build, bone, &typed) {
+                Ok(()) => editor.joint = Some(typed.clone()),
+                Err(_) => typed = bone.to_owned(),
+            }
+        }
+    });
+    ui.data_mut(|data| data.insert_temp(id, typed));
+    if let Some(problem) = problem {
+        ui.colored_label(ui.visuals().error_fg_color, problem);
+    }
+    let bone = editor.joint.clone().unwrap_or_else(|| bone.to_owned());
+
+    if let Some(parent) = entry.parent.clone() {
+        let mut chosen = parent.clone();
+        egui::ComboBox::from_label(get!("character_editor.bones.parent")).selected_text(super::ui::bone_label(&chosen)).show_ui(ui, |ui| {
+            for other in editor.rig.bones.iter().map(|other| other.name.clone()).filter(|other| *other != bone) {
+                ui.selectable_value(&mut chosen, other.clone(), super::ui::bone_label(&other));
+            }
+        });
+        if chosen != parent
+            && let Err(why) = bones::reparent(&mut editor.rig, &bone, &chosen)
+        {
+            ui.colored_label(ui.visuals().error_fg_color, why);
+        }
+    }
+
+    let Some(entry) = editor.rig.bones.iter_mut().find(|entry| entry.name == bone) else { return };
+    egui::Grid::new("character_bone").num_columns(4).show(ui, |ui| {
+        if entry.parent.is_some() {
+            ui.label(get!("character_editor.bones.at"));
+            ui.add(egui::DragValue::new(&mut entry.at).range(0.0..=1.0).speed(0.005).max_decimals(3));
+            ui.end_row();
+        }
+        ui.label(get!("character_editor.bones.direction"));
+        for component in &mut entry.direction {
+            ui.add(egui::DragValue::new(component).range(-1.0..=1.0).speed(0.005).max_decimals(3));
+        }
+        ui.end_row();
+        ui.label(get!("character_editor.bones.thickness"));
+        for width in &mut entry.thickness {
+            let mut cm = *width * 100.0;
+            if ui.add(egui::DragValue::new(&mut cm).range(0.1..=100.0).speed(0.1).max_decimals(1).suffix(" cm")).changed() {
+                *width = cm / 100.0;
+            }
+        }
+        ui.end_row();
+    });
+
+    let names: Vec<String> = editor.rig.lengths.iter().map(|length| length.name.clone()).collect();
+    let mut length = entry.length.clone();
+    ui.horizontal(|ui| {
+        let mut name = length.name().to_owned();
+        egui::ComboBox::from_label(get!("character_editor.bones.length")).selected_text(super::ui::length_label(&name)).show_ui(ui, |ui| {
+            for other in &names {
+                ui.selectable_value(&mut name, other.clone(), super::ui::length_label(other));
+            }
+        });
+        length = match length.clone() {
+            LengthRef::Named(_) => LengthRef::Named(name),
+            LengthRef::Share { share, .. } => LengthRef::Share { of: name, share },
+        };
+        let mut share = match &length {
+            LengthRef::Named(_) => 1.0,
+            LengthRef::Share { share, .. } => *share,
+        };
+        ui.label(get!("character_editor.bones.share"));
+        if ui.add(egui::DragValue::new(&mut share).range(0.01..=4.0).speed(0.005).max_decimals(3)).changed() {
+            let of = length.name().to_owned();
+            length = if (share - 1.0).abs() < 1e-6 { LengthRef::Named(of) } else { LengthRef::Share { of, share } };
+        }
+    });
+    if length != entry.length {
+        entry.length = length;
+    }
+    let sharing: Vec<String> = editor
+        .rig
+        .bones
+        .iter()
+        .filter(|other| other.name != bone && other.length.name() == editor.rig.bones.iter().find(|entry| entry.name == bone).map_or("", |entry| entry.length.name()))
+        .map(|other| super::ui::bone_label(&other.name))
+        .collect();
+    if !sharing.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(get!("character_editor.bones.length_shared", "bones", sharing.join(", ")));
+            if ui.small_button(get!("character_editor.bones.own_length")).clicked() {
+                bones::own_length(&mut editor.rig, &editor.build, &bone);
+            }
+        });
+    }
+
+    let named = bones::named_by(&editor.rig, &bone);
+    if !named.is_empty() {
+        ui.label(get!("character_editor.bones.named_by.title", "by", named.join(", ")));
+    }
+    ui.horizontal(|ui| {
+        if ui.button(get!("character_editor.bones.add")).clicked()
+            && let Some(added) = bones::add(&mut editor.rig, &bone)
+        {
+            editor.joint = Some(added);
+        }
+        let removable = named.is_empty() && editor.rig.bones.iter().any(|entry| entry.name == bone && entry.parent.is_some());
+        if ui.add_enabled(removable, egui::Button::new(get!("character_editor.bones.remove"))).clicked() {
+            let parent = editor.rig.bones.iter().find(|entry| entry.name == bone).and_then(|entry| entry.parent.clone());
+            if bones::remove(&mut editor.rig, &mut editor.build, &bone).is_ok() {
+                editor.joint = parent;
+            }
+        }
+    });
 }
 
 /// `[ragdoll]`, shown as it is in force: a value the file leaves out reads as the default, and is

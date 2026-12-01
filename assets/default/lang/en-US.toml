@@ -1332,6 +1332,41 @@ joint = "Joint"
 none = "None"
 show_all = "Show all constraints"
 
+[character_editor.bones]
+bone = "Bone"
+name = "Name"
+parent = "Hangs from"
+at = "Along its parent"
+direction = "Direction"
+thickness = "Thickness"
+length = "Length"
+share = "Share"
+length_shared = "Length shared with { bones }"
+own_length = "Give It Its Own"
+add = "Add a Bone Under It"
+remove = "Remove"
+clip_misses = "{ clip } names bones this rig lacks: { bones }"
+
+[character_editor.bones.named_by]
+title = "Named by { by }"
+limb = "limb { name }"
+hands = "the hands"
+carry = "the carry"
+head = "the head"
+mount = "the mount"
+look = "the look"
+twist = "the twist"
+viewmodel = "the viewmodel"
+hip = "the hip measure"
+eye = "the eye"
+
+[character_editor.bones.problems]
+characters = "A bone's name is letters, digits, _ and ."
+taken = "Another bone has that name"
+root = "The root bone hangs from nothing"
+loop = "That bone hangs from this one"
+named = "Named by { by }"
+
 [character_editor.rig]
 file = "File: { path }"
 built_on = "Built on it: { classes }"

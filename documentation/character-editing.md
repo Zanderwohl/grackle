@@ -225,9 +225,15 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
          the View draws the model at 35% over the bones in place of the body (the Silhouette
          keeps the body as drawn in a match), a bound body carried by its bone and an unbound one
          red, where it was modeled. A part naming a body the model lacks is listed with Remove.
-   - [ ] Bone editing in the Rig tab: joint handles in the views, a bone's own or shared length,
+   - [x] Bone editing in the Rig tab: joint handles in the views, a bone's own or shared length,
          rename, re-parent, add and remove, checked against clips, limbs, feet, hands and the
-         anatomy (`RigFile::check`).
+         anatomy (`RigFile::check`). The picked bone (any bone, the root included) shows its name,
+         parent, place along it, direction, thickness and length (a named length and a share,
+         with Give It Its Own while shared); a rename reaches every place the file names it and
+         the body's parts; a bone something names cannot be removed, and a removed bone's
+         children hang where it did. In the rest pose its tail is a handle in the View that turns
+         its direction. Clips keying a bone the draft lacks are listed. A rename does not yet
+         carry into the clips.
    - [ ] `clips_from`: a rig borrowing another rig's clips by bone name.
 6. **Later.**
    - [ ] Skinning across joints.
