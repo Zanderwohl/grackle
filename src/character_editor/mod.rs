@@ -46,7 +46,8 @@ const AMBIENT: f32 = 400.0;
 /// Wide enough to show under a body a shove has thrown; the floor it falls onto is 20 m across.
 const FLOOR_RADIUS: f32 = 6.0;
 const FLOOR_THICKNESS: f32 = 0.02;
-const FLOOR_COLOR: Color = Color::srgb(0.42, 0.42, 0.40);
+/// Dark, so the translucent constraint regions read against it.
+const FLOOR_COLOR: Color = Color::hsl(0.0, 0.0, 0.10);
 /// Directions from the body toward each light, in the camera's starting frame, and lux.
 const LIGHTS: [(Vec3, f32); 3] = [
     (Vec3::new(-0.6, 0.8, -0.7), 9000.0),
