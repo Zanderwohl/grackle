@@ -18,6 +18,8 @@ use crate::prop::surface::Surface;
 /// The model's opacity while its parts are edited, so the bones show through it.
 const SEE_THROUGH: f32 = 0.35;
 const PICKED: Color = Color::srgba(1.0, 0.85, 0.2, 0.6);
+/// A body that rides no bone, which a match does not draw.
+const UNBOUND: Color = Color::srgba(0.95, 0.15, 0.1, 0.5);
 /// Points from a bone that a click still lands on it.
 const BONE_PICK_POINTS: f32 = 8.0;
 
@@ -53,6 +55,7 @@ pub struct CharacterModel {
     overlay: Vec<(Entity, usize, Handle<StandardMaterial>)>,
     overlay_of: Option<String>,
     picked_look: Option<Handle<StandardMaterial>>,
+    unbound_look: Option<Handle<StandardMaterial>>,
 }
 
 impl CharacterModel {
@@ -259,13 +262,9 @@ pub fn draw_the_model(
     }
     let Some(name) = name else { return };
     let Some((skeleton, pose, root)) = bodies.iter().next() else { return };
-    let picked_look = model.picked_look.get_or_insert_with(|| materials.add(StandardMaterial {
-        base_color: PICKED,
-        alpha_mode: AlphaMode::Blend,
-        cull_mode: None,
-        unlit: true,
-        ..default()
-    })).clone();
+    let flat = |color: Color| StandardMaterial { base_color: color, alpha_mode: AlphaMode::Blend, cull_mode: None, unlit: true, ..default() };
+    let picked_look = model.picked_look.get_or_insert_with(|| materials.add(flat(PICKED))).clone();
+    let unbound_look = model.unbound_look.get_or_insert_with(|| materials.add(flat(UNBOUND))).clone();
     let Some(Ok(pieces)) = model.pieces(&name) else { return };
     let shown = if editor.editing_parts { Visibility::Inherited } else { Visibility::Hidden };
     for (entity, index, look) in &model.overlay {
@@ -276,7 +275,11 @@ pub fn draw_the_model(
         }
         let body = pieces[*index].body;
         transform.set_if_neq(Transform::from_matrix(root.to_matrix() * placement(skeleton, pose, &editor.build, body).to_matrix()));
-        let wanted = if editor.part == Some(body) { picked_look.clone() } else { look.clone() };
+        let wanted = match (editor.part == Some(body), bone_of(&editor.build, body).is_some()) {
+            (true, _) => picked_look.clone(),
+            (false, false) => unbound_look.clone(),
+            (false, true) => look.clone(),
+        };
         if material.0 != wanted {
             material.0 = wanted;
         }
