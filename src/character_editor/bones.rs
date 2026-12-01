@@ -278,25 +278,20 @@ pub struct ViewPointer {
 /// In the rest pose, dragging the picked bone's tail turns its rest direction and nothing else.
 pub fn drag_the_handle(
     mut editor: ResMut<super::CharacterEditor>,
-    cameras: Query<(&super::CharacterCamera, &GlobalTransform, &bevy::camera::visibility::RenderLayers)>,
+    cameras: Query<&GlobalTransform, With<super::ViewCamera>>,
     bodies: Query<(&crate::common::skeleton::rig::Skeleton, &Transform), With<super::CharacterBody>>,
     mut held: Local<Option<Vec3>>,
     mut gizmos: Gizmos<super::constraints::ConstraintGizmos>,
 ) {
     let resting = editor.editing_rig && editor.clip.is_none() && !editor.natural && !editor.dropping;
-    let bone = editor.joint.clone().filter(|_| resting);
-    let found = bone.as_deref().and_then(|bone| {
-        let (skeleton, root) = bodies.iter().next()?;
+    let found = editor.joint.as_deref().filter(|_| resting).and_then(|bone| {
+        let (skeleton, root) = bodies.single().ok()?;
         let index = skeleton.index_of(bone)?;
-        let camera = cameras
-            .iter()
-            .find(|(super::CharacterCamera(pane), _, layers)| {
-                *pane == super::Pane::View && layers.intersects(&bevy::camera::visibility::RenderLayers::layer(crate::common::render_layers::CHARACTER_VIEW))
-            })
-            .map(|(_, at, _)| at.compute_transform())?;
-        Some((skeleton.posed_bone(&crate::common::skeleton::rig::Pose::rest(), root, index), camera))
+        let entry = editor.rig.bones.iter().position(|entry| entry.name == bone)?;
+        let camera = cameras.single().ok()?.compute_transform();
+        Some((skeleton.posed_bone(&crate::common::skeleton::rig::Pose::rest(), root, index), entry, camera))
     });
-    let Some((posed, camera)) = found else {
+    let Some((posed, entry, camera)) = found else {
         editor.handle_hovered = false;
         *held = None;
         return;
@@ -323,11 +318,10 @@ pub fn drag_the_handle(
             let along = direction.dot(facing);
             if along.abs() > 1e-4 {
                 let crossing = camera.translation + direction * ((plane_at - camera.translation).dot(facing) / along);
-                if let (Some(pointing), Some(name)) = (direction_toward(posed.head, crossing), editor.joint.clone())
-                    && let Some(entry) = editor.rig.bones.iter_mut().find(|entry| entry.name == name)
-                    && entry.direction != pointing
+                if let Some(pointing) = direction_toward(posed.head, crossing)
+                    && editor.rig.bones[entry].direction != pointing
                 {
-                    entry.direction = pointing;
+                    editor.rig.bones[entry].direction = pointing;
                 }
             }
         }

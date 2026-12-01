@@ -71,6 +71,8 @@ struct Tabs<'a> {
     clips: &'a BodyClips,
     catalog: Option<&'a WeaponCatalog>,
     model: &'a super::model::CharacterModel,
+    /// The body's, built from the draft rig.
+    skeleton: &'a crate::common::skeleton::rig::Skeleton,
 }
 
 impl TabViewer for Tabs<'_> {
@@ -115,7 +117,6 @@ impl TabViewer for Tabs<'_> {
 impl Tabs<'_> {
     fn animations_ui(&mut self, ui: &mut Ui) {
         let half = (ui.available_height() - ui.spacing().interact_size.y * 2.0).max(80.0) * 0.5;
-        let names = super::clips_played_by(&self.clips.names(), self.editor.clip_rigs());
         egui::ScrollArea::vertical().id_salt("character_clips").max_height(half).auto_shrink([false, false]).show(ui, |ui| {
             if row(ui, self.editor.clip.is_none() && !self.editor.natural, get!("character_editor.a_pose"), None).clicked() {
                 self.editor.clip = None;
@@ -125,10 +126,11 @@ impl Tabs<'_> {
                 self.editor.clip = None;
                 self.editor.natural = true;
             }
-            for name in names {
-                let selected = self.editor.clip.as_deref() == Some(name.as_str());
-                if row(ui, selected, shown_name(&name), None).clicked() {
-                    self.editor.clip = Some(name);
+            let editor = &mut *self.editor;
+            for name in &editor.notes.played {
+                let selected = editor.clip.as_deref() == Some(name.as_str());
+                if row(ui, selected, shown_name(name), None).clicked() {
+                    editor.clip = Some(name.clone());
                 }
             }
         });
@@ -182,10 +184,10 @@ impl Tabs<'_> {
             }
             Some(Ok(pieces)) => pieces,
         };
-        let skeleton = self.editor.skeleton(self.builds);
+        let skeleton = self.skeleton;
         ui.horizontal(|ui| {
             if ui.button(get!("character_editor.model.auto")).clicked() {
-                for (piece, bone) in pieces.iter().zip(nearest_bones(&skeleton, pieces)) {
+                for (piece, bone) in pieces.iter().zip(nearest_bones(skeleton, pieces)) {
                     bind(&mut self.editor.build, piece.body, Some(bone));
                 }
             }
@@ -265,7 +267,7 @@ impl Tabs<'_> {
         ui.checkbox(&mut self.editor.show_bones, get!("character_editor.show_bones"));
         ui.separator();
 
-        let height = self.editor.skeleton(self.builds).height();
+        let height = self.skeleton.height();
         let build = &mut self.editor.build;
         let label = |key: &str| get!(&format!("character_editor.proportions.{key}"));
         let (cm, times) = (get!("character_editor.units.cm"), get!("character_editor.units.times"));
@@ -316,12 +318,13 @@ fn panels(
     mut orbit: ResMut<Orbit>,
     mut rects: ResMut<ViewRects>,
     studio: Res<Studio>,
-    (builds, clips, catalog, assets, model): (
+    (builds, clips, catalog, assets, model, bodies): (
         Res<ClassBuilds>,
         Res<BodyClips>,
         Option<Res<WeaponCatalog>>,
         Res<crate::common::assets::Assets>,
         Res<super::model::CharacterModel>,
+        Query<&crate::common::skeleton::rig::Skeleton, With<super::CharacterBody>>,
     ),
     mut next_mode: ResMut<NextState<AppMode>>,
     // Optional: a build with no `NetPlugin` is a closed game, its own authority.
@@ -377,8 +380,24 @@ fn panels(
     name_question(&ctx, &mut panels.naming, &mut editor, &assets);
     editor.editing_parts = false;
     editor.editing_rig = false;
-    let mut tabs =
-        Tabs { report: studio.drop_report(), editor: &mut editor, builds: &builds, clips: &clips, catalog: catalog.as_deref(), model: &model };
+    // Until the body is stood up, on the frame the mode opens.
+    let drafted;
+    let skeleton = match bodies.single() {
+        Ok(skeleton) => skeleton,
+        Err(_) => {
+            drafted = editor.skeleton(&builds);
+            &drafted
+        }
+    };
+    let mut tabs = Tabs {
+        report: studio.drop_report(),
+        editor: &mut editor,
+        builds: &builds,
+        clips: &clips,
+        catalog: catalog.as_deref(),
+        model: &model,
+        skeleton,
+    };
     let CharacterPanels { left, right, .. } = &mut *panels;
     let dock_frame = crate::common::dock::dock_panel_frame(window_ui.style());
     egui::Panel::left("character_left").resizable(true).default_size(260.0).frame(dock_frame).show(&mut window_ui, |ui| {

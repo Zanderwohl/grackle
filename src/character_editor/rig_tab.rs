@@ -44,26 +44,11 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, c
     if let Some(problem) = editor.rig_problem() {
         ui.colored_label(ui.visuals().error_fg_color, get!("character_editor.rig.problems.rig", "why", problem));
     }
-    let names = super::clips_for_rig(&clips.names(), editor.build.kind());
-    let played = names.iter().filter_map(|name| {
-        let clip = clips.get(name).or_else(|| clips.get(&crate::anim::body::variant_name(name, 0)))?;
-        Some((super::shown_name(name), clip))
-    });
-    for (clip, missing) in super::bones::clips_missing_bones(&editor.rig, played) {
+    for (clip, missing) in &editor.notes.missing {
         ui.colored_label(ui.visuals().warn_fg_color, get!("character_editor.bones.clip_misses", "clip", clip, "bones", missing.join(", ")));
     }
-    // A borrowed clip may name bones this rig never had, so only the ones a rename took are listed.
-    let gone = editor.renamed_away();
-    if !gone.is_empty() {
-        let borrowed = super::clips_played_by(&clips.names(), editor.clip_rigs()).into_iter().filter(|name| !names.contains(name));
-        for name in borrowed {
-            let Some(clip) = clips.get(&name).or_else(|| clips.get(&crate::anim::body::variant_name(&name, 0))) else { continue };
-            let missing: Vec<&str> = super::bones::bones_in(clip).into_iter().filter(|bone| gone.contains(bone)).collect();
-            if !missing.is_empty() {
-                let shown = super::shown_name(&name);
-                ui.colored_label(ui.visuals().warn_fg_color, get!("character_editor.bones.borrowed_clip_misses", "clip", shown, "bones", missing.join(", ")));
-            }
-        }
+    for (clip, missing) in &editor.notes.borrowed_missing {
+        ui.colored_label(ui.visuals().warn_fg_color, get!("character_editor.bones.borrowed_clip_misses", "clip", clip, "bones", missing.join(", ")));
     }
     ui.separator();
 
@@ -254,11 +239,12 @@ fn bone_ui(ui: &mut Ui, editor: &mut CharacterEditor, bone: &str) {
     if length != entry.length {
         entry.length = length;
     }
+    let length_name = entry.length.name().to_owned();
     let sharing: Vec<String> = editor
         .rig
         .bones
         .iter()
-        .filter(|other| other.name != bone && other.length.name() == editor.rig.bones.iter().find(|entry| entry.name == bone).map_or("", |entry| entry.length.name()))
+        .filter(|other| other.name != bone && other.length.name() == length_name)
         .map(|other| super::ui::bone_label(&other.name))
         .collect();
     if !sharing.is_empty() {

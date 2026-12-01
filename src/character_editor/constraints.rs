@@ -177,12 +177,13 @@ pub(super) fn build_the_marks(
     mut materials: ResMut<Assets<StandardMaterial>>,
     bodies: Query<&Skeleton, With<CharacterBody>>,
 ) {
-    let Some(skeleton) = bodies.iter().next() else { return };
-    let constraints: Vec<(&'static str, JointConstraint)> =
-        skeleton.bones().iter().map(|bone| (bone.name, bone.constraint)).collect();
-    if marks.built_from.as_ref() == Some(&constraints) {
+    let Ok(skeleton) = bodies.single() else { return };
+    let now = || skeleton.bones().iter().map(|bone| (bone.name, bone.constraint));
+    // Compared rather than change-detected: a limit edit replaces the rig without marking it.
+    if marks.built_from.as_ref().is_some_and(|built| built.iter().copied().eq(now())) {
         return;
     }
+    let constraints: Vec<(&'static str, JointConstraint)> = now().collect();
     for entity in marks.entities.drain(..) {
         commands.entity(entity).despawn();
     }
@@ -253,7 +254,7 @@ pub(super) fn place_the_marks(
     bodies: Query<(&Skeleton, &Pose, &Transform), With<CharacterBody>>,
     mut entities: Query<(&Mark, &mut Transform, &mut Visibility, &mut MeshMaterial3d<StandardMaterial>), Without<CharacterBody>>,
 ) {
-    let Some((skeleton, pose, root)) = bodies.iter().next() else { return };
+    let Ok((skeleton, pose, root)) = bodies.single() else { return };
     let Some(looks) = marks.materials.as_ref() else { return };
     if !any_shown(&editor) && !editor.show_bones && !editor.editing_parts {
         for (_, _, mut visibility, _) in &mut entities {

@@ -234,6 +234,9 @@ pub struct CharacterEditor {
     renames_saved: Vec<Rename>,
     /// Renames [`carry_renames_into_clips`] has yet to make, an undone rename's reverse included.
     pub clip_renames: Vec<Rename>,
+    /// The clips the body plays and those keying bones the draft rig lacks, kept by
+    /// [`note_the_clips`].
+    pub notes: ClipNotes,
     /// Whether `build` has been taken from the class table, which waits for the mode to open.
     loaded: bool,
     undo: Vec<Shape>,
@@ -273,6 +276,7 @@ impl Default for CharacterEditor {
             renames: Vec::new(),
             renames_saved: Vec::new(),
             clip_renames: Vec::new(),
+            notes: ClipNotes::default(),
             loaded: false,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -312,7 +316,7 @@ impl CharacterEditor {
     }
 
     /// The bones of the draft rig's that a rename took away, which its borrowed clips may still key.
-    pub fn renamed_away(&self) -> Vec<&str> {
+    fn renamed_away(&self) -> Vec<&str> {
         let mut gone: Vec<&str> = self
             .renames
             .iter()
@@ -471,6 +475,62 @@ fn know_the_rig_on_disk(mut editor: ResMut<CharacterEditor>, assets: Res<crate::
             None
         }
     };
+}
+
+/// Kept by [`note_the_clips`], so the panels list them without walking every clip each frame.
+#[derive(Debug, Default)]
+pub struct ClipNotes {
+    /// What they were worked out from: the clips' generation, the rig and the rig it borrows from,
+    /// its bones, and the renames.
+    from: Option<(u64, String, Option<String>, Vec<String>, Vec<Rename>)>,
+    /// The rig's own clips, then the borrowed ones it has no clip of its own for.
+    pub played: Vec<String>,
+    /// Each clip of the rig's own keying bones it lacks, by its shown name.
+    pub missing: Vec<(String, Vec<&'static str>)>,
+    /// Each borrowed clip keying bones a rename took away.
+    pub borrowed_missing: Vec<(String, Vec<&'static str>)>,
+}
+
+fn note_the_clips(mut editor: ResMut<CharacterEditor>, clips: Res<BodyClips>) {
+    let editor = editor.bypass_change_detection();
+    let rigs = editor.clip_rigs();
+    let fresh = editor.notes.from.as_ref().is_some_and(|(generation, own, from, bones, renames)| {
+        *generation == clips.generation()
+            && own == rigs.own
+            && from.as_deref() == rigs.from
+            && bones.iter().eq(editor.rig.bones.iter().map(|bone| &bone.name))
+            && *renames == editor.renames
+    });
+    if fresh {
+        return;
+    }
+    let clip = |name: &str| clips.get(name).or_else(|| clips.get(&crate::anim::body::variant_name(name, 0)));
+    let names = clips.names();
+    let own = clips_for_rig(&names, rigs.own);
+    let played_clips = own.iter().filter_map(|name| Some((shown_name(name), clip(name)?)));
+    let missing = bones::clips_missing_bones(&editor.rig, played_clips).into_iter().map(|(name, bones)| (name.to_owned(), bones)).collect();
+    let played = clips_played_by(&names, rigs);
+    // A borrowed clip may name bones this rig never had, so only the ones a rename took are listed.
+    let gone = editor.renamed_away();
+    let borrowed_missing = match gone.is_empty() {
+        true => Vec::new(),
+        false => played
+            .iter()
+            .filter(|name| !own.contains(name))
+            .filter_map(|name| {
+                let missing: Vec<&'static str> = bones::bones_in(clip(name)?).into_iter().filter(|bone| gone.contains(bone)).collect();
+                (!missing.is_empty()).then(|| (shown_name(name).to_owned(), missing))
+            })
+            .collect(),
+    };
+    let from = (
+        clips.generation(),
+        rigs.own.to_owned(),
+        rigs.from.map(str::to_owned),
+        editor.rig.bones.iter().map(|bone| bone.name.clone()).collect(),
+        editor.renames.clone(),
+    );
+    editor.notes = ClipNotes { from: Some(from), played, missing, borrowed_missing };
 }
 
 fn carry_renames_into_clips(mut editor: ResMut<CharacterEditor>, mut clips: ResMut<BodyClips>) {
@@ -687,6 +747,10 @@ pub struct CharacterBody;
 #[derive(Component)]
 struct CharacterCamera(Pane);
 
+/// The View's own camera, under the constraint cameras stacked over it.
+#[derive(Component)]
+pub struct ViewCamera;
+
 #[derive(Default, Reflect, GizmoConfigGroup)]
 pub struct CharacterGizmos;
 
@@ -812,8 +876,7 @@ fn open_the_studio(
             // its alpha alone, so no material or light can show through.
             Pane::Silhouette => (layer.clone(), Color::NONE, Tonemapping::None, DebandDither::Disabled),
         };
-        let camera = commands
-            .spawn((
+        let mut camera = commands.spawn((
                 CharacterCamera(pane),
                 Camera3d::default(),
                 Camera { order: -40 - pane.index() as isize, clear_color: ClearColorConfig::Custom(clear), ..default() },
@@ -825,8 +888,11 @@ fn open_the_studio(
                 Transform::default(),
                 layers,
                 Name::new(format!("Character editor camera: {pane:?}")),
-            ))
-            .id();
+            ));
+        if pane == Pane::View {
+            camera.insert(ViewCamera);
+        }
+        let camera = camera.id();
         studio.entities.push(camera);
         // On the top camera of the view's stack, so nothing is drawn over it.
         let mut labeled = camera;
@@ -1075,10 +1141,11 @@ fn pose_the_body(
             if forced.is_some() {
                 commands.entity(body).remove::<(SkeletonAnimator, ForcedAnimation)>();
             }
-            *pose.bypass_change_detection() = match showing {
-                Showing::Natural => crate::common::skeleton::rig_file::RigFile::natural_pose(&skeleton),
-                _ => Pose::rest(),
-            };
+            let pose = pose.bypass_change_detection();
+            pose.reset_to_rest();
+            if showing == Showing::Natural {
+                crate::common::skeleton::rig_file::RigFile::natural_pose_into(&skeleton, pose);
+            }
         }
         Some(state) if forced.map(|forced| forced.0) != Some(state) => {
             commands.entity(body).insert((ForcedAnimation(state), SkeletonAnimator::default()));
@@ -1298,7 +1365,7 @@ impl Plugin for CharacterEditorPlugin {
                 (
                     (pose_the_body, walk_in_place).chain().before(crate::game::skeleton::advance_animators),
                     (size_the_views, place_the_cameras, measure_the_labels, tint_the_labels),
-                    (know_the_rig_on_disk, carry_renames_into_clips, answer_file_requests).chain(),
+                    (know_the_rig_on_disk, carry_renames_into_clips, answer_file_requests, note_the_clips).chain(),
                     (model::read_the_model, model::pick_in_the_view, model::hide_the_body_while_modeling).chain(),
                     bones::drag_the_handle.after(place_the_cameras),
                 )
@@ -1341,7 +1408,7 @@ mod tests {
         let mut clips = BodyClips::default();
         clips.ensure_loaded(&assets);
         let mut editor = CharacterEditor::default();
-        let mut carry = |editor: &mut CharacterEditor, clips: &mut BodyClips| {
+        let carry = |editor: &mut CharacterEditor, clips: &mut BodyClips| {
             for rename in std::mem::take(&mut editor.clip_renames) {
                 bones::rename_in_clips(clips, &rename.rig, &rename.from, &rename.to);
             }
@@ -1370,6 +1437,27 @@ mod tests {
     }
 
     /// Fails if a rig is offered another rig's clips, which name bones it does not have.
+    /// Fails if the panels' clip notes are kept past a rename, so a clip keying a bone the rig no
+    /// longer has goes unreported.
+    #[test]
+    fn the_clip_notes_follow_a_rename() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        let mut clips = BodyClips::default();
+        clips.ensure_loaded(&crate::common::assets::Assets::default());
+        world.insert_resource(clips);
+        world.insert_resource(CharacterEditor::default());
+        world.run_system_once(note_the_clips).unwrap();
+        let notes = &world.resource::<CharacterEditor>().notes;
+        assert!(!notes.played.is_empty() && notes.missing.is_empty(), "{:?}", notes.missing);
+
+        // Renamed in the rig, with the clips not yet carried along.
+        world.resource_mut::<CharacterEditor>().rename_bone("shin.l", "calf.l").unwrap();
+        world.run_system_once(note_the_clips).unwrap();
+        let notes = &world.resource::<CharacterEditor>().notes;
+        assert!(notes.missing.iter().any(|(_, bones)| bones.contains(&"shin.l")), "{:?}", notes.missing);
+    }
+
     #[test]
     fn each_rig_lists_only_its_own_clips() {
         let names: Vec<String> = ["idle", "run_forward#0", "run_forward#1", "raptor/idle", "raptor/taunt_wag"].map(String::from).into();

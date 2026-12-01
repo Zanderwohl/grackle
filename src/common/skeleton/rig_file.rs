@@ -338,12 +338,17 @@ impl RigFile {
     /// Every joint at its constraint's center: the rig's natural body posture.
     pub fn natural_pose(skeleton: &Skeleton) -> super::rig::Pose {
         let mut pose = super::rig::Pose::rest();
+        Self::natural_pose_into(skeleton, &mut pose);
+        pose
+    }
+
+    /// Sets every jointed bone of `pose` to its constraint's center, leaving the rest as they were.
+    pub fn natural_pose_into(skeleton: &Skeleton, pose: &mut super::rig::Pose) {
         for (index, bone) in skeleton.bones().iter().enumerate() {
             if bone.parent.is_some() {
-                skeleton.set_joint(&mut pose, index, bone.constraint.center_rotation());
+                skeleton.set_joint(pose, index, bone.constraint.center_rotation());
             }
         }
-        pose
     }
 }
 

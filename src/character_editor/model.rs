@@ -6,7 +6,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
 
-use super::{CharacterBody, CharacterCamera, CharacterEditor, CharacterGizmos, Pane, FOV};
+use super::{CharacterBody, CharacterEditor, CharacterGizmos, ViewCamera, FOV};
 use crate::common::render_layers;
 use crate::common::skeleton::rig::{Build, Part, Pose, Skeleton};
 use crate::prop::archetype::Archetype;
@@ -116,6 +116,11 @@ fn placement(skeleton: &Skeleton, pose: &Pose, build: &Build, body: BodyRef) -> 
     Transform::from_matrix(posed.to_matrix() * rest.to_matrix().inverse())
 }
 
+/// Each piece's [`placement`] under `root`, in world space.
+fn placements(skeleton: &Skeleton, pose: &Pose, root: &Transform, build: &Build, pieces: &[Piece]) -> Vec<Mat4> {
+    pieces.iter().map(|piece| root.to_matrix() * placement(skeleton, pose, build, piece.body).to_matrix()).collect()
+}
+
 /// A prop's bodies, named by their features.
 pub fn pieces(doc: &PropDoc) -> Vec<Piece> {
     let evaluated = doc.evaluate();
@@ -197,16 +202,13 @@ fn character_props(assets: &crate::common::assets::Assets) -> Vec<String> {
 
 /// While parts are edited, or only constraints are shown, the View draws the floor and the model
 /// and not the body, so the bones show.
-pub fn hide_the_body_while_modeling(editor: Res<CharacterEditor>, mut cameras: Query<(&CharacterCamera, &mut RenderLayers)>) {
+pub fn hide_the_body_while_modeling(editor: Res<CharacterEditor>, mut cameras: Query<&mut RenderLayers, With<ViewCamera>>) {
     let wanted = match editor.editing_parts || editor.constraint_view == super::ConstraintView::Only {
         true => RenderLayers::layer(render_layers::CHARACTER_VIEW),
         false => RenderLayers::from_layers(&[render_layers::CHARACTER, render_layers::CHARACTER_VIEW]),
     };
-    for (CharacterCamera(pane), mut layers) in &mut cameras {
-        // The constraint cameras stacked over the View are marked as it too, and draw layers of
-        // their own.
-        let draws_the_view = layers.intersects(&RenderLayers::layer(render_layers::CHARACTER_VIEW));
-        if *pane == Pane::View && draws_the_view && *layers != wanted {
+    for mut layers in &mut cameras {
+        if *layers != wanted {
             *layers = wanted.clone();
         }
     }
@@ -223,10 +225,17 @@ pub fn draw_the_model(
     mut placed: Query<(&mut Transform, &mut Visibility, &mut MeshMaterial3d<StandardMaterial>), Without<CharacterBody>>,
     mut gizmos: Gizmos<CharacterGizmos>,
 ) {
-    let name = editor.build.model.clone();
-    if model.overlay_of != name || (name.is_some() && model.overlay.is_empty() && model.pieces(name.as_deref().unwrap_or("")).is_some()) {
-        clear_the_overlay(&mut commands, &mut model);
-        if let Some(Ok(pieces)) = name.as_deref().and_then(|name| model.pieces(name)) {
+    let model = &mut *model;
+    let name = editor.build.model.as_deref();
+    if model.overlay_of.as_deref() != name {
+        clear_the_overlay(&mut commands, model);
+        let Some(name) = name else {
+            model.overlay_of = None;
+            return;
+        };
+        // Read in `Update`; a model chosen in the panels after that is read next frame.
+        let Some(read) = model.pieces(name) else { return };
+        if let Ok(pieces) = read {
             let mut overlay = Vec::new();
             for (index, piece) in pieces.iter().enumerate() {
                 for (surface, mesh) in &piece.meshes {
@@ -250,38 +259,44 @@ pub fn draw_the_model(
             }
             model.overlay = overlay;
         }
-        model.overlay_of = name.clone();
+        model.overlay_of = Some(name.to_owned());
         return;
     }
-    let Some(name) = name else { return };
-    let Some((skeleton, pose, root)) = bodies.iter().next() else { return };
+    if name.is_none() {
+        return;
+    }
+    let shown = if editor.editing_parts { Visibility::Inherited } else { Visibility::Hidden };
+    if !editor.editing_parts {
+        for (entity, ..) in &model.overlay {
+            if let Ok((_, mut visibility, _)) = placed.get_mut(*entity) {
+                visibility.set_if_neq(shown);
+            }
+        }
+        return;
+    }
+    let Ok((skeleton, pose, root)) = bodies.single() else { return };
     let flat = |color: Color| StandardMaterial { base_color: color, alpha_mode: AlphaMode::Blend, cull_mode: None, unlit: true, ..default() };
     let picked_look = model.picked_look.get_or_insert_with(|| materials.add(flat(PICKED))).clone();
     let unbound_look = model.unbound_look.get_or_insert_with(|| materials.add(flat(UNBOUND))).clone();
-    let Some(Ok(pieces)) = model.pieces(&name) else { return };
-    let shown = if editor.editing_parts { Visibility::Inherited } else { Visibility::Hidden };
+    let Some(Ok(pieces)) = model.read.as_ref().map(|(_, pieces)| pieces) else { return };
+    let at = placements(skeleton, pose, root, &editor.build, pieces);
+    let bound: Vec<bool> = pieces.iter().map(|piece| bone_of(&editor.build, piece.body).is_some()).collect();
     for (entity, index, look) in &model.overlay {
         let Ok((mut transform, mut visibility, mut material)) = placed.get_mut(*entity) else { continue };
         visibility.set_if_neq(shown);
-        if !editor.editing_parts {
-            continue;
-        }
-        let body = pieces[*index].body;
-        transform.set_if_neq(Transform::from_matrix(root.to_matrix() * placement(skeleton, pose, &editor.build, body).to_matrix()));
-        let wanted = match (editor.part == Some(body), bone_of(&editor.build, body).is_some()) {
-            (true, _) => picked_look.clone(),
-            (false, false) => unbound_look.clone(),
-            (false, true) => look.clone(),
+        transform.set_if_neq(Transform::from_matrix(at[*index]));
+        let wanted = match (editor.part == Some(pieces[*index].body), bound[*index]) {
+            (true, _) => &picked_look,
+            (false, false) => &unbound_look,
+            (false, true) => look,
         };
-        if material.0 != wanted {
-            material.0 = wanted;
+        if material.0 != *wanted {
+            material.0 = wanted.clone();
         }
     }
 
     // The picked piece's bone, so a binding can be read off the View.
-    if editor.editing_parts
-        && let Some(index) = editor.part.and_then(|body| bone_of(&editor.build, body)).and_then(|bone| skeleton.index_of(bone))
-    {
+    if let Some(index) = editor.part.and_then(|body| bone_of(&editor.build, body)).and_then(|bone| skeleton.index_of(bone)) {
         let bone = skeleton.posed_bone(pose, root, index);
         gizmos.line(bone.head, bone.tail, PICKED.with_alpha(1.0));
     }
@@ -302,14 +317,12 @@ pub fn clear_the_model(mut commands: Commands, mut model: ResMut<CharacterModel>
 pub fn pick_in_the_view(
     mut editor: ResMut<CharacterEditor>,
     model: Res<CharacterModel>,
-    cameras: Query<(&CharacterCamera, &GlobalTransform)>,
+    cameras: Query<&GlobalTransform, With<ViewCamera>>,
     bodies: Query<(&Skeleton, &Pose, &Transform), With<CharacterBody>>,
 ) {
     let Some(click) = editor.click.take() else { return };
-    let Some(camera) = cameras.iter().find(|(CharacterCamera(pane), _)| *pane == Pane::View).map(|(_, at)| at.compute_transform()) else {
-        return;
-    };
-    let Some((skeleton, pose, root)) = bodies.iter().next() else { return };
+    let Ok(camera) = cameras.single().map(GlobalTransform::compute_transform) else { return };
+    let Ok((skeleton, pose, root)) = bodies.single() else { return };
     let Some(Ok(pieces)) = editor.build.model.as_deref().and_then(|name| model.pieces(name)) else { return };
 
     let reach = (FOV * 0.5).tan();
@@ -335,10 +348,11 @@ pub fn pick_in_the_view(
         }
     }
 
+    let at = placements(skeleton, pose, root, &editor.build, pieces);
     let hit = pieces
         .iter()
-        .filter_map(|piece| {
-            let to_world = root.to_matrix() * placement(skeleton, pose, &editor.build, piece.body).to_matrix();
+        .zip(at)
+        .filter_map(|(piece, to_world)| {
             piece
                 .triangles
                 .iter()
