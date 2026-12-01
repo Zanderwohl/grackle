@@ -140,9 +140,9 @@ pub fn pieces(doc: &PropDoc) -> Vec<Piece> {
             let mut name = feature
                 .map(|feature| feature.name.clone())
                 .filter(|name| !name.trim().is_empty())
-                .unwrap_or_else(|| format!("#{}", body.feature.0));
+                .unwrap_or_else(|| crate::get!("character_editor.model.body_number", "id", body.feature.0));
             if body.of > 1 {
-                name = format!("{name} {}", body.index + 1);
+                name = crate::get!("character_editor.model.body_of", "name", name, "index", body.index + 1);
             }
             Piece { body: *body, name, meshes, triangles, center: weighted / area.max(f32::EPSILON) }
         })

@@ -195,6 +195,8 @@ pub struct CharacterEditor {
     pub layout: Layout,
     /// Whether the Model tab is up, set by the panels each frame it is drawn.
     pub editing_parts: bool,
+    /// Whether the Rig tab is up, likewise; the bone handle is live only then.
+    pub editing_rig: bool,
     /// The prop body picked in the Model tab or the View, which a click on a bone binds.
     pub part: Option<crate::prop::feature::BodyRef>,
     pub click: Option<model::ViewClick>,
@@ -240,6 +242,7 @@ impl Default for CharacterEditor {
             shove: drop::Shove::default(),
             layout: Layout::default(),
             editing_parts: false,
+            editing_rig: false,
             part: None,
             click: None,
             pointer: bones::ViewPointer::default(),
@@ -283,6 +286,19 @@ impl CharacterEditor {
             self.joint = Some(to.to_owned());
         }
         Ok(())
+    }
+
+    /// The bones of the draft rig's that a rename took away, which its borrowed clips may still key.
+    pub fn renamed_away(&self) -> Vec<&str> {
+        let mut gone: Vec<&str> = self
+            .renames
+            .iter()
+            .filter(|rename| rename.rig == self.build.kind() && !self.rig.bones.iter().any(|bone| bone.name == rename.from))
+            .map(|rename| rename.from.as_str())
+            .collect();
+        gone.sort_unstable();
+        gone.dedup();
+        gone
     }
 
     /// The clip renames that take the clips from `was` to `now`: the renames past where they part,
@@ -513,6 +529,20 @@ fn save_the_character(editor: &mut CharacterEditor, builds: &mut ClassBuilds, as
         let expected = builds.builds.get(&key).filter(|_| builds.build_packs.get(&key) == Some(&pack));
         save::save_build(&pack, &key, &editor.build, expected)?;
     }
+    // Another class built on this rig names its bones in its parts too.
+    let renamed: Vec<Rename> =
+        CharacterEditor::renames_between(&editor.renames_saved, &editor.renames).into_iter().filter(|rename| rename.rig == disk.name).collect();
+    for (other, build) in builds.builds.iter().filter(|(other, build)| **other != key && build.rig == disk.name) {
+        let mut moved = build.clone();
+        for rename in &renamed {
+            moved.parts.iter_mut().filter(|part| part.bone == rename.from).for_each(|part| part.bone = rename.to.clone());
+        }
+        if moved != *build {
+            let pack = builds.build_packs.get(other).cloned().unwrap_or_else(|| std::path::PathBuf::from(crate::common::assets::USER_PACK));
+            let expected = builds.build_packs.contains_key(other).then_some(build);
+            save::save_build(&pack, other, &moved, expected)?;
+        }
+    }
     info!("Saved the {key} build and the {} rig", disk.name);
     *builds = crate::common::class_file::load_builds(assets, &assets.match_packs());
     editor.rig_on_disk = Some(RigOnDisk { rig: editor.rig.clone(), ..disk });
@@ -554,12 +584,14 @@ fn save_the_rig_as(editor: &mut CharacterEditor, assets: &crate::common::assets:
     }
     let disk = editor.rig_on_disk.clone().ok_or("the rig's file has not been read")?;
     // The copy has no clips of its own yet, so it plays the original's.
-    if editor.rig.clips_from.is_none() {
-        editor.rig.clips_from = Some(disk.name.clone());
+    let mut copy = editor.rig.clone();
+    if copy.clips_from.is_none() {
+        copy.clips_from = Some(disk.name.clone());
     }
-    editor.rig.check(name)?;
+    copy.check(name)?;
     let user = std::path::PathBuf::from(crate::common::assets::USER_PACK);
-    save::save_rig_as_new(&user, name, &editor.rig, &save::rig_path(&disk.pack, &disk.name))?;
+    save::save_rig_as_new(&user, name, &copy, &save::rig_path(&disk.pack, &disk.name))?;
+    editor.rig = copy;
     info!("Saved the {} rig as {name} in {}", disk.name, user.display());
     editor.build.rig = name.to_owned();
     editor.rig_on_disk = Some(RigOnDisk { name: name.to_owned(), pack: user, rig: editor.rig.clone() });

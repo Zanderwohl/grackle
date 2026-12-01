@@ -21,13 +21,16 @@ pub fn to_table<T: Serialize>(value: &T) -> Result<toml::Table, String> {
 /// drawn in their edited order. `false` when there is no table at `path`.
 pub fn merge_at(doc: &mut toml_edit::DocumentMut, path: &[&str], before: &toml::Table, after: &toml::Table) -> bool {
     let mut table: &mut dyn TableLike = doc.as_table_mut();
+    let mut headed = true;
     for key in path {
-        match table.get_mut(key).and_then(Item::as_table_like_mut) {
+        let Some(item) = table.get_mut(key) else { return false };
+        headed = item.is_table();
+        match item.as_table_like_mut() {
             Some(nested) => table = nested,
             None => return false,
         }
     }
-    merge(table, before, after, true);
+    merge(table, before, after, headed);
     renumber(doc);
     true
 }

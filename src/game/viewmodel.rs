@@ -408,7 +408,7 @@ fn dress_the_viewmodel_arms(
     mut materials: ResMut<Assets<LitMaterial>>,
     mut models: crate::game::body_mesh::BodyModels,
     bodies: Query<
-        (Entity, &Skeleton, Option<&Team>, Option<&PlayerColor>, Option<&BodyTint>, Option<&OnFire>),
+        (Entity, Ref<Skeleton>, Option<&Team>, Option<&PlayerColor>, Option<&BodyTint>, Option<&OnFire>),
         Viewed,
     >,
     mut views: Query<&mut Viewmodel>,
@@ -418,10 +418,12 @@ fn dress_the_viewmodel_arms(
     let body = bodies.single().ok();
 
     for mut viewmodel in &mut views {
-        if viewmodel.armed_for == body.map(|(entity, ..)| entity) {
+        // A changed rig is also a model baked since the arms were made (`rebuild_for_new_models`).
+        let rigged_again = body.as_ref().is_some_and(|(_, skeleton, ..)| skeleton.is_changed());
+        if viewmodel.armed_for == body.as_ref().map(|(entity, ..)| *entity) && !rigged_again {
             continue;
         }
-        viewmodel.armed_for = body.map(|(entity, ..)| entity);
+        viewmodel.armed_for = body.as_ref().map(|(entity, ..)| *entity);
         viewmodel.arms_placed_for = None;
 
         for arm in viewmodel.arms.drain(..) {
@@ -429,7 +431,8 @@ fn dress_the_viewmodel_arms(
         }
 
         // No body: no arms, rather than somebody else's.
-        let Some((_, skeleton, team, player, tint, burning)) = body else { continue };
+        let Some((_, skeleton, team, player, tint, burning)) = body.as_ref() else { continue };
+        let (team, player, tint, burning) = (*team, *player, *tint, *burning);
 
         let material = palette.get(body_look(team, player, tint, burning), &mut materials);
         let model = models.model(skeleton.build(), &mut meshes, &mut materials);

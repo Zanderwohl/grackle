@@ -297,7 +297,7 @@ pub fn drag_the_handle(
     mut held: Local<Option<Vec3>>,
     mut gizmos: Gizmos<super::constraints::ConstraintGizmos>,
 ) {
-    let resting = editor.clip.is_none() && !editor.natural && !editor.dropping;
+    let resting = editor.editing_rig && editor.clip.is_none() && !editor.natural && !editor.dropping;
     let bone = editor.joint.clone().filter(|_| resting);
     let found = bone.as_deref().and_then(|bone| {
         let (skeleton, root) = bodies.iter().next()?;

@@ -101,6 +101,7 @@ impl TabViewer for Tabs<'_> {
                 egui::ScrollArea::vertical().show(ui, |ui| self.proportions_ui(ui));
             }
             CharacterTab::Rig => {
+                self.editor.editing_rig = true;
                 egui::ScrollArea::vertical().show(ui, |ui| super::rig_tab::rig_ui(ui, self.editor, self.builds, self.clips, self.report));
             }
             CharacterTab::Model => {
@@ -236,7 +237,7 @@ impl Tabs<'_> {
                 let body = body_of(&part);
                 ui.colored_label(
                     ui.visuals().warn_fg_color,
-                    get!("character_editor.model.missing", "body", format!("#{}", part.feature), "bone", bone_label(&part.bone)),
+                    get!("character_editor.model.missing", "body", get!("character_editor.model.body_number", "id", part.feature), "bone", bone_label(&part.bone)),
                 );
                 if ui.small_button(get!("character_editor.model.remove")).clicked() {
                     bind(&mut self.editor.build, body, None);
@@ -375,6 +376,7 @@ fn panels(
 
     name_question(&ctx, &mut panels.naming, &mut editor, &assets);
     editor.editing_parts = false;
+    editor.editing_rig = false;
     let mut tabs =
         Tabs { report: studio.drop_report(), editor: &mut editor, builds: &builds, clips: &clips, catalog: catalog.as_deref(), model: &model };
     let CharacterPanels { left, right, .. } = &mut *panels;

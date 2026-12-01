@@ -1346,6 +1346,7 @@ own_length = "Make Separate Length"
 add = "Add Child Bone"
 remove = "Remove Bone"
 clip_misses = "Clip { clip } uses missing bones: { bones }"
+borrowed_clip_misses = "Borrowed clip { clip } still uses the old names of renamed bones: { bones }"
 
 [character_editor.bones.named_by]
 title = "Referenced by: { by }"
@@ -1443,6 +1444,8 @@ auto = "Bind All to Nearest Bones"
 clear = "Unbind All"
 pick_bone = "Pick a bone for { name }"
 unbound = "—"
+body_number = "#{ id }"
+body_of = "{ name } { index }"
 missing = "The part on { bone } uses body { body }, but the model has no such body."
 remove = "Remove"
 

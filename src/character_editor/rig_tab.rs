@@ -59,6 +59,19 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, c
     for (clip, missing) in super::bones::clips_missing_bones(&editor.rig, played) {
         ui.colored_label(ui.visuals().warn_fg_color, get!("character_editor.bones.clip_misses", "clip", clip, "bones", missing.join(", ")));
     }
+    // A borrowed clip may name bones this rig never had, so only the ones a rename took are listed.
+    let gone = editor.renamed_away();
+    if !gone.is_empty() {
+        let borrowed = super::clips_played_by(&clips.names(), editor.clip_rigs()).into_iter().filter(|name| !names.contains(name));
+        for name in borrowed {
+            let Some(clip) = clips.get(&name).or_else(|| clips.get(&crate::anim::body::variant_name(&name, 0))) else { continue };
+            let missing: Vec<&str> = super::bones::bones_in(clip).into_iter().filter(|bone| gone.contains(bone)).collect();
+            if !missing.is_empty() {
+                let shown = super::shown_name(&name);
+                ui.colored_label(ui.visuals().warn_fg_color, get!("character_editor.bones.borrowed_clip_misses", "clip", shown, "bones", missing.join(", ")));
+            }
+        }
+    }
     ui.separator();
 
     let none = get!("character_editor.constraints.none");
@@ -197,7 +210,7 @@ fn bone_ui(ui: &mut Ui, editor: &mut CharacterEditor, bone: &str) {
         ui.label(get!("character_editor.bones.thickness"));
         for width in &mut entry.thickness {
             let mut cm = *width * 100.0;
-            if ui.add(egui::DragValue::new(&mut cm).range(0.1..=100.0).speed(0.1).max_decimals(1).suffix(" cm")).changed() {
+            if ui.add(egui::DragValue::new(&mut cm).range(0.1..=100.0).speed(0.1).max_decimals(1).suffix(get!("character_editor.units.cm"))).changed() {
                 *width = cm / 100.0;
             }
         }
