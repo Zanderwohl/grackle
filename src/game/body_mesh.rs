@@ -121,13 +121,12 @@ impl BodyMaterials {
     }
 }
 
-/// Each build's meshes, and the bake of its model they were made from.
 #[derive(Resource, Default)]
 pub struct BodyMeshCache(HashMap<BuildKey, (Option<u64>, Vec<Handle<Mesh>>)>);
 
 impl BodyMeshCache {
-    /// One handle per bone, in [`Skeleton::bones`] order, built on first ask and again when the
-    /// build's model is baked anew. `model` is the build's model as baked, if it is.
+    /// One handle per bone, in [`Skeleton::bones`] order, built again when the build's model is
+    /// baked anew.
     /// Public so the viewmodel's forearms use the same meshes.
     pub fn handles(
         &mut self,
@@ -251,7 +250,6 @@ pub struct BodyModels<'w> {
 }
 
 impl BodyModels<'_> {
-    /// `build`'s model, baked on first ask; `None` if it has none or it cannot be found.
     pub fn model(&mut self, build: &Build, meshes: &mut Assets<Mesh>, materials: &mut Assets<LitMaterial>) -> Option<&BakedProp> {
         let name = build.model.as_deref()?;
         let (Some(cache), Some(packs), Some(surfaces), Some(clips)) =

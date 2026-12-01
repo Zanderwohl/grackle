@@ -186,7 +186,6 @@ impl Taunts {
 }
 
 impl Taunt {
-    /// The clip a body playing `rigs`'s clips plays: its own rig's, else the rig it borrows from.
     pub fn clip_for(&self, rigs: ClipRigs) -> Option<&str> {
         rigs.iter().find_map(|kind| match kind {
             crate::common::skeleton::rig::HUMANOID => Some(self.clip.as_str()),

@@ -116,12 +116,10 @@ pub struct Skeleton {
     ragdoll: RagdollTuning,
     anatomy: super::anatomy::Anatomy,
     layout: &'static BoneLayout,
-    /// The rig file's `clips_from`.
     pub(super) clips_from: Option<&'static str>,
 }
 
-/// The rigs whose clips a body plays, its own first: the rig it is, then the one its file borrows
-/// clips from.
+/// The rigs whose clips a body plays, its own first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClipRigs<'a> {
     pub own: &'a str,

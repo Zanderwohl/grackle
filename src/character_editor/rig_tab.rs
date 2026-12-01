@@ -128,7 +128,6 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, c
     }
 }
 
-/// Which rig's clips this one plays where it has none of its own.
 fn clips_from_ui(ui: &mut Ui, editor: &mut CharacterEditor, clips: &crate::anim::body::BodyClips) {
     let own = editor.build.rig.clone();
     let mut rigs: Vec<String> = std::iter::once(crate::common::skeleton::rig::HUMANOID.to_owned())
@@ -152,8 +151,6 @@ fn clips_from_ui(ui: &mut Ui, editor: &mut CharacterEditor, clips: &crate::anim:
     }
 }
 
-/// The picked bone as the file states it: its name, where it hangs, which way it points and how
-/// long it is, and adding a bone under it or taking it out.
 fn bone_ui(ui: &mut Ui, editor: &mut CharacterEditor, bone: &str) {
     use super::bones;
     use crate::common::skeleton::rig_file::LengthRef;

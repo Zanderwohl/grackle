@@ -50,7 +50,6 @@ impl StandIn {
         }
     }
 
-    /// Shown, at the origin facing `-Z`: where a character is modeled round.
     pub fn at_the_origin(class: Class) -> StandIn {
         StandIn { shown: true, class, at: [0.0; 3], yaw: 0.0 }
     }

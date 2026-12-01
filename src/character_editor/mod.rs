@@ -137,7 +137,6 @@ impl GaitSpeed {
 /// view state.
 type Shape = (Class, Build, RigFile, Vec<Rename>);
 
-/// A bone renamed in a rig, which its clips are renamed by too.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rename {
     pub rig: String,
@@ -193,23 +192,20 @@ pub struct CharacterEditor {
     pub dropping: bool,
     pub shove: drop::Shove,
     pub layout: Layout,
-    /// Whether the Model tab is up, set by the panels each frame it is drawn.
+    /// Set by the panels each frame the Model tab is drawn.
     pub editing_parts: bool,
-    /// Whether the Rig tab is up, likewise; the bone handle is live only then.
+    /// Likewise for the Rig tab, which the bone handle needs.
     pub editing_rig: bool,
     /// The prop body picked in the Model tab or the View, which a click on a bone binds.
     pub part: Option<crate::prop::feature::BodyRef>,
     pub click: Option<model::ViewClick>,
-    /// The pointer over the View, for the bone handle.
     pub pointer: bones::ViewPointer,
-    /// Whether the pointer is on the picked bone's handle, so a drag there moves it.
     pub handle_hovered: bool,
     /// Every bone renamed, in order, which undo walks with the rig.
     renames: Vec<Rename>,
     /// `renames` as of the last save, so renamed clips count as unsaved.
     renames_saved: Vec<Rename>,
-    /// Renames for [`carry_renames_into_clips`] to make in the body clips, the reverse of one
-    /// undone.
+    /// Renames [`carry_renames_into_clips`] has yet to make, an undone rename's reverse included.
     pub clip_renames: Vec<Rename>,
     /// Whether `build` has been taken from the class table, which waits for the mode to open.
     loaded: bool,
@@ -276,7 +272,7 @@ impl CharacterEditor {
         (self.class, self.build.clone(), self.rig.clone(), self.renames.clone())
     }
 
-    /// Renames a bone in the draft rig, the build's parts and, once carried, the rig's clips.
+    /// The rig's clips follow once [`carry_renames_into_clips`] runs.
     pub fn rename_bone(&mut self, from: &str, to: &str) -> Result<(), String> {
         bones::rename(&mut self.rig, &mut self.build, from, to)?;
         let rename = Rename { rig: self.build.kind().to_owned(), from: from.to_owned(), to: to.to_owned() };
@@ -325,7 +321,6 @@ impl CharacterEditor {
     }
 
     /// The rig file Save writes, once it has been read.
-    /// The rigs whose clips the body plays, as the draft rig names them.
     pub fn clip_rigs(&self) -> crate::common::skeleton::rig::ClipRigs<'_> {
         crate::common::skeleton::rig::ClipRigs { own: self.build.kind(), from: self.rig.clips_from.as_deref() }
     }
@@ -451,7 +446,6 @@ fn know_the_rig_on_disk(mut editor: ResMut<CharacterEditor>, assets: Res<crate::
     };
 }
 
-/// Makes the renames the editor queued in the body clips, which the game then plays from.
 fn carry_renames_into_clips(mut editor: ResMut<CharacterEditor>, mut clips: ResMut<BodyClips>) {
     if editor.clip_renames.is_empty() {
         return;
@@ -549,8 +543,7 @@ fn save_the_character(editor: &mut CharacterEditor, builds: &mut ClassBuilds, as
     Ok(())
 }
 
-/// The body clips into the rig's pack, once a rename has reached them since the last save. Writes
-/// whatever else in them is unsaved too: they are one document with the animation editor's.
+/// Writes every unsaved body clip, since they are one document with the animation editor's.
 fn save_renamed_clips(editor: &mut CharacterEditor, clips: &mut BodyClips) -> Result<(), String> {
     if editor.renames == editor.renames_saved {
         return Ok(());
@@ -714,8 +707,7 @@ pub fn clips_for_rig(names: &[String], kind: &str) -> Vec<String> {
     listed
 }
 
-/// The clips a body plays: its own rig's, then those of the rig it borrows from that it has no
-/// clip of its own for.
+/// The rig's own clips, then the borrowed ones it has no clip of its own for.
 pub fn clips_played_by(names: &[String], rigs: crate::common::skeleton::rig::ClipRigs) -> Vec<String> {
     let mut listed = clips_for_rig(names, rigs.own);
     if let Some(from) = rigs.from {

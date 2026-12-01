@@ -7,7 +7,7 @@ use crate::common::skeleton::clip::{Channel, Clip, Space};
 use crate::common::skeleton::rig::Build;
 use crate::common::skeleton::rig_file::{BoneEntry, LengthEntry, LengthRef, RigFile};
 
-/// Every place in `rig` besides the bone list that names `bone`, as the lang keys of what names it.
+/// What besides the bone list names `bone`, in words for the Rig tab.
 pub fn named_by(rig: &RigFile, bone: &str) -> Vec<String> {
     let mut found = Vec::new();
     for limb in &rig.limbs {
@@ -33,7 +33,6 @@ pub fn named_by(rig: &RigFile, bone: &str) -> Vec<String> {
     found
 }
 
-/// Whether `name` may name a bone: what a clip or a part can write, and not already taken.
 pub fn name_problem(rig: &RigFile, name: &str) -> Option<String> {
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.') {
         return Some(crate::get!("character_editor.bones.problems.characters"));
@@ -41,7 +40,6 @@ pub fn name_problem(rig: &RigFile, name: &str) -> Option<String> {
     rig.bones.iter().any(|bone| bone.name == name).then(|| crate::get!("character_editor.bones.problems.taken"))
 }
 
-/// Renames `from` to `to` everywhere the file names it, and in the parts of `build`.
 pub fn rename(rig: &mut RigFile, build: &mut Build, from: &str, to: &str) -> Result<(), String> {
     if let Some(problem) = name_problem(rig, to) {
         return Err(problem);
@@ -73,7 +71,6 @@ pub fn rename(rig: &mut RigFile, build: &mut Build, from: &str, to: &str) -> Res
     Ok(())
 }
 
-/// The bones under `bone`, itself included.
 fn subtree(rig: &RigFile, bone: &str) -> Vec<String> {
     let mut found = vec![bone.to_owned()];
     let mut at = 0;
@@ -85,8 +82,6 @@ fn subtree(rig: &RigFile, bone: &str) -> Vec<String> {
     found
 }
 
-/// Hangs `bone` from `parent`. Refused for the root, or for a parent hanging from `bone`. The list
-/// is put back in order, parents first, moving as little as it can.
 pub fn reparent(rig: &mut RigFile, bone: &str, parent: &str) -> Result<(), String> {
     let index = rig.bones.iter().position(|entry| entry.name == bone).ok_or_else(|| format!("no bone called {bone}"))?;
     if rig.bones[index].parent.is_none() {
@@ -103,7 +98,6 @@ pub fn reparent(rig: &mut RigFile, bone: &str, parent: &str) -> Result<(), Strin
     Ok(())
 }
 
-/// A stable order with every bone after its parent.
 fn parents_first(rig: &mut RigFile) {
     let mut left = std::mem::take(&mut rig.bones);
     while !left.is_empty() {
@@ -116,8 +110,6 @@ fn parents_first(rig: &mut RigFile) {
     }
 }
 
-/// A new bone at `parent`'s tail, pointing on as it does, half as long and a little thinner, with
-/// its constraint. Its name, `bone`, `bone_2`, ….
 pub fn add(rig: &mut RigFile, parent: &str) -> Option<String> {
     let at = rig.bones.iter().position(|entry| entry.name == parent)?;
     let from = rig.bones[at].clone();
@@ -145,8 +137,7 @@ pub fn add(rig: &mut RigFile, parent: &str) -> Option<String> {
     Some(name)
 }
 
-/// Takes `bone` out, hanging its children from its parent where it hung. Refused for the root, or
-/// for a bone something else in the file names.
+/// Its children are hung from its parent, at the point along it where it hung.
 pub fn remove(rig: &mut RigFile, build: &mut Build, bone: &str) -> Result<(), String> {
     let index = rig.bones.iter().position(|entry| entry.name == bone).ok_or_else(|| format!("no bone called {bone}"))?;
     let Some(parent) = rig.bones[index].parent.clone() else {
@@ -183,7 +174,7 @@ pub fn own_length(rig: &mut RigFile, build: &Build, bone: &str) -> Option<String
     Some(name)
 }
 
-/// Renames `from` to `to` in every track and key of `clip` that names it. Whether it named it.
+/// Whether `clip` named `from`.
 pub fn rename_in_clip(clip: &mut Clip, from: &str, to: &str) -> bool {
     let space = |space: &mut Space| match space {
         Space::Bone(bone) if bone.0 == from => {
@@ -235,7 +226,6 @@ pub fn rename_in_clips(clips: &mut crate::anim::body::BodyClips, kind: &str, fro
     })
 }
 
-/// The bones `clip` names, by rotation, look-at and space.
 pub fn bones_in(clip: &Clip) -> Vec<&'static str> {
     let mut names = Vec::new();
     for track in &clip.tracks {
@@ -255,7 +245,6 @@ pub fn bones_in(clip: &Clip) -> Vec<&'static str> {
     names
 }
 
-/// The clips among `clips` that name a bone `rig` lacks, each with the bones.
 pub fn clips_missing_bones<'a>(rig: &RigFile, clips: impl IntoIterator<Item = (&'a str, &'a Clip)>) -> Vec<(&'a str, Vec<&'static str>)> {
     clips
         .into_iter()
@@ -267,7 +256,6 @@ pub fn clips_missing_bones<'a>(rig: &RigFile, clips: impl IntoIterator<Item = (&
         .collect()
 }
 
-/// Where a bone's tail would sit for `direction`, for the handle: its head and length at rest.
 pub fn direction_toward(head: Vec3, tail: Vec3) -> Option<[f32; 3]> {
     (tail - head).try_normalize().map(|direction| {
         // Rounded to a thousandth, so a dragged direction reads in the file.
@@ -275,21 +263,19 @@ pub fn direction_toward(head: Vec3, tail: Vec3) -> Option<[f32; 3]> {
     })
 }
 
-/// Points from the picked bone's tail that the pointer grabs its handle.
+/// How near the pointer must come to the picked bone's tail to grab it, in egui points.
 const HANDLE_POINTS: f32 = 10.0;
 const HANDLE: Color = Color::srgb(1.0, 0.55, 0.1);
 const HANDLE_LIT: Color = Color::srgb(1.0, 0.9, 0.4);
 
-/// The pointer over the View, written by the panels each frame: where it is, and whether it is
-/// dragging the handle.
+/// Written by the panels each frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ViewPointer {
     pub over: Option<super::model::ViewClick>,
     pub dragging: bool,
 }
 
-/// While the body stands in its rest pose, the picked bone's tail is a handle: dragged across the
-/// View, it turns the bone's rest direction. Its length and where it hangs stay as they are.
+/// In the rest pose, dragging the picked bone's tail turns its rest direction and nothing else.
 pub fn drag_the_handle(
     mut editor: ResMut<super::CharacterEditor>,
     cameras: Query<(&super::CharacterCamera, &GlobalTransform, &bevy::camera::visibility::RenderLayers)>,

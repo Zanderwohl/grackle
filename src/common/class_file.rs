@@ -46,8 +46,7 @@ pub(crate) struct BuildEntry {
     parts: Vec<PartEntry>,
 }
 
-/// A part as written: the body as the prop writes it (a feature id, or `{ feature, index, of }`)
-/// and the bone it rides.
+/// `body` is written as the prop writes it: a feature id, or `{ feature, index, of }`.
 #[derive(Deserialize, Serialize, Clone, PartialEq, Debug)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PartEntry {
@@ -132,7 +131,7 @@ pub fn load_builds(assets: &Assets, packs: &[PathBuf]) -> ClassBuilds {
     builds
 }
 
-/// The rig a body file names, and its model if it has one, for [`crate::common::resource`].
+/// For [`crate::common::resource`].
 pub fn named_in_body(text: &str) -> Result<(String, Option<String>), String> {
     toml::from_str::<BuildEntry>(text).map(|body| (body.rig, body.model)).map_err(|e| e.to_string())
 }

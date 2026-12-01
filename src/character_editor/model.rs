@@ -1,6 +1,5 @@
 //! The Model tab: the prop a body is drawn from, and which of its bodies rides which bone. While the
-//! tab is up the View draws the model see-through over the bones in place of the body, a click on a
-//! prop body picks it, and a click on a bone then binds it there. See
+//! tab is up the View draws the model see-through in place of the body. See
 //! `documentation/character-editing.md`.
 
 use bevy::camera::visibility::RenderLayers;
@@ -20,7 +19,7 @@ const SEE_THROUGH: f32 = 0.35;
 const PICKED: Color = Color::srgba(1.0, 0.85, 0.2, 0.6);
 /// A body that rides no bone, which a match does not draw.
 const UNBOUND: Color = Color::srgba(0.95, 0.15, 0.1, 0.5);
-/// Points from a bone that a click still lands on it.
+/// How near a click must come to a bone to land on it, in egui points.
 const BONE_PICK_POINTS: f32 = 8.0;
 
 /// A click in the View while parts are edited, for [`pick_in_the_view`], which has the camera.
@@ -34,7 +33,6 @@ pub struct ViewClick {
     pub points_high: f32,
 }
 
-/// A prop body as the tab shows it.
 pub struct Piece {
     pub body: BodyRef,
     pub name: String,
@@ -47,7 +45,6 @@ pub struct Piece {
 
 #[derive(Resource, Default)]
 pub struct CharacterModel {
-    /// The model last read, and its bodies or why it could not be read.
     read: Option<(String, Result<Vec<Piece>, String>)>,
     /// Every pack's character props, read when the mode opens.
     choices: Option<Vec<String>>,
@@ -59,7 +56,6 @@ pub struct CharacterModel {
 }
 
 impl CharacterModel {
-    /// The bodies of `name`, once read; `Err` names why it could not be.
     pub fn pieces(&self, name: &str) -> Option<&Result<Vec<Piece>, String>> {
         self.read.as_ref().filter(|(read, _)| read == name).map(|(_, pieces)| pieces)
     }
@@ -69,7 +65,6 @@ impl CharacterModel {
     }
 }
 
-/// The part riding `body`, if any.
 pub fn bone_of<'a>(build: &'a Build, body: BodyRef) -> Option<&'a str> {
     build.parts.iter().find(|part| names(part, body)).map(|part| part.bone.as_str())
 }
@@ -82,7 +77,6 @@ pub fn body_of(part: &Part) -> BodyRef {
     BodyRef { feature: crate::prop::feature::PropFeatureId(part.feature), index: part.index, of: part.of }
 }
 
-/// Puts `body` on `bone`, or on none, replacing whatever it rode.
 pub fn bind(build: &mut Build, body: BodyRef, bone: Option<&str>) {
     build.parts.retain(|part| !names(part, body));
     if let Some(bone) = bone {
@@ -90,7 +84,6 @@ pub fn bind(build: &mut Build, body: BodyRef, bone: Option<&str>) {
     }
 }
 
-/// For each piece, the bone whose rest segment is nearest its center.
 pub fn nearest_bones(skeleton: &Skeleton, pieces: &[Piece]) -> Vec<&'static str> {
     let rest = skeleton.posed_bones(&Pose::rest(), &Transform::IDENTITY);
     pieces
@@ -188,7 +181,6 @@ pub fn read_the_model(editor: Res<CharacterEditor>, assets: Res<crate::common::a
     model.read = Some((name.to_owned(), pieces));
 }
 
-/// Every pack's props whose archetype is a character, sorted.
 fn character_props(assets: &crate::common::assets::Assets) -> Vec<String> {
     let mut names: Vec<String> = assets
         .packs()

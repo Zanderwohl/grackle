@@ -64,7 +64,6 @@ impl FlinchClips {
         Self { shared, rigs: default() }
     }
 
-    /// The rig's own flinch, else the one of the rig it borrows clips from, else the shared one.
     fn of(&self, rigs: crate::common::skeleton::rig::ClipRigs, push: Push) -> Option<&Handle<Clip>> {
         let index = Push::ALL.iter().position(|each| *each == push).unwrap_or(0);
         rigs.iter().find_map(|rig| self.rigs.get(rig).and_then(|own| own[index].as_ref())).or(self.shared[index].as_ref())
