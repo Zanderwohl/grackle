@@ -183,6 +183,58 @@ pub fn own_length(rig: &mut RigFile, build: &Build, bone: &str) -> Option<String
     Some(name)
 }
 
+/// Renames `from` to `to` in every track and key of `clip` that names it. Whether it named it.
+pub fn rename_in_clip(clip: &mut Clip, from: &str, to: &str) -> bool {
+    let space = |space: &mut Space| match space {
+        Space::Bone(bone) if bone.0 == from => {
+            *space = Space::Bone(crate::common::skeleton::clip::BoneRef::named(to));
+            true
+        }
+        _ => false,
+    };
+    let mut renamed = false;
+    for track in &mut clip.tracks {
+        renamed |= space(&mut track.space);
+        for key in track.channel.keys_mut() {
+            if let Some(key_space) = &mut key.space {
+                renamed |= space(key_space);
+            }
+        }
+        if let Channel::Rotation { bone, .. } | Channel::LookAt { bone, .. } = &mut track.channel
+            && bone == from
+        {
+            *bone = to.to_owned();
+            renamed = true;
+        }
+    }
+    renamed
+}
+
+/// Renames `from` to `to` in every clip of the rig `kind`, as one step of their undo.
+pub fn rename_in_clips(clips: &mut crate::anim::body::BodyClips, kind: &str, from: &str, to: &str) -> usize {
+    let ours: Vec<String> = super::clips_for_rig(&clips.names(), kind);
+    clips.edit(|animations| {
+        let mut count = 0;
+        for (state, animation) in animations.iter_mut() {
+            if !ours.iter().any(|name| name == state) {
+                continue;
+            }
+            let variants: Vec<Option<usize>> = match animation {
+                crate::common::skeleton::clip::StateAnimation::Single(_) => vec![None],
+                crate::common::skeleton::clip::StateAnimation::Blend(variants) => (0..variants.len()).map(Some).collect(),
+            };
+            for variant in variants {
+                if let Some(clip) = animation.clip_mut(variant)
+                    && rename_in_clip(clip, from, to)
+                {
+                    count += 1;
+                }
+            }
+        }
+        count
+    })
+}
+
 /// The bones `clip` names, by rotation, look-at and space.
 pub fn bones_in(clip: &Clip) -> Vec<&'static str> {
     let mut names = Vec::new();
@@ -369,6 +421,20 @@ mod tests {
         let length = |skeleton: &crate::common::skeleton::rig::Skeleton, name: &str| skeleton.bones()[skeleton.index_of(name).unwrap()].length;
         assert!((length(&before, "forearm.l") - length(&after, "forearm.l")).abs() < 1e-5);
         assert!((length(&before, "forearm.r") - length(&after, "forearm.r")).abs() < 1e-5);
+    }
+
+    /// Fails if a rename misses a track or a key's space, or touches another bone.
+    #[test]
+    fn a_rename_reaches_every_track_naming_the_bone() {
+        use crate::common::skeleton::clip::{BoneRef, Key, Track};
+        let mut track = Track::rotation("shin.l");
+        track.space = Space::Bone(BoneRef::named("shin.l"));
+        let mut point = Track::of(Channel::LookAt { bone: "head".into(), keys: vec![Key { space: Some(Space::Bone(BoneRef::named("shin.l"))), ..Key::all(0.0, [0.0; 3], default()) }] });
+        point.enabled = true;
+        let mut clip = Clip { tracks: vec![track, point], ..default() };
+        assert!(rename_in_clip(&mut clip, "shin.l", "calf.l"));
+        assert_eq!(bones_in(&clip), ["calf.l", "head"]);
+        assert!(!rename_in_clip(&mut clip, "shin.l", "calf.l"), "a second rename found the old name");
     }
 
     /// Fails if a clip keying a bone the rig lacks is not caught.

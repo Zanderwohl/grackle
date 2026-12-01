@@ -232,8 +232,9 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
          with Give It Its Own while shared); a rename reaches every place the file names it and
          the body's parts; a bone something names cannot be removed, and a removed bone's
          children hang where it did. In the rest pose its tail is a handle in the View that turns
-         its direction. Clips keying a bone the draft lacks are listed. A rename does not yet
-         carry into the clips.
+         its direction. Clips keying a bone the draft lacks are listed. A rename carries into
+         the rig's clips at once (and back on undo, redo or Revert), and Save writes them to the
+         rig's pack with the body clips' other unsaved edits.
    - [ ] `clips_from`: a rig borrowing another rig's clips by bone name.
 6. **Later.**
    - [ ] Skinning across joints.

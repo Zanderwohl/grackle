@@ -135,7 +135,15 @@ impl GaitSpeed {
 
 /// What undo walks: the class, its build and the draft of its rig. The clip, weapon and views are
 /// view state.
-type Shape = (Class, Build, RigFile);
+type Shape = (Class, Build, RigFile, Vec<Rename>);
+
+/// A bone renamed in a rig, which its clips are renamed by too.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rename {
+    pub rig: String,
+    pub from: String,
+    pub to: String,
+}
 
 /// A rig file as last read from or written to disk, which a save is checked against.
 #[derive(Debug, Clone, PartialEq)]
@@ -194,6 +202,13 @@ pub struct CharacterEditor {
     pub pointer: bones::ViewPointer,
     /// Whether the pointer is on the picked bone's handle, so a drag there moves it.
     pub handle_hovered: bool,
+    /// Every bone renamed, in order, which undo walks with the rig.
+    renames: Vec<Rename>,
+    /// `renames` as of the last save, so renamed clips count as unsaved.
+    renames_saved: Vec<Rename>,
+    /// Renames for [`carry_renames_into_clips`] to make in the body clips, the reverse of one
+    /// undone.
+    pub clip_renames: Vec<Rename>,
     /// Whether `build` has been taken from the class table, which waits for the mode to open.
     loaded: bool,
     undo: Vec<Shape>,
@@ -229,10 +244,13 @@ impl Default for CharacterEditor {
             click: None,
             pointer: bones::ViewPointer::default(),
             handle_hovered: false,
+            renames: Vec::new(),
+            renames_saved: Vec::new(),
+            clip_renames: Vec::new(),
             loaded: false,
             undo: Vec::new(),
             redo: Vec::new(),
-            checkpoint: (Class::Mercenary, Build::default(), crate::common::skeleton::rig::humanoid_file().clone()),
+            checkpoint: (Class::Mercenary, Build::default(), crate::common::skeleton::rig::humanoid_file().clone(), Vec::new()),
         }
     }
 }
@@ -252,7 +270,27 @@ impl CharacterEditor {
     }
 
     fn shape(&self) -> Shape {
-        (self.class, self.build.clone(), self.rig.clone())
+        (self.class, self.build.clone(), self.rig.clone(), self.renames.clone())
+    }
+
+    /// Renames a bone in the draft rig, the build's parts and, once carried, the rig's clips.
+    pub fn rename_bone(&mut self, from: &str, to: &str) -> Result<(), String> {
+        bones::rename(&mut self.rig, &mut self.build, from, to)?;
+        let rename = Rename { rig: self.build.kind().to_owned(), from: from.to_owned(), to: to.to_owned() };
+        self.renames.push(rename.clone());
+        self.clip_renames.push(rename);
+        if self.joint.as_deref() == Some(from) {
+            self.joint = Some(to.to_owned());
+        }
+        Ok(())
+    }
+
+    /// The clip renames that take the clips from `was` to `now`: the renames past where they part,
+    /// undone last first, then the new ones made.
+    fn renames_between(was: &[Rename], now: &[Rename]) -> Vec<Rename> {
+        let shared = was.iter().zip(now).take_while(|(a, b)| a == b).count();
+        let undone = was[shared..].iter().rev().map(|rename| Rename { from: rename.to.clone(), to: rename.from.clone(), ..rename.clone() });
+        undone.chain(now[shared..].iter().cloned()).collect()
     }
 
     /// Built from the draft rig, or from the class table's while the draft does not build.
@@ -279,7 +317,8 @@ impl CharacterEditor {
     /// Whether the build or the rig differs from what is on disk, as the class table holds it.
     pub fn unsaved(&self, builds: &ClassBuilds) -> bool {
         let build = builds.builds.get(&Class::key(self.class)) != Some(&self.build);
-        let rig = self.rig_on_disk.as_ref().is_some_and(|disk| disk.name == self.build.rig && disk.rig != self.rig);
+        let rig = self.rig_on_disk.as_ref().is_some_and(|disk| disk.name == self.build.rig && disk.rig != self.rig)
+            || self.renames != self.renames_saved;
         build || rig
     }
 
@@ -324,12 +363,15 @@ impl CharacterEditor {
         }
     }
 
-    fn restore(&mut self, (class, build, rig): Shape) -> Shape {
+    fn restore(&mut self, (class, build, rig, renames): Shape) -> Shape {
         if build.kind() != self.build.kind() {
             self.clip = None;
             self.joint = None;
         }
         let was = self.shape();
+        let carried = Self::renames_between(&self.renames, &renames);
+        self.clip_renames.extend(carried);
+        self.renames = renames;
         self.class = class;
         self.build = build;
         self.rig = rig;
@@ -388,15 +430,27 @@ fn know_the_rig_on_disk(mut editor: ResMut<CharacterEditor>, assets: Res<crate::
     };
 }
 
+/// Makes the renames the editor queued in the body clips, which the game then plays from.
+fn carry_renames_into_clips(mut editor: ResMut<CharacterEditor>, mut clips: ResMut<BodyClips>) {
+    if editor.clip_renames.is_empty() {
+        return;
+    }
+    for rename in std::mem::take(&mut editor.clip_renames) {
+        let count = bones::rename_in_clips(&mut clips, &rename.rig, &rename.from, &rename.to);
+        info!("Renamed bone {} to {} in {count} of the {} rig's clips", rename.from, rename.to, rename.rig);
+    }
+}
+
 fn answer_file_requests(
     mut editor: ResMut<CharacterEditor>,
+    mut clips: ResMut<BodyClips>,
     mut builds: ResMut<ClassBuilds>,
     assets: Res<crate::common::assets::Assets>,
     mut changed: MessageWriter<crate::common::assets::PacksChanged>,
 ) {
     let Some(request) = editor.request.take() else { return };
     let outcome = match request {
-        FileRequest::Save => save_the_character(&mut editor, &mut builds, &assets),
+        FileRequest::Save => save_the_character(&mut editor, &mut builds, &assets).and_then(|()| save_renamed_clips(&mut editor, &mut clips)),
         FileRequest::SaveRigAs(name) => save_the_rig_as(&mut editor, &assets, &name),
         FileRequest::NewClass(name) => copy_the_class(&mut editor, &mut builds, &assets, &name).map(|()| {
             // The catalog and the modes read the new class's loadout and places again.
@@ -407,6 +461,10 @@ fn answer_file_requests(
             // One undo step, since the checkpoint sees the change.
             editor.build = builds.of(editor.class);
             editor.rig = saved_rig(&editor.build, &builds);
+            let saved = editor.renames_saved.clone();
+            let carried = CharacterEditor::renames_between(&editor.renames, &saved);
+            editor.clip_renames.extend(carried);
+            editor.renames = saved;
             Ok(())
         }
     };
@@ -453,6 +511,19 @@ fn save_the_character(editor: &mut CharacterEditor, builds: &mut ClassBuilds, as
     info!("Saved the {key} build and the {} rig", disk.name);
     *builds = crate::common::class_file::load_builds(assets, &assets.match_packs());
     editor.rig_on_disk = Some(RigOnDisk { rig: editor.rig.clone(), ..disk });
+    Ok(())
+}
+
+/// The body clips into the rig's pack, once a rename has reached them since the last save. Writes
+/// whatever else in them is unsaved too: they are one document with the animation editor's.
+fn save_renamed_clips(editor: &mut CharacterEditor, clips: &mut BodyClips) -> Result<(), String> {
+    if editor.renames == editor.renames_saved {
+        return Ok(());
+    }
+    let pack = editor.rig_on_disk.as_ref().map(|disk| disk.pack.clone()).unwrap_or_else(BodyClips::default_pack);
+    let count = clips.save(&pack)?;
+    info!("Saved {count} body animation file(s) to {} for the renamed bones", pack.display());
+    editor.renames_saved = editor.renames.clone();
     Ok(())
 }
 
@@ -1154,7 +1225,7 @@ impl Plugin for CharacterEditorPlugin {
                 (
                     (pose_the_body, walk_in_place).chain().before(crate::game::skeleton::advance_animators),
                     (size_the_views, place_the_cameras, measure_the_labels, tint_the_labels),
-                    (know_the_rig_on_disk, answer_file_requests).chain(),
+                    (know_the_rig_on_disk, carry_renames_into_clips, answer_file_requests).chain(),
                     (model::read_the_model, model::pick_in_the_view, model::hide_the_body_while_modeling).chain(),
                     bones::drag_the_handle.after(place_the_cameras),
                 )
@@ -1187,6 +1258,42 @@ mod tests {
         assert_eq!(Layout::View.clicked(Pane::View), Layout::Both);
         assert!(Layout::View.shows(Pane::View) && !Layout::View.shows(Pane::Silhouette));
         assert!(Pane::BOTH.iter().all(|pane| Layout::Both.shows(*pane)));
+    }
+
+    /// Fails if a renamed bone leaves the rig's clips naming the old bone, or undoing and redoing
+    /// the rename leaves the clips and the rig apart.
+    #[test]
+    fn a_bone_rename_carries_into_the_clips_and_back() {
+        let assets = crate::common::assets::Assets::default();
+        let mut clips = BodyClips::default();
+        clips.ensure_loaded(&assets);
+        let mut editor = CharacterEditor::default();
+        let mut carry = |editor: &mut CharacterEditor, clips: &mut BodyClips| {
+            for rename in std::mem::take(&mut editor.clip_renames) {
+                bones::rename_in_clips(clips, &rename.rig, &rename.from, &rename.to);
+            }
+        };
+        let missing = |editor: &CharacterEditor, clips: &BodyClips| {
+            let names = clips_for_rig(&clips.names(), HUMANOID);
+            let played: Vec<(&str, &Clip)> =
+                names.iter().filter_map(|name| Some((name.as_str(), clips.get(name).or_else(|| clips.get(&crate::anim::body::variant_name(name, 0)))?))).collect();
+            bones::clips_missing_bones(&editor.rig, played).len()
+        };
+        assert_eq!(missing(&editor, &clips), 0, "a shipped clip names a bone the humanoid lacks");
+        let keyed = clips.names().into_iter().filter_map(|name| clips.get(&name).cloned()).filter(|clip| bones::bones_in(clip).contains(&"shin.l")).count();
+        assert!(keyed > 0, "no shipped clip keys the left shin");
+
+        editor.rename_bone("shin.l", "calf.l").unwrap();
+        carry(&mut editor, &mut clips);
+        assert_eq!(missing(&editor, &clips), 0, "a clip still names shin.l");
+        editor.undo();
+        carry(&mut editor, &mut clips);
+        assert!(editor.rig.bones.iter().any(|bone| bone.name == "shin.l"));
+        assert_eq!(missing(&editor, &clips), 0, "the undo left the clips renamed");
+        editor.redo();
+        carry(&mut editor, &mut clips);
+        assert!(editor.rig.bones.iter().any(|bone| bone.name == "calf.l"));
+        assert_eq!(missing(&editor, &clips), 0, "the redo left the clips as they were");
     }
 
     /// Fails if a rig is offered another rig's clips, which name bones it does not have.

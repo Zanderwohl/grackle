@@ -132,9 +132,8 @@ fn bone_ui(ui: &mut Ui, editor: &mut CharacterEditor, bone: &str) {
             problem = bones::name_problem(&editor.rig, &typed);
         }
         if field.lost_focus() && typed != bone {
-            match bones::rename(&mut editor.rig, &mut editor.build, bone, &typed) {
-                Ok(()) => editor.joint = Some(typed.clone()),
-                Err(_) => typed = bone.to_owned(),
+            if editor.rename_bone(bone, &typed).is_err() {
+                typed = bone.to_owned();
             }
         }
     });
