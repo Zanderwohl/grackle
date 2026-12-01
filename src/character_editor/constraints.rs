@@ -55,7 +55,7 @@ pub struct ConstraintGizmos;
 pub(super) struct RegionCamera;
 
 pub(super) fn any_shown(editor: &CharacterEditor) -> bool {
-    editor.show_all_constraints || editor.joint.is_some()
+    editor.constraint_view.shows_all() || editor.joint.is_some()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,7 +263,7 @@ pub(super) fn place_the_marks(
     }
     let posed = skeleton.posed_bones(pose, root);
     let chosen = selected(&editor, skeleton);
-    let shown = |index: usize| editor.show_all_constraints || chosen == Some(index);
+    let shown = |index: usize| editor.constraint_view.shows_all() || chosen == Some(index);
 
     for (mark, mut transform, mut visibility, mut material) in &mut entities {
         let wanted = if shown(mark.bone) { Visibility::Inherited } else { Visibility::Hidden };
@@ -285,7 +285,7 @@ pub(super) fn place_the_marks(
     }
 
     for (index, bone) in posed.iter().enumerate() {
-        if editor.show_bones || editor.editing_parts {
+        if editor.show_bones || editor.editing_parts || editor.constraint_view.shows_all() {
             gizmos.line(bone.head, bone.tail, BONE);
         }
         if !shown(index) {

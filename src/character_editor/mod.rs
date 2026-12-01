@@ -103,6 +103,32 @@ impl Layout {
     }
 }
 
+/// Which joint constraints the View draws. Showing all of them draws the skeleton too, and
+/// `Only` hides the body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ConstraintView {
+    #[default]
+    Selected,
+    All,
+    Only,
+}
+
+impl ConstraintView {
+    pub const ALL: [ConstraintView; 3] = [ConstraintView::Selected, ConstraintView::All, ConstraintView::Only];
+
+    pub fn name_key(self) -> &'static str {
+        match self {
+            ConstraintView::Selected => "character_editor.constraints.views.selected",
+            ConstraintView::All => "character_editor.constraints.views.all",
+            ConstraintView::Only => "character_editor.constraints.views.only",
+        }
+    }
+
+    pub fn shows_all(self) -> bool {
+        self != ConstraintView::Selected
+    }
+}
+
 /// A match's ground speeds, for the states that step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GaitSpeed {
@@ -186,7 +212,7 @@ pub struct CharacterEditor {
     pub show_hitboxes: bool,
     /// The bone whose joint's constraint is drawn bright.
     pub joint: Option<String>,
-    pub show_all_constraints: bool,
+    pub constraint_view: ConstraintView,
     pub show_bones: bool,
     /// Whether the body is wanted dropped as a ragdoll; any edit stands it back up.
     pub dropping: bool,
@@ -232,7 +258,7 @@ impl Default for CharacterEditor {
             show_controller: false,
             show_hitboxes: false,
             joint: None,
-            show_all_constraints: false,
+            constraint_view: ConstraintView::default(),
             show_bones: false,
             dropping: false,
             shove: drop::Shove::default(),

@@ -39,13 +39,6 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, c
         Some(path) => ui.label(get!("character_editor.rig.file", "path", path.display().to_string())),
         None => ui.label(name.as_str()),
     };
-    let classes: Vec<String> = builds
-        .builds
-        .iter()
-        .filter(|(_, build)| build.rig == name)
-        .filter_map(|(key, _)| Class::named(key).map(|class| class.name()))
-        .collect();
-    ui.label(get!("character_editor.rig.built_on", "classes", classes.join(", ")));
     clips_from_ui(ui, editor, clips);
     // The loader's own words for what failed; there are too many kinds to name each.
     if let Some(problem) = editor.rig_problem() {
@@ -74,6 +67,13 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, c
     }
     ui.separator();
 
+    ui.label(get!("character_editor.constraints.title"));
+    ui.label(get!("character_editor.constraints.show"));
+    for view in super::ConstraintView::ALL {
+        ui.radio_value(&mut editor.constraint_view, view, get!(view.name_key()));
+    }
+    ui.separator();
+
     let none = get!("character_editor.constraints.none");
     egui::ComboBox::from_label(get!("character_editor.bones.bone"))
         .selected_text(editor.joint.as_deref().map_or_else(|| none.clone(), super::ui::bone_label))
@@ -91,16 +91,30 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, c
         });
     if let Some(bone) = editor.joint.clone() {
         bone_ui(ui, editor, &bone);
+        joint_ui(ui, editor, &bone);
     }
-    ui.separator();
-    ui.label(get!("character_editor.constraints.title"));
-    ui.checkbox(&mut editor.show_all_constraints, get!("character_editor.constraints.show_all"));
     ui.separator();
     ragdoll_ui(ui, &mut editor.rig.ragdoll);
     ui.separator();
     drop_ui(ui, editor, report);
 
-    let Some(bone) = editor.joint.clone() else { return };
+    ui.separator();
+    let mut classes: Vec<String> = builds
+        .builds
+        .iter()
+        .filter(|(_, build)| build.rig == name)
+        .filter_map(|(key, _)| Class::named(key).map(|class| class.name()))
+        .collect();
+    classes.sort();
+    ui.label(get!("character_editor.rig.built_on"));
+    for class in classes {
+        ui.label(class);
+    }
+}
+
+/// The picked bone's constraint, as the file states it.
+fn joint_ui(ui: &mut Ui, editor: &mut CharacterEditor, bone: &str) {
+    let bone = bone.to_owned();
     let Some(current) = editor.rig.bones.iter().find(|entry| entry.name == bone).map(|entry| entry.constraint.clone()) else { return };
     ui.separator();
     ui.horizontal(|ui| {

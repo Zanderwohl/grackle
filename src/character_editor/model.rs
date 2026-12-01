@@ -195,9 +195,10 @@ fn character_props(assets: &crate::common::assets::Assets) -> Vec<String> {
     names
 }
 
-/// While parts are edited the View draws the floor and the model, not the body, so the bones show.
+/// While parts are edited, or only constraints are shown, the View draws the floor and the model
+/// and not the body, so the bones show.
 pub fn hide_the_body_while_modeling(editor: Res<CharacterEditor>, mut cameras: Query<(&CharacterCamera, &mut RenderLayers)>) {
-    let wanted = match editor.editing_parts {
+    let wanted = match editor.editing_parts || editor.constraint_view == super::ConstraintView::Only {
         true => RenderLayers::layer(render_layers::CHARACTER_VIEW),
         false => RenderLayers::from_layers(&[render_layers::CHARACTER, render_layers::CHARACTER_VIEW]),
     };
