@@ -64,9 +64,10 @@ impl FlinchClips {
         Self { shared, rigs: default() }
     }
 
-    fn of(&self, rig: &str, push: Push) -> Option<&Handle<Clip>> {
+    /// The rig's own flinch, else the one of the rig it borrows clips from, else the shared one.
+    fn of(&self, rigs: crate::common::skeleton::rig::ClipRigs, push: Push) -> Option<&Handle<Clip>> {
         let index = Push::ALL.iter().position(|each| *each == push).unwrap_or(0);
-        self.rigs.get(rig).and_then(|own| own[index].as_ref()).or(self.shared[index].as_ref())
+        rigs.iter().find_map(|rig| self.rigs.get(rig).and_then(|own| own[index].as_ref())).or(self.shared[index].as_ref())
     }
 }
 
@@ -100,7 +101,7 @@ fn load_flinch_clips(
     mut loaded: ResMut<FlinchClips>,
 ) {
     loaded.shared = Push::ALL.map(|push| named.load(&packs, &mut clips, push.clip_name()));
-    for rig in builds.iter().flat_map(|builds| builds.rigs.keys()) {
+    for rig in builds.iter().flat_map(|builds| builds.clip_rigs()) {
         let own = Push::ALL.map(|push| named.load(&packs, &mut clips, &format!("{rig}/{}", push.clip_name())));
         loaded.rigs.insert(rig.clone(), own);
     }
@@ -147,7 +148,7 @@ fn start_flinches(
         .unwrap_or(hit.point);
         let travel = placed.rotation().inverse() * (at - from);
 
-        let rig = skeleton.map_or(crate::common::skeleton::rig::HUMANOID, |skeleton| skeleton.build().kind());
+        let rig = skeleton.map_or(crate::common::skeleton::rig::ClipRigs::HUMANOID, |skeleton| skeleton.clip_rigs());
         let Some(clip) = clips.of(rig, Push::of(travel)) else { continue };
         let left = stack
             .0

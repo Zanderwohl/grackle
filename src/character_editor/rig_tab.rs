@@ -46,6 +46,7 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, c
         .filter_map(|(key, _)| Class::named(key).map(|class| class.name()))
         .collect();
     ui.label(get!("character_editor.rig.built_on", "classes", classes.join(", ")));
+    clips_from_ui(ui, editor, clips);
     // The loader's own words for what failed; there are too many kinds to name each.
     if let Some(problem) = editor.rig_problem() {
         ui.colored_label(ui.visuals().error_fg_color, get!("character_editor.rig.problems.rig", "why", problem));
@@ -111,6 +112,30 @@ pub fn rig_ui(ui: &mut Ui, editor: &mut CharacterEditor, builds: &ClassBuilds, c
     for (key, axis) in [("flex", &mut entry.flex), ("abduct", &mut entry.abduct), ("twist", &mut entry.twist)] {
         ui.separator();
         axis_ui(ui, key, axis);
+    }
+}
+
+/// Which rig's clips this one plays where it has none of its own.
+fn clips_from_ui(ui: &mut Ui, editor: &mut CharacterEditor, clips: &crate::anim::body::BodyClips) {
+    let own = editor.build.rig.clone();
+    let mut rigs: Vec<String> = std::iter::once(crate::common::skeleton::rig::HUMANOID.to_owned())
+        .chain(clips.rigs().keys().cloned())
+        .filter(|rig| *rig != own)
+        .collect();
+    rigs.sort();
+    rigs.dedup();
+    let none = get!("character_editor.rig.clips_from_none");
+    let mut chosen = editor.rig.clips_from.clone();
+    egui::ComboBox::from_label(get!("character_editor.rig.clips_from"))
+        .selected_text(chosen.clone().unwrap_or_else(|| none.clone()))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(&mut chosen, None, none);
+            for rig in rigs {
+                ui.selectable_value(&mut chosen, Some(rig.clone()), rig);
+            }
+        });
+    if chosen != editor.rig.clips_from {
+        editor.rig.clips_from = chosen;
     }
 }
 

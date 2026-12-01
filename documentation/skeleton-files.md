@@ -30,6 +30,7 @@ same file, so they cannot drift.
 
 ```toml
 sole = 0.08            # the lowest bone end's height off the floor, meters at scale 1
+clips_from = "humanoid" # optional: another rig whose clips play where this one has none
 
 [[lengths]]
 name = "leg"
@@ -55,6 +56,12 @@ profile = "thigh"
 ```
 
 How each part works:
+
+- **`clips_from` borrows another rig's clips.** Where the rig has no clip of its own for a state,
+  a taunt or a flinch, it plays the named rig's, matched to its bones and limbs by name; a track
+  naming a bone or limb it lacks does nothing. `humanoid` is the shared clips under no folder, and
+  a rig borrowing them also falls back to the humanoid's pose functions. **Save Rig as New** sets
+  it to the rig copied, so a copy moves before it has clips of its own. A rig may not name itself.
 
 - **A bone has no literal length.** It names a length, or a share of one. A share lets the
   bones of one limb grow together: the humanoid's upper arm, forearm and hand are 0.45, 0.40 and

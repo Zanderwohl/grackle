@@ -488,7 +488,7 @@ fn picker_taunt(
         .and_then(|catalog| catalog.loadout(class)?.picker_taunt.clone())
         .unwrap_or_else(|| DEFAULT_PICKER_TAUNT.to_owned());
     let taunt = taunts.get(TauntId::of(&key))?;
-    let clip = clips.taunt(taunt.clip_for(skeleton.kind())?)?;
+    let clip = clips.taunt(taunt.clip_for(skeleton.clip_rigs())?)?;
     Some((clip.clone(), skeleton.anatomy().claims(taunt.claims.iter().map(String::as_str))))
 }
 

@@ -2,6 +2,7 @@
 //! catalog, since movement is part of the predicted step and both ends must
 //! agree on it. A bad entry is dropped with a line saying why.
 
+use crate::common::skeleton::rig::ClipRigs;
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
@@ -169,11 +170,11 @@ impl Taunts {
     /// first, the default, then file order.
     pub fn offered<'a>(
         &'a self,
-        kind: &'a str,
+        rigs: ClipRigs<'a>,
         weapons: &'a WeaponTaunts,
         held: Option<WeaponId>,
     ) -> impl Iterator<Item = &'a Taunt> + 'a {
-        let fits = move |taunt: &&Taunt| taunt.clip_for(kind).is_some();
+        let fits = move |taunt: &&Taunt| taunt.clip_for(rigs).is_some();
         let own = weapons.of(held).and_then(|key| self.by_key(key)).filter(fits);
         let rest = self.0.iter().filter(fits).filter(move |taunt| !weapons.belongs_to_a_weapon(&taunt.key));
         own.into_iter().chain(rest).take(MOST_OFFERED)
@@ -185,11 +186,12 @@ impl Taunts {
 }
 
 impl Taunt {
-    pub fn clip_for(&self, kind: &str) -> Option<&str> {
-        match kind {
-            crate::common::skeleton::rig::HUMANOID => Some(&self.clip),
+    /// The clip a body playing `rigs`'s clips plays: its own rig's, else the rig it borrows from.
+    pub fn clip_for(&self, rigs: ClipRigs) -> Option<&str> {
+        rigs.iter().find_map(|kind| match kind {
+            crate::common::skeleton::rig::HUMANOID => Some(self.clip.as_str()),
             _ => self.rigs.get(kind).map(String::as_str),
-        }
+        })
     }
 }
 
@@ -532,7 +534,7 @@ mod tests {
     }
 
     fn offered_keys(taunts: &Taunts, kind: &str, weapons: &WeaponTaunts, held: Option<WeaponId>) -> Vec<String> {
-        taunts.offered(kind, weapons, held).map(|taunt| taunt.key.clone()).collect()
+        taunts.offered(ClipRigs::only(kind), weapons, held).map(|taunt| taunt.key.clone()).collect()
     }
 
     #[test]

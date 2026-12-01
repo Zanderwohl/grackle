@@ -309,6 +309,11 @@ impl CharacterEditor {
     }
 
     /// The rig file Save writes, once it has been read.
+    /// The rigs whose clips the body plays, as the draft rig names them.
+    pub fn clip_rigs(&self) -> crate::common::skeleton::rig::ClipRigs<'_> {
+        crate::common::skeleton::rig::ClipRigs { own: self.build.kind(), from: self.rig.clips_from.as_deref() }
+    }
+
     pub fn rig_file(&self) -> Option<std::path::PathBuf> {
         let disk = self.rig_on_disk.as_ref().filter(|disk| disk.name == self.build.rig)?;
         Some(save::rig_path(&disk.pack, &disk.name))
@@ -548,6 +553,10 @@ fn save_the_rig_as(editor: &mut CharacterEditor, assets: &crate::common::assets:
         return Err(problem);
     }
     let disk = editor.rig_on_disk.clone().ok_or("the rig's file has not been read")?;
+    // The copy has no clips of its own yet, so it plays the original's.
+    if editor.rig.clips_from.is_none() {
+        editor.rig.clips_from = Some(disk.name.clone());
+    }
     editor.rig.check(name)?;
     let user = std::path::PathBuf::from(crate::common::assets::USER_PACK);
     save::save_rig_as_new(&user, name, &editor.rig, &save::rig_path(&disk.pack, &disk.name))?;
@@ -673,15 +682,28 @@ pub fn clips_for_rig(names: &[String], kind: &str) -> Vec<String> {
     listed
 }
 
+/// The clips a body plays: its own rig's, then those of the rig it borrows from that it has no
+/// clip of its own for.
+pub fn clips_played_by(names: &[String], rigs: crate::common::skeleton::rig::ClipRigs) -> Vec<String> {
+    let mut listed = clips_for_rig(names, rigs.own);
+    if let Some(from) = rigs.from {
+        let borrowed: Vec<String> =
+            clips_for_rig(names, from).into_iter().filter(|name| !listed.iter().any(|own| shown_name(own) == shown_name(name))).collect();
+        listed.extend(borrowed);
+    }
+    listed
+}
+
 /// A clip's name as listed, without its rig's folder.
 pub fn shown_name(name: &str) -> &str {
     name.split_once('/').map_or(name, |(_, stem)| stem)
 }
 
-/// The taunt whose clip on this rig is `name`.
-fn taunt_playing<'a>(taunts: &'a [(String, TauntSpec)], name: &str, kind: &str) -> Option<&'a TauntSpec> {
+/// The taunt whose clip `name` is, on the rig whose folder it is filed in.
+fn taunt_playing<'a>(taunts: &'a [(String, TauntSpec)], name: &str) -> Option<&'a TauntSpec> {
     let (state, _) = crate::anim::body::address(name);
     let stem = shown_name(state);
+    let kind = state.split_once('/').map_or(HUMANOID, |(rig, _)| rig);
     taunts.iter().map(|(_, spec)| spec).find(|spec| match kind {
         HUMANOID => spec.clip == stem,
         rig => spec.rigs.get(rig).is_some_and(|clip| clip == stem),
@@ -985,7 +1007,7 @@ fn pose_the_body(
     let showing = showing(editor.clip.as_deref(), editor.natural);
     // A match hides the weapon through the taunting body's condition, which this body has none of.
     let hides_the_weapon = match showing {
-        Showing::Clip(name) => taunt_playing(clips.taunts(), name, skeleton.kind())
+        Showing::Clip(name) => taunt_playing(clips.taunts(), name)
             .is_some_and(|taunt| taunt.weapon == crate::common::taunt::TauntWeapon::Hidden),
         _ => false,
     };
@@ -1039,7 +1061,7 @@ fn pose_the_body(
             clip_assets.remove(&old);
         }
         let handle = clip_assets.add(clip.clone());
-        let playing = match taunt_playing(clips.taunts(), name, skeleton.kind()) {
+        let playing = match taunt_playing(clips.taunts(), name) {
             Some(taunt) => Playing {
                 claims: skeleton.anatomy().claims(taunt.claims.iter().map(String::as_str)),
                 ..Playing::new(Layer::Taunt, handle.clone(), time)
@@ -1302,6 +1324,8 @@ mod tests {
         let names: Vec<String> = ["idle", "run_forward#0", "run_forward#1", "raptor/idle", "raptor/taunt_wag"].map(String::from).into();
         assert_eq!(clips_for_rig(&names, HUMANOID), ["idle", "run_forward"]);
         assert_eq!(clips_for_rig(&names, "raptor"), ["raptor/idle", "raptor/taunt_wag"]);
+        let borrowing = crate::common::skeleton::rig::ClipRigs { own: "raptor", from: Some(HUMANOID) };
+        assert_eq!(clips_played_by(&names, borrowing), ["raptor/idle", "raptor/taunt_wag", "run_forward"], "a borrowed clip the rig has its own of was listed");
         assert_eq!(shown_name("raptor/taunt_wag"), "taunt_wag");
     }
 
@@ -1322,9 +1346,9 @@ mod tests {
         let mut wave = TauntSpec::new("taunt_wave".into());
         wave.rigs.insert("raptor".into(), "taunt_wag".into());
         let taunts = vec![("wave".to_owned(), wave)];
-        assert!(taunt_playing(&taunts, "taunt_wave", HUMANOID).is_some());
-        assert!(taunt_playing(&taunts, "raptor/taunt_wag", "raptor").is_some());
-        assert!(taunt_playing(&taunts, "idle", HUMANOID).is_none());
+        assert!(taunt_playing(&taunts, "taunt_wave").is_some());
+        assert!(taunt_playing(&taunts, "raptor/taunt_wag").is_some());
+        assert!(taunt_playing(&taunts, "idle").is_none());
     }
 
     /// Fails if a drag is more than one step, or undo and redo do not walk the steps back and forth.

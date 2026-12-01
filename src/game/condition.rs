@@ -126,7 +126,7 @@ pub fn toggle_conditions(
     )>,
 ) {
     for (input, mut condition, mut clock, skeleton, equipped) in &mut bodies {
-        let kind = skeleton.map_or(crate::common::skeleton::rig::HUMANOID, |rig| rig.kind());
+        let kind = skeleton.map_or(crate::common::skeleton::rig::ClipRigs::HUMANOID, |rig| rig.clip_rigs());
         if input.humiliate {
             condition.humiliated = !condition.humiliated;
         }
@@ -317,7 +317,7 @@ pub(crate) fn perform_conditions(
             .and_then(|id| taunts.as_deref()?.get(id))
             .and_then(|taunt| {
                 let claims = anatomy.claims(taunt.claims.iter().map(String::as_str));
-                let clip = taunt.clip_for(skeleton.map_or(crate::common::skeleton::rig::HUMANOID, |rig| rig.kind()))?;
+                let clip = taunt.clip_for(skeleton.map_or(crate::common::skeleton::rig::ClipRigs::HUMANOID, |rig| rig.clip_rigs()))?;
                 Some((clips?.taunts.get(clip)?.as_ref()?, claims))
             });
 

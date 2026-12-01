@@ -595,22 +595,22 @@ pub fn finish_pose_into(
 ) {
     // A state without a clip falls back to its function; `None` is the
     // all-function baseline the comparison tests measure against.
-    match clips.and_then(|library| library.get_for(skeleton.kind(), state)) {
+    match clips.and_then(|library| skeleton.clip_rigs().iter().find_map(|rig| library.get_for(rig, state))) {
         Some(animation) => animation_pose_into(animation, state, inputs, skeleton, root, pose),
         None => fallback_pose(skeleton, state, inputs, pose),
     }
     correct_for_state(skeleton, pose, state, inputs, root);
 }
 
-/// A state with no clip: the humanoid's pose function, which names the humanoid's bones, or rest
-/// for any other rig.
+/// A state with no clip: the humanoid's pose function, which names the humanoid's bones, for the
+/// humanoid and a rig borrowing its clips, or rest for any other rig.
 fn fallback_pose(skeleton: &Skeleton, state: AnimationState, inputs: &PoseInputs, pose: &mut Pose) {
-    match skeleton.kind() {
-        super::rig::HUMANOID => {
+    match skeleton.clip_rigs().plays_the_humanoids() {
+        true => {
             *pose = state.pose(inputs);
             pose.lay_out_for(skeleton.layout());
         }
-        _ => pose.reset_to_rest(),
+        false => pose.reset_to_rest(),
     }
 }
 

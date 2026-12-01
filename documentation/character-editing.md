@@ -235,7 +235,11 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
          its direction. Clips keying a bone the draft lacks are listed. A rename carries into
          the rig's clips at once (and back on undo, redo or Revert), and Save writes them to the
          rig's pack with the body clips' other unsaved edits.
-   - [ ] `clips_from`: a rig borrowing another rig's clips by bone name.
+   - [x] `clips_from`: a rig borrowing another rig's clips by bone name. States, taunts and
+         flinches all fall back to it (`Skeleton::clip_rigs`), its clips are loaded and sent to
+         clients with the rig, the Rig tab chooses it under **Use animations from**, the
+         Animations list shows the borrowed clips after the rig's own, and Save Rig as New sets
+         it to the rig copied.
 6. **Later.**
    - [ ] Skinning across joints.
    - [ ] Per-bone mesh profiles.

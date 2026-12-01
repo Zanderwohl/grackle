@@ -232,6 +232,15 @@ pub struct ClassBuilds {
 }
 
 impl ClassBuilds {
+    /// Every rig a build names and every rig those borrow clips from, each once, sorted.
+    pub fn clip_rigs(&self) -> Vec<String> {
+        let mut rigs: Vec<String> =
+            self.rigs.iter().flat_map(|(name, file)| std::iter::once(name.clone()).chain(file.clips_from.clone())).collect();
+        rigs.sort();
+        rigs.dedup();
+        rigs
+    }
+
     /// A class the pack does not describe is built as the default build rather than not at all.
     pub fn of(&self, class: Class) -> Build {
         self.builds.get(&Class::key(class)).cloned().unwrap_or_default()

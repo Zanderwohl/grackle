@@ -153,7 +153,8 @@ pub fn load_clips_for_new_rigs(
     if !builds.is_changed() && !library.is_added() {
         return;
     }
-    for rig in builds.rigs.keys() {
+    for rig in builds.clip_rigs() {
+        let rig = &rig;
         if library.has_rig(rig) {
             continue;
         }

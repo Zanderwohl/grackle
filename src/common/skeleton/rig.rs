@@ -116,6 +116,33 @@ pub struct Skeleton {
     ragdoll: RagdollTuning,
     anatomy: super::anatomy::Anatomy,
     layout: &'static BoneLayout,
+    /// The rig file's `clips_from`.
+    pub(super) clips_from: Option<&'static str>,
+}
+
+/// The rigs whose clips a body plays, its own first: the rig it is, then the one its file borrows
+/// clips from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClipRigs<'a> {
+    pub own: &'a str,
+    pub from: Option<&'a str>,
+}
+
+impl<'a> ClipRigs<'a> {
+    pub const HUMANOID: ClipRigs<'static> = ClipRigs { own: HUMANOID, from: None };
+
+    pub fn only(own: &'a str) -> ClipRigs<'a> {
+        ClipRigs { own, from: None }
+    }
+
+    pub fn iter(self) -> impl Iterator<Item = &'a str> {
+        std::iter::once(self.own).chain(self.from)
+    }
+
+    /// Whether the humanoid's own clips and pose functions are this body's.
+    pub fn plays_the_humanoids(self) -> bool {
+        self.iter().any(|rig| rig == HUMANOID)
+    }
 }
 
 /// A rig's bone names in its own order, parents first, each name's place in that list being the
@@ -320,11 +347,16 @@ impl Skeleton {
 
     pub(super) fn from_parts(build: Build, bones: Vec<Bone>, anatomy: super::anatomy::Anatomy, ragdoll: RagdollTuning) -> Skeleton {
         let names: Vec<&'static str> = bones.iter().map(|bone| bone.name).collect();
-        let mut skeleton = Skeleton { build, height: 0.0, bones, ragdoll, anatomy, layout: BoneLayout::intern(&names) };
+        let mut skeleton =
+            Skeleton { build, height: 0.0, bones, ragdoll, anatomy, layout: BoneLayout::intern(&names), clips_from: None };
         let mut height = f32::MIN;
         skeleton.each_posed_bone(&Pose::rest(), &Transform::IDENTITY, |bone| height = height.max(bone.head.y).max(bone.tail.y));
         skeleton.height = height;
         skeleton
+    }
+
+    pub fn clip_rigs(&self) -> ClipRigs<'_> {
+        ClipRigs { own: self.kind(), from: self.clips_from }
     }
 
     pub fn ragdoll(&self) -> RagdollTuning {

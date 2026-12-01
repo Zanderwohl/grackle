@@ -24,6 +24,11 @@ pub struct RigFile {
     /// below its bone.
     #[serde(default)]
     pub sole: f32,
+    /// Another rig whose clips this one plays for any clip it has none of its own for, matched to
+    /// its bones by name; `humanoid` is the shared clips under no folder. A track naming a bone or
+    /// limb this rig lacks does nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clips_from: Option<String>,
     pub lengths: Vec<LengthEntry>,
     pub constraints: Vec<ConstraintEntry>,
     /// Parents before children.
@@ -552,7 +557,14 @@ pub fn build_rig(file: &RigFile, build: &Build) -> Result<Skeleton, String> {
     if let Some(problem) = file.ragdoll.problem() {
         return Err(problem);
     }
-    Ok(Skeleton::from_parts(build.clone(), bones, anatomy, file.ragdoll.tuning()))
+    if let Some(from) = &file.clips_from
+        && *from == build.rig
+    {
+        return Err(format!("the rig takes its clips from itself, {from}"));
+    }
+    let mut skeleton = Skeleton::from_parts(build.clone(), bones, anatomy, file.ragdoll.tuning());
+    skeleton.clips_from = file.clips_from.as_deref().map(super::rig::intern);
+    Ok(skeleton)
 }
 
 #[cfg(test)]
@@ -562,6 +574,35 @@ mod tests {
     use crate::common::skeleton::ik::{finish_pose, plant_feet, solve, Reach};
     use crate::common::skeleton::rig::Pose;
     use crate::common::skeleton::state::{AnimationState, PoseInputs};
+
+    /// Fails if a rig borrowing the humanoid's clips does not play them as the humanoid does, or a
+    /// rig may borrow from itself.
+    #[test]
+    fn a_rig_plays_the_clips_it_borrows() {
+        use crate::common::skeleton::state::AnimationState;
+        let library = crate::common::clip_file::load_body_clips(&Assets::default(), &default_packs());
+        let mut copy = crate::common::skeleton::rig::humanoid_file().clone();
+        let own = build_rig(&copy, &Build { rig: "humanoid_copy".into(), ..default() }).unwrap();
+        copy.clips_from = Some(crate::common::skeleton::rig::HUMANOID.into());
+        let borrowing = build_rig(&copy, &Build { rig: "humanoid_copy".into(), ..default() }).unwrap();
+        let humanoid = build_rig(crate::common::skeleton::rig::humanoid_file(), &Build::default()).unwrap();
+        assert!(library.get(AnimationState::Idle).is_some(), "the default pack has no idle clip to borrow");
+
+        let posed = |skeleton: &Skeleton| {
+            let mut pose = super::super::rig::Pose::rest();
+            let inputs = super::super::PoseInputs { stride: 0.3, speed: 6.0, ..default() };
+            super::super::ik::finish_pose_into(skeleton, AnimationState::Idle, &inputs, &Transform::IDENTITY, Some(&library), &mut pose);
+            (0..skeleton.bones().len()).map(|index| skeleton.joint(&pose, index)).collect::<Vec<Quat>>()
+        };
+        let (borrowed, theirs, unborrowed) = (posed(&borrowing), posed(&humanoid), posed(&own));
+        for (index, (a, b)) in borrowed.iter().zip(&theirs).enumerate() {
+            assert!(a.angle_between(*b) < 1e-4, "{} is posed apart from the humanoid's", humanoid.bones()[index].name);
+        }
+        assert!(borrowed.iter().zip(&unborrowed).any(|(a, b)| a.angle_between(*b) > 1e-3), "borrowing changed nothing");
+
+        copy.clips_from = Some("humanoid_copy".into());
+        assert!(build_rig(&copy, &Build { rig: "humanoid_copy".into(), ..default() }).is_err());
+    }
 
     fn raptor() -> RigFile {
         crate::common::class_file::load_rig(&Assets::default(), &default_packs(), "raptor")

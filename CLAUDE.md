@@ -322,7 +322,9 @@ pack's own copy replaces it through `ClassBuilds`. A rig file is loaded because
 a build names it and checked by building it. The rigs ride in `ClassBuilds`, so
 a client is sent them with the builds. Everything that rigs a body asks
 `ClassBuilds::rig_for` or `skeleton(build)`, never `humanoid` directly. Another rig's state clips are
-`animations/<rig>/<state>.gpa`; without one a state stands in rest. The
+`animations/<rig>/<state>.gpa`; without one a state plays the clip of the rig its file names in
+`clips_from`, matched by bone name (`Skeleton::clip_rigs`, which taunts and flinches ask too), and
+else stands in rest. The
 raptor's, its taunt included, are written by `bake_body_clips` from
 [`raptor_seed`](src/common/skeleton/raptor_seed.rs), the one place besides
 its rig file that names its bones; a `Seed` names its rig. Its flinches are

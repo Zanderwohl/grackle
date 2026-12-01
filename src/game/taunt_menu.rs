@@ -78,7 +78,7 @@ fn offered(
     rig: Option<&Skeleton>,
     equipped: Option<&Equipped>,
 ) -> Vec<(TauntId, Option<String>)> {
-    let kind = rig.map_or(HUMANOID, Skeleton::kind);
+    let kind = rig.map_or(crate::common::skeleton::rig::ClipRigs::only(HUMANOID), Skeleton::clip_rigs);
     let none = WeaponTaunts::default();
     let weapons = weapons.unwrap_or(&none);
     let held = equipped.and_then(Equipped::held);

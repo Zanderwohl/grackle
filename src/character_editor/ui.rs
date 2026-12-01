@@ -6,7 +6,7 @@ use bevy_egui::egui::{self, Id, LayerId, Ui, UiBuilder};
 use bevy_egui::{EguiContexts, EguiTextureHandle};
 use egui_dock::{DockArea, DockState, TabViewer};
 
-use super::{class_name_problem, clips_for_rig, rig_name_problem, shown_name, CharacterEditor, FileRequest, GaitSpeed, Layout, Orbit, Pane, Studio, ViewRects};
+use super::{class_name_problem, rig_name_problem, shown_name, CharacterEditor, FileRequest, GaitSpeed, Layout, Orbit, Pane, Studio, ViewRects};
 use crate::anim::body::BodyClips;
 use crate::common::app_mode::{mode_menu, AppMode};
 use crate::common::class::{Class, ClassBuilds};
@@ -114,7 +114,7 @@ impl TabViewer for Tabs<'_> {
 impl Tabs<'_> {
     fn animations_ui(&mut self, ui: &mut Ui) {
         let half = (ui.available_height() - ui.spacing().interact_size.y * 2.0).max(80.0) * 0.5;
-        let names = clips_for_rig(&self.clips.names(), self.editor.build.kind());
+        let names = super::clips_played_by(&self.clips.names(), self.editor.clip_rigs());
         egui::ScrollArea::vertical().id_salt("character_clips").max_height(half).auto_shrink([false, false]).show(ui, |ui| {
             if row(ui, self.editor.clip.is_none() && !self.editor.natural, get!("character_editor.a_pose"), None).clicked() {
                 self.editor.clip = None;

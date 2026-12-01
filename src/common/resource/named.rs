@@ -89,8 +89,12 @@ pub fn describe(path: &LogicalPath, bytes: &[u8]) -> Result<Described, String> {
             let named = std::iter::once(Named::Rig(rig)).chain(model.map(Named::Prop)).collect();
             Ok(Described { named, authors: Vec::new() })
         }
-        ResourceKind::Rig
-        | ResourceKind::Clip
+        ResourceKind::Rig => {
+            // The rig a file borrows clips from, so a client is sent those clips too.
+            let file: crate::common::skeleton::rig_file::RigFile = toml::from_str(text()?).map_err(|e| e.to_string())?;
+            Ok(Described { named: file.clips_from.into_iter().map(Named::Rig).collect(), authors: Vec::new() })
+        }
+        ResourceKind::Clip
         | ResourceKind::Material
         | ResourceKind::Decal
         | ResourceKind::Icon
