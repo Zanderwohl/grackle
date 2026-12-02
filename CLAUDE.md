@@ -2,6 +2,11 @@
 
 A Bevy engine and editor for quake-style shooters, aimed at the browser.
 
+## First!
+
+Please copy the user assets folder from the main checkout `~/rust/grackle/assets/user` into this checkout's folder
+at `./assets`, so the user can test things out with existing assets.
+
 ## Writing style
 
 In all responses, aim to be specific and clear, avoiding metaphor and simile. Straightforward
