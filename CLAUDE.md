@@ -2310,10 +2310,14 @@ kept clear changes while a card waits for room (`lays_out_again`). `PostcardHudP
 
 **A tip is on a card of its own** ([`src/game/liminal_postcards.rs`](src/game/liminal_postcards.rs)):
 each machine picks one of `liminal.tips` by a random `u8` (`get_random!`, so 256 tips at most) as
-the pre-game and the time between rounds start, in its own language, prints it on the async pool
-and shows it at the bottom middle, tilted a little; nothing is sent. Cards are laid out in order
-of priority, each in its zone (`Spot`): the map's first two, the tip, then the map's third, a later
-one kept off an earlier one. Two cards may overlap by `OVERLAP` (5%) of the narrower one's width,
+the pre-game and the time between rounds start and each time the tip comes to be wanted up, in its
+own language, prints it on the async pool and shows it at the bottom middle, tilted a little;
+nothing is sent. The tip is up when the map's cards are and also while the class picker, the pause
+menu or Settings is up, alone there (`Wanted`), under the pause menu's dimming, whose panel is
+kept clear. Cards are laid out
+in order of priority, each kept off those before it and taking the first of its zones (`Spot`)
+still free with room: the map's first two, the tip, then the map's third. A zone is data in
+`ZONES`; the tip's are the bottom middle in the bottom half, then the same anywhere. Two cards may overlap by `OVERLAP` (5%) of the narrower one's width,
 which stays inside their margins. A new card of this machine's own (stats, say) is a field of
 `LiminalPostcards`, a `Spot` and a place in `shown_cards`.
 

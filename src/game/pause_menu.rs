@@ -163,7 +163,7 @@ fn show_or_hide(
             BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
         ))
         .with_children(|root| {
-            root.spawn(menu_panel()).with_children(|menu| {
+            root.spawn((menu_panel(), crate::game::postcards::KeptClear)).with_children(|menu| {
                 menu.spawn(menu_title(font, get!("pause.title")));
                 for (item, label) in items {
                     menu.spawn((item, menu_button(Swatch::neutral()))).with_child(plate_text(font, label, ITEM_SIZE));

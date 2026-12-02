@@ -1,8 +1,9 @@
-//! The map's [`PrintedPostcards`] and this machine's [`LiminalPostcards`] on the HUD in the
-//! pre-game, between rounds and while the team picker is up, and flown out off the bottom
-//! otherwise. They are laid out tilted, in order of priority, in the space left by every visible
-//! node marked [`KeptClear`] ([`lay_out`]): the map's first two, the tip at the bottom middle, then
-//! the map's third. Cards may overlap a little, since only their margins are covered.
+//! The map's [`PrintedPostcards`] on the HUD in the pre-game, between rounds and while the team
+//! picker is up, and this machine's [`LiminalPostcards`] then and while the class picker, the
+//! pause menu or Settings is up; flown out off the bottom otherwise. They are laid out tilted, in
+//! order of priority, in the space left by every visible node marked [`KeptClear`] ([`lay_out`]):
+//! the map's first two, the tip, then the map's third, each in the first free zone of its [`Spot`]
+//! with room. Cards may overlap a little, since only their margins are covered.
 
 use bevy::prelude::*;
 
@@ -17,7 +18,7 @@ use crate::game::pause_menu::MouseHeld;
 #[derive(Component, Default)]
 pub struct KeptClear;
 
-/// Under the team and class pickers, over the HUD.
+/// Under the team and class pickers and the pause menu, over the HUD.
 const LAYER: i32 = 9;
 
 /// Logical pixels between a card and anything it is kept clear of.
@@ -55,25 +56,38 @@ struct Zone {
     turn: f32,
     /// Shares of the window's width.
     columns: (f32, f32),
+    /// Shares of the window's height.
+    rows: (f32, f32),
 }
 
-/// The map's cards take these in order, passing over one with no room, so one postcard goes top
-/// left and two are either side.
-const MAP_ZONES: [Zone; 3] = [
-    Zone { anchor: Vec2::new(0.17, 0.42), turn: 1.0, columns: (0.0, 0.5) },
-    Zone { anchor: Vec2::new(0.83, 0.66), turn: -1.0, columns: (0.5, 1.0) },
-    Zone { anchor: Vec2::new(0.17, 0.80), turn: -1.0, columns: (0.0, 0.5) },
+/// Each zone holds one card.
+const ZONES: [Zone; 5] = [
+    Zone { anchor: Vec2::new(0.17, 0.42), turn: 1.0, columns: (0.0, 0.5), rows: (0.0, 1.0) },
+    Zone { anchor: Vec2::new(0.83, 0.66), turn: -1.0, columns: (0.5, 1.0), rows: (0.0, 1.0) },
+    Zone { anchor: Vec2::new(0.17, 0.80), turn: -1.0, columns: (0.0, 0.5), rows: (0.0, 1.0) },
+    // Tilted a little, since it is read. The bottom half comes first because the largest card
+    // that fits wins, and round a menu the top often has more room.
+    Zone { anchor: Vec2::new(0.5, 0.84), turn: 0.3, columns: (0.3, 0.7), rows: (0.5, 1.0) },
+    Zone { anchor: Vec2::new(0.5, 0.84), turn: 0.3, columns: (0.3, 0.7), rows: (0.0, 1.0) },
 ];
 
-/// Tilted only a little, since it is read.
-const BOTTOM_MIDDLE: Zone = Zone { anchor: Vec2::new(0.5, 0.84), turn: 0.3, columns: (0.3, 0.7) };
-
-/// Which zones a card is laid out in.
+/// Which zones a card would take, best first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
-    /// The next of [`MAP_ZONES`].
+    /// The left, the right, then the lower left, so one postcard goes top left and two are either
+    /// side.
     Map,
     BottomMiddle,
+}
+
+impl Spot {
+    /// Indices into [`ZONES`].
+    fn zones(self) -> &'static [usize] {
+        match self {
+            Spot::Map => &[0, 1, 2],
+            Spot::BottomMiddle => &[3, 4],
+        }
+    }
 }
 
 /// Degrees a card tilts at [`TALLEST`] and at [`SHORTEST`], and the most further it leans at the
@@ -220,21 +234,22 @@ fn fits<'a>(card: &Card, bounds: Rect, taken: &[Rect], placed: impl IntoIterator
         && !placed.into_iter().any(|other| card.touches_card(other, -OVERLAP * card.width.min(other.width)))
 }
 
-/// A card for each of `spots`, in order of priority, in `window` clear of `taken`, as large as
-/// fit up to [`TALLEST`], each as near its zone's anchor as its size allows. A zone with no room
-/// for a card [`SHORTEST`] high is passed over, and a card left with no zone is `None`.
+/// In order of priority, each card takes the first of its zones that no earlier card took and that
+/// has room for a card [`SHORTEST`] high. It is as large as fits up to [`TALLEST`], clear of `taken`
+/// and the cards before it, and nearest the zone's anchor. A card with no zone is `None`.
 pub fn lay_out(window: Vec2, taken: &[Rect], spots: &[Spot]) -> Vec<Option<Card>> {
     let bounds = Rect::from_corners(Vec2::splat(WINDOW_MARGIN), window - WINDOW_MARGIN);
     let mut laid: Vec<Option<Card>> = vec![None; spots.len()];
     if bounds.width() <= 0.0 || bounds.height() <= 0.0 {
         return laid;
     }
-    let mut map_zones = MAP_ZONES.iter();
+    let mut used = [false; ZONES.len()];
     for (index, spot) in spots.iter().enumerate() {
-        laid[index] = match spot {
-            Spot::Map => map_zones.by_ref().find_map(|zone| place(zone, window, bounds, taken, &laid)),
-            Spot::BottomMiddle => place(&BOTTOM_MIDDLE, window, bounds, taken, &laid),
-        };
+        let found = spot.zones().iter().filter(|&&zone| !used[zone]).find_map(|&zone| Some((zone, place(&ZONES[zone], window, bounds, taken, &laid)?)));
+        if let Some((zone, card)) = found {
+            used[zone] = true;
+            laid[index] = Some(card);
+        }
     }
     laid
 }
@@ -250,8 +265,9 @@ fn place(zone: &Zone, window: Vec2, bounds: Rect, taken: &[Rect], laid: &[Option
     {
         let spot = |width: f32| -> Option<Card> {
             let mut best: Option<(f32, Card)> = None;
-            let mut y = bounds.min.y;
-            while y <= bounds.max.y {
+            let mut y = (zone.rows.0 * window.y).max(bounds.min.y);
+            let bottom = (zone.rows.1 * window.y).min(bounds.max.y);
+            while y <= bottom {
                 let mut x = low;
                 while x <= high {
                     let center = Vec2::new(x, y);
@@ -334,22 +350,30 @@ impl Plugin for PostcardHudPlugin {
     }
 }
 
-/// Every card to show, in order of priority: the map's first two, the tip, then the rest of the
-/// map's. The tip only before and after a match, not over a picker opened during one.
-fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, between_matches: bool) -> Vec<(Handle<Image>, Spot)> {
-    let mut shown: Vec<(Handle<Image>, Spot)> = map.iter().map(|card| (card.clone(), Spot::Map)).collect();
-    if let Some(tip) = liminal.tip().filter(|_| between_matches) {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Wanted {
+    pub map: bool,
+    pub tip: bool,
+}
+
+/// In order of priority: the map's first two, the tip, then the rest of the map's.
+fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, wanted: Wanted) -> Vec<(Handle<Image>, Spot)> {
+    let mut shown: Vec<(Handle<Image>, Spot)> = match wanted.map {
+        true => map.iter().map(|card| (card.clone(), Spot::Map)).collect(),
+        false => Vec::new(),
+    };
+    if let Some(tip) = liminal.tip().filter(|_| wanted.tip) {
         shown.insert(shown.len().min(2), (tip.clone(), Spot::BottomMiddle));
     }
     shown
 }
 
-fn between_matches(phase: Option<MatchPhase>) -> bool {
-    matches!(phase, Some(MatchPhase::PreGame | MatchPhase::BetweenRounds))
-}
-
-fn wanted(phase: Option<MatchPhase>, held: &MouseHeld) -> bool {
-    held.team_picker || between_matches(phase)
+pub(crate) fn wanted(phase: Option<MatchPhase>, held: &MouseHeld) -> Wanted {
+    let between_matches = matches!(phase, Some(MatchPhase::PreGame | MatchPhase::BetweenRounds));
+    Wanted {
+        map: held.team_picker || between_matches,
+        tip: held.team_picker || held.class_picker || held.pause || held.settings || between_matches,
+    }
 }
 
 /// A node's on-screen box in logical pixels, its `UiTransform` included.
@@ -382,10 +406,11 @@ fn show_the_postcards(
 ) {
     // While a tip prints, what is up stays up, so a tip landing a moment after the cards does not
     // fly them all out and in again.
-    let shown = match wanted(phase_of(&phase), &held) {
-        true if liminal.printing() => layout.pictures.clone(),
-        true => shown_cards(printed.as_ref().map_or(&[][..], |printed| printed.cards()), &liminal, between_matches(phase_of(&phase))),
-        false => Vec::new(),
+    let wanted = wanted(phase_of(&phase), &held);
+    let shown = match wanted {
+        Wanted { map: false, tip: false } => Vec::new(),
+        _ if liminal.printing() => layout.pictures.clone(),
+        _ => shown_cards(printed.as_ref().map_or(&[][..], |printed| printed.cards()), &liminal, wanted),
     };
     let Ok(window) = windows.single() else { return };
     let window = window.size();
@@ -593,12 +618,48 @@ mod tests {
     fn the_tip_comes_after_the_maps_first_two_cards() {
         let map = [Handle::<Image>::default(), Handle::default(), Handle::default()];
         let mut liminal = LiminalPostcards::default();
-        assert!(shown_cards(&map, &liminal, true).iter().all(|(_, spot)| *spot == Spot::Map));
+        let both = Wanted { map: true, tip: true };
+        assert!(shown_cards(&map, &liminal, both).iter().all(|(_, spot)| *spot == Spot::Map));
         liminal.set_tip_for_test(Handle::default());
-        assert_eq!(spots(&shown_cards(&map, &liminal, true)), [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map]);
-        assert_eq!(spots(&shown_cards(&map[..1], &liminal, true)), [Spot::Map, Spot::BottomMiddle]);
-        assert_eq!(spots(&shown_cards(&[], &liminal, true)), [Spot::BottomMiddle]);
-        assert!(shown_cards(&map, &liminal, false).iter().all(|(_, spot)| *spot == Spot::Map), "the tip showed over a picker mid-match");
+        assert_eq!(spots(&shown_cards(&map, &liminal, both)), [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map]);
+        assert_eq!(spots(&shown_cards(&map[..1], &liminal, both)), [Spot::Map, Spot::BottomMiddle]);
+        assert_eq!(spots(&shown_cards(&[], &liminal, both)), [Spot::BottomMiddle]);
+        assert_eq!(spots(&shown_cards(&map, &liminal, Wanted { map: false, tip: true })), [Spot::BottomMiddle]);
+    }
+
+    #[test]
+    fn the_tip_shows_over_every_menu_and_between_matches() {
+        let held = |f: fn(&mut MouseHeld)| {
+            let mut held = MouseHeld::default();
+            f(&mut held);
+            held
+        };
+        let live = Some(MatchPhase::Live);
+        for menu in [held(|h| h.pause = true), held(|h| h.settings = true), held(|h| h.class_picker = true), held(|h| h.team_picker = true)] {
+            assert!(wanted(live, &menu).tip, "no tip over {menu:?}");
+        }
+        for phase in [MatchPhase::PreGame, MatchPhase::BetweenRounds] {
+            assert_eq!(wanted(Some(phase), &MouseHeld::default()), Wanted { map: true, tip: true });
+        }
+        assert_eq!(wanted(live, &MouseHeld::default()), Wanted::default());
+        assert_eq!(wanted(Some(MatchPhase::PostGame), &MouseHeld::default()), Wanted::default());
+        assert!(!wanted(live, &held(|h| h.pause = true)).map, "the map's cards showed over the pause menu");
+    }
+
+    #[test]
+    fn the_tip_stays_at_the_bottom_round_a_menu_with_more_room_above() {
+        // A menu that leaves more room above it than below.
+        let window = Vec2::new(1280.0, 720.0);
+        let taken = [Rect::from_corners(Vec2::new(381.0, 160.0), Vec2::new(899.5, 575.0))];
+        let tip = lay_out(window, &taken, &[Spot::BottomMiddle])[0].expect("the tip found no room");
+        assert!(tip.center.y > window.y / 2.0, "the tip went to the top: {tip:?}");
+    }
+
+    #[test]
+    fn the_tip_falls_back_to_the_top_with_no_room_below() {
+        let taken = [Rect::from_corners(Vec2::new(0.0, 300.0), WINDOW)];
+        let tip = lay_out(WINDOW, &taken, &[Spot::BottomMiddle])[0].expect("the tip found no room");
+        assert!(tip.center.y < 300.0);
     }
 
     #[test]
