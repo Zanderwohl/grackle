@@ -114,8 +114,19 @@ It has no senses, so it never thinks, looks for enemies or fires.
 `walk_paths` cuts every run of the `PathLine`, in order, into points a meter apart and
 sets one after another as the bot's goal, which `steer_bots` routes to over the
 nav graph, because a straight line between two nodes leaves a curve. A point is
-reached within 10 cm, or once the route to it ends, since a route ends on the
-nav cell holding its goal (cells are 50 cm across). `BotIntent::rush` keeps the
+reached within 10 cm, once the route to it ends on the ground, since a route ends on the
+nav cell holding its goal (cells are 50 cm across), or once the bot has gone past it by
+less than 2 m, since a cell on a slope can be half a cell behind its point and turning back
+for it at a run circles it. `walk_paths` runs before `steer_bots`, so a bot at a point is
+sent on in the same tick. A point no nav cell is under, such as one draped onto the floor
+of a pit, is passed over for the next point a cell is under. Where a skipped point lies more
+than a step below both sides, that is a gap: one of at most 3.5 m that rises no more than
+0.6 m is jumped. Within 2 m of the near edge the bot runs straight at the far side and jumps
+where the floor ends 15 cm ahead of it (`BotIntent::jump`); farther off, it is routed back to
+the edge first. A point counts as reached or passed only within 1.5 m up or down, so a point
+on a bridge is not passed from under it. While it replays a leap of its
+route, `walk_paths` leaves its intent alone, since a new goal would replan and cut the leap
+off in the air. `BotIntent::rush` keeps the
 bot at full speed, where a route otherwise eases in over its last 1.5 m, and it
 sprints. At the last point it takes 1000 damage from the map. Where no nav
 cell is under it (bots switched off, or off the graph's edge) it runs straight
