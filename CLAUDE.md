@@ -2306,11 +2306,22 @@ wait below the screen, come back — and, with the window still, when a card sto
 kept clear changes while a card waits for room (`lays_out_again`). `PostcardHudPlugin` is added in
 `launch.rs` beside the bake.
 
+**A tip is on a card of its own** ([`src/game/liminal_postcards.rs`](src/game/liminal_postcards.rs)):
+each machine picks one of `liminal.tips` by a random `u8` (`get_random!`, so 256 tips at most) as
+the pre-game and the time between rounds start, in its own language, prints it on the async pool
+and shows it at the bottom middle, tilted a little; nothing is sent. Cards are laid out in order
+of priority, each in its zone (`Spot`): the map's first two, the tip, then the map's third, a later
+one kept off an earlier one. Two cards may overlap by `OVERLAP` (5%) of the narrower one's width,
+which stays inside their margins. A new card of this machine's own (stats, say) is a field of
+`LiminalPostcards`, a `Spot` and a place in `shown_cards`.
+
 **A card is printed, not drawn** ([`src/common/postcard_print.rs`](src/common/postcard_print.rs)):
 `Postcard::blank` is 768×512 grained off-white paper, and `print` presses any picture into an
 `Area` of it as a layer, desaturated a little, speckled, unevenly inked and multiplied onto what is
 there, so the paper shows through every layer and ink is never black. `postcard` is the usual card:
-the `outline` layer, then a 3:2 picture an eighth of the card in from every side. The noise is a
+the `outline` layer, then a 3:2 picture an eighth of the card in from every side. `text_postcard`
+prints a `TextCard` instead, a heading and a body in `TEXT_FONT` (Nova Round), each wrapped and
+shrunk to fit its area inside those margins (`text_layer`). The noise is a
 hash of each pixel's place and the layer's number, so every machine prints the same card.
 
 **The authority prints the cards and sends them** ([`src/common/postcard_sync.rs`](src/common/postcard_sync.rs)):

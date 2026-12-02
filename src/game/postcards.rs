@@ -1,6 +1,8 @@
-//! The map's [`PrintedPostcards`] on the HUD in the pre-game, between rounds and while the team
-//! picker is up, and flown out off the bottom otherwise. Up to three are laid out tilted in the
-//! space left by every visible node marked [`KeptClear`] ([`lay_out`]).
+//! The map's [`PrintedPostcards`] and this machine's [`LiminalPostcards`] on the HUD in the
+//! pre-game, between rounds and while the team picker is up, and flown out off the bottom
+//! otherwise. They are laid out tilted, in order of priority, in the space left by every visible
+//! node marked [`KeptClear`] ([`lay_out`]): the map's first two, the tip at the bottom middle, then
+//! the map's third. Cards may overlap a little, since only their margins are covered.
 
 use bevy::prelude::*;
 
@@ -8,6 +10,7 @@ use crate::common::app_mode::AppMode;
 use crate::common::match_phase::{phase_of, MatchPhase};
 use crate::common::postcard_sync::PrintedPostcards;
 use crate::game::hud::WINDOW_MARGIN;
+use crate::game::liminal_postcards::LiminalPostcards;
 use crate::game::pause_menu::MouseHeld;
 
 /// A UI node postcards are laid out around.
@@ -17,8 +20,11 @@ pub struct KeptClear;
 /// Under the team and class pickers, over the HUD.
 const LAYER: i32 = 9;
 
-/// Logical pixels between a card and anything it is kept clear of, another card included.
+/// Logical pixels between a card and anything it is kept clear of.
 const GAP: f32 = 12.0;
+/// Share of the narrower card's width two cards may overlap by: under a text card's top margin,
+/// a twelfth of its width, so no card covers another's picture or words.
+const OVERLAP: f32 = 0.05;
 /// Shares of the window's height a card's height stays between.
 const TALLEST: f32 = 0.34;
 const SHORTEST: f32 = 0.12;
@@ -41,20 +47,34 @@ const STAGGER: f32 = 0.25;
 /// skipping it.
 const MOST_STEP: f32 = 1.0 / 20.0;
 
-/// Where a card would like to be, as shares of the window, its tilt, and which half of the window
-/// holds it. Tried in order, so one postcard goes top left and two are either side.
+/// Where a card would like to be, as shares of the window, its tilt, and the band of the window
+/// its center stays in.
 struct Zone {
     anchor: Vec2,
-    /// Which way its cards tilt: 1 clockwise, -1 counterclockwise.
+    /// Which way its cards tilt, and how much of [`tilt`]: 1 clockwise, -1 counterclockwise.
     turn: f32,
-    left: bool,
+    /// Shares of the window's width.
+    columns: (f32, f32),
 }
 
-const ZONES: [Zone; 3] = [
-    Zone { anchor: Vec2::new(0.17, 0.42), turn: 1.0, left: true },
-    Zone { anchor: Vec2::new(0.83, 0.66), turn: -1.0, left: false },
-    Zone { anchor: Vec2::new(0.17, 0.80), turn: -1.0, left: true },
+/// The map's cards take these in order, passing over one with no room, so one postcard goes top
+/// left and two are either side.
+const MAP_ZONES: [Zone; 3] = [
+    Zone { anchor: Vec2::new(0.17, 0.42), turn: 1.0, columns: (0.0, 0.5) },
+    Zone { anchor: Vec2::new(0.83, 0.66), turn: -1.0, columns: (0.5, 1.0) },
+    Zone { anchor: Vec2::new(0.17, 0.80), turn: -1.0, columns: (0.0, 0.5) },
 ];
+
+/// Tilted only a little, since it is read.
+const BOTTOM_MIDDLE: Zone = Zone { anchor: Vec2::new(0.5, 0.84), turn: 0.3, columns: (0.3, 0.7) };
+
+/// Which zones a card is laid out in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spot {
+    /// The next of [`MAP_ZONES`].
+    Map,
+    BottomMiddle,
+}
 
 /// Degrees a card tilts at [`TALLEST`] and at [`SHORTEST`], and the most further it leans at the
 /// bottom of the window (and the least at the top).
@@ -194,29 +214,40 @@ fn extent(points: &[Vec2; 4], axis: Vec2) -> (f32, f32) {
     })
 }
 
-fn fits(card: &Card, bounds: Rect, taken: &[Rect], placed: &[Card]) -> bool {
+fn fits<'a>(card: &Card, bounds: Rect, taken: &[Rect], placed: impl IntoIterator<Item = &'a Card>) -> bool {
     card.inside(bounds)
         && !taken.iter().any(|rect| card.touches(*rect, GAP))
-        && !placed.iter().any(|other| card.touches_card(other, GAP))
+        && !placed.into_iter().any(|other| card.touches_card(other, -OVERLAP * card.width.min(other.width)))
 }
 
-/// Up to `count` cards in `window` clear of `taken`, as large as fit up to [`TALLEST`], each as
-/// near its zone's anchor as its size allows. A zone with no room for a card [`SHORTEST`] high is
-/// passed over, so fewer may come back.
-pub fn lay_out(window: Vec2, taken: &[Rect], count: usize) -> Vec<Card> {
+/// A card for each of `spots`, in order of priority, in `window` clear of `taken`, as large as
+/// fit up to [`TALLEST`], each as near its zone's anchor as its size allows. A zone with no room
+/// for a card [`SHORTEST`] high is passed over, and a card left with no zone is `None`.
+pub fn lay_out(window: Vec2, taken: &[Rect], spots: &[Spot]) -> Vec<Option<Card>> {
     let bounds = Rect::from_corners(Vec2::splat(WINDOW_MARGIN), window - WINDOW_MARGIN);
+    let mut laid: Vec<Option<Card>> = vec![None; spots.len()];
     if bounds.width() <= 0.0 || bounds.height() <= 0.0 {
-        return Vec::new();
+        return laid;
     }
+    let mut map_zones = MAP_ZONES.iter();
+    for (index, spot) in spots.iter().enumerate() {
+        laid[index] = match spot {
+            Spot::Map => map_zones.by_ref().find_map(|zone| place(zone, window, bounds, taken, &laid)),
+            Spot::BottomMiddle => place(&BOTTOM_MIDDLE, window, bounds, taken, &laid),
+        };
+    }
+    laid
+}
+
+/// The largest card that fits in `zone`, nearest its anchor, or `None` if none [`SHORTEST`] high
+/// does.
+fn place(zone: &Zone, window: Vec2, bounds: Rect, taken: &[Rect], laid: &[Option<Card>]) -> Option<Card> {
     let step = (window.y / STEPS).max(1.0);
-    let mut placed: Vec<Card> = Vec::new();
-    for zone in &ZONES {
-        if placed.len() == count {
-            break;
-        }
-        let half = window.x / 2.0;
-        let (low, high) = if zone.left { (bounds.min.x, half) } else { (half, bounds.max.x) };
-        let anchor = zone.anchor * window;
+    let placed: Vec<Card> = laid.iter().flatten().copied().collect();
+    let low = (zone.columns.0 * window.x).max(bounds.min.x);
+    let high = (zone.columns.1 * window.x).min(bounds.max.x);
+    let anchor = zone.anchor * window;
+    {
         let spot = |width: f32| -> Option<Card> {
             let mut best: Option<(f32, Card)> = None;
             let mut y = bounds.min.y;
@@ -236,7 +267,7 @@ pub fn lay_out(window: Vec2, taken: &[Rect], count: usize) -> Vec<Card> {
             best.map(|(_, card)| card)
         };
         let (mut small, mut large) = (SHORTEST * window.y * 1.5, TALLEST * window.y * 1.5);
-        let Some(mut found) = spot(small) else { continue };
+        let mut found = spot(small)?;
         if let Some(card) = spot(large) {
             found = card;
         } else {
@@ -251,15 +282,17 @@ pub fn lay_out(window: Vec2, taken: &[Rect], count: usize) -> Vec<Card> {
                 }
             }
         }
-        placed.push(found);
+        Some(found)
     }
-    placed
 }
 
 /// A layout is kept while it fits, so it does not jump as a kill feed line comes and goes.
-fn still_fits(window: Vec2, cards: &[Card], taken: &[Rect]) -> bool {
+fn still_fits(window: Vec2, cards: &[Option<Card>], taken: &[Rect]) -> bool {
     let bounds = Rect::from_corners(Vec2::splat(WINDOW_MARGIN), window - WINDOW_MARGIN);
-    cards.iter().enumerate().all(|(index, card)| fits(card, bounds, taken, &cards[..index]))
+    cards
+        .iter()
+        .enumerate()
+        .all(|(index, card)| card.is_none_or(|card| fits(&card, bounds, taken, cards[..index].iter().flatten())))
 }
 
 /// `leaving_until` is set once its cards are flying out, to when the last is off the screen.
@@ -278,10 +311,10 @@ struct PostcardCard {
 /// What the cards were last laid out for.
 #[derive(Default)]
 struct Layout {
-    pictures: Vec<Handle<Image>>,
+    pictures: Vec<(Handle<Image>, Spot)>,
     window: Vec2,
-    /// The cards placed, in picture order; a picture past the end has no room.
-    cards: Vec<Card>,
+    /// The cards placed, in picture order; `None` has no room.
+    cards: Vec<Option<Card>>,
     taken: Vec<Rect>,
     /// The window's size last frame, and since when it has been that.
     seen_window: Vec2,
@@ -295,13 +328,28 @@ pub struct PostcardHudPlugin;
 impl Plugin for PostcardHudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MouseHeld>()
+            .add_plugins(crate::game::liminal_postcards::LiminalPostcardsPlugin)
             .add_systems(Update, show_the_postcards.run_if(in_state(AppMode::Play)))
             .add_systems(OnExit(AppMode::Play), put_the_postcards_away);
     }
 }
 
+/// Every card to show, in order of priority: the map's first two, the tip, then the rest of the
+/// map's. The tip only before and after a match, not over a picker opened during one.
+fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, between_matches: bool) -> Vec<(Handle<Image>, Spot)> {
+    let mut shown: Vec<(Handle<Image>, Spot)> = map.iter().map(|card| (card.clone(), Spot::Map)).collect();
+    if let Some(tip) = liminal.tip().filter(|_| between_matches) {
+        shown.insert(shown.len().min(2), (tip.clone(), Spot::BottomMiddle));
+    }
+    shown
+}
+
+fn between_matches(phase: Option<MatchPhase>) -> bool {
+    matches!(phase, Some(MatchPhase::PreGame | MatchPhase::BetweenRounds))
+}
+
 fn wanted(phase: Option<MatchPhase>, held: &MouseHeld) -> bool {
-    held.team_picker || matches!(phase, Some(MatchPhase::PreGame | MatchPhase::BetweenRounds))
+    held.team_picker || between_matches(phase)
 }
 
 /// A node's on-screen box in logical pixels, its `UiTransform` included.
@@ -324,16 +372,20 @@ fn show_the_postcards(
     phase: Option<Res<State<MatchPhase>>>,
     held: Res<MouseHeld>,
     printed: Option<Res<PrintedPostcards>>,
+    liminal: Res<LiminalPostcards>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     kept_clear: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<KeptClear>>,
     mut roots: Query<(Entity, &mut PostcardRoot)>,
-    mut cards: Query<(&mut PostcardCard, &mut Node, &mut UiTransform)>,
+    mut cards: Query<(&mut PostcardCard, &mut Node, &mut UiTransform, &mut ImageNode)>,
     time: Res<Time<Real>>,
     mut layout: Local<Layout>,
 ) {
-    let shown = match (printed, wanted(phase_of(&phase), &held)) {
-        (Some(printed), true) => printed.cards().to_vec(),
-        _ => Vec::new(),
+    // While a tip prints, what is up stays up, so a tip landing a moment after the cards does not
+    // fly them all out and in again.
+    let shown = match wanted(phase_of(&phase), &held) {
+        true if liminal.printing() => layout.pictures.clone(),
+        true => shown_cards(printed.as_ref().map_or(&[][..], |printed| printed.cards()), &liminal, between_matches(phase_of(&phase))),
+        false => Vec::new(),
     };
     let Ok(window) = windows.single() else { return };
     let window = window.size();
@@ -358,6 +410,14 @@ fn show_the_postcards(
         }
     }
     let staying = roots.iter().filter(|(_, root)| root.leaving_until.is_none()).count();
+    if staying > 0 && layout.pictures != shown && only_pictures_changed(&layout.pictures, &shown) {
+        for (card, _, _, mut image) in cards.iter_mut().filter(|(card, ..)| !card.leaving) {
+            if let Some((picture, _)) = shown.get(card.index) {
+                image.image = picture.clone();
+            }
+        }
+        layout.pictures = shown.clone();
+    }
     if layout.pictures != shown || (staying == 0) == !shown.is_empty() {
         for (_, mut root) in &mut roots {
             if root.leaving_until.is_none() {
@@ -365,7 +425,7 @@ fn show_the_postcards(
                 root.leaving_until = Some(now + last * STAGGER + FLY_OUT_SECONDS);
             }
         }
-        for (mut card, _, _) in &mut cards {
+        for (mut card, ..) in &mut cards {
             if !card.leaving {
                 card.leaving = true;
                 let from = card.flight.at(now);
@@ -375,7 +435,7 @@ fn show_the_postcards(
         }
         layout.pictures = shown.clone();
         layout.window = window;
-        layout.cards = lay_out(window, &taken, shown.len());
+        layout.cards = lay_out(window, &taken, &spots(&shown));
         layout.taken = taken;
         if !shown.is_empty() {
             fly_in(&mut commands, &layout, &shown, window, now);
@@ -386,16 +446,16 @@ fn show_the_postcards(
             window,
             settled,
             layout.window != window || still_fits(window, &layout.cards, &taken),
-            layout.cards.len() < shown.len(),
+            layout.cards.iter().any(Option::is_none),
             layout.taken != taken,
         )
     {
         layout.window = window;
-        layout.cards = lay_out(window, &taken, shown.len());
+        layout.cards = lay_out(window, &taken, &spots(&shown));
         layout.taken = taken;
-        for (mut card, _, _) in cards.iter_mut().filter(|(card, _, _)| !card.leaving) {
+        for (mut card, ..) in cards.iter_mut().filter(|(card, ..)| !card.leaving) {
             let from = card.flight.at(now);
-            let to = layout.cards.get(card.index).copied().unwrap_or_else(|| from.below(window));
+            let to = layout.cards.get(card.index).copied().flatten().unwrap_or_else(|| from.below(window));
             // Only a card at rest waits its turn; one already moving turns toward its new place.
             let started = match card.flight.landed(now) {
                 true => now + card.index as f32 * STAGGER,
@@ -405,7 +465,7 @@ fn show_the_postcards(
         }
     }
 
-    for (card, mut node, mut transform) in &mut cards {
+    for (card, mut node, mut transform, _) in &mut cards {
         let at = card.flight.at(now);
         let placed = card_node(&at);
         if node.left != placed.left || node.top != placed.top || node.width != placed.width {
@@ -416,6 +476,15 @@ fn show_the_postcards(
             transform.rotation = rotation;
         }
     }
+}
+
+/// The same cards in the same spots, some showing a new picture, as a tip printed again.
+fn only_pictures_changed(before: &[(Handle<Image>, Spot)], after: &[(Handle<Image>, Spot)]) -> bool {
+    before.len() == after.len() && before.iter().zip(after).all(|((_, a), (_, b))| a == b)
+}
+
+fn spots(shown: &[(Handle<Image>, Spot)]) -> Vec<Spot> {
+    shown.iter().map(|(_, spot)| *spot).collect()
 }
 
 fn card_node(card: &Card) -> Node {
@@ -432,7 +501,7 @@ fn card_node(card: &Card) -> Node {
 }
 
 /// A card with no place waits below the screen.
-fn fly_in(commands: &mut Commands, layout: &Layout, shown: &[Handle<Image>], window: Vec2, now: f32) {
+fn fly_in(commands: &mut Commands, layout: &Layout, shown: &[(Handle<Image>, Spot)], window: Vec2, now: f32) {
     let waiting_place = Card { center: Vec2::new(window.x / 2.0, window.y), width: SHORTEST * window.y * 1.5, angle: 0.0 };
     commands
         .spawn((
@@ -443,8 +512,8 @@ fn fly_in(commands: &mut Commands, layout: &Layout, shown: &[Handle<Image>], win
             Name::new("Postcards"),
         ))
         .with_children(|root| {
-            for (index, image) in shown.iter().enumerate() {
-                let to = layout.cards.get(index).copied().unwrap_or_else(|| waiting_place.below(window));
+            for (index, (image, _)) in shown.iter().enumerate() {
+                let to = layout.cards.get(index).copied().flatten().unwrap_or_else(|| waiting_place.below(window));
                 let flight = Flight {
                     from: to.below(window),
                     to,
@@ -487,10 +556,10 @@ mod tests {
     #[test]
     fn three_cards_fit_round_a_picker_without_touching_anything() {
         let taken = pre_game();
-        let cards = lay_out(WINDOW, &taken, 3);
-        assert_eq!(cards.len(), 3);
+        let cards = lay_out(WINDOW, &taken, &[Spot::Map; 3]);
+        assert!(cards.iter().all(Option::is_some));
         assert!(still_fits(WINDOW, &cards, &taken));
-        for card in &cards {
+        for card in cards.iter().flatten() {
             assert!(card.width / 1.5 >= SHORTEST * WINDOW.y, "a card was laid out smaller than the shortest");
             assert!(card.angle.abs() <= 30f32.to_radians());
         }
@@ -498,16 +567,45 @@ mod tests {
 
     #[test]
     fn two_cards_go_either_side() {
-        let cards = lay_out(WINDOW, &pre_game(), 2);
+        let cards: Vec<Card> = lay_out(WINDOW, &pre_game(), &[Spot::Map; 2]).into_iter().flatten().collect();
         assert!(cards[0].center.x < WINDOW.x / 2.0);
         assert!(cards[1].center.x > WINDOW.x / 2.0);
+    }
+
+    #[test]
+    fn the_tip_goes_bottom_middle_clear_of_every_card_but_their_margins() {
+        let spots = [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map];
+        let taken = pre_game();
+        let cards = lay_out(WINDOW, &taken, &spots);
+        let tip = cards[2].expect("the tip found no room");
+        assert!((tip.center.x - WINDOW.x / 2.0).abs() < WINDOW.x * 0.2, "the tip is not in the middle: {tip:?}");
+        assert!(tip.center.y > WINDOW.y / 2.0, "the tip is not in the bottom half: {tip:?}");
+        assert!(tip.angle.abs() < 10f32.to_radians());
+        assert!(still_fits(WINDOW, &cards, &taken));
+        for other in cards.iter().flatten().filter(|card| **card != tip) {
+            // Each card's margin is an eighth of its width across and a twelfth down.
+            let margin = tip.width.min(other.width) / 12.0;
+            assert!(!tip.touches_card(other, -2.0 * margin), "a card covers the tip's words");
+        }
+    }
+
+    #[test]
+    fn the_tip_comes_after_the_maps_first_two_cards() {
+        let map = [Handle::<Image>::default(), Handle::default(), Handle::default()];
+        let mut liminal = LiminalPostcards::default();
+        assert!(shown_cards(&map, &liminal, true).iter().all(|(_, spot)| *spot == Spot::Map));
+        liminal.set_tip_for_test(Handle::default());
+        assert_eq!(spots(&shown_cards(&map, &liminal, true)), [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map]);
+        assert_eq!(spots(&shown_cards(&map[..1], &liminal, true)), [Spot::Map, Spot::BottomMiddle]);
+        assert_eq!(spots(&shown_cards(&[], &liminal, true)), [Spot::BottomMiddle]);
+        assert!(shown_cards(&map, &liminal, false).iter().all(|(_, spot)| *spot == Spot::Map), "the tip showed over a picker mid-match");
     }
 
     #[test]
     fn a_window_that_grows_back_is_laid_out_again_once_settled() {
         let small = Vec2::new(200.0, 150.0);
         // Laid out for a small window with no room, so no card fits there and none is placed.
-        assert!(lay_out(small, &pre_game(), 3).is_empty());
+        assert!(lay_out(small, &pre_game(), &[Spot::Map; 3]).iter().all(Option::is_none));
         assert!(!lays_out_again(small, WINDOW, false, true, true, false), "laid out again mid-drag");
         assert!(lays_out_again(small, WINDOW, true, true, true, false), "the cards never came back");
         assert!(!lays_out_again(WINDOW, WINDOW, true, true, false, true));
@@ -555,7 +653,7 @@ mod tests {
     #[test]
     fn a_window_with_no_room_lays_out_nothing() {
         let everything = vec![Rect::from_corners(Vec2::ZERO, WINDOW)];
-        assert!(lay_out(WINDOW, &everything, 3).is_empty());
+        assert!(lay_out(WINDOW, &everything, &[Spot::Map, Spot::BottomMiddle]).iter().all(Option::is_none));
     }
 
     #[test]
