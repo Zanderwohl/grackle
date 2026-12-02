@@ -1,16 +1,19 @@
-//! Postcards this machine prints for itself, shown beside the map's between fights: a tip, picked
-//! at random from `liminal.tips` each time the pre-game or the time between rounds starts. Each
-//! machine picks its own, in its own language, so nothing is sent. A language change prints the
-//! same tip again.
+//! Postcards this machine prints for itself: a tip from `liminal.tips`, picked at random each time
+//! it comes to be wanted up and as the pre-game or the time between rounds starts. Each machine
+//! picks its own, in its own language, so nothing is sent. A language change prints the same tip
+//! again.
 
 use ab_glyph::FontVec;
 use bevy::prelude::*;
 use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
 
-use crate::common::match_phase::MatchPhase;
+use crate::common::app_mode::AppMode;
+use crate::common::match_phase::{phase_of, MatchPhase};
 use crate::common::postcard_print::{self, TextCard};
 use crate::game::decal::with_mips;
+use crate::game::pause_menu::MouseHeld;
+use crate::game::postcards;
 use crate::{get, get_random};
 
 /// This machine's own cards.
@@ -46,6 +49,8 @@ struct PrintingTip {
     /// The tip picked last, and the language generation it was printed in.
     seed: Option<u8>,
     language: u64,
+    /// Whether the tip was wanted last frame; set false to pick a new one.
+    wanted: bool,
 }
 
 pub struct LiminalPostcardsPlugin;
@@ -56,9 +61,13 @@ impl Plugin for LiminalPostcardsPlugin {
             .init_resource::<TextFont>()
             .init_resource::<PrintingTip>()
             .add_systems(Startup, load_the_font)
-            .add_systems(OnEnter(MatchPhase::PreGame), pick_a_tip)
-            .add_systems(OnEnter(MatchPhase::BetweenRounds), pick_a_tip)
-            .add_systems(Update, (print_again_in_a_new_language, take_the_printed_tip).chain());
+            .add_systems(OnEnter(MatchPhase::PreGame), pick_again)
+            .add_systems(OnEnter(MatchPhase::BetweenRounds), pick_again)
+            .add_systems(OnExit(AppMode::Play), pick_again)
+            .add_systems(
+                Update,
+                (pick_when_wanted.run_if(in_state(AppMode::Play)), print_again_in_a_new_language, take_the_printed_tip).chain(),
+            );
     }
 }
 
@@ -96,8 +105,22 @@ fn start_printing(seed: u8, font: &TextFont, printing: &mut PrintingTip, cards: 
     cards.printing = true;
 }
 
-fn pick_a_tip(font: Res<TextFont>, mut printing: ResMut<PrintingTip>, mut cards: ResMut<LiminalPostcards>) {
-    start_printing(rand::random::<u8>(), &font, &mut printing, &mut cards);
+fn pick_again(mut printing: ResMut<PrintingTip>) {
+    printing.wanted = false;
+}
+
+fn pick_when_wanted(
+    phase: Option<Res<State<MatchPhase>>>,
+    held: Res<MouseHeld>,
+    font: Res<TextFont>,
+    mut printing: ResMut<PrintingTip>,
+    mut cards: ResMut<LiminalPostcards>,
+) {
+    let wanted = postcards::wanted(phase_of(&phase), &held).tip;
+    if wanted && !printing.wanted {
+        start_printing(rand::random::<u8>(), &font, &mut printing, &mut cards);
+    }
+    printing.wanted = wanted;
 }
 
 fn print_again_in_a_new_language(font: Res<TextFont>, mut printing: ResMut<PrintingTip>, mut cards: ResMut<LiminalPostcards>) {
