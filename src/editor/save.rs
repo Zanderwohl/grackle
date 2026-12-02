@@ -375,6 +375,10 @@ mod tests {
             EditorTrigger::from_room(EditorRoom::from_point_refs(PointRef::absolute(0.0, -9.0, 0.0), PointRef::absolute(9.0, -8.0, 9.0)))
                 .with_effect(TriggerEffect::Kill),
         ));
+        timeline.apply_feature(Box::new(
+            EditorTrigger::from_room(EditorRoom::from_point_refs(PointRef::absolute(0.0, -7.0, 0.0), PointRef::absolute(2.0, -6.0, 2.0)))
+                .with_effect(TriggerEffect::Ignite { seconds: 2.5 }),
+        ));
         timeline.apply_feature(Box::new(EditorBlock::from_room(EditorRoom::from_min_and_size(
             PointRef::reference_with_offset(min, 1.0, 0.0, 1.0),
             Vec3::new(1.0, 0.5, 2.0),

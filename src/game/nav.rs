@@ -321,6 +321,11 @@ pub fn floor_cells(world: &CollisionWorld, faces: &[Face], triggers: &[TriggerVo
                 match trigger.effect {
                     TriggerEffect::Kill => return None,
                     TriggerEffect::Hurt { per_second } => hurt += per_second,
+                    // The whole afterburn, which burns on after the cell is left.
+                    TriggerEffect::Ignite { seconds } => {
+                        let seconds = crate::common::trigger::ignite_seconds(seconds).unwrap_or(0.0);
+                        hurt += (seconds * crate::common::trigger::IGNITE_PER_SECOND as f32).round() as u32;
+                    }
                 }
             }
             Some(Cell { feet, column, hurt, crouched: stance == Stance::Crouched })

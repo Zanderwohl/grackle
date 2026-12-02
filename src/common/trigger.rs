@@ -11,6 +11,26 @@ pub enum TriggerEffect {
     /// Empties the health pool outright rather than dealing damage, so armor
     /// and teams do not enter into it.
     Kill,
+    /// Sets a body alight with the flamethrower's afterburn for `seconds`,
+    /// unless what it already burns with has longer left.
+    Ignite { seconds: f32 },
+}
+
+/// The afterburn's damage per second, for the nav bake.
+pub const IGNITE_PER_SECOND: u32 = {
+    let spec = crate::common::flame::FlameSpec::FLAMETHROWER;
+    (spec.afterburn_damage as f32 / spec.afterburn_interval_s) as u32
+};
+
+pub const IGNITE_SECONDS: std::ops::RangeInclusive<f32> = 0.1..=60.0;
+
+impl TriggerEffect {
+    pub const IGNITE: Self = TriggerEffect::Ignite { seconds: 4.0 };
+}
+
+/// `None` for NaN or infinity, which a hand-edited map can hold.
+pub fn ignite_seconds(seconds: f32) -> Option<f32> {
+    seconds.is_finite().then(|| seconds.clamp(*IGNITE_SECONDS.start(), *IGNITE_SECONDS.end()))
 }
 
 impl Default for TriggerEffect {

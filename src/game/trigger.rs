@@ -1,11 +1,13 @@
 //! What a [`TriggerVolume`] does to a body whose movement box overlaps it.
 //! Authority only, in [`DamageSystems::Deal`]: hurting writes [`Damage`] and
-//! killing writes [`Kill`], and neither touches health itself.
+//! killing writes [`Kill`], and neither touches health itself. Igniting
+//! writes [`Burning`], which `burn` turns into damage.
 
 use bevy::prelude::*;
 
 use crate::common::class::Stance;
 use crate::common::damage::{Cause, Damage, DamageSource, How, Kill};
+use crate::common::flame::{Burning, FlameSpec};
 use crate::common::trigger::{TriggerEffect, TriggerVolume};
 use crate::editor::trigger::TRIGGER_COLOR;
 use crate::game::damage::DamageSystems;
@@ -22,7 +24,15 @@ impl Plugin for TriggerPlugin {
         // Also `DamagePlugin`'s; here too for an app with no damage layer.
         app.add_message::<Damage>()
             .add_message::<Kill>()
-            .add_systems(FixedUpdate, act_on_bodies_in_triggers.in_set(DamageSystems::Deal))
+            // After their commands apply, so a flamethrower's longer burn is not
+            // overwritten and a relight is not removed by `burn` putting it out.
+            .add_systems(
+                FixedUpdate,
+                act_on_bodies_in_triggers
+                    .after(crate::game::flame::fire_flame)
+                    .after(crate::game::flame::burn)
+                    .in_set(DamageSystems::Deal),
+            )
             // With the pickups' volumes on F6.
             .add_systems(
                 PostUpdate,
@@ -64,24 +74,29 @@ fn act_on_bodies_in_triggers(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
     triggers: Query<&TriggerVolume>,
-    mut bodies: Query<(Entity, &PhysicsBody, &Stance, Option<&mut Scalding>), (With<Player>, Without<Dying>)>,
+    mut bodies: Query<(Entity, &PhysicsBody, &Stance, Option<&mut Scalding>, Option<&mut Burning>), (With<Player>, Without<Dying>)>,
     mut damage: MessageWriter<Damage>,
     mut kills: MessageWriter<Kill>,
 ) {
     let dt = time.delta_secs();
-    for (body, placed, stance, scalding) in &mut bodies {
+    for (body, placed, stance, scalding, burning) in &mut bodies {
         let (center, half) = (placed.current, stance.half_extents());
         let mut per_second = 0;
         let mut killed = false;
+        let mut ignite: Option<f32> = None;
         for trigger in triggers.iter().filter(|trigger| trigger.overlaps(center, half)) {
             match trigger.effect {
                 TriggerEffect::Hurt { per_second: rate } => per_second += rate,
                 TriggerEffect::Kill => killed = true,
+                TriggerEffect::Ignite { seconds } => ignite = Some(ignite.map_or(seconds, |longest| longest.max(seconds))),
             }
         }
         if killed {
             kills.write(Kill { target: body, source: DamageSource::World, point: center, how: How::Kill });
             continue;
+        }
+        if let Some(seconds) = ignite.and_then(crate::common::trigger::ignite_seconds) {
+            ignite_for(&mut commands, body, burning, seconds);
         }
         let amount = match scalding {
             Some(mut scalding) => scalding.tick(dt, per_second),
@@ -95,6 +110,22 @@ fn act_on_bodies_in_triggers(
         };
         if amount > 0 {
             damage.write(Damage { target: body, source: DamageSource::World, amount, point: center, from: None, kill_shove: None, cause: Cause::of(None, How::Trigger) });
+        }
+    }
+}
+
+/// A body has one afterburn: a longer one is kept, and a shorter one is
+/// replaced with its tick clock kept.
+fn ignite_for(commands: &mut Commands, body: Entity, burning: Option<Mut<Burning>>, seconds: f32) {
+    let spec = FlameSpec { afterburn_duration_s: seconds, ..FlameSpec::FLAMETHROWER };
+    match burning {
+        Some(mut burning) if burning.remaining_s < seconds => {
+            burning.relight(&spec, DamageSource::World);
+            burning.weapon = None;
+        }
+        Some(_) => {}
+        None => {
+            commands.entity(body).try_insert(Burning::lit(&spec, DamageSource::World));
         }
     }
 }
@@ -117,10 +148,12 @@ mod tests {
 
     fn a_round() -> App {
         let mut app = App::new();
+        app.init_resource::<crate::game::collision::CollisionWorld>();
+        app.add_message::<crate::game::weapon::WeaponActionFired>();
         app.add_plugins((bevy::state::app::StatesPlugin, bevy::time::TimePlugin));
         app.init_state::<AppMode>();
         app.init_resource::<crate::common::skeleton::AnimationClock>();
-        app.add_plugins((crate::game::damage::DamagePlugin, TriggerPlugin));
+        app.add_plugins((crate::game::damage::DamagePlugin, crate::game::flame::FlamePlugin, TriggerPlugin));
         app.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::Play);
         app.update();
         app
@@ -164,6 +197,99 @@ mod tests {
         let dealt: Vec<DamageDealt> = app.world_mut().resource_mut::<Messages<DamageDealt>>().drain().collect();
         assert_eq!(dealt.len(), 1, "{dealt:?}");
         assert_eq!((dealt[0].target, dealt[0].amount), (body, 20));
+    }
+
+    #[test]
+    fn an_ignite_trigger_lights_a_body_for_its_length() {
+        let mut app = a_round();
+        app.world_mut().spawn(volume(Vec3::ZERO, TriggerEffect::IGNITE));
+        let inside = body_at(&mut app, Vec3::ONE);
+        let outside = body_at(&mut app, Vec3::new(10.0, 1.0, 0.0));
+
+        app.world_mut().run_schedule(FixedUpdate);
+
+        let burning = app.world().get::<Burning>(inside).expect("it did not catch fire");
+        assert_eq!(burning.source, DamageSource::World);
+        assert!(burning.remaining_s > 3.9 && burning.remaining_s <= 4.0, "{}", burning.remaining_s);
+        assert!(app.world().get::<Burning>(outside).is_none());
+    }
+
+    /// Breaks if the trigger replaces a longer burn or resets a shorter one's tick clock.
+    #[test]
+    fn an_ignite_trigger_tops_up_a_shorter_burn_and_keeps_a_longer_one() {
+        let mut app = a_round();
+        app.world_mut().spawn(volume(Vec3::ZERO, TriggerEffect::Ignite { seconds: 4.0 }));
+        let short = body_at(&mut app, Vec3::ONE);
+        let long = body_at(&mut app, Vec3::ONE);
+        let shooter = DamageSource::Player(crate::common::damage::PlayerId(2));
+        let burn = |seconds: f32| Burning { remaining_s: seconds, until_next_s: 0.2, ..Burning::lit(&FlameSpec::FLAMETHROWER, shooter) };
+        app.world_mut().entity_mut(short).insert(burn(1.0));
+        app.world_mut().entity_mut(long).insert(burn(5.0));
+
+        app.world_mut().run_schedule(FixedUpdate);
+
+        let short = app.world().get::<Burning>(short).unwrap();
+        assert!(short.remaining_s > 3.9, "{}", short.remaining_s);
+        assert_eq!(short.source, DamageSource::World);
+        assert!(short.until_next_s <= 0.2, "the tick clock was reset to {}", short.until_next_s);
+        let long = app.world().get::<Burning>(long).unwrap();
+        assert!(long.remaining_s > 4.9, "{}", long.remaining_s);
+        assert_eq!(long.source, shooter);
+    }
+
+    fn tick(app: &mut App) {
+        app.world_mut().resource_mut::<Time<Fixed>>().advance_by(std::time::Duration::from_secs_f64(1.0 / 64.0));
+        app.world_mut().run_schedule(FixedUpdate);
+    }
+
+    /// Breaks if the burn runs out inside the trigger, does no damage, or
+    /// outlasts leaving by more than its length.
+    #[test]
+    fn standing_in_an_ignite_trigger_keeps_burning_and_leaving_burns_out() {
+        let mut app = a_round();
+        app.world_mut().spawn(volume(Vec3::ZERO, TriggerEffect::IGNITE));
+        let body = body_at(&mut app, Vec3::ONE);
+        for _ in 0..128 {
+            tick(&mut app);
+        }
+        let burning = app.world().get::<Burning>(body).expect("it went out inside the trigger");
+        assert!(burning.remaining_s > 3.9, "{}", burning.remaining_s);
+        let health = app.world().get::<crate::common::damage::Damageable>(body).unwrap();
+        let armor = app.world().get::<Armor>(body).unwrap();
+        assert!(armor.points() < 50 || !health.is_full(), "two seconds alight did no damage");
+
+        app.world_mut().get_mut::<PhysicsBody>(body).unwrap().current = Vec3::new(10.0, 1.0, 0.0);
+        for _ in 0..(4 * 64 + 2) {
+            tick(&mut app);
+        }
+        assert!(app.world().get::<Burning>(body).is_none(), "still burning after leaving");
+    }
+
+    /// Breaks if `burn` putting out an afterburn on the tick the trigger
+    /// relights it leaves the body unlit.
+    #[test]
+    fn an_afterburn_running_out_inside_the_trigger_is_lit_again_that_tick() {
+        let mut app = a_round();
+        app.world_mut().spawn(volume(Vec3::ZERO, TriggerEffect::IGNITE));
+        let body = body_at(&mut app, Vec3::ONE);
+        app.world_mut()
+            .entity_mut(body)
+            .insert(Burning { remaining_s: 0.01, ..Burning::lit(&FlameSpec::FLAMETHROWER, DamageSource::World) });
+        tick(&mut app);
+        let burning = app.world().get::<Burning>(body).expect("the relight was removed");
+        assert!(burning.remaining_s > 3.9, "{}", burning.remaining_s);
+    }
+
+    #[test]
+    fn an_ignite_trigger_with_no_length_still_burns() {
+        let mut app = a_round();
+        app.world_mut().spawn(volume(Vec3::ZERO, TriggerEffect::Ignite { seconds: 0.0 }));
+        let nan = body_at(&mut app, Vec3::new(20.0, 1.0, 0.0));
+        app.world_mut().spawn(volume(Vec3::new(19.0, 0.0, -1.0), TriggerEffect::Ignite { seconds: f32::NAN }));
+        let body = body_at(&mut app, Vec3::ONE);
+        tick(&mut app);
+        assert!(app.world().get::<Burning>(body).is_some_and(|burning| burning.remaining_s > 0.0));
+        assert!(app.world().get::<Burning>(nan).is_none());
     }
 
     #[test]

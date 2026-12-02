@@ -3213,7 +3213,11 @@ the authority acts on any body whose movement box overlaps one
 ([`src/game/trigger.rs`](src/game/trigger.rs)): **Hurt** deals its rate every
 half second from `DamageSource::World`, **Kill** writes a `Kill`, which
 `apply_damage` answers by emptying the pool past armor and teams — still
-the one writer of health. Invisible in a round except on `F6`.
+the one writer of health — and **Ignite** sets a body alight with the
+flamethrower's afterburn for its seconds (4 by default), credited to the map,
+unless the body's afterburn already has longer left; a shorter one is replaced,
+since a body has one `Burning`. The nav bake prices an ignite cell as Hurt at
+the afterburn's rate. Invisible in a round except on `F6`.
 
 ### What a weapon is
 

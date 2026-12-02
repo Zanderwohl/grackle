@@ -496,7 +496,9 @@ title = "Trigger"
 effect = "Effect"
 hurt = "Hurt"
 kill = "Kill"
+ignite = "Ignite"
 per_second = "Damage per second"
+afterburn = "Afterburn"
 
 [editor.features.path]
 title = "Path"

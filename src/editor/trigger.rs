@@ -42,29 +42,45 @@ impl FeatureTrait for EditorTrigger {
 
     fn editor_ui(&mut self, ui: &mut egui::Ui, features: &HashMap<FeatureId, Feature>, prior_feature_order: &[FeatureId], retarget_request: &mut Option<String>) -> bool {
         let mut changed = false;
-        let kill = matches!(self.effect, TriggerEffect::Kill);
-        let name = |kill: bool| get!(if kill { "editor.features.trigger.kill" } else { "editor.features.trigger.hurt" });
+        let name = |effect: &TriggerEffect| match effect {
+            TriggerEffect::Hurt { .. } => get!("editor.features.trigger.hurt"),
+            TriggerEffect::Kill => get!("editor.features.trigger.kill"),
+            TriggerEffect::Ignite { .. } => get!("editor.features.trigger.ignite"),
+        };
         egui::ComboBox::from_label(get!("editor.features.trigger.effect"))
-            .selected_text(name(kill))
+            .selected_text(name(&self.effect))
             .show_ui(ui, |ui| {
-                if ui.selectable_label(!kill, name(false)).clicked() && kill {
-                    self.effect = TriggerEffect::default();
-                    changed = true;
-                }
-                if ui.selectable_label(kill, name(true)).clicked() && !kill {
-                    self.effect = TriggerEffect::Kill;
-                    changed = true;
+                for choice in [TriggerEffect::default(), TriggerEffect::Kill, TriggerEffect::IGNITE] {
+                    let current = std::mem::discriminant(&self.effect) == std::mem::discriminant(&choice);
+                    if ui.selectable_label(current, name(&choice)).clicked() && !current {
+                        self.effect = choice;
+                        changed = true;
+                    }
                 }
             });
-        if let TriggerEffect::Hurt { per_second } = &mut self.effect {
-            changed |= ui
-                .add(
-                    egui::DragValue::new(per_second)
-                        .speed(1.0)
-                        .range(1..=1000)
-                        .prefix(format!("{}: ", get!("editor.features.trigger.per_second"))),
-                )
-                .changed();
+        match &mut self.effect {
+            TriggerEffect::Hurt { per_second } => {
+                changed |= ui
+                    .add(
+                        egui::DragValue::new(per_second)
+                            .speed(1.0)
+                            .range(1..=1000)
+                            .prefix(format!("{}: ", get!("editor.features.trigger.per_second"))),
+                    )
+                    .changed();
+            }
+            TriggerEffect::Ignite { seconds } => {
+                changed |= ui
+                    .add(
+                        egui::DragValue::new(seconds)
+                            .speed(0.1)
+                            .range(crate::common::trigger::IGNITE_SECONDS)
+                            .suffix(" s")
+                            .prefix(format!("{}: ", get!("editor.features.trigger.afterburn"))),
+                    )
+                    .changed();
+            }
+            TriggerEffect::Kill => {}
         }
         ui.separator();
         changed |= self.volume.corners_ui(ui, features, prior_feature_order, retarget_request);

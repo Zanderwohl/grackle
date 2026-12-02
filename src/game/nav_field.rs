@@ -640,7 +640,7 @@ fn thrown_clear(world: &CollisionWorld, graph: &NavGraph, triggers: &[TriggerVol
         let velocity = mover.player.velocity;
         if tick > 0 && mover.player.on_ground() && Vec2::new(velocity.x, velocity.z).length() < AT_REST {
             let resting = center - Vec3::Y * half.y;
-            return !touching(center, half, |effect| matches!(effect, TriggerEffect::Hurt { .. })) && graph.cell_at(resting).is_some();
+            return !touching(center, half, |effect| matches!(effect, TriggerEffect::Hurt { .. } | TriggerEffect::Ignite { .. })) && graph.cell_at(resting).is_some();
         }
     }
     false
