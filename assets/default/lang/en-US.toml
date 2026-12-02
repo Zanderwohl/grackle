@@ -2518,3 +2518,31 @@ body = "Delete \"{ name }\"?"
 confirm = "Delete"
 cancel = "Cancel"
 to_trash_on_save = "Saving moves its file to cache/trash, where it is kept for 30 days."
+
+[liminal]
+# Shown on a postcard in the pre-game and between rounds; each machine picks one at random. At
+# most 256 are ever picked.
+tip_heading = "Tip"
+tips = [
+    "A rocket at your own feet throws you higher than a jump. It also hurts.",
+    "Crouching in the air lifts your legs, so you clear ledges that a standing jump would not.",
+    "Crouched, a blast pushes you harder.",
+    "Damage numbers appear over whoever you hurt.",
+    "An airblast turns an enemy rocket around and makes it yours.",
+    "An airblast puts out a teammate who is on fire.",
+    "Burning bodies keep taking damage after the flames stop touching them. Set someone alight and move on.",
+    "A headshot with a scoped rifle takes the head off.",
+    "A red dot on the wall means a sniper is aiming there.",
+    "Rockets, pistols and shotguns hurt less the farther they travel.",
+    "Your own splash damage hurts you but not your teammates.",
+    "Armor is spent before health.",
+    "Picking up a weapon you already carry tops up its ammo.",
+    "Holding the scoreboard key shows everybody's points.",
+    "The kill feed keeps lines that name you longer than the rest.",
+    "A weapon being drawn cannot fire. Switch before the fight, not during it.",
+    "Firing cancels a reload if a round is left in the clip.",
+    "Chained hops keep your speed between jumps.",
+    "Between rounds, the map can change. Look around before the next match starts.",
+    "Taunting stops you from switching weapons.",
+    "While spectating, the third-person key works on whoever you watch.",
+]

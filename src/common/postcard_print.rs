@@ -3,9 +3,13 @@
 //! what is already there, so the paper's tint and grain show through every layer. [`postcard`] is the usual card: an inked
 //! outline, then a 3:2 picture an eighth of the card in from every side.
 //!
+//! [`text_postcard`] prints words instead of a picture: a heading and a body, each wrapped and
+//! shrunk to fit its part of the card.
+//!
 //! The noise is a hash of each pixel's place and the layer's number, so every machine prints the
 //! same card.
 
+use ab_glyph::{Font, FontVec, PxScale, ScaleFont};
 use bevy::math::Vec2;
 
 /// Pixels of a card: exactly 3:2 with an eighth of each side whole.
@@ -52,6 +56,12 @@ impl Area {
     pub const WHOLE: Area = Area { min: Vec2::ZERO, max: Vec2::ONE };
     /// The middle three quarters, an eighth of the card in from every side: 3:2 like the card.
     pub const PICTURE: Area = Area { min: Vec2::splat(0.125), max: Vec2::splat(0.875) };
+
+    /// In whole pixels: width and height. A layer of this size is printed without resampling.
+    pub fn size(&self) -> (u32, u32) {
+        let (_, _, width, height) = self.pixels();
+        (width, height)
+    }
 
     /// In whole pixels: left, top, width, height.
     fn pixels(&self) -> (u32, u32, u32, u32) {
@@ -154,6 +164,144 @@ pub fn postcard(picture: &image::RgbaImage) -> image::RgbaImage {
     let mut card = Postcard::outlined();
     card.print(picture, Area::PICTURE);
     card.into_image()
+}
+
+/// Where a text card's heading and body go: inside [`Area::PICTURE`]'s margins, so cards that
+/// overlap a little never cover each other's words.
+pub const HEADING: Area = Area { min: Vec2::new(0.125, 0.125), max: Vec2::new(0.875, 0.25) };
+pub const BODY: Area = Area { min: Vec2::new(0.125, 0.29), max: Vec2::new(0.875, 0.875) };
+
+/// The face text cards are printed in, relative to a pack.
+pub const TEXT_FONT: &str = "fonts/Nova_Round/NovaRound-Regular.ttf";
+
+/// Ink a heading and a body are printed in, before [`printed_ink`] softens them.
+const HEADING_INK: [u8; 3] = [170, 40, 30];
+const BODY_INK: [u8; 3] = [20, 20, 30];
+/// Pixels of a text card's largest and smallest heading and body text.
+const HEADING_PX: (f32, f32) = (56.0, 24.0);
+const BODY_PX: (f32, f32) = (52.0, 18.0);
+/// Lines are this many times the font's own line height apart.
+const LINE_SPACING: f32 = 1.1;
+
+/// Words for a card: an optional heading over a body.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TextCard {
+    pub heading: Option<String>,
+    pub body: String,
+}
+
+/// The usual text card: blank paper, the outline, then `card`'s heading in [`HEADING`] and body
+/// in [`BODY`]. With no heading the body takes both.
+pub fn text_postcard(font: &FontVec, card: &TextCard) -> image::RgbaImage {
+    let mut printed = Postcard::outlined();
+    let body_area = match &card.heading {
+        Some(heading) => {
+            let (width, height) = HEADING.size();
+            printed.print(&text_layer(font, heading, width, height, HEADING_PX, HEADING_INK).0, HEADING);
+            BODY
+        }
+        None => Area { min: HEADING.min, max: BODY.max },
+    };
+    let (width, height) = body_area.size();
+    printed.print(&text_layer(font, &card.body, width, height, BODY_PX, BODY_INK).0, body_area);
+    printed.into_image()
+}
+
+/// `text` in `ink`, word-wrapped and centered in a `width` by `height` layer, at the largest
+/// size in `px` (largest, smallest) at which every line fits; at the smallest, lines past the
+/// bottom are cut. Coverage is alpha. Also returns the size used.
+pub fn text_layer(font: &FontVec, text: &str, width: u32, height: u32, px: (f32, f32), ink: [u8; 3]) -> (image::RgbaImage, f32) {
+    let (largest, smallest) = px;
+    let fits = |px: f32| {
+        let lines = wrap(font, text, px, width as f32);
+        lines.len() as f32 * line_height(font, px) <= height as f32 && lines.iter().all(|line| line_width(font, line, px) <= width as f32)
+    };
+    let size = if fits(largest) {
+        largest
+    } else {
+        let (mut low, mut high) = (smallest, largest);
+        for _ in 0..12 {
+            let middle = (low + high) / 2.0;
+            match fits(middle) {
+                true => low = middle,
+                false => high = middle,
+            }
+        }
+        low
+    };
+    let mut layer = image::RgbaImage::from_pixel(width, height, image::Rgba([ink[0], ink[1], ink[2], 0]));
+    let lines = wrap(font, text, size, width as f32);
+    let scaled = font.as_scaled(PxScale::from(size));
+    let step = line_height(font, size);
+    let mut top = ((height as f32 - lines.len() as f32 * step) / 2.0).max(0.0);
+    for line in &lines {
+        let baseline = top + (step - (scaled.ascent() - scaled.descent())) / 2.0 + scaled.ascent();
+        draw_line(font, line, size, (width as f32 - line_width(font, line, size)) / 2.0, baseline, &mut layer);
+        top += step;
+    }
+    (layer, size)
+}
+
+fn line_height(font: &FontVec, px: f32) -> f32 {
+    let scaled = font.as_scaled(PxScale::from(px));
+    (scaled.ascent() - scaled.descent() + scaled.line_gap()) * LINE_SPACING
+}
+
+fn line_width(font: &FontVec, line: &str, px: f32) -> f32 {
+    let scaled = font.as_scaled(PxScale::from(px));
+    let mut previous = None;
+    line.chars().fold(0.0, |x, c| {
+        let id = scaled.glyph_id(c);
+        let kern = previous.map_or(0.0, |p| scaled.kern(p, id));
+        previous = Some(id);
+        x + kern + scaled.h_advance(id)
+    })
+}
+
+/// `text` broken at spaces into lines no wider than `width`; a word wider than that is a line of
+/// its own. A newline in `text` always breaks.
+fn wrap(font: &FontVec, text: &str, px: f32, width: f32) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            let longer = match line.is_empty() {
+                true => word.to_owned(),
+                false => format!("{line} {word}"),
+            };
+            if line.is_empty() || line_width(font, &longer, px) <= width {
+                line = longer;
+            } else {
+                lines.push(std::mem::replace(&mut line, word.to_owned()));
+            }
+        }
+        lines.push(line);
+    }
+    lines
+}
+
+fn draw_line(font: &FontVec, line: &str, px: f32, mut x: f32, baseline: f32, layer: &mut image::RgbaImage) {
+    let scaled = font.as_scaled(PxScale::from(px));
+    let (width, height) = (layer.width() as i32, layer.height() as i32);
+    let mut previous = None;
+    for c in line.chars() {
+        let id = scaled.glyph_id(c);
+        x += previous.map_or(0.0, |p| scaled.kern(p, id));
+        previous = Some(id);
+        let glyph = id.with_scale_and_position(px, ab_glyph::point(x, baseline));
+        x += scaled.h_advance(id);
+        let Some(outline) = font.outline_glyph(glyph) else { continue };
+        let corner = outline.px_bounds().min;
+        outline.draw(|gx, gy, coverage| {
+            let (px, py) = (corner.x as i32 + gx as i32, corner.y as i32 + gy as i32);
+            if px < 0 || py < 0 || px >= width || py >= height {
+                return;
+            }
+            let pixel = layer.get_pixel_mut(px as u32, py as u32);
+            let alpha = (coverage.clamp(0.0, 1.0) * 255.0).round() as u8;
+            pixel.0[3] = pixel.0[3].max(alpha);
+        });
+    }
 }
 
 /// A number in [0, 1) from a pixel's place and a `salt`.
@@ -268,6 +416,35 @@ mod tests {
         let (_, _, width, height) = Area::PICTURE.pixels();
         assert_eq!((width, height), (PICTURE_WIDTH, PICTURE_HEIGHT));
         assert_eq!(PICTURE_WIDTH * 2, PICTURE_HEIGHT * 3);
+    }
+
+    fn nova_round() -> FontVec {
+        let bytes = crate::common::assets::Assets::default().read_from_packs(crate::common::postcard_print::TEXT_FONT).expect("the text font is missing");
+        FontVec::try_from_vec(bytes).unwrap()
+    }
+
+    #[test]
+    fn long_text_wraps_and_shrinks_to_fit_its_area() {
+        let font = nova_round();
+        let (width, height) = BODY.size();
+        let (_, short) = text_layer(&font, "Jump.", width, height, BODY_PX, BODY_INK);
+        let long = "Every word of this sentence has to fit inside the body of the card, so it wraps onto several lines and comes out smaller. ".repeat(3);
+        let (layer, size) = text_layer(&font, &long, width, height, BODY_PX, BODY_INK);
+        assert_eq!(short, BODY_PX.0);
+        assert!(size < short && size >= BODY_PX.1);
+        assert!(wrap(&font, &long, size, width as f32).len() > 1);
+        assert!(layer.pixels().any(|pixel| pixel.0[3] > 200), "no text was drawn");
+    }
+
+    #[test]
+    fn a_text_card_keeps_its_words_inside_the_margin() {
+        let font = nova_round();
+        let card = text_postcard(&font, &TextCard { heading: Some("Tip".into()), body: "W ".repeat(80) });
+        for x in 0..WIDTH {
+            assert!(!is_ink(card.get_pixel(x, MARGIN_Y - 2)) || x < RIM + OUTLINE || x >= WIDTH - RIM - OUTLINE, "ink above the top margin at {x}");
+        }
+        let inked = (MARGIN_Y..HEIGHT - MARGIN_Y).flat_map(|y| (MARGIN_X..WIDTH - MARGIN_X).map(move |x| (x, y)));
+        assert!(inked.into_iter().any(|(x, y)| is_ink(card.get_pixel(x, y))), "no words were printed");
     }
 
     #[test]
