@@ -17,6 +17,7 @@ use crate::editor::editable::{AxisRef, EditEvent, FeatureId, FeatureTimeline, Fe
 use crate::editor::input::CurrentMouseInput;
 use crate::editor::mirror::Mirror;
 use crate::editor::multicam::Multicam;
+use crate::editor::path::SpanKind;
 use crate::get;
 use crate::tool::point_picker::{Picked, PointPicker};
 use crate::tool::point_placement::PlaceablePoint;
@@ -71,6 +72,9 @@ pub enum MapKind {
     Features,
     /// One point some feature already names: what a re-target measures from.
     NamedPoint,
+    /// Points chained into a line, answered with two and open until Enter,
+    /// or a click on the first closes it.
+    Chain,
 }
 
 pub struct MapStep {
@@ -110,6 +114,7 @@ const MIRROR: &[MapStep] = &[
     MapStep { kind: MapKind::Features, name: "tools.step.sources", prompt: "tools.pick.sources" },
 ];
 const RETARGET: &[MapStep] = &[MapStep { kind: MapKind::NamedPoint, name: "tools.step.measured_from", prompt: "tools.pick.measured_from" }];
+const CHAIN: &[MapStep] = &[MapStep { kind: MapKind::Chain, name: "tools.step.points", prompt: "tools.pick.points" }];
 const SOURCES: &[MapStep] = &[MapStep { kind: MapKind::Features, name: "tools.step.sources", prompt: "tools.pick.sources" }];
 
 fn anywhere(_: &[Vec3], at: Vec3) -> Option<Vec3> {
@@ -185,6 +190,7 @@ pub const ENTRIES: &[MapEntry] = &[
         build: crate::tool::footprint::build,
         preview: crate::tool::footprint::preview,
     },
+    MapEntry { tool: Tools::Path, steps: CHAIN, place: anywhere, build: crate::tool::path::build, preview: crate::tool::path::preview },
     MapEntry { tool: Tools::Mirror, steps: MIRROR, place: anywhere, build: mirror_build, preview: point_preview::<Mirror> },
     MapEntry { tool: Tools::Retarget, steps: RETARGET, place: anywhere, build: retarget_build, preview: nothing },
     MapEntry { tool: Tools::MirrorSources, steps: SOURCES, place: anywhere, build: retarget_build, preview: nothing },
@@ -212,6 +218,7 @@ impl Steps for MapSteps<'_> {
     fn answered(&self, step: usize, has: &[MapPick]) -> bool {
         match self.entry.steps[step].kind {
             MapKind::Corners => has.last() == Some(&MapPick::Close),
+            MapKind::Chain => has.last() == Some(&MapPick::Close) || has.iter().filter(|pick| pick.at().is_some()).count() >= 2,
             _ => !has.is_empty(),
         }
     }
@@ -219,7 +226,7 @@ impl Steps for MapSteps<'_> {
     fn open(&self, step: usize, has: &[MapPick]) -> bool {
         match self.entry.steps[step].kind {
             MapKind::Point | MapKind::NamedPoint => has.is_empty(),
-            MapKind::Corners => has.last() != Some(&MapPick::Close),
+            MapKind::Corners | MapKind::Chain => has.last() != Some(&MapPick::Close),
             MapKind::Features => true,
         }
     }
@@ -228,7 +235,8 @@ impl Steps for MapSteps<'_> {
         let has = &filled.has[step];
         match (self.entry.steps[step].kind, pick) {
             (MapKind::Point | MapKind::NamedPoint, MapPick::Point { .. }) => true,
-            (MapKind::Corners, MapPick::Point { .. }) => true,
+            (MapKind::Corners | MapKind::Chain, MapPick::Point { .. }) => true,
+            (MapKind::Chain, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() >= 2,
             (MapKind::Corners, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() >= 3,
             (MapKind::Features, MapPick::Feature(id)) => {
                 let before = self.editing.is_none_or(|editing| prior_features(self.features, editing).contains(id));
@@ -262,6 +270,10 @@ pub struct MapWizard {
     retarget: Option<(FeatureId, String)>,
     /// The Mirror whose sources are re-picked.
     sources_of: Option<FeatureId>,
+    /// What the path tool draws the next span as.
+    pub path_kind: SpanKind,
+    /// The kind chosen as each pick was made, by index into `picks`.
+    path_kinds: Vec<SpanKind>,
 }
 
 impl Default for MapWizard {
@@ -277,6 +289,8 @@ impl Default for MapWizard {
             request: None,
             retarget: None,
             sources_of: None,
+            path_kind: SpanKind::default(),
+            path_kinds: vec![],
         }
     }
 }
@@ -305,7 +319,7 @@ impl MapWizard {
     fn clear(&mut self, keep_edit: bool) {
         let retarget = self.retarget.take().filter(|_| keep_edit);
         let sources_of = self.sources_of.take().filter(|_| keep_edit);
-        *self = MapWizard { last_position: self.last_position, retarget, sources_of, ..default() };
+        *self = MapWizard { last_position: self.last_position, retarget, sources_of, path_kind: self.path_kind, ..default() };
     }
 }
 
@@ -401,6 +415,9 @@ fn run_map_wizard(
 ) {
     let Some(entry) = entry_for(tool.get()) else { return };
     let wizard = &mut *wizard;
+    // Each new pick takes the kind chosen as it was made; one taken back takes its kind with it.
+    let kinds = wizard.picks.len();
+    wizard.path_kinds.resize(kinds, wizard.path_kind);
     let request = wizard.request.take();
     if request == Some(Request::Cancel) {
         leave(wizard, &mut next_tool);
@@ -453,7 +470,10 @@ fn run_map_wizard(
                 Some(at) if matches!(pick, MapPick::Feature(_)) => {
                     wizard.picks.remove(at);
                 }
-                _ => wizard.picks.push(pick),
+                _ => {
+                    wizard.picks.push(pick);
+                    wizard.path_kinds.push(wizard.path_kind);
+                }
             }
         }
         Taken::Back => {
@@ -507,8 +527,11 @@ fn pick_a_point(
         Picked::Absolute(at) => MapPick::Point { point: PointRef::absolute(at.x, at.y, at.z), at, absolute: true },
         Picked::Relative(point, at) => MapPick::Point { point, at, absolute: false },
     };
-    let closes = kind == MapKind::Corners
-        && pick.at().is_some_and(|at| crate::tool::footprint::closes(&points, at));
+    let closes = match kind {
+        MapKind::Corners => pick.at().is_some_and(|at| crate::tool::footprint::closes(&points, at)),
+        MapKind::Chain => pick.at().is_some_and(|at| crate::tool::path::closes(&points, at)),
+        _ => false,
+    };
     Taken::Pick(if closes { MapPick::Close } else { pick })
 }
 
@@ -595,6 +618,16 @@ fn finish(
             });
             set_sources(features, mirror, sources.collect(), commands, edits);
             features.select(Some(mirror));
+        }
+    } else if entry.tool == Tools::Path {
+        let mut kinds = wizard.path_kinds.clone();
+        kinds.resize(wizard.picks.len(), wizard.path_kind);
+        let held: Vec<(MapPick, SpanKind)> =
+            wizard.picks.iter().cloned().zip(kinds).filter(|(pick, _)| filled.picks().any(|held| held == pick)).collect();
+        let (picks, kinds): (Vec<MapPick>, Vec<SpanKind>) = held.into_iter().unzip();
+        if let Some(path) = crate::tool::path::build_shaped(&picks, &kinds) {
+            let id = features.apply_feature(Box::new(path));
+            features.select(Some(id));
         }
     } else if let Some(feature) = (entry.build)(&entry.tool, &filled.has, features) {
         let id = features.apply_feature(feature);
@@ -702,7 +735,10 @@ fn draw_map_wizard(
     match (entry.place)(&points, cursor) {
         Some(at) => {
             gizmos.sphere(Isometry3d::from_translation(at), 0.15, CURSOR_COLOR);
-            (entry.preview)(&mut gizmos, &points, at);
+            match entry.tool {
+                Tools::Path => crate::tool::path::preview_shaped(&mut gizmos, &points, at, &wizard.path_kinds, wizard.path_kind),
+                _ => (entry.preview)(&mut gizmos, &points, at),
+            }
         }
         None => {
             gizmos.sphere(Isometry3d::from_translation(cursor), 0.15, REFUSED_COLOR);
@@ -807,6 +843,13 @@ pub fn status_ui(ui: &mut egui::Ui, tool: &Tools, wizard: &mut MapWizard, featur
             }
         });
         ui.label(egui::RichText::new(asked).color(ui.visuals().warn_fg_color));
+        if *tool == Tools::Path {
+            ui.separator();
+            use strum::IntoEnumIterator;
+            for kind in SpanKind::iter() {
+                ui.selectable_value(&mut wizard.path_kind, kind, kind.name());
+            }
+        }
     });
 }
 

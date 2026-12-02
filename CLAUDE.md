@@ -2961,6 +2961,25 @@ grid's `RosterTeam` reads as changed on every frame of a drag — and a written
 away and rebuilding them for as long as the point is moving. Same trap as
 re-inserting a `Skeleton`, one component along.
 
+## Paths
+
+A **path** ([`src/editor/path.rs`](src/editor/path.rs),
+[documentation/paths.md](documentation/paths.md)) marks a route along the floor
+for gamemodes that need one (payload, tower defense); nothing reads one yet. It
+is a start node and a chain of spans end to end, each a line, an arc through a
+point, a Bézier or a B-spline, its nodes `PointRef`s named by `SketchId` as a
+sketch's points are. It is 2.5D: drawn in plan, its height interpolated
+between a span's ends, then laid onto the first walkable face under each point
+from 60 cm above it and lifted 2 cm (`drape`), so it follows slopes and steps
+and stays on a bridge its nodes are on. Its entity carries the curve as
+`PathCurve`, and `drape_paths` (every mode) writes the laid line as `PathLine`
+from the baked rooms, which is what a consumer reads. The Path tool is a
+wizard entry of one `MapKind::Chain` step, each span drawn as the kind chosen
+in the status bar when its end was clicked; Enter finishes, and a click on the
+first point closes a loop. A selected path has a handle per node
+(`src/tool/path_drag.rs`), and the inspector reshapes, splits, reverses and
+removes.
+
 ## Mirroring half a map
 
 A **Mirror** ([`src/editor/mirror.rs`](src/editor/mirror.rs)) is a feature
@@ -4262,7 +4281,7 @@ The core abstraction is `FeatureTrait` in
 [`src/editor/editable.rs`](src/editor/editable.rs) — a `#[typetag::serde]`
 trait object. Implementors today: `GlobalPoint`, `GracklePointLight`,
 `EditorRoom`, `FootprintRoom`, `FootprintBlock`, `EditorTrigger`, `EditorBlock`, `EditorStairs`, `SpawnPoint`, `SpectatorCamera`, `EditorDecal`, `Prop`, `WeaponPickup`,
-`AnimationDisplay`, `AnimationGrid` and `Mirror`.
+`AnimationDisplay`, `AnimationGrid`, `Mirror` and `EditorPath`.
 
 A feature does not store bare coordinates. It stores `PointRef`s, which are
 per-axis absolute-or-relative references to *another feature's named point*.

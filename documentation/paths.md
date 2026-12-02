@@ -1,0 +1,105 @@
+# Paths
+
+A path is a map feature that marks a route along the floor: the track a payload
+cart follows, or the lane creeps walk in tower defense. Nothing reads one yet.
+This page records how a path is stored, drawn and edited, and what is left.
+
+Code: [`src/editor/path.rs`](../src/editor/path.rs) (the feature, its curves
+and `drape`), [`src/tool/path.rs`](../src/tool/path.rs) (the wizard's build and
+preview, laying paths on the floor, drawing them) and
+[`src/tool/path_drag.rs`](../src/tool/path_drag.rs) (handles).
+
+## What a path is
+
+A path is 2.5D. It is drawn in plan (world `x` and `z`), and each point on it
+lies on whatever floor is under it, 2 cm above it (`LIFT`). It has no height of
+its own. Two paths may cross over each other on a bridge, because each lands on
+the floor nearest below its own nodes.
+
+- **Nodes** are `PointRef`s named by `SketchId`, as a prop sketch's points are.
+  A node may be a place in the world or a point of another feature, so a path
+  can be pinned to a room's corner and follow it.
+- **Spans** run end to end: the first from `start`, each later one from where
+  the one before it ends, to its own `to`. A path is therefore one chain by
+  construction. A loop is a chain whose last span ends on `start`.
+- **A span's shape** is one of:
+  - `Line`.
+  - `Arc { through }`: the circle through its start, `through` and its end.
+  - `Bezier { controls }`: one control is a quadratic, two a cubic.
+  - `BSpline { controls }`: a clamped B-spline of degree three at most, whose
+    control polygon runs from the span's start through its controls to its
+    end. It passes through only its ends.
+- **Height.** Between a span's ends, the height is interpolated by distance
+  along the span. The controls' heights are not used. `drape` then cuts the
+  curve into pieces no longer than 25 cm (`DRAPE_STEP`) and drops each point
+  from 60 cm above it (`REACH_UP`) onto the first walkable face under it. So a
+  node's height only picks which floor the path lands on near it: a step of up
+  to 60 cm between two nodes is followed, and a path whose nodes are on a
+  bridge stays on the bridge.
+
+The file form is the feature's serde, in RON, like every feature. The enum is
+externally tagged, because RON cannot read back an internally tagged one.
+
+## On entities
+
+`apply_to_entity` puts a `PathCurve` on the feature's entity: each unbroken run
+of spans, before it is laid on the floor. `drape_paths` (every mode, not only
+the editor) lays each run onto the faces of the baked rooms
+(`BakedRoomGeometry`, which includes stairs) and writes `PathLine`. A consumer
+reads `PathLine`. A path is laid again whenever its curve changes or any room
+is baked again. A Mirror's copies carry their own `PathCurve`, so they are laid
+on the floor and drawn the same way.
+
+## Drawing one
+
+The Path tool (`Tools::Path`, on the toolbar between Stairs and Mirror) is a wizard entry
+with one `MapKind::Chain` step:
+
+- Each click adds a point on the surface under the cursor (or measured from a
+  named point with Shift, as every tool's points are).
+- The status bar under the toolbar offers Line, Arc, Bézier and B-spline. The
+  span that ends at a point is drawn as the kind chosen when that point was
+  clicked (`MapWizard::path_kinds`).
+- An arc leaves the way the span before it arrives. A Bézier gets two
+  controls a third of the chord in, the first along the way in, so spans meet
+  without a corner. Consecutive B-spline clicks make one span, and the points
+  between its ends are its controls.
+- Enter or Done finishes with two points or more. A click on the first point
+  (within 30 cm) closes the path into a loop and finishes it.
+- Escape takes back the last point.
+
+## Editing one
+
+While a path is selected, a handle stands on each node: a cube on each end
+and a blue sphere on each control. A handle is dragged onto the surface under
+the cursor in the perspective view, and across the view's plane in an
+orthographic one.
+
+The inspector shows the path's length, Reverse (the end becomes the start, and
+every span draws the same curve), and a row per span with its kind, Split
+(cuts it at its middle, each half with fresh controls), and `+`/`−` to add or
+remove a control on a Bézier or B-spline. Changing a span's kind replaces its
+controls with new ones placed as the tool places them. Below that, each node
+is a `PointRef` editor, and each end node has a Remove button: the first or
+last drops its span, and a node between two spans joins them into one line.
+A path keeps one span at least.
+
+Problems shown in the inspector: a span naming a node that is missing or does
+not resolve (its run is broken there), an arc through three points on one line
+(drawn straight), and a span that ends where it starts.
+
+## Checklist
+
+- [x] Feature, serialization, curves, height interpolation.
+- [x] Laying onto the floor (`drape`, `PathLine`).
+- [x] Path tool with a kind per span, closing on the first point.
+- [x] Handles, inspector editing, Mirror copies.
+- [ ] A path origin, so the whole path can be moved at once, as a footprint's
+  origin moves its corners.
+- [ ] Controls measured from their span's ends, so moving an end carries its
+  controls.
+- [ ] Inserting a point into a span by clicking on the path.
+- [ ] Width per path, and height above the floor per path, once a consumer
+  needs them.
+- [ ] A consumer: payload, tower defense lanes, or bot routes.
+- [ ] Postcards and `map_stats` drawing paths.

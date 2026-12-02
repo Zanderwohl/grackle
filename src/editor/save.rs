@@ -424,6 +424,18 @@ mod tests {
                 .with_style(crate::common::stairs::StairsStyle { steps: false, rise: 0.2, thick: false, thickness: 0.15, grain: crate::common::stairs::StairsGrain::Across })
                 .with_surfaces(crate::tool::room::RoomSurfaces { floor: Some("concrete".into()), ..Default::default() }),
         ));
+        {
+            use crate::editor::path::{EditorPath, SpanKind};
+            let points = [
+                (PointRef::reference_with_offset(min, 0.5, 0.0, 0.5), Vec3::new(-1.5, 0.0, -1.5)),
+                (PointRef::absolute(2.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0)),
+                (PointRef::absolute(4.0, 0.0, 3.0), Vec3::new(4.0, 0.0, 3.0)),
+                (PointRef::absolute(6.0, 0.0, 1.0), Vec3::new(6.0, 0.0, 1.0)),
+                (PointRef::absolute(8.0, 0.0, 2.0), Vec3::new(8.0, 0.0, 2.0)),
+            ];
+            let kinds = [SpanKind::Line, SpanKind::Arc, SpanKind::Bezier, SpanKind::BSpline];
+            timeline.apply_feature(Box::new(EditorPath::from_chain(&points, &kinds, false).unwrap()));
+        }
         timeline
     }
 

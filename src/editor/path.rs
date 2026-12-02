@@ -1,0 +1,1069 @@
+//! A path along the floor: a chain of spans from a start node to an end, each
+//! a line, an arc, a Bézier or a B-spline, drawn in plan and laid onto
+//! whatever floor is under it. Nothing reads one yet; it is a reference for
+//! gamemodes that need a route (payload, tower defense). See
+//! `documentation/paths.md`.
+//!
+//! Nodes are named by [`SketchId`], as a sketch's points are, so a span names
+//! its ends and controls by id and a shared node is one point. A node's height
+//! picks the floor the path lands on near it, and nothing else: between two
+//! nodes the height is interpolated along the span, and [`drape`] drops each
+//! sample onto the first floor under it, so a path follows slopes and steps
+//! and runs over or under a bridge depending on which side of it its nodes are.
+
+use bevy::platform::collections::HashMap;
+use bevy::prelude::*;
+use bevy_egui::egui;
+use serde::{Deserialize, Serialize};
+use strum_macros::EnumIter;
+
+use crate::common::ray::{ray_intersects_aabb, PickBox};
+use crate::common::world_surface::{self, Face};
+use crate::common::PointResolutionError;
+use crate::editor::editable::{insert_if_changed, Feature, FeatureId, FeatureTrait, PointRef, BROKEN};
+use crate::editor::mirror::Mirroring;
+use crate::get;
+use crate::prop::curve::{clamped_knots, Curve2};
+use crate::prop::sketch::SketchId;
+
+/// Meters a path is drawn above the floor it lies on.
+pub const LIFT: f32 = 0.02;
+
+/// How far above a sample's interpolated height a floor still catches it, in
+/// meters: a step up this high between two nodes is followed rather than
+/// tunneled under.
+pub const REACH_UP: f32 = 0.6;
+
+/// Meters between samples laid onto the floor, at most, so a step or the edge
+/// of a slope shows within this much of where it is.
+pub const DRAPE_STEP: f32 = 0.25;
+
+/// The most a floor may lean and still take a path: the cosine of its slope,
+/// the same as a body walks on.
+const FLOOR: f32 = crate::game::player::WALKABLE;
+
+pub const LINE_COLOR: Color = Color::srgb_u8(255, 170, 40);
+pub const NODE_COLOR: Color = Color::srgb_u8(255, 200, 110);
+pub const CONTROL_COLOR: Color = Color::srgb_u8(120, 200, 255);
+
+/// What a span is drawn as, without the controls that shape it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, EnumIter)]
+pub enum SpanKind {
+    #[default]
+    Line,
+    Arc,
+    Bezier,
+    BSpline,
+}
+
+impl SpanKind {
+    pub fn name(self) -> String {
+        match self {
+            SpanKind::Line => get!("editor.features.path.kind.line"),
+            SpanKind::Arc => get!("editor.features.path.kind.arc"),
+            SpanKind::Bezier => get!("editor.features.path.kind.bezier"),
+            SpanKind::BSpline => get!("editor.features.path.kind.b_spline"),
+        }
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Node {
+    pub id: SketchId,
+    pub at: PointRef,
+}
+
+/// A span's shape and the nodes that shape it. Externally tagged: RON writes
+/// an internally tagged enum with its struct name and cannot read it back.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum SpanShape {
+    Line,
+    /// The circle through its start, `through` and its end, from start to end
+    /// by way of `through`.
+    Arc { through: SketchId },
+    /// Pulled toward `controls` in order: one is a quadratic, two a cubic.
+    Bezier { controls: Vec<SketchId> },
+    /// A clamped B-spline, of degree three at most, whose control polygon runs
+    /// from its start through `controls` to its end. It passes through only
+    /// its ends.
+    BSpline { controls: Vec<SketchId> },
+}
+
+impl SpanShape {
+    pub fn kind(&self) -> SpanKind {
+        match self {
+            SpanShape::Line => SpanKind::Line,
+            SpanShape::Arc { .. } => SpanKind::Arc,
+            SpanShape::Bezier { .. } => SpanKind::Bezier,
+            SpanShape::BSpline { .. } => SpanKind::BSpline,
+        }
+    }
+
+    pub fn controls(&self) -> Vec<SketchId> {
+        match self {
+            SpanShape::Line => vec![],
+            SpanShape::Arc { through } => vec![*through],
+            SpanShape::Bezier { controls } | SpanShape::BSpline { controls } => controls.clone(),
+        }
+    }
+}
+
+/// One span, from where the one before it ends (the path's start for the
+/// first) to `to`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Span {
+    pub id: SketchId,
+    pub to: SketchId,
+    pub shape: SpanShape,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Problem {
+    /// A span names a node that is not there or does not resolve.
+    MissingNode(SketchId),
+    /// An arc whose three points lie on one line, drawn straight.
+    Straight(SketchId),
+    /// A span that ends where it starts.
+    ZeroLength(SketchId),
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct EditorPath {
+    /// Shared by nodes and spans, never reused.
+    next_id: u32,
+    start: SketchId,
+    nodes: Vec<Node>,
+    spans: Vec<Span>,
+    #[serde(skip)]
+    resolved_nodes: Vec<(SketchId, Vec3)>,
+    /// Each unbroken run of spans as one line, before it is laid onto the floor.
+    #[serde(skip)]
+    curve: Vec<Vec<Vec3>>,
+    #[serde(skip)]
+    problems: Vec<Problem>,
+    #[serde(skip)]
+    entity: Option<Entity>,
+}
+
+/// The path as its entity carries it, before it is laid onto the floor: each
+/// unbroken run of spans, start to end.
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+pub struct PathCurve(pub Vec<Vec<Vec3>>);
+
+/// The path laid onto the floor, [`LIFT`] above it: what a gamemode follows.
+/// Written by `drape_paths` from the [`PathCurve`] and the baked rooms.
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+pub struct PathLine(pub Vec<Vec<Vec3>>);
+
+impl EditorPath {
+    /// A path through `points` in order, closed back to the first if `closed`.
+    /// `kinds[k]` is what the `k`th span is drawn as; one missing is a line.
+    /// Consecutive B-spline spans join into one, the points between them its
+    /// controls, so a run of clicks in B-spline is a control polygon. The
+    /// other curves get controls of their own, placed so the path turns
+    /// smoothly where one span meets the next. `None` with fewer than two
+    /// points.
+    pub fn from_chain(points: &[(PointRef, Vec3)], kinds: &[SpanKind], closed: bool) -> Option<Self> {
+        if points.len() < 2 {
+            return None;
+        }
+        let mut path = Self::empty();
+        let ids: Vec<SketchId> = points
+            .iter()
+            .map(|(at, position)| {
+                let id = path.add_node(at.clone());
+                path.resolved_nodes.push((id, *position));
+                id
+            })
+            .collect();
+        path.start = ids[0];
+        let targets: Vec<SketchId> = ids[1..].iter().copied().chain(closed.then_some(ids[0])).collect();
+        let kind = |k: usize| kinds.get(k).copied().unwrap_or_default();
+        // Every span stands before any is reshaped: reshaping drops the nodes no
+        // span names, which would take the points still to come.
+        let mut curved = Vec::new();
+        let mut k = 0;
+        while k < targets.len() {
+            let id = path.take_id();
+            if kind(k) == SpanKind::BSpline {
+                let mut last = k;
+                while last + 1 < targets.len() && kind(last + 1) == SpanKind::BSpline {
+                    last += 1;
+                }
+                path.spans.push(Span { id, to: targets[last], shape: SpanShape::BSpline { controls: targets[k..last].to_vec() } });
+                k = last + 1;
+            } else {
+                path.spans.push(Span { id, to: targets[k], shape: SpanShape::Line });
+                if kind(k) != SpanKind::Line {
+                    curved.push((path.spans.len() - 1, kind(k)));
+                }
+                k += 1;
+            }
+        }
+        // In order, so each leaves the way the one before it arrives.
+        for (index, kind) in curved {
+            path.reshape(index, kind);
+        }
+        path.build_curve();
+        Some(path)
+    }
+
+    fn empty() -> Self {
+        Self {
+            next_id: 0,
+            start: SketchId(0),
+            nodes: Vec::new(),
+            spans: Vec::new(),
+            resolved_nodes: Vec::new(),
+            curve: Vec::new(),
+            problems: Vec::new(),
+            entity: None,
+        }
+    }
+
+    fn take_id(&mut self) -> SketchId {
+        let id = SketchId(self.next_id);
+        self.next_id += 1;
+        id
+    }
+
+    fn add_node(&mut self, at: PointRef) -> SketchId {
+        let id = self.take_id();
+        self.nodes.push(Node { id, at });
+        id
+    }
+
+    /// A node at a place in the world, already resolved there.
+    fn add_placed_node(&mut self, at: Vec3) -> SketchId {
+        let id = self.add_node(PointRef::absolute(at.x, at.y, at.z));
+        self.resolved_nodes.push((id, at));
+        id
+    }
+
+    pub fn spans(&self) -> &[Span] {
+        &self.spans
+    }
+
+    pub fn problems(&self) -> &[Problem] {
+        &self.problems
+    }
+
+    pub fn start(&self) -> SketchId {
+        self.start
+    }
+
+    /// Where the path ends: the last span's end, or its start with no spans.
+    pub fn end(&self) -> SketchId {
+        self.spans.last().map_or(self.start, |span| span.to)
+    }
+
+    /// Every unbroken run of spans as a line, before it is laid onto the floor.
+    pub fn curve(&self) -> &[Vec<Vec3>] {
+        &self.curve
+    }
+
+    /// Meters along the curve, every run together.
+    pub fn length(&self) -> f32 {
+        self.curve.iter().map(|run| run.windows(2).map(|pair| pair[0].distance(pair[1])).sum::<f32>()).sum()
+    }
+
+    pub fn node_at(&self, id: SketchId) -> Option<Vec3> {
+        self.resolved_nodes.iter().find(|(node, _)| *node == id).map(|(_, at)| *at)
+    }
+
+    /// Whether `id` is a span's start or end rather than one of its controls.
+    pub fn is_end(&self, id: SketchId) -> bool {
+        id == self.start || self.spans.iter().any(|span| span.to == id)
+    }
+
+    /// Every resolved node, and whether it is a control.
+    pub fn handles(&self) -> Vec<(SketchId, Vec3, bool)> {
+        self.resolved_nodes.iter().map(|(id, at)| (*id, *at, !self.is_end(*id))).collect()
+    }
+
+    fn span_from(&self, index: usize) -> SketchId {
+        match index {
+            0 => self.start,
+            _ => self.spans[index - 1].to,
+        }
+    }
+
+    /// The span's curve in plan (world `x`, `z`), and the heights of its two
+    /// ends, from the nodes as last resolved.
+    fn span_plan(&self, index: usize) -> Result<(Curve2, f32, f32, Option<Problem>), Problem> {
+        let span = &self.spans[index];
+        let from = self.span_from(index);
+        let at = |id: SketchId| self.node_at(id).ok_or(Problem::MissingNode(id));
+        let (a, b) = (at(from)?, at(span.to)?);
+        let plan = |p: Vec3| Vec2::new(p.x, p.z);
+        let controls = span.shape.controls().into_iter().map(at).collect::<Result<Vec<_>, _>>()?;
+        let mut note = None;
+        let curve = match &span.shape {
+            SpanShape::Line => Curve2::Line { a: plan(a), b: plan(b) },
+            SpanShape::Arc { .. } => arc_through(plan(a), plan(controls[0]), plan(b)).unwrap_or_else(|| {
+                note = Some(Problem::Straight(span.id));
+                Curve2::Line { a: plan(a), b: plan(b) }
+            }),
+            SpanShape::Bezier { .. } => Curve2::Bezier { points: polygon(a, &controls, b) },
+            SpanShape::BSpline { .. } => {
+                let points = polygon(a, &controls, b);
+                let degree = (points.len() - 1).min(3);
+                Curve2::Nurbs { degree, weights: vec![1.0; points.len()], knots: clamped_knots(points.len(), degree), points }
+            }
+        };
+        if from == span.to && span.shape == SpanShape::Line {
+            return Err(Problem::ZeroLength(span.id));
+        }
+        Ok((curve, a.y, b.y, note))
+    }
+
+    /// The span as points in the world, its height interpolated by distance
+    /// along it between its ends' heights.
+    fn span_points(&self, index: usize) -> Result<(Vec<Vec3>, Option<Problem>), Problem> {
+        let (curve, from, to, note) = self.span_plan(index)?;
+        let facets = curve.facets();
+        let along: Vec<f32> = std::iter::once(0.0)
+            .chain(facets.windows(2).scan(0.0, |total, pair| {
+                *total += pair[0].distance(pair[1]);
+                Some(*total)
+            }))
+            .collect();
+        let length = along.last().copied().unwrap_or(0.0);
+        let points = facets
+            .iter()
+            .zip(&along)
+            .map(|(p, s)| {
+                let t = if length > 0.0 { s / length } else { 0.0 };
+                Vec3::new(p.x, from + (to - from) * t, p.y)
+            })
+            .collect();
+        Ok((points, note))
+    }
+
+    /// The direction the path leaves span `index` in, in plan.
+    fn end_tangent(&self, index: usize) -> Option<Vec2> {
+        let (points, _) = self.span_points(index).ok()?;
+        let n = points.len();
+        (n >= 2).then(|| (points[n - 1] - points[n - 2]).xz().try_normalize()).flatten()
+    }
+
+    fn build_curve(&mut self) {
+        self.problems.clear();
+        self.curve.clear();
+        let mut run: Vec<Vec3> = Vec::new();
+        for index in 0..self.spans.len() {
+            match self.span_points(index) {
+                Ok((points, note)) => {
+                    self.problems.extend(note);
+                    let joins = run.last().is_some_and(|last| points.first().is_some_and(|first| last.distance(*first) < 1e-4));
+                    if !joins && !run.is_empty() {
+                        self.curve.push(std::mem::take(&mut run));
+                    }
+                    let skip = usize::from(joins);
+                    run.extend(points.into_iter().skip(skip));
+                }
+                Err(problem) => {
+                    if !self.problems.contains(&problem) {
+                        self.problems.push(problem);
+                    }
+                    if !run.is_empty() {
+                        self.curve.push(std::mem::take(&mut run));
+                    }
+                }
+            }
+        }
+        if run.len() >= 2 {
+            self.curve.push(run);
+        }
+    }
+
+    /// Draws span `index` as `kind`, with new controls placed from where its
+    /// ends stand and the way the span before it leaves. The controls it had
+    /// are dropped. A B-spline gets the controls a cubic Bézier would, so it
+    /// starts out curved the same way.
+    pub fn reshape(&mut self, index: usize, kind: SpanKind) {
+        let Some(span) = self.spans.get(index) else { return };
+        let (from, to) = (self.span_from(index), span.to);
+        let (Some(a), Some(b)) = (self.node_at(from), self.node_at(to)) else { return };
+        let incoming = index.checked_sub(1).and_then(|before| self.end_tangent(before));
+        let shape = match kind {
+            SpanKind::Line => SpanShape::Line,
+            SpanKind::Arc => {
+                let through = arc_default(a, b, incoming);
+                SpanShape::Arc { through: self.add_placed_node(through) }
+            }
+            SpanKind::Bezier | SpanKind::BSpline => {
+                let controls = bezier_defaults(a, b, incoming).map(|at| self.add_placed_node(at)).to_vec();
+                match kind {
+                    SpanKind::Bezier => SpanShape::Bezier { controls },
+                    _ => SpanShape::BSpline { controls },
+                }
+            }
+        };
+        self.spans[index].shape = shape;
+        self.drop_unused_nodes();
+        self.build_curve();
+    }
+
+    /// Cuts span `index` in two at the middle of its curve, each half drawn
+    /// as the span was with fresh controls.
+    pub fn split(&mut self, index: usize) {
+        let Ok((curve, from, to, _)) = self.span_plan(index) else { return };
+        let middle = curve.point(0.5);
+        let kind = self.spans[index].shape.kind();
+        let node = self.add_placed_node(Vec3::new(middle.x, (from + to) / 2.0, middle.y));
+        let id = self.take_id();
+        let end = self.spans[index].to;
+        self.spans[index].to = node;
+        self.spans.insert(index + 1, Span { id, to: end, shape: SpanShape::Line });
+        self.reshape(index, kind);
+        self.reshape(index + 1, kind);
+    }
+
+    /// Takes away an end node. The first or last drops its span; one between
+    /// two spans joins them into one line. A path keeps one span at least.
+    pub fn remove_end(&mut self, node: SketchId) -> bool {
+        if self.spans.len() < 2 || !self.is_end(node) {
+            return false;
+        }
+        if node == self.start {
+            self.start = self.spans.remove(0).to;
+        } else if node == self.end() {
+            self.spans.pop();
+        } else {
+            let Some(index) = self.spans.iter().position(|span| span.to == node) else { return false };
+            let next = self.spans.remove(index + 1);
+            self.spans[index].to = next.to;
+            self.spans[index].shape = SpanShape::Line;
+        }
+        self.drop_unused_nodes();
+        self.build_curve();
+        true
+    }
+
+    /// Adds a control to a Bézier or B-spline span, halfway between its last
+    /// control and its end.
+    pub fn add_control(&mut self, index: usize) {
+        let Some(span) = self.spans.get(index) else { return };
+        let last = span.shape.controls().last().copied().unwrap_or(self.span_from(index));
+        let (Some(a), Some(b)) = (self.node_at(last), self.node_at(span.to)) else { return };
+        let node = self.add_placed_node((a + b) / 2.0);
+        match &mut self.spans[index].shape {
+            SpanShape::Bezier { controls } | SpanShape::BSpline { controls } => controls.push(node),
+            _ => {}
+        }
+        self.drop_unused_nodes();
+        self.build_curve();
+    }
+
+    /// Takes the last control off a Bézier or B-spline span.
+    pub fn remove_control(&mut self, index: usize) {
+        if let Some(SpanShape::Bezier { controls } | SpanShape::BSpline { controls }) = self.spans.get_mut(index).map(|span| &mut span.shape) {
+            controls.pop();
+        }
+        self.drop_unused_nodes();
+        self.build_curve();
+    }
+
+    /// Runs the path the other way: the end is the start, and every span's
+    /// controls are taken in the other order, so each draws the same curve.
+    pub fn reverse(&mut self) {
+        let mut ends: Vec<SketchId> = std::iter::once(self.start).chain(self.spans.iter().map(|span| span.to)).collect();
+        ends.reverse();
+        let mut spans = std::mem::take(&mut self.spans);
+        spans.reverse();
+        self.start = ends[0];
+        self.spans = spans
+            .into_iter()
+            .zip(&ends[1..])
+            .map(|(span, to)| {
+                let shape = match span.shape {
+                    SpanShape::Bezier { mut controls } => {
+                        controls.reverse();
+                        SpanShape::Bezier { controls }
+                    }
+                    SpanShape::BSpline { mut controls } => {
+                        controls.reverse();
+                        SpanShape::BSpline { controls }
+                    }
+                    shape => shape,
+                };
+                Span { id: span.id, to: *to, shape }
+            })
+            .collect();
+        self.build_curve();
+    }
+
+    /// Puts node `id` at `at`, through its `PointRef`, so one measured from
+    /// another feature stays measured from it.
+    pub fn drag_node(&mut self, id: SketchId, at: Vec3) -> bool {
+        let Some(node) = self.nodes.iter_mut().find(|node| node.id == id) else { return false };
+        let mut moved = false;
+        for (axis, value) in [(0, at.x), (1, at.y), (2, at.z)] {
+            moved |= node.at.drag_axis(axis, value);
+        }
+        moved
+    }
+
+    fn drop_unused_nodes(&mut self) {
+        let used: Vec<SketchId> = std::iter::once(self.start)
+            .chain(self.spans.iter().flat_map(|span| std::iter::once(span.to).chain(span.shape.controls())))
+            .collect();
+        self.nodes.retain(|node| used.contains(&node.id));
+        self.resolved_nodes.retain(|(id, _)| used.contains(id));
+    }
+
+    fn node_by_key(&self, key: &str) -> Option<SketchId> {
+        match key {
+            "" | "start" => return Some(self.start),
+            "end" => return Some(self.end()),
+            _ => {}
+        }
+        self.nodes
+            .iter()
+            .find(|node| key == format!("node#{}", node.id.0) || key == self.node_label(node.id))
+            .map(|node| node.id)
+    }
+
+    fn node_label(&self, id: SketchId) -> String {
+        match self.is_end(id) {
+            true => get!("editor.features.path.node", "id", id),
+            false => get!("editor.features.path.control", "id", id),
+        }
+    }
+
+    fn bounds(&self) -> Option<(Vec3, Vec3)> {
+        let points = self.curve.iter().flatten().copied().chain(self.resolved_nodes.iter().map(|(_, at)| *at));
+        let (low, high) = points.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), p| (lo.min(p), hi.max(p)));
+        (low.x <= high.x).then_some((low, high))
+    }
+
+    fn problem_text(problem: &Problem) -> String {
+        match problem {
+            Problem::MissingNode(id) => get!("editor.features.path.missing_node", "node", id),
+            Problem::Straight(id) => get!("editor.features.path.straight", "span", id),
+            Problem::ZeroLength(id) => get!("editor.features.path.zero_length", "span", id),
+        }
+    }
+
+    /// The nodes, and the lines from each curved span's ends to its controls.
+    fn draw_nodes(&self, gizmos: &mut Gizmos, with_controls: bool) {
+        for (id, at) in &self.resolved_nodes {
+            if self.is_end(*id) {
+                gizmos.sphere(Isometry3d::from_translation(*at), 0.08, NODE_COLOR);
+            }
+        }
+        if let (Some(start), true) = (self.node_at(self.start), with_controls) {
+            gizmos.circle(Isometry3d::new(start, Quat::from_rotation_arc(Vec3::Z, Vec3::Y)), 0.2, NODE_COLOR);
+        }
+        if !with_controls {
+            return;
+        }
+        for index in 0..self.spans.len() {
+            let span = &self.spans[index];
+            let mut chain = vec![self.span_from(index)];
+            chain.extend(span.shape.controls());
+            chain.push(span.to);
+            let points: Vec<Vec3> = chain.iter().filter_map(|id| self.node_at(*id)).collect();
+            if points.len() != chain.len() || chain.len() < 3 {
+                continue;
+            }
+            for pair in points.windows(2) {
+                crate::tool::tool_helpers::dashed_line(gizmos, pair[0], pair[1], CONTROL_COLOR, 0.1, 0.08);
+            }
+        }
+    }
+}
+
+/// The control polygon of a span in plan.
+fn polygon(a: Vec3, controls: &[Vec3], b: Vec3) -> Vec<Vec2> {
+    std::iter::once(a).chain(controls.iter().copied()).chain(std::iter::once(b)).map(|p| Vec2::new(p.x, p.z)).collect()
+}
+
+/// The arc from `a` through `m` to `b`; `None` when the three lie on a line.
+pub fn arc_through(a: Vec2, m: Vec2, b: Vec2) -> Option<Curve2> {
+    // Measured from `a`, so the cancellation in the determinant is the size of
+    // the arc rather than of its distance from the origin.
+    let (m0, b0) = (m - a, b - a);
+    let d = 2.0 * m0.perp_dot(b0);
+    let scale = m0.length_squared().max(b0.length_squared());
+    if scale <= 0.0 || d.abs() <= 1e-4 * scale {
+        return None;
+    }
+    let center = a + Vec2::new(b0.y * m0.length_squared() - m0.y * b0.length_squared(), m0.x * b0.length_squared() - b0.x * m0.length_squared()) / d;
+    let angle = |p: Vec2| (p - center).to_angle();
+    let ccw = |from: f32, to: f32| (to - from).rem_euclid(std::f32::consts::TAU);
+    let to_b = ccw(angle(a), angle(b));
+    let to_m = ccw(angle(a), angle(m));
+    let sweep = if to_m <= to_b { to_b } else { to_b - std::f32::consts::TAU };
+    Some(Curve2::Arc { center, start: a, end: b, sweep })
+}
+
+/// Where a new arc from `a` to `b` passes through: halfway round the arc that
+/// leaves `a` along `incoming`, or one bowed left by a quarter of its chord
+/// when there is no way in or `b` lies straight ahead.
+fn arc_default(a: Vec3, b: Vec3, incoming: Option<Vec2>) -> Vec3 {
+    let (pa, pb) = (a.xz(), b.xz());
+    let through = incoming
+        .and_then(|tangent| tangent_arc_middle(pa, tangent, pb))
+        .unwrap_or_else(|| (pa + pb) / 2.0 + (pb - pa).perp() * 0.25);
+    Vec3::new(through.x, (a.y + b.y) / 2.0, through.y)
+}
+
+/// The middle of the arc leaving `a` along `tangent` and ending at `b`.
+fn tangent_arc_middle(a: Vec2, tangent: Vec2, b: Vec2) -> Option<Vec2> {
+    let chord = b - a;
+    let tangent = tangent.try_normalize()?;
+    let normal = tangent.perp();
+    let across = chord.dot(normal);
+    if across.abs() <= 1e-3 * chord.length() {
+        return None;
+    }
+    // Signed: the center is `radius` along the normal.
+    let radius = chord.length_squared() / (2.0 * across);
+    let center = a + normal * radius;
+    let out = ((a + b) / 2.0 - center).try_normalize().unwrap_or(tangent);
+    // A way in that turns back past the chord goes the long way round.
+    let toward = if chord.dot(tangent) >= 0.0 { out } else { -out };
+    Some(center + toward * radius.abs())
+}
+
+/// A cubic's two controls from `a` to `b`, a third of the chord in: the first
+/// along the way in, so the path turns smoothly there, and the second back
+/// along the chord, so the next span starts the same way.
+fn bezier_defaults(a: Vec3, b: Vec3, incoming: Option<Vec2>) -> [Vec3; 2] {
+    let chord = (b - a).xz();
+    let length = chord.length() / 3.0;
+    let along = chord.try_normalize().unwrap_or(Vec2::X);
+    let leave = incoming.and_then(Vec2::try_normalize).unwrap_or(along);
+    let first = a.xz() + leave * length;
+    let second = b.xz() - along * length;
+    [
+        Vec3::new(first.x, a.y + (b.y - a.y) / 3.0, first.y),
+        Vec3::new(second.x, a.y + (b.y - a.y) * 2.0 / 3.0, second.y),
+    ]
+}
+
+/// `curve` laid onto `faces`: cut into pieces no longer than [`DRAPE_STEP`]
+/// across the floor, each point dropped from [`REACH_UP`] above it onto the
+/// first face under it that faces up no steeper than a walkable floor, and
+/// lifted [`LIFT`] off it. A point with no floor under it keeps its height.
+pub fn drape<'a>(curve: &[Vec3], faces: impl Iterator<Item = &'a Face> + Clone) -> Vec<Vec3> {
+    let mut dense: Vec<Vec3> = Vec::new();
+    for pair in curve.windows(2) {
+        let pieces = ((pair[1] - pair[0]).xz().length() / DRAPE_STEP).ceil().max(1.0) as usize;
+        dense.extend((0..pieces).map(|i| pair[0].lerp(pair[1], i as f32 / pieces as f32)));
+    }
+    dense.extend(curve.last());
+    let floors = faces.filter(|face| face.plane.normal.y >= FLOOR);
+    dense
+        .into_iter()
+        .map(|point| {
+            let from = point + Vec3::Y * REACH_UP;
+            let drop = floors.clone().filter_map(|face| world_surface::meets(face, from, Vec3::NEG_Y)).min_by(f32::total_cmp);
+            match drop {
+                Some(t) => Vec3::new(point.x, from.y - t + LIFT, point.z),
+                None => point + Vec3::Y * LIFT,
+            }
+        })
+        .collect()
+}
+
+#[typetag::serde(name = "path")]
+impl FeatureTrait for EditorPath {
+    fn get_point(&self, key: &str) -> Result<Vec3, PointResolutionError> {
+        let id = self.node_by_key(key).ok_or(PointResolutionError::NoSuchPoint)?;
+        self.node_at(id).ok_or(PointResolutionError::NoSuchPoint)
+    }
+
+    fn editor_ui(&mut self, ui: &mut egui::Ui, features: &HashMap<FeatureId, Feature>, prior_feature_order: &[FeatureId], retarget_request: &mut Option<String>) -> bool {
+        enum Edit {
+            Reshape(usize, SpanKind),
+            Split(usize),
+            AddControl(usize),
+            RemoveControl(usize),
+            RemoveEnd(SketchId),
+            Reverse,
+        }
+        let mut edit = None;
+        for problem in &self.problems {
+            ui.colored_label(BROKEN, Self::problem_text(problem));
+        }
+        ui.horizontal(|ui| {
+            ui.label(get!("editor.features.path.length", "meters", format!("{:.2}", self.length())));
+            if ui.button(get!("editor.features.path.reverse")).clicked() {
+                edit = Some(Edit::Reverse);
+            }
+        });
+
+        ui.separator();
+        ui.label(egui::RichText::new(get!("editor.features.path.spans")).strong());
+        for index in 0..self.spans.len() {
+            let span = &self.spans[index];
+            let kind = span.shape.kind();
+            ui.horizontal(|ui| {
+                ui.label(get!("editor.features.path.span", "id", span.id, "a", self.node_label(self.span_from(index)), "b", self.node_label(span.to)));
+                egui::ComboBox::from_id_salt(("path_span", span.id)).selected_text(kind.name()).show_ui(ui, |ui| {
+                    use strum::IntoEnumIterator;
+                    for other in SpanKind::iter() {
+                        if ui.selectable_label(other == kind, other.name()).clicked() && other != kind {
+                            edit = Some(Edit::Reshape(index, other));
+                        }
+                    }
+                });
+                if ui.button(get!("editor.features.path.split")).clicked() {
+                    edit = Some(Edit::Split(index));
+                }
+                if matches!(kind, SpanKind::Bezier | SpanKind::BSpline) {
+                    if ui.small_button("+").clicked() {
+                        edit = Some(Edit::AddControl(index));
+                    }
+                    if !span.shape.controls().is_empty() && ui.small_button("−").clicked() {
+                        edit = Some(Edit::RemoveControl(index));
+                    }
+                }
+            });
+        }
+
+        ui.separator();
+        let mut changed = false;
+        let removable = self.spans.len() >= 2;
+        let labels: Vec<(SketchId, String, bool)> = self.nodes.iter().map(|node| (node.id, self.node_label(node.id), self.is_end(node.id))).collect();
+        for (node, (id, label, end)) in self.nodes.iter_mut().zip(labels) {
+            ui.separator();
+            if end && removable && ui.small_button(get!("editor.features.path.remove_node", "node", label.clone())).clicked() {
+                edit = Some(Edit::RemoveEnd(id));
+            }
+            changed |= node.at.editor_ui(ui, &label, features, prior_feature_order, retarget_request);
+        }
+        if changed {
+            self.resolve_references(features);
+        }
+        if let Some(edit) = edit {
+            match edit {
+                Edit::Reshape(index, kind) => self.reshape(index, kind),
+                Edit::Split(index) => self.split(index),
+                Edit::AddControl(index) => self.add_control(index),
+                Edit::RemoveControl(index) => self.remove_control(index),
+                Edit::RemoveEnd(node) => {
+                    self.remove_end(node);
+                }
+                Edit::Reverse => self.reverse(),
+            }
+            self.resolve_references(features);
+            changed = true;
+        }
+        changed
+    }
+
+    fn type_name(&self) -> String {
+        get!("editor.features.path.title")
+    }
+
+    fn type_key(&self) -> &'static str {
+        "path"
+    }
+
+    fn tool(&self) -> Option<crate::tool::Tools> {
+        Some(crate::tool::Tools::Path)
+    }
+
+    /// By the boxes along its curve. As a marker it would be taken for a
+    /// point and given move arrows at its start.
+    fn picked_by(&self) -> crate::editor::editable::PickedBy {
+        crate::editor::editable::PickedBy::Outside
+    }
+
+    fn debug_gizmos(&self, gizmos: &mut Gizmos) {
+        self.draw_nodes(gizmos, false);
+    }
+
+    fn selected_gizmos(&self, gizmos: &mut Gizmos) {
+        self.draw_nodes(gizmos, true);
+    }
+
+    fn entity(&self) -> Option<Entity> {
+        self.entity
+    }
+
+    fn set_entity(&mut self, entity: Option<Entity>) {
+        self.entity = entity;
+    }
+
+    fn apply_to_entity(&mut self, commands: &mut Commands, entity: Entity) {
+        let mut entity = commands.entity(entity);
+        entity.insert_if_new((Transform::IDENTITY, Visibility::Inherited));
+        insert_if_changed(&mut entity, PathCurve(self.curve.clone()));
+    }
+
+    fn resolve_references(&mut self, features: &HashMap<FeatureId, Feature>) {
+        self.resolved_nodes = self.nodes.iter_mut().filter_map(|node| node.at.resolve(features).ok().map(|at| (node.id, at))).collect();
+        self.build_curve();
+    }
+
+    fn parent_ids(&self) -> Vec<FeatureId> {
+        let mut ids = Vec::new();
+        for id in self.nodes.iter().flat_map(|node| node.at.referenced_features()) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        ids
+    }
+
+    fn available_point_keys(&self) -> Vec<(String, String)> {
+        let mut keys = vec![
+            ("start".to_string(), get!("editor.features.path.start")),
+            ("end".to_string(), get!("editor.features.path.end")),
+        ];
+        keys.extend(self.nodes.iter().map(|node| (format!("node#{}", node.id.0), self.node_label(node.id))));
+        keys
+    }
+
+    fn reference_points_for_ray(&self, ray: &Ray3d) -> Vec<(String, Vec3)> {
+        let Some((min, max)) = self.bounds() else { return vec![] };
+        let padding = Vec3::splat(0.25);
+        if !ray_intersects_aabb(ray, min - padding, max + padding) {
+            return vec![];
+        }
+        self.nodes.iter().filter_map(|node| Some((format!("node#{}", node.id.0), self.node_at(node.id)?))).collect()
+    }
+
+    fn pick_boxes(&self) -> Vec<PickBox> {
+        const HALF_WIDTH: f32 = 0.15;
+        self.curve
+            .iter()
+            .flat_map(|run| run.windows(2))
+            .filter_map(|pair| {
+                let (along, length) = Dir3::new_and_length(pair[1] - pair[0]).ok()?;
+                Some(PickBox {
+                    center: (pair[0] + pair[1]) / 2.0,
+                    rotation: Quat::from_rotation_arc(Vec3::X, *along),
+                    half_extents: Vec3::new(length / 2.0, HALF_WIDTH, HALF_WIDTH),
+                })
+            })
+            .collect()
+    }
+
+    fn point_refs(&self) -> Vec<&PointRef> {
+        self.nodes.iter().map(|node| &node.at).collect()
+    }
+
+    fn get_point_ref(&self, key: &str) -> Option<&PointRef> {
+        let id = self.node_by_key(key)?;
+        self.nodes.iter().find(|node| node.id == id).map(|node| &node.at)
+    }
+
+    fn get_point_ref_mut(&mut self, key: &str) -> Option<&mut PointRef> {
+        let id = self.node_by_key(key)?;
+        self.nodes.iter_mut().find(|node| node.id == id).map(|node| &mut node.at)
+    }
+
+    fn path(&self) -> Option<&EditorPath> {
+        Some(self)
+    }
+
+    fn path_mut(&mut self) -> Option<&mut EditorPath> {
+        Some(self)
+    }
+
+    fn mirror(&mut self, mirroring: &Mirroring) -> bool {
+        for (_, at) in &mut self.resolved_nodes {
+            *at = mirroring.point(*at);
+        }
+        for point in self.curve.iter_mut().flatten() {
+            *point = mirroring.point(*point);
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tool::room::Room;
+
+    fn at(x: f32, y: f32, z: f32) -> (PointRef, Vec3) {
+        (PointRef::absolute(x, y, z), Vec3::new(x, y, z))
+    }
+
+    fn resolved(mut path: EditorPath) -> EditorPath {
+        path.resolve_references(&HashMap::new());
+        path
+    }
+
+    fn ends_of(path: &EditorPath) -> (Vec3, Vec3) {
+        let run = &path.curve()[0];
+        (run[0], *run.last().unwrap())
+    }
+
+    #[test]
+    fn a_chain_of_lines_runs_through_every_point() {
+        let path = EditorPath::from_chain(&[at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0), at(4.0, 0.0, 3.0)], &[], false).unwrap();
+        let path = resolved(path);
+        assert_eq!(path.spans().len(), 2);
+        assert_eq!(path.curve().len(), 1, "one unbroken run");
+        assert_eq!(path.curve()[0], vec![Vec3::ZERO, Vec3::new(4.0, 0.0, 0.0), Vec3::new(4.0, 0.0, 3.0)]);
+        assert!((path.length() - 7.0).abs() < 1e-5);
+        assert!(path.problems().is_empty(), "{:?}", path.problems());
+    }
+
+    #[test]
+    fn one_point_is_not_a_path() {
+        assert!(EditorPath::from_chain(&[at(0.0, 0.0, 0.0)], &[], false).is_none());
+    }
+
+    #[test]
+    fn a_closed_chain_ends_where_it_starts() {
+        let path = EditorPath::from_chain(&[at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0), at(4.0, 0.0, 3.0)], &[], true).unwrap();
+        let path = resolved(path);
+        assert_eq!(path.end(), path.start());
+        let (first, last) = ends_of(&path);
+        assert!(first.distance(last) < 1e-5);
+    }
+
+    #[test]
+    fn an_arc_through_three_points_passes_through_all_three() {
+        let a = Vec2::new(10.0, 0.0);
+        let m = Vec2::new(0.0, 10.0);
+        let b = Vec2::new(-10.0, 0.0);
+        let arc = arc_through(a, m, b).unwrap();
+        assert!(arc.point(0.5).distance(m) < 1e-3, "{}", arc.point(0.5));
+        let clockwise = arc_through(a, Vec2::new(0.0, -10.0), b).unwrap();
+        assert!(clockwise.point(0.5).distance(Vec2::new(0.0, -10.0)) < 1e-3, "the other way round");
+        assert!(arc_through(a, Vec2::ZERO, b).is_none(), "three in a line");
+    }
+
+    #[test]
+    fn an_arc_after_a_line_leaves_the_way_the_line_went() {
+        let path = EditorPath::from_chain(&[at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0), at(8.0, 0.0, 4.0)], &[SpanKind::Line, SpanKind::Arc], false).unwrap();
+        let path = resolved(path);
+        let run = &path.curve()[0];
+        let corner = run.iter().position(|p| p.distance(Vec3::new(4.0, 0.0, 0.0)) < 1e-5).unwrap();
+        let leaving = (run[corner + 1] - run[corner]).normalize();
+        assert!(leaving.dot(Vec3::X) > 0.99, "turns a corner: {leaving}");
+        assert!(run.last().unwrap().distance(Vec3::new(8.0, 0.0, 4.0)) < 1e-4);
+    }
+
+    #[test]
+    fn beziers_in_a_row_meet_smoothly() {
+        let points = [at(0.0, 0.0, 0.0), at(4.0, 0.0, 2.0), at(8.0, 0.0, -1.0), at(12.0, 0.0, 3.0)];
+        let path = resolved(EditorPath::from_chain(&points, &[SpanKind::Bezier; 3], false).unwrap());
+        assert_eq!(path.nodes.len(), 4 + 3 * 2, "two controls a span");
+        for index in 0..2 {
+            let leaving = path.end_tangent(index).unwrap();
+            let (next, ..) = path.span_points(index + 1).unwrap();
+            let entering = (next[1] - next[0]).xz().normalize();
+            assert!(leaving.dot(entering) > 0.999, "a corner between span {index} and the next");
+        }
+    }
+
+    #[test]
+    fn clicks_in_b_spline_are_one_span_with_a_control_polygon() {
+        let points = [at(0.0, 0.0, 0.0), at(2.0, 0.0, 3.0), at(5.0, 0.0, -2.0), at(8.0, 0.0, 0.0)];
+        let path = resolved(EditorPath::from_chain(&points, &[SpanKind::BSpline; 3], false).unwrap());
+        assert_eq!(path.spans().len(), 1);
+        assert_eq!(path.spans()[0].shape.controls().len(), 2);
+        let (first, last) = ends_of(&path);
+        assert!(first.distance(Vec3::ZERO) < 1e-5 && last.distance(Vec3::new(8.0, 0.0, 0.0)) < 1e-5, "it runs from end to end");
+        assert!(path.curve()[0].iter().all(|p| p.distance(Vec3::new(2.0, 0.0, 3.0)) > 0.1), "it passes through only its ends");
+    }
+
+    #[test]
+    fn height_runs_evenly_from_one_end_to_the_other() {
+        let path = resolved(EditorPath::from_chain(&[at(0.0, 0.0, 0.0), at(4.0, 2.0, 0.0)], &[], false).unwrap());
+        let mut path = path;
+        path.split(0);
+        let path = resolved(path);
+        let middle = path.node_at(path.spans()[0].to).unwrap();
+        assert!((middle - Vec3::new(2.0, 1.0, 0.0)).length() < 1e-5, "{middle}");
+    }
+
+    #[test]
+    fn reversing_draws_the_same_curve_the_other_way() {
+        let points = [at(0.0, 0.0, 0.0), at(4.0, 0.0, 2.0), at(8.0, 0.0, -1.0)];
+        let mut path = resolved(EditorPath::from_chain(&points, &[SpanKind::Bezier, SpanKind::Arc], false).unwrap());
+        let before = path.curve()[0].clone();
+        path.reverse();
+        let path = resolved(path);
+        let after = &path.curve()[0];
+        assert_eq!(after.len(), before.len());
+        for (a, b) in after.iter().zip(before.iter().rev()) {
+            assert!(a.distance(*b) < 1e-3, "{a} against {b}");
+        }
+    }
+
+    #[test]
+    fn removing_a_middle_node_joins_its_spans_and_drops_their_controls() {
+        let points = [at(0.0, 0.0, 0.0), at(4.0, 0.0, 2.0), at(8.0, 0.0, 0.0)];
+        let mut path = resolved(EditorPath::from_chain(&points, &[SpanKind::Bezier, SpanKind::Bezier], false).unwrap());
+        let middle = path.spans()[0].to;
+        assert!(path.remove_end(middle));
+        assert_eq!(path.spans().len(), 1);
+        assert_eq!(path.nodes.len(), 2, "the controls went with it");
+        assert!(!path.remove_end(path.start()), "a path keeps one span");
+    }
+
+    #[test]
+    fn a_node_measured_from_a_feature_follows_it() {
+        use crate::editor::global_point::GlobalPoint;
+        let mut timeline = crate::editor::editable::FeatureTimeline::default();
+        let anchor = timeline.apply_feature(Box::new(GlobalPoint::new(5.0, 0.0, 1.0)));
+        let mut path = EditorPath::from_chain(&[at(0.0, 0.0, 0.0), (PointRef::reference(anchor), Vec3::new(5.0, 0.0, 1.0))], &[], false).unwrap();
+        path.resolve_references(timeline.features_map());
+        assert_eq!(path.parent_ids(), vec![anchor]);
+        assert_eq!(path.get_point("end").unwrap(), Vec3::new(5.0, 0.0, 1.0));
+    }
+
+    #[test]
+    fn a_missing_node_breaks_the_run_and_says_so() {
+        let points = [at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0), at(8.0, 0.0, 0.0), at(12.0, 0.0, 0.0)];
+        let mut path = resolved(EditorPath::from_chain(&points, &[], false).unwrap());
+        let gone = path.spans()[1].to;
+        path.nodes.retain(|node| node.id != gone);
+        let path = resolved(path);
+        assert!(path.problems().contains(&Problem::MissingNode(gone)));
+        assert_eq!(path.curve().len(), 1, "only the first span still stands whole");
+    }
+
+    fn floor_faces(rooms: &[Room]) -> Vec<Face> {
+        let volumes: Vec<_> = rooms.iter().cloned().map(world_surface::Volume::air).collect();
+        world_surface::of_volumes(&volumes)
+    }
+
+    #[test]
+    fn a_path_laid_on_a_step_follows_it_up() {
+        // Two rooms side by side, the second's floor 0.3 m higher.
+        let faces = floor_faces(&[Room::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(4.0, 3.0, 4.0)), Room::new(Vec3::new(4.0, 0.3, 0.0), Vec3::new(8.0, 3.0, 4.0))]);
+        let line = drape(&[Vec3::new(1.0, 0.0, 2.0), Vec3::new(7.0, 0.0, 2.0)], faces.iter());
+        assert!(line.len() > 20, "cut into short pieces");
+        let before = line.iter().find(|p| p.x < 3.9).unwrap();
+        let after = line.iter().rev().find(|p| p.x > 4.1).unwrap();
+        assert!((before.y - LIFT).abs() < 1e-4, "{before}");
+        assert!((after.y - (0.3 + LIFT)).abs() < 1e-4, "{after}");
+    }
+
+    #[test]
+    fn a_path_under_a_bridge_stays_on_the_floor_and_one_over_it_stays_on_it() {
+        use crate::common::world_surface::Volume;
+        let volumes = vec![
+            Volume::air(Room::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 6.0, 10.0))),
+            Volume::solid(Room::new(Vec3::new(4.0, 2.5, 0.0), Vec3::new(6.0, 3.0, 10.0))),
+        ];
+        let faces = world_surface::of_volumes(&volumes);
+        let under = drape(&[Vec3::new(1.0, 0.0, 5.0), Vec3::new(9.0, 0.0, 5.0)], faces.iter());
+        assert!(under.iter().all(|p| (p.y - LIFT).abs() < 1e-4), "under the bridge");
+        let over = drape(&[Vec3::new(5.0, 3.0, 1.0), Vec3::new(5.0, 3.0, 9.0)], faces.iter());
+        assert!(over.iter().all(|p| (p.y - (3.0 + LIFT)).abs() < 1e-4), "along the bridge");
+    }
+
+    #[test]
+    fn a_path_survives_a_save_and_load() {
+        let points = [at(0.0, 0.0, 0.0), at(4.0, 0.0, 2.0), at(8.0, 0.0, -1.0), at(9.0, 0.0, 3.0)];
+        let path = EditorPath::from_chain(&points, &[SpanKind::Arc, SpanKind::Bezier, SpanKind::BSpline], false).unwrap();
+        let text = ron::to_string(&path).unwrap();
+        let back: EditorPath = ron::from_str(&text).unwrap();
+        assert_eq!(back.spans(), path.spans(), "{text}");
+        assert_eq!(back.nodes.len(), path.nodes.len());
+    }
+}

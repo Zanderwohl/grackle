@@ -39,6 +39,8 @@ pub mod map_products;
 pub mod room;
 pub mod footprint;
 pub mod footprint_drag;
+pub mod path;
+pub mod path_drag;
 pub mod movement;
 pub mod bakes;
 pub mod bake_job;
@@ -77,6 +79,8 @@ impl Plugin for ToolPlugin {
             .add_plugins(AnimationGridPlugin)
             .add_plugins(RoomPlugin)
             .add_plugins(FootprintDragPlugin)
+            .add_plugins(path::PathPlugin)
+            .add_plugins(path_drag::PathDragPlugin)
             .add_systems(Update, spectate_while_a_client);
     }
 }
@@ -127,6 +131,7 @@ pub enum Tools {
     Footprint,
     FootprintBlock,
     Stairs,
+    Path,
     Mirror,
     Retarget,
     /// Re-picks a Mirror's sources, from its panel.
@@ -154,6 +159,7 @@ impl Tools {
             Self::Footprint => get!("tools.footprint"),
             Self::FootprintBlock => get!("tools.footprint_block"),
             Self::Stairs => get!("tools.stairs"),
+            Self::Path => get!("tools.path"),
             Self::Mirror => get!("tools.mirror"),
             Self::Retarget => get!("tools.retarget"),
             Self::MirrorSources => get!("tools.mirror_sources"),
@@ -180,6 +186,7 @@ impl Tools {
             Self::Footprint => "double_pennant",
             Self::FootprintBlock => "double_pennant_solid",
             Self::Stairs => "stairs",
+            Self::Path => "curve_handles",
             Self::Mirror => "square_mirrored",
             Self::Retarget | Self::MirrorSources => icons::FALLBACK,
             Self::Spectate => icons::FALLBACK,
@@ -266,6 +273,7 @@ const TOOLBAR: &[ToolGroup] = &[
         ToolGroup::Split("footprints", &[Tools::Footprint, Tools::FootprintBlock]),
         ToolGroup::One(Tools::Stairs),
     ]),
+    ToolGroup::One(Tools::Path),
     ToolGroup::One(Tools::Mirror),
     ToolGroup::Split("animation", &[Tools::AnimationDisplay, Tools::AnimationGrid]),
 ];

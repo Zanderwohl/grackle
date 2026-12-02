@@ -20,6 +20,7 @@ pub struct GizmoVisibility {
     pub triggers: bool,
     pub blocks: bool,
     pub stairs: bool,
+    pub paths: bool,
 }
 
 impl Default for GizmoVisibility {
@@ -38,6 +39,7 @@ impl Default for GizmoVisibility {
             triggers: true,
             blocks: true,
             stairs: true,
+            paths: true,
         }
     }
 }
@@ -59,6 +61,7 @@ impl GizmoVisibility {
             "trigger" => self.triggers,
             "block" | "footprint_block" => self.blocks,
             "stairs" => self.stairs,
+            "path" => self.paths,
             _ => false,
         }
     }
@@ -100,6 +103,7 @@ impl ShowPlugin {
         ui.checkbox(&mut gizmo_visibility.triggers, get!("show.gizmos_triggers"));
         ui.checkbox(&mut gizmo_visibility.blocks, get!("show.gizmos_blocks"));
         ui.checkbox(&mut gizmo_visibility.stairs, get!("show.gizmos_stairs"));
+        ui.checkbox(&mut gizmo_visibility.paths, get!("show.gizmos_paths"));
     }
 
     fn draw_visible_gizmos(
@@ -109,7 +113,7 @@ impl ShowPlugin {
     ) {
         if !visibility.points && !visibility.rooms && !visibility.point_lights
             && !visibility.spawn_points && !visibility.props && !visibility.spectator_cameras && !visibility.decals && !visibility.animation_displays
-            && !visibility.animation_grids && !visibility.mirrors && !visibility.triggers && !visibility.blocks && !visibility.stairs
+            && !visibility.animation_grids && !visibility.mirrors && !visibility.triggers && !visibility.blocks && !visibility.stairs && !visibility.paths
         {
             return;
         }

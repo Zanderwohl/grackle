@@ -235,6 +235,10 @@ pub trait FeatureTrait: Send + Sync {
     fn stairs(&self) -> Option<crate::common::stairs::StairsShape> { None }
     fn footprint_mut(&mut self) -> Option<&mut crate::editor::footprint_room::FootprintRoom> { None }
 
+    /// The path this feature is, for the handles that drag its nodes.
+    fn path(&self) -> Option<&crate::editor::path::EditorPath> { None }
+    fn path_mut(&mut self) -> Option<&mut crate::editor::path::EditorPath> { None }
+
     /// What this feature stands in the world beyond itself, as features: a Mirror's copies, and
     /// theirs where a copy is itself a Mirror.
     fn standing_copies(&self) -> Vec<crate::editor::mirror::StandingCopy<'_>> { Vec::new() }

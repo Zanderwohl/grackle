@@ -35,6 +35,7 @@ impl SelectionPlugin {
         room_drag: Res<RoomDragState>,
         footprint_drag: Res<FootprintDragState>,
         rotate_drag: Res<RotateDragState>,
+        path_drag: Res<crate::tool::path_drag::PathDragState>,
         mut products: ResMut<crate::tool::map_products::MapProducts>,
         mut last: Local<Option<LastPick>>,
         actions: Res<crate::common::keybind::Actions>,
@@ -45,7 +46,8 @@ impl SelectionPlugin {
         let any_drag = point_drag.is_dragging()
             || room_drag.is_dragging()
             || footprint_drag.is_dragging()
-            || rotate_drag.is_dragging();
+            || rotate_drag.is_dragging()
+            || path_drag.is_dragging();
         // A drag edits the timeline every frame, so a fresh pick would rebuild every product and
         // cut room surfaces again each frame for a highlight nobody is choosing from.
         if any_drag {
