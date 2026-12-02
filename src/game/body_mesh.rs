@@ -114,6 +114,11 @@ impl BodyMaterials {
                     base_color: look.color,
                     emissive: if look.burning { BURNING_GLOW } else { LinearRgba::BLACK },
                     perceptual_roughness: 0.85,
+                    // Coverage writes depth, so overlapping parts do not show through each other.
+                    alpha_mode: match look.color.alpha() < 1.0 {
+                        true => AlphaMode::AlphaToCoverage,
+                        false => AlphaMode::Opaque,
+                    },
                     ..default()
                 }))
             })

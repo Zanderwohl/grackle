@@ -624,12 +624,15 @@ pub(crate) fn stand_where_claimed_into(
     }
 }
 
-/// Skips the body the camera is inside.
+/// Skips the body the camera is inside, and spawn bodies, which `F6` draws see-through.
 pub fn draw_skeletons(
     show: Res<ShowBones>,
     mut gizmos: Gizmos,
     view: Res<ViewMode>,
-    bodies: Query<(&Skeleton, &Pose, &GlobalTransform, Option<&SkeletonRoot>, Option<&LocalPlayer>)>,
+    bodies: Query<
+        (&Skeleton, &Pose, &GlobalTransform, Option<&SkeletonRoot>, Option<&LocalPlayer>),
+        Without<crate::editor::spawn_point::SpawnPointMarker>,
+    >,
 ) {
     if !show.0 {
         return;
