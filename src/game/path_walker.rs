@@ -3,8 +3,10 @@
 //! skip it, and [`walk_paths`] is the only writer of its [`BotIntent`].
 //!
 //! The path is cut into points a meter apart and the walker is routed to each in turn, since a
-//! straight line between a curve's nodes leaves the curve. With no nav cell under it, or no route
-//! to a point, it walks straight at the point. See `documentation/paths.md`.
+//! straight line between a curve's nodes leaves the curve. A point no nav cell is under, such as
+//! one draped onto the floor of a pit, is passed over for the next one a cell is under; a gap a
+//! running jump clears is jumped, at its edge. With no nav cell under the walker, or no route to a
+//! point, it walks straight at the point. See `documentation/paths.md`.
 
 use bevy::prelude::*;
 use lightyear::prelude::*;
@@ -21,9 +23,9 @@ use crate::common::weapon::WeaponCatalog;
 use crate::editor::editable::FeatureTimeline;
 use crate::editor::path::PathLine;
 use crate::editor::path_walkers::{ClassOrder, WalkerDispatch};
-use crate::game::bot::{aim_at, feet_of, BotIntent, BotOf, BotRoute, BotStride, Goal};
-use crate::game::damage::DamageSystems;
-use crate::game::player::{spawn_player, PhysicsBody, Player, Spawn};
+use crate::game::bot::{aim_at, feet_of, steer_bots, BotIntent, BotOf, BotRoute, BotStride, Goal};
+use crate::game::collision::CollisionWorld;
+use crate::game::player::{spawn_player, PhysicsBody, Player, Spawn, STEP_HEIGHT, WALKABLE};
 use crate::game::respawn::{HueStart, Identity, OurIdentity, Seat};
 use crate::tool::nav_bake::NavBake;
 
@@ -31,8 +33,22 @@ use crate::tool::nav_bake::NavBake;
 const POINT_SPACING: f32 = 1.0;
 /// Meters across the floor within which a point counts as reached.
 const REACHED: f32 = 0.1;
+/// Meters across the floor within which a point the walker has gone past counts as reached. A
+/// point's cell can be half a cell behind it, and turning back for it at a run circles it.
+const PASSED_WITHIN: f32 = 2.0 * POINT_SPACING;
+/// Meters up or down within which a point can count as reached or passed, so a point on a bridge
+/// is not passed by a walker under it.
+const LEVEL_WITHIN: f32 = 1.5;
 /// Enough to kill any class.
 const END_DAMAGE: u32 = 1000;
+/// Meters across the floor, and up, from the last point before a gap to the first after it, within
+/// which the gap is jumped rather than walked round. A sprinting jump carries about 4.9 m back to
+/// its own height and rises 1.2 m.
+const JUMP_ACROSS: f32 = 3.5;
+const JUMP_UP: f32 = 0.6;
+/// Meters ahead of its box where a walker looks for floor, to jump on the tick before it runs out:
+/// about a tick at a sprint.
+const EDGE_AHEAD: f32 = 0.15;
 
 /// Holds a walker's [`Identity`], so it has a name and a standing. Despawned with its body.
 #[derive(Component, Clone, Copy, Debug)]
@@ -154,24 +170,47 @@ fn dispatch_walkers(
     }
 }
 
+/// Which side of a gap a walker heading for `points[next]` is on: the last point before it a nav
+/// cell is under, if the points between have none and one of them drops away below both sides.
+/// Points with no cell beside a wall are no gap, and are walked round.
+fn gap_from(graph: &crate::game::nav::NavGraph, points: &[Vec3], next: usize) -> Option<Vec3> {
+    let before = &points[..next];
+    let takeoff = before.iter().rposition(|point| graph.cell_at(*point).is_some())?;
+    let floor = before[takeoff].y.min(points[next].y) - STEP_HEIGHT;
+    before[takeoff + 1..].iter().any(|point| point.y < floor).then_some(before[takeoff])
+}
+
 #[allow(clippy::type_complexity)]
 fn walk_paths(
     nav: Option<Res<NavBake>>,
+    world: Option<Res<CollisionWorld>>,
     mut walkers: Query<(Entity, &mut PathWalker, &PhysicsBody, &Stance, &Player, &BotRoute, &Damageable, &mut BotIntent)>,
     mut damage: MessageWriter<Damage>,
 ) {
     for (body, mut walker, physics, stance, player, route, health, mut intent) in &mut walkers {
-        if !health.is_alive() || walker.next >= walker.points.len() {
+        // Mid-leap there is no cell underfoot, and any new intent would replan and cut it off.
+        if !health.is_alive() || walker.next >= walker.points.len() || route.is_leaping() {
             continue;
         }
         let feet = feet_of(physics, *stance);
-        // A route ends on the cell holding its goal, which may be farther than `REACHED` from it.
+        let graph = nav.as_deref().map(NavBake::graph);
+        // A route ends on the cell holding its goal, which may be farther than `REACHED` from it. In the air
+        // the cell under the feet may already be the goal's.
         while let Some(target) = walker.points.get(walker.next).copied() {
-            let routed = route.planned_goal() == Some(Goal::Place(target)) && route.is_done() && !route.is_lost();
-            if (feet - target).xz().length() > REACHED && !routed {
+            let routed = player.on_ground() && route.planned_goal() == Some(Goal::Place(target)) && route.is_done() && !route.is_lost();
+            let away = (feet - target).xz();
+            let along = (target - walker.points[walker.next - 1]).xz();
+            let level = (feet.y - target.y).abs() <= LEVEL_WITHIN;
+            let passed = level && away.dot(along) >= 0.0 && away.length() <= PASSED_WITHIN;
+            if !(level && away.length() <= REACHED) && !routed && !passed {
                 break;
             }
             walker.next += 1;
+        }
+        if let Some(graph) = graph
+            && let Some(standing) = (walker.next..walker.points.len()).find(|&index| graph.cell_at(walker.points[index]).is_some())
+        {
+            walker.next = standing;
         }
         let Some(target) = walker.points.get(walker.next).copied() else {
             damage.write(Damage { target: body, source: DamageSource::World, amount: END_DAMAGE, point: physics.current, from: None, kill_shove: None, cause: Cause::of(None, How::Other) });
@@ -180,8 +219,25 @@ fn walk_paths(
         if route.planned_goal() == Some(Goal::Place(target)) && route.is_lost() {
             walker.straight_to = Some(walker.next);
         }
-        let on_the_graph = nav.as_deref().is_some_and(|nav| nav.graph().cell_at(feet).is_some());
-        let wanted = if on_the_graph && walker.straight_to != Some(walker.next) {
+        let on_the_graph = graph.is_some_and(|graph| graph.cell_at(feet).is_some());
+        let takeoff = graph.and_then(|graph| gap_from(graph, &walker.points, walker.next));
+        let jumpable = takeoff.filter(|from| (target - *from).xz().length() <= JUMP_ACROSS && target.y - from.y <= JUMP_UP);
+        // Knocked away from the edge, it goes back to it by the graph rather than straight at the
+        // far side through whatever is in the way.
+        let at_the_edge = jumpable.is_some_and(|from| !player.on_ground() || ((feet - from).xz().length() <= PASSED_WITHIN && (feet.y - from.y).abs() <= STEP_HEIGHT));
+        let wanted = if let Some(from) = jumpable.filter(|_| !at_the_edge) {
+            if on_the_graph && !(route.planned_goal() == Some(Goal::Place(from)) && route.is_lost()) {
+                BotIntent { goal: Some(Goal::Place(from)), sprint: true, rush: true, ..default() }
+            } else {
+                BotIntent { look_at: Some(from + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, ..default() }
+            }
+        } else if jumpable.is_some() {
+            let ahead = (target - feet).xz().normalize_or_zero() * EDGE_AHEAD;
+            let edge = world.as_deref().is_some_and(|world| {
+                world.ground(physics.current + Vec3::new(ahead.x, 0.0, ahead.y), stance.half_extents(), STEP_HEIGHT, WALKABLE).is_none()
+            });
+            BotIntent { look_at: Some(target + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, jump: edge && player.on_ground(), ..default() }
+        } else if on_the_graph && walker.straight_to != Some(walker.next) {
             BotIntent { goal: Some(Goal::Place(target)), sprint: true, rush: true, ..default() }
         } else {
             BotIntent { look_at: Some(target + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, ..default() }
@@ -219,7 +275,9 @@ impl Plugin for PathWalkerPlugin {
                 Update,
                 (dispatch_walkers.run_if(live), retire_walkers).run_if(has_authority).run_if(in_state(AppMode::Play)),
             )
-            .add_systems(FixedUpdate, walk_paths.in_set(DamageSystems::Deal).run_if(has_authority).run_if(in_state(AppMode::Play)))
+            // Before the route it sets is followed, so a walker at a point is sent on in the same
+            // tick rather than standing for one.
+            .add_systems(FixedPreUpdate, walk_paths.before(steer_bots).run_if(has_authority).run_if(in_state(AppMode::Play)))
             .add_systems(OnEnter(AppMode::Play), clear_walkers)
             .add_systems(OnExit(AppMode::Play), clear_walkers);
     }
@@ -297,6 +355,144 @@ mod tests {
         assert_eq!(world.get::<PathWalker>(walker).unwrap().next, 1);
         assert_eq!(world.get::<BotIntent>(walker).unwrap().look_at.map(|at| at.xz()), Some(Vec2::new(1.0, 0.0)));
         assert!(world.resource::<Messages<Damage>>().is_empty());
+    }
+
+    /// Breaks if a walker whose path crosses a pit falls in: the points draped onto the pit's floor
+    /// have no cell under them, and the way round is near enough that the bake keeps no leap across.
+    #[test]
+    fn a_walker_gets_over_a_pit_its_path_crosses() {
+        use crate::common::trigger::{TriggerEffect, TriggerVolume};
+        use crate::common::world_surface::Volume;
+        use crate::game::player::{step, Inputs, Mover};
+        use crate::tool::room::Room;
+        use bevy::ecs::system::RunSystemOnce;
+        use std::time::Duration;
+
+        let volumes = [Volume::air(Room::new(Vec3::ZERO, Vec3::new(4.0, 4.0, 16.0))), Volume::air(Room::new(Vec3::new(1.0, -6.0, 6.0), Vec3::new(3.0, 0.0, 8.0)))];
+        let pit = TriggerVolume { min: Vec3::new(1.0, -6.0, 6.0), max: Vec3::new(3.0, -5.0, 8.0), effect: TriggerEffect::Kill };
+        let rules = crate::common::movement_rules::MovementRules::default();
+        let build = || {
+            let mut collision = CollisionWorld::default();
+            let faces = collision.rebuild_volumes(&volumes);
+            (collision, faces)
+        };
+        let (collision, faces) = build();
+        let start = Vec3::new(2.0, 0.0, 1.0);
+        let graph = crate::game::nav::graph(&collision, &faces, &[pit], &rules, &[start]);
+        let points = every_meter(&crate::editor::path::drape(&[start, Vec3::new(2.0, 0.0, 14.0)], faces.iter()));
+        assert!(points.iter().any(|point| point.y < -5.0), "no point is draped onto the pit's floor: {points:?}");
+
+        let mut world = World::new();
+        world.init_resource::<Messages<Damage>>();
+        world.init_resource::<Time>();
+        world.insert_resource(NavBake::holding(graph));
+        world.insert_resource(build().0);
+        let stance = Stance::Standing;
+        let walker = world
+            .spawn((
+                BotOf(Entity::PLACEHOLDER),
+                PathWalker { points: points.clone(), next: 1, straight_to: None },
+                PhysicsBody::at(crate::common::class::body_center_from_feet(start)),
+                stance,
+                Player { ground: Some(Vec3::Y), yaw: aim_at(points[0], points[1]).0, ..default() },
+                BotRoute::default(),
+                Damageable::with_health(125),
+                BotIntent::default(),
+                BotStride::default(),
+                Inputs::default(),
+            ))
+            .id();
+        let dt = crate::game::nav::TICK;
+        for _ in 0..(10.0 / dt) as usize {
+            world.resource_mut::<Time>().advance_by(Duration::from_secs_f32(dt));
+            world.run_system_once(steer_bots).unwrap();
+            let input = world.get::<Inputs>(walker).unwrap().0.clone();
+            let mut mover = Mover { player: world.get::<Player>(walker).unwrap().clone(), body: *world.get::<PhysicsBody>(walker).unwrap(), stance: *world.get::<Stance>(walker).unwrap() };
+            step(&mut mover, Vec3::ZERO, &input, &crate::game::condition::Condition::default(), None, &collision, &rules, dt);
+            *world.get_mut::<Player>(walker).unwrap() = mover.player.clone();
+            *world.get_mut::<PhysicsBody>(walker).unwrap() = mover.body;
+            *world.get_mut::<Stance>(walker).unwrap() = mover.stance;
+            let feet = feet_of(&mover.body, mover.stance);
+            assert!(feet.y > -1.0, "the walker fell into the pit at {feet}");
+            world.run_system_once(walk_paths).unwrap();
+            if !world.resource::<Messages<Damage>>().is_empty() {
+                assert!(feet.z > 8.0, "the walker was sent its end at {feet}");
+                return;
+            }
+        }
+        panic!("the walker never reached its end; it is at {}", feet_of(world.get::<PhysicsBody>(walker).unwrap(), *world.get::<Stance>(walker).unwrap()));
+    }
+
+    /// Breaks if points with no cell that do not drop away, as in a wall, count as a gap to
+    /// jump, or a pit's do not.
+    #[test]
+    fn only_points_that_drop_away_are_a_gap() {
+        use crate::common::world_surface::Volume;
+        use crate::tool::room::Room;
+        let mut collision = CollisionWorld::default();
+        let faces = collision.rebuild_volumes(&[Volume::air(Room::new(Vec3::ZERO, Vec3::new(4.0, 4.0, 16.0)))]);
+        let graph = crate::game::nav::graph(&collision, &faces, &[], &crate::common::movement_rules::MovementRules::default(), &[Vec3::new(2.0, 0.0, 1.0)]);
+        let across = |middle: Vec3| vec![Vec3::new(2.0, 0.0, 5.0), middle, Vec3::new(2.0, 0.0, 7.0)];
+        assert!(graph.cell_at(Vec3::new(-1.0, 0.0, 6.0)).is_none(), "the point in the wall has a cell");
+        assert_eq!(gap_from(&graph, &across(Vec3::new(-1.0, 0.0, 6.0)), 2), None, "a point in a wall is a gap");
+        assert_eq!(gap_from(&graph, &across(Vec3::new(2.0, -6.0, 6.0)), 2), Some(Vec3::new(2.0, 0.0, 5.0)), "a point down a pit is no gap");
+    }
+
+    /// Breaks if a walker far from a gap's edge runs straight at the far side rather than going
+    /// back to the edge.
+    #[test]
+    fn a_walker_away_from_a_gap_goes_back_to_its_edge() {
+        use crate::common::world_surface::Volume;
+        use crate::tool::room::Room;
+        use bevy::ecs::system::RunSystemOnce;
+        let mut collision = CollisionWorld::default();
+        let faces = collision.rebuild_volumes(&[Volume::air(Room::new(Vec3::ZERO, Vec3::new(4.0, 4.0, 16.0)))]);
+        let graph = crate::game::nav::graph(&collision, &faces, &[], &crate::common::movement_rules::MovementRules::default(), &[Vec3::new(2.0, 0.0, 1.0)]);
+        let takeoff = Vec3::new(2.0, 0.0, 5.0);
+        let points = vec![Vec3::new(2.0, 0.0, 4.0), takeoff, Vec3::new(2.0, -6.0, 6.0), Vec3::new(2.0, 0.0, 7.0)];
+        let mut world = World::new();
+        world.init_resource::<Messages<Damage>>();
+        world.insert_resource(NavBake::holding(graph));
+        world.insert_resource(collision);
+        let stance = Stance::Standing;
+        let walker = world
+            .spawn((
+                PathWalker { points, next: 3, straight_to: None },
+                PhysicsBody::at(crate::common::class::body_center_from_feet(Vec3::new(2.0, 0.0, 1.0))),
+                stance,
+                Player { ground: Some(Vec3::Y), ..default() },
+                BotRoute::default(),
+                Damageable::with_health(125),
+                BotIntent::default(),
+            ))
+            .id();
+        world.run_system_once(walk_paths).unwrap();
+        let intent = world.get::<BotIntent>(walker).unwrap();
+        assert_eq!(intent.goal, Some(Goal::Place(takeoff)), "{intent:?}");
+        assert!(!intent.jump);
+    }
+
+    /// Breaks if a walker passes a point on a level over its head.
+    #[test]
+    fn a_point_overhead_is_not_passed() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        world.init_resource::<Messages<Damage>>();
+        let stance = Stance::Standing;
+        let points = vec![Vec3::ZERO, Vec3::new(1.0, 3.0, 0.0), Vec3::new(2.0, 3.0, 0.0)];
+        let walker = world
+            .spawn((
+                PathWalker { points, next: 1, straight_to: None },
+                PhysicsBody::at(Vec3::new(1.5, stance.half_extents().y, 0.0)),
+                stance,
+                Player::default(),
+                BotRoute::default(),
+                Damageable::with_health(125),
+                BotIntent::default(),
+            ))
+            .id();
+        world.run_system_once(walk_paths).unwrap();
+        assert_eq!(world.get::<PathWalker>(walker).unwrap().next, 1, "passed a point 3 m over its head");
     }
 
     /// Breaks if All skips a class or Shuffle sends one twice before every class has gone.

@@ -91,7 +91,9 @@ body carries a `BotIntent` (where to go and look, which buttons) that
 `steer_bots` turns into its `Inputs` each tick, the component a keyboard fills,
 so nothing downstream can tell a bot from a person. Routes come from
 `NavGraph::path`, with a caller's extra cost per link, and a drop or jump is
-replayed from the input the bake found it with (`src/game/bot.rs`). A cell
+replayed from the input the bake found it with (`src/game/bot.rs`); one baked from a
+standstill (a jump onto a meter-high block) is set off as a rocket jump is: approached crouched, and taken from a stop
+within 10 cm of its start, since one set off at a run lands short against the ledge's face. A cell
 only a crouched body fits is on the graph, marked `crouched`, reached by
 `Crouch` links and sampled crouched by every field; a bot ducks 1.5 m ahead of
 one, since the duck takes a fifth of a second before the box shrinks. A
@@ -2530,6 +2532,9 @@ operations, and they are not interchangeable:
   on a slope without sliding down it. A wall lower than `STEP_HEIGHT` is
   walked up (`step_up`), but only when that gets the body further than the
   plain slide did — otherwise pressing into a real wall hops on the spot.
+  A body that was on the ground and did not jump is held to a floor up to
+  `STEP_HEIGHT` below it after the move, as Source's `StayOnGround` does, so
+  running over a ramp's crest or down a step does not leave the floor.
 - `depenetrate` handles the world moving instead of the body: a floor raised
   onto a standing player encloses it having crossed nothing. It prefers escapes
   that land inside a room over shorter ones that do not, because the short way
@@ -2993,6 +2998,8 @@ damage from the map at its end. A walker is a bot body (`BotOf` a `PathWalkerSea
 its `Identity`, so it is named and on the scoreboard) with no senses, so `think` and `fight`
 pass it over; `walk_paths` routes it over the nav graph to one point after another a meter
 apart, with `BotIntent::rush` so it never eases in, and walks straight at each without a graph.
+A point with no nav cell under it (one draped onto a pit's floor) is passed over, and a gap that
+skips is jumped at its edge (`BotIntent::jump`).
 
 ## Mirroring half a map
 

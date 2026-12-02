@@ -286,6 +286,12 @@ top speeds are unchanged.
   keeps its speed. There is no bunny-hop cap, as in Quake and unlike TF2.
 - **Speed on a slope is kept, not projected away**, as Quake does: walking
   up a 30° floor is as fast as walking on the flat.
+- **A walking body stays on the floor**: one that was on the ground and did
+  not jump is held to a floor up to `STEP_HEIGHT` below it after each move, as
+  Source's `StayOnGround` does. Without it a sprint over a ramp's crest, up or
+  down, left the floor for a third of a second, since the floor turned away
+  further in a tick than the 2 cm ground probe reached. It also walks a body
+  down a step rather than dropping it.
 - **A landing loses its fall**, including one the ground probe settles that
   the slide never touched; left in, it would turn into speed along the floor.
 - **A taunt that stops you lets you coast to a stop** rather than freezing

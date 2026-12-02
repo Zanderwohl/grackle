@@ -35,6 +35,8 @@ use crate::tool::nav_bake::NavBake;
 const ARRIVED: f32 = 0.35;
 /// Meters up or down within which a cell counts as reached, so a drop is not reached from above.
 const ARRIVED_HEIGHT: f32 = 0.6;
+/// Meters across the floor from a pickup within which a bot on its cell stops walking onto it.
+const ON_THE_PICKUP: f32 = 0.1;
 /// Seconds without closing on the next cell after which the route is planned again.
 const STUCK_SECONDS: f32 = 1.5;
 /// Meters closer to the next cell that count as progress.
@@ -92,6 +94,8 @@ pub struct BotIntent {
     /// Runs onto the goal at full speed rather than easing off: a path walker's goal is always a
     /// meter ahead, so easing in would hold it at a crawl.
     pub rush: bool,
+    /// Jumps this tick, unless it is replaying a leap of its route's.
+    pub jump: bool,
 }
 
 /// What [`steer_bots`] last put on a bot's legs, so the next move eases from it instead of
@@ -236,6 +240,8 @@ pub struct BotRoute {
     waited: f32,
     /// This plan forgot to ask whether a rocket jump would kill the bot.
     careless: bool,
+    /// A way to the goal was found, which is no links when the bot is on the goal's cell.
+    found: bool,
 }
 
 impl BotRoute {
@@ -255,7 +261,12 @@ impl BotRoute {
 
     /// Planned, and no way there was found.
     pub fn is_lost(&self) -> bool {
-        self.planned.is_some() && self.links.is_empty()
+        self.planned.is_some() && !self.found
+    }
+
+    /// Replaying a drop or a jump, which a new plan would cut off in the air.
+    pub fn is_leaping(&self) -> bool {
+        self.leaping.is_some()
     }
 
     fn forget(&mut self) {
@@ -359,6 +370,7 @@ fn plan(route: &mut BotRoute, graph: &NavGraph, generation: u64, feet: Vec3, goa
         Goal::Pickup(pickup) => graph.path_to_pickup(from, pickup, extra),
     };
     route.from = Some(from);
+    route.found = path.is_some();
     route.links = path.unwrap_or_default();
     route.closest = f32::INFINITY;
 }
@@ -368,14 +380,15 @@ pub(crate) fn plan_for_test(route: &mut BotRoute, graph: &NavGraph, feet: Vec3, 
     plan(route, graph, 0, feet, Some(goal), &RouteCosts::default(), &Gear::default(), &[]);
 }
 
-/// Meters per second under which a bot counts as standing still, to set off a rocket jump from.
+/// Meters per second under which a bot counts as standing still, to set off a leap baked from rest.
 const STILL: f32 = 0.5;
-/// Meters from a rocket jump's start within which a bot crouch-walks the rest of the way, and
-/// within which it counts as there. A run-up of a few ticks from a stride past the start goes off
-/// the edge before it jumps.
-const ROCKET_APPROACH: f32 = 1.0;
-const ROCKET_ARRIVED: f32 = 0.1;
-/// Seconds a bot waits at a rocket jump's start for its launcher before planning again.
+/// Meters from the start of a leap baked from rest (a standing jump, a rocket jump) within which a
+/// bot crouch-walks the rest of the way, and within which it counts as there. A run-up of a few
+/// ticks from a stride past the start goes off the edge before it jumps.
+const REST_APPROACH: f32 = 1.0;
+const REST_ARRIVED: f32 = 0.1;
+/// Seconds a bot waits at the start of a leap from rest, to stand still or for a rocket jump's
+/// launcher, before planning again.
 const MOST_WAIT: f32 = 3.0;
 /// Links ahead within which a bot draws the launcher a rocket jump needs, so it has deployed.
 const DRAW_AHEAD: usize = 4;
@@ -385,7 +398,9 @@ const DRAW_AHEAD: usize = 4;
 /// cell it starts from.
 fn follow(route: &mut BotRoute, graph: &NavGraph, feet: Vec3, gear: &Gear, dt: f32) -> Option<PlayerInput> {
     let cells = graph.cells();
-    let link = *route.ahead().first()?;
+    let Some(link) = route.ahead().first().copied() else {
+        return onto_the_pickup(route, graph, feet);
+    };
     let start = match route.next.checked_sub(1) {
         Some(previous) => cells[route.links[previous].to as usize].feet,
         None => route.from.map_or(feet, |from| cells[from as usize].feet),
@@ -408,21 +423,25 @@ fn follow(route: &mut BotRoute, graph: &NavGraph, feet: Vec3, gear: &Gear, dt: f
 
     let target = cells[link.to as usize].feet;
     let rocket = link.leap.and_then(|leap| leap.rocket);
+    // A standing jump arrived at running lands short, against the face of the ledge it was for.
+    let from_rest = link.leap.is_some_and(|leap| leap.run_up == 0.0);
     let from_start = (start - feet).xz().length();
     let level = (start.y - feet.y).abs() <= ARRIVED_HEIGHT;
-    if rocket.is_some() && level && from_start > ROCKET_ARRIVED && from_start < ROCKET_APPROACH {
+    if from_rest && level && from_start > REST_ARRIVED && from_start < REST_APPROACH {
         let select = rocket.filter(|rocket| gear.held != Some(*rocket));
         return Some(PlayerInput { movement: Vec2::Y, yaw: aim_at(feet, start).0, crouch: true, select, ..default() });
     }
-    let at_start = if rocket.is_some() { level && from_start <= ROCKET_ARRIVED } else { reached(feet, start) };
+    let at_start = if from_rest { level && from_start <= REST_ARRIVED } else { reached(feet, start) };
     if let Some(leap) = link.leap.filter(|_| at_start) {
         // Hurt since it was planned: a bot that remembered to ask asks again.
         if !gear.can_take(&link, route.careless) {
             route.planned = None;
             return None;
         }
-        // A rocket jump starts still and upright, with the launcher drawn, so it goes as baked.
-        let set = leap.rocket.is_none_or(|rocket| gear.held == Some(rocket) && gear.ready && gear.upright && gear.speed < STILL);
+        // A leap from rest starts still and upright, and a rocket jump with the launcher drawn, so
+        // it goes as baked.
+        let still = !from_rest || (gear.upright && gear.speed < STILL);
+        let set = still && leap.rocket.is_none_or(|rocket| gear.held == Some(rocket) && gear.ready);
         if set {
             route.waited = 0.0;
             route.leaping = Some(0);
@@ -459,6 +478,16 @@ fn follow(route: &mut BotRoute, graph: &NavGraph, feet: Vec3, gear: &Gear, dt: f
     let launcher = route.ahead().iter().take(DRAW_AHEAD).find_map(|link| link.leap.and_then(|leap| leap.rocket));
     let select = launcher.filter(|rocket| gear.held != Some(*rocket));
     Some(PlayerInput { movement: Vec2::Y, yaw, crouch, select, ..default() })
+}
+
+/// Walks a bot whose route ended on a pickup's cell onto the pickup, which may be out of its reach
+/// from elsewhere on the cell.
+fn onto_the_pickup(route: &BotRoute, graph: &NavGraph, feet: Vec3) -> Option<PlayerInput> {
+    let Some(Goal::Pickup(pickup)) = route.planned_goal().filter(|_| route.found) else { return None };
+    let at = graph.fields().pickups.get(pickup as usize)?.feet;
+    let here = graph.cell_at(feet);
+    let close = (at - feet).xz().length() <= ON_THE_PICKUP;
+    (here.is_some() && here == graph.cell_at(at) && !close).then(|| PlayerInput { movement: Vec2::Y, yaw: aim_at(feet, at).0, ..default() })
 }
 
 /// The cell a bot's route is heading for next, if it has one.
@@ -567,6 +596,7 @@ pub fn steer_bots(
         if !leaping {
             input.sprint |= intent.sprint;
             input.crouch |= intent.crouch;
+            input.jump |= intent.jump;
             input.attack |= intent.fire;
             input.attack_held |= intent.fire;
             input.alt_attack = intent.alt_fire;
@@ -1078,8 +1108,9 @@ mod tests {
                 assert!(crouched, "the bot came through the vent without ever crouching");
                 return;
             }
-            plan(&mut route, &graph, 0, feet, Some(Goal::Place(goal)), &RouteCosts::default(), &Gear::default(), &[]);
-            let input = follow(&mut route, &graph, feet, &Gear::default(), dt).unwrap_or_default();
+            let gear = gear_of(&mover);
+            plan(&mut route, &graph, 0, feet, Some(Goal::Place(goal)), &RouteCosts::default(), &gear, &[]);
+            let input = follow(&mut route, &graph, feet, &gear, dt).unwrap_or_default();
             crouched |= mover.stance == Stance::Crouched;
             step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &world, &rules, dt);
         }
@@ -1108,6 +1139,37 @@ mod tests {
         assert!(world.get_entity(blue).is_ok());
     }
 
+    /// What [`steer_bots`] would tell [`follow`] about `mover`, carrying nothing.
+    fn gear_of(mover: &Mover) -> Gear<'static> {
+        let upright = mover.stance == Stance::Standing && mover.player.duck.amount == 0.0;
+        Gear { speed: mover.player.velocity.xz().length(), upright, ..default() }
+    }
+
+    /// Drives `step` with nothing but what [`follow`] says, from `start` toward `goal`, until the
+    /// bot is on the goal's cell, or for ten seconds. Whether it ran into a wall on the way, or
+    /// where it is if it never got there.
+    fn walk_route(world: &CollisionWorld, graph: &NavGraph, start: Vec3, goal: Vec3) -> Result<bool, Vec3> {
+        let rules = MovementRules::default();
+        let arrived = graph.cells()[graph.cell_at(goal).unwrap() as usize].feet;
+        let mut mover = Mover { player: Player { ground: Some(Vec3::Y), ..default() }, body: PhysicsBody::at(crate::common::class::body_center_from_feet(start)), stance: Stance::Standing };
+        let mut route = BotRoute::default();
+        let mut walled = false;
+        let dt = nav::TICK;
+        for _ in 0..(10.0 / dt) as usize {
+            let feet = feet_of(&mover.body, mover.stance);
+            let gear = gear_of(&mover);
+            plan(&mut route, graph, 0, feet, Some(Goal::Place(goal)), &RouteCosts::default(), &gear, &[]);
+            // A leap lands on the near edge, which may be farther than `reached` from the cell.
+            if reached(feet, arrived) || (mover.player.on_ground() && graph.cell_at(feet) == graph.cell_at(goal)) {
+                return Ok(walled);
+            }
+            let input = follow(&mut route, graph, feet, &gear, dt).unwrap_or_default();
+            step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, world, &rules, dt);
+            walled |= mover.player.against_wall;
+        }
+        Err(feet_of(&mover.body, mover.stance))
+    }
+
     /// Breaks if a bot cannot follow a route the graph gives it: across a room, up a ledge by its
     /// jump, it must arrive by driving `step` with nothing but what [`follow`] says.
     #[test]
@@ -1115,28 +1177,57 @@ mod tests {
         let volumes = [Volume::air(Room::new(Vec3::ZERO, Vec3::new(10.0, 4.0, 4.0))), Volume::air(Room::new(Vec3::new(10.0, 1.0, 0.0), Vec3::new(16.0, 5.0, 4.0)))];
         let mut world = CollisionWorld::default();
         let faces = world.rebuild_volumes(&volumes);
-        let rules = MovementRules::default();
         let start = Vec3::new(2.25, 0.0, 2.25);
-        let graph = nav::graph(&world, &faces, &[], &rules, &[start]);
+        let graph = nav::graph(&world, &faces, &[], &MovementRules::default(), &[start]);
         let goal = Vec3::new(14.25, 1.0, 2.25);
         assert!(graph.cell_at(goal).is_some(), "no cell on the ledge");
 
         let up = graph.path(graph.cell_at(start).unwrap(), graph.cell_at(goal).unwrap(), |_, _| 0.0).unwrap();
         assert!(up.iter().any(|link| link.kind == LinkKind::Jump), "the route up the ledge has no jump in it");
-
-        let mut mover = Mover { player: Player { ground: Some(Vec3::Y), ..default() }, body: PhysicsBody::at(crate::common::class::body_center_from_feet(start)), stance: Stance::Standing };
-        let mut route = BotRoute::default();
-        let dt = nav::TICK;
-        for _ in 0..(10.0 / dt) as usize {
-            let feet = feet_of(&mover.body, mover.stance);
-            if reached(feet, graph.cells()[graph.cell_at(goal).unwrap() as usize].feet) {
-                return;
-            }
-            plan(&mut route, &graph, 0, feet, Some(Goal::Place(goal)), &RouteCosts::default(), &Gear::default(), &[]);
-            let input = follow(&mut route, &graph, feet, &Gear::default(), dt).unwrap_or_default();
-            step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &world, &rules, dt);
+        if let Err(at) = walk_route(&world, &graph, start, goal) {
+            panic!("the bot never reached the ledge; it is at {at}");
         }
-        panic!("the bot never reached the ledge; it is at {}", feet_of(&mover.body, mover.stance));
+    }
+
+    /// Breaks if a bot running at a block a meter high jumps from where the bake stood still and
+    /// runs into its face: the jump onto it is baked from rest, so the bot must stop to take it.
+    #[test]
+    fn a_bot_running_at_a_meter_high_block_gets_on_top() {
+        let volumes = [Volume::air(Room::new(Vec3::ZERO, Vec3::new(4.0, 4.0, 16.0))), Volume::solid(Room::new(Vec3::new(1.0, 0.0, 12.0), Vec3::new(3.0, 1.0, 13.0)))];
+        let mut world = CollisionWorld::default();
+        let faces = world.rebuild_volumes(&volumes);
+        let start = Vec3::new(1.75, 0.0, 1.25);
+        let graph = nav::graph(&world, &faces, &[], &MovementRules::default(), &[start]);
+        let goal = Vec3::new(1.75, 1.0, 12.25);
+        let on_top = graph.cell_at(goal).expect("no cell on the block");
+        let up = graph.path(graph.cell_at(start).unwrap(), on_top, |_, _| 0.0).unwrap();
+        assert!(up.iter().any(|link| link.leap.is_some_and(|leap| leap.run_up == 0.0)), "the jump onto the block is not baked from rest");
+        match walk_route(&world, &graph, start, goal) {
+            Ok(walled) => assert!(!walled, "the bot ran into the block's face rather than jumping onto it"),
+            Err(at) => panic!("the bot never got onto the block; it is at {at}"),
+        }
+    }
+
+    /// Breaks if a bot whose goal is a pickup on its own cell stands where it is: the route to it is
+    /// found and empty, and from the cell's far corner the pickup is out of reach.
+    #[test]
+    fn a_bot_on_a_pickups_cell_walks_onto_it() {
+        let mut world = CollisionWorld::default();
+        let faces = world.rebuild_volumes(&[Volume::air(Room::new(Vec3::ZERO, Vec3::new(4.0, 3.0, 4.0)))]);
+        let rules = MovementRules::default();
+        let mut graph = nav::graph(&world, &faces, &[], &rules, &[]);
+        let at = Vec3::new(2.25, 0.0, 2.25);
+        let pickup = crate::game::nav_field::Pickup::prop("health".into(), at);
+        graph.set_fields(crate::game::nav_field::bake(&world, &graph, &[], &rules, vec![pickup], vec![]));
+        let feet = graph.cells()[graph.cell_at(at).unwrap() as usize].feet + Vec3::new(0.2, 0.0, 0.2);
+        assert_eq!(graph.cell_at(feet), graph.cell_at(at), "the corner is on another cell");
+        let mut route = BotRoute::default();
+        plan(&mut route, &graph, 0, feet, Some(Goal::Pickup(0)), &RouteCosts::default(), &Gear::default(), &[]);
+        assert!(route.is_done() && !route.is_lost());
+        let input = follow(&mut route, &graph, feet, &Gear::default(), nav::TICK).expect("the bot stands still beside the pickup");
+        assert_eq!(input.yaw, aim_at(feet, at).0);
+        assert_eq!(input.movement, Vec2::Y);
+        assert_eq!(follow(&mut route, &graph, at, &Gear::default(), nav::TICK), None, "it walks on once on the pickup");
     }
 
     /// Breaks if a route walks through somebody it knows is there rather than round them, or one

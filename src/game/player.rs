@@ -1041,6 +1041,8 @@ pub fn step(
         }
     }
 
+    let walking = player.ground.is_some();
+
     // Read, never taken: `write_client_inputs` already consumed the edge,
     // and rollback replays this input.
     let jump = input.jump;
@@ -1118,7 +1120,11 @@ pub fn step(
     // probe and would creep up the slope at air speed.
     let landed = touched.iter().any(|n| n.y >= WALKABLE) && player.velocity.y <= LANDING_RISE;
     let rising = jumped || (player.ground.is_none() && player.velocity.y > 0.0 && !landed);
-    let ground = (!rising).then(|| world.ground(position, half, GROUND_PROBE, WALKABLE)).flatten();
+    // A body that walked off a floor this tick, over a crest or down a step, is held to the floor
+    // below if it is no further down than a step, as Source's `StayOnGround` does: a running body
+    // leaves a ramp's crest further in a tick than `GROUND_PROBE` reaches.
+    let reach = if walking && !jumped { STEP_HEIGHT } else { GROUND_PROBE };
+    let ground = (!rising).then(|| world.ground(position, half, reach, WALKABLE)).flatten();
     if let Some((resting, floor)) = ground {
         position = resting;
         // A landing settled by the probe touched nothing in the slide, so
@@ -1430,6 +1436,42 @@ mod tests {
             }
             assert!(landed.is_some(), "jumped at tick {jump_at} and never landed: {mover:?}");
             assert!(checked, "jumped at tick {jump_at}, landed too late to check: {landed:?}");
+        }
+    }
+
+    /// Breaks if a body running over a ramp's crest, up or down, leaves the floor: the floor turns
+    /// away from the move further in a tick than the ground probe reaches. The gentle ramp's
+    /// downward crest and the steep ramp's upward one were where it did.
+    #[test]
+    fn a_body_runs_over_a_ramps_crest_without_leaving_the_floor() {
+        use crate::game::collision::Hull;
+        let (up_foot, top_start, top_end, down_foot) = (-8.0, -4.0, 0.0, 4.0);
+        let corner = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
+        for rise in [2.0, 3.3] {
+            let mut collision = open_room();
+            collision.add_hulls([
+                Hull::triangle(corner(up_foot, 0.0, -5.0), corner(up_foot, 0.0, 5.0), corner(top_start, rise, 5.0)),
+                Hull::triangle(corner(up_foot, 0.0, -5.0), corner(top_start, rise, 5.0), corner(top_start, rise, -5.0)),
+                Hull::cuboid(corner(top_start, 0.0, -5.0), corner(top_end, rise, 5.0)),
+                Hull::triangle(corner(top_end, rise, -5.0), corner(top_end, rise, 5.0), corner(down_foot, 0.0, 5.0)),
+                Hull::triangle(corner(top_end, rise, -5.0), corner(down_foot, 0.0, 5.0), corner(down_foot, 0.0, -5.0)),
+            ]);
+            let rules = MovementRules::default();
+            let mut mover = Mover { player: Player { ground: Some(Vec3::Y), ..default() }, body: PhysicsBody::at(body_center_from_feet(Vec3::new(-9.5, 0.0, 0.0))), stance: Stance::Standing };
+            let input = PlayerInput { movement: Vec2::Y, yaw: -std::f32::consts::FRAC_PI_2, sprint: true, ..default() };
+            let floor_at = |x: f32| if x < up_foot { 0.0 } else if x < top_start { rise * (x - up_foot) / (top_start - up_foot) } else if x < top_end { rise } else if x < down_foot { rise * (down_foot - x) / (down_foot - top_end) } else { 0.0 };
+            let half = Stance::Standing.half_extents().x;
+            let mut highest_off = 0.0f32;
+            for _ in 0..(3.0 / TICK) as usize {
+                step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &collision, &rules, TICK);
+                let feet = mover.body.current.y - Stance::Standing.half_extents().y;
+                let x = mover.body.current.x;
+                let floor = (0..=8).map(|i| floor_at(x - half + 2.0 * half * i as f32 / 8.0)).fold(0.0, f32::max);
+                assert!(mover.player.on_ground(), "rising {rise} m, left the floor at x {x}, feet {feet}, floor {floor}");
+                highest_off = highest_off.max(feet - floor);
+            }
+            assert!(mover.body.current.x > down_foot, "rising {rise} m, the body never got over the ramps: {mover:?}");
+            assert!(highest_off < 0.1, "rising {rise} m, the feet rose {highest_off} m off the floor");
         }
     }
 
