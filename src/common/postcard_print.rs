@@ -179,7 +179,7 @@ const HEADING_INK: [u8; 3] = [170, 40, 30];
 const BODY_INK: [u8; 3] = [20, 20, 30];
 /// Pixels of a text card's largest and smallest heading and body text.
 const HEADING_PX: (f32, f32) = (56.0, 24.0);
-const BODY_PX: (f32, f32) = (52.0, 18.0);
+pub const BODY_PX: (f32, f32) = (52.0, 18.0);
 /// Lines are this many times the font's own line height apart.
 const LINE_SPACING: f32 = 1.1;
 
@@ -440,8 +440,13 @@ mod tests {
     fn a_text_card_keeps_its_words_inside_the_margin() {
         let font = nova_round();
         let card = text_postcard(&font, &TextCard { heading: Some("Tip".into()), body: "W ".repeat(80) });
-        for x in 0..WIDTH {
-            assert!(!is_ink(card.get_pixel(x, MARGIN_Y - 2)) || x < RIM + OUTLINE || x >= WIDTH - RIM - OUTLINE, "ink above the top margin at {x}");
+        let inside = RIM + OUTLINE..WIDTH - RIM - OUTLINE;
+        let inside_y = RIM + OUTLINE..HEIGHT - RIM - OUTLINE;
+        for y in inside_y.clone() {
+            for x in inside.clone() {
+                let in_margin = y < MARGIN_Y || y >= HEIGHT - MARGIN_Y || x < MARGIN_X || x >= WIDTH - MARGIN_X;
+                assert!(!in_margin || is_paper(card.get_pixel(x, y)), "ink in the margin at ({x}, {y})");
+            }
         }
         let inked = (MARGIN_Y..HEIGHT - MARGIN_Y).flat_map(|y| (MARGIN_X..WIDTH - MARGIN_X).map(move |x| (x, y)));
         assert!(inked.into_iter().any(|(x, y)| is_ink(card.get_pixel(x, y))), "no words were printed");

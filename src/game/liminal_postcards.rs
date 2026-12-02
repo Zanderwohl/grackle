@@ -1,6 +1,7 @@
 //! Postcards this machine prints for itself, shown beside the map's between fights: a tip, picked
 //! at random from `liminal.tips` each time the pre-game or the time between rounds starts. Each
-//! machine picks its own, in its own language, so nothing is sent.
+//! machine picks its own, in its own language, so nothing is sent. A language change prints the
+//! same tip again.
 
 use ab_glyph::FontVec;
 use bevy::prelude::*;
@@ -16,11 +17,17 @@ use crate::{get, get_random};
 #[derive(Resource, Default)]
 pub struct LiminalPostcards {
     tip: Option<Handle<Image>>,
+    printing: bool,
 }
 
 impl LiminalPostcards {
     pub fn tip(&self) -> Option<&Handle<Image>> {
         self.tip.as_ref()
+    }
+
+    /// A tip is being printed, so what is shown is about to change.
+    pub fn printing(&self) -> bool {
+        self.printing
     }
 
     #[cfg(test)]
@@ -34,7 +41,12 @@ impl LiminalPostcards {
 struct TextFont(Option<Vec<u8>>);
 
 #[derive(Resource, Default)]
-struct PrintingTip(Option<Task<Option<Image>>>);
+struct PrintingTip {
+    task: Option<Task<Option<Image>>>,
+    /// The tip picked last, and the language generation it was printed in.
+    seed: Option<u8>,
+    language: u64,
+}
 
 pub struct LiminalPostcardsPlugin;
 
@@ -46,7 +58,7 @@ impl Plugin for LiminalPostcardsPlugin {
             .add_systems(Startup, load_the_font)
             .add_systems(OnEnter(MatchPhase::PreGame), pick_a_tip)
             .add_systems(OnEnter(MatchPhase::BetweenRounds), pick_a_tip)
-            .add_systems(Update, take_the_printed_tip);
+            .add_systems(Update, (print_again_in_a_new_language, take_the_printed_tip).chain());
     }
 }
 
@@ -74,20 +86,33 @@ fn print(font: &[u8], card: &TextCard) -> Option<Image> {
     Some(with_mips(postcard_print::WIDTH, postcard_print::HEIGHT, printed.into_raw()))
 }
 
-/// A tip still printing from the last pick is dropped.
-fn pick_a_tip(font: Res<TextFont>, mut printing: ResMut<PrintingTip>) {
+/// A tip still printing is dropped.
+fn start_printing(seed: u8, font: &TextFont, printing: &mut PrintingTip, cards: &mut LiminalPostcards) {
+    printing.seed = Some(seed);
+    printing.language = crate::common::lang::generation();
     let Some(font) = font.0.clone() else { return };
-    let card = tip_card(rand::random::<u8>());
-    printing.0 = Some(AsyncComputeTaskPool::get().spawn(async move { print(&font, &card) }));
+    let card = tip_card(seed);
+    printing.task = Some(AsyncComputeTaskPool::get().spawn(async move { print(&font, &card) }));
+    cards.printing = true;
 }
 
-fn take_the_printed_tip(mut printing: ResMut<PrintingTip>, mut cards: ResMut<LiminalPostcards>, mut images: ResMut<Assets<Image>>) {
-    let Some(task) = printing.0.as_mut() else { return };
-    let Some(printed) = check_ready(task) else { return };
-    printing.0 = None;
-    if let Some(old) = cards.tip.take() {
-        images.remove(&old);
+fn pick_a_tip(font: Res<TextFont>, mut printing: ResMut<PrintingTip>, mut cards: ResMut<LiminalPostcards>) {
+    start_printing(rand::random::<u8>(), &font, &mut printing, &mut cards);
+}
+
+fn print_again_in_a_new_language(font: Res<TextFont>, mut printing: ResMut<PrintingTip>, mut cards: ResMut<LiminalPostcards>) {
+    if let Some(seed) = printing.seed.filter(|_| printing.language != crate::common::lang::generation()) {
+        start_printing(seed, &font, &mut printing, &mut cards);
     }
+}
+
+/// The old tip's handle is dropped rather than its image removed, so a card still showing it
+/// keeps it until that card is gone.
+fn take_the_printed_tip(mut printing: ResMut<PrintingTip>, mut cards: ResMut<LiminalPostcards>, mut images: ResMut<Assets<Image>>) {
+    let Some(task) = printing.task.as_mut() else { return };
+    let Some(printed) = check_ready(task) else { return };
+    printing.task = None;
+    cards.printing = false;
     cards.tip = printed.map(|image| images.add(image));
 }
 
@@ -105,7 +130,7 @@ mod tests {
             let card = tip_card(seed);
             assert!(!card.body.starts_with('<'), "liminal.tips is missing: {}", card.body);
             if seen.insert(card.body.clone()) {
-                let (_, size) = postcard_print::text_layer(&font, &card.body, width, height, (52.0, 18.0), [0, 0, 0]);
+                let (_, size) = postcard_print::text_layer(&font, &card.body, width, height, postcard_print::BODY_PX, [0, 0, 0]);
                 assert!(size >= 32.0, "\"{}\" fits only at {size} px", card.body);
             }
         }

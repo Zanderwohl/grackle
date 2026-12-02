@@ -335,17 +335,21 @@ impl Plugin for PostcardHudPlugin {
 }
 
 /// Every card to show, in order of priority: the map's first two, the tip, then the rest of the
-/// map's.
-fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards) -> Vec<(Handle<Image>, Spot)> {
+/// map's. The tip only before and after a match, not over a picker opened during one.
+fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, between_matches: bool) -> Vec<(Handle<Image>, Spot)> {
     let mut shown: Vec<(Handle<Image>, Spot)> = map.iter().map(|card| (card.clone(), Spot::Map)).collect();
-    if let Some(tip) = liminal.tip() {
+    if let Some(tip) = liminal.tip().filter(|_| between_matches) {
         shown.insert(shown.len().min(2), (tip.clone(), Spot::BottomMiddle));
     }
     shown
 }
 
+fn between_matches(phase: Option<MatchPhase>) -> bool {
+    matches!(phase, Some(MatchPhase::PreGame | MatchPhase::BetweenRounds))
+}
+
 fn wanted(phase: Option<MatchPhase>, held: &MouseHeld) -> bool {
-    held.team_picker || matches!(phase, Some(MatchPhase::PreGame | MatchPhase::BetweenRounds))
+    held.team_picker || between_matches(phase)
 }
 
 /// A node's on-screen box in logical pixels, its `UiTransform` included.
@@ -372,12 +376,15 @@ fn show_the_postcards(
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     kept_clear: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<KeptClear>>,
     mut roots: Query<(Entity, &mut PostcardRoot)>,
-    mut cards: Query<(&mut PostcardCard, &mut Node, &mut UiTransform)>,
+    mut cards: Query<(&mut PostcardCard, &mut Node, &mut UiTransform, &mut ImageNode)>,
     time: Res<Time<Real>>,
     mut layout: Local<Layout>,
 ) {
+    // While a tip prints, what is up stays up, so a tip landing a moment after the cards does not
+    // fly them all out and in again.
     let shown = match wanted(phase_of(&phase), &held) {
-        true => shown_cards(printed.as_ref().map_or(&[][..], |printed| printed.cards()), &liminal),
+        true if liminal.printing() => layout.pictures.clone(),
+        true => shown_cards(printed.as_ref().map_or(&[][..], |printed| printed.cards()), &liminal, between_matches(phase_of(&phase))),
         false => Vec::new(),
     };
     let Ok(window) = windows.single() else { return };
@@ -403,6 +410,14 @@ fn show_the_postcards(
         }
     }
     let staying = roots.iter().filter(|(_, root)| root.leaving_until.is_none()).count();
+    if staying > 0 && layout.pictures != shown && only_pictures_changed(&layout.pictures, &shown) {
+        for (card, _, _, mut image) in cards.iter_mut().filter(|(card, ..)| !card.leaving) {
+            if let Some((picture, _)) = shown.get(card.index) {
+                image.image = picture.clone();
+            }
+        }
+        layout.pictures = shown.clone();
+    }
     if layout.pictures != shown || (staying == 0) == !shown.is_empty() {
         for (_, mut root) in &mut roots {
             if root.leaving_until.is_none() {
@@ -410,7 +425,7 @@ fn show_the_postcards(
                 root.leaving_until = Some(now + last * STAGGER + FLY_OUT_SECONDS);
             }
         }
-        for (mut card, _, _) in &mut cards {
+        for (mut card, ..) in &mut cards {
             if !card.leaving {
                 card.leaving = true;
                 let from = card.flight.at(now);
@@ -438,7 +453,7 @@ fn show_the_postcards(
         layout.window = window;
         layout.cards = lay_out(window, &taken, &spots(&shown));
         layout.taken = taken;
-        for (mut card, _, _) in cards.iter_mut().filter(|(card, _, _)| !card.leaving) {
+        for (mut card, ..) in cards.iter_mut().filter(|(card, ..)| !card.leaving) {
             let from = card.flight.at(now);
             let to = layout.cards.get(card.index).copied().flatten().unwrap_or_else(|| from.below(window));
             // Only a card at rest waits its turn; one already moving turns toward its new place.
@@ -450,7 +465,7 @@ fn show_the_postcards(
         }
     }
 
-    for (card, mut node, mut transform) in &mut cards {
+    for (card, mut node, mut transform, _) in &mut cards {
         let at = card.flight.at(now);
         let placed = card_node(&at);
         if node.left != placed.left || node.top != placed.top || node.width != placed.width {
@@ -461,6 +476,11 @@ fn show_the_postcards(
             transform.rotation = rotation;
         }
     }
+}
+
+/// The same cards in the same spots, some showing a new picture, as a tip printed again.
+fn only_pictures_changed(before: &[(Handle<Image>, Spot)], after: &[(Handle<Image>, Spot)]) -> bool {
+    before.len() == after.len() && before.iter().zip(after).all(|((_, a), (_, b))| a == b)
 }
 
 fn spots(shown: &[(Handle<Image>, Spot)]) -> Vec<Spot> {
@@ -573,11 +593,12 @@ mod tests {
     fn the_tip_comes_after_the_maps_first_two_cards() {
         let map = [Handle::<Image>::default(), Handle::default(), Handle::default()];
         let mut liminal = LiminalPostcards::default();
-        assert!(shown_cards(&map, &liminal).iter().all(|(_, spot)| *spot == Spot::Map));
+        assert!(shown_cards(&map, &liminal, true).iter().all(|(_, spot)| *spot == Spot::Map));
         liminal.set_tip_for_test(Handle::default());
-        assert_eq!(spots(&shown_cards(&map, &liminal)), [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map]);
-        assert_eq!(spots(&shown_cards(&map[..1], &liminal)), [Spot::Map, Spot::BottomMiddle]);
-        assert_eq!(spots(&shown_cards(&[], &liminal)), [Spot::BottomMiddle]);
+        assert_eq!(spots(&shown_cards(&map, &liminal, true)), [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map]);
+        assert_eq!(spots(&shown_cards(&map[..1], &liminal, true)), [Spot::Map, Spot::BottomMiddle]);
+        assert_eq!(spots(&shown_cards(&[], &liminal, true)), [Spot::BottomMiddle]);
+        assert!(shown_cards(&map, &liminal, false).iter().all(|(_, spot)| *spot == Spot::Map), "the tip showed over a picker mid-match");
     }
 
     #[test]
