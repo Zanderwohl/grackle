@@ -89,6 +89,9 @@ pub struct BotIntent {
     pub hold: bool,
     /// Where a bot that has reached its camp keeps watch, at eye height. Written by `think`.
     pub watch: Option<Vec3>,
+    /// Runs onto the goal at full speed rather than easing off: a path walker's goal is always a
+    /// meter ahead, so easing in would hold it at a crawl.
+    pub rush: bool,
 }
 
 /// What [`steer_bots`] last put on a bot's legs, so the next move eases from it instead of
@@ -244,6 +247,10 @@ impl BotRoute {
     /// Planned, and nothing left to take: arrived, or the goal cannot be reached.
     pub fn is_done(&self) -> bool {
         self.planned.is_some() && self.ahead().is_empty()
+    }
+
+    pub fn planned_goal(&self) -> Option<Goal> {
+        self.planned.map(|(goal, _)| goal)
     }
 
     /// Planned, and no way there was found.
@@ -520,6 +527,7 @@ pub fn steer_bots(
                 }
                 // Along the route: a goal above or behind a wall is near in a line but far by path.
                 let arriving = match (intent.goal, nav.as_deref()) {
+                    _ if intent.rush => 1.0,
                     (Some(Goal::Place(_)), Some(nav)) if route.ahead().iter().all(|link| link.leap.is_none()) => {
                         let cells = nav.graph().cells();
                         let left = route
@@ -584,7 +592,8 @@ pub fn steer_bots(
 }
 
 /// Bodies whose seat is gone go with it.
-fn retire_bots(mut commands: Commands, bodies: Query<(Entity, &BotOf)>, seats: Query<(), With<BotSeat>>) {
+#[allow(clippy::type_complexity)]
+fn retire_bots(mut commands: Commands, bodies: Query<(Entity, &BotOf)>, seats: Query<(), Or<(With<BotSeat>, With<crate::game::path_walker::PathWalkerSeat>)>>) {
     for (body, seat) in &bodies {
         if !seats.contains(seat.0) {
             commands.entity(body).despawn();

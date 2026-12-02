@@ -55,7 +55,7 @@ impl GizmoVisibility {
             "prop" | "weapon_pickup" => self.props,
             "spectator_camera" => self.spectator_cameras,
             "decal" => self.decals,
-            "animation_display" => self.animation_displays,
+            "animation_display" | "path_walkers" => self.animation_displays,
             "animation_grid" => self.animation_grids,
             "mirror" => self.mirrors,
             "trigger" => self.triggers,

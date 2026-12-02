@@ -95,6 +95,32 @@ not resolve (its run is broken there), an arc through three points on one line
 (drawn straight), and a line or arc whose ends stand in one place (its run is
 broken there).
 
+## Path walkers
+
+The **Path Walkers** tool, in the toolbar's animation group, takes one path
+(selected first, or picked) and makes a `PathWalkers` feature. Its inspector
+picks the path, the seconds between walkers, how many may be on the path at
+once (1 to 20), and the classes: **All** sends every class in turn and starts
+again, **Shuffle** sends every class once in a shuffled order, then
+shuffles again, and below a separator each class sends only that class. Its entity carries a `WalkerDispatch`.
+
+In a round, while the match is live, the authority sends a walker whenever the
+interval is up and fewer than the most are walking (`dispatch_walkers` in
+[`src/game/path_walker.rs`](../src/game/path_walker.rs)). A walker is a bot
+body standing on the path's start, facing along it, with a `PathWalkerSeat`
+holding its `Identity`: it is dealt a bot name and has a standing, on no team.
+It has no senses, so it never thinks, looks for enemies or fires.
+
+`walk_paths` cuts every run of the `PathLine`, in order, into points a meter apart and
+sets one after another as the bot's goal, which `steer_bots` routes to over the
+nav graph, because a straight line between two nodes leaves a curve. A point is
+reached within 10 cm, or once the route to it ends, since a route ends on the
+nav cell holding its goal (cells are 50 cm across). `BotIntent::rush` keeps the
+bot at full speed, where a route otherwise eases in over its last 1.5 m, and it
+sprints. At the last point it takes 1000 damage from the map. Where no nav
+cell is under it (bots switched off, or off the graph's edge) it runs straight
+at each point, and it runs straight at a point no route reaches.
+
 ## Checklist
 
 - [x] Feature, serialization, curves, height interpolation.
@@ -108,5 +134,6 @@ broken there).
 - [ ] Inserting a point into a span by clicking on the path.
 - [ ] Width per path, and height above the floor per path, once a consumer
   needs them.
-- [ ] A consumer: payload, tower defense lanes, or bot routes.
+- [x] Path walkers, for watching bots run a path.
+- [ ] A gamemode consumer: payload, tower defense lanes.
 - [ ] Postcards and `map_stats` drawing paths.

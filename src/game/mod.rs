@@ -26,6 +26,7 @@ pub mod body_mesh;
 pub mod chat;
 pub mod chat_window;
 pub mod bot;
+pub mod path_walker;
 pub mod match_cycle;
 pub mod match_banner;
 pub mod top_banner;

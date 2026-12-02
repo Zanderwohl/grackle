@@ -25,5 +25,6 @@ pub mod block;
 pub mod stairs;
 pub mod footprint_block;
 pub mod path;
+pub mod path_walkers;
 pub mod transmogrify;
 pub mod volume_order;

@@ -434,7 +434,8 @@ mod tests {
                 (PointRef::absolute(8.0, 0.0, 2.0), Vec3::new(8.0, 0.0, 2.0)),
             ];
             let kinds = [SpanKind::Line, SpanKind::Arc, SpanKind::Bezier, SpanKind::BSpline];
-            timeline.apply_feature(Box::new(EditorPath::from_chain(&points, &kinds, false).unwrap()));
+            let path = timeline.apply_feature(Box::new(EditorPath::from_chain(&points, &kinds, false).unwrap()));
+            timeline.apply_feature(Box::new(crate::editor::path_walkers::PathWalkers::new(path)));
         }
         timeline
     }

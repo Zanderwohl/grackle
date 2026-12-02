@@ -117,7 +117,7 @@ pub fn run() {
             EditorInputPlugin,
             NetPlugin,
             NetTransportPlugin,
-            (NetBodiesPlugin, crate::game::bot::BotPlugin, crate::game::bot_sense::BotSensePlugin, crate::game::bot_think::BotThinkPlugin, crate::game::bot_fight::BotFightPlugin, crate::game::pull_table::PullTablePlugin),
+            (NetBodiesPlugin, crate::game::bot::BotPlugin, crate::game::path_walker::PathWalkerPlugin, crate::game::bot_sense::BotSensePlugin, crate::game::bot_think::BotThinkPlugin, crate::game::bot_fight::BotFightPlugin, crate::game::pull_table::PullTablePlugin),
             NetMenuPlugin,
             MulticamPlugin {
                 test_scene: false,

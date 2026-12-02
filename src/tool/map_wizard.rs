@@ -116,6 +116,7 @@ const MIRROR: &[MapStep] = &[
 const RETARGET: &[MapStep] = &[MapStep { kind: MapKind::NamedPoint, name: "tools.step.measured_from", prompt: "tools.pick.measured_from" }];
 const CHAIN: &[MapStep] = &[MapStep { kind: MapKind::Chain, name: "tools.step.points", prompt: "tools.pick.points" }];
 const SOURCES: &[MapStep] = &[MapStep { kind: MapKind::Features, name: "tools.step.sources", prompt: "tools.pick.sources" }];
+const A_PATH: &[MapStep] = &[MapStep { kind: MapKind::Features, name: "tools.step.path", prompt: "tools.pick.path" }];
 
 fn anywhere(_: &[Vec3], at: Vec3) -> Option<Vec3> {
     Some(at)
@@ -150,6 +151,14 @@ fn mirror_build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Optio
         _ => None,
     });
     Some(Box::new(Mirror::new(center).with_sources(sources.collect())))
+}
+
+fn path_walkers_build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
+    let path = steps.first()?.iter().find_map(|pick| match pick {
+        MapPick::Feature(id) => Some(*id),
+        _ => None,
+    })?;
+    Some(Box::new(crate::editor::path_walkers::PathWalkers::new(path)))
 }
 
 fn retarget_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
@@ -191,6 +200,7 @@ pub const ENTRIES: &[MapEntry] = &[
         preview: crate::tool::footprint::preview,
     },
     MapEntry { tool: Tools::Path, steps: CHAIN, place: anywhere, build: crate::tool::path::build, preview: crate::tool::path::preview },
+    MapEntry { tool: Tools::PathWalkers, steps: A_PATH, place: anywhere, build: path_walkers_build, preview: nothing },
     MapEntry { tool: Tools::Mirror, steps: MIRROR, place: anywhere, build: mirror_build, preview: point_preview::<Mirror> },
     MapEntry { tool: Tools::Retarget, steps: RETARGET, place: anywhere, build: retarget_build, preview: nothing },
     MapEntry { tool: Tools::MirrorSources, steps: SOURCES, place: anywhere, build: retarget_build, preview: nothing },
@@ -240,7 +250,11 @@ impl Steps for MapSteps<'_> {
             (MapKind::Corners, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() >= 3,
             (MapKind::Features, MapPick::Feature(id)) => {
                 let before = self.editing.is_none_or(|editing| prior_features(self.features, editing).contains(id));
-                self.features.features_map().contains_key(id) && !has.contains(pick) && before
+                let kind = match self.entry.tool {
+                    Tools::PathWalkers => has.is_empty() && self.features.get_feature(id).is_some_and(|feature| feature.object().path().is_some()),
+                    _ => true,
+                };
+                self.features.features_map().contains_key(id) && !has.contains(pick) && before && kind
             }
             _ => false,
         }

@@ -1,0 +1,318 @@
+//! Bots a [`PathWalkers`](crate::editor::path_walkers::PathWalkers) feature sends down its path,
+//! which run it at full speed and die at its end. A walker has no senses, so `think` and `fight`
+//! skip it, and [`walk_paths`] is the only writer of its [`BotIntent`].
+//!
+//! The path is cut into points a meter apart and the walker is routed to each in turn, since a
+//! straight line between a curve's nodes leaves the curve. With no nav cell under it, or no route
+//! to a point, it walks straight at the point. See `documentation/paths.md`.
+
+use bevy::prelude::*;
+use lightyear::prelude::*;
+use rand::seq::SliceRandom;
+
+use crate::common::app_mode::AppMode;
+use crate::common::class::{Class, Stance};
+use crate::common::damage::{Cause, Damage, DamageSource, Damageable, How, NextPlayerId};
+use crate::common::game_rules::GameRules;
+use crate::common::match_phase::live;
+use crate::common::net::{has_authority, NetRole};
+use crate::common::player_color::lowest_free;
+use crate::common::weapon::WeaponCatalog;
+use crate::editor::editable::FeatureTimeline;
+use crate::editor::path::PathLine;
+use crate::editor::path_walkers::{ClassOrder, WalkerDispatch};
+use crate::game::bot::{aim_at, feet_of, BotIntent, BotOf, BotRoute, BotStride, Goal};
+use crate::game::damage::DamageSystems;
+use crate::game::player::{spawn_player, PhysicsBody, Player, Spawn};
+use crate::game::respawn::{HueStart, Identity, OurIdentity, Seat};
+use crate::tool::nav_bake::NavBake;
+
+/// Meters between the points a walker is routed to, along the path.
+const POINT_SPACING: f32 = 1.0;
+/// Meters across the floor within which a point counts as reached.
+const REACHED: f32 = 0.1;
+/// Enough to kill any class.
+const END_DAMAGE: u32 = 1000;
+
+/// Holds a walker's [`Identity`], so it has a name and a standing. Despawned with its body.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct PathWalkerSeat {
+    /// The [`WalkerDispatch`] that sent it.
+    pub dispatch: Entity,
+}
+
+#[derive(Component, Clone, Debug)]
+pub struct PathWalker {
+    points: Vec<Vec3>,
+    /// Past the last point once it has been sent its end.
+    next: usize,
+    /// A point no route reached, walked to straight. Without it the goal would be set again and
+    /// the same lost route replanned every other tick.
+    straight_to: Option<usize>,
+}
+
+#[derive(Component, Clone, Debug, Default)]
+struct Dispatched {
+    until_next: f32,
+    /// Walkers sent, for [`ClassOrder::All`].
+    sent: usize,
+    /// Classes still to send this time round, for [`ClassOrder::Shuffle`].
+    deck: Vec<Class>,
+}
+
+impl Dispatched {
+    fn next_class(&mut self, order: ClassOrder) -> Option<Class> {
+        let classes = Class::known();
+        let class = match order {
+            ClassOrder::All => classes.get(self.sent % classes.len().max(1)).copied(),
+            ClassOrder::Shuffle => {
+                if self.deck.is_empty() {
+                    self.deck = classes;
+                    self.deck.shuffle(&mut rand::rng());
+                }
+                self.deck.pop()
+            }
+            ClassOrder::Only(class) => Some(class),
+        };
+        self.sent += 1;
+        class
+    }
+}
+
+/// Spaced across the floor, ignoring height; the end is always included.
+fn every_meter(run: &[Vec3]) -> Vec<Vec3> {
+    let mut points: Vec<Vec3> = run.first().copied().into_iter().collect();
+    let mut since = 0.0;
+    for pair in run.windows(2) {
+        let step = (pair[1] - pair[0]).xz().length();
+        let mut along = POINT_SPACING - since;
+        while along <= step {
+            points.push(pair[0].lerp(pair[1], along / step));
+            along += POINT_SPACING;
+        }
+        since = (since + step) % POINT_SPACING;
+    }
+    if let Some(end) = run.last()
+        && points.last().is_none_or(|last| last.xz().distance(end.xz()) > 1e-3)
+    {
+        points.push(*end);
+    }
+    points
+}
+
+#[allow(clippy::too_many_arguments)]
+fn dispatch_walkers(
+    mut commands: Commands,
+    time: Res<Time>,
+    role: Option<Res<NetRole>>,
+    features: Res<FeatureTimeline>,
+    lines: Query<&PathLine>,
+    mut dispatches: Query<(Entity, &WalkerDispatch, Option<&mut Dispatched>)>,
+    seats: Query<&PathWalkerSeat>,
+    identities: Query<&Identity>,
+    (mut ids, hue_start, rules, catalog, us): (ResMut<NextPlayerId>, Option<Res<HueStart>>, Res<GameRules>, Res<WeaponCatalog>, Option<Res<OurIdentity>>),
+) {
+    let hosting = matches!(role.as_deref(), Some(NetRole::Listen { .. }));
+    let mut hues: Vec<usize> = identities.iter().chain(us.as_deref().map(|us| &us.0)).map(|who| who.color).collect();
+    for (dispatch, settings, state) in &mut dispatches {
+        let Some(mut state) = state else {
+            commands.entity(dispatch).insert(Dispatched::default());
+            continue;
+        };
+        state.until_next -= time.delta_secs();
+        let walking = seats.iter().filter(|seat| seat.dispatch == dispatch).count();
+        if state.until_next > 0.0 || walking >= settings.most as usize {
+            continue;
+        }
+        let line = features.get_feature(&settings.path).and_then(|path| path.object().entity()).and_then(|path| lines.get(path).ok());
+        let Some(line) = line else { continue };
+        let points: Vec<Vec3> = line.0.iter().flat_map(|run| every_meter(run)).collect();
+        if points.len() < 2 {
+            continue;
+        }
+        let Some(class) = state.next_class(settings.order) else { continue };
+        state.until_next = settings.every;
+
+        let color = lowest_free(hues.iter().copied());
+        hues.push(color);
+        let who = Identity { id: ids.allocate(), seat: Seat::Playing(None), color, class: Some(class) };
+        let seat = commands.spawn((PathWalkerSeat { dispatch }, who, Name::new("Path walker seat"))).id();
+        let spawn = Spawn { feet: points[0], yaw: aim_at(points[0], points[1]).0, side: None };
+        let start = hue_start.as_deref().copied().unwrap_or(HueStart(0.0));
+        let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules.0, &catalog);
+        commands.entity(body).insert((
+            BotOf(seat),
+            BotIntent::default(),
+            BotRoute::default(),
+            BotStride::default(),
+            PathWalker { points, next: 1, straight_to: None },
+            Name::new("Path walker"),
+        ));
+        if hosting {
+            commands.entity(body).insert(Replicate::to_clients(NetworkTarget::All));
+        }
+    }
+}
+
+#[allow(clippy::type_complexity)]
+fn walk_paths(
+    nav: Option<Res<NavBake>>,
+    mut walkers: Query<(Entity, &mut PathWalker, &PhysicsBody, &Stance, &Player, &BotRoute, &Damageable, &mut BotIntent)>,
+    mut damage: MessageWriter<Damage>,
+) {
+    for (body, mut walker, physics, stance, player, route, health, mut intent) in &mut walkers {
+        if !health.is_alive() || walker.next >= walker.points.len() {
+            continue;
+        }
+        let feet = feet_of(physics, *stance);
+        // A route ends on the cell holding its goal, which may be farther than `REACHED` from it.
+        while let Some(target) = walker.points.get(walker.next).copied() {
+            let routed = route.planned_goal() == Some(Goal::Place(target)) && route.is_done() && !route.is_lost();
+            if (feet - target).xz().length() > REACHED && !routed {
+                break;
+            }
+            walker.next += 1;
+        }
+        let Some(target) = walker.points.get(walker.next).copied() else {
+            damage.write(Damage { target: body, source: DamageSource::World, amount: END_DAMAGE, point: physics.current, from: None, kill_shove: None, cause: Cause::of(None, How::Other) });
+            continue;
+        };
+        if route.planned_goal() == Some(Goal::Place(target)) && route.is_lost() {
+            walker.straight_to = Some(walker.next);
+        }
+        let on_the_graph = nav.as_deref().is_some_and(|nav| nav.graph().cell_at(feet).is_some());
+        let wanted = if on_the_graph && walker.straight_to != Some(walker.next) {
+            BotIntent { goal: Some(Goal::Place(target)), sprint: true, rush: true, ..default() }
+        } else {
+            BotIntent { look_at: Some(target + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, ..default() }
+        };
+        if *intent != wanted {
+            *intent = wanted;
+        }
+    }
+}
+
+/// Also when the dispatch that sent it is gone.
+fn retire_walkers(mut commands: Commands, seats: Query<(Entity, &PathWalkerSeat)>, bodies: Query<&BotOf>, dispatches: Query<(), With<WalkerDispatch>>) {
+    for (seat, of) in &seats {
+        if !dispatches.contains(of.dispatch) || !bodies.iter().any(|body| body.0 == seat) {
+            commands.entity(seat).despawn();
+        }
+    }
+}
+
+fn clear_walkers(mut commands: Commands, seats: Query<Entity, With<PathWalkerSeat>>, dispatched: Query<Entity, With<Dispatched>>) {
+    for seat in &seats {
+        commands.entity(seat).despawn();
+    }
+    for dispatch in &dispatched {
+        commands.entity(dispatch).remove::<Dispatched>();
+    }
+}
+
+pub struct PathWalkerPlugin;
+
+impl Plugin for PathWalkerPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<NextPlayerId>()
+            .add_systems(
+                Update,
+                (dispatch_walkers.run_if(live), retire_walkers).run_if(has_authority).run_if(in_state(AppMode::Play)),
+            )
+            .add_systems(FixedUpdate, walk_paths.in_set(DamageSystems::Deal).run_if(has_authority).run_if(in_state(AppMode::Play)))
+            .add_systems(OnEnter(AppMode::Play), clear_walkers)
+            .add_systems(OnExit(AppMode::Play), clear_walkers);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Breaks if the points are not a meter apart along the path, or miss its end.
+    #[test]
+    fn a_path_is_cut_into_points_a_meter_apart_ending_at_its_end() {
+        let run = [Vec3::ZERO, Vec3::new(2.5, 0.0, 0.0), Vec3::new(2.5, 1.0, 1.0)];
+        let points = every_meter(&run);
+        assert_eq!(points.len(), 5, "{points:?}");
+        assert!(points[2].distance(Vec3::new(2.0, 0.0, 0.0)) < 1e-5);
+        assert!(points[3].distance(Vec3::new(2.5, 0.5, 0.5)) < 1e-5, "a meter on, round the corner: {}", points[3]);
+        assert_eq!(*points.last().unwrap(), Vec3::new(2.5, 1.0, 1.0));
+    }
+
+    /// Breaks if a walker is not steered at full speed, or is sent its end other than once.
+    #[test]
+    fn a_walker_runs_to_each_point_and_takes_its_end_at_the_last() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        world.init_resource::<Messages<Damage>>();
+        let stance = Stance::Standing;
+        let body_at = |feet: Vec3| PhysicsBody::at(feet + Vec3::Y * stance.half_extents().y);
+        let points = vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0)];
+        let walker = world
+            .spawn((PathWalker { points, next: 1, straight_to: None }, body_at(Vec3::ZERO), stance, Player::default(), BotRoute::default(), Damageable::with_health(125), BotIntent::default()))
+            .id();
+        world.run_system_once(walk_paths).unwrap();
+        let intent = world.get::<BotIntent>(walker).unwrap().clone();
+        assert!(intent.rush && intent.sprint && intent.advance == 1.0, "{intent:?}");
+        assert_eq!(intent.look_at.map(|at| at.xz()), Some(Vec2::new(1.0, 0.0)), "with no nav graph it looks at its next point");
+        assert!(world.resource::<Messages<Damage>>().is_empty());
+
+        *world.get_mut::<PhysicsBody>(walker).unwrap() = body_at(Vec3::new(1.05, 0.0, 0.0));
+        world.run_system_once(walk_paths).unwrap();
+        assert_eq!(world.get::<BotIntent>(walker).unwrap().look_at.map(|at| at.xz()), Some(Vec2::new(2.0, 0.0)), "it did not move on");
+        *world.get_mut::<PhysicsBody>(walker).unwrap() = body_at(Vec3::new(2.05, 0.0, 0.0));
+        world.run_system_once(walk_paths).unwrap();
+        world.run_system_once(walk_paths).unwrap();
+        let mut reader = world.resource::<Messages<Damage>>().get_cursor();
+        let sent: Vec<u32> = reader.read(world.resource::<Messages<Damage>>()).map(|damage| damage.amount).collect();
+        assert_eq!(sent, vec![END_DAMAGE], "the end was sent other than once");
+    }
+
+    /// Breaks if a walker on an empty nav graph skips points.
+    #[test]
+    fn a_walker_with_no_graph_under_it_walks_straight_and_skips_nothing() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        world.init_resource::<Messages<Damage>>();
+        world.insert_resource(NavBake::holding(crate::game::nav::NavGraph::default()));
+        let stance = Stance::Standing;
+        let points = vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0)];
+        let mut lost = BotRoute::default();
+        crate::game::bot::plan_for_test(&mut lost, &crate::game::nav::NavGraph::default(), Vec3::ZERO, Goal::Place(points[1]));
+        let walker = world
+            .spawn((
+                PathWalker { points, next: 1, straight_to: None },
+                PhysicsBody::at(Vec3::Y * stance.half_extents().y),
+                stance,
+                Player::default(),
+                lost,
+                Damageable::with_health(125),
+                BotIntent::default(),
+            ))
+            .id();
+        for _ in 0..4 {
+            world.run_system_once(walk_paths).unwrap();
+        }
+        assert_eq!(world.get::<PathWalker>(walker).unwrap().next, 1);
+        assert_eq!(world.get::<BotIntent>(walker).unwrap().look_at.map(|at| at.xz()), Some(Vec2::new(1.0, 0.0)));
+        assert!(world.resource::<Messages<Damage>>().is_empty());
+    }
+
+    /// Breaks if All skips a class or Shuffle sends one twice before every class has gone.
+    #[test]
+    fn all_goes_in_order_and_shuffle_sends_each_class_once_a_round() {
+        let classes = Class::known();
+        let mut all = Dispatched::default();
+        let sent: Vec<Class> = (0..classes.len() * 2).filter_map(|_| all.next_class(ClassOrder::All)).collect();
+        assert_eq!(sent[..classes.len()], classes[..]);
+        assert_eq!(sent[classes.len()..], classes[..]);
+
+        let mut shuffled = Dispatched::default();
+        let mut first: Vec<Class> = (0..classes.len()).filter_map(|_| shuffled.next_class(ClassOrder::Shuffle)).collect();
+        first.sort_by_key(|class| class.as_str());
+        let mut expected = classes.clone();
+        expected.sort_by_key(|class| class.as_str());
+        assert_eq!(first, expected);
+    }
+}

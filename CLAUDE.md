@@ -2980,6 +2980,15 @@ first point closes a loop. A selected path has a handle per node
 (`src/tool/path_drag.rs`), and the inspector reshapes, splits, reverses and
 removes.
 
+**Path Walkers** ([`src/editor/path_walkers.rs`](src/editor/path_walkers.rs),
+[`src/game/path_walker.rs`](src/game/path_walker.rs)), in the toolbar's animation group, is
+the one consumer so far: picked onto a path, it sends a bot down it every few seconds in a round,
+up to 20 at once, each class in turn, shuffled, or one class, which sprints the `PathLine` and takes 1000
+damage from the map at its end. A walker is a bot body (`BotOf` a `PathWalkerSeat`, which holds
+its `Identity`, so it is named and on the scoreboard) with no senses, so `think` and `fight`
+pass it over; `walk_paths` routes it over the nav graph to one point after another a meter
+apart, with `BotIntent::rush` so it never eases in, and walks straight at each without a graph.
+
 ## Mirroring half a map
 
 A **Mirror** ([`src/editor/mirror.rs`](src/editor/mirror.rs)) is a feature
@@ -4281,7 +4290,7 @@ The core abstraction is `FeatureTrait` in
 [`src/editor/editable.rs`](src/editor/editable.rs) — a `#[typetag::serde]`
 trait object. Implementors today: `GlobalPoint`, `GracklePointLight`,
 `EditorRoom`, `FootprintRoom`, `FootprintBlock`, `EditorTrigger`, `EditorBlock`, `EditorStairs`, `SpawnPoint`, `SpectatorCamera`, `EditorDecal`, `Prop`, `WeaponPickup`,
-`AnimationDisplay`, `AnimationGrid`, `Mirror` and `EditorPath`.
+`AnimationDisplay`, `AnimationGrid`, `PathWalkers`, `Mirror` and `EditorPath`.
 
 A feature does not store bare coordinates. It stores `PointRef`s, which are
 per-axis absolute-or-relative references to *another feature's named point*.

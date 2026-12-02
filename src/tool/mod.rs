@@ -125,6 +125,7 @@ pub enum Tools {
     WeaponPickup,
     AnimationDisplay,
     AnimationGrid,
+    PathWalkers,
     Room,
     Block,
     Trigger,
@@ -153,6 +154,7 @@ impl Tools {
             Self::WeaponPickup => get!("tools.weapon_pickup"),
             Self::AnimationDisplay => get!("tools.animation_display"),
             Self::AnimationGrid => get!("tools.animation_grid"),
+            Self::PathWalkers => get!("tools.path_walkers"),
             Self::Room => get!("tools.room"),
             Self::Block => get!("tools.block"),
             Self::Trigger => get!("tools.trigger"),
@@ -180,6 +182,7 @@ impl Tools {
             Self::WeaponPickup => "rifle",
             Self::AnimationDisplay => "runner",
             Self::AnimationGrid => "two_runners",
+            Self::PathWalkers => "runner_on_path",
             Self::Room => "cube_hollow",
             Self::Block => "cube_solid",
             Self::Trigger => "cube_exclamation",
@@ -275,7 +278,7 @@ const TOOLBAR: &[ToolGroup] = &[
     ]),
     ToolGroup::One(Tools::Path),
     ToolGroup::One(Tools::Mirror),
-    ToolGroup::Split("animation", &[Tools::AnimationDisplay, Tools::AnimationGrid]),
+    ToolGroup::Split("animation", &[Tools::AnimationDisplay, Tools::AnimationGrid, Tools::PathWalkers]),
 ];
 
 #[cfg(test)]
