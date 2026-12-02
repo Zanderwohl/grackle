@@ -31,7 +31,6 @@ impl Plugin for PathDragPlugin {
     }
 }
 
-/// A node's handle, and whether the node is a control.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PathHandle {
     pub node: SketchId,
@@ -45,8 +44,7 @@ pub struct PathDragState {
     idle: Option<Handle<HandleMaterial>>,
     control: Option<Handle<HandleMaterial>>,
     highlight: Option<Handle<HandleMaterial>>,
-    /// The path and the handles made for it: a node added or taken away, or
-    /// one turned from an end into a control, is a new set.
+    /// A node added, removed or turned into a control makes a new set.
     tracked: Option<(FeatureId, Vec<PathHandle>)>,
     grabbed: Option<SketchId>,
 }

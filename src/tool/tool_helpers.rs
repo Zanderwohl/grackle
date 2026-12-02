@@ -81,8 +81,11 @@ pub fn compute_cursor(
 
     let cursor = match multicam.axis {
         CameraAxis::None => {
-            return nearest_wall(&volumes.volumes(), &world_pos)
-                .map(|(_, pos)| if snap { snap_vec3(pos, snap_granularity) } else { pos });
+            // Stairs are no volume, so the walls alone would put the cursor through a flight.
+            let stairs = world_surface::ray_from_inside(&volumes.stairs_faces(), &world_pos);
+            let wall = nearest_wall(&volumes.volumes(), &world_pos);
+            let nearest = [wall, stairs].into_iter().flatten().min_by(|(a, _), (b, _)| a.total_cmp(b));
+            return nearest.map(|(_, pos)| if snap { snap_vec3(pos, snap_granularity) } else { pos });
         }
         CameraAxis::X => Vec3::new(last_position.x, world_pos.origin.y, world_pos.origin.z),
         CameraAxis::Y => Vec3::new(world_pos.origin.x, last_position.y, world_pos.origin.z),

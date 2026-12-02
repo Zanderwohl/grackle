@@ -4,6 +4,7 @@
 //! closes it. Also lays every path onto the floor and draws it. See
 //! `documentation/paths.md`.
 
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
 use crate::common::app_mode::AppMode;
@@ -15,8 +16,7 @@ use crate::tool::show::GizmoVisibility;
 use crate::tool::tool_helpers::dashed_line;
 use crate::tool::Tools;
 
-/// How near the first point, in meters, a click closes the path rather than
-/// landing beside it.
+/// Meters from the first point within which a click closes the path.
 const CLOSE_RADIUS: f32 = 0.3;
 
 /// Meters between the chevrons that show which way a path runs.
@@ -32,14 +32,11 @@ impl Plugin for PathPlugin {
     }
 }
 
-/// Whether a point put at `at` would close the chain through `points` instead.
 pub fn closes(points: &[Vec3], at: Vec3) -> bool {
-    points.len() >= 2 && points[0].distance(at) <= CLOSE_RADIUS
+    points.len() >= 3 && points[0].distance(at) <= CLOSE_RADIUS
 }
 
-/// The path through `picks`, closed if the last is [`MapPick::Close`].
-/// `kinds[i]` is the kind chosen when `picks[i]` was made, so the span ending
-/// at a point is drawn as what was chosen when it was clicked.
+/// `kinds[i]` is the kind chosen when `picks[i]` was made.
 pub fn build_shaped(picks: &[MapPick], kinds: &[SpanKind]) -> Option<EditorPath> {
     let mut points = Vec::new();
     let mut span_kinds = Vec::new();
@@ -59,7 +56,8 @@ pub fn build_shaped(picks: &[MapPick], kinds: &[SpanKind]) -> Option<EditorPath>
     EditorPath::from_chain(&points, &span_kinds, closed)
 }
 
-/// Every span a line: what the wizard builds when nobody chose otherwise.
+/// Every span a line. `finish` builds the path tool with [`build_shaped`];
+/// this is the entry's builder.
 pub fn build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
     Some(Box::new(build_shaped(steps.first()?, &[])?))
 }
@@ -68,8 +66,6 @@ pub fn preview(gizmos: &mut Gizmos, points: &[Vec3], next: Vec3) {
     preview_shaped(gizmos, points, next, &[], SpanKind::Line);
 }
 
-/// The path so far, the next span going to `next` as `kind`, and a ring on
-/// the first point when a click at `next` would close it.
 pub fn preview_shaped(gizmos: &mut Gizmos, points: &[Vec3], next: Vec3, kinds: &[SpanKind], kind: SpanKind) {
     let Some(first) = points.first() else { return };
     let closing = closes(points, next);
@@ -93,19 +89,32 @@ pub fn preview_shaped(gizmos: &mut Gizmos, points: &[Vec3], next: Vec3, kinds: &
     gizmos.circle(ring, CLOSE_RADIUS, if closing { Color::srgb_u8(100, 255, 100) } else { pending });
 }
 
-/// Lays each path whose curve changed onto the baked rooms, and every path
-/// again when a room's bake changes.
+/// Re-lays a path when its curve changes or a room it is over, or was over,
+/// is baked again.
 fn drape_paths(
     paths: Query<(Entity, &PathCurve)>,
     changed: Query<(), Changed<PathCurve>>,
     rooms: Query<&BakedRoomGeometry>,
-    rebaked: Query<(), Changed<BakedRoomGeometry>>,
+    rebaked: Query<(Entity, &BakedRoomGeometry), Changed<BakedRoomGeometry>>,
     mut unbaked: RemovedComponents<BakedRoomGeometry>,
+    mut seen: Local<HashMap<Entity, (Vec3, Vec3)>>,
     mut commands: Commands,
 ) {
-    let everything = !rebaked.is_empty() || unbaked.read().count() > 0;
+    // A room's old box counts too: a path on a room that moved away must come off it.
+    let mut moved: Vec<(Vec3, Vec3)> = Vec::new();
+    for (entity, baked) in &rebaked {
+        moved.extend(match baked.bounds {
+            Some(bounds) => seen.insert(entity, bounds),
+            None => seen.remove(&entity),
+        });
+        moved.extend(baked.bounds);
+    }
+    for entity in unbaked.read() {
+        moved.extend(seen.remove(&entity));
+    }
     for (entity, curve) in &paths {
-        if !everything && !changed.contains(entity) {
+        let over_a_change = moved.iter().any(|bounds| curve.0.iter().any(|run| reaches(run, *bounds)));
+        if !over_a_change && !changed.contains(entity) {
             continue;
         }
         let line = PathLine(curve.0.iter().map(|run| drape(run, floors_under(run, &rooms).into_iter())).collect());
@@ -113,17 +122,16 @@ fn drape_paths(
     }
 }
 
-/// The faces of every baked room a run could land on: across the floor from
-/// it, and not wholly above where it reaches up to.
-fn floors_under<'a>(run: &[Vec3], rooms: &'a Query<&BakedRoomGeometry>) -> Vec<&'a crate::common::world_surface::Face> {
+/// Whether `bounds` is across the floor from `run` and not wholly above its reach.
+fn reaches(run: &[Vec3], (min, max): (Vec3, Vec3)) -> bool {
     let (low, high) = run.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+    min.x <= high.x && max.x >= low.x && min.z <= high.z && max.z >= low.z && min.y <= high.y + REACH_UP
+}
+
+fn floors_under<'a>(run: &[Vec3], rooms: &'a Query<&BakedRoomGeometry>) -> Vec<&'a crate::common::world_surface::Face> {
     rooms
         .iter()
-        .filter(|room| {
-            room.bounds.is_some_and(|(min, max)| {
-                min.x <= high.x && max.x >= low.x && min.z <= high.z && max.z >= low.z && min.y <= high.y + REACH_UP
-            })
-        })
+        .filter(|room| room.bounds.is_some_and(|bounds| reaches(run, bounds)))
         .flat_map(|room| room.faces.iter())
         .collect()
 }
@@ -143,8 +151,7 @@ fn draw_paths(paths: Query<&PathLine>, visibility: Res<GizmoVisibility>, mut giz
     }
 }
 
-/// Where along `run` a chevron goes, every [`CHEVRON_SPACING`] meters and at
-/// its end, and which way the run goes there across the floor.
+/// Every [`CHEVRON_SPACING`] meters and at the end, with the run's direction in plan.
 fn chevrons(run: &[Vec3]) -> Vec<(Vec3, Vec3)> {
     let mut out = Vec::new();
     let mut until = CHEVRON_SPACING;
@@ -186,9 +193,9 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_the_first_point_closes_once_there_are_two() {
-        assert!(!closes(&[Vec3::ZERO], Vec3::ZERO));
-        assert!(closes(&[Vec3::ZERO, Vec3::X * 4.0], Vec3::new(0.1, 0.0, 0.1)));
+    fn a_click_on_the_first_point_closes_once_there_are_three() {
+        assert!(!closes(&[Vec3::ZERO, Vec3::X * 4.0], Vec3::ZERO), "two would retrace one line");
+        assert!(closes(&[Vec3::ZERO, Vec3::X * 4.0, Vec3::Z * 4.0], Vec3::new(0.1, 0.0, 0.1)));
         let path = build_shaped(&[point(Vec3::ZERO), point(Vec3::X * 4.0), point(Vec3::new(4.0, 0.0, 4.0)), MapPick::Close], &[]).unwrap();
         assert_eq!(path.end(), path.start());
         assert_eq!(path.spans().len(), 3);

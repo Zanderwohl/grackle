@@ -72,8 +72,8 @@ pub enum MapKind {
     Features,
     /// One point some feature already names: what a re-target measures from.
     NamedPoint,
-    /// Points chained into a line, answered with two and open until Enter,
-    /// or a click on the first closes it.
+    /// Done with two points on Enter, or closed by a click on the first once
+    /// there are three.
     Chain,
 }
 
@@ -236,7 +236,7 @@ impl Steps for MapSteps<'_> {
         match (self.entry.steps[step].kind, pick) {
             (MapKind::Point | MapKind::NamedPoint, MapPick::Point { .. }) => true,
             (MapKind::Corners | MapKind::Chain, MapPick::Point { .. }) => true,
-            (MapKind::Chain, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() >= 2,
+            (MapKind::Chain, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() >= 3,
             (MapKind::Corners, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() >= 3,
             (MapKind::Features, MapPick::Feature(id)) => {
                 let before = self.editing.is_none_or(|editing| prior_features(self.features, editing).contains(id));

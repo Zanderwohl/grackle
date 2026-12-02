@@ -713,6 +713,7 @@ static UNPLACED: std::sync::LazyLock<VolumeOrder> = std::sync::LazyLock::new(|| 
 pub struct MapVolumes<'w, 's> {
     rooms: Query<'w, 's, (Entity, &'static Room, Option<&'static VolumeOrder>)>,
     blocks: Query<'w, 's, (Entity, &'static Block, Option<&'static VolumeOrder>)>,
+    stairs: Query<'w, 's, &'static crate::common::stairs::Stairs>,
 }
 
 impl MapVolumes<'_, '_> {
@@ -732,6 +733,11 @@ impl MapVolumes<'_, '_> {
 
     pub fn volumes(&self) -> Vec<Volume> {
         self.ordered().into_iter().map(|(_, volume)| volume).collect()
+    }
+
+    /// Every flight of stairs' faces. Not volumes: a flight cuts nothing.
+    pub fn stairs_faces(&self) -> Vec<world_surface::Face> {
+        self.stairs.iter().flat_map(|stairs| stairs.0.faces()).collect()
     }
 
     /// Borrowed, in the order the queries walk them, each with its place as

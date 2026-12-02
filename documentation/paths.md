@@ -46,8 +46,11 @@ externally tagged, because RON cannot read back an internally tagged one.
 of spans, before it is laid on the floor. `drape_paths` (every mode, not only
 the editor) lays each run onto the faces of the baked rooms
 (`BakedRoomGeometry`, which includes stairs) and writes `PathLine`. A consumer
-reads `PathLine`. A path is laid again whenever its curve changes or any room
-is baked again. A Mirror's copies carry their own `PathCurve`, so they are laid
+reads `PathLine`. A path is laid again whenever its curve changes, or when a room
+it stands over, or stood over, is baked again. Each point is tested only
+against the floors filed in its 2 m cell of an `x`, `z` grid. The pick boxes
+along a path reach `REACH_UP` above its curve, so clicking the line where it
+climbs onto a floor still selects it. A Mirror's copies carry their own `PathCurve`, so they are laid
 on the floor and drawn the same way.
 
 ## Drawing one
@@ -64,8 +67,9 @@ with one `MapKind::Chain` step:
   controls a third of the chord in, the first along the way in, so spans meet
   without a corner. Consecutive B-spline clicks make one span, and the points
   between its ends are its controls.
-- Enter or Done finishes with two points or more. A click on the first point
-  (within 30 cm) closes the path into a loop and finishes it.
+- Enter or Done finishes with two points or more. Once there are three, a
+  click on the first point (within 30 cm) closes the path into a loop and
+  finishes it.
 - Escape takes back the last point.
 
 ## Editing one
@@ -77,16 +81,19 @@ orthographic one.
 
 The inspector shows the path's length, Reverse (the end becomes the start, and
 every span draws the same curve), and a row per span with its kind, Split
-(cuts it at its middle, each half with fresh controls), and `+`/`−` to add or
-remove a control on a Bézier or B-spline. Changing a span's kind replaces its
+(cuts it halfway along its length, each half with fresh controls), and Add
+Control and Remove Control on a Bézier or B-spline. Changing a span's kind replaces its
 controls with new ones placed as the tool places them. Below that, each node
 is a `PointRef` editor, and each end node has a Remove button: the first or
 last drops its span, and a node between two spans joins them into one line.
-A path keeps one span at least.
+On a loop the start is between the last span and the first, so they join and
+the path stays a loop of two spans at least. An open path keeps one span at
+least.
 
 Problems shown in the inspector: a span naming a node that is missing or does
 not resolve (its run is broken there), an arc through three points on one line
-(drawn straight), and a span that ends where it starts.
+(drawn straight), and a line or arc whose ends stand in one place (its run is
+broken there).
 
 ## Checklist
 
