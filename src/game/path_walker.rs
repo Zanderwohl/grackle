@@ -3,10 +3,7 @@
 //! skip it, and [`walk_paths`] is the only writer of its [`BotIntent`].
 //!
 //! The path is cut into points a meter apart and the walker is routed to each in turn, since a
-//! straight line between a curve's nodes leaves the curve. A point no nav cell is under, such as
-//! one draped onto the floor of a pit, is passed over for the next one a cell is under; a gap a
-//! running jump clears is jumped, at its edge. With no nav cell under the walker, or no route to a
-//! point, it walks straight at the point. See `documentation/paths.md`.
+//! straight line between a curve's nodes leaves the curve. See `documentation/paths.md`.
 
 use bevy::prelude::*;
 use lightyear::prelude::*;
@@ -41,9 +38,8 @@ const PASSED_WITHIN: f32 = 2.0 * POINT_SPACING;
 const LEVEL_WITHIN: f32 = 1.5;
 /// Enough to kill any class.
 const END_DAMAGE: u32 = 1000;
-/// Meters across the floor, and up, from the last point before a gap to the first after it, within
-/// which the gap is jumped rather than walked round. A sprinting jump carries about 4.9 m back to
-/// its own height and rises 1.2 m.
+/// Meters across and up a gap within which it is jumped. A sprinting jump carries about 4.9 m back
+/// to its own height and rises 1.2 m.
 const JUMP_ACROSS: f32 = 3.5;
 const JUMP_UP: f32 = 0.6;
 /// Meters ahead of its box where a walker looks for floor, to jump on the tick before it runs out:
@@ -170,9 +166,9 @@ fn dispatch_walkers(
     }
 }
 
-/// Which side of a gap a walker heading for `points[next]` is on: the last point before it a nav
-/// cell is under, if the points between have none and one of them drops away below both sides.
-/// Points with no cell beside a wall are no gap, and are walked round.
+/// The near edge of a gap before `points[next]`: the last point before it with a nav cell, if the
+/// points between have none and one is more than a step below both sides. Points with no cell
+/// that do not drop away, as inside a wall, are walked round.
 fn gap_from(graph: &crate::game::nav::NavGraph, points: &[Vec3], next: usize) -> Option<Vec3> {
     let before = &points[..next];
     let takeoff = before.iter().rposition(|point| graph.cell_at(*point).is_some())?;
@@ -194,8 +190,8 @@ fn walk_paths(
         }
         let feet = feet_of(physics, *stance);
         let graph = nav.as_deref().map(NavBake::graph);
-        // A route ends on the cell holding its goal, which may be farther than `REACHED` from it. In the air
-        // the cell under the feet may already be the goal's.
+        // A route ends on the goal's cell, which may be farther than `REACHED` from the point. In
+        // the air the cell under the feet may already be the goal's.
         while let Some(target) = walker.points.get(walker.next).copied() {
             let routed = player.on_ground() && route.planned_goal() == Some(Goal::Place(target)) && route.is_done() && !route.is_lost();
             let away = (feet - target).xz();
@@ -222,8 +218,7 @@ fn walk_paths(
         let on_the_graph = graph.is_some_and(|graph| graph.cell_at(feet).is_some());
         let takeoff = graph.and_then(|graph| gap_from(graph, &walker.points, walker.next));
         let jumpable = takeoff.filter(|from| (target - *from).xz().length() <= JUMP_ACROSS && target.y - from.y <= JUMP_UP);
-        // Knocked away from the edge, it goes back to it by the graph rather than straight at the
-        // far side through whatever is in the way.
+        // Knocked away from the edge, it is routed back to it rather than sent straight across.
         let at_the_edge = jumpable.is_some_and(|from| !player.on_ground() || ((feet - from).xz().length() <= PASSED_WITHIN && (feet.y - from.y).abs() <= STEP_HEIGHT));
         let wanted = if let Some(from) = jumpable.filter(|_| !at_the_edge) {
             if on_the_graph && !(route.planned_goal() == Some(Goal::Place(from)) && route.is_lost()) {

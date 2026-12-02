@@ -438,8 +438,7 @@ fn follow(route: &mut BotRoute, graph: &NavGraph, feet: Vec3, gear: &Gear, dt: f
             route.planned = None;
             return None;
         }
-        // A leap from rest starts still and upright, and a rocket jump with the launcher drawn, so
-        // it goes as baked.
+        // As baked: a leap from rest still and upright, a rocket jump with its launcher ready.
         let still = !from_rest || (gear.upright && gear.speed < STILL);
         let set = still && leap.rocket.is_none_or(|rocket| gear.held == Some(rocket) && gear.ready);
         if set {
@@ -1145,9 +1144,8 @@ mod tests {
         Gear { speed: mover.player.velocity.xz().length(), upright, ..default() }
     }
 
-    /// Drives `step` with nothing but what [`follow`] says, from `start` toward `goal`, until the
-    /// bot is on the goal's cell, or for ten seconds. Whether it ran into a wall on the way, or
-    /// where it is if it never got there.
+    /// Drives `step` with only what [`follow`] says, for up to ten seconds. On reaching the goal's
+    /// cell, whether it touched a wall on the way; otherwise where it ended.
     fn walk_route(world: &CollisionWorld, graph: &NavGraph, start: Vec3, goal: Vec3) -> Result<bool, Vec3> {
         let rules = MovementRules::default();
         let arrived = graph.cells()[graph.cell_at(goal).unwrap() as usize].feet;

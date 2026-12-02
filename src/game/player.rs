@@ -1120,9 +1120,8 @@ pub fn step(
     // probe and would creep up the slope at air speed.
     let landed = touched.iter().any(|n| n.y >= WALKABLE) && player.velocity.y <= LANDING_RISE;
     let rising = jumped || (player.ground.is_none() && player.velocity.y > 0.0 && !landed);
-    // A body that walked off a floor this tick, over a crest or down a step, is held to the floor
-    // below if it is no further down than a step, as Source's `StayOnGround` does: a running body
-    // leaves a ramp's crest further in a tick than `GROUND_PROBE` reaches.
+    // Held to a floor up to a step below, as Source's `StayOnGround` does: over a ramp's crest a
+    // running body moves further from the floor in a tick than `GROUND_PROBE` reaches.
     let reach = if walking && !jumped { STEP_HEIGHT } else { GROUND_PROBE };
     let ground = (!rising).then(|| world.ground(position, half, reach, WALKABLE)).flatten();
     if let Some((resting, floor)) = ground {
@@ -1439,9 +1438,8 @@ mod tests {
         }
     }
 
-    /// Breaks if a body running over a ramp's crest, up or down, leaves the floor: the floor turns
-    /// away from the move further in a tick than the ground probe reaches. The gentle ramp's
-    /// downward crest and the steep ramp's upward one were where it did.
+    /// Breaks if a body running over a ramp's crest leaves the floor. Without the snap the 2 m ramp
+    /// does so at its downward crest and the 3.3 m ramp at its upward one.
     #[test]
     fn a_body_runs_over_a_ramps_crest_without_leaving_the_floor() {
         use crate::game::collision::Hull;
