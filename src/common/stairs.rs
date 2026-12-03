@@ -1,10 +1,12 @@
 //! A flight of stairs or a ramp, as geometry: what is drawn and what is collided with. The feature
 //! that places one is [`crate::editor::stairs::EditorStairs`].
 //!
-//! Four points define it. `start` and `end` give the run; `width` lies off that line, and the
-//! footprint is the rectangle from the line out to it; `height` lies off the footprint's plane,
-//! and its distance from that plane is the rise. "Up" is toward the height point, so a footprint
-//! on a level floor with the height point above it is an ordinary flight.
+//! Four points define it, and it is always level. `start` and `end` give the run seen from
+//! above; `width` lies off that line, and the footprint is the rectangle from the line out to it.
+//! The ramp runs from the start edge at `start`'s height to the end edge at `height`'s, so with
+//! the height point above the start it climbs, and below it descends. The end's and width point's
+//! own heights, and the height point's place across the floor, are ignored, so a flight is never
+//! tilted.
 //!
 //! What collides is the ramp from the start edge on the base toward the end edge at full height.
 //! It passes through the middle of every tread, so each step is half above it and half below,
@@ -82,12 +84,12 @@ pub enum Degenerate {
     NoRun,
     /// `width` lies on the line through `start` and `end`.
     NoWidth,
-    /// `height` lies in the footprint's plane.
+    /// `height` is level with `start`.
     NoHeight,
 }
 
-/// The flight's own axes: `along` from start to end, `across` toward the width point, `up` toward
-/// the height point. Unit vectors, at right angles; either handedness, since a mirrored flight
+/// The flight's own axes: `along` level from start to end, `across` level toward the width point,
+/// `up` world up. Unit vectors, at right angles; either handedness, since a mirrored flight
 /// keeps its points' sides.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
@@ -157,26 +159,34 @@ pub struct StairsShape {
 pub struct Stairs(pub StairsShape);
 
 impl StairsShape {
+    /// Always level, `up` world up: only the end's and width point's `x` and `z` count, and only
+    /// the height point's `y`. A descending flight's frame starts at the end edge, on the lower
+    /// level, so the solid is always under the ramp.
     pub fn frame(&self) -> Result<Frame, Degenerate> {
-        let along = self.end - self.start;
+        let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
+        let along = flat(self.end - self.start);
         let run = along.length();
         if run < DEGENERATE {
             return Err(Degenerate::NoRun);
         }
         let along = along / run;
-        let off = self.width - self.start;
+        let off = flat(self.width - self.start);
         let across = off - along * off.dot(along);
         let width = across.length();
         if width < DEGENERATE {
             return Err(Degenerate::NoWidth);
         }
-        let across = across / width;
-        let normal = along.cross(across);
-        let signed = (self.height - self.start).dot(normal);
-        if signed.abs() < DEGENERATE {
+        let rise = self.height.y - self.start.y;
+        if rise.abs() < DEGENERATE {
             return Err(Degenerate::NoHeight);
         }
-        Ok(Frame { origin: self.start, along, across, up: normal * signed.signum(), run, width, height: signed.abs() })
+        let across = across / width;
+        if rise > 0.0 {
+            return Ok(Frame { origin: self.start, along, across, up: Vec3::Y, run, width, height: rise });
+        }
+        // Down from the start: the same flight climbed from the end edge, on the height point's level.
+        let origin = Vec3::new(self.end.x, self.height.y, self.end.z);
+        Ok(Frame { origin, along: -along, across, up: Vec3::Y, run, width, height: -rise })
     }
 
     /// Whether a body can walk up the ramp: every class shares one hull and one steepest floor
@@ -405,6 +415,49 @@ mod tests {
         let mut shape = flight(StairsStyle::default());
         shape.end = shape.start;
         assert_eq!(shape.frame(), Err(Degenerate::NoRun));
+        shape.end = shape.start + Vec3::Y * 3.0;
+        assert_eq!(shape.frame(), Err(Degenerate::NoRun), "an end straight above the start");
+    }
+
+    /// Breaks if a height point below the start breaks the flight, or builds it upside down: it is
+    /// the climbing flight from the other end.
+    #[test]
+    fn a_height_point_below_the_start_descends() {
+        let style = StairsStyle { steps: false, thick: false, ..default() };
+        let mut down = flight(style);
+        down.start.y = 2.0;
+        down.end.y = 2.0;
+        down.width.y = 2.0;
+        down.height.y = 0.0;
+        let frame = down.frame().unwrap();
+        assert_eq!(frame.up, Vec3::Y);
+        assert!((frame.height - 2.0).abs() < 1e-5 && (frame.run - 4.0).abs() < 1e-5 && (frame.width - 2.0).abs() < 1e-5);
+        assert!(frame.at(0.0, 0.0, 0.0).abs_diff_eq(Vec3::new(4.0, 0.0, 0.0), 1e-5), "starts at the end edge, below");
+        assert!(frame.at(frame.run, 0.0, frame.height).abs_diff_eq(Vec3::new(0.0, 2.0, 0.0), 1e-5), "tops out at the start");
+        assert!(frame.ramp_normal().y > 0.0);
+        let up = volume(&flight(style).faces());
+        assert!(up > 0.0 && (volume(&down.faces()) - up).abs() < 1e-3, "the same solid, not turned inside out");
+    }
+
+    /// Breaks if a point off the start's level tilts the flight.
+    #[test]
+    fn points_off_the_start_level_never_tilt_the_flight() {
+        let mut shape = flight(StairsStyle::default());
+        shape.end.y = 1.5;
+        shape.width.y = -0.7;
+        shape.height.x = 9.0;
+        let frame = shape.frame().unwrap();
+        assert_eq!(frame, flight(StairsStyle::default()).frame().unwrap());
+        assert_eq!(frame.up, Vec3::Y);
+        assert_eq!(frame.along.y, 0.0);
+        assert_eq!(frame.across.y, 0.0);
+        for face in shape.faces() {
+            let normal = face.plane.normal;
+            let level = normal.y.abs() > 0.999;
+            if level {
+                assert!(face.vertices.iter().all(|v| (v.y - face.vertices[0].y).abs() < 1e-5), "a tilted tread or base");
+            }
+        }
     }
 
     /// Breaks if a riser or a side is wound inward: the solid's volume comes out short or negative.

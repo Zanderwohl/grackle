@@ -475,7 +475,7 @@ size = "Run { run } m, width { width } m, height { height } m, slope { slope }°
 too_steep = "Too steep to walk up"
 no_run = "Start and End are the same point"
 no_width = "Width lies on the line from Start to End"
-no_height = "Height lies in the footprint's plane"
+no_height = "Height is level with Start"
 
 [editor.features.stairs.grain]
 title = "Texture direction"

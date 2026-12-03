@@ -2619,9 +2619,10 @@ its source's. `Block` is never a `Room`: everything asking for `&Room` means
 air.
 
 **Stairs** ([`src/editor/stairs.rs`](src/editor/stairs.rs), geometry in
-[`src/common/stairs.rs`](src/common/stairs.rs)) are four `PointRef`s: start and end give the
-run, the width point's distance off that line the width, the height point's distance off the
-footprint's plane the rise, "up" being toward it. What collides is the ramp from the start edge
+[`src/common/stairs.rs`](src/common/stairs.rs)) are four `PointRef`s and always level: start and
+end give the run seen from above, the width point's level distance off that line the width, and the
+ramp runs from the start edge at start's height to the end edge at the height point's, climbing or
+descending; no other part of a point is read, so no point can tilt a flight. What collides is the ramp from the start edge
 on the base toward the end edge at full height — thick, the solid under it; thin, a slab under
 it as deep as what is drawn. It passes through the middle of every tread, so each step is half
 above it and half below; the first and last risers are half a step, and for steps the collider
@@ -2631,7 +2632,9 @@ auto-bake switch and settle wait, while its collider joins `CollisionWorld` stra
 `Stairs` component, as a room's walls do from `Room`. Collision from the map is
 `CollisionWorld::rebuild_map(volumes, stairs)`, which the game, the nav bake and `map_stats` call. The Stairs tool
 ([`src/tool/stairs.rs`](src/tool/stairs.rs)) is a wizard entry of four points, previewing the
-run, the width and then the ramp, and keeps the height point at least 0.1 m above the footprint. The steepness
+run, the width and then the ramp, and keeps the end and width point level with the start and the height point at least 0.1 m above
+it. A selected flight has a handle per point (`src/tool/stairs_drag.rs`): start, end and width move
+level at start's height, the height point up and down, staying 0.1 m off start on its side. The steepness
 warning is `WALKABLE`, which every class shares.
 
 A `Room` is a prism — a floor plan, not necessarily convex and possibly with
@@ -4567,7 +4570,7 @@ failure; nothing on wasm.
 
 - **A map tool is a wizard entry** ([`src/tool/map_wizard.rs`](src/tool/map_wizard.rs)): a
   `Tools` variant and a row in `ENTRIES` naming its steps (a point, a loop of corners, features,
-  or a named point), where a point may land (`place`), what it builds and its preview. One
+  or a named point), where a point may land (`place`: the Room, Block and Trigger tools keep the far corner at least 0.1 m from the first on every axis, so no box leaves the wizard flat), what it builds and its preview. One
   driver picks for every tool: a point through `PointPicker` (a click at the cursor, or Shift and
   a named point, which adds an offset step answered by a second click or a right click for
   none), Escape takes back the last pick and leaves with none, Enter moves on or finishes, the
