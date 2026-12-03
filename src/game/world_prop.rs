@@ -32,7 +32,7 @@ use crate::prop::rig::{place_part, OnPropBone, PropPose};
 /// A placed prop, as every machine sees it. One component so a viewer is
 /// never handed a model with nowhere to put it.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[require(Transform, Visibility)]
+#[require(Transform, Visibility, crate::common::net::Networked)]
 pub struct WorldProp {
     pub model: String,
     pub at: Vec3,

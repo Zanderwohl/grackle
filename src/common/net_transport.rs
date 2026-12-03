@@ -149,22 +149,24 @@ impl Plugin for NetTransportPlugin {
                     hear_the_server_close,
                     report_status,
                     drop_a_failed_link,
-                    // Keyed on lacking `Replicate` rather than on `Added`, and
-                    // gated rather than returning early, so whatever was
-                    // standing before somebody picked Host is sent too.
-                    (
-                        crate::common::net_events::replicate_projectiles,
-                        crate::common::net_events::replicate_display_bodies,
-                        crate::common::net_events::replicate_corpses,
-                        crate::common::net_events::replicate_world_props,
-                    )
-                        .run_if(crate::common::net::is_hosting),
+                    replicate_what_is_networked.run_if(crate::common::net::is_hosting),
                 )
                     .chain()
                     // In the frame the role changes, so the new link resets the status before
                     // `drop_a_failed_link` can read the last attempt's failure.
                     .after(crate::common::net::apply_net_requests),
             );
+    }
+}
+
+/// Keyed on lacking `Replicate` rather than on `Added`, so whatever stood before somebody picked
+/// Host is sent too.
+fn replicate_what_is_networked(
+    mut commands: Commands,
+    unsent: Query<Entity, (With<crate::common::net::Networked>, Without<Replicate>)>,
+) {
+    for entity in &unsent {
+        commands.entity(entity).insert(Replicate::to_clients(NetworkTarget::All));
     }
 }
 

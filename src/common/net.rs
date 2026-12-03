@@ -49,6 +49,12 @@ impl NetRole {
     }
 }
 
+/// Sent to every client while hosting: `replicate_what_is_networked` gives it `Replicate`. A
+/// client's own body is the exception, replicated where it is stood up, since it also carries
+/// `PredictionTarget` and `ControlledBy`.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub struct Networked;
+
 /// A request to change [`NetRole`]. A message so that [`apply_net_requests`] is
 /// the only writer of the role.
 #[derive(Message, Debug, Clone)]

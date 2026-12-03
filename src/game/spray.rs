@@ -40,6 +40,7 @@ const FONT: &str = "fonts/Alfa_Slab_One/AlfaSlabOne-Regular.ttf";
 
 /// The authority is the one writer.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[require(crate::common::net::Networked)]
 pub struct SprayAt {
     pub owner: u64,
     pub projection: Projection,
@@ -372,7 +373,7 @@ fn spray(
                 }
             }
             None => {
-                let mut spawned = commands.spawn((placed, Replicate::to_clients(NetworkTarget::All)));
+                let mut spawned = commands.spawn(placed);
                 if let Some(link) = link {
                     spawned.insert(SprayedBy(link));
                 }

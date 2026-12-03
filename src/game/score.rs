@@ -10,7 +10,6 @@
 use std::cmp::Reverse;
 
 use bevy::prelude::*;
-use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
@@ -19,7 +18,7 @@ use crate::common::damage::{DamageDealt, DamageSource, Died, Healed, PlayerId};
 use crate::common::fonts::DisplayFont;
 use crate::common::game_rules::GameRules;
 use crate::common::match_phase::MatchPhase;
-use crate::common::net::{NetRole, NetSystems};
+use crate::common::net::NetSystems;
 use crate::common::player_color::PlayerColor;
 use crate::common::round_settings::RoundSettings;
 use crate::common::swatch::Swatch;
@@ -34,6 +33,7 @@ use crate::game::rounds::RoundHistory;
 use crate::get;
 
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[require(crate::common::net::Networked)]
 pub struct Standing {
     pub id: PlayerId,
     /// As the player set it, already cleaned; empty is unnamed.
@@ -265,7 +265,6 @@ fn standings_may_be_out_of_step(
 /// with none gets one, a standing with nobody behind it goes.
 fn keep_standings(
     mut commands: Commands,
-    role: Option<Res<NetRole>>,
     us: Option<Res<OurIdentity>>,
     our_settings: Option<Res<PlayerSettings>>,
     links: Query<(&Identity, Option<&ClientSettings>)>,
@@ -312,15 +311,11 @@ fn keep_standings(
         }
     }
 
-    let hosting = matches!(role.as_deref(), Some(NetRole::Listen { .. }));
     for (who, name) in &here {
         if standings.iter().any(|(_, standing)| standing.id == who.id) {
             continue;
         }
-        let mut standing = commands.spawn((Standing::of(who, name, &start), Name::new("Standing")));
-        if hosting {
-            standing.insert(Replicate::to_clients(NetworkTarget::All));
-        }
+        commands.spawn((Standing::of(who, name, &start), Name::new("Standing")));
     }
 }
 
