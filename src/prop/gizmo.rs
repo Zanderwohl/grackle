@@ -119,13 +119,19 @@ impl Plugin for PropGizmoPlugin {
             .init_resource::<HoveredPick>()
             .init_resource::<DoomedPick>()
             .init_resource::<crate::prop::stand_in::StandInGrab>()
+            .init_resource::<crate::prop::transform_gizmo::TransformGrab>()
             .init_resource::<crate::prop::stand_in::Modeling>()
             // Picking after dragging, so a press that grabbed a handle does not
             // also re-select.
             .add_systems(
                 Update,
                 // Not while sketching: a click then belongs to the sketch.
-                (crate::prop::stand_in::drag_the_stand_in, drag_the_selected, pick_in_the_viewport)
+                (
+                    crate::prop::stand_in::drag_the_stand_in,
+                    crate::prop::transform_gizmo::drag_the_transform,
+                    drag_the_selected,
+                    pick_in_the_viewport,
+                )
                     .chain()
                     .run_if(in_state(AppMode::Prop))
                     .run_if(crate::prop::sketch_edit::not_sketching),
@@ -447,8 +453,9 @@ fn pick_in_the_viewport(
     build: Res<crate::prop::view::PropBuild>,
     cameras: Query<(&Camera, &GlobalTransform, &Projection), With<Multicam>>,
     stand_in: Res<crate::prop::stand_in::StandInGrab>,
+    transform: Res<crate::prop::transform_gizmo::TransformGrab>,
 ) {
-    let under = (!hold_handles.0 && grab.held.is_none() && !stand_in.busy())
+    let under = (!hold_handles.0 && grab.held.is_none() && !stand_in.busy() && !transform.busy())
         .then(|| {
             let ray = mouse.world_pos?;
             let (camera, at, projection) = cameras.get(mouse.in_camera?).ok()?;

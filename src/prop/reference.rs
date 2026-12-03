@@ -485,7 +485,7 @@ mod tests {
         let build = |tool_size: f32| {
             let drilled = PropFeature::new(
                 PropFeatureId(2),
-                FeatureOp::Subtract { targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
+                FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
             );
             evaluate(&[cube(0, 0.2, Vec3::ZERO), cube(1, tool_size, Vec3::splat(0.1)), drilled])
         };
@@ -501,7 +501,7 @@ mod tests {
     fn a_corner_cut_away_resolves_but_is_not_offered() {
         let drilled = PropFeature::new(
             PropFeatureId(2),
-            FeatureOp::Subtract { targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
+            FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
         );
         let evaluated = evaluate(&[cube(0, 0.2, Vec3::ZERO), cube(1, 0.1, Vec3::splat(0.1)), drilled]);
         // The target's +X+Y+Z corner, inside the tool.
@@ -639,7 +639,7 @@ mod tests {
     fn a_holes_wall_is_the_tools_face() {
         let drilled = PropFeature::new(
             PropFeatureId(2),
-            FeatureOp::Subtract { targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
+            FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
         );
         let bore = primitive(1, Shape::Box { size: [0.1, 0.1, 0.4] }, Vec3::ZERO);
         let evaluated = evaluate(&[cube(0, 0.2, Vec3::ZERO), bore, drilled]);

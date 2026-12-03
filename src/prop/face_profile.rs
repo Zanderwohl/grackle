@@ -314,7 +314,7 @@ mod tests {
     fn cut(id: u32, target: u32, tool: u32) -> PropFeature {
         PropFeature::new(
             PropFeatureId(id),
-            FeatureOp::Subtract { targets: vec![BodyRef::whole(PropFeatureId(target))], tools: vec![BodyRef::whole(PropFeatureId(tool))] },
+            FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(target))], tools: vec![BodyRef::whole(PropFeatureId(tool))] },
         )
     }
 

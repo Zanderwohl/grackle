@@ -404,6 +404,7 @@ mod tests {
         let slide = primitive(&mut doc, 1.0);
         let bore = primitive(&mut doc, 0.05);
         doc.push(crate::prop::feature::FeatureOp::Subtract {
+                keep_tools: false,
             targets: vec![BodyRef::whole(barrel), BodyRef::whole(slide)],
             tools: vec![BodyRef::whole(bore)],
         });
@@ -422,7 +423,7 @@ mod tests {
         let barrel = primitive(&mut doc, 0.0);
         let bore = primitive(&mut doc, 0.05);
         let drilled = doc.push(
-            crate::prop::feature::FeatureOp::Subtract { targets: vec![BodyRef::whole(barrel)], tools: vec![BodyRef::whole(bore)] },
+            crate::prop::feature::FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(barrel)], tools: vec![BodyRef::whole(bore)] },
         );
         let stock = primitive(&mut doc, 5.0);
         doc.bones.push(PropBone { parts: vec![barrel], ..PropBone::new("spin", Vec3::ZERO) });

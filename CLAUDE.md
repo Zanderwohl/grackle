@@ -1603,7 +1603,8 @@ count, so edits above it cannot quietly move it; new features go in at it
 `push`). It is view state — not saved, not undone, not dirtying — and is
 cleared on leaving the mode, since the animation editor builds the same prop.
 
-The feature list's rows carry **reordering** and nothing else; suppressing,
+The feature list's rows carry **reordering** and nothing else; renaming (in
+place, through [`list_row`](src/common/list_row.rs)), suppressing,
 **repainting**, duplicating, rolling back and deleting are on a **right-click
 menu**, which is also where a feature is told
 what is built on it before it is deleted rather than after (`dependants`). The
@@ -1613,6 +1614,30 @@ guess whether clicking agreed or disagreed with it. Right-clicking selects, so
 the inspector is not still showing something else. Three row states are drawn
 three ways and are not the same thing: **struck through** is suppressed,
 **weak** is a body a later feature has already eaten, **orange** is broken.
+
+**A product is a body left standing**, listed under the features in the
+Features tab, below a divider dragged to share the height (half each at first,
+kept in egui's memory). Its name is `PropDoc::products`, by `BodyRef`; a
+product with none takes the name given to the body it came from through
+`FeatureOp::source_of` (a cut barrel stays "Barrel"), else its feature's
+(`PropDoc::product_name`). Selection is one list of `Pick`s: a product is a
+`Pick::Body`, so picking one selects the feature that made it last, and
+`PropEditor::select` picks every body a feature makes, the first as the
+primary. The Inspector's **Product** section, under Feature, renames the
+selected feature's standing bodies; the list's right-click menu renames, moves
+and duplicates.
+
+**Some operands are named but not eaten** (`FeatureOp::kept`): a boolean's
+tools with **Keep tools** (`keep_tools`; for a union or intersection, every body
+after the first), and a **Transform**'s targets with **Keep original**. They
+stay standing under their own `BodyRef`, are left out of `eats` and
+`consumes`, and are counted in `references`, so reordering still holds the
+feature after them; what they gave a result is named as a copy, so no face
+name stands on two bodies. A **Transform** (the Move and Duplicate tools, which
+differ only in `keep_original` and the name they give the feature) moves its
+targets by `by.origin` and turns them by `by.rotation` about the center of
+their box as they stood, which `Evaluated::pivots` records for its arrows and
+rings ([`transform_gizmo.rs`](src/prop/transform_gizmo.rs)).
 
 **What a boolean may point at is what was live when it ran**, not what is live
 now — so a re-pick shows the prop as it stood just before the feature and offers
