@@ -5,7 +5,7 @@
 //! the yaw it predicts with is the yaw the server steps with, bit for bit.
 
 use bevy::prelude::*;
-use lightyear::prelude::ControlledBy;
+use lightyear::prelude::{ControlledBy, Link};
 
 use crate::game::player::{Inputs, PlayerInput, PITCH_LIMIT};
 
@@ -37,19 +37,16 @@ pub struct SaneInput {
 /// reader downstream, `step_player` first, gets clean input.
 pub fn sanitize_inputs(
     mut commands: Commands,
-    timeline: Option<Res<lightyear::prelude::LocalTimeline>>,
-    mut bodies: Query<(Entity, &mut Inputs, Option<&mut SaneInput>), With<ControlledBy>>,
+    mut bodies: Query<(Entity, &mut Inputs, &ControlledBy, Option<&mut SaneInput>)>,
+    links: Query<&Link>,
 ) {
-    let now = timeline.map(|timeline| timeline.tick());
-    for (body, mut input, last) in &mut bodies {
+    for (body, mut input, controller, last) in &mut bodies {
         let mut cleaned = input.0;
-        // A client cannot ask for a shot checked further back than the history goes, or ahead.
-        // The default tick (nothing drawn yet) stays the present.
-        if let Some(now) = now
-            && cleaned.seen != lightyear::prelude::Tick::default()
-        {
-            cleaned.seen = crate::game::remote_time::clamp_seen(cleaned.seen, now);
-        }
+        // A client cannot ask for a shot checked further back than its own lag accounts for.
+        let window = links
+            .get(controller.owner)
+            .map_or(crate::game::remote_time::REWIND_TICKS, |link| crate::game::remote_time::rewind_window(link.stats.rtt, link.stats.jitter));
+        cleaned.behind = cleaned.behind.min(window as u8);
         match last {
             Some(mut last) => sanitize(&mut cleaned, &mut last),
             None => {
@@ -153,6 +150,24 @@ mod tests {
         let player = world.get::<Player>(body).unwrap();
         assert!(after.is_finite() && player.yaw.is_finite() && player.pitch.is_finite(), "{after} {player:?}");
         assert!(after.distance(before) < 1e-4, "moved from {before} to {after}");
+    }
+
+    /// Breaks if a client on a quick link may still ask for its shots to be checked half a second
+    /// back, or if one with no measured link is held to less than the whole history.
+    #[test]
+    fn a_quick_link_may_rewind_only_as_far_as_its_lag() {
+        let (mut world, body) = stand();
+        input(&mut world, body).behind = 32;
+        tick(&mut world);
+        assert_eq!(world.get::<Inputs>(body).unwrap().0.behind, 32, "no link: the whole history");
+        let owner = world.get::<ControlledBy>(body).unwrap().owner;
+        let mut link = Link::default();
+        link.stats.rtt = std::time::Duration::from_millis(1);
+        world.entity_mut(owner).insert(link);
+        tick(&mut world);
+        let window = crate::game::remote_time::rewind_window(std::time::Duration::from_millis(1), std::time::Duration::ZERO);
+        assert_eq!(world.get::<Inputs>(body).unwrap().0.behind as u32, window);
+        assert!(window < 16, "a 1 ms link may rewind {window} ticks");
     }
 
     /// Breaks if a pitch past straight up reaches the body.

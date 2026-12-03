@@ -51,6 +51,7 @@ pub fn fire_flame(
     mut fired: MessageReader<WeaponActionFired>,
     shooters: Query<(&PhysicsBody, &Player, &Stance, Option<&PlayerId>)>,
     rewind: crate::game::remote_time::Rewind,
+    mut targets: Local<Vec<(Entity, crate::common::hitbox::Hitboxes)>>,
     mut alight: Query<&mut Burning>,
     allegiances: Allegiances,
     mut damage: MessageWriter<Damage>,
@@ -66,7 +67,7 @@ pub fn fire_flame(
         // The step's position, not the interpolated one, so every machine
         // agrees.
         let origin = eye(body.current, *stance, player.duck, player.eye);
-        let targets = rewind.boxes(shot.shooter);
+        rewind.boxes_into(shot.shooter, &mut targets);
 
         // One body, one puff, however many rays found it.
         let mut caught: Vec<Entity> = Vec::new();

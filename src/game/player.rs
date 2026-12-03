@@ -255,10 +255,11 @@ pub struct PlayerInput {
     /// Look direction up and down, radians, positive up. Tilts the head only;
     /// the run direction stays level.
     pub pitch: f32,
-    /// The server tick a client was drawing the others at when it gathered this input, which a
-    /// shot is checked against ([`crate::game::remote_time::Rewind`]). The default tick, as a
-    /// bot's and a solo player's are, is the present.
-    pub seen: lightyear::prelude::Tick,
+    /// Ticks before this input's own tick that a client was drawing the others at, which a shot
+    /// is checked against ([`crate::game::remote_time::Rewind`]); 0, as a bot's and a solo
+    /// player's are, is the present. An offset rather than a tick so it stays the same from tick
+    /// to tick and Lightyear's input compression can repeat it.
+    pub behind: u8,
 }
 
 impl PlayerInput {
@@ -675,8 +676,8 @@ pub fn write_client_inputs(
         // Wrapped as the server's input guard wraps it, so the yaw this body is predicted with
         // is the one the server steps it with. The latch is left whole: the taunt view measures
         // how far it moved between frames.
-        let seen = render.and_then(|render| render.tick()).unwrap_or_default();
-        let wrapped = PlayerInput { yaw: crate::game::input_guard::wrap_yaw(latch.0.yaw), seen, ..latch.0 };
+        let behind = render.map_or(0, |render| render.behind());
+        let wrapped = PlayerInput { yaw: crate::game::input_guard::wrap_yaw(latch.0.yaw), behind, ..latch.0 };
         input.into_inner().0 = wrapped;
     }
 
@@ -749,7 +750,10 @@ pub fn place_camera(
     // Ducking lowers the eye and the third-person pivot with it.
     let eye = |transform: &Transform, stance: &Stance, player: &Player, correction: Option<&crate::game::correction::DrawnCorrection>, remote: Option<&crate::game::remote_time::StateBuffer>| {
         transform.translation
-            + Vec3::Y * crate::game::remote_time::drawn_duck(player, fixed.overstep_fraction(), remote).corrected(correction).eye_from_center(*stance, player.eye)
+            + Vec3::Y
+                * crate::game::remote_time::drawn_duck(player, fixed.overstep_fraction(), remote)
+                    .corrected(correction)
+                    .eye_from_center(crate::game::remote_time::drawn_stance(*stance, remote), player.eye)
     };
     // A taunt's swing turns the camera and not the aim the body follows.
     let swing = taunt_view.map_or(Vec2::ZERO, |view| view.offset());

@@ -17,6 +17,9 @@
 //! hitscan, melee and the flame cone test against the boxes as they stood at that tick
 //! ([`Rewind`]). Walls are not rewound (the map does not change in a round), nor are projectiles
 //! or blasts, which the server flies.
+//!
+//! `seen` travels as an offset behind the input's own tick (`PlayerInput::behind`), which stays
+//! the same tick to tick, so Lightyear's input compression can repeat it.
 
 use std::collections::VecDeque;
 
@@ -25,7 +28,9 @@ use bevy::prelude::*;
 use bevy_replicon::client::confirm_history::ConfirmHistory;
 use bevy_replicon::client::ServerUpdateTick;
 use lightyear::prelude::*;
+use lightyear::prelude::ControlledBy;
 
+use crate::common::class::Stance;
 use crate::common::hitbox::Hitboxes;
 use crate::common::net::NetSystems;
 use crate::constants::TICK_HZ;
@@ -48,10 +53,23 @@ const SNAP_FORWARD_TICKS: f64 = 16.0;
 /// Further ahead than this, the ticks belong to another server or a new connection: start again.
 const SNAP_BACK_TICKS: f64 = 128.0;
 
-/// 500 ms of ticks at [`TICK_HZ`]: how far back a shot may be checked. A shooter sees a body a
-/// whole round trip late, plus Lightyear's input lead (four times the jitter and two ticks) and
+/// 500 ms of ticks at [`TICK_HZ`]: the furthest back a shot may be checked. A shooter sees a body
+/// a whole round trip late, plus Lightyear's input lead (four times the jitter and two ticks) and
 /// the render delay: about 350 ms at 100 ms each way and 10 ms of jitter, which 200 ms missed.
+/// Each link is held to its own measured share of this ([`rewind_window`]).
 pub const REWIND_TICKS: u32 = 32;
+
+/// Ticks past the measured lag a link may still ask for: a render tick slowed by a late packet
+/// trails by more than its delay, and the round trip is an average.
+const REWIND_MARGIN_TICKS: u32 = 6;
+
+/// How far back a link with this round trip and jitter may ask for a shot to be checked:
+/// the round trip, Lightyear's input lead (four times the jitter and two ticks), the render delay
+/// and [`REWIND_MARGIN_TICKS`], never more than [`REWIND_TICKS`].
+pub fn rewind_window(rtt: std::time::Duration, jitter: std::time::Duration) -> u32 {
+    let lag = ((rtt + jitter * 4).as_secs_f64() * TICK_HZ).ceil() as u32;
+    (lag + 2 + RENDER_DELAY_TICKS as u32 + REWIND_MARGIN_TICKS).min(REWIND_TICKS)
+}
 
 /// One received state of a body or projectile.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,31 +79,42 @@ pub struct BufferedState {
     pub yaw: f32,
     pub pitch: f32,
     pub duck: Duck,
+    /// Buffered with the duck: the box's height decides where its center sits over the feet, so
+    /// a live stance over a buffered position draws the feet a quarter meter off.
+    pub stance: Stance,
 }
 
 impl BufferedState {
-    fn of(tick: Tick, body: &PhysicsBody, player: Option<&Player>) -> Self {
+    fn of(tick: Tick, body: &PhysicsBody, player: Option<&Player>, stance: Option<&Stance>) -> Self {
         Self {
             tick,
             position: body.current,
             yaw: player.map_or(0.0, |player| player.yaw),
             pitch: player.map_or(0.0, |player| player.pitch),
             duck: player.map_or(Duck::default(), |player| player.duck),
+            stance: stance.copied().unwrap_or_default(),
         }
     }
 
-    /// `t` of the way to `to`, turning the short way round.
+    /// `t` of the way to `to`, turning the short way round. Across a change of stance the box's
+    /// center jumps while the feet stay put, so the feet's offset from the center is what is
+    /// blended, and the duck's `feet` is restated against whichever stance is drawn.
     fn lerp(&self, to: &Self, t: f32) -> Drawn {
+        let stance = if t < 0.5 { self.stance } else { to.stance };
+        let feet = self.duck.feet_from_center(self.stance).lerp(to.duck.feet_from_center(to.stance), t);
+        let mut duck = self.duck.lerp(to.duck, t);
+        duck.feet = feet + stance.half_extents().y;
         Drawn {
             position: self.position.lerp(to.position, t),
             yaw: self.yaw + crate::common::rotation::wrap_angle(to.yaw - self.yaw) * t,
             pitch: self.pitch.lerp(to.pitch, t),
-            duck: self.duck.lerp(to.duck, t),
+            duck,
+            stance,
         }
     }
 
     fn drawn(&self) -> Drawn {
-        Drawn { position: self.position, yaw: self.yaw, pitch: self.pitch, duck: self.duck }
+        Drawn { position: self.position, yaw: self.yaw, pitch: self.pitch, duck: self.duck, stance: self.stance }
     }
 }
 
@@ -96,6 +125,7 @@ pub struct Drawn {
     pub yaw: f32,
     pub pitch: f32,
     pub duck: Duck,
+    pub stance: Stance,
 }
 
 /// The states a client was sent of a body it does not predict, oldest first, and where it is
@@ -153,10 +183,15 @@ impl StateBuffer {
 
 /// The server tick, fractional, a client draws remote bodies at: [`RENDER_DELAY_TICKS`] behind the
 /// newest tick whose replication it has applied, advanced by this machine's clock.
+///
+/// Forgotten on every change of role ([`forget_the_render_tick`]): a solo game kept the last
+/// server's and sent it as `seen`, and every shot was checked half a second in the past.
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct RenderTick {
     at: Option<f64>,
     newest: Option<Tick>,
+    /// Whole ticks the drawing trails this machine's own tick, sent as `PlayerInput::behind`.
+    behind: u8,
 }
 
 impl RenderTick {
@@ -164,9 +199,21 @@ impl RenderTick {
         self.at
     }
 
-    /// The whole tick nearest the one drawn, which a client sends with its input as `seen`.
+    /// The whole tick nearest the one drawn.
     pub fn tick(&self) -> Option<Tick> {
         self.at.map(|at| Tick(at.round().max(0.0) as u32))
+    }
+
+    /// Ticks behind this machine's own tick the others are drawn, 0 with nothing drawn yet.
+    pub fn behind(&self) -> u8 {
+        self.behind
+    }
+
+    /// Measure [`Self::behind`] against `ours`, this machine's fractional tick at the same moment
+    /// as the render tick. Measured once a frame rather than per input, so it repeats from tick to
+    /// tick and Lightyear's input compression can send it as "same as before".
+    pub fn measure_behind(&mut self, ours: f64) {
+        self.behind = self.at.map_or(0, |at| (ours - at).round().clamp(0.0, u8::MAX as f64) as u8);
     }
 
     /// Ticks the drawing trails the newest state received.
@@ -203,6 +250,7 @@ impl Plugin for RemoteTimePlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
         app.init_resource::<RenderTick>()
+            .add_systems(PreUpdate, forget_the_render_tick.before(advance_the_render_tick))
             .add_systems(
                 PreUpdate,
                 (advance_the_render_tick, record_states)
@@ -227,13 +275,26 @@ impl Plugin for RemoteTimePlugin {
     }
 }
 
+/// Ungated, so it runs as a client stops being one.
+pub fn forget_the_render_tick(role: Option<Res<crate::common::net::NetRole>>, mut render: ResMut<RenderTick>) {
+    if role.is_some_and(|role| role.is_changed()) {
+        *render = RenderTick::default();
+    }
+}
+
 fn advance_the_render_tick(
     time: Res<Time>,
+    fixed: Res<Time<Fixed>>,
+    timeline: Option<Res<LocalTimeline>>,
     checkpoints: Option<Res<ReplicationCheckpointMap>>,
     updates: Option<Res<ServerUpdateTick>>,
     mutations: Option<Res<ServerMutateTicks>>,
     mut render: ResMut<RenderTick>,
 ) {
+    // Both as of the end of the last frame's fixed loop, before this frame moves either.
+    if let Some(timeline) = timeline {
+        render.measure_behind(timeline.tick().0 as f64 + fixed.overstep_fraction() as f64);
+    }
     let newest = checkpoints.and_then(|checkpoints| crate::common::net_events::applied_tick(&checkpoints, updates.as_deref(), mutations.as_deref()));
     render.advance(newest, time.delta_secs_f64());
 }
@@ -245,7 +306,7 @@ fn advance_the_render_tick(
 pub fn record_states(
     mut commands: Commands,
     checkpoints: Option<Res<ReplicationCheckpointMap>>,
-    mut bodies: Query<(Entity, &PhysicsBody, Option<&Player>, &ConfirmHistory, Option<&mut StateBuffer>), Without<Simulated>>,
+    mut bodies: Query<(Entity, &PhysicsBody, Option<&Player>, Option<&Stance>, &ConfirmHistory, Option<&mut StateBuffer>), Without<Simulated>>,
     predicted: Query<Entity, (With<StateBuffer>, With<Simulated>)>,
 ) {
     for body in &predicted {
@@ -254,10 +315,10 @@ pub fn record_states(
     let Some(checkpoints) = checkpoints else {
         return;
     };
-    for (entity, body, player, history, buffer) in &mut bodies {
+    for (entity, body, player, stance, history, buffer) in &mut bodies {
         let replicon = history.last_tick();
         let Some(tick) = checkpoints.get(replicon) else { continue };
-        let state = BufferedState::of(tick, body, player);
+        let state = BufferedState::of(tick, body, player, stance);
         match buffer {
             Some(mut buffer) => {
                 if buffer.last != Some(replicon) {
@@ -296,6 +357,11 @@ pub fn drawn_duck(player: &Player, overstep: f32, remote: Option<&StateBuffer>) 
     remote.and_then(StateBuffer::drawn).map_or_else(|| player.drawn_duck(overstep), |drawn| drawn.duck)
 }
 
+/// The stance a body is drawn in, to go with [`drawn_duck`].
+pub fn drawn_stance(stance: Stance, remote: Option<&StateBuffer>) -> Stance {
+    remote.and_then(StateBuffer::drawn).map_or(stance, |drawn| drawn.stance)
+}
+
 /// Where a body is drawn looking up or down.
 pub fn drawn_pitch(player: &Player, remote: Option<&StateBuffer>) -> f32 {
     remote.and_then(StateBuffer::drawn).map_or(player.pitch, |drawn| drawn.pitch)
@@ -321,8 +387,15 @@ impl HitboxHistory {
         }
     }
 
+    /// One entry a tick, so `tick`'s is at its distance from the oldest; a tick skipped (none is,
+    /// in the fixed loop) falls back to a search.
     pub fn at(&self, tick: Tick) -> Option<Hitboxes> {
-        self.0.iter().find(|(kept, _)| *kept == tick).map(|(_, boxes)| *boxes)
+        let (oldest, _) = self.0.front()?;
+        let index = usize::try_from(tick - *oldest).ok()?;
+        match self.0.get(index) {
+            Some((kept, boxes)) if *kept == tick => Some(*boxes),
+            _ => self.0.iter().find(|(kept, _)| *kept == tick).map(|(_, boxes)| *boxes),
+        }
     }
 }
 
@@ -344,18 +417,14 @@ fn record_hitboxes(
     }
 }
 
-/// `seen` held to the last [`REWIND_TICKS`] before `now`.
-pub fn clamp_seen(seen: Tick, now: Tick) -> Tick {
-    seen.clamp(now - REWIND_TICKS, now)
-}
-
-/// Every body's boxes as a shooter saw them: at its input's `seen` where the history holds that
-/// tick, else as they are now. A bot's or this machine's own `seen` is the default tick, which no
-/// history holds, so it fires at the present.
+/// Every body's boxes as a shooter saw them: at the tick its input says it was drawing the
+/// others at (`PlayerInput::behind` before the tick the shot is checked on), or as they are now
+/// when it asks for no rewind. Only a remote client's body (`ControlledBy`) is rewound for: a
+/// bot's and a solo player's inputs are this process's own.
 #[derive(SystemParam)]
 pub struct Rewind<'w, 's> {
     timeline: Option<Res<'w, LocalTimeline>>,
-    inputs: Query<'w, 's, &'static Inputs>,
+    inputs: Query<'w, 's, &'static Inputs, With<ControlledBy>>,
     targets: Query<'w, 's, (Entity, &'static Hitboxes, Option<&'static HitboxHistory>)>,
 }
 
@@ -363,19 +432,20 @@ impl Rewind<'_, '_> {
     /// The tick `shooter`'s shot is checked at, if it is in the past.
     pub fn seen_by(&self, shooter: Entity) -> Option<Tick> {
         let now = self.timeline.as_deref()?.tick();
-        let seen = self.inputs.get(shooter).ok()?.0.seen;
-        (seen != Tick::default() && seen < now).then(|| clamp_seen(seen, now))
+        let behind = self.inputs.get(shooter).ok()?.0.behind.min(REWIND_TICKS as u8);
+        (behind > 0).then(|| now - behind as u32)
     }
 
-    pub fn boxes(&self, shooter: Entity) -> Vec<(Entity, Hitboxes)> {
+    /// A target whose history does not reach back to the tick the shooter saw (one stood up since,
+    /// as at a respawn) is left out: the shooter could not have seen it.
+    /// Into `out`, emptied first: a buffer the caller keeps, since a shot reads it once per ray.
+    pub fn boxes_into(&self, shooter: Entity, out: &mut Vec<(Entity, Hitboxes)>) {
         let seen = self.seen_by(shooter);
-        self.targets
-            .iter()
-            .map(|(entity, now, history)| {
-                let then = seen.zip(history).and_then(|(seen, history)| history.at(seen));
-                (entity, then.unwrap_or(*now))
-            })
-            .collect()
+        out.clear();
+        out.extend(self.targets.iter().filter_map(|(entity, now, history)| match seen {
+            None => Some((entity, *now)),
+            Some(seen) => history.and_then(|history| history.at(seen)).map(|then| (entity, then)),
+        }));
     }
 }
 
@@ -384,7 +454,7 @@ mod tests {
     use super::*;
 
     fn state(tick: u32, x: f32) -> BufferedState {
-        BufferedState { tick: Tick(tick), position: Vec3::X * x, yaw: 0.0, pitch: 0.0, duck: Duck::default() }
+        BufferedState { tick: Tick(tick), position: Vec3::X * x, yaw: 0.0, pitch: 0.0, duck: Duck::default(), stance: Stance::Standing }
     }
 
     /// Breaks if out-of-order arrivals unsort the buffer or sampling reads the wrong pair.
@@ -434,6 +504,115 @@ mod tests {
         assert!((0.0..6.0).contains(&lag), "the render tick drifted to {lag} ticks behind");
     }
 
+    /// Breaks if a state either side of a crouch on the ground draws the feet off the floor: the
+    /// box's center drops as its stance changes, and a stance not buffered with the position
+    /// draws the feet a quarter meter up or down for a tick or two.
+    #[test]
+    fn a_remote_body_finishing_a_crouch_never_draws_its_feet_jumping() {
+        let mut buffer = StateBuffer::default();
+        for tick in 0..10u32 {
+            let stance = if tick < 5 { Stance::Standing } else { Stance::Crouched };
+            let duck = Duck { amount: (tick as f32 / 5.0).min(1.0), feet: 0.0 };
+            let center = stance.half_extents().y;
+            buffer.push(BufferedState { tick: Tick(tick), position: Vec3::Y * center, yaw: 0.0, pitch: 0.0, duck, stance });
+        }
+        let live = Stance::Crouched;
+        for step in 0..=90 {
+            let at = step as f64 * 0.1;
+            buffer.drawn = buffer.sample(at);
+            let drawn = buffer.drawn().unwrap();
+            let duck = drawn_duck(&Player { duck: Duck { amount: 1.0, feet: 0.0 }, ..default() }, 1.0, Some(&buffer));
+            let feet = drawn.position.y + duck.feet_from_center(drawn_stance(live, Some(&buffer)));
+            assert!(feet.abs() < 1e-4, "at tick {at} the feet are drawn {feet} m off the floor");
+        }
+    }
+
+    fn boxes_at(x: f32) -> Hitboxes {
+        Hitboxes { body: crate::common::hitbox::Box3 { center: Vec3::X * x, half_extents: Vec3::splat(0.5) }, head: None }
+    }
+
+    fn timeline_at(tick: u32) -> LocalTimeline {
+        let mut timeline = LocalTimeline::default();
+        timeline.apply_delta(tick as i32);
+        timeline
+    }
+
+    fn rewound(world: &mut World, shooter: Entity) -> Vec<(Entity, Hitboxes)> {
+        use bevy::ecs::system::RunSystemOnce;
+        world
+            .run_system_once(move |rewind: Rewind| {
+                let mut out = Vec::new();
+                rewind.boxes_into(shooter, &mut out);
+                out
+            })
+            .unwrap()
+    }
+
+    fn with_history(world: &mut World, ticks: std::ops::Range<u32>) -> Entity {
+        let mut history = HitboxHistory::default();
+        for tick in ticks.clone() {
+            history.record(Tick(tick), boxes_at(tick as f32));
+        }
+        world.spawn((boxes_at(ticks.end as f32), history)).id()
+    }
+
+    /// Breaks if a client's last render tick outlives the connection, so a solo game's shots go on
+    /// being checked in the past, or if a body nobody remote controls is rewound for at all.
+    #[test]
+    fn a_solo_shot_after_a_client_session_hits_a_bot_where_it_stands() {
+        use crate::common::net::NetRole;
+        use crate::game::player::{InputLatch, LocalPlayer, PlayerInput};
+        let mut app = App::new();
+        app.insert_resource(NetRole::Client { host: "server".into(), port: 1 })
+            .init_resource::<RenderTick>()
+            .init_resource::<InputLatch>()
+            .insert_resource(timeline_at(200))
+            .add_systems(Update, (forget_the_render_tick, crate::game::player::write_client_inputs).chain());
+        let shooter = app.world_mut().spawn((LocalPlayer, Inputs::default())).id();
+        app.update();
+        let mut render = RenderTick::default();
+        render.advance(Some(Tick(100)), 0.0);
+        render.measure_behind(render.at().unwrap() + 10.0);
+        app.insert_resource(render);
+        app.update();
+        assert_eq!(app.world().get::<Inputs>(shooter).unwrap().0.behind, 10, "a client sends how far behind it draws");
+
+        *app.world_mut().resource_mut::<NetRole>() = NetRole::Solo;
+        app.update();
+        assert!(app.world().resource::<RenderTick>().at().is_none(), "the render tick outlived the client");
+        assert_eq!(app.world().get::<Inputs>(shooter).unwrap().0.behind, 0);
+
+        // Even a stale offset is ignored for a body no remote link controls.
+        app.world_mut().get_mut::<Inputs>(shooter).unwrap().0 = PlayerInput { behind: REWIND_TICKS as u8, ..default() };
+        let bot = with_history(app.world_mut(), 160..200);
+        let targets = rewound(app.world_mut(), shooter);
+        assert_eq!(targets, [(bot, boxes_at(200.0))], "the shot was checked in the past");
+    }
+
+    /// Breaks if a body stood up after the tick a shooter saw is tested where it stands now,
+    /// so a shot lands on a respawned body the shooter could not yet see.
+    #[test]
+    fn a_body_whose_history_misses_the_seen_tick_is_not_hit() {
+        use crate::game::player::PlayerInput;
+        let mut world = World::new();
+        world.insert_resource(timeline_at(100));
+        let owner = world.spawn_empty().id();
+        let shooter = world
+            .spawn((
+                {
+                    let mut inputs = Inputs::default();
+                    inputs.0 = PlayerInput { behind: 5, ..default() };
+                    inputs
+                },
+                ControlledBy { owner, lifetime: Default::default() },
+            ))
+            .id();
+        let old = with_history(&mut world, 80..100);
+        let _respawned = with_history(&mut world, 97..100);
+        let _unrecorded = world.spawn(boxes_at(3.0)).id();
+        assert_eq!(rewound(&mut world, shooter), [(old, boxes_at(95.0))]);
+    }
+
     #[test]
     fn a_history_keeps_half_a_second() {
         let mut history = HitboxHistory::default();
@@ -442,6 +621,8 @@ mod tests {
         }
         assert!(history.at(Tick(59 - REWIND_TICKS)).is_some());
         assert!(history.at(Tick(58 - REWIND_TICKS)).is_none());
-        assert_eq!(clamp_seen(Tick(2), Tick(59)), Tick(59 - REWIND_TICKS));
+        assert!(history.at(Tick(60)).is_none());
+        assert_eq!(rewind_window(std::time::Duration::from_millis(1), std::time::Duration::ZERO), 11);
+        assert_eq!(rewind_window(std::time::Duration::from_millis(400), std::time::Duration::ZERO), REWIND_TICKS);
     }
 }

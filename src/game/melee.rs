@@ -67,6 +67,7 @@ pub fn swing(
     world: Res<CollisionWorld>,
     shooters: Query<(&PhysicsBody, &Player, &Stance, Option<&PlayerId>)>,
     rewind: crate::game::remote_time::Rewind,
+    mut targets: Local<Vec<(Entity, Hitboxes)>>,
     allegiances: Allegiances,
     mut damage: MessageWriter<Damage>,
     mut shoves: MessageWriter<RagdollShove>,
@@ -78,7 +79,8 @@ pub fn swing(
         let looking = Quat::from_rotation_y(player.yaw) * Quat::from_rotation_x(player.pitch);
         let source = id.map_or(DamageSource::World, |id| DamageSource::Player(*id));
         let hurts = |target: Entity| target != shot.shooter && allegiances.may_hurt(source, target);
-        let Some((hit, direction)) = reach(origin, looking, &spec, &world, &rewind.boxes(shot.shooter), hurts) else { continue };
+        rewind.boxes_into(shot.shooter, &mut targets);
+        let Some((hit, direction)) = reach(origin, looking, &spec, &world, &targets, hurts) else { continue };
 
         let worth = match shot.critical {
             true => spec.damage as f32 * CRIT_MULTIPLIER,

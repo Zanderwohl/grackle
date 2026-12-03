@@ -88,7 +88,7 @@ pub fn update_hitboxes(
         Option<&PhysicsBody>,
         (Option<&Player>, Option<&ClipStack>, Option<&BodyRequests>),
         &mut Hitboxes,
-        (Option<&Pose>, Has<crate::game::remote_time::StateBuffer>),
+        (Option<&Pose>, Option<&crate::game::remote_time::StateBuffer>),
     )>,
 ) {
     // A client resolves no hits, and only draws with the boxes, so the pose it already drew does.
@@ -99,16 +99,28 @@ pub fn update_hitboxes(
         let (player, stack, requests) = layers;
         // The step's position, not the interpolated transform, which depends
         // on frame rate. A body a client draws from its buffer is boxed where it is drawn.
+        let remote = remote.filter(|_| client);
         let mut placed = *global;
         if let Some(physics) = physics
-            && !(client && remote)
+            && remote.is_none()
         {
-            placed = GlobalTransform::from(
-                global.compute_transform().with_translation(physics.current),
-            );
+            // The facing as of this step too: the transform's rotation is written by
+            // `face_bodies` after the fixed loop, so it is the last frame's.
+            let mut transform = global.compute_transform().with_translation(physics.current);
+            if let Some(player) = player {
+                transform.rotation = Quat::from_rotation_y(player.yaw);
+            }
+            placed = GlobalTransform::from(transform);
         }
-        // A player's duck as of this step, not as drawn.
-        let ducked = player.zip(stance).map(|(player, stance)| SkeletonRoot(Vec3::Y * player.duck.feet_from_center(*stance)));
+        // A buffered body is boxed in the stance it is drawn in, since its position is the
+        // buffer's too; any other body as of this step.
+        let stance = stance.map(|stance| crate::game::remote_time::drawn_stance(*stance, remote));
+        let stance = stance.as_ref();
+        // A player's duck as of this step, not as drawn, unless the body is drawn from a buffer.
+        let ducked = player.zip(stance).map(|(player, stance)| {
+            let duck = remote.and_then(|remote| remote.drawn()).map_or(player.duck, |drawn| drawn.duck);
+            SkeletonRoot(Vec3::Y * duck.feet_from_center(*stance))
+        });
         let root = skeleton_root(&placed, ducked.as_ref().or(offset));
         let crouch = player.map(|player| player.duck.amount);
         // The body box is the hull, wherever a duck draws the feet: blasts and shots are measured

@@ -250,8 +250,7 @@ input handling only), a new `src/game/input_guard.rs`.
       remembers the drawn position and duck before `RollbackSystems::Check`, compares after
       `EndRollback`, and keeps the difference as `DrawnCorrection`, which
       `interpolate_bodies` adds to the position and `Duck::corrected` to the duck (the
-      camera's eye, the rig's feet and the pose; the laser dot and the `F4` laser do not take
-      it yet). A jump over 2 m snaps. For area F: a `DrawnCorrection` is drawing state on a
+      camera's eye, the rig's feet, the pose, the laser dot and the `F4` laser). A jump over 2 m snaps. For area F: a `DrawnCorrection` is drawing state on a
       client's own body only, and the buffered remote bodies F adds never get one.
 - [x] Set `PredictionManager::correction_policy` explicitly (start with the 0.5 s default, tune
       with E's link conditioner).
@@ -578,7 +577,11 @@ Owns: `src/game/player.rs` (`interpolate_bodies`, `face_bodies`), a new
 Interpolation:
 
 - [x] A `StateBuffer` on every non-`Simulated` replicated body and projectile on a client: the
-      last few received `(Tick, PhysicsBody.current, yaw, pitch, duck)`.
+      last few received `(Tick, PhysicsBody.current, yaw, pitch, duck, Stance)`.
+      *`Stance` was added after review: drawn with the live stance over a buffered position, a
+      body crouching or standing drew its feet about 0.25 m off for two or three ticks. Across a
+      change of stance the feet's offset from the box's center is what is blended
+      (`BufferedState::lerp`), and every drawing reader takes `drawn_stance` with `drawn_duck`.*
 - [x] A client-wide `RenderTick`: the newest received server tick minus 2 ticks, advanced
       smoothly by the client's clock and pulled toward that target when it drifts, so a late
       packet slows it a little rather than freezing bodies.
@@ -598,10 +601,23 @@ Lag compensation:
 
 - [x] On the authority, a ring of the last ~~200~~ 500 ms of `Hitboxes` per body, by tick, written after
       `update_hitboxes`.
-- [x] `PlayerInput::seen: Tick`, the client's `RenderTick` when the input was gathered.
+- [x] ~~`PlayerInput::seen: Tick`~~ `PlayerInput::behind: u8`: ticks before the input's own tick
+      that the client's `RenderTick` stood at.
+      *A tick changed every input, so Lightyear's input compression (`SameAsPrecedent`) never
+      applied and every redundant input went out in full. `behind` is measured once a frame
+      (`RenderTick::measure_behind`), so it repeats from tick to tick. The server reads it against
+      the tick the input is applied at. `RenderTick` is forgotten on every change of `NetRole`
+      (`forget_the_render_tick`): a solo game kept the last server's and had every shot checked
+      500 ms back.*
 - [x] Hitscan, melee and the flame cone test against the hitboxes at `seen`, clamped to the last
       ~~200~~ 500 ms. Walls are not rewound (the map does not change in a round). Projectiles and
       blasts are not rewound: the server flies them.
+      *After review: only a body with `ControlledBy` is rewound for; a target whose
+      `HitboxHistory` lacks the tick seen is left out (a body respawned since could not have been
+      seen); each link is held to `rewind_window` (its measured round trip, four times its jitter,
+      two ticks of input lead, the render delay and 6 ticks of margin, at most 32); and the history
+      boxes a body by `Player.yaw` on the tick rather than by its `GlobalTransform`, which
+      `face_bodies` writes after the fixed loop.*
 - [x] Test: a client fires at a remote body it sees under 100 ms of latency, and the server
       registers the hit although the body has moved since.
       *200 ms was too short. A shooter sees a body a whole round trip late, plus Lightyear's input

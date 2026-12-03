@@ -197,9 +197,19 @@ fn equip_new_bodies(
 /// The offset changes with stance because ducking halves the box. On the tick
 /// beside the step, so the crouch and its drawing land together. A player's is
 /// [`follow_ducks`].
-pub fn follow_stance(mut bodies: Query<(&Stance, &mut SkeletonRoot), (Changed<Stance>, Without<Player>)>) {
-    for (stance, mut root) in &mut bodies {
-        root.0 = Vec3::NEG_Y * stance.half_extents().y;
+/// A body a client draws from its buffer follows the buffered stance.
+#[allow(clippy::type_complexity)]
+pub fn follow_stance(
+    mut bodies: Query<
+        (&Stance, &mut SkeletonRoot, Option<&crate::game::remote_time::StateBuffer>),
+        (Or<(Changed<Stance>, Changed<crate::game::remote_time::StateBuffer>)>, Without<Player>),
+    >,
+) {
+    for (stance, mut root, remote) in &mut bodies {
+        let offset = Vec3::NEG_Y * crate::game::remote_time::drawn_stance(*stance, remote).half_extents().y;
+        if root.0 != offset {
+            root.0 = offset;
+        }
     }
 }
 
@@ -210,7 +220,8 @@ pub fn follow_ducks(
 ) {
     let overstep = fixed.overstep_fraction();
     for (stance, player, mut root, correction, remote) in &mut bodies {
-        let offset = Vec3::Y * crate::game::remote_time::drawn_duck(player, overstep, remote).corrected(correction).feet_from_center(*stance);
+        let stance = crate::game::remote_time::drawn_stance(*stance, remote);
+        let offset = Vec3::Y * crate::game::remote_time::drawn_duck(player, overstep, remote).corrected(correction).feet_from_center(stance);
         if root.0 != offset {
             root.0 = offset;
         }

@@ -4153,7 +4153,8 @@ has to be current.
 ([`src/common/protocol.rs`](src/common/protocol.rs)): `PhysicsBody` compares
 within a millimeter, and `Player` within the same tolerance but without `yaw`
 and `pitch`, which the step copies from the input and which can only differ by
-lag. A new `Player` field is a compile error there until it is classified.
+lag — except while `catching_up` on either end (a taunt's turn limit, or catching
+up after one), when the step rate-limits them and they are state. A new `Player` field is a compile error there until it is classified.
 
 **A correction is eased in the drawing, never in the step**
 ([`src/game/correction.rs`](src/game/correction.rs)). Lightyear's own
@@ -4188,10 +4189,11 @@ whenever one is late, and jitter draws it moving backward; the harness counted
 
 - **`StateBuffer`** on each such entity (`record_states`, `NetSystems::Client`,
   in `PreUpdate` after replication is applied): the last 16 received states,
-  each `(Tick, position, yaw, pitch, duck)`, its tick the server tick that
+  each `(Tick, position, yaw, pitch, duck, Stance)`, its tick the server tick that
   replication's `ConfirmHistory` resolves to through `ReplicationCheckpointMap`.
   A body that becomes `Simulated` loses its buffer.
-- **`RenderTick`**, one resource: the newest received server tick minus
+- **`RenderTick`**, one resource, forgotten on every change of `NetRole`
+  (`forget_the_render_tick`): the newest received server tick minus
   `RENDER_DELAY_TICKS` (2), advanced by this machine's clock at a speed pulled
   toward that target by at most a quarter, the error measured after the frame's
   step. It never stops and never runs backward; more than 16 ticks behind it
@@ -4201,8 +4203,11 @@ whenever one is late, and jitter draws it moving backward; the harness counted
   the newest state it draws the newest; with an empty buffer it draws nothing,
   and the body is drawn as before.
 - **Everything that draws a body from its state reads the drawn state through
-  `drawn_duck`, `drawn_pitch` and `drawn_yaw`** (player.rs, skeleton.rs,
-  held.rs, `place_camera` for a watched body) and falls back to the live value.
+  `drawn_duck`, `drawn_stance`, `drawn_pitch` and `drawn_yaw`** (player.rs, skeleton.rs,
+  held.rs, `place_camera` for a watched body, the `F4` laser) and falls back to the live value.
+  The stance is buffered with the position because the box's height decides where
+  its center sits over the feet; across a change of stance the feet's offset from
+  the center is what is blended, so a body crouching never draws its feet jumping.
   `update_hitboxes` on a client boxes a buffered body where it is drawn, so `F4`
   and a client's own traces see what is on screen.
 - **Replication still writes the latest state.** Lightyear's interpolation keeps
@@ -4213,22 +4218,29 @@ whenever one is late, and jitter draws it moving backward; the harness counted
 **The server checks a shot against what its shooter saw.** The authority keeps
 every body's `Hitboxes` for the last `REWIND_TICKS` (32, half a second) in a
 `HitboxHistory` (`record_hitboxes`, after `update_hitboxes`, before
-`DamageSystems::Deal`). `write_client_inputs` puts the client's render tick in
-**`PlayerInput::seen`**, `sanitize_inputs` clamps it to the window, and
-`fire_hitscan`, `swing` and `fire_flame` take their targets from **`Rewind`**,
-a `SystemParam` that answers each shooter's boxes at `seen`, else as they stand.
-Walls are not rewound, since the map does not change in a round; projectiles and
-blasts are not, since the server flies them; a bot's and the host-solo player's
-`seen` is the default tick, which `Rewind` reads as no rewind. The window is half
-a second, not the 200 ms first planned: a shooter sees a body a whole round trip
-late, plus Lightyear's input lead (four times the jitter and two ticks) and the
-render delay, which came to 310 to 360 ms at 100 ms each way.
+`DamageSystems::Deal`), each boxed by its `Player.yaw` on the tick rather than by
+its `GlobalTransform`, which `face_bodies` writes after the fixed loop.
+`write_client_inputs` puts how many ticks behind its own tick the client draws the
+others in **`PlayerInput::behind`** — an offset, not a tick, measured once a frame
+(`RenderTick::measure_behind`), so it repeats from tick to tick and Lightyear's
+input compression can send it as unchanged. `sanitize_inputs` holds it to the
+link's **`rewind_window`**: its measured round trip, four times its jitter, two
+ticks of input lead, the render delay and 6 ticks of margin, at most `REWIND_TICKS`.
+`fire_hitscan`, `swing` and `fire_flame` take their targets from **`Rewind`**, a
+`SystemParam` that answers each shooter's boxes `behind` ticks before the tick the
+shot is checked on (`boxes_into`, into a buffer the system keeps), leaving out a
+target whose history does not reach that tick (a body respawned since). Only a
+shooter with `ControlledBy` is rewound for; a bot's and a solo player's shots are
+checked at the present whatever their input says. Walls are not rewound, since the
+map does not change in a round; projectiles and blasts are not, since the server
+flies them. The cap is half a second, not the 200 ms first planned: a shooter sees
+a body a whole round trip late, plus Lightyear's input lead (four times the jitter
+and two ticks) and the render delay, which came to 310 to 360 ms at 100 ms each way.
 `a_shot_hits_the_body_as_its_shooter_saw_it` is the test.
 
 Known gaps: a projectile is despawned about two ticks before it is drawn
 arriving; a corpse is raised at its body's latest position, about two ticks
-ahead of where the body was drawn; the `F4` debug laser and our own laser dot
-use the live duck.
+ahead of where the body was drawn.
 
 ### The view is not the body
 

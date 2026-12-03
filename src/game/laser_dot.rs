@@ -177,18 +177,20 @@ fn dot_transform(at: Vec3, eye: Option<Vec3>) -> Transform {
 /// The replicated dot trails the mouse by a round trip, so our own is traced
 /// here from this machine's aim. Drawing only.
 #[allow(clippy::type_complexity)]
+type OurBody<'a> = (Entity, &'a Transform, &'a Player, &'a Stance, &'a Equipped, &'a Sights, Option<&'a crate::game::correction::DrawnCorrection>);
+
 fn our_own_dot(
     catalog: &WeaponCatalog,
     world: &CollisionWorld,
     overstep: f32,
     latch: &InputLatch,
-    body: (Entity, &Transform, &Player, &Stance, &Equipped, &Sights),
+    body: OurBody,
     targets: &Query<(Entity, &Hitboxes)>,
 ) -> Option<Vec3> {
-    let (entity, transform, player, stance, equipped, sights) = body;
+    let (entity, transform, player, stance, equipped, sights, correction) = body;
     let range = dot_range(sights, equipped, catalog)?;
     let ray = Ray3d::new(
-        eye(transform.translation, *stance, player.drawn_duck(overstep), player.eye),
+        eye(transform.translation, *stance, player.drawn_duck(overstep).corrected(correction), player.eye),
         aim_along(latch.0.yaw, latch.0.pitch),
     );
     trace_dot(&ray, range, entity, world, targets)
@@ -215,7 +217,7 @@ fn draw_laser_dots(
     // The view is a root, so its `Transform` is this frame's, where a
     // `GlobalTransform` before propagation is the last frame's.
     eye: Option<Single<&Transform, (With<PlayerCamera>, Without<DotOf>)>>,
-    ours: Option<Single<(Entity, &Transform, &Player, &Stance, &Equipped, &Sights), (With<LocalPlayer>, Without<Dying>, Without<DotOf>, Without<PlayerCamera>)>>,
+    ours: Option<Single<OurBody, (With<LocalPlayer>, Without<Dying>, Without<DotOf>, Without<PlayerCamera>)>>,
     // A dying body keeps its last dot, since the authority stops tracing it.
     owners: Query<(Entity, &LaserDot, &Equipped), (Without<LocalPlayer>, Without<Dying>)>,
     targets: Query<(Entity, &Hitboxes)>,

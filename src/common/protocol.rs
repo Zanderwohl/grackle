@@ -117,11 +117,15 @@ fn body_differs(confirmed: &PhysicsBody, predicted: &PhysicsBody) -> bool {
     !near3(confirmed.current, predicted.current) || !near3(confirmed.previous, predicted.previous)
 }
 
-/// Aim is left out: the step copies it from the input, so the two ends can only disagree about
-/// it by lag, and turning would roll back every tick. Velocity is in, which a wrong aim moves.
-/// Destructured so a new field has to be classified here.
+/// Aim is left out while the step copies it from the input: the two ends can then only disagree
+/// about it by lag, and turning would roll back every tick. Under a taunt's turn limit, or catching
+/// up after one (`catching_up` on either end), the step rate-limits it and it is state, so it is
+/// compared. Velocity is in, which a wrong aim moves. Destructured so a new field has to be
+/// classified here.
 fn player_differs(confirmed: &Player, predicted: &Player) -> bool {
-    let Player { velocity, yaw: _, pitch: _, ground, against_wall, catching_up, sliding, duck, duck_before, eye } = confirmed;
+    let Player { velocity, yaw, pitch, ground, against_wall, catching_up, sliding, duck, duck_before, eye } = confirmed;
+    let aim_differs = (*catching_up || predicted.catching_up)
+        && (crate::common::rotation::wrap_angle(*yaw - predicted.yaw).abs() > ROLLBACK_TOLERANCE || !near(*pitch, predicted.pitch));
     let duck_differs = |a: &crate::game::player::Duck, b: &crate::game::player::Duck| !near(a.amount, b.amount) || !near(a.feet, b.feet);
     let ground_differs = match (ground, predicted.ground) {
         (Some(a), Some(b)) => !near3(*a, b),
@@ -129,6 +133,7 @@ fn player_differs(confirmed: &Player, predicted: &Player) -> bool {
         _ => true,
     };
     !near3(*velocity, predicted.velocity)
+        || aim_differs
         || ground_differs
         || *against_wall != predicted.against_wall
         || *catching_up != predicted.catching_up
@@ -181,6 +186,11 @@ mod tests {
         assert!(!registry.should_rollback(&server, &turned), "a turn rolled back");
         let noisy = Player { velocity: server.velocity + Vec3::splat(1e-5), ..server.clone() };
         assert!(!registry.should_rollback(&server, &noisy), "float noise rolled back");
+        let held = Player { catching_up: true, ..server.clone() };
+        let held_turned = Player { yaw: held.yaw + 0.3, ..held.clone() };
+        assert!(registry.should_rollback(&held, &held_turned), "a rate-limited yaw did not roll back");
+        let held_wrapped = Player { yaw: held.yaw + std::f32::consts::TAU, ..held.clone() };
+        assert!(!registry.should_rollback(&held, &held_wrapped), "a whole turn rolled back");
         let wrong = Player { velocity: server.velocity + Vec3::X * 0.5, ..server.clone() };
         assert!(registry.should_rollback(&server, &wrong), "a wrong velocity did not roll back");
         let airborne = Player { ground: None, ..server.clone() };

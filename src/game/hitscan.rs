@@ -139,6 +139,7 @@ pub fn fire_hitscan(
     world: Res<CollisionWorld>,
     shooters: Query<(&PhysicsBody, &Player, &Stance, Option<&PlayerId>)>,
     rewind: crate::game::remote_time::Rewind,
+    mut targets: Local<Vec<(Entity, Hitboxes)>>,
     mut damage: MessageWriter<Damage>,
     mut shoves: MessageWriter<RagdollShove>,
     mut effects: MessageWriter<Effect>,
@@ -148,7 +149,7 @@ pub fn fire_hitscan(
         // switch in the same tick cannot change this shot.
         let WeaponAction::Hitscan(spec) = shot.action else { continue };
         let Ok((body, player, stance, id)) = shooters.get(shot.shooter) else { continue };
-        let targets = rewind.boxes(shot.shooter);
+        rewind.boxes_into(shot.shooter, &mut targets);
 
         // The step's position, not `Transform`, which is interpolated at
         // frame rate and differs per machine.
@@ -329,15 +330,24 @@ fn draw_debug_laser(
     mut gizmos: Gizmos,
     world: Res<CollisionWorld>,
     fixed: Res<Time<Fixed>>,
-    shooters: Query<(Entity, &Transform, &Player, &Stance)>,
+    shooters: Query<(
+        Entity,
+        &Transform,
+        &Player,
+        &Stance,
+        Option<&crate::game::correction::DrawnCorrection>,
+        Option<&crate::game::remote_time::StateBuffer>,
+    )>,
     targets: Query<(Entity, &Hitboxes)>,
 ) {
     let beam_color = Color::srgb(0.35, 0.8, 1.0);
     let body_color = Color::srgb(0.2, 0.95, 0.35);
     let head_color = Color::srgb(1.0, 0.15, 0.15);
 
-    for (shooter, transform, player, stance) in &shooters {
-        let ray = Ray3d::new(eye(transform.translation, *stance, player.drawn_duck(fixed.overstep_fraction()), player.eye), aim(player));
+    for (shooter, transform, player, stance, correction, remote) in &shooters {
+        let duck = crate::game::remote_time::drawn_duck(player, fixed.overstep_fraction(), remote).corrected(correction);
+        let stance = crate::game::remote_time::drawn_stance(*stance, remote);
+        let ray = Ray3d::new(eye(transform.translation, stance, duck, player.eye), aim(player));
 
         let range = world.ray_distance(&ray, LASER_RANGE).unwrap_or(LASER_RANGE);
 
