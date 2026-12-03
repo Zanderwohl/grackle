@@ -1,5 +1,21 @@
 name_key = "weapon.names.rocket_launcher"
-next_id = 9
+next_id = 13
+
+[[features]]
+id = 9
+name = "Material"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.26151156,
+    0.26151156,
+    0.26151156,
+]
 
 [[features]]
 id = 0
@@ -29,6 +45,7 @@ rotation = [
 
 [features.op.surface]
 style = "metal"
+material = 9
 tint = [
     0.3,
     0.32,
@@ -75,10 +92,9 @@ name = "Drilled"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "subtract"
-target = 0
-tool = 1
+feature = "subtract"
+targets = [0]
+tools = [1]
 
 [[features]]
 id = 3
@@ -110,6 +126,7 @@ rotation = [
 
 [features.op.surface]
 style = "plastic"
+material = 9
 tint = [
     0.13,
     0.13,
@@ -122,10 +139,11 @@ name = "Tube and grip"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "union"
-target = 2
-tool = 3
+feature = "union"
+bodies = [
+    2,
+    3,
+]
 
 [[features]]
 id = 5
@@ -157,6 +175,7 @@ rotation = [
 
 [features.op.surface]
 style = "metal"
+material = 9
 tint = [
     0.3,
     0.32,
@@ -169,10 +188,11 @@ name = "Sight fitted"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "union"
-target = 4
-tool = 5
+feature = "union"
+bodies = [
+    4,
+    5,
+]
 
 [[features]]
 id = 7
@@ -192,7 +212,7 @@ height = 0.12
 origin = [
     0.0,
     0.22,
-    0.32999998,
+    0.305,
 ]
 rotation = [
     -1.5707964,
@@ -202,6 +222,42 @@ rotation = [
 
 [features.op.surface]
 style = "metal"
+material = 9
+tint = [
+    0.3,
+    0.32,
+    0.34,
+]
+
+[[features]]
+id = 10
+name = "Rear flare copy"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "cone"
+sides = 12
+radius = 0.06
+height = 0.15
+
+[features.op.placement]
+origin = [
+    0.0,
+    0.22,
+    0.297,
+]
+rotation = [
+    -1.5707964,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+material = 9
 tint = [
     0.3,
     0.32,
@@ -214,10 +270,21 @@ name = "Rocket launcher"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "union"
-target = 6
-tool = 7
+feature = "union"
+bodies = [
+    6,
+    7,
+]
+
+[[features]]
+id = 12
+name = "Subtract"
+enabled = true
+
+[features.op]
+feature = "subtract"
+targets = [8]
+tools = [10]
 
 [hold]
 grip = [

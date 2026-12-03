@@ -1,6 +1,46 @@
 name_key = "prop.untitled"
 archetype = "obstacle"
-next_id = 6
+next_id = 8
+
+[[features]]
+id = 6
+name = "Wood"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [
+    0.5477947,
+    0.5722642,
+    0.6089684,
+]
+
+[features.op.surface.texture]
+name = "pine_brown"
+tile = 0.5
+
+[[features]]
+id = 7
+name = "Band"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.6598449,
+    0.6968468,
+    0.7523497,
+]
+
+[features.op.surface.texture]
+name = "steel_plate"
+tile = 0.5
 
 [[features]]
 id = 0
@@ -351,6 +391,7 @@ regions = [
 
 [features.op.surface]
 style = "wood"
+material = 6
 tint = [
     0.31046686,
     0.17654268,
@@ -383,6 +424,7 @@ regions = [
 
 [features.op.surface]
 style = "metal"
+material = 7
 tint = [
     0.42,
     0.44,
