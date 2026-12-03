@@ -119,8 +119,8 @@ Shipping graphs rather than pixels keeps a map small, which matters to a
 browser tab, and it is the kkrieger trade: a few kilobytes of description, a
 second of GPU on arrival.
 
-`map_sync`'s JSON was knowingly temporary until "the compiled format". It now
-waits on a **compact binary encoding of the blueprint** instead, parsed as
+`map_sync` sends the blueprint's RON text, the same text a saved map is. A
+**compact binary encoding of the blueprint** can replace it later, parsed as
 defensively as [sketch.md](sketch.md) asks of anything a server sends.
 
 ### Evaluator versions

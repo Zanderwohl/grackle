@@ -1,30 +1,52 @@
 //! The map's chosen postcards, printed on the authority whenever [`CapturedPostcards`] or
-//! [`MapMetadata::postcards`] changes, and sent to clients as PNGs, so a client prints nothing and
-//! has them from the moment it joins. [`PrintedPostcards`] is replaced only once every card of a
-//! set is ready, so a set never arrives a card at a time.
+//! [`MapMetadata::postcards`] changes. Their PNGs ([`PostcardFiles`]) reach clients as manifest
+//! entries through [`resource::sync`](crate::common::resource::sync), as the lightmap does, so a
+//! client prints nothing and fetches them with everything else it needs. [`PrintedPostcards`] is
+//! replaced only once every card of a set is ready, so a set never arrives a card at a time.
 
 use bevy::prelude::*;
 use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
-use lightyear::prelude::server::ClientOf;
-use lightyear::prelude::*;
-use serde::{Deserialize, Serialize};
 
 use crate::common::net::NetRole;
 use crate::common::postcard_print;
+use crate::common::resource::sync::{DownloadsRoot, Fetch};
+use crate::common::resource::{ContentHash, LogicalPath, Manifest, ResourceKind};
 use crate::editor::map_metadata::MapMetadata;
 use crate::game::decal::with_mips;
 use crate::tool::postcard_bake::CapturedPostcards;
 
 /// A received card larger than this is refused.
-const MOST_BYTES: usize = 4 * 1024 * 1024;
+pub const MOST_BYTES: usize = 4 * 1024 * 1024;
 
-/// Ordered and reliable: the last set sent is the true one.
-pub struct PostcardChannel;
+/// The PNG of each card the authority printed, in the map's order, for the manifest.
+#[derive(Resource, Default)]
+pub struct PostcardFiles {
+    pub pngs: Vec<Vec<u8>>,
+    /// Bumped whenever `pngs` is replaced, so a reader compares a number, not megabytes.
+    pub generation: u64,
+}
 
-/// The PNG of each printed card, in the map's order.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
-pub struct PrintedCards(pub Vec<Vec<u8>>);
+/// Where a card in slot `slot` is listed in a manifest.
+pub fn manifest_path(slot: usize, hash: ContentHash) -> Option<LogicalPath> {
+    LogicalPath::new(&format!("{}/{slot}_{}.png", ResourceKind::Postcard.folder(), hash.short())).ok()
+}
+
+/// The manifest's cards by slot, ignoring a name that has none.
+fn listed(manifest: &Manifest) -> Vec<ContentHash> {
+    let mut cards: Vec<(usize, ContentHash)> = manifest
+        .entries
+        .iter()
+        .filter(|entry| entry.key.kind() == ResourceKind::Postcard)
+        .filter_map(|entry| {
+            let name = entry.key.path.as_str().rsplit('/').next()?;
+            let slot = name.split_once('_')?.0.parse().ok()?;
+            Some((slot, entry.key.hash))
+        })
+        .collect();
+    cards.sort_by_key(|(slot, _)| *slot);
+    cards.into_iter().map(|(_, hash)| hash).collect()
+}
 
 /// The cards on show, in the map's order.
 #[derive(Resource, Default)]
@@ -72,14 +94,10 @@ struct Press {
     /// The kept set's generation and the choice last printed from, on the authority.
     printed_from: Option<(u64, Vec<String>)>,
     printing: Option<Batch<(Vec<u8>, Image)>>,
-    /// The server's cards, on a client; a card that will not decode is `None`.
+    /// The server's cards, on a client; a card that will not read or decode is `None`.
     decoding: Option<Batch<Option<Image>>>,
-    /// What the authority printed last, as sent.
-    pngs: PrintedCards,
-    /// Bumped whenever `pngs` is replaced, so sending compares a number, not megabytes.
-    pngs_generation: u64,
-    /// What a client was sent last.
-    received: PrintedCards,
+    /// The cards a client last took from a mounted manifest, by hash in slot order.
+    received: Option<Vec<ContentHash>>,
 }
 
 pub struct PostcardSyncPlugin;
@@ -87,24 +105,21 @@ pub struct PostcardSyncPlugin;
 impl Plugin for PostcardSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
-        app.add_channel::<PostcardChannel>(ChannelSettings {
-            mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
-            ..default()
-        })
-        .add_direction(NetworkDirection::ServerToClient);
-        app.register_message::<PrintedCards>().add_direction(NetworkDirection::ServerToClient);
-
-        app.init_resource::<Press>().init_resource::<PrintedPostcards>().add_systems(
-            Update,
-            (
-                forget_the_postcards.run_if(resource_changed::<NetRole>),
-                print_the_postcards.in_set(crate::common::net::NetSystems::Authority),
-                receive_the_postcards.in_set(crate::common::net::NetSystems::Client),
-                take_the_finished_cards,
-                send_postcards,
-            )
-                .chain(),
-        );
+        app.init_resource::<Press>()
+            .init_resource::<PrintedPostcards>()
+            .init_resource::<PostcardFiles>()
+            .init_resource::<DownloadsRoot>()
+            .init_resource::<Fetch>()
+            .add_systems(
+                Update,
+                (
+                    forget_the_postcards.run_if(resource_changed::<NetRole>),
+                    print_the_postcards.in_set(crate::common::net::NetSystems::Authority),
+                    read_the_servers_postcards.in_set(crate::common::net::NetSystems::Client),
+                    take_the_finished_cards,
+                )
+                    .chain(),
+            );
     }
 }
 
@@ -135,6 +150,7 @@ fn print_one(stem: String, picture: image::RgbaImage) -> (Vec<u8>, Image) {
 fn forget_the_postcards(
     role: Res<NetRole>,
     mut press: ResMut<Press>,
+    mut files: ResMut<PostcardFiles>,
     mut printed: ResMut<PrintedPostcards>,
     mut images: ResMut<Assets<Image>>,
 ) {
@@ -142,6 +158,10 @@ fn forget_the_postcards(
         return;
     }
     *press = Press::default();
+    if !files.pngs.is_empty() {
+        files.pngs.clear();
+        files.generation += 1;
+    }
     printed.replace(Vec::new(), &mut images);
 }
 
@@ -189,25 +209,43 @@ fn decode(png: &[u8]) -> Option<Image> {
     Some(with_mips(postcard_print::WIDTH, postcard_print::HEIGHT, card.into_raw()))
 }
 
-fn receive_the_postcards(mut receivers: Query<&mut MessageReceiver<PrintedCards>>, mut press: ResMut<Press>) {
-    let Some(latest) = receivers.iter_mut().flat_map(|mut receiver| receiver.receive().collect::<Vec<_>>()).last() else {
-        return;
-    };
-    if latest == press.received {
+/// Once the server's files are mounted, the cards its manifest lists, read from the store.
+fn read_the_servers_postcards(fetch: Res<Fetch>, root: Res<DownloadsRoot>, mut press: ResMut<Press>, mut mounted: Local<Option<u64>>) {
+    if fetch.mounted_generation() == *mounted {
         return;
     }
-    press.received = latest.clone();
-    let tasks = latest.0.into_iter().map(|png| AsyncComputeTaskPool::get().spawn(async move { decode(&png) })).collect();
+    *mounted = fetch.mounted_generation();
+    let Some(manifest) = fetch.manifest().filter(|_| mounted.is_some()) else { return };
+    let cards = listed(manifest);
+    if press.received.as_ref() == Some(&cards) {
+        return;
+    }
+    press.received = Some(cards.clone());
+    let tasks = cards
+        .into_iter()
+        .map(|hash| {
+            let root = root.clone();
+            AsyncComputeTaskPool::get().spawn(async move {
+                let bytes = root.store()?.get(hash, "png").inspect_err(|e| warn!("A postcard from the server will not read: {e}")).ok()?;
+                decode(&bytes)
+            })
+        })
+        .collect();
     press.decoding = Some(Batch::new(tasks));
 }
 
-fn take_the_finished_cards(mut press: ResMut<Press>, mut printed: ResMut<PrintedPostcards>, mut images: ResMut<Assets<Image>>) {
+fn take_the_finished_cards(
+    mut press: ResMut<Press>,
+    mut files: ResMut<PostcardFiles>,
+    mut printed: ResMut<PrintedPostcards>,
+    mut images: ResMut<Assets<Image>>,
+) {
     if let Some(cards) = press.printing.as_mut().and_then(Batch::poll) {
         press.printing = None;
         let (pngs, cards): (Vec<_>, Vec<_>) = cards.into_iter().unzip();
-        if press.pngs.0 != pngs {
-            press.pngs = PrintedCards(pngs);
-            press.pngs_generation += 1;
+        if files.pngs != pngs {
+            files.pngs = pngs;
+            files.generation += 1;
             printed.replace(cards, &mut images);
         }
     }
@@ -216,26 +254,6 @@ fn take_the_finished_cards(mut press: ResMut<Press>, mut printed: ResMut<Printed
         printed.replace(cards.into_iter().flatten().collect(), &mut images);
         info!("Took {} postcards from the server", printed.cards.len());
     }
-}
-
-fn send_postcards(
-    press: Res<Press>,
-    server: Option<Single<&Endpoint, With<Server>>>,
-    joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
-    mut sent: Local<u64>,
-    mut sender: crate::common::net_transport::ToClients,
-) -> Result {
-    let Some(server) = server else { return Ok(()) };
-    if press.pngs_generation != *sent {
-        *sent = press.pngs_generation;
-        info!("Postcards changed; sending {} to everyone", press.pngs.0.len());
-        sender.send::<_, PostcardChannel>(&press.pngs, &server, &NetworkTarget::All)?;
-        return Ok(());
-    }
-    for client in &joined {
-        sender.send_to_entities::<_, PostcardChannel>(&press.pngs, core::iter::once(client))?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -250,13 +268,17 @@ mod tests {
         bytes
     }
 
-    /// Fails if the set cannot cross the wire, which Lightyear encodes with postcard.
     #[test]
-    fn the_cards_survive_the_wire_encoding() {
-        let sent = PrintedCards(vec![png(30, 20), png(30, 20)]);
-        let bytes = postcard::to_allocvec(&sent).expect("the cards would not encode");
-        let received: PrintedCards = postcard::from_bytes(&bytes).expect("the cards would not decode");
-        assert_eq!(received, sent);
+    fn cards_are_listed_in_slot_order() {
+        use crate::common::resource::{ManifestEntry, ResourceKey};
+        let card = |slot: usize, bytes: &[u8]| {
+            let hash = ContentHash::of(bytes);
+            ManifestEntry { key: ResourceKey { path: manifest_path(slot, hash).unwrap(), hash }, size: bytes.len() as u64, pack: "cache".into(), authors: vec![] }
+        };
+        let entries: Vec<ManifestEntry> = (0..12).rev().map(|slot| card(slot, format!("card {slot}").as_bytes())).collect();
+        let manifest = Manifest::checked(entries).unwrap();
+        let expected: Vec<ContentHash> = (0..12).map(|slot| ContentHash::of(format!("card {slot}").as_bytes())).collect();
+        assert_eq!(listed(&manifest), expected);
     }
 
     #[test]

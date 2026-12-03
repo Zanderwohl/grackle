@@ -1680,7 +1680,7 @@ exactly what makes `weapons/{key}.toml` and a `.gpp` readable. It fails in the
 way nobody notices: the send reports success and the receive errors inside
 Lightyear. So pack files cross as the bytes of the files
 ([`resource::sync`](src/common/resource/sync.rs)), and
-[`map_sync`](src/common/map_sync.rs) sends the timeline as bytes; a new message
+[`map_sync`](src/common/map_sync.rs) sends the blueprint's text as bytes; a new message
 of typed pack content gets a postcard round-trip test.
 
 **A weapon's model reaches the hand, and nothing else about it is built yet.**
@@ -2439,12 +2439,14 @@ hash of each pixel's place and the layer's number, so every machine prints the s
 **The authority prints the cards and sends them** ([`src/common/postcard_sync.rs`](src/common/postcard_sync.rs)):
 whenever its kept set or the choice changes it prints the chosen postcards on the async compute pool,
 a task per card (a fifth of a second a card unoptimized; the paper and outline, the same on every
-card, are printed once), and keeps them as `PrintedPostcards` once every card is done. A listen
-server sends the cards as PNGs to everyone when they change and the whole set to each client that
-joins, so a client holds them before any round starts. The client decodes them on the pool too,
-refusing one over 4 MiB or not 768×512, replaces its `PrintedPostcards` once all are decoded, and
-drops them when its role changes. A client prints nothing and its HUD never shows its own disk's
-pictures.
+card, are printed once), and keeps them as `PrintedPostcards` once every card is done, their PNGs
+as `PostcardFiles`. Resource sync lists each PNG in the manifest as `postcards/{slot}_{hash}.png`
+(`ResourceKind::Postcard`, a generated file as a lightmap is, so never in a lock or a kept copy),
+so a client fetches them in chunks with every other file it lacks, into `downloads/objects/`,
+before its joining screen ends. Once the server's files are mounted the client reads and decodes
+the cards on the pool in slot order, refusing one over 4 MiB or not 768×512, replaces its
+`PrintedPostcards` once all are decoded, and drops them when its role changes. A client prints
+nothing and its HUD never shows its own disk's pictures.
 
 **Every bake reports the same way**
 ([`src/tool/bake_job.rs`](src/tool/bake_job.rs)): a `BakeStatus` per
@@ -3866,9 +3868,9 @@ the objects it used, and what no record younger than Settings → Developer → 
 **The server's files reach its clients** (stage 3,
 [`resource::sync`](src/common/resource/sync.rs)): the authority rebuilds a
 `Manifest` — the closure of the live map, which is walked but not sent, plus the
-map each round started on and the sun bake standing, as `lightmap/{hash}.bin` —
-when what the map names, a saved prop, the catalog, a round or the sun bake
-changes, and sends it on connect and on change. A client compares it with its
+map each round started on, the sun bake standing, as `lightmap/{hash}.bin`, and
+the printed postcards, as `postcards/{slot}_{hash}.png` — when what the map names,
+a saved prop, the catalog, a round, the sun bake or the postcards change, and sends it on connect and on change. A client compares it with its
 store and its own packs (by size, then hash; a local file with the same bytes
 is copied into the store), sends a `Want` naming only the hashes it lacks,
 takes `Chunk`s and, once every file is stored,
@@ -4297,7 +4299,9 @@ server stops it at, is corrected, walks into it again, and rubber-bands there
 for as long as you watch it.
 
 [`src/common/map_sync.rs`](src/common/map_sync.rs) sends the **feature
-timeline**, not the baked geometry: features are what the editor edits, so
+timeline**, not the baked geometry, as the blueprint text a `.gmb` holds
+(`save::to_text`, read back by `save::parse`), the map's settings and the
+server's file stem with it: features are what the editor edits, so
 sending them is what will let an edit made between rounds reach everybody. The
 snapshot goes on connect rather than on entering Play, because a client is in
 the editor with everyone else between rounds and an empty editor is not one
@@ -4355,10 +4359,10 @@ Two things keep the cost of that honest:
 A client also declines to adopt a map identical to the one it already has,
 since adopting is a visible rebuild in exchange for nothing.
 
-The wire format is JSON, which is the wrong choice for anything large and is
-knowingly temporary — it is what `typetag` gives for free. A blueprint is what
-ships, so it gives way to a compact binary encoding of the same blueprint,
-parsed as defensively as [sketch.md](documentation/sketch.md) asks.
+The wire format is the blueprint's RON, the same text a saved map is, so there is
+one description of a map on disk and on the wire. A compact binary encoding of the
+same blueprint, parsed as defensively as [sketch.md](documentation/sketch.md)
+asks, can replace it later.
 
 ### The transport behind it
 
@@ -4560,10 +4564,10 @@ default, which makes Shift do nothing, as does Disabled) and gravity in
 m/s². A setting added later is `#[serde(default)]`, so older maps open with
 its default. The game never reads `MapMetadata`: `publish_movement_rules` is
 the one writer of the `MovementRules` resource that `step_player`, projectiles
-and ragdolls read. Settings go to clients as their own `MetadataSnapshot` on
-`MapChannel`, not inside the map snapshot, so changing gravity does not
-rebuild everybody's map — and a predicting client stepping under different
-gravity from the server's is the rubber-banding `map_sync` exists to prevent.
+and ragdolls read. Settings go to clients inside the map snapshot's text, since
+`adopt_changes` rebuilds only features whose text differs, so changing gravity
+rebuilds nothing; a predicting client stepping under different gravity from the
+server's is the rubber-banding `map_sync` exists to prevent.
 
 ## Strings
 

@@ -188,6 +188,9 @@ pub enum ResourceKind {
     /// `lightmap/{input hash:016x}.bin`. Cannot be checked without baking it, so it is trusted:
     /// nothing gameplay-related reads a lightmap.
     Lightmap,
+    /// `postcards/{slot}_{content hash}.png`: a card the authority printed, `slot` its place among
+    /// the map's chosen postcards. Generated, as a lightmap is; checked by size when decoded.
+    Postcard,
 }
 
 const KIB: u64 = 1024;
@@ -196,7 +199,7 @@ const MIB: u64 = 1024 * KIB;
 pub const TABLES: [&str; 4] = ["loadouts.toml", "taunts.toml", "modes.toml", "layers.toml"];
 
 impl ResourceKind {
-    pub const ALL: [ResourceKind; 13] = [
+    pub const ALL: [ResourceKind; 14] = [
         ResourceKind::Blueprint,
         ResourceKind::Prop,
         ResourceKind::Weapon,
@@ -210,6 +213,7 @@ impl ResourceKind {
         ResourceKind::Music,
         ResourceKind::Attribution,
         ResourceKind::Lightmap,
+        ResourceKind::Postcard,
     ];
 
     /// The pack folder the kind lives under; empty for the tables at a pack's root.
@@ -227,6 +231,7 @@ impl ResourceKind {
             ResourceKind::Icon => "icons",
             ResourceKind::Music | ResourceKind::Attribution => "music",
             ResourceKind::Lightmap => crate::tool::sun_bake::CACHE_FOLDER,
+            ResourceKind::Postcard => "postcards",
         }
     }
 
@@ -242,6 +247,7 @@ impl ResourceKind {
             ResourceKind::Music => &["mp3", "flac", "wav", "ogg"],
             ResourceKind::Attribution => &["txt"],
             ResourceKind::Lightmap => &["bin"],
+            ResourceKind::Postcard => &["png"],
         }
     }
 
@@ -254,7 +260,14 @@ impl ResourceKind {
             ResourceKind::Music => 32 * MIB,
             ResourceKind::Attribution => 64 * KIB,
             ResourceKind::Lightmap => 64 * MIB,
+            ResourceKind::Postcard => crate::common::postcard_sync::MOST_BYTES as u64,
         }
+    }
+
+    /// Made by the authority rather than read from a pack: never in a map's lock, a kept copy, or
+    /// what a loader reads again.
+    pub fn is_generated(self) -> bool {
+        matches!(self, ResourceKind::Lightmap | ResourceKind::Postcard)
     }
 
     /// Only a clip (a rig's own) and a track (in its own folder) may sit one folder deeper.

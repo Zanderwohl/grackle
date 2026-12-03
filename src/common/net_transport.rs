@@ -990,6 +990,49 @@ mod tests {
         }
     }
 
+    /// Fails if a client joining a map with postcards does not fetch them as files and show them.
+    #[test]
+    fn a_client_receives_the_postcards_as_files() {
+        use crate::common::app_mode::AppMode;
+        use crate::common::postcard_print::{HEIGHT, WIDTH};
+        use crate::common::postcard_sync::{PostcardFiles, PrintedPostcards};
+        use crate::common::resource::sync::{DownloadsRoot, Fetch, FetchPhase};
+        use crate::common::resource::ContentHash;
+        let port = free_port();
+        let mut host = networked_app(AppMode::Editor);
+        host.world_mut().write_message(NetRequest::Host { port });
+        let mut client = networked_app(AppMode::Editor);
+        client.init_asset::<Image>();
+        let root = std::env::temp_dir().join(format!("grackle-downloads-{}-postcards", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        client.world_mut().insert_resource(DownloadsRoot(root.clone()));
+        assert!(run_until(&mut [&mut host], 2.0, |apps| matches!(*apps[0].world().resource::<NetStatus>(), NetStatus::Hosting { .. })));
+
+        let card = |shade: u8| {
+            let mut png = Vec::new();
+            image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(WIDTH, HEIGHT, image::Rgba([shade, 90, 160, 255])))
+                .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+                .unwrap();
+            png
+        };
+        let pngs = vec![card(40), card(200)];
+        host.world_mut().insert_resource(PostcardFiles { pngs: pngs.clone(), generation: 1 });
+
+        client.world_mut().write_message(NetRequest::Join { host: "127.0.0.1".into(), port });
+        let shown = |apps: &[&mut App]| {
+            apps[1].world().resource::<Fetch>().phase == FetchPhase::Mounted && apps[1].world().resource::<PrintedPostcards>().cards().len() == 2
+        };
+        assert!(run_until(&mut [&mut host, &mut client], 15.0, shown), "the client never showed the server's postcards");
+        let fetch = client.world().resource::<Fetch>();
+        let card_bytes: u64 = pngs.iter().map(|png| png.len() as u64).sum();
+        assert!(fetch.bytes_wanted >= card_bytes, "the cards were not counted in the download");
+        for png in &pngs {
+            let stored = root.join("objects").join(crate::common::resource::store::object_name(ContentHash::of(png), "png"));
+            assert_eq!(std::fs::read(&stored).unwrap(), *png, "a card was not stored");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Losing the port would connect to the right machine on the wrong port.
     #[test]
     fn resolving_keeps_the_port() {

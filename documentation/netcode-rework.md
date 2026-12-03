@@ -123,21 +123,37 @@ Goal: one text format for maps and one delivery path, with byte budgets, for gen
 Owns: `src/common/map_sync.rs`, `src/common/postcard_sync.rs`, `src/common/resource/sync.rs`,
 `src/common/resource/closure.rs`, `src/game/postcards.rs` (reading side only).
 
-- [ ] Map stream as RON: `map_sync` encodes with the same writer as `.gmb` (`save::to_text`) and
+- [x] Map stream as RON: `map_sync` encodes with the same writer as `.gmb` (`save::to_text`) and
       decodes with the `.gmb` parser. Remove `serde_json` from `map_sync`. Keep the byte
       comparison and `adopt_changes`.
-- [ ] Decide whether `MetadataSnapshot` folds into the RON text. It was kept apart so a gravity
+      `save::parse` also resolves references, which the JSON path left to `adopt`; resolving
+      twice is harmless.
+- [x] Decide whether `MetadataSnapshot` folds into the RON text. It was kept apart so a gravity
       change did not rebuild the map; since `adopt_changes` rebuilds only features whose text
       differs, folding it in may cost nothing. Check, then choose.
-- [ ] Postcards through resource sync, following the lightmap's precedent
+      **Decided: folded in.** `adopt_changes` restores from the incoming features' serialized
+      state, and with no feature differing it rebuilds nothing and reports no rooms touched, so
+      no bake is asked for (`a_settings_change_rebuilds_nothing`). `MapSnapshot` now carries the
+      blueprint text (settings included), `opened` and the server's file stem, so the map and its
+      settings arrive as one ordered message. A settings change resends the whole text, at most
+      every `RESEND_INTERVAL`; the panel marking `MapMetadata` changed every frame does not
+      trigger an encode, since the broadcast first compares with the settings last encoded
+      (`SavedMetadata::matches`).
+- [x] Postcards through resource sync, following the lightmap's precedent
       (`lightmap/{hash}.bin`, a generated file with no pack source): the authority adds
       `postcards/{hash}.png` entries to the manifest in `MapMetadata::postcards` order. Clients
       fetch them with the existing chunk budget (`BYTES_PER_FRAME`, `WINDOW_BYTES`) and store them
       in `downloads/objects/`. A client builds `PrintedPostcards` from the stored files with the
       current checks (4 MiB, 768×512).
-- [ ] Remove `PostcardChannel` and its messages.
-- [ ] The joining screen counts postcards in its download progress (they are now manifest
-      entries).
+      A manifest is sorted by path, so the order is in the name: `postcards/{slot}_{short
+      hash}.png`, a new `ResourceKind::Postcard`. `ResourceKind::is_generated` (lightmap and
+      postcard) keeps both out of a map's lock, a kept copy and the paths loaders read again.
+      The authority's PNGs are the `PostcardFiles` resource; a new generation forces a manifest
+      rebuild. A client decodes the cards once the manifest that lists them is mounted.
+- [x] Remove `PostcardChannel` and its messages.
+- [x] The joining screen counts postcards in its download progress (they are now manifest
+      entries). No change was needed: `joining::progress` weighs every wanted manifest entry by
+      bytes and counts it as a file.
 
 Done when: no JSON crosses the wire, a client joining a map with postcards receives them as
 chunks, and `a_client_rejoins_an_unchanged_map_finishes_joining` still passes.
