@@ -178,7 +178,7 @@ const STOP_AFTER_SECONDS: f32 = 0.1;
 
 /// A server being closed: no longer a [`NetLink`], stopped and then despawned as the time runs.
 #[derive(Component)]
-struct Closing {
+pub(crate) struct Closing {
     since: Timer,
     stopped: bool,
 }
@@ -239,7 +239,7 @@ fn finish_closing(mut commands: Commands, time: Res<Time<Real>>, mut closing: Qu
 /// Quitting while clients are connected closes the server first: the exit is held, the role goes
 /// solo, and the exit is let through once the server is gone. Runs after the window's own exit
 /// systems, which write a new exit every frame once the window is closed.
-fn close_the_server_before_quitting(
+pub(crate) fn close_the_server_before_quitting(
     mut exits: ResMut<Messages<AppExit>>,
     servers: Query<Entity, (With<NetLink>, With<Started>)>,
     closing: Query<(), With<Closing>>,

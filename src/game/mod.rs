@@ -23,6 +23,7 @@ use crate::tool::bakes::BakeSystems;
 use crate::tool::room::{Block, MapVolumes, Room, VolumeOrder};
 
 pub mod body_mesh;
+pub mod career;
 pub mod chat;
 pub mod chat_window;
 pub mod bot;
