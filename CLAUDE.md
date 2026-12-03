@@ -2544,7 +2544,7 @@ schedules is deliberate:
 | --- | --- | --- |
 | `BeforeFixedMainLoop` | `gather_input`, `gather_aim`, `place_camera` | Aim at 64 Hz is latency you can feel; input gathered here reaches the same frame's steps. |
 | `FixedUpdate` | `step_player`, collision rebuild | Everything deciding where a body ends up, so the same inputs give the same trajectory at any frame rate. |
-| `AfterFixedMainLoop` | `interpolate_bodies` | Draws between steps, so 64 Hz does not visibly step on a 144 Hz display. |
+| `AfterFixedMainLoop` | `sample_states`, `interpolate_bodies` | Draws between steps, so 64 Hz does not visibly step on a 144 Hz display; a body a client does not predict is drawn from its `StateBuffer` instead. |
 
 Two rules that follow, and both are easy to break by accident:
 
@@ -2555,7 +2555,7 @@ Two rules that follow, and both are easy to break by accident:
 - **Physics writes `PhysicsBody`, never `Transform`.** `interpolate_bodies`
   owns `Transform.translation`; writing it from a step would be overwritten and
   would skip interpolation. `face_bodies` owns `Transform.rotation`, for every
-  body, from `Player.yaw`.
+  body, from `Player.yaw` or the buffered yaw.
 
 `PlayerInput` is the seam prediction will need when it comes back: the step is
 a function of `(state, input, fixed dt)`, so a client and a server fed the same
@@ -4023,10 +4023,10 @@ convention itself first — `a_body_at_rest_faces_the_way_it_walks` exists so
 that re-authoring a rest rotation fails loudly instead of quietly inverting
 everybody's aim.
 
-`face_bodies` writes the rotation exactly rather than smoothing it. `yaw`
-arrives at the tick rate, the same rate `PhysicsBody` does, so a filter would
-buy slightly less stepping in exchange for hitboxes that lag where the body is
-aiming — and aim is the one thing that must not lag.
+`face_bodies` writes the rotation exactly rather than smoothing it: from the
+replicated `yaw` for a body this process steps, and from the `StateBuffer` at
+the render tick for one a client draws from the past (see "Remote bodies are
+drawn from the past" below), turning the short way across ±π.
 
 **The pose chain writes `Pose` without change detection**, and `commit_poses`,
 last in it, marks a pose changed only when it differs from the one last shown
@@ -4102,7 +4102,8 @@ it the body stands upright inside its own corpse until the despawn lands.
 
 ### One rule: the server decides, and a client guesses only its own movement and sights
 
-**The server simulates. Every other machine draws what it is told** — with two
+**The server simulates. Every other machine draws what it is told**, a little in
+the past (see "Remote bodies are drawn from the past") — with two
 exceptions, both things the server never refuses. A client runs `step_player`
 on the body it controls, so moving feels immediate, and `work_the_sights`, so a
 scope comes up on the press; Lightyear rewinds and replays when the server
@@ -4174,6 +4175,60 @@ pitch is clamped to `PITCH_LIMIT`, yaw wrapped to `(-π, π]` and movement held 
 length 1. A client wraps its own yaw the same way in `write_client_inputs`, so
 the yaw it predicts with is the yaw the server steps with; the latch itself
 stays unwrapped, since the taunt view measures how far it moved each frame.
+
+### Remote bodies are drawn from the past
+
+**A client draws every body and projectile it does not predict about two ticks
+behind the newest state it has received**
+([`src/game/remote_time.rs`](src/game/remote_time.rs), area F of
+[documentation/netcode-rework.md](documentation/netcode-rework.md)). Drawn at the
+latest state, a body steps forward whenever a state arrives and stands still
+whenever one is late, and jitter draws it moving backward; the harness counted
+21 such frames in 3.4 s at 20 ms with 8 ms of jitter, and none since.
+
+- **`StateBuffer`** on each such entity (`record_states`, `NetSystems::Client`,
+  in `PreUpdate` after replication is applied): the last 16 received states,
+  each `(Tick, position, yaw, pitch, duck)`, its tick the server tick that
+  replication's `ConfirmHistory` resolves to through `ReplicationCheckpointMap`.
+  A body that becomes `Simulated` loses its buffer.
+- **`RenderTick`**, one resource: the newest received server tick minus
+  `RENDER_DELAY_TICKS` (2), advanced by this machine's clock at a speed pulled
+  toward that target by at most a quarter, the error measured after the frame's
+  step. It never stops and never runs backward; more than 16 ticks behind it
+  jumps forward, and more than 128 ahead it starts again (a new server).
+- **`sample_states`**, ungated, before `interpolate_bodies`, writes each buffer's
+  `drawn()` state at the render tick: position lerped, yaw the short way. Past
+  the newest state it draws the newest; with an empty buffer it draws nothing,
+  and the body is drawn as before.
+- **Everything that draws a body from its state reads the drawn state through
+  `drawn_duck`, `drawn_pitch` and `drawn_yaw`** (player.rs, skeleton.rs,
+  held.rs, `place_camera` for a watched body) and falls back to the live value.
+  `update_hitboxes` on a client boxes a buffered body where it is drawn, so `F4`
+  and a client's own traces see what is on screen.
+- **Replication still writes the latest state.** Lightyear's interpolation keeps
+  its history on the same entity, but by replacing replication's write, so the
+  live `Player` and `PhysicsBody` would hold delayed values for gaits,
+  conditions and anything else that reads them. Only drawing reads the past.
+
+**The server checks a shot against what its shooter saw.** The authority keeps
+every body's `Hitboxes` for the last `REWIND_TICKS` (32, half a second) in a
+`HitboxHistory` (`record_hitboxes`, after `update_hitboxes`, before
+`DamageSystems::Deal`). `write_client_inputs` puts the client's render tick in
+**`PlayerInput::seen`**, `sanitize_inputs` clamps it to the window, and
+`fire_hitscan`, `swing` and `fire_flame` take their targets from **`Rewind`**,
+a `SystemParam` that answers each shooter's boxes at `seen`, else as they stand.
+Walls are not rewound, since the map does not change in a round; projectiles and
+blasts are not, since the server flies them; a bot's and the host-solo player's
+`seen` is the default tick, which `Rewind` reads as no rewind. The window is half
+a second, not the 200 ms first planned: a shooter sees a body a whole round trip
+late, plus Lightyear's input lead (four times the jitter and two ticks) and the
+render delay, which came to 310 to 360 ms at 100 ms each way.
+`a_shot_hits_the_body_as_its_shooter_saw_it` is the test.
+
+Known gaps: a projectile is despawned about two ticks before it is drawn
+arriving; a corpse is raised at its body's latest position, about two ticks
+ahead of where the body was drawn; the `F4` debug laser and our own laser dot
+use the live duck.
 
 ### The view is not the body
 
@@ -4318,7 +4373,7 @@ on the server, was never there: a puff of smoke and no damage, which reads as
 the game losing a hit that plainly landed.
 
 So the server flies it and everybody watches. `PhysicsBody` carries the
-position and `interpolate_bodies` smooths it, exactly as for a body. The
+position and a client draws it from its `StateBuffer`, exactly as a body. The
 stepping needs no gate of its own: `fire_projectiles`, `run_emitters` and
 `step_projectiles` are all in `DamageSystems::Deal`, which is already
 authority-only.

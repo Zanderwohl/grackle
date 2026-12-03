@@ -255,6 +255,10 @@ pub struct PlayerInput {
     /// Look direction up and down, radians, positive up. Tilts the head only;
     /// the run direction stays level.
     pub pitch: f32,
+    /// The server tick a client was drawing the others at when it gathered this input, which a
+    /// shot is checked against ([`crate::game::remote_time::Rewind`]). The default tick, as a
+    /// bot's and a solo player's are, is the present.
+    pub seen: lightyear::prelude::Tick,
 }
 
 impl PlayerInput {
@@ -664,13 +668,15 @@ pub fn gather_aim(
 /// fire on respawning.
 pub fn write_client_inputs(
     mut latch: ResMut<InputLatch>,
+    render: Option<Res<crate::game::remote_time::RenderTick>>,
     input: Option<Single<&mut Inputs, With<LocalPlayer>>>,
 ) {
     if let Some(input) = input {
         // Wrapped as the server's input guard wraps it, so the yaw this body is predicted with
         // is the one the server steps it with. The latch is left whole: the taunt view measures
         // how far it moved between frames.
-        let wrapped = PlayerInput { yaw: crate::game::input_guard::wrap_yaw(latch.0.yaw), ..latch.0 };
+        let seen = render.and_then(|render| render.tick()).unwrap_or_default();
+        let wrapped = PlayerInput { yaw: crate::game::input_guard::wrap_yaw(latch.0.yaw), seen, ..latch.0 };
         input.into_inner().0 = wrapped;
     }
 
@@ -692,10 +698,10 @@ pub fn write_client_inputs(
 ///
 /// Every body, our own included: the one writer of a body's rotation.
 /// Hitboxes are built from `GlobalTransform`, so an unturned body is boxed
-/// where it is not.
-pub fn face_bodies(mut bodies: Query<(&Player, &mut Transform)>) {
-    for (player, mut transform) in &mut bodies {
-        let facing = Quat::from_rotation_y(player.yaw);
+/// where it is not. A body the server moves is turned to the yaw buffered for the render tick.
+pub fn face_bodies(mut bodies: Query<(&Player, &mut Transform, Option<&crate::game::remote_time::StateBuffer>)>) {
+    for (player, mut transform, remote) in &mut bodies {
+        let facing = Quat::from_rotation_y(crate::game::remote_time::drawn_yaw(player, remote));
         // Only when it differs, so a still body does not dirty its transform
         // and its children every frame.
         if transform.rotation != facing {
@@ -737,12 +743,13 @@ pub fn place_camera(
     fixed: Res<Time<Fixed>>,
     taunt_view: Option<Res<crate::game::taunt_view::TauntView>>,
     body: Option<Single<(&Transform, &Stance, &Player, Option<&crate::game::correction::DrawnCorrection>), (With<LocalPlayer>, Without<PlayerCamera>)>>,
-    watched: Option<Single<(Entity, &Transform, &Stance, &Player, Has<UneasedAim>), (With<Watched>, Without<LocalPlayer>, Without<PlayerCamera>)>>,
+    watched: Option<Single<(Entity, &Transform, &Stance, &Player, Has<UneasedAim>, Option<&crate::game::remote_time::StateBuffer>), (With<Watched>, Without<LocalPlayer>, Without<PlayerCamera>)>>,
     mut cameras: Query<&mut Transform, With<PlayerCamera>>,
 ) {
     // Ducking lowers the eye and the third-person pivot with it.
-    let eye = |transform: &Transform, stance: &Stance, player: &Player, correction: Option<&crate::game::correction::DrawnCorrection>| {
-        transform.translation + Vec3::Y * player.drawn_duck(fixed.overstep_fraction()).corrected(correction).eye_from_center(*stance, player.eye)
+    let eye = |transform: &Transform, stance: &Stance, player: &Player, correction: Option<&crate::game::correction::DrawnCorrection>, remote: Option<&crate::game::remote_time::StateBuffer>| {
+        transform.translation
+            + Vec3::Y * crate::game::remote_time::drawn_duck(player, fixed.overstep_fraction(), remote).corrected(correction).eye_from_center(*stance, player.eye)
     };
     // A taunt's swing turns the camera and not the aim the body follows.
     let swing = taunt_view.map_or(Vec2::ZERO, |view| view.offset());
@@ -754,15 +761,16 @@ pub fn place_camera(
     let (pivot, (yaw, pitch)) = match (body, watched, death_cam) {
         (Some(body), _, _) => {
             let (transform, stance, player, correction) = body.into_inner();
-            (eye(transform, stance, player, correction), ours)
+            (eye(transform, stance, player, correction, None), ours)
         }
         (None, Some(watched), _) => {
-            let (whom, transform, stance, player, uneased) = watched.into_inner();
+            let (whom, transform, stance, player, uneased, remote) = watched.into_inner();
+            let (yaw, pitch) = (crate::game::remote_time::drawn_yaw(player, remote), crate::game::remote_time::drawn_pitch(player, remote));
             let aim = match uneased {
-                true => (player.yaw, player.pitch),
-                false => eased.get_or_insert(WatchedAim { whom, yaw: player.yaw, pitch: player.pitch }).ease(whom, player.yaw, player.pitch, time.delta_secs()),
+                true => (yaw, pitch),
+                false => eased.get_or_insert(WatchedAim { whom, yaw, pitch }).ease(whom, yaw, pitch, time.delta_secs()),
             };
-            (eye(transform, stance, player, None), aim)
+            (eye(transform, stance, player, None, remote), aim)
         }
         (None, None, _) if let Some(through) = through => {
             for mut camera in &mut cameras {
@@ -1229,18 +1237,22 @@ fn duck(player: &mut Player, stance: &mut Stance, body: &mut PhysicsBody, wants_
     *feet = feet.signum() * (feet.abs() - 2.0 * shift * rate).max(0.0);
 }
 
-/// Draw the body between its last two fixed positions.
+/// Draw a body this process steps between its last two fixed positions, and one the server moves
+/// where its buffered states put it at the render tick ([`crate::game::remote_time`]).
 ///
 /// `overstep_fraction` is how far the clock has run past the latest step.
 /// Rotation is [`face_bodies`]'s. A rollback's correction is added here and nowhere in the step;
 /// see [`crate::game::correction`].
 pub fn interpolate_bodies(
     fixed: Res<Time<Fixed>>,
-    mut bodies: Query<(&PhysicsBody, &mut Transform, Option<&crate::game::correction::DrawnCorrection>)>,
+    mut bodies: Query<(&PhysicsBody, &mut Transform, Option<&crate::game::correction::DrawnCorrection>, Option<&crate::game::remote_time::StateBuffer>)>,
 ) {
     let alpha = fixed.overstep_fraction();
-    for (body, mut transform, correction) in &mut bodies {
-        let drawn = body.previous.lerp(body.current, alpha) + correction.map_or(Vec3::ZERO, |correction| correction.position);
+    for (body, mut transform, correction, remote) in &mut bodies {
+        let drawn = match remote.and_then(crate::game::remote_time::StateBuffer::drawn) {
+            Some(remote) => remote.position,
+            None => body.previous.lerp(body.current, alpha) + correction.map_or(Vec3::ZERO, |correction| correction.position),
+        };
         // Assigned only when it differs, as in `face_bodies`: a body standing
         // still lerps between two equal points to the same place every frame,
         // and a written transform re-propagates every bone mesh hanging off it.

@@ -206,11 +206,11 @@ pub fn follow_stance(mut bodies: Query<(&Stance, &mut SkeletonRoot), (Changed<St
 /// A player's rig stands where its duck draws the feet, between the last two steps.
 pub fn follow_ducks(
     fixed: Res<Time<Fixed>>,
-    mut bodies: Query<(&Stance, &Player, &mut SkeletonRoot, Option<&crate::game::correction::DrawnCorrection>)>,
+    mut bodies: Query<(&Stance, &Player, &mut SkeletonRoot, Option<&crate::game::correction::DrawnCorrection>, Option<&crate::game::remote_time::StateBuffer>)>,
 ) {
     let overstep = fixed.overstep_fraction();
-    for (stance, player, mut root, correction) in &mut bodies {
-        let offset = Vec3::Y * player.drawn_duck(overstep).corrected(correction).feet_from_center(*stance);
+    for (stance, player, mut root, correction, remote) in &mut bodies {
+        let offset = Vec3::Y * crate::game::remote_time::drawn_duck(player, overstep, remote).corrected(correction).feet_from_center(*stance);
         if root.0 != offset {
             root.0 = offset;
         }
@@ -365,10 +365,10 @@ fn head_pitch(look: f32) -> f32 {
 /// [`face_bodies`](crate::game::player::face_bodies)'s.
 fn look_with_the_head(
     clips: Option<Res<Assets<crate::common::skeleton::clip::Clip>>>,
-    mut bodies: Query<(&Player, &Skeleton, &mut Pose, Option<&ClipStack>)>,
+    mut bodies: Query<(&Player, &Skeleton, &mut Pose, Option<&ClipStack>, Option<&crate::game::remote_time::StateBuffer>)>,
 ) {
-    for (player, skeleton, mut pose, stack) in &mut bodies {
-        let pitch = player.pitch * look_weight(stack, clips.as_deref());
+    for (player, skeleton, mut pose, stack, remote) in &mut bodies {
+        let pitch = crate::game::remote_time::drawn_pitch(player, remote) * look_weight(stack, clips.as_deref());
         let unturned = skeleton.anatomy().look.iter().all(|(bone, _)| {
             skeleton.joint(&pose, *bone) == Quat::IDENTITY
         });
@@ -503,15 +503,15 @@ pub(crate) fn advance_animators(
         Option<&Gait>,
         Option<&ClipStack>,
         Option<&Player>,
-        Option<&crate::game::correction::DrawnCorrection>,
+        (Option<&crate::game::correction::DrawnCorrection>, Option<&crate::game::remote_time::StateBuffer>),
     )>,
 ) {
     let dt = time.delta_secs();
     let clips = library.as_deref();
-    for (skeleton, mut animator, mut pose, global, offset, requests, forced, phase, gait, stack, player, correction) in
+    for (skeleton, mut animator, mut pose, global, offset, requests, forced, phase, gait, stack, player, (correction, remote)) in
         &mut bodies
     {
-        let crouch = player.map(|player| player.drawn_duck(fixed.overstep_fraction()).corrected(correction).amount);
+        let crouch = player.map(|player| crate::game::remote_time::drawn_duck(player, fixed.overstep_fraction(), remote).corrected(correction).amount);
         match forced {
             // Being shown rather than driven: requests, if any, are ignored.
             Some(ForcedAnimation(state)) => animator.force(*state, dt),

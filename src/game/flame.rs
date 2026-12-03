@@ -16,7 +16,7 @@ use crate::common::hitbox::Hitboxes;
 use crate::common::team::Allegiances;
 use crate::game::collision::CollisionWorld;
 use crate::game::damage::DamageSystems;
-use crate::game::hitscan::{aim, eye, trace_past};
+use crate::game::hitscan::{aim, eye, trace_past_in};
 use crate::game::player::{Player, PhysicsBody};
 use crate::common::weapon::{Equipped, WeaponAction, WeaponCatalog};
 use crate::game::weapon::WeaponActionFired;
@@ -50,7 +50,7 @@ pub fn fire_flame(
     world: Res<CollisionWorld>,
     mut fired: MessageReader<WeaponActionFired>,
     shooters: Query<(&PhysicsBody, &Player, &Stance, Option<&PlayerId>)>,
-    targets: Query<(Entity, &Hitboxes)>,
+    rewind: crate::game::remote_time::Rewind,
     mut alight: Query<&mut Burning>,
     allegiances: Allegiances,
     mut damage: MessageWriter<Damage>,
@@ -66,6 +66,7 @@ pub fn fire_flame(
         // The step's position, not the interpolated one, so every machine
         // agrees.
         let origin = eye(body.current, *stance, player.duck, player.eye);
+        let targets = rewind.boxes(shot.shooter);
 
         // One body, one puff, however many rays found it.
         let mut caught: Vec<Entity> = Vec::new();
@@ -74,7 +75,7 @@ pub fn fire_flame(
             let ray = Ray3d::new(origin, direction);
             let reach = world.ray_distance(&ray, spec.range_m).unwrap_or(spec.range_m);
 
-            let Some(hit) = trace_past(&ray, reach, shot.shooter, &targets) else { continue };
+            let Some(hit) = trace_past_in(&ray, reach, shot.shooter, targets.iter().copied()) else { continue };
             if caught.contains(&hit.target) {
                 continue;
             }

@@ -44,13 +44,12 @@ fn reach(
     looking: Quat,
     spec: &MeleeSpec,
     world: &CollisionWorld,
-    targets: &Query<(Entity, &Hitboxes)>,
+    targets: &[(Entity, Hitboxes)],
     hurts: impl Fn(Entity) -> bool,
 ) -> Option<(Hit<Entity>, Dir3)> {
     let range = spec.range.max(0.0);
     let across = spec.width / range.max(1e-3);
-    let hostile: Vec<(Entity, Hitboxes)> =
-        targets.iter().filter(|(entity, _)| hurts(*entity)).map(|(entity, boxes)| (entity, *boxes)).collect();
+    let hostile: Vec<(Entity, Hitboxes)> = targets.iter().copied().filter(|(entity, _)| hurts(*entity)).collect();
     SPREAD
         .iter()
         .filter_map(|offset| {
@@ -67,7 +66,7 @@ pub fn swing(
     mut fired: MessageReader<WeaponActionFired>,
     world: Res<CollisionWorld>,
     shooters: Query<(&PhysicsBody, &Player, &Stance, Option<&PlayerId>)>,
-    targets: Query<(Entity, &Hitboxes)>,
+    rewind: crate::game::remote_time::Rewind,
     allegiances: Allegiances,
     mut damage: MessageWriter<Damage>,
     mut shoves: MessageWriter<RagdollShove>,
@@ -79,7 +78,7 @@ pub fn swing(
         let looking = Quat::from_rotation_y(player.yaw) * Quat::from_rotation_x(player.pitch);
         let source = id.map_or(DamageSource::World, |id| DamageSource::Player(*id));
         let hurts = |target: Entity| target != shot.shooter && allegiances.may_hurt(source, target);
-        let Some((hit, direction)) = reach(origin, looking, &spec, &world, &targets, hurts) else { continue };
+        let Some((hit, direction)) = reach(origin, looking, &spec, &world, &rewind.boxes(shot.shooter), hurts) else { continue };
 
         let worth = match shot.critical {
             true => spec.damage as f32 * CRIT_MULTIPLIER,

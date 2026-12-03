@@ -30,6 +30,10 @@ fn floor() -> Room {
 /// `skipped` records systems skipped for a missing parameter; the window and remote apps here have
 /// no editor, so they pass `ignore`.
 fn game_app(role: NetRole, skipped: fn(bevy::ecs::error::BevyError, bevy::ecs::error::ErrorContext)) -> App {
+    game_app_in(role, skipped, floor())
+}
+
+fn game_app_in(role: NetRole, skipped: fn(bevy::ecs::error::BevyError, bevy::ecs::error::ErrorContext), room: Room) -> App {
     let mut app = App::new();
     app.set_error_handler(skipped);
     app.add_plugins((
@@ -47,7 +51,7 @@ fn game_app(role: NetRole, skipped: fn(bevy::ecs::error::BevyError, bevy::ecs::e
         classes: vec![crate::common::class::Class::Mercenary],
         ..default()
     }));
-    app.world_mut().spawn(floor());
+    app.world_mut().spawn(room);
     app
 }
 
@@ -614,4 +618,345 @@ fn a_hosted_kept_map_serves_the_files_its_lock_names() {
     let locked = server.world().resource::<crate::common::resource::lock::LockedMap>().0.clone();
     assert_eq!(locked.as_deref(), Some(map_path.as_path()), "the server did not mount the kept map's lock");
     assert!(store.has(kept_hash, "toml"), "the client was never sent the kept pistol");
+}
+
+/// Area F: a hall long enough to walk across at a run for the length of a measurement.
+fn hall() -> Room {
+    Room::new(Vec3::new(-200.0, 0.0, -20.0), Vec3::new(200.0, 6.0, 20.0))
+}
+
+/// Where the host's body is stood in the remote-time tests, and the remote's body if it has one.
+const TARGET_FEET: Vec3 = Vec3::new(-12.0, 0.0, 0.0);
+const SHOOTER_FEET: Vec3 = Vec3::new(0.0, 0.0, 8.0);
+
+/// Stands each body where the remote-time tests want it, once, as it appears on the server.
+fn stand_the_bodies(
+    links: Query<(), With<HostLink>>,
+    mut bodies: Query<(&lightyear::prelude::ControlledBy, &mut PhysicsBody), Added<Player>>,
+) {
+    for (owner, mut body) in &mut bodies {
+        let feet = if links.contains(owner.owner) { TARGET_FEET } else { SHOOTER_FEET };
+        *body = PhysicsBody::at(crate::common::class::body_center_from_feet(feet));
+    }
+}
+
+/// Every damage the server asked for on the host's body: whether the point it hit lies inside the
+/// body's boxes as they are now, on the tick it was fired.
+static HITS_ON_THE_HOST: Mutex<Vec<bool>> = Mutex::new(Vec::new());
+
+fn note_hits_on_the_host(
+    mut damage: MessageReader<crate::common::damage::Damage>,
+    links: Query<(), With<HostLink>>,
+    bodies: Query<(&lightyear::prelude::ControlledBy, &crate::common::hitbox::Hitboxes)>,
+) {
+    for asked in damage.read() {
+        let Ok((owner, boxes)) = bodies.get(asked.target) else { continue };
+        if !links.contains(owner.owner) {
+            continue;
+        }
+        let near = |hitbox: crate::common::hitbox::Box3| {
+            crate::common::hitbox::Box3 { half_extents: hitbox.half_extents + Vec3::splat(0.02), ..hitbox }.contains(asked.point)
+        };
+        let inside = near(boxes.body) || boxes.head.is_some_and(near);
+        HITS_ON_THE_HOST.lock().unwrap().push(inside);
+    }
+}
+
+fn hall_server(mut setup: ServerSetup, io: HostIo) -> App {
+    setup.round.bots_enabled = false;
+    setup.round.pre_game_length = 0.5;
+    // The Scout starts with the pistol, which is hitscan.
+    setup.play_as = Some(crate::common::class::Class::Scout);
+    let mut app = app(setup, io);
+    app.set_error_handler(bevy::ecs::error::ignore);
+    app.world_mut().spawn(hall());
+    app.add_systems(PostUpdate, stand_the_bodies)
+        .add_systems(
+            FixedUpdate,
+            note_hits_on_the_host
+                .after(crate::game::damage::DamageSystems::Deal)
+                .before(crate::game::damage::DamageSystems::Apply),
+        );
+    app
+}
+
+/// What the remote client draws of the host's body each frame, measured from `Last`.
+#[derive(Default)]
+struct Drawing {
+    /// The drawn position, and where the old drawing (between the last two received states, by
+    /// this machine's overstep) would have put it.
+    frames: Vec<(Vec3, Vec3)>,
+    /// The render tick's lag behind the newest tick received, in ticks.
+    lags: Vec<f64>,
+    /// Real seconds, the newest tick received and the render tick, per frame.
+    clock: Vec<(f64, f64, f64)>,
+}
+
+static DRAWING: Mutex<Option<Drawing>> = Mutex::new(None);
+
+fn note_the_drawing(
+    real: Res<Time<Real>>,
+    fixed: Res<Time<Fixed>>,
+    render: Option<Res<crate::game::remote_time::RenderTick>>,
+    bodies: Query<(&Transform, &PhysicsBody, Has<crate::game::remote_time::StateBuffer>), (With<Player>, Without<LocalPlayer>)>,
+) {
+    if !measuring() {
+        return;
+    }
+    let mut drawing = DRAWING.lock().unwrap();
+    let drawing = drawing.get_or_insert_default();
+    // The host's body is the one remote body that moves.
+    if let Some((transform, body, _)) = bodies.iter().filter(|(_, _, buffered)| *buffered).max_by(|a, b| a.1.current.x.total_cmp(&b.1.current.x)) {
+        drawing.frames.push((transform.translation, body.previous.lerp(body.current, fixed.overstep_fraction())));
+    }
+    if let Some(render) = render
+        && let (Some(lag), Some(at)) = (render.lag(), render.at())
+    {
+        drawing.lags.push(lag);
+        drawing.clock.push((real.elapsed_secs_f64(), at + lag, at));
+    }
+}
+
+/// Frames in which the drawn body moved against the way it went overall, by more than a millimeter.
+fn backward_frames(positions: impl Iterator<Item = Vec3> + Clone) -> (usize, f32) {
+    let points: Vec<Vec3> = positions.collect();
+    let (Some(first), Some(last)) = (points.first(), points.last()) else { return (0, 0.0) };
+    let way = (*last - *first).normalize_or_zero();
+    let steps: Vec<f32> = points.windows(2).map(|pair| (pair[1] - pair[0]).dot(way)).collect();
+    let backward = steps.iter().filter(|step| **step < -0.001).count();
+    let worst = steps.iter().copied().fold(0.0f32, f32::min);
+    (backward, worst)
+}
+
+/// Runs the host's window at 20 fps against its server thread, a remote client over UDP behind the
+/// link conditioner at about 60 fps, and `each_frame` on the window's `World` and the remote's.
+/// Returns once `done` says so or after `seconds`.
+fn run_window_and_remote(
+    seconds: f32,
+    latency_ms: u64,
+    jitter_ms: u64,
+    remote_setup: fn(&mut App),
+    mut window_frame: impl FnMut(&mut World, f32) -> bool,
+    remote_frame: fn(&mut World, f32),
+) {
+    let port = free_port();
+    let mut window = game_app_in(NetRole::Host { port }, bevy::ecs::error::ignore, hall());
+    window.insert_resource(HostRecipe(hall_server));
+    window.finish();
+    window.cleanup();
+
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let start = Instant::now();
+    let remote = {
+        let stop = stop.clone();
+        std::thread::Builder::new()
+            .name("remote client".into())
+            .spawn(move || {
+                std::thread::sleep(Duration::from_secs(2));
+                let mut client = game_app_in(NetRole::Client { host: "127.0.0.1".into(), port }, bevy::ecs::error::ignore, hall());
+                client.add_systems(Update, move |mut links: Query<&mut Link, (With<crate::common::net_transport::NetLink>, With<lightyear::prelude::client::Client>)>, mut done: Local<bool>| {
+                    for mut link in &mut links {
+                        if !*done {
+                            link.recv.conditioner = Some(lightyear::link::LinkConditioner::new(LinkConditionerConfig {
+                                incoming_latency: Duration::from_millis(latency_ms),
+                                incoming_jitter: Duration::from_millis(jitter_ms),
+                                good_loss: 0.0,
+                                bad_loss: 0.0,
+                                good_to_bad: 0.0,
+                                bad_to_good: 1.0,
+                            }));
+                            *done = true;
+                        }
+                    }
+                });
+                remote_setup(&mut client);
+                client.finish();
+                client.cleanup();
+                let frame = Duration::from_millis(16);
+                let mut next = Instant::now();
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    client.update();
+                    remote_frame(client.world_mut(), start.elapsed().as_secs_f32());
+                    next += frame;
+                    if let Some(wait) = next.checked_duration_since(Instant::now()) {
+                        std::thread::sleep(wait);
+                    } else {
+                        next = Instant::now();
+                    }
+                }
+            })
+            .expect("a thread for the remote client")
+    };
+
+    let frame = Duration::from_millis(50);
+    let mut next = Instant::now();
+    let mut chose = false;
+    let mut asked = false;
+    while start.elapsed().as_secs_f32() < seconds && !stop.load(std::sync::atomic::Ordering::Relaxed) {
+        window.update();
+        let world = window.world_mut();
+        let connected = *world.resource::<NetStatus>() == NetStatus::Connected;
+        if connected && !asked {
+            world.resource_mut::<NextState<AppMode>>().set(AppMode::Play);
+            asked = true;
+        }
+        if connected && *world.resource::<State<AppMode>>().get() == AppMode::Play && !chose {
+            world.write_message(crate::game::team_choice::ChooseTeam {
+                choice: crate::game::team_choice::TeamChoice::Random,
+                from: crate::game::respawn::Seat::Choosing,
+            });
+            chose = true;
+        }
+        if window_frame(world, start.elapsed().as_secs_f32()) {
+            break;
+        }
+        next += frame;
+        if let Some(wait) = next.checked_duration_since(Instant::now()) {
+            std::thread::sleep(wait);
+        } else {
+            next = Instant::now();
+        }
+    }
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    remote.join().unwrap();
+}
+
+/// Holds `key` on the window once its body stands where [`stand_the_bodies`] put it.
+fn walk_once_stood(world: &mut World, key: KeyCode) -> Option<Vec3> {
+    let ours = world.query_filtered::<&PhysicsBody, With<LocalPlayer>>().iter(world).next().map(|body| body.current);
+    let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+    keys.release_all();
+    if ours.is_some_and(|at| at.x < TARGET_FEET.x + 30.0 && at.distance(crate::common::class::body_center_from_feet(TARGET_FEET)) < 40.0) {
+        keys.press(key);
+    }
+    ours
+}
+
+/// Area F's interpolation test: the host's body walks at a constant run, and the remote client,
+/// 20 ms away with 8 ms of jitter (so states arrive late, early and out of order), never draws it
+/// moving backward. Also reports the old drawing's count and the render tick's lag.
+#[test]
+fn a_remote_body_walking_is_never_drawn_moving_backward() {
+    fn remote_setup(client: &mut App) {
+        client.add_systems(Last, note_the_drawing);
+    }
+    fn remote_frame(_: &mut World, _: f32) {}
+    let mut walking_since: Option<Instant> = None;
+    run_window_and_remote(
+        30.0,
+        env_or("GRACKLE_LATENCY_MS", 20),
+        env_or("GRACKLE_JITTER_MS", 8),
+        remote_setup,
+        |world, _| {
+            // Strafes right: the hall runs along x.
+            let at = walk_once_stood(world, KeyCode::KeyD);
+            if at.is_some_and(|at| at.x > TARGET_FEET.x + 3.0) {
+                let since = *walking_since.get_or_insert_with(Instant::now);
+                MEASURING.store(since.elapsed() < Duration::from_secs(4), std::sync::atomic::Ordering::Relaxed);
+                return since.elapsed() > Duration::from_secs(4);
+            }
+            false
+        },
+        remote_frame,
+    );
+    MEASURING.store(false, std::sync::atomic::Ordering::Relaxed);
+    let drawing = DRAWING.lock().unwrap().take().unwrap_or_default();
+    let (backward, worst) = backward_frames(drawing.frames.iter().map(|(drawn, _)| *drawn));
+    let (old_backward, old_worst) = backward_frames(drawing.frames.iter().map(|(_, old)| *old));
+    let travelled = drawing.frames.first().zip(drawing.frames.last()).map_or(0.0, |(first, last)| first.0.distance(last.0));
+    let mean_lag = drawing.lags.iter().sum::<f64>() / drawing.lags.len().max(1) as f64;
+    let worst_lag = drawing.lags.iter().copied().fold(f64::MIN, f64::max);
+    let least_lag = drawing.lags.iter().copied().fold(f64::MAX, f64::min);
+    eprintln!("remote frames measured {}, travelled {travelled:.2} m", drawing.frames.len());
+    if let (Some(first), Some(last)) = (drawing.clock.first(), drawing.clock.last()) {
+        let seconds = last.0 - first.0;
+        eprintln!("over {seconds:.2} s the newest tick ran {:.1}/s and the render tick {:.1}/s", (last.1 - first.1) / seconds, (last.2 - first.2) / seconds);
+    }
+    eprintln!("drawn moving backward: {backward} frames (worst {:.1} mm); the old drawing: {old_backward} (worst {:.1} mm)", worst * 1000.0, old_worst * 1000.0);
+    eprintln!("render tick behind the newest received: mean {mean_lag:.2} ticks, worst {worst_lag:.2}, least {least_lag:.2}");
+    assert!(drawing.frames.len() > 100 && travelled > 5.0, "the remote saw too little: {} frames, {travelled} m", drawing.frames.len());
+    assert_eq!(backward, 0, "the remote drew the body moving backward");
+}
+
+/// Area F's lag compensation test: the host's body strafes across the remote client's view, the
+/// remote, receiving everything 100 ms late, shoots the pistol at where it draws the body, and the
+/// server registers hits at points the body's boxes have already left.
+#[test]
+fn a_shot_hits_the_body_as_its_shooter_saw_it() {
+    fn remote_frame(world: &mut World, _: f32) {
+        let Some(eye) = world
+            .query_filtered::<(&PhysicsBody, &Player), With<LocalPlayer>>()
+            .iter(world)
+            .next()
+            .map(|(body, player)| body.current + Vec3::Y * player.duck.eye_from_center(crate::common::class::Stance::Standing, player.eye))
+        else {
+            return;
+        };
+        let target = world
+            .query_filtered::<(&Transform, &crate::game::remote_time::StateBuffer), (With<Player>, Without<LocalPlayer>)>()
+            .iter(world)
+            .next()
+            .map(|(transform, _)| transform.translation);
+        // As messages: `InputPlugin` clears a press set straight on `ButtonInput` before the
+        // keymap reads it.
+        let pressed = world.resource::<ButtonInput<MouseButton>>().pressed(MouseButton::Left);
+        let click = |world: &mut World, state: bevy::input::ButtonState| {
+            world.write_message(bevy::input::mouse::MouseButtonInput { button: MouseButton::Left, state, window: Entity::PLACEHOLDER });
+        };
+        if pressed {
+            click(world, bevy::input::ButtonState::Released);
+        }
+        let Some(target) = target.filter(|target| target.x.abs() < 4.0) else { return };
+        // The chest, between the eye and the target's center.
+        let to = target + Vec3::Y * 0.3 - eye;
+        let yaw = (-to.x).atan2(-to.z);
+        let pitch = to.y.atan2(Vec2::new(to.x, to.z).length());
+        // A semi-automatic pistol fires on each press.
+        if !pressed {
+            click(world, bevy::input::ButtonState::Pressed);
+        }
+        let mut latch = world.resource_mut::<crate::game::player::InputLatch>();
+        latch.0.yaw = yaw;
+        latch.0.pitch = pitch;
+    }
+    HITS_ON_THE_HOST.lock().unwrap().clear();
+    let mut walking_since: Option<Instant> = None;
+    run_window_and_remote(
+        30.0,
+        100,
+        0,
+        |client| {
+            client.add_systems(Update, |mut chose: Local<bool>, status: Res<NetStatus>, mode: Res<State<AppMode>>, mut choose: MessageWriter<crate::game::team_choice::ChooseTeam>| {
+                if !*chose && *status == NetStatus::Connected && *mode.get() == AppMode::Play {
+                    choose.write(crate::game::team_choice::ChooseTeam {
+                        choice: crate::game::team_choice::TeamChoice::Random,
+                        from: crate::game::respawn::Seat::Choosing,
+                    });
+                    *chose = true;
+                }
+            });
+        },
+        |world, _| {
+            // Not before the remote has a body to shoot from.
+            let bodies = world.query_filtered::<(), With<Player>>().iter(world).count();
+            let at = match bodies >= 2 {
+                true => walk_once_stood(world, KeyCode::KeyD),
+                false => {
+                    world.resource_mut::<ButtonInput<KeyCode>>().release_all();
+                    None
+                }
+            };
+            if at.is_some_and(|at| at.x > TARGET_FEET.x + 1.0) {
+                let since = *walking_since.get_or_insert_with(Instant::now);
+                return since.elapsed() > Duration::from_secs(5);
+            }
+            false
+        },
+        remote_frame,
+    );
+    let hits = HITS_ON_THE_HOST.lock().unwrap().clone();
+    let outside = hits.iter().filter(|inside| !**inside).count();
+    eprintln!("hits on the host's body: {}, of which {outside} at points its boxes had left", hits.len());
+    assert!(!hits.is_empty(), "no shot hit the host's body");
+    assert!(outside > 0, "every hit was inside the boxes as they stand now, so nothing was rewound");
 }

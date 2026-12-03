@@ -35,9 +35,21 @@ pub struct SaneInput {
 
 /// In `FixedPreUpdate`, after Lightyear writes each `ActionState` for the tick, so every
 /// reader downstream, `step_player` first, gets clean input.
-pub fn sanitize_inputs(mut commands: Commands, mut bodies: Query<(Entity, &mut Inputs, Option<&mut SaneInput>), With<ControlledBy>>) {
+pub fn sanitize_inputs(
+    mut commands: Commands,
+    timeline: Option<Res<lightyear::prelude::LocalTimeline>>,
+    mut bodies: Query<(Entity, &mut Inputs, Option<&mut SaneInput>), With<ControlledBy>>,
+) {
+    let now = timeline.map(|timeline| timeline.tick());
     for (body, mut input, last) in &mut bodies {
         let mut cleaned = input.0;
+        // A client cannot ask for a shot checked further back than the history goes, or ahead.
+        // The default tick (nothing drawn yet) stays the present.
+        if let Some(now) = now
+            && cleaned.seen != lightyear::prelude::Tick::default()
+        {
+            cleaned.seen = crate::game::remote_time::clamp_seen(cleaned.seen, now);
+        }
         match last {
             Some(mut last) => sanitize(&mut cleaned, &mut last),
             None => {
