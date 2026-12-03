@@ -71,14 +71,20 @@ fn retag(entity: Entity, tag: Option<u32>, current: Option<Mut<MeshTag>>, comman
     }
 }
 
-/// The other modes light their own scenes, so they keep the default.
+/// The prop stage takes the prop editor's own; the other modes light their own scenes, so they
+/// keep the default.
 fn follow_the_map_ambient(
     mode: Res<State<AppMode>>,
     brightness: Res<Brightness>,
     sun_bake: Res<SunBake>,
+    prop_lighting: Option<Res<crate::prop::lighting::PropLighting>>,
     mut ambient: ResMut<GlobalAmbientLight>,
 ) {
-    let wanted = if mode.get().shows_the_world() { sun_bake.ambient(&brightness) } else { BASE_AMBIENT };
+    let wanted = match (mode.get(), prop_lighting) {
+        (mode, _) if mode.shows_the_world() => sun_bake.ambient(&brightness),
+        (mode, Some(lighting)) if mode.shows_a_prop() => lighting.ambient,
+        _ => BASE_AMBIENT,
+    };
     if ambient.brightness != wanted {
         ambient.brightness = wanted;
     }

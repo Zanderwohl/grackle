@@ -1325,8 +1325,18 @@ nothing else may write it, the rule a corpse already follows — so the ungated
 `BodyMeshPlugin` dresses it from the same cached meshes as every other body of
 that build. A reference figure is not a second kind of body.
 
-**The stand-in** ([`stand_in.rs`](src/prop/stand_in.rs)) is the Model
-workspace's **Stand-in** tab: whether a body is shown and its class, saved in
+**The Context tab** of the Model workspace has four sections: Stand-in, Light Presets, Sun and
+Lamps. **The lights are this machine's, not the prop's** ([`lighting.rs`](src/prop/lighting.rs),
+`PropLighting`): a directional sun (azimuth, altitude, lux), the ambient (which
+`follow_the_map_ambient` writes into `GlobalAmbientLight` while a prop is shown), and three white
+point lights reaching 200 m, each with a place, lumens and a color. Opening another prop keeps
+them; they are written to `assets/user/prop_lighting.toml` (`prop_lighting-{n}.toml` for
+`--profile N`) half a second after the last change, by `PropLightingFilePlugin`, the app binary
+only. The presets (Daytime, Studio) replace all of it. The animation editor stands on the same
+stage, so it is lit the same way.
+
+**The stand-in** ([`stand_in.rs`](src/prop/stand_in.rs)) is the Context tab's first section:
+whether a body is shown and its class, saved in
 the prop as `[stand_in]` so it comes back as it was left, and read by nothing
 outside the prop editor. On a held prop or a hat that body is the reference
 figure, holding or wearing it (`model_figure`, written each frame by the

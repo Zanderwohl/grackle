@@ -1612,7 +1612,7 @@ scene = "Scene"
 hold = "Hold"
 hat = "Hat"
 bones = "Bones"
-stand_in = "Stand-in"
+context = "Context"
 products = "Products"
 problems = "Problems"
 problems_count = "Problems ({ count })"
@@ -1648,6 +1648,23 @@ depth = "Depth"
 [prop.scene]
 figure = "Reference figure"
 no_figure = "None"
+
+[prop.context]
+stand_in = "Stand-in"
+light_presets = "Light Presets"
+sun = "Sun"
+lamps = "Lamps"
+azimuth = "Azimuth"
+altitude = "Altitude"
+intensity = "Intensity"
+ambient = "Ambient"
+lamp = "Lamp { number }"
+position = "Position"
+color = "Color"
+
+[prop.context.presets]
+daytime = "Daytime"
+studio = "Studio"
 
 [prop.stand_in]
 shown = "Show a body for scale"

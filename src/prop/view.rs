@@ -50,10 +50,10 @@ pub enum PropSceneSystems {
 pub struct PropStage;
 
 /// On every root entity the prop editor owns; anything without it is hidden.
-#[derive(Component)]
+#[derive(Component, Clone)]
 pub struct PropScene;
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 struct PropStageLight;
 
 /// What was hidden and its previous value, restored exactly rather than set
@@ -118,6 +118,7 @@ impl Plugin for PropViewPlugin {
             .init_resource::<SurfaceMaterials>()
             .init_resource::<HiddenForModeling>()
             .init_resource::<ScaleFigure>()
+            .init_resource::<crate::prop::lighting::PropLighting>()
             .init_resource::<crate::prop::figure::FigureStage>()
             // Chained: framing reads the prop's bounds, which are stale from
             // a previous visit until the rebuild. Registered for both prop
@@ -161,6 +162,10 @@ impl Plugin for PropViewPlugin {
                     .chain()
                     .in_set(PropSceneSystems::Build)
                     .run_if(crate::common::app_mode::showing_a_prop),
+            )
+            .add_systems(
+                Update,
+                crate::prop::lighting::follow_the_lighting.run_if(crate::common::app_mode::showing_a_prop),
             );
     }
 }
@@ -269,19 +274,7 @@ fn put_the_world_back(
 }
 
 fn light_the_stage(mut commands: Commands) {
-    // A fill light too, or the underside is a silhouette.
-    commands.spawn((
-        PropStageLight,
-        PropScene,
-        DirectionalLight { illuminance: 6_000.0, shadow_maps_enabled: false, ..default() },
-        Transform::from_xyz(2.0, 4.0, 3.0).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
-    commands.spawn((
-        PropStageLight,
-        PropScene,
-        DirectionalLight { illuminance: 2_500.0, shadow_maps_enabled: false, ..default() },
-        Transform::from_xyz(-3.0, -1.0, -2.0).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
+    crate::prop::lighting::spawn_lights(&mut commands, (PropStageLight, PropScene));
 }
 
 fn clear_the_stage(

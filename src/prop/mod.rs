@@ -21,6 +21,7 @@
 //! | [`document`] | The document, undo, and the file format. |
 //! | [`figure`] | The body standing behind the prop, for scale. |
 //! | [`stand_in`] | A body placed by hand beside the prop, for scale. |
+//! | [`lighting`] | The stage's sun, ambient and lamps, kept per machine. |
 //! | [`view`] | Putting the result in the editor's viewports. |
 //! | [`camera`] | Orbiting, panning and zooming in those viewports. |
 //! | [`gizmo`] | Moving and sizing the selected feature by dragging it. |
@@ -58,6 +59,7 @@ pub mod feature;
 pub mod figure;
 pub mod gizmo;
 pub mod hold;
+pub mod lighting;
 pub mod loft;
 pub mod nice_f32;
 pub mod picker;

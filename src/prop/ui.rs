@@ -88,7 +88,7 @@ enum PropTab {
     Features,
     Inspector,
     Bones,
-    StandIn,
+    Context,
     Hold,
     Problems,
 }
@@ -122,7 +122,7 @@ impl Default for PropPanels {
     fn default() -> Self {
         Self {
             left: DockState::new(vec![PropTab::Features]),
-            right_model: DockState::new(vec![PropTab::Inspector, PropTab::Bones, PropTab::StandIn]),
+            right_model: DockState::new(vec![PropTab::Inspector, PropTab::Bones, PropTab::Context]),
             right_fit: DockState::new(vec![PropTab::Hold]),
             bottom: DockState::new(vec![PropTab::Problems]),
             workspace: Workspace::Model,
@@ -196,6 +196,7 @@ struct PropTabs<'a> {
     tool: Option<Task>,
     marks: &'a Marks,
     taunts: Option<&'a Taunts>,
+    lighting: &'a mut crate::prop::lighting::PropLighting,
 }
 
 impl<'a> TabViewer for PropTabs<'a> {
@@ -206,7 +207,7 @@ impl<'a> TabViewer for PropTabs<'a> {
             PropTab::Features => "prop_features",
             PropTab::Inspector => "prop_inspector",
             PropTab::Bones => "prop_bones",
-            PropTab::StandIn => "prop_stand_in",
+            PropTab::Context => "prop_context",
             PropTab::Hold => "prop_hold",
             PropTab::Problems => "prop_problems",
         })
@@ -217,7 +218,7 @@ impl<'a> TabViewer for PropTabs<'a> {
             PropTab::Features => get!("prop.panels.features").into(),
             PropTab::Inspector => get!("prop.panels.inspector").into(),
             PropTab::Bones => get!("prop.panels.bones").into(),
-            PropTab::StandIn => get!("prop.panels.stand_in").into(),
+            PropTab::Context => get!("prop.panels.context").into(),
             PropTab::Hold => match self.editor.doc().archetype {
                 Archetype::Hat => get!("prop.panels.hat").into(),
                 _ => get!("prop.panels.hold").into(),
@@ -250,7 +251,7 @@ impl<'a> TabViewer for PropTabs<'a> {
                 },
             },
             PropTab::Bones => bones_ui(ui, self.editor, self.build),
-            PropTab::StandIn => stand_in_ui(ui, self.editor),
+            PropTab::Context => context_ui(ui, self.editor, self.lighting),
             PropTab::Hold => match self.editor.doc().archetype {
                 Archetype::Held => {
                     let front = self.build.bounds().map(front_of);
@@ -313,6 +314,7 @@ struct Shared<'w> {
 struct Previews<'w> {
     viewmodel: ResMut<'w, ViewmodelPreview>,
     flash: ResMut<'w, FlashPreview>,
+    lighting: ResMut<'w, crate::prop::lighting::PropLighting>,
 }
 
 /// Bundled to keep [`panels`] inside Bevy's parameter limit.
@@ -360,7 +362,10 @@ fn panels(
 
     // Off unless this frame's Hold tab turns it back on, so a tab closed
     // mid-drag cannot leave the preview stuck on.
-    let Previews { viewmodel: mut preview, flash: mut flash_preview } = previews;
+    let Previews { viewmodel: mut preview, flash: mut flash_preview, lighting: mut lighting_res } = previews;
+    // Edited as a copy and written back only when it differs, or the file's save would see a
+    // change every frame.
+    let mut lighting = lighting_res.clone();
     if preview.on {
         preview.on = false;
     }
@@ -380,6 +385,7 @@ fn panels(
         tool: picking.tool.task,
         marks: &picking.tool.marks,
         taunts: shared.taunts.as_deref(),
+        lighting: &mut lighting,
     };
     let workspace = layout.workspace;
 
@@ -508,6 +514,9 @@ fn panels(
         .height();
 
     drop(tabs);
+    if *lighting_res != lighting {
+        *lighting_res = lighting;
+    }
 
     if !ctx.egui_is_using_pointer() && !ctx.egui_wants_keyboard_input() {
         editor.end_gesture();
@@ -2699,7 +2708,7 @@ fn stand_in_ui(ui: &mut Ui, editor: &mut PropEditor) {
     let saved = editor.doc().stand_in;
     let mut edited = saved.unwrap_or(StandIn { shown: false, ..StandIn::beside(placed) });
 
-    egui::ScrollArea::vertical().show(ui, |ui| {
+    {
         let mut shown = edited.shown;
         if ui.checkbox(&mut shown, get!("prop.stand_in.shown")).changed() {
             editor.edit(|doc| doc.stand_in = Some(StandIn { shown, ..edited }));
@@ -2740,6 +2749,54 @@ fn stand_in_ui(ui: &mut Ui, editor: &mut PropEditor) {
             if ui.button(get!("prop.stand_in.beside")).clicked() {
                 let StandIn { at, yaw, .. } = StandIn::beside(placed);
                 editor.edit(|doc| doc.stand_in = Some(StandIn { at, yaw, ..edited }));
+            }
+        });
+    }
+}
+
+/// The stand-in is the prop's; the lights are this machine's (see [`crate::prop::lighting`]).
+fn context_ui(ui: &mut Ui, editor: &mut PropEditor, lighting: &mut crate::prop::lighting::PropLighting) {
+    use crate::prop::lighting::LightPreset;
+    egui::ScrollArea::vertical().show(ui, |ui| {
+        section(ui, "stand_in", get!("prop.context.stand_in"), |ui| stand_in_ui(ui, editor));
+        section(ui, "presets", get!("prop.context.light_presets"), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                for preset in LightPreset::ALL {
+                    if ui.button(preset.name()).clicked() {
+                        *lighting = preset.lighting();
+                    }
+                }
+            });
+        });
+        section(ui, "sun", get!("prop.context.sun"), |ui| {
+            egui::Grid::new("prop_context_sun").num_columns(2).show(ui, |ui| {
+                ui.label(get!("prop.context.azimuth"));
+                ui.add(egui::DragValue::new(&mut lighting.sun.azimuth).range(0.0..=360.0).speed(1.0).suffix("°"));
+                ui.end_row();
+                ui.label(get!("prop.context.altitude"));
+                ui.add(egui::DragValue::new(&mut lighting.sun.altitude).range(-90.0..=90.0).speed(0.5).suffix("°"));
+                ui.end_row();
+                ui.label(get!("prop.context.intensity"));
+                ui.add(egui::DragValue::new(&mut lighting.sun_intensity).range(0.0..=100_000.0).speed(10.0).suffix(" lx"));
+                ui.end_row();
+                ui.label(get!("prop.context.ambient"));
+                ui.add(egui::DragValue::new(&mut lighting.ambient).range(0.0..=5_000.0).speed(1.0));
+                ui.end_row();
+            });
+        });
+        section(ui, "lamps", get!("prop.context.lamps"), |ui| {
+            for (index, lamp) in lighting.lamps.iter_mut().enumerate() {
+                ui.label(egui::RichText::new(get!("prop.context.lamp", "number", index + 1)).strong());
+                vec3_ui(ui, get!("prop.context.position"), &mut lamp.at, 0.05, " m");
+                ui.horizontal(|ui| {
+                    ui.label(get!("prop.context.intensity"));
+                    ui.add(egui::DragValue::new(&mut lamp.intensity).range(0.0..=100_000_000.0).speed(5_000.0).suffix(" lm"));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(get!("prop.context.color"));
+                    ui.color_edit_button_rgb(&mut lamp.color);
+                });
+                ui.add_space(4.0);
             }
         });
     });
