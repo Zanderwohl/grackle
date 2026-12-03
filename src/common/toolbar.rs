@@ -56,13 +56,40 @@ pub fn row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     inner
 }
 
+/// A second [`row`] under one, closer to it than a row on its own would be.
+pub fn row_below<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let inner = ui
+        .horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(GAP, GAP);
+            ui.spacing_mut().interact_size.y = BUTTON_HEIGHT;
+            add(ui)
+        })
+        .inner;
+    ui.add_space(ROW_PADDING);
+    inner
+}
+
 /// Never wraps partway through. Each button states its own [`Joins`].
+///
+/// In a wrapping row it goes to the next line when any of it would not fit.
+/// egui places a child `Ui` before knowing its size, so it would otherwise
+/// wrap only once none of it fits; the width is last frame's.
 pub fn cluster<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.horizontal(|ui| {
+    let key = ui.next_auto_id().with("toolbar_cluster_width");
+    let width = ui.data(|data| data.get_temp::<f32>(key));
+    let line_start = ui.cursor().min.x <= ui.max_rect().min.x + 0.5;
+    if ui.layout().main_wrap && !line_start && width.is_some_and(|width| width > ui.available_size_before_wrap().x) {
+        ui.end_row();
+    }
+    let response = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = SEAM;
         add(ui)
-    })
-    .inner
+    });
+    let drawn = response.response.rect.width();
+    if width != Some(drawn) {
+        ui.data_mut(|data| data.insert_temp(key, drawn));
+    }
+    response.inner
 }
 
 fn labeled(ui: &Ui, icon_name: &str, label: String) -> egui::Button<'static> {

@@ -400,15 +400,18 @@ fn panels(
                     tabs.session.leave();
                     tabs.requests.workspace = Some(workspaces[index].0);
                 }
-                ui.separator();
                 match (sketching, workspace) {
                     (true, _) => sketch_toolbar(ui, tabs.editor, tabs.session, &mut tabs.requests.frame),
                     (false, Workspace::Model) => {
-                        toolbar(ui, tabs.editor, tabs.build, tabs.plane, tabs.requests, tabs.tool, tabs.moved_on)
+                        toolbar(ui, tabs.editor, tabs.build, tabs.plane, tabs.requests, tabs.tool)
                     }
                     (false, Workspace::Fit) => fit_toolbar(ui, tabs.figure, &mut tabs.requests.frame),
                 }
             });
+            // Under the toolbar, since beside it there is no room.
+            if let (false, Workspace::Model, Some(task)) = (tabs.session.editing().is_some(), workspace, tabs.tool) {
+                toolbar::row_below(ui, |ui| tool_status(ui, tabs.editor, tabs.build, tabs.requests, task, tabs.moved_on));
+            }
         })
         .response
         .rect
@@ -927,7 +930,6 @@ fn toolbar(
     plane: Option<Plane>,
     requests: &mut PropRequests,
     active: Option<Task>,
-    moved_on: &[Pick],
 ) {
     let mut added: Option<FeatureOp> = None;
 
@@ -948,8 +950,6 @@ fn toolbar(
     }
     tool_family(ui, "prop_sweep", &[Tool::Extrude, Tool::Revolve, Tool::Sweep, Tool::Loft], active, requests);
 
-    ui.separator();
-
     let colliders = ColliderShape::defaults();
     let collider_name = |index: usize| (colliders[index].icon(), colliders[index].name());
     if let Some(index) = toolbar::split_button(ui, "prop_collider", colliders.len(), collider_name, None, Joins::NONE) {
@@ -967,13 +967,9 @@ fn toolbar(
         added = Some(FeatureOp::Material { surface: Surface { material: None, ..surface } });
     }
 
-    ui.separator();
-
     tool_family(ui, "prop_combine", &BooleanOp::ALL.map(Tool::Combine), active, requests);
     tool_button(ui, Tool::Mirror, active, requests, Joins::NONE);
     tool_family(ui, "prop_pattern", &[Tool::LinearPattern, Tool::RadialPattern], active, requests);
-
-    ui.separator();
 
     toolbar::cluster(ui, |ui| {
         let plane_tool = tool_button(ui, Tool::Plane, active, requests, Joins::RIGHT);
@@ -982,8 +978,6 @@ fn toolbar(
         tool_button(ui, Tool::Point, active, requests, Joins::BOTH);
         tool_button(ui, Tool::Sketch, active, requests, Joins::LEFT);
     });
-
-    ui.separator();
 
     let framable = build.evaluated.bounds_of_bodies(&editor.picked_bodies(&build.evaluated)).is_some();
     let frames = [
@@ -996,37 +990,37 @@ fn toolbar(
         None => {}
     }
 
-    if let Some(task) = active {
-        ui.separator();
-        let filled = fill(task, editor.picks(), moved_on, editor.doc(), &build.evaluated);
-        ui.label(egui::RichText::new(task.name(editor.doc())).strong());
-        let asked = prompt(task, &filled, editor.doc(), &build.evaluated);
-        ui.label(egui::RichText::new(asked).color(ui.visuals().warn_fg_color));
-        let ready = is_ready(task, &filled, editor.doc(), &build.evaluated);
-        let next = can_move_on(task, &filled, editor.doc(), &build.evaluated);
-        if can_chain(task, &filled, editor.doc())
-            && toolbar::clicked(&toolbar::joined(ui, [Segment::new("square_along_path", get!("prop.tool.chain"))])).is_some()
-        {
-            chain(task, moved_on, editor, &build.evaluated);
-        }
-        // Enter moves on where it can, so the button shows what Enter does.
-        let done = match next {
-            true => Some(Segment::new("chevron_right", get!("prop.tool.next"))),
-            false => ready.then(|| Segment::new("check_mark", get!("prop.tool.done"))),
-        };
-        let segments: Vec<Segment> = done.into_iter().chain([Segment::new("trash_can", get!("prop.tool.cancel"))]).collect();
-        let last = segments.len() - 1;
-        match toolbar::clicked(&toolbar::joined(ui, segments)) {
-            Some(index) if index == last => requests.cancel = true,
-            Some(_) => requests.confirm = true,
-            None => {}
-        }
-    }
-
     if let Some(op) = added {
         requests.put_down = true;
         let id = editor.add(op);
         editor.select(id);
+    }
+}
+
+/// The active tool's name, what it asks for, and Next or Done and Cancel, on a
+/// row of their own under the toolbar.
+fn tool_status(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, requests: &mut PropRequests, task: Task, moved_on: &[Pick]) {
+    let filled = fill(task, editor.picks(), moved_on, editor.doc(), &build.evaluated);
+    ui.label(egui::RichText::new(task.name(editor.doc())).strong());
+    // Always all three, so nothing after them moves as they enable.
+    let next = can_move_on(task, &filled, editor.doc(), &build.evaluated);
+    let ready = is_ready(task, &filled, editor.doc(), &build.evaluated);
+    let segments = [
+        Segment::new("chevron_right", get!("prop.tool.next")).enabled(next),
+        Segment::new("check_mark", get!("prop.tool.done")).enabled(ready && !next),
+        Segment::new("trash_can", get!("prop.tool.cancel")),
+    ];
+    match toolbar::clicked(&toolbar::joined(ui, segments)) {
+        Some(2) => requests.cancel = true,
+        Some(_) => requests.confirm = true,
+        None => {}
+    }
+    let asked = prompt(task, &filled, editor.doc(), &build.evaluated);
+    ui.label(egui::RichText::new(asked).color(ui.visuals().warn_fg_color));
+    if can_chain(task, &filled, editor.doc())
+        && toolbar::clicked(&toolbar::joined(ui, [Segment::new("square_along_path", get!("prop.tool.chain"))])).is_some()
+    {
+        chain(task, moved_on, editor, &build.evaluated);
     }
 }
 
@@ -1067,7 +1061,6 @@ fn sketch_toolbar(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSess
         session.leave();
         return;
     }
-    ui.separator();
     let tools = [
         (SketchTool::Select, "cursor", "prop.sketch.select"),
         (SketchTool::Line, "diagonal_line", "prop.sketch.line"),
@@ -1087,7 +1080,6 @@ fn sketch_toolbar(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSess
             session.finish_curve(editor);
         }
     }
-    ui.separator();
 
     let lines: Vec<SketchId> = session
         .picks
@@ -1119,7 +1111,6 @@ fn sketch_toolbar(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSess
         }
         None => {}
     }
-    ui.separator();
     frame_button(ui, frame);
 }
 
@@ -2472,7 +2463,6 @@ fn fit_toolbar(ui: &mut Ui, figure: &mut ScaleFigure, frame: &mut Option<bool>) 
                 ui.selectable_value(&mut figure.0, Some(class), class.name());
             }
         });
-    ui.separator();
     frame_button(ui, frame);
 }
 
