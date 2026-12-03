@@ -28,7 +28,7 @@ use crate::game::nav_rating::MapStatistics;
 use crate::game::player::running_speed;
 use crate::get;
 use crate::game::collision::PropShape;
-use crate::common::net::{NetRole, NetSystems, has_authority};
+use crate::common::net::NetRole;
 use crate::tool::bake_job::{self, BackgroundBake, BakeJob, BakeKind, BakeProgress, BakeStatus};
 use crate::tool::bakes::BakeSystems;
 use crate::tool::nav_cache;
@@ -605,13 +605,28 @@ fn auto_bake_nav(
     sight.update_since(*built, true, time.elapsed_secs(), Some(f32::NEG_INFINITY), || SightJob::new(*built, built_from.clone(), graph.clone()));
 }
 
-/// A round never starts on a stale graph: bots will walk it.
-fn bake_nav_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, settings: Option<Res<RoundSettings>>) {
+/// Everywhere but a client of somebody else's server: solo and the host's window bake, and the
+/// server app reads what the host's window baked from the cache.
+fn bakes_the_graph(role: Option<Res<NetRole>>) -> bool {
+    !crate::common::net::takes_the_servers_files(role)
+}
+
+/// A round never starts on a stale graph: bots will walk it. The server app never bakes on its tick
+/// thread: round prep held the round in the host's window until the graph was in the cache, and a
+/// graph missing there is baked in the background as auto-bake would.
+fn bake_nav_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, settings: Option<Res<RoundSettings>>, role: Option<Res<NetRole>>) {
     if !RoundSettings::wants_bots(settings.as_deref()) {
         return;
     }
     let snapshot = inputs.snapshot();
-    state.take_from_cache(&snapshot);
+    let cached = state.take_from_cache(&snapshot) || state.bake.baked() == Some(snapshot.hash);
+    if role.is_some_and(|role| role.serves()) {
+        if !cached {
+            warn!("The nav graph for this round is not in the cache; bots wait for it to bake in the background");
+        }
+        state.snapshot = Some(snapshot);
+        return;
+    }
     if let Some(built) = state.bake.for_the_round(snapshot.hash, || snapshot.job()) {
         state.landed(Some(snapshot.hash), built);
     }
@@ -620,7 +635,7 @@ fn bake_nav_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, setting
 }
 
 fn report_nav(state: Res<NavBake>, mut progress: ResMut<BakeProgress>, role: Option<Res<NetRole>>) {
-    if !has_authority(role) {
+    if crate::common::net::takes_the_servers_files(role) {
         for kind in [BakeKind::Nav, BakeKind::Sight] {
             bake_job::report(&mut progress, kind, BakeStatus { state: bake_job::BakeState::Skipped, ..default() });
         }
@@ -660,8 +675,8 @@ impl Plugin for NavBakePlugin {
             .add_message::<ClearNav>()
             // Not gated on the mode, since the map can change during a round; gated on authority,
             // since only the authority runs bots.
-            .add_systems(Update, (forget_the_graph_as_a_client.in_set(NetSystems::Client), auto_bake_nav.in_set(NetSystems::Authority), report_nav).chain())
-            .add_systems(OnEnter(AppMode::Play), bake_nav_for_the_round.in_set(BakeSystems::All).in_set(NetSystems::Authority));
+            .add_systems(Update, (forget_the_graph_as_a_client.run_if(crate::common::net::takes_the_servers_files), auto_bake_nav.run_if(bakes_the_graph), report_nav).chain())
+            .add_systems(OnEnter(AppMode::Play), bake_nav_for_the_round.in_set(BakeSystems::All).run_if(bakes_the_graph));
     }
 }
 

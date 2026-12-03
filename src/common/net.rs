@@ -57,6 +57,34 @@ impl NetRole {
         }
     }
 
+    /// Whether this `World` edits the map and bakes it: solo, or the host's window, which the
+    /// server app reads the bakes of from `cache/`. Also whether it may start and end a round,
+    /// which the host's window does by asking its server.
+    pub fn edits_the_map(&self) -> bool {
+        match self {
+            NetRole::Solo => true,
+            #[cfg(not(target_arch = "wasm32"))]
+            NetRole::Host { .. } => true,
+            _ => false,
+        }
+    }
+
+    /// Whether the server's map and files are another machine's: a client of somebody else's
+    /// server, not the host's window, whose packs and map are its server's.
+    pub fn takes_the_servers_files(&self) -> bool {
+        matches!(self, NetRole::Client { .. })
+    }
+
+    /// Whether this `World`'s bodies, corpses and props are replicated from a server: a client, or
+    /// the host's window.
+    pub fn takes_the_servers_world(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(self, NetRole::Host { .. }) {
+            return true;
+        }
+        matches!(self, NetRole::Client { .. })
+    }
+
     /// Whether this `World` is the server clients are sent to: the hosted authority, never the
     /// host's window.
     pub fn serves(&self) -> bool {
@@ -202,6 +230,16 @@ pub fn apply_net_requests(mut requests: MessageReader<NetRequest>, mut role: Res
 /// closed game, which is its own authority.
 pub fn has_authority(role: Option<Res<NetRole>>) -> bool {
     role.is_none_or(|role| role.is_authority())
+}
+
+/// Run condition: [`NetRole::edits_the_map`], solo with no `NetPlugin`.
+pub fn edits_the_map(role: Option<Res<NetRole>>) -> bool {
+    role.is_none_or(|role| role.edits_the_map())
+}
+
+/// Run condition: [`NetRole::takes_the_servers_files`].
+pub fn takes_the_servers_files(role: Option<Res<NetRole>>) -> bool {
+    role.is_some_and(|role| role.takes_the_servers_files())
 }
 
 pub fn is_remote_client(role: Option<Res<NetRole>>) -> bool {

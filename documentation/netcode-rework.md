@@ -465,6 +465,75 @@ None of these argues for another shape. The alternative, keeping one `World` and
 the fixed loop, does not remove the frame from the send: replication runs in `PostUpdate`, once
 per frame.
 
+#### What was built, and where it differs from the design
+
+- **Role questions.** The three new questions are `NetRole::edits_the_map()` (`Solo` or `Host`:
+  the editor, undo, the bakes, round prep and postcard printing), `takes_the_servers_files()`
+  (`Client` only: adopting the server's map, resource sync's client half, dropping the nav graph)
+  and `takes_the_servers_world()` (`Client` or `Host`: what replication brought is dropped on
+  leaving). Undo, file shortcuts and the checkpoint moved from the Authority set to
+  `edits_the_map`, or the host's window would have lost undo.
+- **Host commands** are three messages in `src/common/host_commands.rs`, registered on every
+  build so the protocol hash matches a browser client's: `HostMap` (the blueprint text,
+  `FeatureTimeline::adoptions` and the file path), `HostCommand` (`Play`, `EndRound`,
+  `RoundSettings`, `Listing` with the host's name filled in, `Lightmap`, `Close`) and
+  `HostPostcards` on `BulkChannel`. The server's half is `src/server/commands.rs`, reading only
+  from the `HostLink` entity.
+- **Mode requests.** `take_mode_requests` runs in `PreUpdate` after round prep's hold and before
+  `StateTransition`: a pending Play, or a pending map editor while the server plays, is reset and
+  sent to the server instead (after the map, on the same ordered channel). F5, the Mode menu, the
+  pause menu, `--play` and round prep all reach the server this way without knowing it is there.
+  The server's `start_in_play` waits for that request, so a `--serve --play` round starts after
+  the window's bakes.
+- **Postcards** are printed by the window, which takes the pictures, and sent as PNGs
+  (`HostPostcards`), not read from `cache/postcards/` by the server. The lightmap's hash is sent
+  by `HostCommand::Lightmap`, and resource sync serves `cache/lightmap/{hash}.bin` from it
+  (`HostLightmap`). `BakesLanded` and `PacksChanged` were not needed.
+- **No plugin was split.** `server::headless_base` registers `Mesh`, `Image`, `StandardMaterial`
+  and `Clip` assets and adds `GizmoPlugin`, and with that every system of `GamePlugin`,
+  `SkeletonPlugin`, `WorldPropPlugin` and `EditorStepsPlugin` runs on the server app;
+  `the_server_app_runs_every_system` plays the arena with seven bots through a match and finds
+  none skipped. The drawing systems run over empty queries there. Splitting them is still the way
+  to a smaller server, and nothing depends on it now.
+- **The nav graph.** The server adds `NavBakePlugin`, which reads `cache/nav/{hash}.bin`; with no
+  cache it bakes on the async compute pool, never the tick thread, and entering Play never waits
+  for it on the server (a warning instead). Its Bakes status is reported on the server too.
+- **Becoming Host** drops what the window simulated (`Networked` entities, bot seats and
+  `OurIdentity`, `hand_the_match_to_our_server`) and leaves Play; the server stands its own up.
+- **Closing.** `close_the_hosted_server` sends `Close` and keeps the link as
+  `ClosingHostedServer` until the thread ends or for `HOSTED_CLOSING_SECONDS` (1 s). The server
+  goes solo, which tells its clients, and its held `AppExit` goes through once they are told.
+  Quitting while hosting is held the same way. A thread that ends unasked is a lost link
+  ("The server this window was hosting stopped").
+- **The thread** runs its first four updates before keeping time.
+- **Tests** use statics rather than a probe to see inside the server's `World`.
+- **States per server tick.** The harness reads each remote body's replicon `ConfirmHistory`
+  and turns every confirmed replicon tick into a server `Tick` through
+  `ReplicationCheckpointMap`; every one resolved. Replicon discards a mutation that arrives after
+  a newer one unless the entity carries a marker registered with `need_history`, so the harness
+  puts one on the remote's bodies to count what arrived in any order. F's buffer will want the same
+  marker, or it loses out-of-order states.
+- **`F3`** shows round trip and jitter (Lightyear's `LinkStats`), packets in per second (counted
+  off the link before netcode reads it), rollbacks per second (`PredictionMetrics`), the largest
+  drawn correction on our body over the last second, and on the host's window the server's last
+  and longest tick and its missed ticks. Lightyear 0.31 keeps its packet-loss figure private, so
+  loss is not shown.
+
+Measured (`conditioned_link_states_per_second`, debug build, arena with four bots, the window at
+20.1 fps, the remote at 62.5 fps, 10 s): the server ran 640 ticks (64.0 a second) and missed none.
+The body the server moved on every tick reached the remote as 640 states of 640 (64.0 a second)
+with 20 ms latency each way and 4 ms jitter, and 631 of 640 (63.1 a second) with 1% loss added; a
+lost mutation is replaced by the next tick's and never resent. Bodies that stood still part of the
+time were sent only the ticks they changed on.
+
+Left out:
+
+- **Paths on the server.** `drape_paths` lays a path onto baked room faces, which the server app
+  does not bake, so a hosted server's path walkers have no `PathLine`.
+- **A kept map's lock.** Opening a kept pack's map mounts its lock in the window; the server app
+  reads its own packs and does not mount it.
+- **Loss in `F3`**, above.
+
 Checklist:
 
 - [x] Design pass, written here: an inventory of every resource the authority reads that the
@@ -477,15 +546,15 @@ Checklist:
       window follows it as a client does). The full table is under "Design" above.
 - [x] Add Lightyear's `crossbeam` feature. Spike: a server app on a thread and a window client
       over crossbeam, one body walking.
-- [ ] Move `Listen` to start the server app and connect the window to it; `Close Server` and quit
+- [x] Move `Listen` to start the server app and connect the window to it; `Close Server` and quit
       stop the thread after `ServerClosing` is sent, as `close_the_old_link` does now.
-- [ ] Round prep (`round_prep.rs`) still holds F5 in the editor until bakes land, so the server
+- [x] Round prep (`round_prep.rs`) still holds F5 in the editor until bakes land, so the server
       app reads finished caches and never bakes on its tick thread.
-- [ ] A conditioned-link test harness: two apps over real sockets with Lightyear's link
+- [x] A conditioned-link test harness: two apps over real sockets with Lightyear's link
       conditioner (latency, jitter, loss). D and F tune against it.
-- [ ] Net stats in the `F3` overlay: RTT, loss, rollbacks per second, correction size, packets
+- [x] Net stats in the `F3` overlay: RTT, loss, rollbacks per second, correction size, packets
       per second, and the server thread's tick time.
-- [ ] Confirm received states can be matched to their server `Tick` through
+- [x] Confirm received states can be matched to their server `Tick` through
       `lightyear_replication::checkpoint`, which F's buffer needs.
 
 Done when: under the conditioned harness, with the host's window held at 20 fps, a remote

@@ -94,7 +94,7 @@ fn spectate_while_a_client(
     tool: Res<State<Tools>>,
     mut next: ResMut<NextState<Tools>>,
 ) {
-    let client = role.is_some_and(|role| !role.is_authority());
+    let client = role.is_some_and(|role| !role.edits_the_map());
     match (client, *tool.get() == Tools::Spectate) {
         (true, false) => next.set(Tools::Spectate),
         (false, true) => next.set(Tools::Select),
@@ -304,7 +304,7 @@ mod tests {
     fn a_client_only_spectates_and_a_host_gets_its_tools_back() {
         let client = NetRole::Client { host: "example".into(), port: 1 };
         assert_eq!(tool_with(client, Tools::Room), Tools::Spectate);
-        assert_eq!(tool_with(NetRole::Listen { port: 1 }, Tools::Room), Tools::Room);
+        assert_eq!(tool_with(NetRole::Host { port: 1 }, Tools::Room), Tools::Room);
         assert_eq!(tool_with(NetRole::Solo, Tools::Spectate), Tools::Select);
     }
 

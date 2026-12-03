@@ -1,0 +1,79 @@
+//! What the server's `App` is made of.
+
+use bevy::prelude::*;
+
+use super::{HostIo, ServerSetup};
+use crate::common::app_mode::StartInPlay;
+use crate::common::net::NetRole;
+
+/// The server app: the game's simulation with no window, renderer, egui or audio, as `Listen` on
+/// `setup.port`.
+pub fn app(setup: ServerSetup, io: HostIo) -> App {
+    let mut app = App::new();
+    headless_base(&mut app);
+    app.insert_resource(NetRole::Listen { port: setup.port })
+        .insert_resource(StartInPlay(setup.start_in_play))
+        .insert_resource(setup.round)
+        .insert_resource(setup.listing.clone())
+        .insert_resource(crate::common::round_settings::BotsAtStartup(setup.bots))
+        .insert_resource(crate::game::rounds::QuitAfterRounds(setup.rounds))
+        .insert_resource(crate::common::game_rules::PlayAs(setup.play_as))
+        .insert_resource(io);
+    if setup.record_rounds {
+        app.init_resource::<crate::game::telemetry::RecordRounds>();
+    }
+    simulation(&mut app);
+    app.insert_resource(super::commands::OpeningMap(Some(setup.map)));
+    app
+}
+
+/// What every headless app needs before the game: time, states, input resources nothing presses,
+/// and assets with the types the simulation makes (prop meshes for colliders, clips for the
+/// head box) registered without a renderer.
+pub fn headless_base(app: &mut App) {
+    app.add_plugins((
+        MinimalPlugins,
+        bevy::state::app::StatesPlugin,
+        bevy::input::InputPlugin,
+        bevy::asset::AssetPlugin::default(),
+        bevy::mesh::MeshPlugin,
+        // Debug views are drawn as gizmos by systems the simulation's plugins add; nothing draws
+        // them here.
+        bevy::gizmos::GizmoPlugin,
+    ));
+    app.init_asset::<Image>()
+        .init_asset::<StandardMaterial>()
+        .init_asset::<crate::common::skeleton::clip::Clip>();
+}
+
+/// The authority's plugins, both in the server app and in tests that stand one up.
+pub fn simulation(app: &mut App) {
+    app.add_plugins(crate::common::net::NetPlugin)
+        .add_plugins(crate::common::net_transport::NetTransportPlugin)
+        .add_plugins(crate::editor::editable::EditorStepsPlugin)
+        .add_plugins(crate::game::GamePlugin)
+        .add_plugins(crate::game::skeleton::SkeletonPlugin)
+        .add_plugins(crate::game::world_prop::WorldPropPlugin)
+        .add_plugins(crate::game::match_cycle::MatchCyclePlugin)
+        .add_plugins((
+            crate::game::net_bodies::NetBodiesPlugin,
+            crate::game::bot::BotPlugin,
+            crate::game::path_walker::PathWalkerPlugin,
+            crate::game::bot_sense::BotSensePlugin,
+            crate::game::bot_think::BotThinkPlugin,
+            crate::game::bot_fight::BotFightPlugin,
+        ))
+        .add_plugins(crate::common::lan_discovery::LanDiscoveryPlugin)
+        // The nav graph and its sightlines, read from `cache/nav/`; baked in the background only
+        // when the window's bake has not written them. No room meshes: collision is built from
+        // the rooms themselves.
+        .init_resource::<crate::tool::bake_job::BakeProgress>()
+        .add_message::<crate::tool::room::CalculateRoomGeometry>()
+        .configure_sets(OnEnter(crate::common::app_mode::AppMode::Play), crate::tool::bakes::BakeSystems::All)
+        .add_plugins(crate::tool::nav_bake::NavBakePlugin)
+        .add_plugins(crate::tool::animation_grid::AnimationGridPlugin)
+        .insert_resource(crate::game::respawn::NobodyHere)
+        .init_resource::<crate::editor::panels::CurrentFilePath>()
+        .add_systems(Update, super::link_the_host);
+    super::commands::server_side(app);
+}

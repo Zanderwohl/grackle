@@ -82,6 +82,11 @@ impl HueStart {
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct OurIdentity(pub Identity);
 
+/// Nobody sits at this machine: the server app, whose host plays from the window as a client. No
+/// [`OurIdentity`] is made, so nobody is counted, colored or seated for it.
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct NobodyHere;
+
 /// For the log.
 pub fn team_name(team: Option<Team>) -> String {
     team.map_or_else(|| "no team".to_string(), Team::name)

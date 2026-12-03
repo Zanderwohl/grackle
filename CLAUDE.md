@@ -36,9 +36,10 @@ modify the map between rounds. **The editor and the game are one binary**, and
 swapping between them has to be seamless and fast — that is a gameplay feature,
 not a convenience. Design accordingly:
 
-- Editor state and game state live in the same process and the same `World`.
-  Prefer a Bevy `State` transition over a process boundary, a reload, or a
-  round-trip through a file.
+- The editor and the local game share one `World`; a hosted match's authority
+  is a second `World` on its own thread in the same process (see "Which end of
+  the wire this is"). Prefer a Bevy `State` transition over a process boundary,
+  a reload, or a round-trip through a file.
 - Anything that only works because the editor is native (a file dialog, a
   blocking call, a background thread, a C library) becomes a problem the moment
   editing happens mid-match in a browser tab. See "Targeting wasm" below.
@@ -273,6 +274,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/main_menu.rs` | `AppMode::MainMenu`: the game's first screen. See "The main menu". |
 | `src/editor/` | The document model: features, timeline, save/load, panels, cameras. |
 | `src/tool/` | One module per editor tool, each its own `Plugin` with its own `Tools` state. |
+| `src/server/` | The hosted authority: a headless `App` on a thread of its own, stepped a tick at a time, and its half of the host commands. Native only. See "Which end of the wire this is". |
 | `src/game/` | Playing the open map: `AppMode` swap, player body, collision, weapons, damage, ragdolls, placed props, hats. |
 | `src/prop/` | The prop editor: a CSG kernel, the modeling feature list, and the mode around it. |
 | `src/material/` | The material editor: texture-graph's panels as an authoring mode. See "Editing a material". |
@@ -3782,14 +3784,14 @@ back as a map feature.
 
 ## Which end of the wire this is
 
-`NetRole` ([`src/common/net.rs`](src/common/net.rs)) is `Solo`, `Listen { port }`
-or `Client { host, port }`, and **the default is `Solo` — a closed game with no
+`NetRole` ([`src/common/net.rs`](src/common/net.rs)) is `Solo`, `Host { port }`,
+`Listen { port }` or `Client { host, port }`, and **the default is `Solo` — a closed game with no
 socket at all**. Opening the editor to lay out a room must not involve the
 network, so a solo game is a real role rather than a server nobody connected
 to; making it a degenerate listen server would put a loopback connection in the
 way of the one thing this editor exists to make fast.
 
-**A browser never hosts.** On wasm `NetRole::Listen` and `NetRequest::Host` do not exist, so code
+**A browser never hosts.** On wasm `NetRole::Listen`, `NetRole::Host` and `NetRequest::Host` do not exist, so code
 that matches them fails to compile there rather than at runtime; Lightyear's `ServerPlugins` and
 `replicate_what_is_networked` are not added, the Multiplayer menu has no Host entry, and clap
 refuses `--serve`. Ask `NetRole::hosting_port` rather than matching `Listen`. A browser build is
@@ -3798,6 +3800,60 @@ refuses `--serve`. Ask `NetRole::hosting_port` rather than matching `Listen`. A 
 `--serve [PORT]` is a **listen server, not a dedicated one**: the window still
 opens, the editor is still there, and the host is a player. That is what makes
 between-round editing testable with somebody else standing in the map.
+
+**A hosted match's authority is a second `App`, with its own `World`, on a thread of its own**
+([`src/server/`](src/server/mod.rs), area E of
+[documentation/netcode-rework.md](documentation/netcode-rework.md)), stepped one tick at a time
+at `TICK_HZ`, each `update` one fixed tick and then Lightyear's send, so clients get a state every
+tick whatever the host's window is doing. The roles split by `World`:
+
+| `World` | Role | `is_authority` | `serves` | `edits_the_map` |
+| --- | --- | --- | --- | --- |
+| window, solo | `Solo` | yes | no | yes |
+| window, hosting | `Host { port }` | no | no | yes |
+| the server app | `Listen { port }` | yes | yes | no |
+| window, joined elsewhere | `Client { .. }` | no | no | no |
+
+- **The host's window is a client of its server**, over Lightyear's in-process crossbeam link
+  (`CrossbeamIo`), predicted and corrected as any client is. The server spawns that link itself
+  (`link_the_host`) and marks it `HostLink`. The UDP socket and LAN discovery's responder are the
+  server app's. `NetRequest::Host` and `--serve` set `Host`; only the server app is `Listen`.
+- **What the window edits reaches the server as host commands**
+  ([`src/common/host_commands.rs`](src/common/host_commands.rs), [`src/server/commands.rs`](src/server/commands.rs)),
+  client-to-server messages believed only from the `HostLink`: the map's blueprint text
+  (`HostMap`, sent outside Play by byte comparison, and always before a `Play`), `Play` and
+  `EndRound`, the Round tab's settings and listing, the sun bake's hash, the printed postcards and
+  `Close`. The server is built from a `ServerSetup` the window gathers when hosting starts
+  (`GatherSetup`), through the `HostRecipe` the app binary inserts.
+- **A mode change on the host's window is a request.** `take_mode_requests` takes a pending Play,
+  or a pending map editor while the server plays, before `StateTransition` and after round prep's
+  hold, and asks the server; the window then follows `MatchMode` as any client does. So round prep
+  holds F5 until the window's bakes land, and the server reads finished caches
+  (`cache/nav/`, `cache/lightmap/`). The server never waits for a bake on entering Play.
+- **Ask which question you mean.** `edits_the_map` (`Solo` or `Host`): the editor, undo, the
+  bakes, round prep and printing postcards. `takes_the_servers_files` (`Client` only): adopting a
+  server's map and fetching its files; the host's window shares its server's packs.
+  `takes_the_servers_world` (`Client` or `Host`): what replication brought goes on leaving.
+  `serves` (`Listen` only): sending to clients and answering LAN discovery. `hosting_port`: the
+  menus and the hosting summary.
+- **The server app has nobody at it** (`NobodyHere`), so it never makes an `OurIdentity`.
+- **The server app runs every game plugin headless**: `server::headless_base` registers the asset
+  types the simulation makes (meshes, images, materials, clips) and `GizmoPlugin` without a
+  renderer, and `the_server_app_runs_every_system` fails if any system there is skipped for a
+  missing parameter. A system the server needs whose resource lives only in a window shows up
+  there.
+- **Closing** sends `Close`, keeps the window's link as `ClosingHostedServer` until the thread
+  ends (or a second passes), and the server goes solo, telling its clients, before its `AppExit`
+  goes through. Quitting while hosting is held until then. A thread that ends unasked is a lost
+  link. The `ServerThread` component on the link stops and joins the thread when dropped.
+- `F3` shows the link (round trip, jitter, packets in, rollbacks, the largest correction) and, on
+  the host's window, the server's tick time and missed ticks (`common::net_stats`).
+- `conditioned_link_states_per_second` (ignored; run it alone) is the harness: the server app on
+  its thread, the window over crossbeam at 20 fps, and a remote client over UDP behind Lightyear's
+  link conditioner. It counts each remote body's states by server tick through
+  `ReplicationCheckpointMap`. **Replicon drops a mutation that arrives after a newer one** unless
+  the entity carries a marker registered with `need_history`; the harness puts one on the
+  remote's bodies, and anything that buffers states needs the same.
 `--connect HOST[:PORT]` joins one. The two conflict at the clap level.
 `--profile N` (1–9) plays with `assets/user/player-N.toml` rather than the
 usual player settings, so two copies on one machine are two players. Bare
@@ -3817,8 +3873,8 @@ Two rules, and both are easy to undo:
   `run_if` of its own: `NetSystems::Authority` runs where this process decides what
   happened (solo or hosting, and with no `NetPlugin` at all), `NetSystems::Client` on a
   client of somebody else's server, and `NetSystems::NotReplayed` is left out when Lightyear
-  replays fixed ticks for a rollback. Solo and Listen both simulate and are believed; a
-  client is told and draws. A plugin that puts a system in one calls `net::ensure_sets`,
+  replays fixed ticks for a rollback. Solo and the server app (`Listen`) simulate and are
+  believed; a client, the host's window included, is told and draws. A plugin that puts a system in one calls `net::ensure_sets`,
   which configures the main schedules, and `net_sets_in` for any other schedule it uses
   (`OnEnter(AppMode::Play)`); a set nobody configured has no condition and runs on both
   sides, which `every_schedule_with_a_net_set_configures_it` fails for, and
@@ -4414,7 +4470,11 @@ including a closed solo one.** Bevy cannot add a plugin after `run()`, so
 goes is a single entity, marked `NetLink`, and `Solo` holds none: nothing bound,
 nothing polled, no loopback between two halves of one process. A role change
 always despawns before it spawns, even from one `Listen` port to another —
-rebinding in place is a half-applied state that only surfaces later.
+rebinding in place is a half-applied state that only surfaces later. On the host's
+window that entity is a netcode client over crossbeam carrying the `ServerThread`;
+in the server app it is the UDP server, and the `HostLink` is one more `LinkOf`
+child of it beside the UDP clients' (UDP sends only to its own `UdpLinkOfIO`
+children, so the two kinds share one server entity).
 
 Two things about assembling that entity are not optional and fail silently:
 

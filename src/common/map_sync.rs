@@ -62,7 +62,7 @@ impl Plugin for MapSyncPlugin {
                 (
                     (send_map_to_new_clients, broadcast_map_changes).before(crate::common::match_state::AnnounceMode),
                     forget_the_servers_file.in_set(crate::common::net::NetSystems::Authority),
-                    adopt_the_servers_map.in_set(crate::common::net::NetSystems::Client),
+                    adopt_the_servers_map.run_if(crate::common::net::takes_the_servers_files),
                 ),
             );
     }

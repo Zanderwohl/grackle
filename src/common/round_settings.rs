@@ -59,7 +59,7 @@ const WRITE_AFTER_SECONDS: f32 = 0.5;
 /// The most slots the Round tab offers.
 pub const MOST_SLOTS: u32 = 32;
 
-#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Deserialize, serde::Serialize)]
 pub struct RoundSettings {
     /// Players in a round, the host and bots included. Caps the clients a server takes, from when
     /// it starts listening.
@@ -107,7 +107,7 @@ impl Default for RoundSettings {
 /// How the server presents itself to somebody looking for a game, and whether it answers LAN
 /// discovery ([`crate::common::lan_discovery`]). Apart from [`RoundSettings`] because it is about
 /// finding the server, not running a round.
-#[derive(Resource, Clone, Debug, PartialEq)]
+#[derive(Resource, Clone, Debug, PartialEq, Deserialize, serde::Serialize)]
 pub struct ServerListing {
     /// Blank stands for the host's player name.
     pub name: String,

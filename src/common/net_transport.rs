@@ -143,6 +143,8 @@ impl Plugin for NetTransportPlugin {
             .add_plugins(crate::common::postcard_sync::PostcardSyncPlugin)
             .add_plugins(crate::game::soundtrack::SoundtrackSyncPlugin)
             .add_plugins(crate::game::chat::ChatSyncPlugin)
+            .add_plugins(crate::common::host_commands::HostCommandsPlugin)
+            .add_plugins(crate::common::net_stats::NetStatsPlugin)
             // Prediction is gated on this resource existing, so it stays: a
             // host now may be a client after the next menu click.
             .insert_resource(PredictionManager { correction_policy: correction_policy(), ..default() })
@@ -154,11 +156,17 @@ impl Plugin for NetTransportPlugin {
             .add_systems(
                 Update,
                 (
+                    #[cfg(not(target_arch = "wasm32"))]
+                    close_the_hosted_server.run_if(resource_changed::<NetRole>),
                     close_the_old_link.run_if(resource_changed::<NetRole>),
                     finish_closing,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    (finish_closing_the_hosted_server, notice_the_server_thread_ending),
                     drop_links_that_never_connect,
                     open_link_for_role.run_if(|pending: Res<OpenPending>| pending.0),
                     leave_the_servers_world.run_if(resource_changed::<NetRole>),
+                    #[cfg(not(target_arch = "wasm32"))]
+                    hand_the_match_to_our_server.run_if(resource_changed::<NetRole>),
                     hear_the_server_close,
                     report_status,
                     drop_a_failed_link,
@@ -196,6 +204,71 @@ const STOP_AFTER_SECONDS: f32 = 0.1;
 pub(crate) struct Closing {
     since: Timer,
     stopped: bool,
+}
+
+/// The host's window's link while its server closes: the server is told to close, tells its
+/// clients and exits, and the link goes once the thread has ended or after
+/// [`HOSTED_CLOSING_SECONDS`], when dropping the thread stops it.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Component)]
+pub(crate) struct ClosingHostedServer {
+    since: Timer,
+}
+
+/// Longer than the server's own [`CLOSING_SECONDS`], so it has time to tell its clients.
+#[cfg(not(target_arch = "wasm32"))]
+const HOSTED_CLOSING_SECONDS: f32 = 1.0;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn close_the_hosted_server(
+    mut commands: Commands,
+    mut hosting: Query<(Entity, &crate::server::ServerThread, &mut MessageSender<crate::common::host_commands::HostCommand>), With<NetLink>>,
+) {
+    for (link, thread, mut sender) in &mut hosting {
+        if thread.running() {
+            info!("Closing the server this window hosts");
+            crate::common::host_commands::ask_to_close(&mut sender);
+        }
+        commands
+            .entity(link)
+            .remove::<NetLink>()
+            .insert(ClosingHostedServer { since: Timer::from_seconds(HOSTED_CLOSING_SECONDS, TimerMode::Once) });
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn finish_closing_the_hosted_server(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    mut closing: Query<(Entity, &mut ClosingHostedServer, &crate::server::ServerThread)>,
+) {
+    for (link, mut closing, thread) in &mut closing {
+        closing.since.tick(time.delta());
+        if !thread.running() || closing.since.is_finished() {
+            if thread.running() {
+                warn!("The server thread did not end in {HOSTED_CLOSING_SECONDS} s; stopping it");
+            }
+            commands.entity(link).despawn();
+        }
+    }
+}
+
+/// The hosted server's thread ended without being asked to: a panic, or its own `--rounds`.
+#[cfg(not(target_arch = "wasm32"))]
+fn notice_the_server_thread_ending(
+    hosting: Query<&crate::server::ServerThread, With<NetLink>>,
+    mut status: ResMut<NetStatus>,
+    mut lost: MessageWriter<LinkLost>,
+) {
+    for thread in &hosting {
+        if thread.running() || matches!(*status, NetStatus::Failed(_)) {
+            continue;
+        }
+        warn!("The server thread ended");
+        let message = crate::get!("net.lost.server_stopped");
+        *status = NetStatus::Failed(message.clone());
+        lost.write(LinkLost { loss: LinkLoss::Disconnected, message });
+    }
 }
 
 /// The role's link is still to be opened, once no server is closing: two `Listen`s on one port
@@ -254,16 +327,26 @@ fn finish_closing(mut commands: Commands, time: Res<Time<Real>>, mut closing: Qu
 /// Quitting while clients are connected closes the server first: the exit is held, the role goes
 /// solo, and the exit is let through once the server is gone. Runs after the window's own exit
 /// systems, which write a new exit every frame once the window is closed.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn close_the_server_before_quitting(
     mut exits: ResMut<Messages<AppExit>>,
     servers: Query<Entity, (With<NetLink>, With<Started>)>,
     closing: Query<(), With<Closing>>,
     links_of: Query<&LinkOf, With<ClientOf>>,
+    role: Option<Res<NetRole>>,
+    #[cfg(not(target_arch = "wasm32"))] closing_hosted: Query<(), With<ClosingHostedServer>>,
     mut requests: MessageWriter<NetRequest>,
     mut held: Local<Option<AppExit>>,
 ) {
-    let has_clients = servers.iter().any(|server| links_of.iter().any(|of| of.endpoint == server));
-    if held.is_none() && (exits.is_empty() || (!has_clients && closing.is_empty())) {
+    // A hosted server is closed whether or not it has clients, since its thread must end.
+    let hosts = role.as_deref().is_some_and(|role| role.hosting_port().is_some() && !role.serves());
+    let has_clients = hosts || servers.iter().any(|server| links_of.iter().any(|of| of.endpoint == server));
+    #[cfg(not(target_arch = "wasm32"))]
+    let closing_hosted = !closing_hosted.is_empty();
+    #[cfg(target_arch = "wasm32")]
+    let closing_hosted = false;
+    let closing = !closing.is_empty() || closing_hosted;
+    if held.is_none() && (exits.is_empty() || (!has_clients && !closing)) {
         return;
     }
     // Every exit asked for meanwhile is kept, an error over a success, so none is lost.
@@ -272,7 +355,7 @@ pub(crate) fn close_the_server_before_quitting(
             *held = Some(exit);
         }
     }
-    if has_clients || !closing.is_empty() {
+    if has_clients || closing {
         if has_clients {
             info!("Closing the server before quitting");
             requests.write(NetRequest::GoSolo);
@@ -286,7 +369,8 @@ pub(crate) fn close_the_server_before_quitting(
 
 /// The server said it is closing: report it now rather than wait for the link to time out.
 fn hear_the_server_close(
-    mut receivers: Query<&mut MessageReceiver<ServerClosing>>,
+    // A hosted server closing because its window asked is not news to that window.
+    mut receivers: Query<&mut MessageReceiver<ServerClosing>, With<NetLink>>,
     mut status: ResMut<NetStatus>,
     mut lost: MessageWriter<LinkLost>,
 ) {
@@ -308,10 +392,16 @@ fn open_link_for_role(
     mut pending: ResMut<OpenPending>,
     mut status: ResMut<NetStatus>,
     round: Option<Res<crate::common::round_settings::RoundSettings>>,
-    #[cfg(not(target_arch = "wasm32"))] recipe: Option<Res<crate::server::HostRecipe>>,
+    #[cfg(not(target_arch = "wasm32"))] hosting: (Option<Res<crate::server::HostRecipe>>, crate::server::GatherSetup, Query<(), With<ClosingHostedServer>>),
     mut lost: MessageWriter<LinkLost>,
 ) {
     if !closing.is_empty() {
+        return;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let (recipe, gather, closing_hosted) = hosting;
+    #[cfg(not(target_arch = "wasm32"))]
+    if !closing_hosted.is_empty() {
         return;
     }
     pending.0 = false;
@@ -354,7 +444,14 @@ fn open_link_for_role(
                 fail(&mut status, crate::get!("net.lost.ended"));
                 return;
             };
-            let setup = crate::server::ServerSetup { port: *port };
+            let setup = match gather.setup(*port) {
+                Ok(setup) => setup,
+                Err(error) => {
+                    error!("Cannot hand our map to a server: {error}");
+                    fail(&mut status, crate::get!("net.lost.ended"));
+                    return;
+                }
+            };
             let (thread, io) = crate::server::start(move |io| (recipe.0)(setup, io));
             let netcode = match NetcodeClient::new(
                 Authentication::Manual {
@@ -465,7 +562,7 @@ fn leave_the_servers_world(
     next: Option<ResMut<NextState<crate::common::app_mode::AppMode>>>,
     joined: Option<Res<crate::common::app_mode::JoinedFrom>>,
 ) {
-    let client = matches!(*role, NetRole::Client { .. });
+    let client = role.takes_the_servers_world();
     if !std::mem::replace(&mut *was_client, client) || client {
         return;
     }
@@ -476,6 +573,37 @@ fn leave_the_servers_world(
         && let Some(mut next) = next
     {
         next.set(joined.as_deref().copied().unwrap_or_default().after_leaving());
+    }
+}
+
+/// The window starting to host stops being the authority: what it simulated goes, and its server
+/// stands its own up, which reaches the window by replication. A round in progress ends, as
+/// leaving a server's does, and the server says when the next starts.
+#[cfg(not(target_arch = "wasm32"))]
+fn hand_the_match_to_our_server(
+    mut commands: Commands,
+    role: Res<NetRole>,
+    ours: Query<
+        Entity,
+        (
+            Or<(With<crate::common::net::Networked>, With<crate::game::bot::BotSeat>, With<crate::game::path_walker::PathWalkerSeat>)>,
+            Without<Replicated>,
+        ),
+    >,
+    mode: Option<Res<State<crate::common::app_mode::AppMode>>>,
+    next: Option<ResMut<NextState<crate::common::app_mode::AppMode>>>,
+) {
+    if !matches!(*role, NetRole::Host { .. }) {
+        return;
+    }
+    for entity in &ours {
+        commands.entity(entity).despawn();
+    }
+    commands.remove_resource::<crate::game::respawn::OurIdentity>();
+    if mode.is_some_and(|mode| *mode.get() == crate::common::app_mode::AppMode::Play)
+        && let Some(mut next) = next
+    {
+        next.set(crate::common::app_mode::AppMode::Editor);
     }
 }
 

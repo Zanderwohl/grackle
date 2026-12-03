@@ -77,11 +77,86 @@ pub struct HostIo(pub CrossbeamIo);
 #[derive(Component)]
 pub struct HostLink;
 
+mod app;
+mod commands;
+pub use app::{app, headless_base};
+
 /// What the window hands a server it starts. Gathered from the window's `World` when hosting
 /// starts; everything after that reaches the server as a message over the link.
 #[derive(Debug, Clone)]
 pub struct ServerSetup {
     pub port: u16,
+    pub map: crate::common::host_commands::HostMap,
+    /// `--play`: the server plays each next round of `rounds` itself. The first is asked for by
+    /// the window, after its bakes.
+    pub start_in_play: bool,
+    pub round: crate::common::round_settings::RoundSettings,
+    pub listing: crate::common::round_settings::ServerListing,
+    pub bots: u32,
+    pub rounds: Option<u32>,
+    pub play_as: Option<crate::common::class::Class>,
+    pub record_rounds: bool,
+}
+
+impl ServerSetup {
+    /// A server for `map` with every other setting at its default, for tests.
+    pub fn for_map(port: u16, map: crate::common::host_commands::HostMap) -> Self {
+        Self {
+            port,
+            map,
+            start_in_play: false,
+            round: default(),
+            listing: default(),
+            bots: 0,
+            rounds: None,
+            play_as: None,
+            record_rounds: false,
+        }
+    }
+}
+
+/// What the window holds that a server it starts is built from.
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct GatherSetup<'w> {
+    timeline: Option<Res<'w, crate::editor::editable::FeatureTimeline>>,
+    metadata: Option<Res<'w, crate::editor::map_metadata::MapMetadata>>,
+    file: Option<Res<'w, crate::editor::panels::CurrentFilePath>>,
+    round: Option<Res<'w, crate::common::round_settings::RoundSettings>>,
+    listing: Option<Res<'w, crate::common::round_settings::ServerListing>>,
+    player: Option<Res<'w, crate::common::player_settings::PlayerSettings>>,
+    bots: Option<Res<'w, crate::common::round_settings::BotsAtStartup>>,
+    start: Option<Res<'w, crate::common::app_mode::StartInPlay>>,
+    rounds: Option<Res<'w, crate::game::rounds::QuitAfterRounds>>,
+    play_as: Option<Res<'w, crate::common::game_rules::PlayAs>>,
+    record: Option<Res<'w, crate::game::telemetry::RecordRounds>>,
+}
+
+impl GatherSetup<'_> {
+    pub fn setup(&self, port: u16) -> Result<ServerSetup, String> {
+        let blueprint = match (self.timeline.as_deref(), self.metadata.as_deref()) {
+            (Some(timeline), Some(metadata)) => crate::editor::save::to_text(timeline, metadata)?.into_bytes(),
+            _ => Vec::new(),
+        };
+        let mut listing = self.listing.as_deref().cloned().unwrap_or_default();
+        if listing.name.trim().is_empty() {
+            listing.name = self.player.as_deref().map(|player| player.name.trim().to_owned()).unwrap_or_default();
+        }
+        Ok(ServerSetup {
+            port,
+            map: crate::common::host_commands::HostMap {
+                blueprint,
+                opened: self.timeline.as_deref().map_or(0, |timeline| timeline.adoptions()),
+                path: self.file.as_deref().and_then(|file| file.path.clone()),
+            },
+            start_in_play: self.start.as_deref().is_some_and(|start| start.0),
+            round: self.round.as_deref().copied().unwrap_or_default(),
+            listing,
+            bots: self.bots.as_deref().map_or(0, |bots| bots.0),
+            rounds: self.rounds.as_deref().and_then(|rounds| rounds.0),
+            play_as: self.play_as.as_deref().and_then(|play_as| play_as.0),
+            record_rounds: self.record.is_some(),
+        })
+    }
 }
 
 /// Builds the server's `App`. A function pointer, so it can be copied onto the thread; tests put
@@ -109,12 +184,23 @@ pub fn start(build: impl FnOnce(HostIo) -> App + Send + 'static) -> (ServerThrea
     (ServerThread { stop, reports, latest: TickReport::default(), handle: Some(handle) }, ours)
 }
 
+/// Ticks run straight through before the thread keeps time; see [`run_ticks`].
+const WARM_UP_TICKS: u32 = 4;
+
 /// Sleeps to each tick's deadline rather than for a tick after the last one, so the rate holds
 /// however long a tick took. A tick that starts more than a tick late is counted missed, and the
 /// schedule restarts from now rather than running the lost ticks back to back.
 fn run_ticks(mut app: App, stopped: Receiver<()>, report: Sender<TickReport>) {
     let tick = one_tick();
     let mut kept = TickReport::default();
+    // The first updates load the packs and open the map, which takes far longer than a tick and
+    // with nobody connected yet; they are run before time is kept.
+    for _ in 0..WARM_UP_TICKS {
+        app.update();
+        if app.should_exit().is_some() {
+            return;
+        }
+    }
     let mut next = Instant::now();
     loop {
         match stopped.try_recv() {

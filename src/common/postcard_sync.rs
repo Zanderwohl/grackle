@@ -114,8 +114,8 @@ impl Plugin for PostcardSyncPlugin {
                 Update,
                 (
                     forget_the_postcards.run_if(resource_changed::<NetRole>),
-                    print_the_postcards.in_set(crate::common::net::NetSystems::Authority),
-                    read_the_servers_postcards.in_set(crate::common::net::NetSystems::Client),
+                    print_the_postcards.run_if(crate::common::net::edits_the_map),
+                    read_the_servers_postcards.run_if(crate::common::net::takes_the_servers_files),
                     take_the_finished_cards,
                 )
                     .chain(),
@@ -154,7 +154,7 @@ fn forget_the_postcards(
     mut printed: ResMut<PrintedPostcards>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    if role.is_authority() && press.printed_from.is_some() {
+    if role.edits_the_map() && press.printed_from.is_some() {
         return;
     }
     *press = Press::default();

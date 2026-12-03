@@ -102,6 +102,7 @@ pub fn run() {
         .insert_resource(server.round())
         .insert_resource(server.listing())
         .insert_resource(BotsAtStartup(server.bots))
+        .insert_resource(crate::server::HostRecipe(crate::server::app))
         .add_plugins((
             EguiPlugin::default(),
             Shape2dPlugin::default(),

@@ -566,7 +566,7 @@ fn bake_postcards(
 ) {
     let state = &mut *state;
     let now = time.elapsed_secs();
-    let authority = role.as_ref().is_none_or(|role| role.is_authority());
+    let authority = role.as_ref().is_none_or(|role| role.edits_the_map());
     let opened = (timeline.adoptions(), role.as_deref().cloned());
     if state.opened.as_ref() != Some(&opened) {
         if state.opened.is_some() {

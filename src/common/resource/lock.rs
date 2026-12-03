@@ -86,7 +86,7 @@ pub fn lock_kept_maps(
         locked.0 = None;
     }
     let Some(file) = file else { return };
-    if !role.is_authority() {
+    if !role.edits_the_map() {
         return;
     }
     let kept = match (&file.path, seen.as_ref()) {

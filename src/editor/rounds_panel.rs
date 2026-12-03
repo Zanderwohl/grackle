@@ -187,7 +187,7 @@ pub struct RoundsTab<'w> {
 
 impl RoundsTab<'_> {
     pub fn view(&mut self) -> RoundsView<'_> {
-        let client = self.role.as_deref().is_some_and(|role| !role.is_authority());
+        let client = self.role.as_deref().is_some_and(|role| !role.edits_the_map());
         RoundsView { history: &self.history, archive: self.archive.as_mut(), client }
     }
 }

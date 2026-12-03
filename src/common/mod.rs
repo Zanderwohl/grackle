@@ -1,6 +1,8 @@
 pub mod app_mode;
 pub mod assets;
 pub mod cache_path;
+pub mod host_commands;
+pub mod net_stats;
 pub mod camera_filter;
 pub mod bot_names;
 pub mod class;
