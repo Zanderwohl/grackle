@@ -41,6 +41,9 @@ pub enum HostCommand {
     Listing(ServerListing),
     /// The sun bake's hash, whose `cache/lightmap/{hash}.bin` the server serves to its clients.
     Lightmap(Option<u64>),
+    /// Every path feature's line as the window draped it onto its baked rooms, which the server
+    /// does not bake. Sent on each change, so always before the `Play` that needs it.
+    PathLines(Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)>),
     /// Close the server: tell its clients and end the thread.
     Close,
 }
@@ -108,6 +111,7 @@ struct SentToServer {
     round: Option<RoundSettings>,
     listing: Option<ServerListing>,
     lightmap: Option<Option<u64>>,
+    paths: Option<Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)>>,
     postcards: Option<u64>,
     /// A mode asked for and not yet answered.
     asked: Option<AppMode>,
@@ -144,6 +148,7 @@ fn send_what_changed(
     player: Option<Res<crate::common::player_settings::PlayerSettings>>,
     sun: Option<Res<crate::tool::sun_bake::SunBake>>,
     postcards: Option<Res<crate::common::postcard_sync::PostcardFiles>>,
+    lines: Query<&crate::editor::path::PathLine>,
     mut sent: ResMut<SentToServer>,
     mut links: Query<
         (&mut MessageSender<HostMap>, &mut MessageSender<HostCommand>, &mut MessageSender<HostPostcards>),
@@ -212,12 +217,35 @@ fn send_what_changed(
         commands.send::<ControlChannel>(HostCommand::Lightmap(lightmap));
         sent.lightmap = Some(lightmap);
     }
+    if let Some(timeline) = timeline.as_deref() {
+        let paths = draped_paths(timeline, &lines);
+        if sent.paths.as_ref() != Some(&paths) {
+            debug!("Sending our server {} path line(s)", paths.len());
+            commands.send::<ControlChannel>(HostCommand::PathLines(paths.clone()));
+            sent.paths = Some(paths);
+        }
+    }
     if let Some(postcards) = postcards.as_deref()
         && sent.postcards != Some(postcards.generation)
     {
         cards.send::<BulkChannel>(HostPostcards { pngs: postcards.pngs.clone() });
         sent.postcards = Some(postcards.generation);
     }
+}
+
+/// Each feature's `PathLine`, in timeline order.
+pub fn draped_paths(
+    timeline: &FeatureTimeline,
+    lines: &Query<&crate::editor::path::PathLine>,
+) -> Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)> {
+    timeline
+        .feature_order()
+        .iter()
+        .filter_map(|id| {
+            let entity = timeline.get_feature(id)?.object().entity()?;
+            lines.get(entity).ok().map(|line| (*id, line.0.clone()))
+        })
+        .collect()
 }
 
 /// Sends a mode request, after the map it is for.
@@ -257,6 +285,7 @@ mod tests {
             HostCommand::RoundSettings(RoundSettings::default()),
             HostCommand::Listing(ServerListing { name: "Host".into(), ..default() }),
             HostCommand::Lightmap(Some(7)),
+            HostCommand::PathLines(vec![]),
             HostCommand::Close,
         ] {
             let bytes = postcard::to_allocvec(&command).unwrap();

@@ -476,7 +476,7 @@ per frame.
 - **Host commands** are three messages in `src/common/host_commands.rs`, registered on every
   build so the protocol hash matches a browser client's: `HostMap` (the blueprint text,
   `FeatureTimeline::adoptions` and the file path), `HostCommand` (`Play`, `EndRound`,
-  `RoundSettings`, `Listing` with the host's name filled in, `Lightmap`, `Close`) and
+  `RoundSettings`, `Listing` with the host's name filled in, `Lightmap`, `PathLines`, `Close`) and
   `HostPostcards` on `BulkChannel`. The server's half is `src/server/commands.rs`, reading only
   from the `HostLink` entity.
 - **Mode requests.** `take_mode_requests` runs in `PreUpdate` after round prep's hold and before
@@ -526,13 +526,20 @@ with 20 ms latency each way and 4 ms jitter, and 631 of 640 (63.1 a second) with
 lost mutation is replaced by the next tick's and never resent. Bodies that stood still part of the
 time were sent only the ticks they changed on.
 
-Left out:
+- **Paths.** `drape_paths` lays a path onto baked room faces, which the server does not bake.
+  The window sends every path feature's draped line (`HostCommand::PathLines`, keyed by feature
+  id) whenever one changes, so always before `Play`, and the server lays each on its own path
+  entity (`lay_the_hosts_paths`). Chosen over baking room faces on the server because the room bake
+  is CSG per room plus meshes and materials, the lines are a few kilobytes, the map never changes
+  in a round, and the server then walks exactly the line the host sees.
+  `a_hosted_servers_path_walker_gets_a_line_and_walks` drapes a path in a window with the room
+  bake, hosts, and checks the server's walker walks 3 m of it.
+- **A kept map's lock.** The server runs `lock_kept_maps` too, on the file its host's map came
+  from (`HostMap::path`, in `ServerSetup` and in every map the window sends), so opening another
+  kept map remounts it there as in the window. `a_hosted_kept_map_serves_the_files_its_lock_names`
+  hosts a kept pack whose pistol differs from every local pack's and checks a client is sent it.
 
-- **Paths on the server.** `drape_paths` lays a path onto baked room faces, which the server app
-  does not bake, so a hosted server's path walkers have no `PathLine`.
-- **A kept map's lock.** Opening a kept pack's map mounts its lock in the window; the server app
-  reads its own packs and does not mount it.
-- **Loss in `F3`**, above.
+Left out: loss in `F3`, above.
 
 Checklist:
 

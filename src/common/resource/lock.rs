@@ -65,7 +65,8 @@ pub fn manifest_of(requires: &[Required]) -> Result<Manifest, String> {
 }
 
 /// Only in the map editor and Play: a mounted lock hides the local files it names, which the
-/// other editors edit. A client mounts none, since its mounted pack is the server's. Ordered after
+/// other editors edit. A client mounts none, since its mounted pack is the server's; a hosted
+/// server mounts the lock of the file its host's map came from (`HostMap::path`). Ordered after
 /// the client's own unmount, which a role change also makes.
 #[allow(clippy::too_many_arguments)]
 pub fn lock_kept_maps(
@@ -86,7 +87,7 @@ pub fn lock_kept_maps(
         locked.0 = None;
     }
     let Some(file) = file else { return };
-    if !role.edits_the_map() {
+    if !role.edits_the_map() && !role.serves() {
         return;
     }
     let kept = match (&file.path, seen.as_ref()) {

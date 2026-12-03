@@ -3822,8 +3822,9 @@ tick whatever the host's window is doing. The roles split by `World`:
   ([`src/common/host_commands.rs`](src/common/host_commands.rs), [`src/server/commands.rs`](src/server/commands.rs)),
   client-to-server messages believed only from the `HostLink`: the map's blueprint text
   (`HostMap`, sent outside Play by byte comparison, and always before a `Play`), `Play` and
-  `EndRound`, the Round tab's settings and listing, the sun bake's hash, the printed postcards and
-  `Close`. The server is built from a `ServerSetup` the window gathers when hosting starts
+  `EndRound`, the Round tab's settings and listing, the sun bake's hash, every path's draped line
+  (the server bakes no rooms to drape onto), the printed postcards and `Close`. The server mounts
+  a kept map's lock from `HostMap`'s file path, as the window does. The server is built from a `ServerSetup` the window gathers when hosting starts
   (`GatherSetup`), through the `HostRecipe` the app binary inserts.
 - **A mode change on the host's window is a request.** `take_mode_requests` takes a pending Play,
   or a pending map editor while the server plays, before `StateTransition` and after round prep's

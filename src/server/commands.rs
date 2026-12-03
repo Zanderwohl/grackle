@@ -18,6 +18,11 @@ use crate::tool::room::CalculateRoomGeometry;
 #[derive(Resource, Default)]
 pub struct OpeningMap(pub Option<HostMap>);
 
+/// The host's draped path lines, by path feature; laid on the server's path entities as they
+/// stand, since a map change rebuilds them.
+#[derive(Resource, Default)]
+struct HostPathLines(Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)>);
+
 /// The host asked the server to close: it exits once its clients have been told.
 #[derive(Resource, Default)]
 struct Closing(bool);
@@ -26,7 +31,11 @@ pub fn server_side(app: &mut App) {
     app.init_resource::<OpeningMap>()
         .init_resource::<Closing>()
         .init_resource::<HostLightmap>()
-        .add_systems(Update, (open_the_map, take_the_hosts_map, take_the_hosts_commands, take_the_hosts_postcards).chain());
+        .init_resource::<HostPathLines>()
+        .add_systems(
+            Update,
+            (open_the_map, take_the_hosts_map, take_the_hosts_commands, take_the_hosts_postcards, lay_the_hosts_paths).chain(),
+        );
 }
 
 fn open_the_map(
@@ -104,6 +113,7 @@ fn take_the_hosts_commands(
     mode: Res<State<AppMode>>,
     mut next: ResMut<NextState<AppMode>>,
     mut lightmap: ResMut<HostLightmap>,
+    mut paths: ResMut<HostPathLines>,
     mut closing: ResMut<Closing>,
     mut requests: MessageWriter<NetRequest>,
     mut exit: MessageWriter<AppExit>,
@@ -126,6 +136,7 @@ fn take_the_hosts_commands(
                         lightmap.0 = hash;
                     }
                 }
+                HostCommand::PathLines(lines) => paths.0 = lines,
                 HostCommand::Close => {
                     if !closing.0 {
                         info!("The host asks the server to close");
@@ -150,6 +161,23 @@ fn take_the_hosts_postcards(
             debug!("The host sent {} postcard(s)", postcards.pngs.len());
             files.pngs = postcards.pngs;
             files.generation += 1;
+        }
+    }
+}
+
+fn lay_the_hosts_paths(
+    mut commands: Commands,
+    paths: Res<HostPathLines>,
+    timeline: Res<FeatureTimeline>,
+    lines: Query<&crate::editor::path::PathLine>,
+) {
+    for (id, line) in &paths.0 {
+        let Some(entity) = timeline.get_feature(id).and_then(|feature| feature.object().entity()) else { continue };
+        if lines.get(entity).is_ok_and(|laid| laid.0 == *line) {
+            continue;
+        }
+        if let Ok(mut entity) = commands.get_entity(entity) {
+            entity.insert(crate::editor::path::PathLine(line.clone()));
         }
     }
 }
