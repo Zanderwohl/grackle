@@ -28,7 +28,7 @@ use crate::game::nav_rating::MapStatistics;
 use crate::game::player::running_speed;
 use crate::get;
 use crate::game::collision::PropShape;
-use crate::common::net::{has_authority, NetRole};
+use crate::common::net::{NetRole, NetSystems, has_authority};
 use crate::tool::bake_job::{self, BackgroundBake, BakeJob, BakeKind, BakeProgress, BakeStatus};
 use crate::tool::bakes::BakeSystems;
 use crate::tool::nav_cache;
@@ -637,8 +637,8 @@ fn report_nav(state: Res<NavBake>, mut progress: ResMut<BakeProgress>, role: Opt
 
 /// Only the server's bots walk a graph. One kept from before joining is dropped, so going back to
 /// solo bakes the map as it stands then.
-fn forget_the_graph_as_a_client(mut state: ResMut<NavBake>, role: Option<Res<NetRole>>) {
-    if has_authority(role) || (state.graph.cells().is_empty() && !state.bake.is_baking() && !state.sight.is_baking()) {
+fn forget_the_graph_as_a_client(mut state: ResMut<NavBake>) {
+    if state.graph.cells().is_empty() && !state.bake.is_baking() && !state.sight.is_baking() {
         return;
     }
     state.replace(None, (NavGraph::default(), Surface::default()));
@@ -653,13 +653,15 @@ pub struct NavBakePlugin;
 
 impl Plugin for NavBakePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(AppMode::Play));
         app.init_resource::<NavBake>()
             .add_message::<BakeNav>()
             .add_message::<ClearNav>()
             // Not gated on the mode, since the map can change during a round; gated on authority,
             // since only the authority runs bots.
-            .add_systems(Update, (forget_the_graph_as_a_client, auto_bake_nav.run_if(has_authority), report_nav).chain())
-            .add_systems(OnEnter(AppMode::Play), bake_nav_for_the_round.in_set(BakeSystems::All).run_if(has_authority));
+            .add_systems(Update, (forget_the_graph_as_a_client.in_set(NetSystems::Client), auto_bake_nav.in_set(NetSystems::Authority), report_nav).chain())
+            .add_systems(OnEnter(AppMode::Play), bake_nav_for_the_round.in_set(BakeSystems::All).in_set(NetSystems::Authority));
     }
 }
 

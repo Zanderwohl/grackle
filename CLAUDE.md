@@ -3669,7 +3669,7 @@ to keep believing.
 
 Everything in `WeaponPlugin` consumes mutable state inside `FixedUpdate`, which
 the rest of the fixed loop is forbidden from doing. It is correct there because
-the whole plugin is `run_if(has_authority)` and a rollback replays only a
+the whole plugin is in `NetSystems::Authority` and a rollback replays only a
 client's own movement. Anything that stops being authority-only stops being
 allowed to spend.
 
@@ -3787,6 +3787,12 @@ network, so a solo game is a real role rather than a server nobody connected
 to; making it a degenerate listen server would put a loopback connection in the
 way of the one thing this editor exists to make fast.
 
+**A browser never hosts.** On wasm `NetRole::Listen` and `NetRequest::Host` do not exist, so code
+that matches them fails to compile there rather than at runtime; Lightyear's `ServerPlugins` and
+`replicate_what_is_networked` are not added, the Multiplayer menu has no Host entry, and clap
+refuses `--serve`. Ask `NetRole::hosting_port` rather than matching `Listen`. A browser build is
+`Solo` or `Client`, so the authority for other people always runs natively and may use threads.
+
 `--serve [PORT]` is a **listen server, not a dedicated one**: the window still
 opens, the editor is still there, and the host is a player. That is what makes
 between-round editing testable with somebody else standing in the map.
@@ -3805,12 +3811,17 @@ two while the socket is not yet bound or has failed, so a host can see the serve
 
 Two rules, and both are easy to undo:
 
-- **Ask `NetRole::is_authority()`, not which variant it is.** Solo and Listen
-  both simulate and are believed; a client is told and draws. Almost
-  nothing cares about the difference between playing alone and hosting, and a
-  system that matches on the variant has to be found again the first time a
-  fourth role appears. `has_authority` and `is_remote_client` are run
-  conditions over the same question.
+- **A system's side is the set it is in** ([`NetSystems`](src/common/net.rs)), not a
+  `run_if` of its own: `NetSystems::Authority` runs where this process decides what
+  happened (solo or hosting, and with no `NetPlugin` at all), `NetSystems::Client` on a
+  client of somebody else's server, and `NetSystems::NotReplayed` is left out when Lightyear
+  replays fixed ticks for a rollback. Solo and Listen both simulate and are believed; a
+  client is told and draws. A plugin that puts a system in one calls `net::ensure_sets`,
+  which configures the main schedules, and `net_sets_in` for any other schedule it uses
+  (`OnEnter(AppMode::Play)`); a set nobody configured has no condition and runs on both
+  sides, which `every_schedule_with_a_net_set_configures_it` fails for, and
+  `a_client_runs_no_authority_system` fails if an authority system runs on a client. Inside
+  a system that does both halves, ask `NetRole::is_authority()`, never which variant it is.
 - **`NetRole` is written in exactly one place**, `apply_net_requests`, which
   reads `NetRequest`. Everything else — the CLI, the menu, the dialog — asks.
   There is nothing to tear down today; the moment there is, every caller
@@ -4066,10 +4077,10 @@ so "ours", "what we drive" and "what we predict" cannot come apart.
 
 `LocalPlayer` gates `gather_input`, `write_client_inputs`, `place_camera`,
 `spawn_the_view` and `aim_the_view_at_our_body`, and answers "is this mine" in
-`hide_own_body`, `draw_hitboxes` and `draw_skeletons`. `has_authority` — which
-answers `true` with no network layer at all, so a solo game is unchanged —
-gates the weapon systems, `describe_player_bodies`, all of `DamageSystems`, the
-health restore in `reset_for_play`, and every system that hands out a body.
+`hide_own_body`, `draw_hitboxes` and `draw_skeletons`. `NetSystems::Authority`, which runs
+with no network layer at all, so a solo game is unchanged, holds the weapon systems,
+`describe_player_bodies`, all of `DamageSystems` and every system that hands out a body;
+`reset_for_play` restores health only on the authority.
 
 **Lightyear replays a rollback by re-running `FixedUpdate`**, so everything in
 it runs several times on a frame where the server disagreed. That is exactly
@@ -4125,6 +4136,14 @@ body.
 the server's `ControlledBy` — is how a client knows which body is its own. No
 `PredictionTarget` and no `InterpolationTarget`: both make a *second* copy of a
 body on the receiving end, and a second copy is a second writer.
+
+**What is sent is marked `Networked`** ([`src/common/net.rs`](src/common/net.rs)), required by
+`Player`, `Projectile`, `Ragdoll`, `CarouselBody`, `WorldProp`, `SprayAt` and `Standing`.
+`replicate_what_is_networked` gives everything marked and not yet replicated
+`Replicate::to_clients(NetworkTarget::All)` while hosting, so whatever stood before somebody
+picked Host is sent too. A client's own body is the one exception: `spawn_body_for` replicates
+it where it stands it up, together with its `PredictionTarget` and `ControlledBy`. A new kind of
+replicated entity requires the marker rather than inserting `Replicate` itself.
 
 ### State is replicated; events are relayed
 
@@ -4229,8 +4248,8 @@ on every machine from the same feature, the copies are *different entities with
 the same shape*. Shoot one on the server and the client's copy, which nobody
 told anything, goes on standing there.
 
-So `sync_animation_grids`, `follow_moved_grids` and `drive_carousels` are gated
-on `has_authority`. The grid *feature* still exists everywhere — it is map
+So `sync_animation_grids`, `follow_moved_grids` and `drive_carousels` are in
+`NetSystems::Authority`. The grid *feature* still exists everywhere — it is map
 content, it draws its gizmos, a mapper can still move it — but the bodies it
 stands up come from the authority like every other body, and reach everybody
 else by replication.

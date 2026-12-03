@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::common::app_mode::AppMode;
 use crate::common::damage::PlayerId;
 use crate::common::decal::Projection;
-use crate::common::net::{has_authority, NetRole};
+use crate::common::net::{NetRole, NetSystems};
 use crate::common::swatch::Swatch;
 use crate::game::death::Dying;
 use crate::game::decal::{blended_material, decal_image, surface_hit, Decal, DecalMaterial, Lit, Spray, Surfaces, Uncut};
@@ -40,6 +40,7 @@ const FONT: &str = "fonts/Alfa_Slab_One/AlfaSlabOne-Regular.ttf";
 
 /// The authority is the one writer.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[require(crate::common::net::Networked)]
 pub struct SprayAt {
     pub owner: u64,
     pub projection: Projection,
@@ -327,15 +328,11 @@ fn send_pictures(
 }
 
 fn take_the_servers_pictures(
-    role: Res<NetRole>,
     mut art: ResMut<SprayArt>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut receivers: Query<&mut MessageReceiver<SprayPictureOf>>,
 ) {
-    if role.is_authority() {
-        return;
-    }
     for mut receiver in &mut receivers {
         for message in receiver.receive() {
             art.adopt(message.owner, message.png, &mut images, &mut materials);
@@ -376,7 +373,7 @@ fn spray(
                 }
             }
             None => {
-                let mut spawned = commands.spawn((placed, Replicate::to_clients(NetworkTarget::All)));
+                let mut spawned = commands.spawn(placed);
                 if let Some(link) = link {
                     spawned.insert(SprayedBy(link));
                 }
@@ -426,6 +423,8 @@ pub struct SprayPlugin;
 
 impl Plugin for SprayPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Play));
         app.init_resource::<SprayArt>()
             .init_resource::<SprayFont>()
             .init_resource::<OurSpray>()
@@ -439,15 +438,15 @@ impl Plugin for SprayPlugin {
                     take_client_pictures,
                     forget_departed_pictures,
                     send_pictures,
-                    take_the_servers_pictures,
+                    take_the_servers_pictures.in_set(NetSystems::Client),
                     dress_sprays,
                 )
                     .chain(),
             )
-            .add_systems(OnExit(AppMode::Play), clear_sprays.run_if(has_authority))
+            .add_systems(OnExit(AppMode::Play), clear_sprays.in_set(NetSystems::Authority))
             .add_systems(
                 FixedUpdate,
-                spray.run_if(has_authority).run_if(in_state(AppMode::Play)).after(crate::game::player::step_player),
+                spray.in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)).after(crate::game::player::step_player),
             );
     }
 }

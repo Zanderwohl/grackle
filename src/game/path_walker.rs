@@ -6,7 +6,6 @@
 //! straight line between a curve's nodes leaves the curve. See `documentation/paths.md`.
 
 use bevy::prelude::*;
-use lightyear::prelude::*;
 use rand::seq::SliceRandom;
 
 use crate::common::app_mode::AppMode;
@@ -14,7 +13,7 @@ use crate::common::class::{Class, Stance};
 use crate::common::damage::{Cause, Damage, DamageSource, Damageable, How, NextPlayerId};
 use crate::common::game_rules::GameRules;
 use crate::common::match_phase::live;
-use crate::common::net::{has_authority, NetRole};
+use crate::common::net::NetSystems;
 use crate::common::player_color::lowest_free;
 use crate::common::weapon::WeaponCatalog;
 use crate::editor::editable::FeatureTimeline;
@@ -116,7 +115,6 @@ fn every_meter(run: &[Vec3]) -> Vec<Vec3> {
 fn dispatch_walkers(
     mut commands: Commands,
     time: Res<Time>,
-    role: Option<Res<NetRole>>,
     features: Res<FeatureTimeline>,
     lines: Query<&PathLine>,
     mut dispatches: Query<(Entity, &WalkerDispatch, Option<&mut Dispatched>)>,
@@ -124,7 +122,6 @@ fn dispatch_walkers(
     identities: Query<&Identity>,
     (mut ids, hue_start, rules, catalog, us): (ResMut<NextPlayerId>, Option<Res<HueStart>>, Res<GameRules>, Res<WeaponCatalog>, Option<Res<OurIdentity>>),
 ) {
-    let hosting = matches!(role.as_deref(), Some(NetRole::Listen { .. }));
     let mut hues: Vec<usize> = identities.iter().chain(us.as_deref().map(|us| &us.0)).map(|who| who.color).collect();
     for (dispatch, settings, state) in &mut dispatches {
         let Some(mut state) = state else {
@@ -160,9 +157,6 @@ fn dispatch_walkers(
             PathWalker { points, next: 1, straight_to: None },
             Name::new("Path walker"),
         ));
-        if hosting {
-            commands.entity(body).insert(Replicate::to_clients(NetworkTarget::All));
-        }
     }
 }
 
@@ -265,14 +259,15 @@ pub struct PathWalkerPlugin;
 
 impl Plugin for PathWalkerPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.init_resource::<NextPlayerId>()
             .add_systems(
                 Update,
-                (dispatch_walkers.run_if(live), retire_walkers).run_if(has_authority).run_if(in_state(AppMode::Play)),
+                (dispatch_walkers.run_if(live), retire_walkers).in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)),
             )
             // Before the route it sets is followed, so a walker at a point is sent on in the same
             // tick rather than standing for one.
-            .add_systems(FixedPreUpdate, walk_paths.before(steer_bots).run_if(has_authority).run_if(in_state(AppMode::Play)))
+            .add_systems(FixedPreUpdate, walk_paths.before(steer_bots).in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)))
             .add_systems(OnEnter(AppMode::Play), clear_walkers)
             .add_systems(OnExit(AppMode::Play), clear_walkers);
     }

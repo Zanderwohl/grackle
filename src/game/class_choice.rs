@@ -22,7 +22,7 @@ use crate::common::app_mode::AppMode;
 use crate::common::class::Class;
 use crate::common::game_rules::GameRules;
 use crate::common::match_phase::MatchPhase;
-use crate::common::net::{has_authority, NetRole};
+use crate::common::net::NetSystems;
 use crate::common::player_color::PlayerColor;
 use crate::game::respawn::{HueStart, Identity, OurIdentity};
 use crate::game::team_choice::{Chair, TeamChannel};
@@ -63,6 +63,8 @@ pub struct ClassChoicePlugin;
 
 impl Plugin for ClassChoicePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(MatchPhase::PreGame));
         app.add_message::<ChooseClass>()
             .init_resource::<ClassOptions>()
             .add_systems(
@@ -72,9 +74,9 @@ impl Plugin for ClassChoicePlugin {
                 (seat_whoever_chose_a_class, offer_classes.run_if(in_state(AppMode::Play)).run_if(offers_may_have_changed))
                     .chain()
                     .before(crate::game::net_bodies::give_bodies_to_whoever_needs_one)
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             )
-            .add_systems(OnEnter(MatchPhase::PreGame), forget_the_classes.run_if(has_authority));
+            .add_systems(OnEnter(MatchPhase::PreGame), forget_the_classes.in_set(NetSystems::Authority));
     }
 }
 
@@ -167,9 +169,10 @@ pub struct ClassChoiceSyncPlugin;
 
 impl Plugin for ClassChoiceSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.register_message::<ClassOptions>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<ChooseClass>().add_direction(NetworkDirection::ClientToServer);
-        app.add_systems(Update, (send_our_choice, send_offers, take_the_offer));
+        app.add_systems(Update, (send_our_choice.in_set(NetSystems::Client), send_offers, take_the_offer));
     }
 }
 
@@ -182,14 +185,10 @@ fn send_offers(offers: Query<(Entity, &ClassOffer), (With<ClientOf>, Changed<Cla
 }
 
 pub(crate) fn send_our_choice(
-    role: Res<NetRole>,
     mut ours: MessageReader<ChooseClass>,
     mut clients: Query<&mut MessageSender<ChooseClass>, (With<Client>, With<Connected>)>,
 ) {
     let requests: Vec<ChooseClass> = ours.read().copied().collect();
-    if role.is_authority() {
-        return;
-    }
     for mut sender in &mut clients {
         for request in &requests {
             sender.send::<TeamChannel>(*request);

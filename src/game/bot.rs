@@ -11,7 +11,7 @@ use bevy::prelude::*;
 
 use crate::common::app_mode::AppMode;
 use crate::common::class::{Stance, TALLEST_CLASS_EYE_HEIGHT};
-use crate::common::net::has_authority;
+use crate::common::net::NetSystems;
 use crate::common::round_settings::{BotSkill, BotsAtStartup, RoundSettings};
 use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::Connected;
@@ -754,15 +754,16 @@ pub struct BotPlugin;
 
 impl Plugin for BotPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         app.init_resource::<RoundSettings>()
             .init_resource::<ShowBots>()
             .add_systems(Startup, seat_the_startup_bots)
             .add_systems(Update, (toggle_bot_routes, draw_bot_routes).chain().run_if(in_state(AppMode::Play)))
-            .add_systems(FixedPreUpdate, steer_bots.run_if(has_authority).run_if(in_state(AppMode::Play)))
-            .add_systems(FixedUpdate, retire_bots.before(step_player).run_if(has_authority))
-            .add_systems(Update, reroll_for_the_skill.run_if(has_authority))
-            .add_systems(Update, fill_empty_slots.run_if(has_authority).run_if(in_state(AppMode::Play)));
+            .add_systems(FixedPreUpdate, steer_bots.in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)))
+            .add_systems(FixedUpdate, retire_bots.before(step_player).in_set(NetSystems::Authority))
+            .add_systems(Update, reroll_for_the_skill.in_set(NetSystems::Authority))
+            .add_systems(Update, fill_empty_slots.in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)));
     }
 }
 

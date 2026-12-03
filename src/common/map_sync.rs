@@ -82,6 +82,7 @@ pub struct MapSyncPlugin;
 
 impl Plugin for MapSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_channel::<MapChannel>(ChannelSettings {
             mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
             ..default()
@@ -101,7 +102,7 @@ impl Plugin for MapSyncPlugin {
                     send_map_to_new_clients,
                     broadcast_map_changes,
                     broadcast_metadata_changes,
-                    adopt_the_servers_map,
+                    adopt_the_servers_map.in_set(crate::common::net::NetSystems::Client),
                     adopt_the_servers_metadata,
                 ),
             );
@@ -258,9 +259,6 @@ fn adopt_the_servers_map(
     if role.is_changed() {
         last.clear();
         *opened = None;
-    }
-    if role.is_authority() {
-        return;
     }
 
     for mut receiver in &mut receivers {

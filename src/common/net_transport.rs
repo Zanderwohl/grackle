@@ -9,7 +9,9 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use bevy::prelude::*;
 use lightyear::prelude::client::{Client, NetcodeClient, NetcodeConfig as ClientNetcodeConfig};
 use lightyear::prediction::prelude::PredictionManager;
-use lightyear::prelude::server::{ClientOf, NetcodeConfig as ServerNetcodeConfig, NetcodeServer, ServerUdpIo, Start, Started, Stop};
+use lightyear::prelude::server::{ClientOf, Started, Stop};
+#[cfg(not(target_arch = "wasm32"))]
+use lightyear::prelude::server::{NetcodeConfig as ServerNetcodeConfig, NetcodeServer, ServerUdpIo, Start};
 use lightyear::prelude::*;
 
 use crate::common::match_state::{MatchChannel, ServerClosing};
@@ -109,8 +111,12 @@ impl Plugin for NetTransportPlugin {
         app
             // Tied to Lightyear's tick so the two clocks cannot drift apart.
             .insert_resource(Time::<Fixed>::from_hz(TICK_HZ))
-            .add_plugins(client::ClientPlugins { tick_duration })
-            .add_plugins(server::ServerPlugins { tick_duration })
+            .add_plugins(client::ClientPlugins { tick_duration });
+        // A browser never hosts.
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_plugins(server::ServerPlugins { tick_duration })
+            .add_systems(Update, replicate_what_is_networked.run_if(crate::common::net::is_hosting));
+        app
             // After both plugin groups and before any link entity: the
             // registries are hashed into the handshake.
             .add_plugins(crate::common::protocol::ProtocolPlugin)
@@ -149,22 +155,24 @@ impl Plugin for NetTransportPlugin {
                     hear_the_server_close,
                     report_status,
                     drop_a_failed_link,
-                    // Keyed on lacking `Replicate` rather than on `Added`, and
-                    // gated rather than returning early, so whatever was
-                    // standing before somebody picked Host is sent too.
-                    (
-                        crate::common::net_events::replicate_projectiles,
-                        crate::common::net_events::replicate_display_bodies,
-                        crate::common::net_events::replicate_corpses,
-                        crate::common::net_events::replicate_world_props,
-                    )
-                        .run_if(crate::common::net::is_hosting),
                 )
                     .chain()
                     // In the frame the role changes, so the new link resets the status before
                     // `drop_a_failed_link` can read the last attempt's failure.
                     .after(crate::common::net::apply_net_requests),
             );
+    }
+}
+
+/// Keyed on lacking `Replicate` rather than on `Added`, so whatever stood before somebody picked
+/// Host is sent too.
+#[cfg(not(target_arch = "wasm32"))]
+fn replicate_what_is_networked(
+    mut commands: Commands,
+    unsent: Query<Entity, (With<crate::common::net::Networked>, Without<Replicate>)>,
+) {
+    for entity in &unsent {
+        commands.entity(entity).insert(Replicate::to_clients(NetworkTarget::All));
     }
 }
 
@@ -306,6 +314,7 @@ fn open_link_for_role(
 
     match &*role {
         NetRole::Solo => {}
+        #[cfg(not(target_arch = "wasm32"))]
         NetRole::Listen { port } => {
             // `UNSPECIFIED` so the LAN can reach it.
             let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), *port);

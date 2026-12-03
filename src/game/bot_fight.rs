@@ -11,7 +11,7 @@ use crate::common::round_settings::{Better, BotSkill};
 use crate::common::flame::FlameSpec;
 use crate::common::hitbox::Hitboxes;
 use crate::common::movement_rules::MovementRules;
-use crate::common::net::has_authority;
+use crate::common::net::NetSystems;
 use crate::common::projectile::ProjectileSpec;
 use crate::common::rotation::wrap_angle;
 use crate::common::weapon::{Ammo, Equipped, HitscanSpec, Mounted, Weapon, WeaponAction, WeaponCatalog, WeaponId};
@@ -723,7 +723,8 @@ pub struct BotFightPlugin;
 
 impl Plugin for BotFightPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(FixedUpdate, fight.after(think).run_if(has_authority).run_if(in_state(AppMode::Play)));
+        crate::common::net::ensure_sets(app);
+        app.add_systems(FixedUpdate, fight.after(think).in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)));
     }
 }
 

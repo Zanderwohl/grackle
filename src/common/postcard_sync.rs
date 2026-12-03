@@ -86,6 +86,7 @@ pub struct PostcardSyncPlugin;
 
 impl Plugin for PostcardSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_channel::<PostcardChannel>(ChannelSettings {
             mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
             ..default()
@@ -97,8 +98,8 @@ impl Plugin for PostcardSyncPlugin {
             Update,
             (
                 forget_the_postcards.run_if(resource_changed::<NetRole>),
-                print_the_postcards,
-                receive_the_postcards,
+                print_the_postcards.in_set(crate::common::net::NetSystems::Authority),
+                receive_the_postcards.in_set(crate::common::net::NetSystems::Client),
                 take_the_finished_cards,
                 send_postcards,
             )
@@ -146,14 +147,10 @@ fn forget_the_postcards(
 
 /// A new set or choice drops whatever was being printed from the old one.
 fn print_the_postcards(
-    role: Option<Res<NetRole>>,
     metadata: Option<Res<MapMetadata>>,
     captured: Option<Res<CapturedPostcards>>,
     mut press: ResMut<Press>,
 ) {
-    if !role.is_none_or(|role| role.is_authority()) {
-        return;
-    }
     let (Some(metadata), Some(captured)) = (metadata, captured) else { return };
     let chosen: Vec<String> = metadata.postcards.iter().flatten().map(|choice| choice.key()).collect();
     let printed_from = Some((captured.generation(), chosen));
@@ -192,10 +189,7 @@ fn decode(png: &[u8]) -> Option<Image> {
     Some(with_mips(postcard_print::WIDTH, postcard_print::HEIGHT, card.into_raw()))
 }
 
-fn receive_the_postcards(role: Option<Res<NetRole>>, mut receivers: Query<&mut MessageReceiver<PrintedCards>>, mut press: ResMut<Press>) {
-    if role.is_none_or(|role| role.is_authority()) {
-        return;
-    }
+fn receive_the_postcards(mut receivers: Query<&mut MessageReceiver<PrintedCards>>, mut press: ResMut<Press>) {
     let Some(latest) = receivers.iter_mut().flat_map(|mut receiver| receiver.receive().collect::<Vec<_>>()).last() else {
         return;
     };

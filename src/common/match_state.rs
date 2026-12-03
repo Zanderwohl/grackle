@@ -48,6 +48,7 @@ pub struct MatchStatePlugin;
 
 impl Plugin for MatchStatePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_channel::<MatchChannel>(ChannelSettings {
             mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
             ..default()
@@ -62,7 +63,7 @@ impl Plugin for MatchStatePlugin {
         app.init_resource::<ServerMode>().add_systems(
             Update,
             (
-                announce_mode_change.run_if(state_changed::<AppMode>),
+                announce_mode_change.run_if(state_changed::<AppMode>).in_set(crate::common::net::NetSystems::Authority),
                 // A client connecting between mode changes still has to be
                 // told, and there may be no change coming.
                 tell_new_clients,
@@ -89,13 +90,9 @@ pub fn back_to_the_map_editor_when_networked(
 /// Runs with or without clients; sending to an empty server is a no-op.
 fn announce_mode_change(
     mode: Res<State<AppMode>>,
-    role: Res<NetRole>,
     server: Option<Single<&Endpoint, With<Server>>>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
-    if !role.is_authority() {
-        return Ok(());
-    }
     let Some(server) = server else { return Ok(()) };
     sender.send::<_, MatchChannel>(
         &MatchMode::from(*mode.get()),

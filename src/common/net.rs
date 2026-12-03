@@ -1,5 +1,7 @@
 use std::net::IpAddr;
 
+use bevy::ecs::schedule::{InternedScheduleLabel, ScheduleLabel};
+use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 
 use crate::constants::DEFAULT_PORT;
@@ -9,7 +11,8 @@ use crate::get;
 ///
 /// `Solo` is a real role with no socket, not a degenerate server: laying out a
 /// room must not need a loopback connection. `Listen` is `Solo` that also
-/// accepts connections; the host is still a player.
+/// accepts connections; the host is still a player. A browser never hosts, so
+/// `Listen` does not exist on wasm.
 ///
 /// Ask [`NetRole::is_authority`] rather than matching the variant, so a fourth
 /// role does not have to be found again in every match.
@@ -17,6 +20,7 @@ use crate::get;
 pub enum NetRole {
     #[default]
     Solo,
+    #[cfg(not(target_arch = "wasm32"))]
     Listen { port: u16 },
     Client { host: String, port: u16 },
 }
@@ -26,7 +30,9 @@ impl NetRole {
     /// death or pickups belongs behind this, not behind `AppMode::Play` alone.
     pub fn is_authority(&self) -> bool {
         match self {
-            NetRole::Solo | NetRole::Listen { .. } => true,
+            NetRole::Solo => true,
+            #[cfg(not(target_arch = "wasm32"))]
+            NetRole::Listen { .. } => true,
             NetRole::Client { .. } => false,
         }
     }
@@ -35,10 +41,20 @@ impl NetRole {
         !matches!(self, NetRole::Solo)
     }
 
+    /// The port while hosting. Always `None` on wasm, which cannot host.
+    pub fn hosting_port(&self) -> Option<u16> {
+        match self {
+            #[cfg(not(target_arch = "wasm32"))]
+            NetRole::Listen { port } => Some(*port),
+            _ => None,
+        }
+    }
+
     /// Localized display text; not for parsing or comparing.
     pub fn describe(&self) -> String {
         match self {
             NetRole::Solo => get!("net.role.solo"),
+            #[cfg(not(target_arch = "wasm32"))]
             NetRole::Listen { port } => get!("net.role.listen", "port", port),
             NetRole::Client { host, port } => {
                 get!("net.role.client", "host", host, "port", port)
@@ -47,14 +63,78 @@ impl NetRole {
     }
 }
 
+/// Sent to every client while hosting: `replicate_what_is_networked` gives it `Replicate`. A
+/// client's own body is the exception, replicated where it is stood up, since it also carries
+/// `PredictionTarget` and `ControlledBy`.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub struct Networked;
+
 /// A request to change [`NetRole`]. A message so that [`apply_net_requests`] is
 /// the only writer of the role.
 #[derive(Message, Debug, Clone)]
 pub enum NetRequest {
     /// Also how a client leaves a server.
     GoSolo,
+    #[cfg(not(target_arch = "wasm32"))]
     Host { port: u16 },
     Join { host: String, port: u16 },
+}
+
+/// Which side of the wire a system runs on, and whether a rollback replays it.
+///
+/// A system's side is the set it is in, not a `run_if` of its own. Each set is configured once
+/// per schedule by [`ensure_sets`] (the main schedules) and [`NetSetsExt::net_sets_in`] (any
+/// other, such as `OnEnter(AppMode::Play)`). A set used in a schedule nobody configured has no
+/// condition and runs everywhere; `every_schedule_with_a_net_set_configures_it` catches that.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NetSystems {
+    /// Where this process decides what happened: solo or hosting. Also with no `NetPlugin`,
+    /// which is a closed game.
+    Authority,
+    /// On a client of somebody else's server.
+    Client,
+    /// Not re-run when Lightyear replays fixed ticks to roll back, for state nothing rolls back.
+    /// Every system in `FixedUpdate` runs again on a replay unless it is in this set.
+    NotReplayed,
+}
+
+/// The schedules [`NetSystems`] is already configured in, so configuring twice adds no second
+/// condition.
+#[derive(Resource, Default)]
+struct NetSetSchedules(HashSet<InternedScheduleLabel>);
+
+/// Configure [`NetSystems`] in the main schedules. Every plugin that puts a system in one calls
+/// it, since plugins stand alone in tests.
+pub fn ensure_sets(app: &mut App) {
+    app.net_sets_in(PreUpdate)
+        .net_sets_in(FixedPreUpdate)
+        .net_sets_in(FixedUpdate)
+        .net_sets_in(FixedPostUpdate)
+        .net_sets_in(Update)
+        .net_sets_in(PostUpdate);
+}
+
+pub trait NetSetsExt {
+    /// Configure [`NetSystems`] in `schedule`, once.
+    fn net_sets_in(&mut self, schedule: impl ScheduleLabel) -> &mut Self;
+}
+
+impl NetSetsExt for App {
+    fn net_sets_in(&mut self, schedule: impl ScheduleLabel) -> &mut Self {
+        let label = schedule.intern();
+        let mut done = self.world_mut().get_resource_or_init::<NetSetSchedules>();
+        if !done.0.insert(label) {
+            return self;
+        }
+        self.configure_sets(
+            label,
+            (
+                NetSystems::Authority.run_if(has_authority),
+                NetSystems::Client.run_if(is_remote_client),
+                NetSystems::NotReplayed.run_if(not(lightyear::prelude::is_in_rollback)),
+            ),
+        )
+    }
 }
 
 /// Not gated on `AppMode`: a listen server that dropped its role on F5 would
@@ -63,6 +143,7 @@ pub struct NetPlugin;
 
 impl Plugin for NetPlugin {
     fn build(&self, app: &mut App) {
+        ensure_sets(app);
         app.init_resource::<NetRole>()
             .add_message::<NetRequest>()
             .add_systems(Startup, announce_role)
@@ -82,6 +163,7 @@ pub fn apply_net_requests(mut requests: MessageReader<NetRequest>, mut role: Res
     for request in requests.read() {
         let wanted = match request {
             NetRequest::GoSolo => NetRole::Solo,
+            #[cfg(not(target_arch = "wasm32"))]
             NetRequest::Host { port } => NetRole::Listen { port: *port },
             NetRequest::Join { host, port } => NetRole::Client {
                 host: host.clone(),
@@ -113,7 +195,7 @@ pub fn is_remote_client(role: Option<Res<NetRole>>) -> bool {
 /// Run condition: there are clients to send things to. A run condition, not an
 /// early return, so `Added` filters still see what was added while solo.
 pub fn is_hosting(role: Option<Res<NetRole>>) -> bool {
-    role.is_some_and(|role| matches!(*role, NetRole::Listen { .. }))
+    role.is_some_and(|role| role.hosting_port().is_some())
 }
 
 /// Whether `ip` is on this network rather than the internet: loopback, private (10/8,

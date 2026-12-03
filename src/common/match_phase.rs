@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
 use crate::common::match_state::MatchChannel;
-use crate::common::net::NetRole;
 
 /// Without the cycle's plugin it never exists, and a round is live throughout ([`live`]).
 #[derive(SubStates, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -88,6 +87,7 @@ pub struct MatchPhaseSyncPlugin;
 
 impl Plugin for MatchPhaseSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_channel::<CountdownChannel>(ChannelSettings { mode: ChannelMode::SequencedUnreliable, ..default() })
             .add_direction(NetworkDirection::ServerToClient);
         app.register_message::<PhaseStatement>().add_direction(NetworkDirection::ServerToClient);
@@ -95,8 +95,8 @@ impl Plugin for MatchPhaseSyncPlugin {
         app.init_resource::<ServerPhase>()
             .init_resource::<Countdown>()
             .init_resource::<MatchNumber>()
-            .add_systems(Update, (announce_the_phase, tell_new_clients_the_phase, hear_the_server))
-            .add_systems(FixedUpdate, send_the_countdown);
+            .add_systems(Update, ((announce_the_phase, tell_new_clients_the_phase).in_set(crate::common::net::NetSystems::Authority), hear_the_server))
+            .add_systems(FixedUpdate, send_the_countdown.in_set(crate::common::net::NetSystems::Authority));
     }
 }
 
@@ -110,7 +110,6 @@ fn statement(phase: &Option<Res<State<MatchPhase>>>, number: &MatchNumber, winne
 
 /// On a change of phase or number; nothing outside Play, where the phase does not exist.
 fn announce_the_phase(
-    role: Res<NetRole>,
     phase: Option<Res<State<MatchPhase>>>,
     number: Res<MatchNumber>,
     winners: Option<Res<crate::game::match_cycle::Winners>>,
@@ -118,9 +117,6 @@ fn announce_the_phase(
     mut sent: Local<Option<PhaseStatement>>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
-    if !role.is_authority() {
-        return Ok(());
-    }
     let now = statement(&phase, &number, winners.as_deref());
     if now == *sent {
         return Ok(());
@@ -131,16 +127,12 @@ fn announce_the_phase(
 }
 
 fn tell_new_clients_the_phase(
-    role: Res<NetRole>,
     phase: Option<Res<State<MatchPhase>>>,
     number: Res<MatchNumber>,
     winners: Option<Res<crate::game::match_cycle::Winners>>,
     joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
-    if !role.is_authority() {
-        return Ok(());
-    }
     let Some(now) = statement(&phase, &number, winners.as_deref()) else { return Ok(()) };
     for client in &joined {
         sender.send_to_entities::<_, MatchChannel>(&now, core::iter::once(client))?;
@@ -149,14 +141,13 @@ fn tell_new_clients_the_phase(
 }
 
 fn send_the_countdown(
-    role: Res<NetRole>,
     phase: Option<Res<State<MatchPhase>>>,
     countdown: Res<Countdown>,
     server: Option<Single<&Endpoint, With<Server>>>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     let Some(server) = server else { return Ok(()) };
-    if !role.is_authority() || !shows_the_cameras(phase_of(&phase)) {
+    if !shows_the_cameras(phase_of(&phase)) {
         return Ok(());
     }
     let Some(phase) = countdown.phase else { return Ok(()) };

@@ -12,7 +12,7 @@ use bevy::window::PrimaryWindow;
 use bevy_egui::{egui, EguiContexts, EguiPrimaryContextPass};
 
 use crate::common::app_mode::AppMode;
-use crate::common::net::has_authority;
+use crate::common::net::NetSystems;
 use crate::common::damage::{Armor, Cause, Damage, DamageDealt, Damageable, Died, How, Kill};
 use crate::common::game_rules::GameRules;
 use crate::common::team::Allegiances;
@@ -57,6 +57,7 @@ pub struct DamagePlugin;
 
 impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app
             .add_message::<Damage>()
             .add_message::<Kill>()
@@ -79,7 +80,7 @@ impl Plugin for DamagePlugin {
                 (DamageSystems::Deal, DamageSystems::Apply, DamageSystems::Resolve)
                     .chain()
                     .run_if(crate::common::app_mode::simulating)
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             )
             .add_systems(FixedUpdate, apply_damage.in_set(DamageSystems::Apply))
             .add_systems(
@@ -94,7 +95,7 @@ impl Plugin for DamagePlugin {
                     .chain()
                     .in_set(DamageSystems::Resolve),
             )
-            .add_systems(Update, (spawn_damage_numbers, fade_damage_numbers, announce_deaths.run_if(crate::common::net::is_remote_client)).chain())
+            .add_systems(Update, (spawn_damage_numbers, fade_damage_numbers, announce_deaths.in_set(NetSystems::Client)).chain())
             .add_systems(
                 EguiPrimaryContextPass,
                 draw_damage_numbers.run_if(crate::common::app_mode::simulating),

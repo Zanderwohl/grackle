@@ -10,7 +10,7 @@ use lightyear::prelude::*;
 
 use crate::common::damage::{DamageDealt, Died};
 use crate::common::effects::Effect;
-use crate::common::net::{has_authority, is_remote_client};
+use crate::common::net::NetSystems;
 use crate::game::ragdoll::RagdollShove;
 
 /// Unordered: two numbers drawn in the wrong order is imperceptible. Reliable:
@@ -21,6 +21,7 @@ pub struct NetEventsPlugin;
 
 impl Plugin for NetEventsPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_channel::<EventChannel>(ChannelSettings {
             mode: ChannelMode::UnorderedReliable(ReliableSettings::default()),
             ..default()
@@ -43,7 +44,7 @@ impl Plugin for NetEventsPlugin {
 
         app.add_systems(
             Update,
-            (send_hits, send_deaths, send_effects, send_shoves).run_if(has_authority),
+            (send_hits, send_deaths, send_effects, send_shoves).in_set(NetSystems::Authority),
         );
         // `PreUpdate`: shoves are read in `FixedUpdate`, which runs before
         // `Update`, so receiving in `Update` would land a frame late.
@@ -51,7 +52,7 @@ impl Plugin for NetEventsPlugin {
             PreUpdate,
             (receive_hits, receive_deaths, receive_effects, receive_shoves)
                 .after(MessageSystems::Receive)
-                .run_if(is_remote_client),
+                .in_set(NetSystems::Client),
         );
     }
 }
@@ -153,58 +154,5 @@ fn receive_shoves(
         for shove in receiver.receive() {
             shoves.write(shove);
         }
-    }
-}
-
-/// What crosses is the seed only; each machine's solver runs from it.
-pub fn replicate_corpses(
-    mut commands: Commands,
-    raised: Query<Entity, (With<crate::game::ragdoll::Ragdoll>, Without<Replicate>)>,
-) {
-    for corpse in &raised {
-        commands
-            .entity(corpse)
-            .insert(Replicate::to_clients(NetworkTarget::All));
-    }
-}
-
-/// Replicated rather than re-simulated: a client's copy of a remote body lags
-/// the server's, so a locally flown rocket would hit a player who was never
-/// there.
-pub fn replicate_projectiles(
-    mut commands: Commands,
-    launched: Query<Entity, (With<crate::game::projectile::Projectile>, Without<Replicate>)>,
-) {
-    for projectile in &launched {
-        commands
-            .entity(projectile)
-            .insert(Replicate::to_clients(NetworkTarget::All));
-    }
-}
-
-/// The authority owns these bodies because they have health. `CarouselBody`
-/// and `OfGrid` are not sent; a viewer needs only the position, build and
-/// animation.
-pub fn replicate_display_bodies(
-    mut commands: Commands,
-    standing: Query<Entity, (With<crate::tool::animation_grid::CarouselBody>, Without<Replicate>)>,
-) {
-    for body in &standing {
-        commands
-            .entity(body)
-            .insert(Replicate::to_clients(NetworkTarget::All));
-    }
-}
-
-/// Placed props have health or can be taken, so the authority's are the ones
-/// everybody sees. Which feature one stands for is not sent.
-pub fn replicate_world_props(
-    mut commands: Commands,
-    standing: Query<Entity, (With<crate::game::world_prop::WorldProp>, Without<Replicate>)>,
-) {
-    for prop in &standing {
-        commands
-            .entity(prop)
-            .insert(Replicate::to_clients(NetworkTarget::All));
     }
 }

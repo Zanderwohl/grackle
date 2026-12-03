@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use crate::common::app_mode::AppMode;
 use crate::common::damage::{DamageSource, Kill, PlayerId};
 use crate::common::game_rules::GameRules;
-use crate::common::net::{has_authority, NetRole};
+use crate::common::net::NetSystems;
 use crate::common::team::{Side, Team};
 use crate::editor::spawn_point::SpawnPointMarker;
 use crate::game::bot::BotSeat;
@@ -158,6 +158,7 @@ pub struct TeamChoicePlugin;
 
 impl Plugin for TeamChoicePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_message::<ChooseTeam>()
             .add_message::<Kill>()
             .init_resource::<TeamOptions>()
@@ -169,7 +170,7 @@ impl Plugin for TeamChoicePlugin {
                 (seat_whoever_chose, offer_teams.run_if(in_state(AppMode::Play)).run_if(offers_may_have_changed))
                     .chain()
                     .before(crate::game::net_bodies::give_bodies_to_whoever_needs_one)
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             );
     }
 }
@@ -345,6 +346,7 @@ pub struct TeamChoiceSyncPlugin;
 
 impl Plugin for TeamChoiceSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_channel::<TeamChannel>(ChannelSettings {
             mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
             ..default()
@@ -352,7 +354,7 @@ impl Plugin for TeamChoiceSyncPlugin {
         .add_direction(NetworkDirection::Bidirectional);
         app.register_message::<TeamOptions>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<ChooseTeam>().add_direction(NetworkDirection::ClientToServer);
-        app.add_systems(Update, (send_our_choice, send_offers, take_the_offer));
+        app.add_systems(Update, (send_our_choice.in_set(NetSystems::Client), send_offers, take_the_offer));
     }
 }
 
@@ -365,14 +367,10 @@ fn send_offers(offers: Query<(Entity, &Offer), (With<ClientOf>, Changed<Offer>)>
 }
 
 pub(crate) fn send_our_choice(
-    role: Res<NetRole>,
     mut ours: MessageReader<ChooseTeam>,
     mut clients: Query<&mut MessageSender<ChooseTeam>, (With<Client>, With<Connected>)>,
 ) {
     let requests: Vec<ChooseTeam> = ours.read().copied().collect();
-    if role.is_authority() {
-        return;
-    }
     for mut sender in &mut clients {
         for request in &requests {
             sender.send::<TeamChannel>(*request);

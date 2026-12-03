@@ -127,6 +127,7 @@ pub struct GamePlugin;
 
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         crate::common::assets::ensure_packs_changed(app);
         app
@@ -228,7 +229,7 @@ impl Plugin for GamePlugin {
             // the next frame's fixed loop before `Update` does. Any later and
             // the latch's zero overwrites the spawn point's facing.
             .add_systems(PreUpdate, aim_the_view_at_our_body.run_if(in_state(AppMode::Play)))
-            .add_systems(PreUpdate, measure_eyes.run_if(crate::common::net::has_authority))
+            .add_systems(PreUpdate, measure_eyes.in_set(crate::common::net::NetSystems::Authority))
             .add_systems(RunFixedMainLoop, (
                 // Owns `Z`, and the digits and `Q` while it is up, so it reads them first.
                 crate::game::voice_menu::answer_the_voice_keys,
@@ -2041,5 +2042,93 @@ mod tests {
             "the ground did not move: resting at y = {}",
             position.y
         );
+    }
+
+    /// The game's plugins on a client of somebody else's server, built but not yet run.
+    fn client_app() -> App {
+        let mut app = App::new();
+        app.add_plugins((bevy::state::app::StatesPlugin, bevy::input::InputPlugin, bevy::time::TimePlugin));
+        app.add_plugins(GamePlugin);
+        app.add_plugins(crate::game::net_bodies::NetBodiesPlugin);
+        app.add_plugins(crate::common::net::NetPlugin);
+        app.insert_resource(NetRole::Client { host: "elsewhere".into(), port: 27100 });
+        app.world_mut().resource_mut::<Time<Virtual>>().pause();
+        app
+    }
+
+    /// Fails if a schedule puts a system in a [`NetSystems`] set nobody configured there, which
+    /// leaves the set without its condition, so its systems run on both sides.
+    #[test]
+    fn every_schedule_with_a_net_set_configures_it() {
+        use crate::common::net::NetSystems;
+        use bevy::ecs::schedule::{Schedules, SystemSet};
+        let app = client_app();
+        let schedules = app.world().resource::<Schedules>();
+        let mut unconfigured = Vec::new();
+        for (label, schedule) in schedules.iter() {
+            let sets = &schedule.graph().system_sets;
+            for set in [NetSystems::Authority, NetSystems::Client, NetSystems::NotReplayed] {
+                if let Some(key) = sets.get_key(set.intern())
+                    && !sets.has_conditions(key)
+                {
+                    unconfigured.push(format!("{set:?} in {label:?}"));
+                }
+            }
+        }
+        assert!(unconfigured.is_empty(), "configure with `net_sets_in`: {unconfigured:?}");
+    }
+
+    /// Fails if a system in [`NetSystems::Authority`] runs on a client, through the editor, into
+    /// Play and over some ticks.
+    #[test]
+    fn a_client_runs_no_authority_system() {
+        use crate::common::net::NetSystems;
+        use bevy::ecs::schedule::{ScheduleLabel, Schedules, SystemSet};
+        use bevy::platform::collections::HashMap;
+
+        let mut app = client_app();
+        // Initialized before anything runs, so a system's last run is still the one it was given.
+        let runs = |world: &mut World, initialize: bool| {
+            if initialize {
+                // Out of the world, since building a schedule reads `Schedules` for its ambiguities.
+                let mut schedules = world.remove_resource::<Schedules>().expect("schedules");
+                for (_, schedule) in schedules.iter_mut() {
+                    schedule.initialize(world).expect("the schedule builds");
+                }
+                world.insert_resource(schedules);
+            }
+            {
+                let schedules = world.resource::<Schedules>();
+                let mut runs = HashMap::new();
+                for (label, schedule) in schedules.iter() {
+                    let Ok(members) = schedule.graph().systems_in_set(NetSystems::Authority.intern()) else { continue };
+                    let members = members.clone();
+                    let Ok(systems) = schedule.systems() else { continue };
+                    for (key, system) in systems {
+                        if members.contains(&key) {
+                            runs.insert(format!("{label:?} {}", system.name()), system.get_last_run());
+                        }
+                    }
+                }
+                runs
+            }
+        };
+        let before = runs(app.world_mut(), true);
+        assert!(!before.is_empty(), "no authority system to watch");
+
+        app.update();
+        app.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::Play);
+        for _ in 0..5 {
+            app.update();
+            app.world_mut().resource_mut::<Time>().advance_by(one_tick());
+            for schedule in [FixedPreUpdate.intern(), FixedUpdate.intern(), FixedPostUpdate.intern()] {
+                app.world_mut().run_schedule(schedule);
+            }
+        }
+        assert_eq!(*app.world().resource::<State<AppMode>>().get(), AppMode::Play);
+
+        let after = runs(app.world_mut(), false);
+        let ran: Vec<&String> = before.iter().filter(|(name, run)| after.get(*name) != Some(*run)).map(|(name, _)| name).collect();
+        assert!(ran.is_empty(), "authority systems ran on a client: {ran:?}");
     }
 }

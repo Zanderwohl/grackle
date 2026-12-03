@@ -22,7 +22,7 @@ use crate::common::app_mode::AppMode;
 use crate::common::class::Stance;
 use crate::common::match_phase::MatchPhase;
 use crate::common::damage::{Armor, DamageDealt, DamageSource, Damageable, Died, How, PlayerId};
-use crate::common::net::has_authority;
+use crate::common::net::NetSystems;
 use crate::common::round_settings::{BotSkill, RoundSettings};
 use crate::common::team::Team;
 use crate::common::weapon::{Equipped, WeaponCatalog, WeaponId};
@@ -322,6 +322,11 @@ pub struct TelemetryPlugin;
 
 impl Plugin for TelemetryPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(AppMode::Play));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Play));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(MatchPhase::Live));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnExit(MatchPhase::Live));
         // With the match cycle a round is one match's live phase, so back-to-back matches are a
         // file each. Leaving Play mid-match leaves `Live` too, the phase being Play's sub-state.
         let no_cycle = not(resource_exists::<crate::game::match_cycle::MatchCycle>);
@@ -329,17 +334,17 @@ impl Plugin for TelemetryPlugin {
             .add_message::<Died>()
             .add_message::<DamageDealt>()
             .add_message::<PickupTaken>()
-            .add_systems(OnEnter(AppMode::Play), open_the_round.run_if(has_authority).run_if(no_cycle.clone()))
+            .add_systems(OnEnter(AppMode::Play), open_the_round.in_set(NetSystems::Authority).run_if(no_cycle.clone()))
             .add_systems(
                 Update,
                 (note_the_skill, watch_bodies, note_damage, note_kills, note_pickups, note_thoughts, note_sightings, sample)
                     .chain()
                     .run_if(in_state(AppMode::Play))
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             )
-            .add_systems(OnExit(AppMode::Play), close_the_round.run_if(has_authority).run_if(no_cycle))
-            .add_systems(OnEnter(MatchPhase::Live), open_the_round.run_if(has_authority))
-            .add_systems(OnExit(MatchPhase::Live), close_the_round.run_if(has_authority));
+            .add_systems(OnExit(AppMode::Play), close_the_round.in_set(NetSystems::Authority).run_if(no_cycle))
+            .add_systems(OnEnter(MatchPhase::Live), open_the_round.in_set(NetSystems::Authority))
+            .add_systems(OnExit(MatchPhase::Live), close_the_round.in_set(NetSystems::Authority));
     }
 }
 

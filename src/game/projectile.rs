@@ -53,6 +53,7 @@ pub const MUZZLE_EASE: f32 = 0.5;
 /// Something in flight. The spec is copied on so that switching weapons
 /// cannot change a shot already in the air.
 #[derive(Component, Clone, Debug, PartialEq, Reflect, Serialize, Deserialize)]
+#[require(crate::common::net::Networked)]
 pub struct Projectile {
     pub spec: ProjectileSpec,
     /// Who gets the kill; `None` is [`DamageSource::World`].
@@ -147,6 +148,9 @@ pub struct ProjectilePlugin;
 
 impl Plugin for ProjectilePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Play));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Weapon));
         app
             // In `Deal`: `explode` turns these `Explosion`s into `Damage` in the
             // same tick.
@@ -172,8 +176,8 @@ impl Plugin for ProjectilePlugin {
                     .in_set(RunFixedMainLoopSystems::AfterFixedMainLoop),
             )
             .init_resource::<ProjectileAssets>()
-            .add_systems(OnExit(AppMode::Play), clear_projectiles)
-            .add_systems(OnExit(AppMode::Weapon), clear_projectiles)
+            .add_systems(OnExit(AppMode::Play), clear_projectiles.in_set(crate::common::net::NetSystems::Authority))
+            .add_systems(OnExit(AppMode::Weapon), clear_projectiles.in_set(crate::common::net::NetSystems::Authority))
         ;
     }
 }
@@ -537,15 +541,9 @@ pub fn draw_our_shots_from_the_muzzle(
 /// [`reset_for_play`](crate::game::reset::reset_for_play).
 pub fn clear_projectiles(
     mut commands: Commands,
-    role: Option<Res<crate::common::net::NetRole>>,
     projectiles: Query<Entity, With<Projectile>>,
     emitters: Query<Entity, With<ProjectileEmitter>>,
 ) {
-    // Authority only: a client's projectiles are despawned by the server and
-    // that replicates.
-    if !role.is_none_or(|role| role.is_authority()) {
-        return;
-    }
     for entity in projectiles.iter().chain(&emitters) {
         commands.entity(entity).despawn();
     }
@@ -633,9 +631,11 @@ mod tests {
     /// replication still expects to update.
     #[test]
     fn a_client_does_not_clear_the_servers_projectiles() {
-        let mut world = World::new();
-        world.insert_resource(NetRole::Client { host: "elsewhere".into(), port: 27100 });
-        let rocket = world.spawn(Projectile {
+        let mut app = App::new();
+        crate::common::net::ensure_sets(&mut app);
+        app.add_systems(Update, clear_projectiles.in_set(crate::common::net::NetSystems::Authority));
+        app.insert_resource(NetRole::Client { host: "elsewhere".into(), port: 27100 });
+        let rocket = app.world_mut().spawn(Projectile {
             spec: ProjectileSpec::ROCKET,
             owner: None,
             shooter: None,
@@ -649,12 +649,12 @@ mod tests {
             critical: false,
         }).id();
 
-        world.run_system_once(clear_projectiles).unwrap();
-        assert!(world.get_entity(rocket).is_ok(), "the client despawned the server's rocket");
+        app.update();
+        assert!(app.world().get_entity(rocket).is_ok(), "the client despawned the server's rocket");
 
-        world.insert_resource(NetRole::Listen { port: 27100 });
-        world.run_system_once(clear_projectiles).unwrap();
-        assert!(world.get_entity(rocket).is_err(), "the server left its own rocket in the air");
+        app.insert_resource(NetRole::Listen { port: 27100 });
+        app.update();
+        assert!(app.world().get_entity(rocket).is_err(), "the server left its own rocket in the air");
     }
 
     use super::*;

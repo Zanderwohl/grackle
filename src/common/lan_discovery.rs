@@ -292,7 +292,7 @@ impl Plugin for LanDiscoveryPlugin {
 }
 
 fn open_or_close_the_responder(role: Option<Res<NetRole>>, listing: Option<Res<ServerListing>>, mut responder: ResMut<Responder>) {
-    let hosting = matches!(role.as_deref(), Some(NetRole::Listen { .. }));
+    let hosting = role.as_deref().and_then(NetRole::hosting_port).is_some();
     let wanted = hosting && listing.is_some_and(|listing| listing.discoverable);
     if !wanted {
         if responder.socket.take().is_some() {
@@ -336,7 +336,7 @@ struct Describe<'w, 's> {
 
 impl Describe<'_, '_> {
     fn reply(&self, nonce: u64) -> Option<Reply> {
-        let Some(NetRole::Listen { port }) = self.role.as_deref() else { return None };
+        let port = self.role.as_deref().and_then(NetRole::hosting_port)?;
         let takes_a_slot = |identity: Option<&Identity>| identity.is_none_or(|who| who.seat != Seat::Spectating);
         let people = std::iter::once(self.us.as_deref().map(|us| &us.0)).chain(self.links.iter()).filter(|who| takes_a_slot(*who)).count();
         let round = self.round.as_deref().copied().unwrap_or_default();
@@ -349,7 +349,7 @@ impl Describe<'_, '_> {
             nonce,
             netcode_protocol: NETCODE_PROTOCOL_ID,
             build: env!("CARGO_PKG_VERSION").to_owned(),
-            port: *port,
+            port,
             name,
             motd: listing.motd.trim().to_owned(),
             map: crate::game::match_banner::map_name(self.metadata.as_deref(), self.server_file.as_deref(), self.file.as_deref()),

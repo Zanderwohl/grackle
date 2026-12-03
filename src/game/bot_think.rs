@@ -12,7 +12,7 @@ use crate::common::match_phase::{phase_of, MatchPhase};
 use crate::common::round_settings::{Better, BotSkill};
 use crate::common::damage::{Armor, Damageable, PlayerId};
 use crate::common::movement_rules::MovementRules;
-use crate::common::net::has_authority;
+use crate::common::net::NetSystems;
 use crate::common::weapon::{Ammo, Equipped, WeaponCatalog, WeaponId};
 use crate::game::bot::{BotIntent, BotOf, BotRoute, Goal};
 use crate::game::bot_sense::{sense, BotMind, BotSenses, Sense, REMEMBERS, REMEMBERS_NOISES};
@@ -801,7 +801,8 @@ pub struct BotThinkPlugin;
 
 impl Plugin for BotThinkPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(FixedUpdate, think.after(sense).run_if(has_authority).run_if(in_state(AppMode::Play)));
+        crate::common::net::ensure_sets(app);
+        app.add_systems(FixedUpdate, think.after(sense).in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)));
     }
 }
 

@@ -25,6 +25,7 @@ pub struct FlamePlugin;
 
 impl Plugin for FlamePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app
             .add_systems(FixedUpdate, (fire_flame, burn).in_set(DamageSystems::Deal))
             .add_systems(
@@ -36,7 +37,7 @@ impl Plugin for FlamePlugin {
             )
             // Every frame and in every mode, since `Burning` is taken off in
             // several places.
-            .add_systems(PostUpdate, show_who_is_on_fire.run_if(crate::common::net::has_authority))
+            .add_systems(PostUpdate, show_who_is_on_fire.in_set(crate::common::net::NetSystems::Authority))
             .add_systems(OnExit(AppMode::Play), put_out_fires)
             .add_systems(OnExit(AppMode::Weapon), put_out_fires)
         ;

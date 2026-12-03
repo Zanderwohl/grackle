@@ -15,7 +15,7 @@ use crate::common::game_rules::{GameRules, ModeRules};
 use crate::common::round_settings::RoundSettings;
 use crate::common::player_color::lowest_free;
 use crate::common::player_settings::{settings_of, ClientSettings, PlayerSettings};
-use crate::common::net::NetRole;
+use crate::common::net::NetSystems;
 use crate::common::team::{Side, Team};
 use crate::common::weapon::WeaponCatalog;
 use crate::editor::spawn_point::SpawnPointMarker;
@@ -40,6 +40,7 @@ pub struct NetBodiesPlugin;
 
 impl Plugin for NetBodiesPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         // Also `DamagePlugin`'s; here too because the timers read it.
         app.add_message::<Died>()
             .init_resource::<RespawnTimers>()
@@ -50,9 +51,10 @@ impl Plugin for NetBodiesPlugin {
                         .chain()
                         // A filler steps aside before somebody joining is given a body.
                         .after(crate::game::bot::fill_empty_slots)
-                        .run_if(in_state(AppMode::Play)),
+                        .run_if(in_state(AppMode::Play))
+                        .in_set(NetSystems::Authority),
                     claim_our_own_body,
-                    apply_player_settings.run_if(in_state(AppMode::Play)),
+                    apply_player_settings.run_if(in_state(AppMode::Play)).in_set(NetSystems::Authority),
                 ),
             )
             .add_systems(OnEnter(AppMode::Play), (forget_respawn_timers, forget_client_identities));
@@ -73,16 +75,11 @@ impl RespawnTimers {
 /// `Commands`: a slow frame runs the death and the reap before either runs.
 fn start_respawn_timers(
     time: Res<Time>,
-    role: Option<Res<NetRole>>,
     round: Option<Res<RoundSettings>>,
     mut deaths: MessageReader<Died>,
     mut timers: ResMut<RespawnTimers>,
 ) {
-    // Drained either way; a client's are relayed copies.
     let deaths: Vec<PlayerId> = deaths.read().filter_map(|death| death.victim_id).collect();
-    if !role.as_deref().is_none_or(NetRole::is_authority) {
-        return;
-    }
     let dt = time.delta_secs();
     timers.0.retain(|_, left| {
         *left -= dt;
@@ -140,7 +137,6 @@ fn spawn_body_for(
 /// one, is owed none at all.
 pub(crate) fn give_bodies_to_whoever_needs_one(
     mut commands: Commands,
-    role: Option<Res<NetRole>>,
     links: Query<(Entity, &RemoteId), (With<ClientOf>, With<Connected>)>,
     identities: Query<&Identity>,
     owners: Query<&ControlledBy, With<Player>>,
@@ -171,10 +167,6 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
     let waiting = |who: Identity| {
         timers.as_deref().is_some_and(|timers| timers.waiting(who.id)) || !owed_a_body(phase, winners.as_deref(), who.id)
     };
-    if !role.as_deref().is_none_or(NetRole::is_authority) {
-        return;
-    }
-    let hosting = matches!(role.as_deref(), Some(NetRole::Listen { .. }));
     let our_identity = us.as_deref().map(|us| us.0);
 
     // Worked out only once somebody needs a body, so a frame with nobody waiting allocates nothing.
@@ -232,9 +224,6 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
             debug!("Standing our own body up as {} on {}", who.id, team_name(who.team()));
             let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules, &catalog);
             commands.entity(body).insert(LocalPlayer);
-            if hosting {
-                commands.entity(body).insert(Replicate::to_clients(NetworkTarget::All));
-            }
         }
     }
 
@@ -325,9 +314,6 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
         debug!("Standing a bot's body up as {} on {} as the {:?}", who.id, team_name(who.team()), class);
         let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules, &catalog);
         commands.entity(body).insert((BotOf(seat), BotIntent::default(), BotRoute::default(), BotStride::default(), costs, mind, BotSenses::default(), BotThought::default(), BotAim::default(), Name::new("Bot")));
-        if hosting {
-            commands.entity(body).insert(Replicate::to_clients(NetworkTarget::All));
-        }
     }
 }
 
@@ -336,14 +322,10 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
 /// one.
 #[allow(clippy::type_complexity)]
 fn apply_player_settings(
-    role: Option<Res<NetRole>>,
     ours: Option<Res<PlayerSettings>>,
     links: Query<&ClientSettings>,
     mut bodies: Query<(&mut AutoReload, Has<LocalPlayer>, Option<&ControlledBy>), With<Player>>,
 ) {
-    if !role.as_deref().is_none_or(NetRole::is_authority) {
-        return;
-    }
     let unset = PlayerSettings::default();
     for (mut auto, local, owner) in &mut bodies {
         let link = owner.and_then(|owner| links.get(owner.owner).ok());

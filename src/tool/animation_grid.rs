@@ -27,6 +27,7 @@ pub struct AnimationGridPlugin;
 
 impl Plugin for AnimationGridPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app
             // Not authority-gated: a client receives these bodies and has to
             // drop them when the grid goes.
@@ -39,7 +40,7 @@ impl Plugin for AnimationGridPlugin {
                 // own copy.
                 (sync_animation_grids, team_carousels, follow_moved_grids, drive_carousels)
                     .chain()
-                    .run_if(crate::common::net::has_authority),
+                    .in_set(crate::common::net::NetSystems::Authority),
             )
         ;
     }
@@ -48,7 +49,7 @@ impl Plugin for AnimationGridPlugin {
 /// One of the bodies a grid stands up. Carries its cell of [`cells`], so a
 /// gap can be refilled without rebuilding the rest of the roster.
 #[derive(Component, Debug)]
-#[require(Hitboxes, Damageable)]
+#[require(Hitboxes, Damageable, crate::common::net::Networked)]
 pub struct CarouselBody(pub usize);
 
 /// Which grid a body belongs to, and where in it. Not `ChildOf`: as a child

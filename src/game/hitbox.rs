@@ -39,6 +39,7 @@ pub struct HitboxPlugin;
 
 impl Plugin for HitboxPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         app
             .init_resource::<ShowHitboxes>()
@@ -50,7 +51,7 @@ impl Plugin for HitboxPlugin {
                 .after(step_player)
                 // A replay steps only the client's own movement, which reads no
                 // boxes, and the clock it would box against is not rolled back.
-                .run_if(not(lightyear::prelude::is_in_rollback))
+                .in_set(crate::common::net::NetSystems::NotReplayed)
                 // In the editor the animation clock is stopped and nothing shoots.
                 .run_if(crate::common::app_mode::simulating))
             // A gizmo is not an entity, so the prop editor's hiding cannot
