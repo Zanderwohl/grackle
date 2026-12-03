@@ -175,9 +175,9 @@ pub const ENTRIES: &[MapEntry] = &[
     point_entry::<crate::editor::weapon_pickup::WeaponPickup>(),
     point_entry::<crate::editor::animation_display::AnimationDisplay>(),
     point_entry::<crate::editor::animation_grid::AnimationGrid>(),
-    MapEntry { tool: Tools::Room, steps: BOX, place: anywhere, build: crate::tool::room::box_build, preview: crate::tool::room::box_preview },
-    MapEntry { tool: Tools::Block, steps: BOX, place: anywhere, build: crate::tool::room::box_build, preview: crate::tool::room::box_preview },
-    MapEntry { tool: Tools::Trigger, steps: BOX, place: anywhere, build: crate::tool::room::box_build, preview: crate::tool::room::box_preview },
+    MapEntry { tool: Tools::Room, steps: BOX, place: crate::tool::room::box_place, build: crate::tool::room::box_build, preview: crate::tool::room::box_preview },
+    MapEntry { tool: Tools::Block, steps: BOX, place: crate::tool::room::box_place, build: crate::tool::room::box_build, preview: crate::tool::room::box_preview },
+    MapEntry { tool: Tools::Trigger, steps: BOX, place: crate::tool::room::box_place, build: crate::tool::room::box_build, preview: crate::tool::room::box_preview },
     MapEntry {
         tool: Tools::Stairs,
         steps: STAIRS,
@@ -948,6 +948,51 @@ mod tests {
         let filled = wizard::fill(&steps, &picks, &[]);
         assert!(wizard::is_finished(&steps, &filled));
         assert!((entry.build)(&Tools::Room, &filled.has, &features).is_some());
+    }
+
+    /// Breaks if a box tool can make a flat or paper-thin box: a far corner clicked on the first
+    /// corner's floor, or on the wall it stands against.
+    #[test]
+    fn no_box_tool_makes_a_flat_box() {
+        use crate::tool::room::LEAST_SIZE;
+        for tool in [Tools::Room, Tools::Block, Tools::Trigger] {
+            let entry = entry_for(&tool).unwrap();
+            let first = Vec3::new(0.0, 1.0, 0.0);
+            assert_eq!((entry.place)(&[first], Vec3::new(4.0, 1.0, 2.0)).unwrap(), Vec3::new(4.0, 1.0 + LEAST_SIZE, 2.0), "{tool:?} on the floor");
+            assert_eq!((entry.place)(&[first], Vec3::new(0.0, 3.0, 2.0)).unwrap(), Vec3::new(LEAST_SIZE, 3.0, 2.0), "{tool:?} on a wall");
+            assert_eq!((entry.place)(&[first], Vec3::new(-0.05, 0.95, 0.0)).unwrap(), Vec3::new(-LEAST_SIZE, 1.0 - LEAST_SIZE, LEAST_SIZE), "{tool:?} toward the cursor");
+            for cursor in [Vec3::new(4.0, 1.0, 2.0), Vec3::new(0.0, 3.0, 2.0), Vec3::new(4.0, 3.0, 0.0), first] {
+                let mut features = FeatureTimeline::default();
+                let far = (entry.place)(&[first], cursor).unwrap();
+                let steps = MapSteps { entry, features: &features, editing: None };
+                let filled = wizard::fill(&steps, &[point(first), point(far)], &[]);
+                let built = (entry.build)(&tool, &filled.has, &features).unwrap();
+                let id = features.apply_feature(built);
+                features.resolve_all();
+                // A room and a block are volumes; a trigger is only its pick box.
+                let object = features.get_feature(&id).unwrap().object();
+                let boxes: Vec<(Vec3, Vec3)> = object
+                    .volumes()
+                    .iter()
+                    .map(|volume| volume.shape.bounds())
+                    .chain(object.pick_boxes().iter().map(|b| (b.center - b.half_extents, b.center + b.half_extents)))
+                    .collect();
+                assert!(!boxes.is_empty(), "{tool:?}");
+                for (min, max) in boxes {
+                    assert!((max - min).min_element() >= LEAST_SIZE - 1e-5, "{tool:?} from {cursor}: {min} to {max}");
+                }
+            }
+        }
+    }
+
+    /// Breaks if the stairs' height point can land on or under the base from the wizard.
+    #[test]
+    fn the_stairs_height_point_lands_above_the_start() {
+        let entry = entry_for(&Tools::Stairs).unwrap();
+        let picked = [Vec3::ZERO, Vec3::X * 4.0, Vec3::new(0.0, 0.0, 2.0)];
+        for cursor in [Vec3::new(4.0, 0.0, 0.0), Vec3::new(4.0, -3.0, 0.0), Vec3::new(4.0, 0.05, 0.0)] {
+            assert_eq!((entry.place)(&picked, cursor).unwrap().y, crate::tool::room::LEAST_SIZE);
+        }
     }
 
     #[test]

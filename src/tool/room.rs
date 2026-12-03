@@ -55,6 +55,21 @@ pub fn box_build(tool: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> O
     Some(crate::editor::transmogrify::box_as(tool, room))
 }
 
+/// Where a box tool's far corner lands: at least [`LEAST_SIZE`] from the first corner on every
+/// axis, so no box comes out of the tool flat or paper-thin against a wall. Toward the cursor's
+/// side, or the positive side when the cursor is level with the first corner.
+pub fn box_place(points: &[Vec3], cursor: Vec3) -> Option<Vec3> {
+    let [first] = points else { return Some(cursor) };
+    let apart = |first: f32, cursor: f32| {
+        let size = cursor - first;
+        if size.abs() >= LEAST_SIZE { cursor } else { first + if size < 0.0 { -LEAST_SIZE } else { LEAST_SIZE } }
+    };
+    Some(Vec3::new(apart(first.x, cursor.x), apart(first.y, cursor.y), apart(first.z, cursor.z)))
+}
+
+/// Meters: the least size a box tool makes on each axis.
+pub const LEAST_SIZE: f32 = 0.1;
+
 pub fn box_preview(gizmos: &mut Gizmos, points: &[Vec3], at: Vec3) {
     if let [first] = points {
         bounds_gizmo(gizmos, *first, at, Color::srgb_u8(40, 40, 200));

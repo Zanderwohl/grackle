@@ -97,6 +97,13 @@ impl EditorStairs {
         self.shape().frame()
     }
 
+    /// The four points as the flight reads them: the end and width point at the start's height.
+    fn levelled(&self) -> [Vec3; 4] {
+        let [start, end, width, height] = self.resolved;
+        let level = |at: Vec3| Vec3::new(at.x, start.y, at.z);
+        [start, level(end), level(width), height]
+    }
+
     fn label(index: usize) -> String {
         get!(LABELS[index])
     }
@@ -190,7 +197,7 @@ impl FeatureTrait for EditorStairs {
 
     fn get_point(&self, key: &str) -> Result<Vec3, PointResolutionError> {
         if let Some(index) = KEYS.iter().position(|k| *k == key) {
-            return Ok(self.resolved[index]);
+            return Ok(self.levelled()[index]);
         }
         let (u, w, h) = Self::derived(key).ok_or(PointResolutionError::NoSuchPoint)?;
         let frame = self.frame().map_err(|_| PointResolutionError::Other)?;
@@ -259,7 +266,7 @@ impl FeatureTrait for EditorStairs {
     fn picked_by(&self) -> crate::editor::editable::PickedBy { crate::editor::editable::PickedBy::Outside }
 
     fn debug_gizmos(&self, gizmos: &mut Gizmos) {
-        for (point, at) in self.points().into_iter().zip(self.resolved) {
+        for (point, at) in self.points().into_iter().zip(self.levelled()) {
             point.debug_gizmos(at, gizmos);
         }
         if self.frame().is_err() {
@@ -381,6 +388,21 @@ mod tests {
         let shape = stairs.stairs().unwrap();
         assert!(shape.walkable());
         assert!(!timeline.get_feature(&id).unwrap().is_broken());
+    }
+
+    /// Breaks if a feature measured from the end or width point lands off the flight's base.
+    #[test]
+    fn the_end_and_width_points_are_published_on_the_base() {
+        let mut stairs = EditorStairs::new(
+            PointRef::absolute(0.0, 1.0, 0.0),
+            PointRef::absolute(4.0, 2.5, 0.0),
+            PointRef::absolute(0.0, -0.7, 2.0),
+            PointRef::absolute(4.0, 3.0, 0.0),
+        );
+        stairs.resolve_references(&HashMap::new());
+        assert_eq!(stairs.get_point("end").unwrap(), Vec3::new(4.0, 1.0, 0.0));
+        assert_eq!(stairs.get_point("width").unwrap(), Vec3::new(0.0, 1.0, 2.0));
+        assert_eq!(stairs.get_point("height").unwrap(), Vec3::new(4.0, 3.0, 0.0));
     }
 
     #[test]

@@ -41,6 +41,7 @@ pub mod footprint;
 pub mod footprint_drag;
 pub mod path;
 pub mod path_drag;
+pub mod stairs_drag;
 pub mod movement;
 pub mod bakes;
 pub mod bake_job;
@@ -81,6 +82,7 @@ impl Plugin for ToolPlugin {
             .add_plugins(FootprintDragPlugin)
             .add_plugins(path::PathPlugin)
             .add_plugins(path_drag::PathDragPlugin)
+            .add_plugins(stairs_drag::StairsDragPlugin)
             .add_systems(Update, spectate_while_a_client);
     }
 }
