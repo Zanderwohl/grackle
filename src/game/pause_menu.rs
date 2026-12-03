@@ -130,7 +130,7 @@ fn show_or_hide(
     }
 
     let came_from = came_from.as_deref().copied().unwrap_or_default();
-    let leave = match role.as_deref().is_none_or(NetRole::is_authority) {
+    let leave = match role.as_deref().is_none_or(NetRole::edits_the_map) {
         false => get!("pause.disconnect"),
         true => get!("pause.return_to", "mode", came_from.after_a_round(role.as_deref()).name()),
     };
@@ -200,7 +200,7 @@ fn choose(
         // networked, since `back_to_the_map_editor_when_networked` runs after the request is applied.
         PauseItem::Leave => {
             let came_from = came_from.as_deref().copied().unwrap_or_default();
-            match role.as_deref().is_none_or(NetRole::is_authority) {
+            match role.as_deref().is_none_or(NetRole::edits_the_map) {
                 true => next.set(came_from.after_a_round(role.as_deref())),
                 false => {
                     requests.write(NetRequest::GoSolo);
@@ -474,7 +474,7 @@ mod tests {
     /// Breaks if the authority's way out of the menu does not end the round.
     #[test]
     fn the_host_goes_back_to_the_editor() {
-        let mut app = open_menu(NetRole::Listen { port: 27100 });
+        let mut app = open_menu(NetRole::Host { port: 27100 });
         assert!(labels(&mut app).contains(&get!("pause.return_to", "mode", AppMode::Editor.name())));
         activate(&mut app, PauseItem::Leave);
         app.update();

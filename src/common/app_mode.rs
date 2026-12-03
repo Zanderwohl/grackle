@@ -114,7 +114,7 @@ impl AppMode {
             return false;
         }
         if self == AppMode::Play || current == AppMode::Play {
-            return role.is_none_or(NetRole::is_authority);
+            return role.is_none_or(NetRole::edits_the_map);
         }
         true
     }
@@ -251,12 +251,14 @@ const GIVE_UP_AFTER: u32 = 8;
 /// `sync_entities`, and entering Play earlier builds an empty collision world.
 pub fn start_in_play(
     start: Res<StartInPlay>,
+    // A hosted server waits for its window to ask, after the window's bakes.
+    role: Option<Res<crate::common::net::NetRole>>,
     mut next: ResMut<NextState<AppMode>>,
     mut waited: Local<u32>,
     mut done: Local<bool>,
     rooms: Query<(), With<crate::tool::room::Room>>,
 ) {
-    if !start.0 || *done {
+    if !start.0 || *done || role.is_some_and(|role| role.serves()) {
         return;
     }
     *waited += 1;
@@ -317,7 +319,7 @@ mod tests {
 
     #[test]
     fn networked_only_the_map_editor_and_play_are_offered() {
-        let host = NetRole::Listen { port: 1 };
+        let host = NetRole::Host { port: 1 };
         let client = NetRole::Client { host: "example".into(), port: 1 };
         for role in [&host, &client] {
             for mode in [AppMode::Prop, AppMode::Animation, AppMode::Character, AppMode::Material, AppMode::Weapon, AppMode::Lang, AppMode::MainMenu] {
@@ -409,7 +411,7 @@ mod tests {
     /// one everybody else is playing.
     #[test]
     fn only_the_authority_starts_or_ends_a_round() {
-        let host = NetRole::Listen { port: 1 };
+        let host = NetRole::Host { port: 1 };
         let client = NetRole::Client { host: "example".into(), port: 1 };
         assert!(AppMode::Play.selectable_from(AppMode::Editor, Some(&host)));
         assert!(!AppMode::Play.selectable_from(AppMode::Editor, Some(&client)));

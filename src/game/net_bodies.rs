@@ -161,6 +161,7 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
         (Option<Res<AtAPicker>>, Query<(), With<LinkAtAPicker>>),
     ),
     standings: Query<&Standing>,
+    nobody_here: Option<Res<crate::game::respawn::NobodyHere>>,
 ) {
     // Not yet owed one counts as waiting, so identities are still made in the pre-game.
     let phase = crate::common::match_phase::phase_of(&phase);
@@ -205,7 +206,7 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
         who
     };
 
-    if ours.is_empty() {
+    if ours.is_empty() && nobody_here.is_none() {
         // The identity outlives the body, so a respawn is the same player on
         // the same team. `enter_play` drops it for a new match.
         let who = match us {

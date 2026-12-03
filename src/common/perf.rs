@@ -52,6 +52,7 @@ fn perf_ui(
     fixed: Res<Time<Fixed>>,
     real: Res<Time<Real>>,
     window: Query<&Window, With<PrimaryWindow>>,
+    net: Option<Res<crate::common::net_stats::NetStats>>,
     mut lang_rates: Local<LangRates>,
 ) {
     let ctx = contexts.ctx_mut();
@@ -135,6 +136,18 @@ fn perf_ui(
                             "misses", format!("{:.0}", lang_rates.misses),
                             "rotations", format!("{:.1}", lang_rates.rotations)),
                     );
+
+                    let ms = |duration: std::time::Duration| duration.as_secs_f64() * 1000.0;
+                    if let Some(link) = net.as_deref().and_then(|net| net.link) {
+                        row(get!("debug.perf.rtt"), format!("{:.1} ms, {:.1} ms", ms(link.rtt), ms(link.jitter)));
+                        row(get!("debug.perf.packets"), format!("{:.0}/s", link.packets_per_second));
+                        row(get!("debug.perf.rollbacks"), format!("{:.1}/s", link.rollbacks_per_second));
+                        row(get!("debug.perf.correction"), format!("{:.0} mm", link.correction * 1000.0));
+                    }
+                    if let Some(server) = net.as_deref().and_then(|net| net.server) {
+                        row(get!("debug.perf.server_tick"), format!("{:.2} ms, {:.2} ms", ms(server.last), ms(server.longest)));
+                        row(get!("debug.perf.server_missed"), format!("{} / {}", server.missed, server.ticks));
+                    }
 
                     if let Ok(window) = window.single() {
                         row(

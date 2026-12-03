@@ -290,7 +290,7 @@ fn serve_role(matches: &clap::ArgMatches) -> Result<Option<NetRole>, String> {
         .ok()
         .filter(|port| *port != 0)
         .ok_or_else(|| format!("--serve wants a port, not {port:?}"))?;
-    Ok(Some(NetRole::Listen { port }))
+    Ok(Some(NetRole::Host { port }))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -357,12 +357,12 @@ mod tests {
 
     #[test]
     fn serve_alone_takes_the_default_port() {
-        assert_eq!(parse(&["--serve"]).unwrap().net, NetRole::Listen { port: DEFAULT_PORT });
+        assert_eq!(parse(&["--serve"]).unwrap().net, NetRole::Host { port: DEFAULT_PORT });
     }
 
     #[test]
     fn serve_takes_a_port_when_given_one() {
-        assert_eq!(parse(&["--serve", "27016"]).unwrap().net, NetRole::Listen { port: 27016 });
+        assert_eq!(parse(&["--serve", "27016"]).unwrap().net, NetRole::Host { port: 27016 });
     }
 
     #[test]

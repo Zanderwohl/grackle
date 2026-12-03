@@ -10,9 +10,9 @@ use crate::get;
 /// Which end of the wire this process is.
 ///
 /// `Solo` is a real role with no socket, not a degenerate server: laying out a
-/// room must not need a loopback connection. `Listen` is `Solo` that also
-/// accepts connections; the host is still a player. A browser never hosts, so
-/// `Listen` does not exist on wasm.
+/// room must not need a loopback connection. While hosting, the window's `World` is `Host`, a
+/// client of the authority, which is `Listen` in a second `World` on its own thread
+/// (`crate::server`). A browser never hosts, so neither exists on wasm.
 ///
 /// Ask [`NetRole::is_authority`] rather than matching the variant, so a fourth
 /// role does not have to be found again in every match.
@@ -20,8 +20,12 @@ use crate::get;
 pub enum NetRole {
     #[default]
     Solo,
+    /// The authority of a hosted match, in the server's own `World`.
     #[cfg(not(target_arch = "wasm32"))]
     Listen { port: u16 },
+    /// The host's window: a client of its own server, which runs in this process.
+    #[cfg(not(target_arch = "wasm32"))]
+    Host { port: u16 },
     Client { host: String, port: u16 },
 }
 
@@ -33,6 +37,8 @@ impl NetRole {
             NetRole::Solo => true,
             #[cfg(not(target_arch = "wasm32"))]
             NetRole::Listen { .. } => true,
+            #[cfg(not(target_arch = "wasm32"))]
+            NetRole::Host { .. } => false,
             NetRole::Client { .. } => false,
         }
     }
@@ -41,13 +47,51 @@ impl NetRole {
         !matches!(self, NetRole::Solo)
     }
 
-    /// The port while hosting. Always `None` on wasm, which cannot host.
+    /// The port while hosting, in the server's `World` or the host's window. Always `None` on
+    /// wasm, which cannot host.
     pub fn hosting_port(&self) -> Option<u16> {
         match self {
             #[cfg(not(target_arch = "wasm32"))]
-            NetRole::Listen { port } => Some(*port),
+            NetRole::Listen { port } | NetRole::Host { port } => Some(*port),
             _ => None,
         }
+    }
+
+    /// Whether this `World` edits the map and bakes it: solo, or the host's window, which the
+    /// server app reads the bakes of from `cache/`. Also whether it may start and end a round,
+    /// which the host's window does by asking its server.
+    pub fn edits_the_map(&self) -> bool {
+        match self {
+            NetRole::Solo => true,
+            #[cfg(not(target_arch = "wasm32"))]
+            NetRole::Host { .. } => true,
+            _ => false,
+        }
+    }
+
+    /// Whether the server's map and files are another machine's: a client of somebody else's
+    /// server, not the host's window, whose packs and map are its server's.
+    pub fn takes_the_servers_files(&self) -> bool {
+        matches!(self, NetRole::Client { .. })
+    }
+
+    /// Whether this `World`'s bodies, corpses and props are replicated from a server: a client, or
+    /// the host's window.
+    pub fn takes_the_servers_world(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(self, NetRole::Host { .. }) {
+            return true;
+        }
+        matches!(self, NetRole::Client { .. })
+    }
+
+    /// Whether this `World` is the server clients are sent to: the hosted authority, never the
+    /// host's window.
+    pub fn serves(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return matches!(self, NetRole::Listen { .. });
+        #[cfg(target_arch = "wasm32")]
+        false
     }
 
     /// Localized display text; not for parsing or comparing.
@@ -55,7 +99,7 @@ impl NetRole {
         match self {
             NetRole::Solo => get!("net.role.solo"),
             #[cfg(not(target_arch = "wasm32"))]
-            NetRole::Listen { port } => get!("net.role.listen", "port", port),
+            NetRole::Listen { port } | NetRole::Host { port } => get!("net.role.listen", "port", port),
             NetRole::Client { host, port } => {
                 get!("net.role.client", "host", host, "port", port)
             }
@@ -164,7 +208,7 @@ pub fn apply_net_requests(mut requests: MessageReader<NetRequest>, mut role: Res
         let wanted = match request {
             NetRequest::GoSolo => NetRole::Solo,
             #[cfg(not(target_arch = "wasm32"))]
-            NetRequest::Host { port } => NetRole::Listen { port: *port },
+            NetRequest::Host { port } => NetRole::Host { port: *port },
             NetRequest::Join { host, port } => NetRole::Client {
                 host: host.clone(),
                 port: *port,
@@ -188,6 +232,16 @@ pub fn has_authority(role: Option<Res<NetRole>>) -> bool {
     role.is_none_or(|role| role.is_authority())
 }
 
+/// Run condition: [`NetRole::edits_the_map`], solo with no `NetPlugin`.
+pub fn edits_the_map(role: Option<Res<NetRole>>) -> bool {
+    role.is_none_or(|role| role.edits_the_map())
+}
+
+/// Run condition: [`NetRole::takes_the_servers_files`].
+pub fn takes_the_servers_files(role: Option<Res<NetRole>>) -> bool {
+    role.is_some_and(|role| role.takes_the_servers_files())
+}
+
 pub fn is_remote_client(role: Option<Res<NetRole>>) -> bool {
     !has_authority(role)
 }
@@ -195,7 +249,7 @@ pub fn is_remote_client(role: Option<Res<NetRole>>) -> bool {
 /// Run condition: there are clients to send things to. A run condition, not an
 /// early return, so `Added` filters still see what was added while solo.
 pub fn is_hosting(role: Option<Res<NetRole>>) -> bool {
-    role.is_some_and(|role| role.hosting_port().is_some())
+    role.is_some_and(|role| role.serves())
 }
 
 /// Whether `ip` is on this network rather than the internet: loopback, private (10/8,
@@ -289,7 +343,7 @@ mod tests {
         assert_eq!(*app.world().resource::<NetRole>(), NetRole::Solo);
 
         request(&mut app, NetRequest::Host { port: 27015 });
-        assert_eq!(*app.world().resource::<NetRole>(), NetRole::Listen { port: 27015 });
+        assert_eq!(*app.world().resource::<NetRole>(), NetRole::Host { port: 27015 });
 
         request(&mut app, NetRequest::Join { host: "example".into(), port: 40 });
         assert_eq!(

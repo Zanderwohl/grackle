@@ -132,7 +132,7 @@ impl Plugin for ResourceSyncPlugin {
                 Update,
                 (
                     (rebuild_the_manifest, send_the_manifest_to_new_clients, take_wants, take_receipts, send_chunks).chain(),
-                    (forget_the_server_when_not_a_client, (read_manifests, compare_some, read_chunks, mount_when_everything_is_stored).in_set(crate::common::net::NetSystems::Client)).chain(),
+                    (forget_the_server_when_not_a_client, (read_manifests, compare_some, read_chunks, mount_when_everything_is_stored).run_if(crate::common::net::takes_the_servers_files)).chain(),
                 ),
             );
     }
@@ -252,7 +252,7 @@ fn rebuild_the_manifest(
     file: Option<Res<crate::editor::panels::CurrentFilePath>>,
     catalog: Option<Res<crate::common::weapon::WeaponCatalog>>,
     editor: Option<Res<crate::prop::document::PropEditor>>,
-    sun: Option<Res<crate::tool::sun_bake::SunBake>>,
+    sun: (Option<Res<crate::tool::sun_bake::SunBake>>, Option<Res<crate::common::host_commands::HostLightmap>>),
     named: (Option<Res<crate::common::round_settings::ServerListing>>, Option<Res<crate::common::player_settings::PlayerSettings>>),
     postcards: Option<Res<PostcardFiles>>,
     server: Option<Single<&Endpoint, With<Server>>>,
@@ -266,7 +266,8 @@ fn rebuild_the_manifest(
     let Some(server) = server else { return Ok(()) };
 
     let saves = editor.map_or(0, |editor| editor.saves());
-    let lightmap = sun.and_then(|sun| sun.baked_hash());
+    let (sun, hosts_lightmap) = sun;
+    let lightmap = sun.and_then(|sun| sun.baked_hash()).or(hosts_lightmap.and_then(|hosts| hosts.0));
     let postcard_generation = postcards.as_ref().map_or(0, |postcards| postcards.generation);
     served.pending |= timeline.as_ref().is_some_and(|timeline| timeline.is_changed()) || metadata.as_ref().is_some_and(|metadata| metadata.is_changed());
     // A kept map's lock mounted or unmounted changes the files served under the same names.

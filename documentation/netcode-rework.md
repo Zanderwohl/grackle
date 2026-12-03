@@ -306,27 +306,262 @@ Shape:
   hosted match's authority is a second `World` on its own thread in the same process. What the
   rule protects still holds: no process boundary, no reload, no file round trip.
 
+### Design (written before the code)
+
+#### Roles
+
+`NetRole` gains a variant, so the existing sets keep meaning what they mean in each `World`:
+
+| `World` | Role | `is_authority` | `serves` | `hosting_port` |
+| --- | --- | --- | --- | --- |
+| window, solo | `Solo` | yes | no | none |
+| window, hosting | `Host { port }` | no | no | `port` |
+| server app | `Listen { port }` | yes | yes | `port` |
+| window, joined elsewhere | `Client { .. }` | no | no | none |
+
+`NetRequest::Host` and `--serve` now set `Host`; only the server app is ever `Listen`. So every
+system in `NetSystems::Authority` runs unchanged in the server app and never in the host's
+window, and every system in `NetSystems::Client` runs in the host's window. `is_hosting` (the run
+condition for sending, such as `replicate_what_is_networked`) and LAN discovery's responder ask
+`serves`; the menus and the hosting summary ask `hosting_port`. Three questions are new, because
+the host's window is a client that still does some of the authority's old work:
+
+- `NetRole::bakes_for_its_server()` (`Solo` or `Host`): the nav, sun and postcard bakes and
+  round prep run in the window, which has the renderer and the editor; the server reads what
+  they leave in `cache/`.
+- `NetRole::edits_its_server()` (`Host`): the editor stays editable, F5 and the Mode menu work,
+  and the window sends host commands (below) instead of setting `NextState<AppMode>`.
+- `NetRole::takes_the_servers_map()` (`Client` only): the host's window never adopts the map the
+  server sends back, which would reset its undo history and selection.
+
+#### What the authority reads that the window writes, and how each reaches the server app
+
+The server app is built on its thread from a `ServerSetup` gathered from the window when hosting
+starts; after that, everything reaches it as a **host command**: a Lightyear message on
+`ControlChannel`, client to server, believed only from the link entity marked `HostLink` (the
+crossbeam link the server spawns itself, so no remote client can send one).
+
+| State | Window-side writer today | In the server app |
+| --- | --- | --- |
+| `NetRole` | `apply_net_requests` | `Listen { port }`, fixed for the thread's life. |
+| `FeatureTimeline`, `MapMetadata`, `CurrentFilePath` (map name) | editor, tools, File menu, Metadata tab | Initial blueprint text and file stem in `ServerSetup`. Then `HostCommand::Map { blueprint, file }` (B's RON text, as `MapSnapshot`), sent by the same byte comparison and `RESEND_INTERVAL` as `broadcast_map_changes`, only outside Play (the map never changes in a round), and always just before a `Play` command on the same ordered channel. The server adopts it with `adopt_changes` and broadcasts it to every client as today. `GameRules`, `MovementRules` and `Palette` are derived from it there by the same ungated systems. |
+| `AppMode` | F5, Mode menu, pause menu, main menu, round prep, `--play` | The server app has two modes, `Editor` (between rounds) and `Play`. `HostCommand::Play` and `HostCommand::EndRound` set its `NextState<AppMode>`; `MatchMode` comes back to every client, the window included, which follows it as `follow_the_server` already does. `CameFrom` stays in the window. While hosting, the window offers only the map editor and Play, as now. |
+| `RoundSettings`, `ServerListing` | Round tab, `server.toml` | Initial values in `ServerSetup`; `HostCommand::RoundSettings` and `HostCommand::Listing` on each change. The window keeps writing the file. |
+| `BotsAtStartup`, `StartInPlay`, `StartSpectating`, `QuitAfterRounds`, `PlayAs`, `RecordRounds` | `launch.rs` from the command line | In `ServerSetup`. `--spectate` becomes the window's own spectate request, sent as any client's. `--rounds N` makes the server app exit after N rounds; the window quits when its thread ends. |
+| Host's `PlayerSettings` (name, color, auto-reload) | Settings window, onboarding | Sent by `PlayerSettingsSync` as any client's. The host's name, which LAN replies and the joining screen use when the listing has no name, rides in `HostCommand::Listing`. |
+| Host's input, team and class choices, chat, voice, spray, picker state | keyboard, pickers, chat window | Sent as any client's, over the crossbeam link. The server app has **no local player**: a `NobodyHere` resource stops `give_bodies_to_whoever_needs_one` from making an `OurIdentity`, and the `Chair::Ours` branches in team choice, class choice, chat and spray find nothing. They stay for `Solo`. |
+| Nav graph and sightlines (`NavBake`) | nav bake, in `ToolPlugin` | Baked by the window under round prep; read by the server from `cache/nav/{hash}.bin` with the map's hash. The cache loader moves out of `NavBakePlugin` into a plugin both apps add; the server never bakes. A missing file with bots enabled is a warning and a round with no bots, not a bake on the tick thread. |
+| Sun bake (`SunBake::baked_hash`, the lightmap) | sun bake | Read by the server from `cache/lightmap/{hash}.bin` when it rebuilds the manifest. |
+| Postcards (`CapturedPostcards`, `PostcardFiles`) | postcard bake (cameras) | The window still takes them; the server reads the chosen ones from `cache/postcards/{pack}/{map}/` whose `hash.txt` matches, prints them on its async pool as now and lists them in the manifest. `HostCommand::BakesLanded` tells it to look again. |
+| `BakeProgress` | room and sun bakes | Window only. Round prep sends `Play` instead of letting the transition through once the bakes it waits for are up to date, so the server only ever reads finished caches. |
+| `WeaponCatalog`, `ClassBuilds`, `Taunts`, clips, `PropCache` | weapon, character, animation and prop editors | Read from the same packs at the server app's `Startup`. None of those editors is offered while networked, so nothing changes them while a server runs. `HostCommand::PacksChanged` is there for when one is. |
+
+#### Plugins the server app adds
+
+The server app is `MinimalPlugins`, `StatesPlugin`, `InputPlugin` (several game systems read
+`ButtonInput` resources, empty here) and `AssetPlugin`, plus the authority halves of the game. No
+`LogPlugin` (the tracing subscriber is global and already set), no window, renderer, egui, audio,
+hanabi or picking. Today several plugins mix what the authority needs with what only a window
+draws, so they are split, each into a simulation half both apps add and a drawing half only the
+window adds:
+
+- `GamePlugin` → the simulation (step, collision, bodies, triggers, score, chat, teams, classes,
+  telemetry, rounds) and the HUD, pickers, pause menu, plates, kill feed and camera.
+- `SkeletonPlugin` → animator, hitboxes, weapons and damage (the head box follows the animated
+  head, so the server must animate) and body meshes, held models, hats, viewmodel.
+- `WorldPropPlugin` → instances, colliders and pickups and their drawing. `PropCache` bakes CSG
+  into `Mesh` assets; the server inits `Assets<Mesh>`, `Assets<Clip>` and the material asset
+  types without a renderer so the cache builds the same way and colliders come out identical.
+- `EditorStepsPlugin` → `FeatureTimeline`, `sync_entities`, `handle_edits` and the metadata
+  publishers, and the editor's undo, gizmos and egui input. `undo_redo` and
+  `checkpoint_when_idle` leave the Authority set for `edits_its_server`.
+- `ToolPlugin` → the nav cache loader and `AnimationGridPlugin`'s authority systems move out.
+- `SprayPlugin`, `PostcardSyncPlugin`, `SoundtrackPlugin` → the authority's relay and cues apart
+  from images and audio.
+
+Also added: `NetPlugin`, `NetTransportPlugin`, `NetBodiesPlugin`, the bot plugins,
+`PathWalkerPlugin`, `MatchCyclePlugin`, `CareerPlugin`'s authority half (none today: career is
+this machine's player's, so it stays in the window), and `LanDiscoveryPlugin`'s responder. The
+UDP socket (`ServerUdpIo`) is the server app's; the window's link is crossbeam only.
+
+The server app runs with an error handler that records each system skipped for a missing
+parameter, and a test fails if any system is skipped there (`the_server_app_runs_every_system`):
+a system the server needs but whose resource lives only in the window is then a test failure, not a
+silent gap.
+
+#### The thread
+
+`server::start` spawns the thread, which builds the `App` (an `App` is not `Send`), sets
+`TimeUpdateStrategy::FixedTimesteps(1)` so each `update` runs exactly one fixed tick and then
+`PostUpdate`'s send, runs its first two updates (schedule building, about 100 ms each in a debug
+build) before keeping time, then sleeps to each tick's deadline. A tick that starts more than a
+whole tick late is counted missed and the schedule restarts from now rather than running the lost
+ticks back to back. It sends a `TickReport` (ticks, missed, last and longest run time) for the
+`F3` overlay. The `ServerThread` is a component on the window's link entity.
+
+#### Closing and quitting
+
+- **Close Server** (`GoSolo` in the window): the window sends `HostCommand::Close` and keeps the
+  link entity as `Closing`. The server app runs today's close in its own `World` (`ServerClosing`
+  to every client, netcode stopped after 0.1 s, the server despawned after `CLOSING_SECONDS`)
+  and then writes `AppExit`, which ends the thread. The window drops the link once
+  `ServerThread::running()` is false, or after a second, detaching a thread that has not ended.
+  The window's own `hear_the_server_close` says nothing for a close it asked for.
+- **Quit**: `close_the_server_before_quitting` holds the exit, as now, until the thread has ended.
+- **The thread ends on its own** (a panic, `--rounds N`): the window sees `running()` false, and
+  reads it as a lost link ("Disconnected: the server stopped") or, after `--rounds`, quits.
+
+#### Tests
+
+`server::tests` builds the pair as the spike does: one function for the plugins both ends share,
+a `HostRecipe` (a function pointer the window's link uses to build the server app) for the
+server's extras, and the window updated on the test's thread at whatever frame rate the test
+wants. Tests that need to look inside the server's `World` send it a probe, a `fn(&mut World)`
+run between ticks with its answer sent back on a channel. The existing two-app UDP tests already
+model the server app and a remote client (`Listen` keeps its meaning) and stay. The conditioned
+harness is the server app on its thread, the window over crossbeam at 20 fps, and a remote client
+over UDP behind Lightyear's link conditioner.
+
+#### What the spike found
+
+`src/server/` and `a_body_walks_on_a_server_thread`: the server app is `GamePlugin`,
+`NetBodiesPlugin` and the transport on `MinimalPlugins`, on its own thread; the window is the
+same plugins as `Host`, connected over `CrossbeamIo` with netcode; the window chose a team, held
+`W` at 20 fps, and the server moved the body 2.6 m in about 1.3 s. Findings:
+
+- **Netcode works unchanged over crossbeam.** The server spawns the window's `LinkOf` with the
+  crossbeam half itself (`link_the_host`) once its server has started. UDP only sends to its own
+  `UdpLinkOfIO` children, so a crossbeam link and UDP links share one server entity.
+- **Pacing holds.** After the first two updates every tick ran in about 1 ms but one, which took
+  20 ms (the first body and the first full replication). In the debug build that is one missed
+  tick on a client joining; a real check under load is step 2's harness.
+- **The host's window skips `Joining`**: `JoiningPlugin` enters it only for `Client`. That is
+  right for the host, whose packs are the server's, so it mounts no session pack and copies
+  nothing into `downloads/`.
+- **No local player.** The server app made an `OurIdentity` (seat `Choosing`, a hue and an id)
+  for nobody, which LAN replies, team balance and hue choice count. Hence `NobodyHere`.
+- Not exercised by the spike: the map path (neither app had a `FeatureTimeline`), props, bots,
+  and states per second at the client.
+
+#### Costs, and whether the shape is still right
+
+The shape works: transport, thread, pacing and prediction needed no workaround. The costs:
+
+1. **Plugin splitting is most of the work.** Eight plugins mix simulation with drawing, and
+   splitting them touches files other areas own (F owns parts of `player.rs`). This is a one-time
+   cost and leaves a dedicated server one step away.
+2. **The host loses zero latency.** Its body is predicted and corrected like a remote client's,
+   and at a low frame rate its inputs reach the server in bursts, a frame late. That is what any
+   client on that machine would see, and D's correction and F's interpolation apply to it.
+3. **Two copies of the game data.** Both `World`s load the catalog, builds, clips, props and the
+   nav graph, and starting a server bakes every prop again on its thread (a second or two in a
+   debug build), during which the window says Connecting.
+4. **Shared process state** has to be safe across threads: the lang table and its cache, interned
+   class and chain names and the global task pools are already thread-safe, and the server's
+   async tasks (postcard printing, nav loading) share the compute pool with the window's bakes,
+   which delays those tasks but never a tick.
+
+None of these argues for another shape. The alternative, keeping one `World` and decoupling only
+the fixed loop, does not remove the frame from the send: replication runs in `PostUpdate`, once
+per frame.
+
+#### What was built, and where it differs from the design
+
+- **Role questions.** The three new questions are `NetRole::edits_the_map()` (`Solo` or `Host`:
+  the editor, undo, the bakes, round prep and postcard printing), `takes_the_servers_files()`
+  (`Client` only: adopting the server's map, resource sync's client half, dropping the nav graph)
+  and `takes_the_servers_world()` (`Client` or `Host`: what replication brought is dropped on
+  leaving). Undo, file shortcuts and the checkpoint moved from the Authority set to
+  `edits_the_map`, or the host's window would have lost undo.
+- **Host commands** are three messages in `src/common/host_commands.rs`, registered on every
+  build so the protocol hash matches a browser client's: `HostMap` (the blueprint text,
+  `FeatureTimeline::adoptions` and the file path), `HostCommand` (`Play`, `EndRound`,
+  `RoundSettings`, `Listing` with the host's name filled in, `Lightmap`, `PathLines`, `Close`) and
+  `HostPostcards` on `BulkChannel`. The server's half is `src/server/commands.rs`, reading only
+  from the `HostLink` entity.
+- **Mode requests.** `take_mode_requests` runs in `PreUpdate` after round prep's hold and before
+  `StateTransition`: a pending Play, or a pending map editor while the server plays, is reset and
+  sent to the server instead (after the map, on the same ordered channel). F5, the Mode menu, the
+  pause menu, `--play` and round prep all reach the server this way without knowing it is there.
+  The server's `start_in_play` waits for that request, so a `--serve --play` round starts after
+  the window's bakes.
+- **Postcards** are printed by the window, which takes the pictures, and sent as PNGs
+  (`HostPostcards`), not read from `cache/postcards/` by the server. The lightmap's hash is sent
+  by `HostCommand::Lightmap`, and resource sync serves `cache/lightmap/{hash}.bin` from it
+  (`HostLightmap`). `BakesLanded` and `PacksChanged` were not needed.
+- **No plugin was split.** `server::headless_base` registers `Mesh`, `Image`, `StandardMaterial`
+  and `Clip` assets and adds `GizmoPlugin`, and with that every system of `GamePlugin`,
+  `SkeletonPlugin`, `WorldPropPlugin` and `EditorStepsPlugin` runs on the server app;
+  `the_server_app_runs_every_system` plays the arena with seven bots through a match and finds
+  none skipped. The drawing systems run over empty queries there. Splitting them is still the way
+  to a smaller server, and nothing depends on it now.
+- **The nav graph.** The server adds `NavBakePlugin`, which reads `cache/nav/{hash}.bin`; with no
+  cache it bakes on the async compute pool, never the tick thread, and entering Play never waits
+  for it on the server (a warning instead). Its Bakes status is reported on the server too.
+- **Becoming Host** drops what the window simulated (`Networked` entities, bot seats and
+  `OurIdentity`, `hand_the_match_to_our_server`) and leaves Play; the server stands its own up.
+- **Closing.** `close_the_hosted_server` sends `Close` and keeps the link as
+  `ClosingHostedServer` until the thread ends or for `HOSTED_CLOSING_SECONDS` (1 s). The server
+  goes solo, which tells its clients, and its held `AppExit` goes through once they are told.
+  Quitting while hosting is held the same way. A thread that ends unasked is a lost link
+  ("The server this window was hosting stopped").
+- **The thread** runs its first four updates before keeping time.
+- **Tests** use statics rather than a probe to see inside the server's `World`.
+- **States per server tick.** The harness reads each remote body's replicon `ConfirmHistory`
+  and turns every confirmed replicon tick into a server `Tick` through
+  `ReplicationCheckpointMap`; every one resolved. Replicon discards a mutation that arrives after
+  a newer one unless the entity carries a marker registered with `need_history`, so the harness
+  puts one on the remote's bodies to count what arrived in any order. F's buffer will want the same
+  marker, or it loses out-of-order states.
+- **`F3`** shows round trip and jitter (Lightyear's `LinkStats`), packets in per second (counted
+  off the link before netcode reads it), rollbacks per second (`PredictionMetrics`), the largest
+  drawn correction on our body over the last second, and on the host's window the server's last
+  and longest tick and its missed ticks. Lightyear 0.31 keeps its packet-loss figure private, so
+  loss is not shown.
+
+Measured (`conditioned_link_states_per_second`, debug build, arena with four bots, the window at
+20.1 fps, the remote at 62.5 fps, 10 s): the server ran 640 ticks (64.0 a second) and missed none.
+The body the server moved on every tick reached the remote as 640 states of 640 (64.0 a second)
+with 20 ms latency each way and 4 ms jitter, and 631 of 640 (63.1 a second) with 1% loss added; a
+lost mutation is replaced by the next tick's and never resent. Bodies that stood still part of the
+time were sent only the ticks they changed on.
+
+- **Paths.** `drape_paths` lays a path onto baked room faces, which the server does not bake.
+  The window sends every path feature's draped line (`HostCommand::PathLines`, keyed by feature
+  id) whenever one changes, so always before `Play`, and the server lays each on its own path
+  entity (`lay_the_hosts_paths`). Chosen over baking room faces on the server because the room bake
+  is CSG per room plus meshes and materials, the lines are a few kilobytes, the map never changes
+  in a round, and the server then walks exactly the line the host sees.
+  `a_hosted_servers_path_walker_gets_a_line_and_walks` drapes a path in a window with the room
+  bake, hosts, and checks the server's walker walks 3 m of it.
+- **A kept map's lock.** The server runs `lock_kept_maps` too, on the file its host's map came
+  from (`HostMap::path`, in `ServerSetup` and in every map the window sends), so opening another
+  kept map remounts it there as in the window. `a_hosted_kept_map_serves_the_files_its_lock_names`
+  hosts a kept pack whose pistol differs from every local pack's and checks a client is sent it.
+
+Left out: loss in `F3`, above.
+
 Checklist:
 
-- [ ] Design pass, written here: an inventory of every resource the authority reads that the
+- [x] Design pass, written here: an inventory of every resource the authority reads that the
       window's `World` writes today, and how each reaches the server app. Known so far:
       `FeatureTimeline` and `MapMetadata` (edit message), `RoundSettings` and `ServerListing`
       (Round tab), the weapon catalog and saved props (`PacksChanged`, read from disk), the
       nav graph and sightlines (`cache/nav/{hash}.bin`, baked before F5 by round prep), the sun
       bake (`cache/lightmap/{hash}.bin`), `PlayerSettings` for the host's own name and color
       (sent as any client's are), `AppMode` transitions (the server owns `MatchMode`; the
-      window follows it as a client does).
-- [ ] Add Lightyear's `crossbeam` feature. Spike: a server app on a thread and a window client
+      window follows it as a client does). The full table is under "Design" above.
+- [x] Add Lightyear's `crossbeam` feature. Spike: a server app on a thread and a window client
       over crossbeam, one body walking.
-- [ ] Move `Listen` to start the server app and connect the window to it; `Close Server` and quit
+- [x] Move `Listen` to start the server app and connect the window to it; `Close Server` and quit
       stop the thread after `ServerClosing` is sent, as `close_the_old_link` does now.
-- [ ] Round prep (`round_prep.rs`) still holds F5 in the editor until bakes land, so the server
+- [x] Round prep (`round_prep.rs`) still holds F5 in the editor until bakes land, so the server
       app reads finished caches and never bakes on its tick thread.
-- [ ] A conditioned-link test harness: two apps over real sockets with Lightyear's link
+- [x] A conditioned-link test harness: two apps over real sockets with Lightyear's link
       conditioner (latency, jitter, loss). D and F tune against it.
-- [ ] Net stats in the `F3` overlay: RTT, loss, rollbacks per second, correction size, packets
+- [x] Net stats in the `F3` overlay: RTT, loss, rollbacks per second, correction size, packets
       per second, and the server thread's tick time.
-- [ ] Confirm received states can be matched to their server `Tick` through
+- [x] Confirm received states can be matched to their server `Tick` through
       `lightyear_replication::checkpoint`, which F's buffer needs.
 
 Done when: under the conditioned harness, with the host's window held at 20 fps, a remote

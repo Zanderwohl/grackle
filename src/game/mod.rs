@@ -293,7 +293,7 @@ fn toggle_mode(
     if !actions.just_pressed(crate::common::keybind::Action::ToggleMode) {
         return;
     }
-    if !role.as_deref().is_none_or(NetRole::is_authority) {
+    if !role.as_deref().is_none_or(NetRole::edits_the_map) {
         info!("The server decides when the match is played; F5 does nothing here.");
         return;
     }

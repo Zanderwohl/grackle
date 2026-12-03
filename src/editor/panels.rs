@@ -299,7 +299,7 @@ impl Plugin for EditorPanelPlugin {
                     .run_if(not(crate::common::library::showing(DocumentKind::Map))),
             )
             // Before the panel, so a chord is answered this frame.
-            .add_systems(Update, file_shortcuts.run_if(in_state(AppMode::Editor)).in_set(crate::common::net::NetSystems::Authority))
+            .add_systems(Update, file_shortcuts.run_if(in_state(AppMode::Editor)).run_if(crate::common::net::edits_the_map))
         ;
     }
 }
@@ -407,7 +407,7 @@ impl EditorPanels {
         // A client's map is the server's: a request queued before it joined (onboarding asks for
         // the demo scene) would stand a map over it that the server never corrects.
         let mut pending_file_op: Option<FileAction> =
-            current_file.requested_op.take().or_else(|| messages.library.take(DocumentKind::Map)).filter(|_| net_role.is_authority());
+            current_file.requested_op.take().or_else(|| messages.library.take(DocumentKind::Map)).filter(|_| net_role.edits_the_map());
         let mut wanted_mode: Option<AppMode> = None;
         let mut pending_edit: Option<EditAction> = None;
         // Read before the viewer borrows the timeline for the rest of the frame.
@@ -441,7 +441,7 @@ impl EditorPanels {
             wizard: &mut wizard,
             timeline_touched: false,
             metadata_touched: false,
-            spectating: !net_role.is_authority(),
+            spectating: !net_role.edits_the_map(),
             rounds: messages.rounds.view(),
             music: &messages.music,
             // Through `bypass_change_detection`: held every frame, it would read as changed every
@@ -454,13 +454,13 @@ impl EditorPanels {
             .resizable(false)
             .show(&mut viewport_ui, |ui| {
                 egui::MenuBar::new().ui(ui, |ui| {
-                    ui.add_enabled_ui(net_role.is_authority(), |ui| {
+                    ui.add_enabled_ui(net_role.edits_the_map(), |ui| {
                         file_menu(ui, DocumentKind::Map, messages.recent.of(DocumentKind::Map), &mut pending_file_op);
                     });
                     // Live for a client too, whose Settings hold its name; it can undo nothing.
-                    let edit_available = if net_role.is_authority() { edit_available } else { EditAvailability::default() };
+                    let edit_available = if net_role.edits_the_map() { edit_available } else { EditAvailability::default() };
                     edit_menu(ui, edit_available, &mut pending_edit);
-                    ui.add_enabled_ui(net_role.is_authority(), |ui| {
+                    ui.add_enabled_ui(net_role.edits_the_map(), |ui| {
                         // `Editor` spelled out: this system is gated on it.
                         mode_menu(ui, AppMode::Editor, Some(&net_role), &mut wanted_mode);
                     });

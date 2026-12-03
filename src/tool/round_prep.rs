@@ -55,7 +55,7 @@ fn asked_to_play(next: &NextState<AppMode>) -> bool {
 
 /// Before `StateTransition`, so a request made last frame is held before it is answered.
 #[allow(clippy::too_many_arguments)]
-fn hold_the_round_for_its_bakes(
+pub fn hold_the_round_for_its_bakes(
     mode: Res<State<AppMode>>,
     role: Option<Res<NetRole>>,
     mut next: ResMut<NextState<AppMode>>,
@@ -68,7 +68,7 @@ fn hold_the_round_for_its_bakes(
     settings: Option<Res<RoundSettings>>,
 ) {
     let settings = settings.as_deref();
-    if *mode.get() == AppMode::Play || !role.is_none_or(|role| role.is_authority()) {
+    if *mode.get() == AppMode::Play || !role.is_none_or(|role| role.edits_the_map()) {
         prep.since = None;
         return;
     }
