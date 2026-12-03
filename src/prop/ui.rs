@@ -41,6 +41,7 @@ use crate::prop::sketch_edit::{sketch_of, sketch_of_mut, SketchPick, SketchSessi
 use crate::common::class::Class;
 use crate::common::rotation::{aim_and_spin, euler_from_quat, from_aim_and_spin};
 use crate::common::reorder;
+use crate::common::list_row;
 use crate::common::shortcuts::chords;
 use crate::common::icons;
 use crate::common::toolbar::{self, Joins, Segment};
@@ -231,7 +232,7 @@ impl<'a> TabViewer for PropTabs<'a> {
 
     fn ui(&mut self, ui: &mut Ui, tab: &mut Self::Tab) {
         match tab {
-            PropTab::Features => feature_tree(ui, self.editor, self.build, self.session),
+            PropTab::Features => features_tab(ui, self.editor, self.build, self.session, self.requests, self.tool),
             PropTab::Inspector => match self.session.editing() {
                 Some(sketch) => sketch_inspector(ui, self.editor, self.session, sketch),
                 None => match self.tool {
@@ -600,6 +601,114 @@ struct Row {
     operands: Vec<(PropFeatureId, String)>,
 }
 
+/// Points of height the divider between features and products takes.
+const DIVIDER: f32 = 8.0;
+
+/// Neither list is dragged smaller than this share of the tab.
+const LEAST_SHARE: f32 = 0.1;
+
+/// The feature list above, the product list below, and a divider between
+/// them dragged to share the height; the products' share is kept in egui's memory.
+fn features_tab(
+    ui: &mut Ui,
+    editor: &mut PropEditor,
+    build: &PropBuild,
+    session: &mut SketchSession,
+    requests: &mut PropRequests,
+    tool: Option<Task>,
+) {
+    let share_id = Id::new("prop_products_share");
+    let share: f32 = ui.data_mut(|data| *data.get_persisted_mut_or(share_id, 0.5));
+    let room = (ui.available_height() - DIVIDER).max(1.0);
+    let width = ui.available_width();
+    let top = room * (1.0 - share);
+    ui.allocate_ui_with_layout(egui::vec2(width, top), egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.set_min_height(top);
+        ui.set_max_height(top);
+        feature_tree(ui, editor, build, session);
+    });
+
+    let (rect, divider) = ui.allocate_exact_size(egui::vec2(width, DIVIDER), egui::Sense::drag());
+    let lit = divider.hovered() || divider.dragged();
+    let stroke = match lit {
+        true => ui.visuals().widgets.active.fg_stroke,
+        false => ui.visuals().widgets.noninteractive.bg_stroke,
+    };
+    ui.painter().hline(rect.x_range(), rect.center().y, stroke);
+    if lit {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
+    }
+    if divider.dragged() {
+        let moved = (share - divider.drag_delta().y / room).clamp(LEAST_SHARE, 1.0 - LEAST_SHARE);
+        ui.data_mut(|data| data.insert_persisted(share_id, moved));
+    }
+
+    product_list(ui, editor, build, requests, tool);
+}
+
+/// Every body left standing. A click selects it, and with it the feature that
+/// made it last; while a tool waits, a click picks it for the tool.
+fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, requests: &mut PropRequests, tool: Option<Task>) {
+    ui.label(egui::RichText::new(get!("prop.panels.products")).strong());
+    let picked = editor.picked_bodies(&build.evaluated);
+    let rows: Vec<(BodyRef, String)> =
+        build.evaluated.bodies.iter().map(|(body, _)| (*body, editor.doc().product_name(*body))).collect();
+
+    enum ProductAction {
+        Click { body: BodyRef, extending: bool },
+        Rename { body: BodyRef, name: String },
+        Start { body: BodyRef, tool: Tool },
+    }
+    let mut action: Option<ProductAction> = None;
+    egui::ScrollArea::vertical().id_salt("prop_products").auto_shrink([false, false]).show(ui, |ui| {
+        if rows.is_empty() {
+            ui.label(egui::RichText::new(get!("prop.products.none")).weak());
+        }
+        for (body, name) in &rows {
+            let body = *body;
+            let row_id = Id::new(("prop_product_row", body));
+            let blank = |typed: &str| typed.is_empty().then(|| get!("prop.tree.name_blank"));
+            match list_row::renamable_row(ui, row_id, picked.contains(&body), name.as_str(), None, blank) {
+                list_row::RowEvent::Row(response) => {
+                    if response.clicked() {
+                        let extending = ui.input(|input| input.modifiers.command || input.modifiers.ctrl);
+                        action = Some(ProductAction::Click { body, extending });
+                    }
+                    response.context_menu(|ui| {
+                        if ui.button(get!("prop.tree.rename")).clicked() {
+                            ui.close_kind(UiKind::Menu);
+                            list_row::begin_rename(ui.ctx(), row_id, name);
+                        }
+                        ui.separator();
+                        for verb in [Tool::Move, Tool::Duplicate] {
+                            if ui.button(verb.name()).clicked() {
+                                ui.close_kind(UiKind::Menu);
+                                action = Some(ProductAction::Start { body, tool: verb });
+                            }
+                        }
+                    });
+                }
+                list_row::RowEvent::Renamed(typed) => action = Some(ProductAction::Rename { body, name: typed }),
+                list_row::RowEvent::Renaming | list_row::RowEvent::PutBack => {}
+            }
+        }
+    });
+
+    match action {
+        Some(ProductAction::Click { body, extending }) => match tool.is_some() || extending {
+            true => editor.toggle(Pick::Body(body)),
+            false => editor.select_pick(Pick::Body(body)),
+        },
+        Some(ProductAction::Rename { body, name }) => editor.edit(|doc| doc.name_product(body, &name)),
+        // With the product picked, the tool has what it needs and finishes as it starts.
+        Some(ProductAction::Start { body, tool }) => {
+            editor.select_pick(Pick::Body(body));
+            requests.task = Some(Task::Make(tool));
+        }
+        None => {}
+    }
+}
+
 fn feature_tree(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, session: &mut SketchSession) {
     // `PropDoc::dependants` and `legal_range` per row, without walking the list for each.
     let features = &editor.doc().features;
@@ -680,7 +789,7 @@ fn feature_tree(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, session
     let peeked_after = editor.peek().and_then(|id| entries.iter().position(|row| row.id == id));
     let shown_after = peeked_after.map_or(bar_after, |peek| peek.min(bar_after));
 
-    egui::ScrollArea::vertical().show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("prop_feature_rows").auto_shrink([false, false]).show(ui, |ui| {
         for (at, row) in entries.iter().enumerate() {
             let Row { id, enabled, dependants, sketch, .. } = *row;
             let name = &row.name;
@@ -695,8 +804,18 @@ fn feature_tree(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, session
             // through. A `Ui`'s own response is `Sense::hover()` and never
             // reports `secondary_clicked()`, hence the `.interact`.
             let past_the_bar = at > shown_after;
-            let response = ui
+            let row_id = Id::new(("prop_feature_row", id));
+            let renaming = list_row::is_renaming(ui.ctx(), row_id);
+            let mut renamed: Option<String> = None;
+            let drawn = ui
                 .horizontal(|ui| {
+                    if renaming {
+                        let blank = |typed: &str| typed.is_empty().then(|| get!("prop.tree.name_blank"));
+                        if let list_row::RowEvent::Renamed(typed) = list_row::renamable_row(ui, row_id, true, name.as_str(), None, blank) {
+                            renamed = Some(typed);
+                        }
+                        return;
+                    }
                     // Faded, since struck and weak already mean suppressed
                     // and eaten.
                     if past_the_bar {
@@ -728,8 +847,21 @@ fn feature_tree(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, session
                     ui.allocate_space(egui::vec2(ui.available_width(), 0.0));
 
                 })
-                .response
-                .interact(egui::Sense::click_and_drag());
+                .response;
+            // The field takes the clicks while renaming, so the row senses none.
+            let response = match renaming {
+                true => drawn,
+                false => drawn.interact(egui::Sense::click_and_drag()),
+            };
+            if let Some(typed) = renamed {
+                pending = Some(Box::new(move |editor: &mut PropEditor| {
+                    editor.edit(|doc| {
+                        if let Some(feature) = doc.feature_mut(id) {
+                            feature.name = typed;
+                        }
+                    });
+                }));
+            }
 
             rects.push((id, response.rect));
             // `dragged` stays true for the row the drag began on after the
@@ -783,6 +915,11 @@ fn feature_tree(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, session
                 if sketch && ui.button(get!("prop.sketch.edit")).clicked() {
                     ui.close_kind(UiKind::Menu);
                     edit_sketch = Some(id);
+                }
+
+                if ui.button(get!("prop.tree.rename")).clicked() {
+                    ui.close_kind(UiKind::Menu);
+                    list_row::begin_rename(ui.ctx(), row_id, name);
                 }
 
                 // Names the action, not the state: a state label reads as a
@@ -995,6 +1132,10 @@ fn toolbar(
 
     tool_family(ui, "prop_combine", &BooleanOp::ALL.map(Tool::Combine), active, requests);
     tool_button(ui, Tool::Mirror, active, requests, Joins::NONE);
+    toolbar::cluster(ui, |ui| {
+        tool_button(ui, Tool::Move, active, requests, Joins::RIGHT);
+        tool_button(ui, Tool::Duplicate, active, requests, Joins::LEFT);
+    });
     tool_family(ui, "prop_pattern", &[Tool::LinearPattern, Tool::RadialPattern], active, requests);
 
     toolbar::cluster(ui, |ui| {
@@ -1503,13 +1644,9 @@ fn feature_name(editor: &PropEditor, id: PropFeatureId) -> String {
     editor.doc().feature(id).map(|feature| feature.name.clone()).unwrap_or_else(|| get!("prop.inspector.missing", "id", id))
 }
 
-/// A body by its feature's name, numbered from one when the feature made several.
+/// A body by its product name; see [`PropDoc::product_name`].
 fn body_name(editor: &PropEditor, body: BodyRef) -> String {
-    let name = feature_name(editor, body.feature);
-    match body.of {
-        1 => name,
-        of => get!("prop.inspector.body_of", "name", name, "index", body.index + 1, "of", of),
-    }
+    editor.doc().product_name(body)
 }
 
 /// Elements are counted from one, as a person counts corners.
@@ -1649,10 +1786,11 @@ fn line_inspector(ui: &mut Ui, editor: &PropEditor, build: &PropBuild, pick: &Pi
     });
 }
 
+/// The field's name with Pick at the right, then each referent on a line of its own.
 fn reference_row(
     ui: &mut Ui,
     label: String,
-    shown: String,
+    shown: Vec<String>,
     feature: PropFeatureId,
     field: usize,
     tool: Option<Task>,
@@ -1660,14 +1798,23 @@ fn reference_row(
 ) {
     ui.horizontal(|ui| {
         ui.label(label);
-        ui.label(egui::RichText::new(shown).strong());
-        let task = Task::Repick { feature, field };
-        let picking = tool == Some(task);
-        if ui.selectable_label(picking, get!("prop.inspector.repick")).clicked() {
-            match picking {
-                true => requests.cancel = true,
-                false => requests.task = Some(task),
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let task = Task::Repick { feature, field };
+            let picking = tool == Some(task);
+            if ui.selectable_label(picking, get!("prop.inspector.repick")).clicked() {
+                match picking {
+                    true => requests.cancel = true,
+                    false => requests.task = Some(task),
+                }
             }
+        });
+    });
+    ui.indent(("reference_rows", feature, field), |ui| {
+        if shown.is_empty() {
+            ui.label(egui::RichText::new(get!("prop.tool.none_selected")).weak());
+        }
+        for referent in shown {
+            ui.label(egui::RichText::new(referent).strong());
         }
     });
 }
@@ -1715,30 +1862,28 @@ fn feature_inspector(
             .unwrap_or_else(|| get!("prop.sketch.region_label", "id", region));
         format!("{} {}", feature_name(editor, sketch), label)
     };
-    let any_label = |reference: &AnyRef| match (reference, Pick::of_any(reference)) {
-        (AnyRef::Regions { sketch, entries }, _) => {
-            entries.iter().map(|region| region_label(*sketch, *region)).collect::<Vec<_>>().join(", ")
-        }
-        (_, Some(pick)) => pick_label(editor, build, &pick),
-        (_, None) => get!("prop.picks.origin"),
+    let any_labels = |reference: &AnyRef| match (reference, Pick::of_any(reference)) {
+        (AnyRef::Regions { sketch, entries }, _) => entries.iter().map(|region| region_label(*sketch, *region)).collect(),
+        (_, Some(pick)) => vec![pick_label(editor, build, &pick)],
+        (_, None) => vec![get!("prop.picks.origin")],
     };
-    let profile_rows: Vec<(String, String)> = match &edited.op {
+    let profile_rows: Vec<(String, Vec<String>)> = match &edited.op {
         FeatureOp::Loft { profiles, .. } => profiles
             .iter()
             .map(|profile| {
                 let start = match &profile.start {
-                    Some(point) => any_label(&AnyRef::Point(point.clone())),
-                    None => get!("prop.loft.nearest"),
+                    Some(point) => any_labels(&AnyRef::Point(point.clone())),
+                    None => vec![get!("prop.loft.nearest")],
                 };
                 (region_label(profile.sketch, profile.region), start)
             })
             .collect(),
         _ => vec![],
     };
-    // What every field names now, by index; empty while unset.
-    let shown: Vec<String> =
-        edited.op.fields().iter().map(|field| field.refs.iter().map(any_label).collect::<Vec<_>>().join(", ")).collect();
-    let rows: Vec<(String, String, usize)> = edited
+    // What every field names now, one line per referent, by index; empty while unset.
+    let shown: Vec<Vec<String>> =
+        edited.op.fields().iter().map(|field| field.refs.iter().flat_map(any_labels).collect()).collect();
+    let rows: Vec<(String, Vec<String>, usize)> = edited
         .op
         .fields()
         .iter()
@@ -1753,6 +1898,17 @@ fn feature_inspector(
         }
         _ => None,
     };
+    // Standing bodies this feature made, with their names, for the Product section.
+    let products: Vec<(BodyRef, String)> = build
+        .evaluated
+        .bodies
+        .iter()
+        .map(|(body, _)| *body)
+        .filter(|body| body.feature == selected)
+        .map(|body| (body, editor.doc().product_name(body)))
+        .collect();
+    let mut renamed: Option<(BodyRef, String)> = None;
+    let pivot = build.evaluated.pivots.iter().find(|(id, _)| *id == selected).map(|(_, at)| *at);
     let materials = materials_before(editor.doc(), selected);
     publish_material_choices(ui.ctx(), &materials);
     let feature = &mut edited;
@@ -1773,6 +1929,23 @@ fn feature_inspector(
             // action, a checkbox names a state.
             changed |= ui.checkbox(&mut feature.enabled, get!("prop.inspector.active")).changed();
         });
+        if feature.op.makes_body() {
+            section(ui, "product", get!("prop.inspector.sections.product"), |ui| {
+                if products.is_empty() {
+                    ui.label(egui::RichText::new(get!("prop.inspector.product_consumed")).weak());
+                }
+                for (body, name) in &products {
+                    ui.horizontal(|ui| {
+                        ui.label(get!("prop.inspector.name"));
+                        let mut text = name.clone();
+                        let field = ui.add(egui::TextEdit::singleline(&mut text).id_salt(("product_name", *body)));
+                        if field.changed() {
+                            renamed = Some((*body, text));
+                        }
+                    });
+                }
+            });
+        }
         if !rows.is_empty() {
             section(ui, "references", get!("prop.inspector.sections.references"), |ui| {
                 for (label, shown, index) in &rows {
@@ -1876,7 +2049,7 @@ fn feature_inspector(
                 section(ui, "extent", get!("prop.inspector.sections.extent"), |ui| {
                     let along = match direction {
                         Some(_) => shown[1].clone(),
-                        None => get!("prop.extrude.normal"),
+                        None => vec![get!("prop.extrude.normal")],
                     };
                     reference_row(ui, get!("prop.inspector.direction"), along, selected, 1, tool, requests);
                     if direction.is_some() && ui.small_button(get!("prop.extrude.clear")).clicked() {
@@ -1938,6 +2111,11 @@ fn feature_inspector(
             }
             boolean @ (FeatureOp::Union { .. } | FeatureOp::Subtract { .. } | FeatureOp::Intersect { .. }) => {
                 section(ui, "operands", get!("prop.inspector.sections.operands"), |ui| {
+                    if let FeatureOp::Union { keep_tools, .. } | FeatureOp::Subtract { keep_tools, .. } | FeatureOp::Intersect { keep_tools, .. } =
+                        boolean
+                    {
+                        changed |= ui.checkbox(keep_tools, get!("prop.inspector.keep_tools")).changed();
+                    }
                     let mut op = match boolean {
                         FeatureOp::Union { .. } => BooleanOp::Union,
                         FeatureOp::Subtract { .. } => BooleanOp::Subtract,
@@ -1960,6 +2138,19 @@ fn feature_inspector(
                     changed |= ui
                         .checkbox(keep_original, get!("prop.inspector.keep_original"))
                         .changed();
+                });
+            }
+            FeatureOp::Transform { keep_original, by, .. } => {
+                section(ui, "transform", get!("prop.inspector.sections.transform"), |ui| {
+                    changed |= vec3_ui(ui, get!("prop.transform.offset"), &mut by.origin, 0.001, "m");
+                    changed |= degrees_ui(ui, get!("prop.transform.rotation"), &mut by.rotation);
+                    if let Some(pivot) = pivot {
+                        ui.horizontal(|ui| {
+                            ui.label(get!("prop.transform.pivot"));
+                            ui.label(format!("{:.4}, {:.4}, {:.4} m", pivot.x, pivot.y, pivot.z));
+                        });
+                    }
+                    changed |= ui.checkbox(keep_original, get!("prop.inspector.keep_original")).changed();
                 });
             }
             FeatureOp::Material { surface } => {
@@ -2051,6 +2242,11 @@ fn feature_inspector(
     }
     if let Some(action) = region_action {
         apply_region_action(editor, action);
+    }
+    // Through a gesture, so typing a name is one undo step.
+    if let Some((body, name)) = renamed {
+        editor.begin_gesture();
+        editor.doc_mut().name_product(body, &name);
     }
 }
 
@@ -3285,18 +3481,18 @@ fn sweep_op_ui(
 /// A boolean as another operation, keeping its operands in order: the first
 /// is a subtraction's target and the rest its tools.
 fn reshaped(op: &FeatureOp, to: BooleanOp) -> FeatureOp {
-    let all: Vec<BodyRef> = match op {
-        FeatureOp::Union { bodies } | FeatureOp::Intersect { bodies } => bodies.clone(),
-        FeatureOp::Subtract { targets, tools } => targets.iter().chain(tools).copied().collect(),
+    let (all, keep_tools): (Vec<BodyRef>, bool) = match op {
+        FeatureOp::Union { bodies, keep_tools } | FeatureOp::Intersect { bodies, keep_tools } => (bodies.clone(), *keep_tools),
+        FeatureOp::Subtract { targets, tools, keep_tools } => (targets.iter().chain(tools).copied().collect(), *keep_tools),
         _ => return op.clone(),
     };
     match to {
-        BooleanOp::Union => FeatureOp::Union { bodies: all },
-        BooleanOp::Intersect => FeatureOp::Intersect { bodies: all },
+        BooleanOp::Union => FeatureOp::Union { keep_tools, bodies: all },
+        BooleanOp::Intersect => FeatureOp::Intersect { keep_tools, bodies: all },
         BooleanOp::Subtract => {
             let mut targets = all;
             let tools = targets.split_off(targets.len().min(1));
-            FeatureOp::Subtract { targets, tools }
+            FeatureOp::Subtract { keep_tools, targets, tools }
         }
     }
 }
@@ -3306,7 +3502,7 @@ fn reshaped(op: &FeatureOp, to: BooleanOp) -> FeatureOp {
 fn end_ui(
     ui: &mut Ui,
     end: &mut End,
-    shown: &str,
+    shown: &[String],
     feature: PropFeatureId,
     field: usize,
     tool: Option<Task>,
@@ -3331,7 +3527,7 @@ fn end_ui(
     });
     match end {
         End::Distance { distance } => changed |= drag(ui, get!("prop.inspector.distance"), distance, 0.001, "m"),
-        End::UpTo { .. } => reference_row(ui, get!("prop.extrude.up_to"), shown.to_string(), feature, field, tool, requests),
+        End::UpTo { .. } => reference_row(ui, get!("prop.extrude.up_to"), shown.to_vec(), feature, field, tool, requests),
         End::ThroughAll => {}
     }
     changed

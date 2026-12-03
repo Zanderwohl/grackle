@@ -205,6 +205,14 @@ pub enum PlaneSource {
     Face(GeomRef),
 }
 
+/// A product's name, given in the Features tab's product list or the
+/// Inspector.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ProductName {
+    pub name: String,
+    pub body: BodyRef,
+}
+
 /// Bounded because each step is a whole document.
 const UNDO_DEPTH: usize = 256;
 
@@ -244,6 +252,11 @@ pub struct PropDoc {
     /// Parents first. See [`crate::prop::rig`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bones: Vec<crate::prop::rig::PropBone>,
+    /// Names given to products, the bodies left standing. A product with
+    /// none takes the name given to the body it was made from, else its
+    /// feature's; see [`PropDoc::product_name`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub products: Vec<ProductName>,
     /// Fire, reload, deploy. Here rather than in `weapons/{key}.toml` because a clip
     /// is stated relative to the hold.
     ///
@@ -270,6 +283,7 @@ impl PropDoc {
             stand_in: None,
             next_id: 0,
             bones: vec![],
+            products: vec![],
             animations: ClipSet::default(),
         }
     }
@@ -310,6 +324,46 @@ impl PropDoc {
         Some(new)
     }
 
+    /// The name given to `body`, else to the body it was made from (a cut
+    /// barrel keeps the barrel's name), else its feature's, numbered when the
+    /// feature made several.
+    pub fn product_name(&self, body: BodyRef) -> String {
+        let mut at = body;
+        // Each step goes to an earlier feature, so a well-formed list ends;
+        // the bound is for one that is not.
+        for _ in 0..=self.features.len() {
+            if let Some(named) = self.products.iter().find(|product| product.body == at) {
+                return named.name.clone();
+            }
+            match self.feature(at.feature).and_then(|feature| feature.op.source_of(at.index)) {
+                Some(source) if source.feature != at.feature => at = source,
+                _ => break,
+            }
+        }
+        self.unnamed_product(body)
+    }
+
+    /// What [`Self::product_name`] falls back to.
+    pub fn unnamed_product(&self, body: BodyRef) -> String {
+        let name = self
+            .feature(body.feature)
+            .map(|feature| feature.name.clone())
+            .unwrap_or_else(|| crate::get!("prop.inspector.missing", "id", body.feature));
+        match body.of {
+            1 => name,
+            of => crate::get!("prop.inspector.body_of", "name", name, "index", body.index + 1, "of", of),
+        }
+    }
+
+    /// A blank name, or the one it would have anyway, clears it.
+    pub fn name_product(&mut self, body: BodyRef, name: &str) {
+        self.products.retain(|product| product.body != body);
+        let name = name.trim();
+        if !name.is_empty() && name != self.product_name(body) {
+            self.products.push(ProductName { body, name: name.to_owned() });
+        }
+    }
+
     pub fn feature(&self, id: PropFeatureId) -> Option<&PropFeature> {
         self.features.iter().find(|feature| feature.id == id)
     }
@@ -324,6 +378,7 @@ impl PropDoc {
 
     pub fn remove(&mut self, id: PropFeatureId) {
         self.features.retain(|feature| feature.id != id);
+        self.products.retain(|product| product.body.feature != id);
         self.prune_sketch_regions();
     }
 
@@ -655,9 +710,19 @@ impl PropEditor {
         self.picks.iter().filter_map(|pick| pick.body(evaluated)).collect()
     }
 
-    /// A feature picked as a whole — from the feature list, or just made.
+    /// A feature picked as a whole — from the feature list, or just made:
+    /// every body it makes, the first last so it is the primary.
     pub fn select(&mut self, id: PropFeatureId) {
-        self.picks = vec![self.pick_for(id)];
+        self.picks = self.picks_for(id);
+    }
+
+    /// Every body feature `id` makes, its first last; a feature making none
+    /// is [`Self::pick_for`].
+    fn picks_for(&self, id: PropFeatureId) -> Vec<Pick> {
+        match self.doc.feature(id).map(|feature| (feature.op.makes_body(), feature.op.bodies_made())) {
+            Some((true, of)) if of > 1 => (0..of).rev().map(|index| Pick::Body(BodyRef { feature: id, index, of })).collect(),
+            _ => vec![self.pick_for(id)],
+        }
     }
 
     /// What picking feature `id` as a whole means: a plane feature is picked
@@ -694,8 +759,13 @@ impl PropEditor {
         }
     }
 
+    /// Every body of the feature in, or every one out if any was in.
     pub fn toggle_selected(&mut self, id: PropFeatureId) {
-        self.toggle(self.pick_for(id));
+        let all = self.picks_for(id);
+        match self.picks.iter().any(|pick| all.contains(pick)) {
+            true => self.picks.retain(|pick| !all.contains(pick)),
+            false => self.picks.extend(all),
+        }
     }
 
     pub fn unpick(&mut self, pick: &Pick) {
@@ -965,7 +1035,7 @@ mod tests {
             placement: Placement { origin: [0.0, 0.0, 0.0], rotation: [1.5708, 0.0, 0.0] },
             surface: Surface::default(),
         });
-        let drilled = doc.push(FeatureOp::Subtract { targets: vec![BodyRef::whole(tube)], tools: vec![BodyRef::whole(bore)] });
+        let drilled = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(tube)], tools: vec![BodyRef::whole(bore)] });
         doc.push(FeatureOp::Mirror {
             targets: vec![BodyRef::whole(drilled)],
             about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
@@ -982,6 +1052,50 @@ mod tests {
         let text = to_text(&doc).expect("a prop serializes");
         let back = parse(&text).unwrap_or_else(|e| panic!("{e}\n---\n{text}"));
         assert_eq!(doc, back);
+    }
+
+    /// Written after the `[[features]]` tables, they would be read back into the last feature.
+    #[test]
+    fn product_names_and_a_transform_survive_a_save() {
+        let mut doc = sample();
+        let drilled = BodyRef::whole(PropFeatureId(2));
+        doc.name_product(drilled, "Barrel");
+        let mirrored = BodyRef::whole(PropFeatureId(3));
+        doc.push(FeatureOp::Transform { keep_original: true, targets: vec![mirrored], by: Placement::at(0.0, 0.1, 0.0) });
+        let text = to_text(&doc).unwrap();
+        let back = parse(&text).unwrap_or_else(|e| panic!("{e}\n---\n{text}"));
+        assert_eq!(doc, back, "{text}");
+    }
+
+    #[test]
+    fn a_product_keeps_the_name_of_the_body_it_was_made_from() {
+        let mut doc = sample();
+        let tube = BodyRef::whole(PropFeatureId(0));
+        let drilled = BodyRef::whole(PropFeatureId(2));
+        assert_eq!(doc.product_name(drilled), doc.feature(PropFeatureId(2)).unwrap().name, "unnamed is the feature's name");
+        doc.name_product(tube, "Barrel");
+        assert_eq!(doc.product_name(drilled), "Barrel", "the cut forgot the barrel's name");
+        doc.name_product(drilled, "Bored barrel");
+        assert_eq!(doc.product_name(drilled), "Bored barrel");
+        // Typing back what it would be called anyway leaves no entry behind.
+        doc.name_product(drilled, "Barrel");
+        assert_eq!(doc.products.len(), 1);
+        doc.remove(PropFeatureId(0));
+        assert!(doc.products.is_empty(), "a deleted feature's product name stayed");
+    }
+
+    #[test]
+    fn selecting_a_feature_picks_every_body_it_makes() {
+        let mut editor = PropEditor::default();
+        let (a, b) = editor.edit(|doc| (doc.push(FeatureOp::default()), doc.push(FeatureOp::default())));
+        let cut = editor.edit(|doc| {
+            doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(a), BodyRef::whole(b)], tools: vec![] })
+        });
+        editor.select(cut);
+        let body = |index| Pick::Body(BodyRef { feature: cut, index, of: 2 });
+        assert_eq!(editor.picks(), &[body(1), body(0)], "the first body is the primary");
+        editor.toggle_selected(cut);
+        assert!(editor.picks().is_empty(), "toggling took out only some of them");
     }
 
     /// The nested tag is the kind of thing TOML gets wrong quietly.
@@ -1089,7 +1203,7 @@ mod tests {
         let mut doc = PropDoc::new("x");
         let a = doc.push(FeatureOp::default());
         let b = doc.push(FeatureOp::default());
-        let cut = doc.push(FeatureOp::Subtract { targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
+        let cut = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
         let mirrored = doc.push(FeatureOp::Mirror {
             targets: vec![BodyRef::whole(cut)],
             about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
@@ -1113,7 +1227,7 @@ mod tests {
         let mut doc = PropDoc::new("x");
         let a = doc.push(FeatureOp::default());
         let b = doc.push(FeatureOp::default());
-        let cut = doc.push(FeatureOp::Subtract { targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
+        let cut = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
         let spare = doc.push(FeatureOp::default());
 
         // Indices count the list with the moved feature lifted out.
@@ -1127,7 +1241,7 @@ mod tests {
         let mut doc = PropDoc::new("x");
         let a = doc.push(FeatureOp::default());
         let b = doc.push(FeatureOp::default());
-        let cut = doc.push(FeatureOp::Subtract { targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
+        let cut = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
         doc.push(FeatureOp::default());
 
         doc.move_to(cut, 0);
@@ -1168,9 +1282,9 @@ mod tests {
         let mut doc = PropDoc::new("x");
         let a = doc.push(solid(0.0));
         let b = doc.push(solid(0.1));
-        let cut = doc.push(FeatureOp::Subtract { targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
+        let cut = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
         let c = doc.push(solid(0.05));
-        let joined = doc.push(FeatureOp::Union { bodies: vec![BodyRef::whole(cut), BodyRef::whole(c)] });
+        let joined = doc.push(FeatureOp::Union { keep_tools: false, bodies: vec![BodyRef::whole(cut), BodyRef::whole(c)] });
         doc.push(FeatureOp::Mirror {
             targets: vec![BodyRef::whole(joined)],
             about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
@@ -1575,7 +1689,7 @@ radius = 0.3
         let mut doc = PropDoc::new("test");
         let a = doc.push(FeatureOp::default());
         let b = doc.push(FeatureOp::default());
-        let cut = doc.push(FeatureOp::Subtract { targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
+        let cut = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(a)], tools: vec![BodyRef::whole(b)] });
         let problems_before = doc.evaluate().problems.len();
 
         let copy = doc.duplicate(a, "A copy".into()).expect("a primitive copies");
@@ -1774,8 +1888,8 @@ tint = [0.5, 0.5, 0.5]
         let doc = parse(text).expect("the old form reads");
         let ops: Vec<&FeatureOp> = doc.features.iter().map(|f| &f.op).collect();
         let a = BodyRef::whole(PropFeatureId(0));
-        assert_eq!(*ops[1], FeatureOp::Subtract { targets: vec![a], tools: vec![a] });
-        assert_eq!(*ops[2], FeatureOp::Union { bodies: vec![BodyRef::whole(PropFeatureId(1)), a] });
+        assert_eq!(*ops[1], FeatureOp::Subtract { keep_tools: false, targets: vec![a], tools: vec![a] });
+        assert_eq!(*ops[2], FeatureOp::Union { keep_tools: false, bodies: vec![BodyRef::whole(PropFeatureId(1)), a] });
         assert!(matches!(ops[3], FeatureOp::Paint { targets, .. } if *targets == vec![BodyRef::whole(PropFeatureId(2))]));
     }
 

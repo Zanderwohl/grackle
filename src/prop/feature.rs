@@ -240,12 +240,38 @@ pub enum FeatureOp {
         profiles: Vec<Profile>,
         surface: Surface,
     },
-    /// Every body joined into one.
-    Union { bodies: Vec<BodyRef> },
-    /// Every tool taken out of each target: one body per target.
-    Subtract { targets: Vec<BodyRef>, tools: Vec<BodyRef> },
-    /// What every body shares.
-    Intersect { bodies: Vec<BodyRef> },
+    /// Every body joined into one. With `keep_tools`, every body after the
+    /// first is left standing as it was.
+    Union {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keep_tools: bool,
+        bodies: Vec<BodyRef>,
+    },
+    /// Every tool taken out of each target: one body per target. With
+    /// `keep_tools`, the tools are left standing as they were.
+    Subtract {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keep_tools: bool,
+        targets: Vec<BodyRef>,
+        tools: Vec<BodyRef>,
+    },
+    /// What every body shares. `keep_tools` as for [`FeatureOp::Union`].
+    Intersect {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keep_tools: bool,
+        bodies: Vec<BodyRef>,
+    },
+    /// Each target moved and turned about the center of the targets' box, as
+    /// they stood when this runs: one body per target. With `keep_original`
+    /// the targets are left standing, so this is a copy.
+    Transform {
+        #[serde(default)]
+        keep_original: bool,
+        targets: Vec<BodyRef>,
+        /// `origin` is how far the pivot moves; `rotation` turns about it.
+        #[serde(default)]
+        by: Placement,
+    },
     /// Each target about a plane, as it stood when this runs: one body per
     /// target.
     Mirror {
@@ -443,6 +469,7 @@ impl FeatureOp {
             FeatureOp::Subtract { .. } => BooleanOp::Subtract.name(),
             FeatureOp::Intersect { .. } => BooleanOp::Intersect.name(),
             FeatureOp::Mirror { .. } => get!("prop.features.mirror"),
+            FeatureOp::Transform { .. } => get!("prop.features.transform"),
             FeatureOp::Paint { .. } => get!("prop.features.paint"),
             FeatureOp::Pattern { .. } => get!("prop.features.pattern"),
             FeatureOp::Plane { .. } => get!("prop.features.plane"),
@@ -521,10 +548,11 @@ impl FeatureOp {
             .chain(profiles.iter().map(|p| unpicked("prop.loft.start", slot::POINT, p.start.iter().cloned().map(AnyRef::Point).collect())))
             .chain(std::iter::once(operand(op, targets)))
             .collect(),
-            FeatureOp::Union { bodies: list } | FeatureOp::Intersect { bodies: list } => {
+            FeatureOp::Union { bodies: list, .. } | FeatureOp::Intersect { bodies: list, .. } => {
                 vec![bodies("prop.inspector.bodies", slot::BODIES_2, list)]
             }
-            FeatureOp::Subtract { targets, tools } => vec![
+            FeatureOp::Transform { targets, .. } => vec![bodies("prop.inspector.targets", slot::BODIES, targets)],
+            FeatureOp::Subtract { targets, tools, .. } => vec![
                 bodies("prop.inspector.targets", slot::TARGETS, targets),
                 bodies("prop.inspector.tools", slot::TOOLS, tools),
             ],
@@ -583,8 +611,9 @@ impl FeatureOp {
             }
             (FeatureOp::Revolve { axis, .. }, 1, Resolved::Curve(curve)) => *axis = curve,
             (
-                FeatureOp::Union { bodies: list }
-                | FeatureOp::Intersect { bodies: list }
+                FeatureOp::Union { bodies: list, .. }
+                | FeatureOp::Intersect { bodies: list, .. }
+                | FeatureOp::Transform { targets: list, .. }
                 | FeatureOp::Subtract { targets: list, .. }
                 | FeatureOp::Mirror { targets: list, .. }
                 | FeatureOp::Paint { targets: list, .. }
@@ -612,13 +641,36 @@ impl FeatureOp {
         true
     }
 
+    /// Operands it names in a consumed field but leaves standing: a
+    /// boolean's tools with `keep_tools`, a transform's targets with
+    /// `keep_original`.
+    pub fn kept(&self) -> Vec<BodyRef> {
+        match self {
+            FeatureOp::Subtract { keep_tools: true, tools, .. } => tools.clone(),
+            FeatureOp::Union { keep_tools: true, bodies } | FeatureOp::Intersect { keep_tools: true, bodies } => {
+                bodies.iter().skip(1).copied().collect()
+            }
+            FeatureOp::Transform { keep_original: true, targets, .. } => targets.clone(),
+            _ => vec![],
+        }
+    }
+
     /// The features whose bodies it eats; see [`Self::fields`].
     pub fn consumes(&self) -> Vec<PropFeatureId> {
-        self.fields().iter().filter(|field| field.consumed).flat_map(|field| field.refs.iter().flat_map(AnyRef::features)).collect()
+        let mut eaten: Vec<PropFeatureId> = self.eats().into_iter().map(|body| body.feature).collect();
+        eaten.extend(
+            self.fields()
+                .iter()
+                .filter(|field| field.consumed)
+                .flat_map(|field| field.refs.iter().filter(|reference| !matches!(reference, AnyRef::Body { .. })))
+                .flat_map(AnyRef::features),
+        );
+        eaten
     }
 
     /// The bodies it eats, in operand order.
     pub fn eats(&self) -> Vec<BodyRef> {
+        let kept = self.kept();
         self.fields()
             .iter()
             .filter(|field| field.consumed)
@@ -626,6 +678,7 @@ impl FeatureOp {
                 AnyRef::Body { body } => Some(*body),
                 _ => None,
             }))
+            .filter(|body| !kept.contains(body))
             .collect()
     }
 
@@ -640,6 +693,7 @@ impl FeatureOp {
             .flat_map(|field| field.refs.iter().flat_map(AnyRef::features))
             .collect();
         named.extend(self.surface().and_then(|surface| surface.material));
+        named.extend(self.kept().into_iter().map(|body| body.feature));
         named.sort();
         named.dedup();
         named
@@ -664,6 +718,7 @@ impl FeatureOp {
             | FeatureOp::Subtract { .. }
             | FeatureOp::Intersect { .. }
             | FeatureOp::Mirror { .. }
+            | FeatureOp::Transform { .. }
             | FeatureOp::Paint { .. }
             | FeatureOp::Pattern { .. }
             | FeatureOp::Plane { .. }
@@ -688,6 +743,7 @@ impl FeatureOp {
             | FeatureOp::Subtract { .. }
             | FeatureOp::Intersect { .. }
             | FeatureOp::Mirror { .. }
+            | FeatureOp::Transform { .. }
             | FeatureOp::Pattern { .. }
             | FeatureOp::Plane { .. }
             | FeatureOp::Axis { .. }
@@ -723,6 +779,7 @@ impl FeatureOp {
             | FeatureOp::Material { .. } => 0,
             FeatureOp::Subtract { targets, .. }
             | FeatureOp::Mirror { targets, .. }
+            | FeatureOp::Transform { targets, .. }
             | FeatureOp::Paint { targets, .. }
             | FeatureOp::Pattern { targets, .. } => count(targets),
             FeatureOp::Extrude { op, targets, .. }
@@ -742,6 +799,7 @@ impl FeatureOp {
         let targets = match self {
             FeatureOp::Subtract { targets, .. }
             | FeatureOp::Mirror { targets, .. }
+            | FeatureOp::Transform { targets, .. }
             | FeatureOp::Paint { targets, .. }
             | FeatureOp::Pattern { targets, .. } => targets,
             FeatureOp::Extrude { op, targets, .. }
@@ -876,6 +934,9 @@ pub struct Evaluated {
     pub faces: FaceTable,
     /// In list order.
     pub colliders: Vec<(PropFeatureId, Collider)>,
+    /// Each transform that ran, and the center of its targets' box as they
+    /// stood, which it turns about.
+    pub pivots: Vec<(PropFeatureId, Vec3)>,
     /// Every body's seams and junctions, each marked whether it is offered,
     /// found the first time something asks: the game bakes props through
     /// [`evaluate`] and never does.
@@ -1483,6 +1544,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
     let mut faces = FaceTable::default();
     let mut colliders = Vec::new();
     let mut materials: Vec<(PropFeatureId, Surface)> = Vec::new();
+    let mut pivots = Vec::new();
 
     for feature in features {
 
@@ -1660,8 +1722,8 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     Err(message) => problems.push(Problem { feature: feature.id, message }),
                 }
             }
-            FeatureOp::Union { bodies } | FeatureOp::Intersect { bodies } => {
-                let taken = match take(bodies, &mut live, feature.id) {
+            FeatureOp::Union { bodies, keep_tools } | FeatureOp::Intersect { bodies, keep_tools } => {
+                let mut taken = match take(bodies, &mut live, feature.id) {
                     Ok(taken) => taken,
                     Err(problem) => {
                         problems.push(problem);
@@ -1678,10 +1740,23 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     put_back(taken, &mut live);
                     continue;
                 }
-                let wires = taken.into_iter().flat_map(|(_, body)| body.wires).collect();
+                let wires = match keep_tools {
+                    // The kept tools keep their own names, so what they gave
+                    // this body is named as a copy.
+                    true => {
+                        let tools = taken.split_off(1);
+                        let shared: Vec<&Live> = tools.iter().map(|(_, tool)| tool).collect();
+                        let (retagged, copied) = own_copy(solid, &shared, feature.id, 1, &mut faces);
+                        let wires = taken.into_iter().flat_map(|(_, body)| body.wires).chain(copied).collect();
+                        put_back(tools, &mut live);
+                        live.push(Live { body: BodyRef::whole(feature.id), solid: retagged, wires });
+                        continue;
+                    }
+                    false => taken.into_iter().flat_map(|(_, body)| body.wires).collect(),
+                };
                 live.push(Live { body: BodyRef::whole(feature.id), solid, wires });
             }
-            FeatureOp::Subtract { targets, tools } => {
+            FeatureOp::Subtract { targets, tools, keep_tools } => {
                 if targets.is_empty() || tools.is_empty() {
                     problems.push(Problem::missing_body(feature.id));
                     continue;
@@ -1708,10 +1783,46 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                 let of = solids.len() as u32;
                 let shared: Vec<&Live> = tools.iter().map(|(_, tool)| tool).collect();
                 for (index, ((_, target), solid)) in taken.into_iter().zip(solids).enumerate() {
-                    let (solid, copied) = own_copy(solid, &shared, feature.id, index as u32, &mut faces);
+                    // Kept tools keep their own names, so even the first target's share is a copy.
+                    let (solid, copied) = own_copy(solid, &shared, feature.id, index as u32 + u32::from(*keep_tools), &mut faces);
                     let wires = target.wires.into_iter().chain(copied).collect();
                     live.push(Live { body: BodyRef { feature: feature.id, index: index as u32, of }, solid, wires });
                 }
+                if *keep_tools {
+                    put_back(tools, &mut live);
+                }
+            }
+            FeatureOp::Transform { targets, keep_original, by } => {
+                let taken = match take(targets, &mut live, feature.id) {
+                    Ok(taken) => taken,
+                    Err(problem) => {
+                        problems.push(problem);
+                        continue;
+                    }
+                };
+                let (min, max) = taken
+                    .iter()
+                    .filter_map(|(_, body)| body.solid.bounds())
+                    .fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (a, b)| (lo.min(a), hi.max(b)));
+                let pivot = match min.x <= max.x {
+                    true => (min + max) / 2.0,
+                    false => Vec3::ZERO,
+                };
+                pivots.push((feature.id, pivot));
+                let moved = Transform::from_translation(pivot + by.origin())
+                    * Transform::from_rotation(by.rotation())
+                    * Transform::from_translation(-pivot);
+                let of = taken.len() as u32;
+                let mut made = Vec::with_capacity(taken.len());
+                for (index, (_, body)) in taken.iter().enumerate() {
+                    let solid = body.solid.clone().transformed(moved).retagged(|tag| faces.copied(tag, feature.id, 1));
+                    let wires = body.wires.iter().map(|wire| wire.copied(feature.id, 1, wire.outline.clone().transformed(moved))).collect();
+                    made.push(Live { body: BodyRef { feature: feature.id, index: index as u32, of }, solid, wires });
+                }
+                if *keep_original {
+                    put_back(taken, &mut live);
+                }
+                live.extend(made);
             }
             FeatureOp::Mirror { targets, about, offset, keep_original } => {
                 let Some(plane) = scope.plane(*about) else {
@@ -1836,6 +1947,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
         origin_half,
         faces,
         colliders,
+        pivots,
         found: Default::default(),
     }
 }
@@ -1908,8 +2020,10 @@ mod tests {
                 ],
                 surface,
             },
-            FeatureOp::Subtract { targets: vec![BodyRef::whole(id(103))], tools: vec![BodyRef::whole(id(104))] },
+            FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(id(103))], tools: vec![BodyRef::whole(id(104))] },
             FeatureOp::Mirror { targets: vec![BodyRef::whole(id(105))], offset: 0.0, keep_original: true, about: PlaneRef::Feature(id(106)) },
+            FeatureOp::Subtract { keep_tools: true, targets: vec![BodyRef::whole(id(160))], tools: vec![BodyRef::whole(id(161))] },
+            FeatureOp::Transform { keep_original: true, targets: vec![BodyRef::whole(id(162))], by: Placement::at(0.1, 0.0, 0.0) },
             FeatureOp::Paint { targets: vec![BodyRef::whole(id(107))], surface },
             FeatureOp::Paint { targets: vec![BodyRef::whole(id(150))], surface: Surface { material: Some(id(151)), ..surface } },
             FeatureOp::Pattern {
@@ -2128,7 +2242,7 @@ mod tests {
         let bore = primitive(2, Shape::Box { size: [0.04, 0.04, 0.3] }, Vec3::ZERO);
         let drilled = PropFeature::new(
             PropFeatureId(3),
-            FeatureOp::Subtract { targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(2))] },
+            FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(2))] },
         );
         let evaluated = evaluate(&[near, far, bore, drilled]);
         assert_eq!(
@@ -2180,6 +2294,7 @@ mod tests {
         let cut = PropFeature::new(
             PropFeatureId(4),
             FeatureOp::Subtract {
+                keep_tools: false,
                 targets: (0..3).map(|id| BodyRef::whole(PropFeatureId(id))).collect(),
                 tools: vec![BodyRef::whole(PropFeatureId(3))],
             },
@@ -2198,7 +2313,7 @@ mod tests {
         let cubes: Vec<PropFeature> = (0..4).map(|id| small_cube(id, id as f32 * 0.05)).collect();
         let union = PropFeature::new(
             PropFeatureId(4),
-            FeatureOp::Union { bodies: (0..4).map(|id| BodyRef::whole(PropFeatureId(id))).collect() },
+            FeatureOp::Union { keep_tools: false, bodies: (0..4).map(|id| BodyRef::whole(PropFeatureId(id))).collect() },
         );
         let evaluated = evaluate(&[cubes, vec![union]].concat());
         assert_eq!(evaluated.bodies.len(), 1);
@@ -2294,7 +2409,7 @@ mod tests {
             unit_box(1, Vec3::new(0.5, 0.0, 0.0)),
             PropFeature::new(
                 PropFeatureId(2),
-                FeatureOp::Subtract { targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
+                FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
             ),
         ];
         let result = evaluate(&features);
@@ -2311,7 +2426,7 @@ mod tests {
             unit_box(0, Vec3::ZERO),
             PropFeature::new(
                 PropFeatureId(2),
-                FeatureOp::Subtract { targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(9))] },
+                FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(9))] },
             ),
         ];
         let result = evaluate(&features);
@@ -2328,7 +2443,7 @@ mod tests {
             unit_box(0, Vec3::ZERO),
             PropFeature::new(
                 PropFeatureId(1),
-                FeatureOp::Union { bodies: vec![BodyRef::whole(PropFeatureId(0)), BodyRef::whole(PropFeatureId(0))] },
+                FeatureOp::Union { keep_tools: false, bodies: vec![BodyRef::whole(PropFeatureId(0)), BodyRef::whole(PropFeatureId(0))] },
             ),
         ];
         let result = evaluate(&features);
@@ -2364,6 +2479,81 @@ mod tests {
         assert!(result.problems.is_empty(), "{:?}", result.problems);
         assert_eq!(result.bodies.len(), 1);
         assert!((result.bodies[0].1.volume() - 2.0).abs() < 1e-3);
+    }
+
+    fn whole(id: u32) -> BodyRef {
+        BodyRef::whole(PropFeatureId(id))
+    }
+
+    #[test]
+    fn kept_tools_stand_beside_the_result_under_their_own_names() {
+        let features = vec![
+            unit_box(0, Vec3::ZERO),
+            unit_box(1, Vec3::new(0.5, 0.0, 0.0)),
+            PropFeature::new(PropFeatureId(2), FeatureOp::Subtract { keep_tools: true, targets: vec![whole(0)], tools: vec![whole(1)] }),
+        ];
+        let result = evaluate(&features);
+        assert!(result.problems.is_empty(), "{:?}", result.problems);
+        let standing: Vec<BodyRef> = result.bodies.iter().map(|(body, _)| *body).collect();
+        assert!(standing.contains(&whole(1)), "the tool was eaten: {standing:?}");
+        assert!(standing.contains(&BodyRef { feature: PropFeatureId(2), index: 0, of: 1 }));
+        let volumes: Vec<f32> = result.bodies.iter().map(|(_, solid)| solid.volume()).collect();
+        assert!(volumes.iter().any(|v| (v - 0.5).abs() < 1e-3) && volumes.iter().any(|v| (v - 1.0).abs() < 1e-3), "{volumes:?}");
+        // A face name on two bodies would be two faces a click cannot tell apart.
+        let sources = |body: BodyRef| result.wires.iter().find(|(made, _)| *made == body).unwrap().1.iter().map(|wire| wire.source.clone()).collect::<Vec<_>>();
+        let cut = sources(whole(2));
+        assert!(sources(whole(1)).iter().all(|kept| !cut.contains(kept)), "the cut and the kept tool share a name");
+    }
+
+    #[test]
+    fn a_kept_union_leaves_every_body_after_the_first() {
+        let features = vec![
+            unit_box(0, Vec3::ZERO),
+            unit_box(1, Vec3::new(0.5, 0.0, 0.0)),
+            unit_box(2, Vec3::new(0.0, 0.5, 0.0)),
+            PropFeature::new(PropFeatureId(3), FeatureOp::Union { keep_tools: true, bodies: vec![whole(0), whole(1), whole(2)] }),
+        ];
+        let result = evaluate(&features);
+        assert!(result.problems.is_empty(), "{:?}", result.problems);
+        assert_eq!(result.bodies.len(), 3);
+        let op = &features[3].op;
+        assert_eq!(op.eats(), vec![whole(0)]);
+        assert_eq!(op.consumes(), vec![PropFeatureId(0)]);
+        assert_eq!(op.depends_on(), vec![PropFeatureId(0), PropFeatureId(1), PropFeatureId(2)], "a kept body must still stand before it");
+    }
+
+    #[test]
+    fn a_transform_moves_and_turns_about_the_targets_center() {
+        let turned = Placement { origin: [2.0, 0.0, 0.0], rotation: [0.0, std::f32::consts::FRAC_PI_2, 0.0] };
+        let features = vec![
+            primitive(0, Shape::Box { size: [1.0, 1.0, 3.0] }, Vec3::new(1.0, 0.0, 0.0)),
+            PropFeature::new(PropFeatureId(1), FeatureOp::Transform { keep_original: false, targets: vec![whole(0)], by: turned }),
+        ];
+        let result = evaluate(&features);
+        assert!(result.problems.is_empty(), "{:?}", result.problems);
+        assert_eq!(result.bodies.len(), 1, "the original was left standing");
+        assert_eq!(result.pivots, vec![(PropFeatureId(1), Vec3::new(1.0, 0.0, 0.0))]);
+        let (min, max) = result.bodies[0].1.bounds().unwrap();
+        assert!(((min + max) / 2.0).distance(Vec3::new(3.0, 0.0, 0.0)) < 1e-4, "center {}", (min + max) / 2.0);
+        assert!((max - min).distance(Vec3::new(3.0, 1.0, 1.0)) < 1e-4, "not turned a quarter about Y: {}", max - min);
+    }
+
+    #[test]
+    fn a_duplicate_is_a_second_body_and_eats_nothing() {
+        let features = vec![
+            unit_box(0, Vec3::ZERO),
+            PropFeature::new(
+                PropFeatureId(1),
+                FeatureOp::Transform { keep_original: true, targets: vec![whole(0)], by: Placement::at(0.0, 2.0, 0.0) },
+            ),
+        ];
+        let result = evaluate(&features);
+        assert!(result.problems.is_empty(), "{:?}", result.problems);
+        let standing: Vec<BodyRef> = result.bodies.iter().map(|(body, _)| *body).collect();
+        assert_eq!(standing.len(), 2);
+        assert!(standing.contains(&whole(0)) && standing.contains(&whole(1)));
+        assert!(features[1].op.consumes().is_empty());
+        assert_eq!(features[1].op.references(), vec![PropFeatureId(0)]);
     }
 
     mod extrude {

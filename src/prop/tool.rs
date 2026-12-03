@@ -30,6 +30,8 @@ pub enum Tool {
     Loft,
     Combine(BooleanOp),
     Mirror,
+    Move,
+    Duplicate,
     LinearPattern,
     RadialPattern,
     Plane,
@@ -89,6 +91,20 @@ pub const TOOLS: &[ToolSpec] = &[
         build: |values| combine(BooleanOp::Intersect, values),
     },
     ToolSpec { tool: Tool::Mirror, name: "prop.features.mirror", icon: "square_mirrored", slots: &[slot::BODIES, slot::PLANE], build: mirror },
+    ToolSpec {
+        tool: Tool::Move,
+        name: "prop.features.move",
+        icon: "four_arrows",
+        slots: &[slot::BODIES],
+        build: |values| transform(false, values),
+    },
+    ToolSpec {
+        tool: Tool::Duplicate,
+        name: "prop.features.duplicate",
+        icon: "square_copied",
+        slots: &[slot::BODIES],
+        build: |values| transform(true, values),
+    },
     ToolSpec {
         tool: Tool::LinearPattern,
         name: "prop.features.linear_pattern",
@@ -167,10 +183,10 @@ fn loft(values: Vec<Resolved>) -> Option<FeatureOp> {
 
 fn combine(op: BooleanOp, values: Vec<Resolved>) -> Option<FeatureOp> {
     Some(match (op, &values[..]) {
-        (BooleanOp::Union, [Resolved::Bodies(bodies)]) => FeatureOp::Union { bodies: bodies.clone() },
-        (BooleanOp::Intersect, [Resolved::Bodies(bodies)]) => FeatureOp::Intersect { bodies: bodies.clone() },
+        (BooleanOp::Union, [Resolved::Bodies(bodies)]) => FeatureOp::Union { keep_tools: false, bodies: bodies.clone() },
+        (BooleanOp::Intersect, [Resolved::Bodies(bodies)]) => FeatureOp::Intersect { keep_tools: false, bodies: bodies.clone() },
         (BooleanOp::Subtract, [Resolved::Bodies(targets), Resolved::Bodies(tools)]) => {
-            FeatureOp::Subtract { targets: targets.clone(), tools: tools.clone() }
+            FeatureOp::Subtract { keep_tools: false, targets: targets.clone(), tools: tools.clone() }
         }
         _ => return None,
     })
@@ -179,6 +195,12 @@ fn combine(op: BooleanOp, values: Vec<Resolved>) -> Option<FeatureOp> {
 fn mirror(values: Vec<Resolved>) -> Option<FeatureOp> {
     let [Resolved::Bodies(targets), Resolved::Plane(about)] = <[_; 2]>::try_from(values).ok()? else { return None };
     Some(FeatureOp::Mirror { targets, offset: 0.0, keep_original: true, about })
+}
+
+/// Move and Duplicate differ only in whether the targets are left standing.
+fn transform(keep_original: bool, values: Vec<Resolved>) -> Option<FeatureOp> {
+    let [Resolved::Bodies(targets)] = <[_; 1]>::try_from(values).ok()? else { return None };
+    Some(FeatureOp::Transform { keep_original, targets, by: Default::default() })
 }
 
 fn row(values: Vec<Resolved>) -> Option<FeatureOp> {
@@ -778,6 +800,13 @@ fn finish(task: Task, filled: &Filled, editor: &mut PropEditor, evaluated: &Eval
                 (tool.spec().build)(resolved)
             });
             let Some(id) = made else { return };
+            // Named for the tool rather than the kind, so a move and a copy
+            // read apart in the list. In the step `add_chain` recorded.
+            if matches!(tool, Tool::Move | Tool::Duplicate)
+                && let Some(feature) = editor.doc_mut().feature_mut(id)
+            {
+                feature.name = tool.name();
+            }
             editor.select(id);
             // Straight into it: an empty sketch is only ever made to be drawn in.
             if tool == Tool::Sketch {
@@ -855,7 +884,7 @@ mod tests {
         assert_eq!(active.task, None);
         assert_eq!(
             editor.doc().features.last().map(|f| &f.op),
-            Some(&FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] })
+            Some(&FeatureOp::Subtract { keep_tools: false, targets: vec![whole(0)], tools: vec![whole(1)] })
         );
     }
 
@@ -888,7 +917,7 @@ mod tests {
     fn a_repick_shows_every_picked_field_and_collects_into_its_own() {
         let mut doc = two_cubes();
         let whole = |id| BodyRef::whole(PropFeatureId(id));
-        let drilled = doc.push(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] });
+        let drilled = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![whole(0)], tools: vec![whole(1)] });
         let evaluated = evaluate(&doc.features[..2]);
         let task = Task::Repick { feature: drilled, field: 0 };
         let filled = fill(task, &[], &Marks::default(), &doc, &evaluated);
@@ -932,7 +961,7 @@ mod tests {
     fn jumping_to_another_field_re_picks_it() {
         let mut doc = two_cubes();
         let whole = |id| BodyRef::whole(PropFeatureId(id));
-        let drilled = doc.push(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] });
+        let drilled = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![whole(0)], tools: vec![whole(1)] });
         let mut editor = PropEditor::default();
         editor.open(doc, None);
         let evaluated = evaluate(&editor.doc().features[..2]);
@@ -944,7 +973,7 @@ mod tests {
         assert_eq!(editor.picks(), &[Pick::Body(whole(1))], "starts from what the field references");
         assert_eq!(
             editor.doc().feature(drilled).map(|f| f.op.clone()),
-            Some(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] }),
+            Some(FeatureOp::Subtract { keep_tools: false, targets: vec![whole(0)], tools: vec![whole(1)] }),
             "the targets were left as they were"
         );
     }
@@ -1381,7 +1410,7 @@ mod tests {
         let whole = |id| BodyRef::whole(PropFeatureId(id));
         assert_eq!(
             editor.doc().features.last().map(|f| &f.op),
-            Some(&FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1), whole(2)] })
+            Some(&FeatureOp::Subtract { keep_tools: false, targets: vec![whole(0)], tools: vec![whole(1), whole(2)] })
         );
     }
 
@@ -1390,7 +1419,7 @@ mod tests {
         let mut doc = two_cubes();
         doc.push(cube(Vec3::X * 0.05));
         let whole = |id| BodyRef::whole(PropFeatureId(id));
-        let cut = doc.push(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] });
+        let cut = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![whole(0)], tools: vec![whole(1)] });
         let mut editor = PropEditor::default();
         editor.open(doc, None);
         editor.select(cut);
@@ -1424,7 +1453,7 @@ mod tests {
     fn a_repick_resolves_a_face_against_the_prop_before_the_feature() {
         let mut doc = two_cubes();
         let whole = |id| BodyRef::whole(PropFeatureId(id));
-        let cut = doc.push(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] });
+        let cut = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![whole(0)], tools: vec![whole(1)] });
         let after = doc.push(FeatureOp::Paint { targets: vec![whole(cut.0)], surface: Surface::default() });
         let mut editor = PropEditor::default();
         editor.open(doc, None);
@@ -1439,7 +1468,7 @@ mod tests {
         advance(&mut active, &mut editor, &before, &mut session, true);
         assert_eq!(active.task, None);
         match &editor.doc().feature(cut).unwrap().op {
-            FeatureOp::Subtract { targets, .. } => assert_eq!(targets, &vec![whole(0)]),
+            FeatureOp::Subtract { keep_tools: false, targets, .. } => assert_eq!(targets, &vec![whole(0)]),
             other => panic!("{other:?}"),
         }
         let built = editor.doc().evaluate();
@@ -1451,7 +1480,7 @@ mod tests {
     fn escaping_a_preloaded_repick_takes_its_picks_back_then_keeps_the_field() {
         let mut doc = two_cubes();
         let whole = |id| BodyRef::whole(PropFeatureId(id));
-        let union = doc.push(FeatureOp::Union { bodies: vec![whole(0), whole(1)] });
+        let union = doc.push(FeatureOp::Union { keep_tools: false, bodies: vec![whole(0), whole(1)] });
         let mut editor = PropEditor::default();
         editor.open(doc.clone(), None);
         let mut active = ActiveTool::default();
