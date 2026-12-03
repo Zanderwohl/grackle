@@ -60,14 +60,64 @@ fn takes<S: Steps>(steps: &S, filled: &Filled<S::Pick>, step: usize, pick: &S::P
     !filled.closed[step] && steps.open(step, &filled.has[step]) && steps.fits(step, pick, filled)
 }
 
+/// What a wizard keeps beside its picks.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Marks<P> {
+    /// See [`move_on`].
+    pub moved_on: Vec<P>,
+    /// Picks fixed to a step, which they go into while it takes them.
+    pub pinned: Vec<(P, usize)>,
+    /// The step jumped to, which the next pick goes into; see [`jump`].
+    pub focus: Option<usize>,
+    /// For Escape to take back, oldest first.
+    pub jumps: Vec<Jump<P>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Jump<P> {
+    /// The focus before it.
+    pub from: Option<usize>,
+    /// The picks before it, to tell whether any were made since.
+    pub before: Vec<P>,
+}
+
+impl<P> Default for Marks<P> {
+    fn default() -> Self {
+        Marks { moved_on: Vec::new(), pinned: Vec::new(), focus: None, jumps: Vec::new() }
+    }
+}
+
+impl<P: PartialEq> Marks<P> {
+    /// Drops marks on picks no longer made.
+    pub fn keep_only(&mut self, picks: &[P]) {
+        self.moved_on.retain(|marker| picks.contains(marker));
+        self.pinned.retain(|(pick, _)| picks.contains(pick));
+    }
+}
+
 /// Each pick, in order, into the first open step it fits. A pick that fits
 /// nowhere is dropped, so a selection made for something else does not stop a
 /// wizard starting. `moved_on` are the picks after which the wizard was moved
 /// on to the next step ([`move_on`]).
 pub fn fill<S: Steps>(steps: &S, picks: &[S::Pick], moved_on: &[S::Pick]) -> Filled<S::Pick> {
+    fill_pinned(steps, picks, moved_on, &[])
+}
+
+/// [`fill`], honoring [`Marks`].
+pub fn fill_marked<S: Steps>(steps: &S, picks: &[S::Pick], marks: &Marks<S::Pick>) -> Filled<S::Pick> {
+    fill_pinned(steps, picks, &marks.moved_on, &marks.pinned)
+}
+
+/// A pinned pick goes into its step, closed or not, while that step takes it.
+fn fill_pinned<S: Steps>(steps: &S, picks: &[S::Pick], moved_on: &[S::Pick], pinned: &[(S::Pick, usize)]) -> Filled<S::Pick> {
     let mut filled = Filled::empty(steps.count());
     for pick in picks {
-        let Some(at) = (0..steps.count()).find(|&i| takes(steps, &filled, i, pick)) else { continue };
+        let pin = pinned
+            .iter()
+            .find(|(pinned, _)| pinned == pick)
+            .map(|(_, at)| *at)
+            .filter(|&at| at < steps.count() && steps.open(at, &filled.has[at]) && steps.fits(at, pick, &filled));
+        let Some(at) = pin.or_else(|| (0..steps.count()).find(|&i| takes(steps, &filled, i, pick))) else { continue };
         filled.has[at].push(pick.clone());
         if moved_on.contains(pick) {
             filled.move_on();
@@ -149,14 +199,105 @@ pub fn move_on<S: Steps>(steps: &S, picks: &[S::Pick], moved_on: &mut Vec<S::Pic
     }
 }
 
+pub fn can_jump<S: Steps>(steps: &S, filled: &Filled<S::Pick>, to: usize) -> bool {
+    to < steps.count() && (0..to).all(|i| steps.answered(i, &filled.has[i])) && steps.open(to, &filled.has[to])
+}
+
+fn next_jump<S: Steps>(steps: &S, filled: &Filled<S::Pick>, focus: usize) -> Option<usize> {
+    (focus + 1..steps.count()).find(|&to| can_jump(steps, filled, to))
+}
+
+fn pin_where_they_stand<P: Clone + PartialEq>(filled: &Filled<P>, marks: &mut Marks<P>) {
+    for (step, has) in filled.has.iter().enumerate() {
+        for pick in has {
+            if !marks.pinned.iter().any(|(pinned, _)| pinned == pick) {
+                marks.pinned.push((pick.clone(), step));
+            }
+        }
+    }
+}
+
+/// Makes `to` the step the next picks go into, if [`can_jump`] allows it.
+pub fn jump<S: Steps>(steps: &S, picks: &[S::Pick], marks: &mut Marks<S::Pick>, to: usize) -> bool {
+    let filled = fill_marked(steps, picks, marks);
+    if !can_jump(steps, &filled, to) {
+        return false;
+    }
+    // Every pick is pinned where it stands now, so a later step's picks do
+    // not move into a step the jump reopens.
+    pin_where_they_stand(&filled, marks);
+    marks.jumps.push(Jump { from: marks.focus, before: picks.to_vec() });
+    marks.focus = Some(to);
+    true
+}
+
+/// Records where a new pick went: into the step jumped to, if there is one.
+pub fn picked<P: Clone + PartialEq>(marks: &mut Marks<P>, pick: &P) {
+    if let Some(focus) = marks.focus
+        && !marks.pinned.iter().any(|(pinned, _)| pinned == pick)
+    {
+        marks.pinned.push((pick.clone(), focus));
+    }
+}
+
+/// [`asking`], with a step jumped to asked first.
+pub fn asking_marked<S: Steps>(steps: &S, filled: &Filled<S::Pick>, marks: &Marks<S::Pick>) -> Option<usize> {
+    marks.focus.filter(|&focus| focus < steps.count()).or_else(|| asking(steps, filled))
+}
+
+/// [`can_move_on`], or from a step jumped to, whether a later step can be
+/// jumped to.
+pub fn can_move_on_marked<S: Steps>(steps: &S, filled: &Filled<S::Pick>, marks: &Marks<S::Pick>) -> bool {
+    match marks.focus {
+        Some(focus) => next_jump(steps, filled, focus).is_some(),
+        None => can_move_on(steps, filled),
+    }
+}
+
+/// [`move_on`], or from a step jumped to, a jump to the next that takes picks.
+pub fn move_on_marked<S: Steps>(steps: &S, picks: &[S::Pick], marks: &mut Marks<S::Pick>) {
+    match marks.focus {
+        Some(focus) => {
+            if let Some(to) = next_jump(steps, &fill_marked(steps, picks, marks), focus) {
+                jump(steps, picks, marks, to);
+            }
+        }
+        None => move_on(steps, picks, &mut marks.moved_on),
+    }
+}
+
+/// Drops the focus once its step takes no more, or a step before it is no
+/// longer answered, so the picks after go where they would have.
+pub fn settle<S: Steps>(steps: &S, picks: &[S::Pick], marks: &mut Marks<S::Pick>) {
+    marks.keep_only(picks);
+    let Some(focus) = marks.focus else { return };
+    let filled = fill_marked(steps, picks, marks);
+    if !can_jump(steps, &filled, focus) {
+        marks.focus = None;
+        marks.jumps.clear();
+    }
+}
+
 /// Whether clicking `candidate` would do anything: unpick it, or fill a step.
 pub fn accepts<S: Steps>(steps: &S, picks: &[S::Pick], moved_on: &[S::Pick], candidate: &S::Pick) -> bool {
+    accepts_marked(steps, picks, &Marks { moved_on: moved_on.to_vec(), ..Marks::default() }, candidate)
+}
+
+/// [`accepts`], honoring [`Marks`]: with a step jumped to, only what that
+/// step takes.
+pub fn accepts_marked<S: Steps>(steps: &S, picks: &[S::Pick], marks: &Marks<S::Pick>, candidate: &S::Pick) -> bool {
     if picks.contains(candidate) {
         return true;
     }
     let mut with = picks.to_vec();
     with.push(candidate.clone());
-    fill(steps, &with, moved_on).picks().any(|pick| pick == candidate)
+    let mut marks = marks.clone();
+    picked(&mut marks, candidate);
+    let filled = fill_marked(steps, &with, &marks);
+    match marks.focus {
+        Some(focus) => filled.has.get(focus).is_some_and(|has| has.contains(candidate)),
+        None => filled.picks().any(|pick| pick == candidate),
+    }
 }
 
 /// What Escape does to a wizard.
@@ -166,6 +307,8 @@ pub enum Back<P> {
     Took(P),
     /// Moving on was taken back, so that step is open again.
     Reopened,
+    /// A jump was taken back, so the picks go where they did before it.
+    Unjumped,
     /// Nothing was picked, so the wizard is left.
     Exit,
 }
@@ -185,6 +328,49 @@ pub fn back<P: PartialEq>(picks: &mut Vec<P>, moved_on: &mut Vec<P>) -> Back<P> 
             Back::Took(pick)
         }
         None => Back::Exit,
+    }
+}
+
+/// Escape: [`back`] until the steps hold something different, so a pick that
+/// no step holds, or one already removed, costs no press.
+/// A jump with no pick made since is the last thing done, so it goes first.
+pub fn step_back<S: Steps>(steps: &S, picks: &mut Vec<S::Pick>, marks: &mut Marks<S::Pick>) -> Back<S::Pick> {
+    if let Some(last) = marks.jumps.last()
+        && picks.iter().all(|pick| last.before.contains(pick))
+    {
+        marks.focus = last.from;
+        marks.jumps.pop();
+        return Back::Unjumped;
+    }
+    let before = fill_marked(steps, picks, marks);
+    loop {
+        let back = back(picks, &mut marks.moved_on);
+        marks.keep_only(picks);
+        if back == Back::Exit || fill_marked(steps, picks, marks) != before {
+            return back;
+        }
+    }
+}
+
+/// Takes `pick` out from wherever it is. Where it closed its step, the pick
+/// before it in that step closes it instead. Every other pick is pinned where
+/// it is, so a step left empty does not take the picks of later steps.
+pub fn remove<S: Steps>(steps: &S, picks: &mut Vec<S::Pick>, marks: &mut Marks<S::Pick>, pick: &S::Pick) {
+    let filled = fill_marked(steps, picks, marks);
+    let Some(at) = picks.iter().position(|p| p == pick) else { return };
+    picks.remove(at);
+    pin_where_they_stand(&filled, marks);
+    marks.pinned.retain(|(pinned, _)| pinned != pick);
+    let Some(marker) = marks.moved_on.iter().position(|marker| marker == pick) else { return };
+    let before = filled.has.iter().find(|has| has.contains(pick)).and_then(|has| {
+        let index = has.iter().position(|p| p == pick)?;
+        index.checked_sub(1).map(|i| has[i].clone())
+    });
+    match before {
+        Some(before) => marks.moved_on[marker] = before,
+        None => {
+            marks.moved_on.remove(marker);
+        }
     }
 }
 
@@ -300,6 +486,74 @@ mod tests {
         move_on(&TwoLists, &[1], &mut moved_on);
         assert_eq!(asking(&TwoLists, &fill(&TwoLists, &[1], &moved_on)), Some(1), "moved on, so the second list is asked for");
         assert_eq!(asking(&EvenThenOdds, &fill(&EvenThenOdds, &[2], &[])), Some(1), "an odd pick cannot go in the even step");
+    }
+
+    #[test]
+    fn escape_skips_picks_no_step_holds() {
+        let mut picks = vec![2, 3, 8, 4];
+        let mut marks = Marks::default();
+        assert_eq!(step_back(&EvenThenOdds, &mut picks, &mut marks), Back::Took(3));
+        assert_eq!(picks, vec![2], "8 and 4 fit nowhere, so they went with the 3");
+        assert_eq!(step_back(&EvenThenOdds, &mut picks, &mut marks), Back::Took(2));
+        assert_eq!(step_back(&EvenThenOdds, &mut picks, &mut marks), Back::Exit);
+    }
+
+    #[test]
+    fn removing_a_steps_last_pick_keeps_later_picks_where_they_were() {
+        let mut picks = vec![1, 2, 3];
+        let mut marks = Marks { moved_on: vec![2], ..Marks::default() };
+        remove(&TwoLists, &mut picks, &mut marks, &2);
+        assert_eq!(fill_marked(&TwoLists, &picks, &marks).has, vec![vec![1], vec![3]]);
+        remove(&TwoLists, &mut picks, &mut marks, &1);
+        assert!(marks.moved_on.is_empty());
+        assert_eq!(fill_marked(&TwoLists, &picks, &marks).has, vec![vec![], vec![3]], "the 3 stays in the second list");
+        assert_eq!(step_back(&TwoLists, &mut picks, &mut marks), Back::Took(3));
+    }
+
+    #[test]
+    fn escape_takes_back_a_jump_after_the_picks_made_since() {
+        let mut picks = vec![1, 2];
+        let mut marks = Marks { moved_on: vec![1], ..Marks::default() };
+        assert!(jump(&TwoLists, &picks, &mut marks, 0));
+        picks.push(3);
+        picked(&mut marks, &3);
+        assert_eq!(step_back(&TwoLists, &mut picks, &mut marks), Back::Took(3));
+        assert_eq!(marks.focus, Some(0), "the pick goes first");
+        assert_eq!(step_back(&TwoLists, &mut picks, &mut marks), Back::Unjumped);
+        assert_eq!(marks.focus, None);
+        assert_eq!(picks, vec![1, 2], "no pick went with the jump");
+    }
+
+    #[test]
+    fn no_jump_to_a_full_step() {
+        let marks = &mut Marks::default();
+        assert!(!jump(&EvenThenOdds, &[2, 3], marks, 0), "the even step takes one");
+        assert!(jump(&EvenThenOdds, &[2, 3], marks, 1));
+    }
+
+    #[test]
+    fn jumping_back_sends_new_picks_there_and_keeps_later_steps_whole() {
+        let mut picks = vec![1, 2];
+        let mut marks = Marks { moved_on: vec![1], ..Marks::default() };
+        assert_eq!(fill_marked(&TwoLists, &picks, &marks).has, vec![vec![1], vec![2]]);
+        assert!(jump(&TwoLists, &picks, &mut marks, 0));
+        assert_eq!(asking_marked(&TwoLists, &fill_marked(&TwoLists, &picks, &marks), &marks), Some(0));
+        assert!(accepts_marked(&TwoLists, &picks, &marks, &3));
+        picks.push(3);
+        picked(&mut marks, &3);
+        assert_eq!(fill_marked(&TwoLists, &picks, &marks).has, vec![vec![1, 3], vec![2]]);
+        move_on_marked(&TwoLists, &picks, &mut marks);
+        picks.push(4);
+        picked(&mut marks, &4);
+        assert_eq!(fill_marked(&TwoLists, &picks, &marks).has, vec![vec![1, 3], vec![2, 4]], "Next went on to the second list");
+    }
+
+    #[test]
+    fn no_jump_past_a_step_not_answered() {
+        let marks = &mut Marks::default();
+        assert!(!jump(&TwoLists, &[], marks, 1), "the first list is empty");
+        assert!(jump(&TwoLists, &[], marks, 0));
+        assert!(jump(&TwoLists, &[1], marks, 1));
     }
 
     #[test]

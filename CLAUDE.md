@@ -24,6 +24,10 @@ tics that make you hard to understand, as well as examples with corrections.
 | Straw-man knockdown | "It thinks twice as long" is the obvious reading, and it is wrong. | The output is twice as long, but most of the extra tokens restate the prompt. |
 | Fragment cadence | Six legs. One GPU, one server build, one sampler, one question set. | All six legs ran on the same GPU, server build, sampler, and question set. |
 | Dressed metaphor | That is information loss wearing the costume of a style fix. | The change was labeled a style fix, but it removes the units column, so readers lose information. |
+| "Names" for a reference | The taunt the weapon names. / A field that names a prop. | The taunt the weapon references. / A field that references a prop by its string key. |
+
+Do not use the words "surface" (as a verb), "quietly" or "held", or the phrase "flag rather than
+bury".
 
 ## What this is for
 
@@ -1376,7 +1380,14 @@ number of regions waits for **Done** or `Enter`. Where an answered slot would ta
 later one is empty, `Enter` and a **Next** button move on instead, closing that slot. `Escape`
 takes back the last thing done, a pick or moving on, and with nothing picked puts the tool down;
 the trash button puts it down at once. While a tool waits on Enter, the view draws what it would
-make as a wireframe (`tool::would_make`, `view::preview_the_result`). Filling, readiness and
+make as a wireframe (`tool::would_make`, `view::preview_the_result`). While a tool waits, the Inspector is a
+section per slot (for a re-pick, per field with a Pick row), the one the next pick goes to
+outlined, each pick with an [x] that draws it red in the view while hovered. Double-clicking a
+section jumps to it, unless a slot before it is unanswered or it takes no more: picks made then
+are pinned to that slot (`wizard::Marks`), so a later slot's picks never slide back into it, and
+Escape takes the jump back once the picks made since are gone. Removing a pick with its [x] pins
+the rest where they are, so an emptied slot does not take a later slot's picks. In a re-pick a
+jump writes the field under way, if answered and changed, and re-picks the other. Filling, readiness and
 stepping back are [`src/common/wizard.rs`](src/common/wizard.rs)'s, which the map editor's
 tools are planned to share ([documentation/tool-wizards.md](documentation/tool-wizards.md)).
 Undo and redo are on an **Edit** menu.

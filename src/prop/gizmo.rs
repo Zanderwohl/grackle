@@ -26,7 +26,7 @@ use crate::prop::plane::shown_plane_under;
 use crate::prop::feature::{Axis, Evaluated};
 use crate::prop::refs::CurveRef;
 use crate::prop::reference::{corner_under, edge_under, point_under, segment_under, Pointer};
-use crate::prop::tool::{accepts, ActiveTool};
+use crate::prop::tool::{accepts, stood_for, unpick, ActiveTool};
 use crate::prop::solid::{Shape, MIN_EXTENT};
 use crate::tool::tool_helpers::{closest_param_on_axis, ray_point_distance};
 
@@ -117,6 +117,7 @@ impl Plugin for PropGizmoPlugin {
         app.init_resource::<GizmoGrab>()
             .init_resource::<HoldHandles>()
             .init_resource::<HoveredPick>()
+            .init_resource::<DoomedPick>()
             .init_resource::<crate::prop::stand_in::StandInGrab>()
             .init_resource::<crate::prop::stand_in::Modeling>()
             // Picking after dragging, so a press that grabbed a handle does not
@@ -141,7 +142,7 @@ impl Plugin for PropGizmoPlugin {
                     grab.held = None;
                     hovered.0 = None;
                     tool.task = None;
-                    tool.moved_on.clear();
+                    tool.marks = Default::default();
                 },
             );
     }
@@ -291,6 +292,7 @@ fn drag_the_selected(
     figures: Query<(&Skeleton, &Pose, &Transform, &FigureReach), With<ScaleFigureMarker>>,
     build: Res<crate::prop::view::PropBuild>,
     stand_in: Res<crate::prop::stand_in::StandInGrab>,
+    tool: Res<ActiveTool>,
     mut gizmos: Gizmos,
 ) {
     if hold_handles.0 {
@@ -298,7 +300,9 @@ fn drag_the_selected(
         return;
     }
 
-    let Some(selected) = editor.primary_feature(&build.evaluated) else {
+    // While a tool waits, its picks are the selection, and their handles would
+    // take clicks meant as picks.
+    let Some(selected) = editor.primary_feature(&build.evaluated).filter(|_| tool.task.is_none()) else {
         grab.held = None;
         return;
     };
@@ -425,6 +429,10 @@ fn drag_the_selected(
 #[derive(Resource, Default)]
 pub struct HoveredPick(pub Option<Pick>);
 
+/// The pick whose [x] in the Inspector is under the pointer; the view draws it red.
+#[derive(Resource, Default)]
+pub struct DoomedPick(pub Option<Pick>);
+
 /// While a tool is waiting on picks, hover offers the first candidate it would
 /// take. On the press, so its gizmos are up by release. Off while the hold's
 /// handles are up, so a near-miss on a grip does not change the selection.
@@ -432,7 +440,7 @@ pub struct HoveredPick(pub Option<Pick>);
 fn pick_in_the_viewport(
     mut editor: ResMut<PropEditor>,
     mut hovered: ResMut<HoveredPick>,
-    tool: Res<ActiveTool>,
+    mut tool: ResMut<ActiveTool>,
     mouse: Res<CurrentMouseInput>,
     grab: Res<GizmoGrab>,
     hold_handles: Res<HoldHandles>,
@@ -455,7 +463,7 @@ fn pick_in_the_viewport(
             let mut candidates = candidates_under(evaluated, &pointer, hit, scale);
             Some(match tool.task {
                 None => candidates.next(),
-                Some(task) => candidates.find(|pick| accepts(task, editor.picks(), &tool.moved_on, pick, editor.doc(), evaluated)),
+                Some(task) => candidates.find(|pick| accepts(task, editor.picks(), &tool.marks, pick, editor.doc(), evaluated)),
             })
         })
         .flatten();
@@ -466,6 +474,14 @@ fn pick_in_the_viewport(
     }
 
     if !pointing || !(mouse.just_pressed && mouse.pressed == Some(MouseButton::Left)) {
+        return;
+    }
+    let already = match (tool.task, &under) {
+        (Some(task), Some(pick)) => stood_for(task, editor.picks(), &tool.marks, pick, editor.doc(), &build.evaluated),
+        _ => None,
+    };
+    if let Some(already) = already {
+        unpick(&mut tool, &mut editor, &build.evaluated, &already);
         return;
     }
     match under {
@@ -941,6 +957,7 @@ mod tests {
         world.insert_resource(HoldHandles(hold_handles));
         world.insert_resource(ScaleFigure(None));
         world.init_resource::<crate::prop::stand_in::StandInGrab>();
+        world.init_resource::<ActiveTool>();
         (world, placement)
     }
 
@@ -1014,6 +1031,21 @@ mod tests {
             "the drag waited for the mouse: {} rather than {dragged}",
             origin_of(&world),
         );
+    }
+
+    /// A tool waiting on picks owns the click, even on the picked feature's handle.
+    #[test]
+    fn a_waiting_tool_puts_the_handles_away() {
+        let (mut world, placement) = a_world_holding_a_box(false);
+        world.resource_mut::<ActiveTool>().task = Some(crate::prop::tool::Task::Make(crate::prop::tool::Tool::Mirror));
+        let scale = gizmo_scale(Some(box_shape().half_extents()));
+        let tip = handles(Some(&box_shape()), scale)
+            .into_iter()
+            .find(|(handle, _)| *handle == Handle::Move(0))
+            .map(|(_, local)| placement.origin() + placement.rotation() * local)
+            .unwrap();
+        frame(&mut world, ray_onto(tip, placement.rotation() * Vec3::Z), true);
+        assert!(world.resource::<GizmoGrab>().held.is_none());
     }
 
     /// Neither the press nor a still pointer writes, and the drag is one undo step.

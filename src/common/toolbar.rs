@@ -57,9 +57,11 @@ pub fn row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 /// A second [`row`] under one, closer to it than a row on its own would be.
+/// At least a button high, so it keeps its height while empty.
 pub fn row_below<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let inner = ui
         .horizontal_wrapped(|ui| {
+            ui.set_min_height(BUTTON_HEIGHT);
             ui.spacing_mut().item_spacing = egui::vec2(GAP, GAP);
             ui.spacing_mut().interact_size.y = BUTTON_HEIGHT;
             add(ui)

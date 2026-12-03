@@ -48,7 +48,7 @@ use crate::prop::feature::{BodyRef, BooleanOp, End, FeatureOp, PatternKind, Prof
 use crate::prop::figure::ScaleFigure;
 use crate::prop::camera::ViewmodelPreview;
 use crate::game::muzzle_flash::FlashPreview;
-use crate::prop::gizmo::HoldHandles;
+use crate::prop::gizmo::{DoomedPick, HoldHandles};
 use crate::prop::hold::{Framing, MuzzleFlashSpec, MuzzleSpec};
 use crate::prop::profile::{Placement, MAX_REVOLVE_STEPS, MIN_SIDES};
 use crate::prop::solid::{Shape, MIN_EXTENT};
@@ -59,7 +59,10 @@ use crate::prop::construct::{Construct, Making};
 use crate::prop::plane::PlaneDef;
 use crate::prop::refs::{axis_name, AnyRef, CurveRef, DirectionRef, PointRef, Resolve};
 use crate::prop::tool::add_making;
-use crate::prop::tool::{advance, back, cancel, can_chain, can_move_on, chain, fill, is_ready, prompt, put_down, start, ActiveTool, Task, Tool};
+use crate::prop::tool::{
+    advance, back, cancel, can_chain, can_move_on, chain, fill, is_ready, jump, prompt, put_down, sections, start, unpick,
+    ActiveTool, Marks, Task, Tool,
+};
 use crate::prop::path::Orient;
 
 /// What a file dialog came back with. A background thread, like the map
@@ -172,6 +175,12 @@ struct PropRequests {
     put_down: bool,
     /// Finish the waiting tool with what it has.
     confirm: bool,
+    /// Take this pick out of the selection, and out of the waiting tool's slot.
+    unpick: Option<Pick>,
+    /// The pick whose remove button the pointer is on.
+    doomed: Option<Pick>,
+    /// A section double-clicked: the slot or field to go to.
+    jump: Option<usize>,
 }
 
 struct PropTabs<'a> {
@@ -184,7 +193,7 @@ struct PropTabs<'a> {
     requests: &'a mut PropRequests,
     session: &'a mut SketchSession,
     tool: Option<Task>,
-    moved_on: &'a [Pick],
+    marks: &'a Marks,
     taunts: Option<&'a Taunts>,
 }
 
@@ -225,7 +234,10 @@ impl<'a> TabViewer for PropTabs<'a> {
             PropTab::Features => feature_tree(ui, self.editor, self.build, self.session),
             PropTab::Inspector => match self.session.editing() {
                 Some(sketch) => sketch_inspector(ui, self.editor, self.session, sketch),
-                None => inspector(ui, self.editor, self.build, self.plane, self.requests, self.tool),
+                None => match self.tool {
+                    Some(task) => wizard_inspector(ui, self.editor, self.build, self.requests, task, self.marks),
+                    None => inspector(ui, self.editor, self.build, self.plane, self.requests, self.tool),
+                },
             },
             PropTab::Bones => bones_ui(ui, self.editor, self.build),
             PropTab::StandIn => stand_in_ui(ui, self.editor),
@@ -252,6 +264,7 @@ impl Plugin for PropUiPlugin {
         crate::common::library::ensure(app);
         app.init_resource::<PropPanels>()
             .init_resource::<PropFileDialog>()
+            .init_resource::<DoomedPick>()
             .add_systems(
                 bevy_egui::EguiPrimaryContextPass,
                 (
@@ -304,6 +317,7 @@ struct Handles<'w> {
 struct Picking<'w> {
     plane: ResMut<'w, PickedPlane>,
     tool: ResMut<'w, ActiveTool>,
+    doomed: ResMut<'w, DoomedPick>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -354,7 +368,7 @@ fn panels(
         requests: &mut requests,
         session: &mut session,
         tool: picking.tool.task,
-        moved_on: &picking.tool.moved_on,
+        marks: &picking.tool.marks,
         taunts: shared.taunts.as_deref(),
     };
     let workspace = layout.workspace;
@@ -408,10 +422,13 @@ fn panels(
                     (false, Workspace::Fit) => fit_toolbar(ui, tabs.figure, &mut tabs.requests.frame),
                 }
             });
-            // Under the toolbar, since beside it there is no room.
-            if let (false, Workspace::Model, Some(task)) = (tabs.session.editing().is_some(), workspace, tabs.tool) {
-                toolbar::row_below(ui, |ui| tool_status(ui, tabs.editor, tabs.build, tabs.requests, task, tabs.moved_on));
-            }
+            // Under the toolbar, since beside it there is no room. Drawn empty
+            // in every workspace, so the viewports do not jump as a tool starts.
+            toolbar::row_below(ui, |ui| {
+                if let (false, Workspace::Model, Some(task)) = (tabs.session.editing().is_some(), workspace, tabs.tool) {
+                    tool_status(ui, tabs.editor, tabs.build, tabs.requests, task, tabs.marks);
+                }
+            });
         })
         .response
         .rect
@@ -491,9 +508,18 @@ fn panels(
     if picking.plane.previewed != requests.preview_plane {
         picking.plane.previewed = requests.preview_plane;
     }
+    if picking.doomed.0 != requests.doomed {
+        picking.doomed.0 = requests.doomed.clone();
+    }
 
     // After the panels, so a tool started this frame sees this frame's picks.
     let tool = &mut *picking.tool;
+    if let Some(pick) = &requests.unpick {
+        unpick(tool, &mut editor, &build.evaluated, pick);
+    }
+    if let Some(to) = requests.jump {
+        jump(tool, &mut editor, &build.evaluated, &mut session, to);
+    }
     if requests.cancel {
         cancel(tool, &mut editor);
     }
@@ -999,11 +1025,11 @@ fn toolbar(
 
 /// The active tool's name, what it asks for, and Next or Done and Cancel, on a
 /// row of their own under the toolbar.
-fn tool_status(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, requests: &mut PropRequests, task: Task, moved_on: &[Pick]) {
-    let filled = fill(task, editor.picks(), moved_on, editor.doc(), &build.evaluated);
+fn tool_status(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, requests: &mut PropRequests, task: Task, marks: &Marks) {
+    let filled = fill(task, editor.picks(), marks, editor.doc(), &build.evaluated);
     ui.label(egui::RichText::new(task.name(editor.doc())).strong());
     // Always all three, so nothing after them moves as they enable.
-    let next = can_move_on(task, &filled, editor.doc(), &build.evaluated);
+    let next = can_move_on(task, &filled, marks, editor.doc(), &build.evaluated);
     let ready = is_ready(task, &filled, editor.doc(), &build.evaluated);
     let segments = [
         Segment::new("chevron_right", get!("prop.tool.next")).enabled(next),
@@ -1015,12 +1041,12 @@ fn tool_status(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, requests
         Some(_) => requests.confirm = true,
         None => {}
     }
-    let asked = prompt(task, &filled, editor.doc(), &build.evaluated);
+    let asked = prompt(task, &filled, marks, editor.doc(), &build.evaluated);
     ui.label(egui::RichText::new(asked).color(ui.visuals().warn_fg_color));
     if can_chain(task, &filled, editor.doc())
         && toolbar::clicked(&toolbar::joined(ui, [Segment::new("square_along_path", get!("prop.tool.chain"))])).is_some()
     {
-        chain(task, moved_on, editor, &build.evaluated);
+        chain(task, marks, editor, &build.evaluated);
     }
 }
 
@@ -1312,7 +1338,7 @@ fn inspector(
 ) {
     let listed = editor.picks().len() > 1;
     if listed {
-        selection_list(ui, editor, build);
+        selection_list(ui, editor, build, requests);
     }
     let making = plane.and(plane_making(editor, build));
     let offered = making.is_some();
@@ -1393,28 +1419,83 @@ fn inspector(
     }
 }
 
-fn selection_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild) {
+fn selection_list(ui: &mut Ui, editor: &PropEditor, build: &PropBuild, requests: &mut PropRequests) {
     ui.label(egui::RichText::new(get!("prop.inspector.picked", "count", editor.picks().len())).weak());
     let primary = editor.primary().cloned();
-    let mut dropped = None;
     egui::ScrollArea::vertical().id_salt("prop_picks").max_height(160.0).show(ui, |ui| {
         for pick in editor.picks() {
-            ui.horizontal(|ui| {
-                let text = egui::RichText::new(pick_label(editor, build, pick));
-                ui.label(match Some(pick) == primary.as_ref() {
-                    true => text.strong(),
-                    false => text,
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button(get!("prop.picks.remove")).clicked() {
-                        dropped = Some(pick.clone());
-                    }
-                });
-            });
+            let strong = Some(pick) == primary.as_ref();
+            pick_row(ui, editor, build, pick, strong, requests);
         }
     });
-    if let Some(pick) = dropped {
-        editor.unpick(&pick);
+}
+
+/// A pick's name and an [x] that removes it, drawn red in the view while hovered.
+fn pick_row(ui: &mut Ui, editor: &PropEditor, build: &PropBuild, pick: &Pick, strong: bool, requests: &mut PropRequests) {
+    ui.horizontal(|ui| {
+        let text = egui::RichText::new(pick_label(editor, build, pick));
+        ui.label(match strong {
+            true => text.strong(),
+            false => text,
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let remove = ui.small_button(get!("prop.picks.remove"));
+            if remove.hovered() {
+                requests.doomed = Some(pick.clone());
+            }
+            if remove.clicked() {
+                requests.unpick = Some(pick.clone());
+            }
+        });
+    });
+}
+
+/// A section per slot, the current one outlined.
+fn wizard_inspector(
+    ui: &mut Ui,
+    editor: &mut PropEditor,
+    build: &PropBuild,
+    requests: &mut PropRequests,
+    task: Task,
+    marks: &Marks,
+) {
+    let doc = editor.doc();
+    let filled = fill(task, editor.picks(), marks, doc, &build.evaluated);
+    let heading = match task {
+        Task::Make(_) => task.name(doc),
+        Task::Repick { feature, .. } => feature_name(editor, feature),
+    };
+    ui.label(egui::RichText::new(heading).heading());
+    for section in sections(task, &filled, marks, doc, &build.evaluated) {
+        let stroke = match section.current {
+            true => ui.visuals().selection.stroke,
+            // Drawn either way, so the sections do not shift as the outline moves.
+            false => egui::Stroke::new(ui.visuals().selection.stroke.width, egui::Color32::TRANSPARENT),
+        };
+        // Registered under the contents, so the [x] buttons keep their clicks.
+        let scope = egui::UiBuilder::new().id_salt(("wizard_section", section.step)).sense(egui::Sense::click());
+        let area = ui
+            .scope_builder(scope, |ui| {
+                egui::Frame::group(ui.style()).stroke(stroke).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(egui::RichText::new(section.title).strong());
+                    if section.picks.is_empty() {
+                        ui.label(egui::RichText::new(get!("prop.tool.none_selected")).weak());
+                    }
+                    for pick in &section.picks {
+                        match section.live {
+                            true => pick_row(ui, editor, build, pick, false, requests),
+                            false => {
+                                ui.label(pick_label(editor, build, pick));
+                            }
+                        }
+                    }
+                });
+            })
+            .response;
+        if area.double_clicked() && !section.current {
+            requests.jump = Some(section.step);
+        }
     }
 }
 

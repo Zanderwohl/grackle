@@ -26,7 +26,7 @@ use crate::editor::multicam::viewport_layers;
 use crate::prop::baked::{parts_of_bodies, SurfaceMaterials};
 use crate::prop::figure::{clear_the_figure, pose_the_figure, refresh_the_figure, ScaleFigure};
 use crate::prop::document::{Pick, PropEditor};
-use crate::prop::gizmo::HoveredPick;
+use crate::prop::gizmo::{DoomedPick, HoveredPick};
 use crate::prop::plane::{draw_square, shown_planes, Datum};
 use crate::editor::multicam::Multicam;
 use crate::editor::viewport_gizmos::{self, ViewportGizmos};
@@ -379,6 +379,7 @@ fn draw_the_bench(
     editor: Res<PropEditor>,
     build: Res<PropBuild>,
     hovered: Res<HoveredPick>,
+    doomed: Res<DoomedPick>,
     session: Res<SketchSession>,
     tool: Res<ActiveTool>,
     mut rig: Local<Option<(u64, crate::prop::rig::PropRig)>>,
@@ -458,6 +459,9 @@ fn draw_the_bench(
         }
         Some(Pick::Body(body)) if tool.task.is_some() => draw_body_box(&mut gizmos, &build, *body, HOVERED),
         _ => {}
+    }
+    if let Some(pick) = &doomed.0 {
+        draw_pick(&mut gizmos, &build, &mut regions, pick, marker * 1.2, DOOMED);
     }
     let picked_features = editor.picked_features(&build.evaluated);
     // The line a revolve or pattern is about is one among many; drawn long
@@ -542,6 +546,43 @@ fn draw_the_bench(
     }
 }
 
+/// Any pick, wherever it resolves: a body by its box, a plane by its square.
+fn draw_pick(gizmos: &mut Gizmos, build: &PropBuild, regions: &mut RegionHatching, pick: &Pick, size: f32, color: Color) {
+    let evaluated = &build.evaluated;
+    match pick {
+        Pick::Body(body) => draw_body_box(gizmos, build, *body, color),
+        Pick::Geom(reference) => {
+            if let Some(at) = evaluated.locate(reference) {
+                draw_located(gizmos, at, size, color);
+            }
+        }
+        Pick::Region { sketch, region } => draw_region(gizmos, build, regions, *sketch, region, color),
+        Pick::SketchCurve { .. } | Pick::SketchPoint { .. } | Pick::Seam(_) | Pick::Junction(_) => {
+            draw_reference(gizmos, build, pick, size, color);
+        }
+        Pick::Axis(axis) => {
+            if let Some((a, b)) = evaluated.drawn_curve(&CurveRef::Axis { axis: *axis }) {
+                gizmos.line(a, b, color);
+            }
+        }
+        Pick::DatumAxis(id) => {
+            if let Some(axis) = evaluated.axes.iter().find(|axis| axis.id == *id) {
+                gizmos.line(axis.a, axis.b, color);
+            }
+        }
+        Pick::DatumPoint(id) => {
+            if let Some(point) = evaluated.points.iter().find(|point| point.id == *id) {
+                draw_located(gizmos, Located::Point(point.at), size, color);
+            }
+        }
+        Pick::Plane(id) => {
+            if let Some(datum) = evaluated.planes.iter().find(|datum| datum.id == *id) {
+                draw_square(gizmos, &datum.corners, color);
+            }
+        }
+    }
+}
+
 /// A pick that stands for a point or a curve, drawn where it resolves: a
 /// sketch's point or line from outside it, a seam or a junction.
 fn draw_reference(gizmos: &mut Gizmos, build: &PropBuild, pick: &Pick, size: f32, color: Color) {
@@ -563,6 +604,7 @@ fn draw_reference(gizmos: &mut Gizmos, build: &PropBuild, pick: &Pick, size: f32
 
 const PICKED: Color = Color::srgb(1.0, 0.8, 0.2);
 const HOVERED: Color = Color::srgb(0.5, 0.9, 1.0);
+const DOOMED: Color = Color::srgb(1.0, 0.15, 0.15);
 const BONE: Color = Color::srgb(0.85, 0.45, 0.95);
 const PLANE: Color = Color::srgb(0.55, 0.55, 0.55);
 const SKETCH: Color = Color::srgb(0.92, 0.92, 0.98);
@@ -702,7 +744,7 @@ fn ghost_the_operands(
 
 #[derive(Default)]
 struct PreviewCache {
-    key: Option<(u64, Vec<Pick>, Vec<Pick>, crate::prop::tool::Task)>,
+    key: Option<(u64, Vec<Pick>, crate::prop::tool::Marks, crate::prop::tool::Task)>,
     edges: Vec<(Vec3, Vec3)>,
 }
 
@@ -724,11 +766,11 @@ fn preview_the_result(
         }
         return;
     };
-    let same = cache.key.as_ref().is_some_and(|(generation, picks, moved_on, was)| {
-        *generation == editor.generation() && picks == editor.picks() && *moved_on == tool.moved_on && *was == task
+    let same = cache.key.as_ref().is_some_and(|(generation, picks, marks, was)| {
+        *generation == editor.generation() && picks == editor.picks() && *marks == tool.marks && *was == task
     });
     if !same {
-        cache.key = Some((editor.generation(), editor.picks().to_vec(), tool.moved_on.clone(), task));
+        cache.key = Some((editor.generation(), editor.picks().to_vec(), tool.marks.clone(), task));
         cache.edges = preview_edges(&tool, &editor, &build.evaluated);
     }
     for (a, b) in &cache.edges {
@@ -773,7 +815,7 @@ mod tests {
         editor.open(doc, None);
         editor.set_picks(vec![Pick::Body(BodyRef::whole(a)), Pick::Body(BodyRef::whole(b))]);
         let evaluated = editor.doc().evaluate();
-        let mut tool = ActiveTool { task: Some(Task::Make(Tool::Combine(BooleanOp::Union))), moved_on: vec![] };
+        let mut tool = ActiveTool { task: Some(Task::Make(Tool::Combine(BooleanOp::Union))), marks: crate::prop::tool::Marks::default() };
         let edges = preview_edges(&tool, &editor, &evaluated);
         assert!(!edges.is_empty());
         assert!(edges.iter().all(|(p, q)| p.x < 0.2 && q.x < 0.2), "the far cube is not drawn");
