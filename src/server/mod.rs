@@ -71,7 +71,6 @@ impl ServerThread {
         self.latest
     }
 
-    /// The latest status the server app sent.
     pub fn status(&mut self) -> &HostedStatus {
         while let Ok(status) = self.statuses.try_recv() {
             self.status = status;

@@ -971,7 +971,7 @@ fn a_shot_hits_the_body_as_its_shooter_saw_it() {
 /// The updates the slow server below has run, which stop once it is told to stop.
 static SLOW_UPDATES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// Item 3 of the fixes: dropping the thread while its server is in a long warm-up update returns
+/// Dropping the thread while its server is in a long warm-up update returns
 /// at once, and the thread stops at its next check rather than after its whole warm-up.
 #[test]
 fn dropping_a_busy_server_thread_does_not_wait_for_it() {
@@ -1006,7 +1006,7 @@ fn two_slot_server(mut setup: ServerSetup, io: HostIo) -> App {
     app
 }
 
-/// Items 2 and 4 of the fixes: on a server with two slots, the host's own link does not take the
+/// On a server with two slots, the host's own link does not take the
 /// remote player's slot, and the host's link outlives a window frame longer than netcode's 3 s
 /// timeout.
 #[test]
@@ -1071,7 +1071,7 @@ fn nav_server(setup: ServerSetup, io: HostIo) -> App {
     app
 }
 
-/// Item 1 of the fixes: a hosted server in a round with bots gets its nav graph from what its
+/// A hosted server in a round with bots gets its nav graph from what its
 /// window baked, written after the round started, and never bakes one itself.
 #[test]
 fn a_hosted_server_reads_its_nav_graph_from_the_windows_cache() {
