@@ -27,7 +27,9 @@ use bevy::tasks::futures::check_ready;
 use bevy::tasks::{IoTaskPool, Task};
 
 use crate::common::render_layers;
-use crate::prop::baked::PropCache;
+use crate::common::air_lit::LitMaterial;
+use crate::material::library::MaterialLibrary;
+use crate::prop::baked::{BakedProp, PropCache, SurfaceMaterials};
 
 /// Square, in pixels.
 pub const SIZE: u32 = 256;
@@ -61,6 +63,10 @@ pub(crate) const AMBIENT: f32 = 150.0;
 /// Frames between standing the studio up and taking the picture: meshes and
 /// the target have to reach the render world first.
 const SETTLE_FRAMES: u32 = 3;
+
+/// How long a picture waits for its textures to be laid on ([`crate::material`] bakes them off the
+/// main thread) before it is taken anyway, in case a bake never lands.
+const TEXTURE_WAIT_FRAMES: u32 = 600;
 
 /// Pipelines compile in the background, so the first pictures of a new
 /// material can come back empty: an empty one is retaken this many frames
@@ -360,16 +366,32 @@ fn finish_reading(mut thumbnails: ResMut<Thumbnails>, mut images: ResMut<Assets<
     thumbnails.unbaked_reading.append(&mut reading);
 }
 
+/// A part whose surface names a texture that is still baking, so a picture now would show it bare.
+/// One the library looked for and could not bake will never be laid on.
+fn waiting_on_a_texture(baked: &BakedProp, surfaces: &SurfaceMaterials, lit: &Assets<LitMaterial>, library: &MaterialLibrary) -> bool {
+    baked.parts.iter().any(|part| {
+        let Some(texture) = surfaces.surface_of(part.material.id()).and_then(|surface| surface.texture) else { return false };
+        let bakes = !library.has_looked_for(texture.name.as_str()) || library.get(texture.name.as_str()).is_some();
+        bakes && lit.get(&part.material).is_some_and(|material| material.extension.triplanar.x == 0.0)
+    })
+}
+
 fn photograph(
     mut commands: Commands,
     mut thumbnails: ResMut<Thumbnails>,
     cache: Res<PropCache>,
     meshes: Res<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
+    // Optional: tests build no materials.
+    textures: Option<(Res<SurfaceMaterials>, Res<Assets<LitMaterial>>, Res<MaterialLibrary>)>,
 ) {
     if let Some(sitting) = &mut thumbnails.sitting {
         sitting.frames += 1;
-        if sitting.frames == sitting.shoot_at {
+        let waiting = sitting.frames < TEXTURE_WAIT_FRAMES
+            && textures.as_ref().zip(cache.get(&sitting.request.name)).is_some_and(|((surfaces, lit, library), baked)| waiting_on_a_texture(baked, surfaces, lit, library));
+        if waiting && sitting.frames == sitting.shoot_at {
+            sitting.shoot_at += 1;
+        } else if sitting.frames == sitting.shoot_at {
             let shot = commands.spawn(Screenshot::image(sitting.target.clone())).observe(develop).id();
             sitting.shot = Some(shot);
         } else if sitting.shot.is_some() && sitting.frames > sitting.shoot_at + CAPTURE_TIMEOUT {

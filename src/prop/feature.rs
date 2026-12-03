@@ -277,6 +277,9 @@ pub enum FeatureOp {
     Point { def: PointDef },
     /// A drawing on a plane, which makes no body; see [`crate::prop::sketch`].
     Sketch { on: PlaneRef, sketch: Sketch },
+    /// Not geometry: a surface that later features' surfaces may name instead of their own, so one
+    /// color is set in one place. Its own `material` is ignored.
+    Material { surface: Surface },
     /// Not geometry: what a placed prop collides as, and what touching it does. Makes no body.
     /// Roles first: TOML needs every plain value before any sub-table.
     Collider {
@@ -447,6 +450,7 @@ impl FeatureOp {
             FeatureOp::Point { .. } => get!("prop.features.point"),
             FeatureOp::Sketch { .. } => get!("prop.features.sketch"),
             FeatureOp::Collider { shape, .. } => shape.name(),
+            FeatureOp::Material { .. } => get!("prop.features.material"),
         }
     }
 
@@ -491,7 +495,7 @@ impl FeatureOp {
         };
         let bound = |end: Option<&End>| end.and_then(End::bound).into_iter().cloned().collect();
         match self {
-            FeatureOp::Primitive { .. } | FeatureOp::Collider { .. } => vec![],
+            FeatureOp::Primitive { .. } | FeatureOp::Collider { .. } | FeatureOp::Material { .. } => vec![],
             FeatureOp::Extrude { profile, direction, end, other, op, targets, .. } => vec![
                 profiled(profile),
                 unpicked("prop.inspector.direction", slot::DIRECTION, direction.iter().cloned().map(AnyRef::Direction).collect()),
@@ -635,6 +639,7 @@ impl FeatureOp {
             .filter(|field| !field.consumed)
             .flat_map(|field| field.refs.iter().flat_map(AnyRef::features))
             .collect();
+        named.extend(self.surface().and_then(|surface| surface.material));
         named.sort();
         named.dedup();
         named
@@ -664,7 +669,44 @@ impl FeatureOp {
             | FeatureOp::Plane { .. }
             | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
-            | FeatureOp::Sketch { .. } => None,
+            | FeatureOp::Sketch { .. }
+            | FeatureOp::Material { .. } => None,
+        }
+    }
+
+    /// The surface a feature paints what it makes with, or a material feature's own.
+    pub fn surface(&self) -> Option<&Surface> {
+        match self {
+            FeatureOp::Primitive { surface, .. }
+            | FeatureOp::Extrude { surface, .. }
+            | FeatureOp::Revolve { surface, .. }
+            | FeatureOp::Sweep { surface, .. }
+            | FeatureOp::Loft { surface, .. }
+            | FeatureOp::Paint { surface, .. }
+            | FeatureOp::Material { surface } => Some(surface),
+            FeatureOp::Union { .. }
+            | FeatureOp::Subtract { .. }
+            | FeatureOp::Intersect { .. }
+            | FeatureOp::Mirror { .. }
+            | FeatureOp::Pattern { .. }
+            | FeatureOp::Plane { .. }
+            | FeatureOp::Axis { .. }
+            | FeatureOp::Point { .. }
+            | FeatureOp::Sketch { .. }
+            | FeatureOp::Collider { .. } => None,
+        }
+    }
+
+    pub fn surface_mut(&mut self) -> Option<&mut Surface> {
+        match self {
+            FeatureOp::Primitive { surface, .. }
+            | FeatureOp::Extrude { surface, .. }
+            | FeatureOp::Revolve { surface, .. }
+            | FeatureOp::Sweep { surface, .. }
+            | FeatureOp::Loft { surface, .. }
+            | FeatureOp::Paint { surface, .. }
+            | FeatureOp::Material { surface } => Some(surface),
+            _ => None,
         }
     }
 
@@ -677,7 +719,8 @@ impl FeatureOp {
             | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
-            | FeatureOp::Collider { .. } => 0,
+            | FeatureOp::Collider { .. }
+            | FeatureOp::Material { .. } => 0,
             FeatureOp::Subtract { targets, .. }
             | FeatureOp::Mirror { targets, .. }
             | FeatureOp::Paint { targets, .. }
@@ -737,7 +780,12 @@ impl FeatureOp {
     pub fn makes_body(&self) -> bool {
         !matches!(
             self,
-            FeatureOp::Plane { .. } | FeatureOp::Axis { .. } | FeatureOp::Point { .. } | FeatureOp::Sketch { .. } | FeatureOp::Collider { .. }
+            FeatureOp::Plane { .. }
+                | FeatureOp::Axis { .. }
+                | FeatureOp::Point { .. }
+                | FeatureOp::Sketch { .. }
+                | FeatureOp::Collider { .. }
+                | FeatureOp::Material { .. }
         )
     }
 
@@ -1434,12 +1482,25 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
     let mut points = Vec::new();
     let mut faces = FaceTable::default();
     let mut colliders = Vec::new();
+    let mut materials: Vec<(PropFeatureId, Surface)> = Vec::new();
 
     for feature in features {
 
         if !feature.enabled {
             continue;
         }
+
+        // A material named but not standing before this feature leaves its own surface.
+        let painted = feature.op.surface().map_or_else(Surface::default, |surface| match surface.material {
+            None => *surface,
+            Some(id) => match materials.iter().find(|(made, _)| *made == id) {
+                Some((_, material)) => Surface::from_material(id, *material),
+                None => {
+                    problems.push(Problem { feature: feature.id, message: get!("prop.problems.missing_material") });
+                    Surface { material: None, ..*surface }
+                }
+            },
+        });
 
         // Find before taking: a boolean that took one operand and failed to
         // find the other would delete a body it never used.
@@ -1462,11 +1523,11 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
         let resolved_axis = |axis: &CurveRef| axis.resolve(&scope).and_then(|curve| curve.line());
 
         match &feature.op {
-            FeatureOp::Primitive { shape, placement, surface } => {
-                let solid = shape.solid(*surface).transformed(placement.transform());
+            FeatureOp::Primitive { shape, placement, .. } => {
+                let solid = shape.solid(painted).transformed(placement.transform());
                 live.push(made(solid, shape.outline().transformed(placement.transform()), &mut faces));
             }
-            FeatureOp::Extrude { profile, taper, op, targets, end, other, direction, surface } => {
+            FeatureOp::Extrude { profile, taper, op, targets, end, other, direction, .. } => {
                 let Some((plane, found, by_across)) = profile_of(feature.id, profile, &scope, &mut problems) else { continue };
                 let reach = Reach::new(&plane, direction.as_ref(), &scope, &live).and_then(|reach| {
                     let near = match other {
@@ -1490,12 +1551,12 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                 }
                 let local = reach.local(&plane);
                 let run = |loops| pushed(loops, from, to, local, *taper);
-                match sweep(&found, run, |points| points.to_vec(), &[plane.transform()], *surface, by_across) {
+                match sweep(&found, run, |points| points.to_vec(), &[plane.transform()], painted, by_across) {
                     Ok((solid, outline)) => combine(made(solid, outline, &mut faces), *op, targets, &mut live, &mut problems, &mut faces),
                     Err(message) => problems.push(Problem { feature: feature.id, message }),
                 }
             }
-            FeatureOp::Sweep { profile, orient, twist, scale, op, targets, path, surface } => {
+            FeatureOp::Sweep { profile, orient, twist, scale, op, targets, path, .. } => {
                 let Some((plane, found, by_across)) = profile_of(feature.id, profile, &scope, &mut problems) else { continue };
                 let Some(curves) = path.resolve(&scope) else {
                     problems.push(Problem { feature: feature.id, message: get!("prop.problems.missing_path") });
@@ -1531,12 +1592,12 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     spans: points.spans.clone(),
                     closed: points.closed,
                 };
-                match sweep(&found, run, |points| points.to_vec(), &[], *surface, by_across) {
+                match sweep(&found, run, |points| points.to_vec(), &[], painted, by_across) {
                     Ok((solid, outline)) => combine(made(solid, outline, &mut faces), *op, targets, &mut live, &mut problems, &mut faces),
                     Err(message) => problems.push(Problem { feature: feature.id, message }),
                 }
             }
-            FeatureOp::Loft { closed, op, targets, profiles, surface } => {
+            FeatureOp::Loft { closed, op, targets, profiles, .. } => {
                 let mut placed_profiles = Vec::with_capacity(profiles.len());
                 for profile in profiles {
                     let Some(placed) = sketches.iter().find(|placed: &&PlacedSketch| placed.id == profile.sketch) else {
@@ -1564,7 +1625,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                 }
                 let swept = loft::run(placed_profiles, *closed)
                     .map_err(|problem| problem.message())
-                    .and_then(|run| skin(&run, *surface).map_err(SkinProblem::message));
+                    .and_then(|run| skin(&run, painted).map_err(SkinProblem::message));
                 match swept {
                     Ok(swept) if !swept.solid.is_empty() => {
                         combine(made(swept.solid, swept.outline, &mut faces), *op, targets, &mut live, &mut problems, &mut faces)
@@ -1573,7 +1634,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     Err(message) => problems.push(Problem { feature: feature.id, message }),
                 }
             }
-            FeatureOp::Revolve { profile, axis, degrees, steps, symmetric, op, targets, surface } => {
+            FeatureOp::Revolve { profile, axis, degrees, steps, symmetric, op, targets, .. } => {
                 let Some((plane, found, by_across)) = profile_of(feature.id, profile, &scope, &mut problems) else { continue };
                 let Some((a, b)) = resolved_axis(axis) else {
                     problems.push(Problem { feature: feature.id, message: get!("prop.problems.missing_axis") });
@@ -1594,7 +1655,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     false => Transform::IDENTITY,
                 };
                 let run = |loops| revolution(loops, *degrees, steps);
-                match sweep(&found, run, |points| frame.local(points), &[spin, frame.transform], *surface, by_across) {
+                match sweep(&found, run, |points| frame.local(points), &[spin, frame.transform], painted, by_across) {
                     Ok((solid, outline)) => combine(made(solid, outline, &mut faces), *op, targets, &mut live, &mut problems, &mut faces),
                     Err(message) => problems.push(Problem { feature: feature.id, message }),
                 }
@@ -1681,7 +1742,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     live.push(Live { body: BodyRef { feature: feature.id, index: index as u32, of }, solid, wires });
                 }
             }
-            FeatureOp::Paint { targets, surface } => {
+            FeatureOp::Paint { targets, .. } => {
                 let taken = match take(targets, &mut live, feature.id) {
                     Ok(taken) => taken,
                     Err(problem) => {
@@ -1692,7 +1753,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                 let of = taken.len() as u32;
                 for (index, (_, body)) in taken.into_iter().enumerate() {
                     let made = BodyRef { feature: feature.id, index: index as u32, of };
-                    live.push(Live { body: made, solid: body.solid.painted(*surface), wires: body.wires });
+                    live.push(Live { body: made, solid: body.solid.painted(painted), wires: body.wires });
                 }
             }
             FeatureOp::Plane { def } => match def.resolve(feature.id, &scope) {
@@ -1708,6 +1769,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                 None => problems.push(Problem { feature: feature.id, message: get!("prop.problems.no_point") }),
             },
             FeatureOp::Collider { .. } => colliders.extend(collider_of(feature)),
+            FeatureOp::Material { surface } => materials.push((feature.id, Surface { material: None, ..*surface })),
             FeatureOp::Sketch { on, sketch } => {
                 match scope.plane(*on) {
                     Some(plane) => sketches.push(PlacedSketch {
@@ -1849,6 +1911,7 @@ mod tests {
             FeatureOp::Subtract { targets: vec![BodyRef::whole(id(103))], tools: vec![BodyRef::whole(id(104))] },
             FeatureOp::Mirror { targets: vec![BodyRef::whole(id(105))], offset: 0.0, keep_original: true, about: PlaneRef::Feature(id(106)) },
             FeatureOp::Paint { targets: vec![BodyRef::whole(id(107))], surface },
+            FeatureOp::Paint { targets: vec![BodyRef::whole(id(150))], surface: Surface { material: Some(id(151)), ..surface } },
             FeatureOp::Pattern {
                 targets: vec![BodyRef::whole(id(108))],
                 count: 3,
@@ -1882,6 +1945,42 @@ mod tests {
             },
             FeatureOp::Sketch { on: PlaneRef::Feature(id(130)), sketch: Sketch::default() },
         ]
+    }
+
+    #[test]
+    fn a_material_feature_paints_what_names_it() {
+        use crate::prop::surface::{Style, Tint};
+        let red = Surface::new(Style::Plastic, Tint([0.8, 0.1, 0.1]));
+        let own = Surface::new(Style::Metal, Tint::default());
+        let cube = |id, surface| PropFeature::new(PropFeatureId(id), FeatureOp::Primitive { shape: Shape::default(), placement: Placement::default(), surface });
+        let named = Surface { material: Some(PropFeatureId(0)), ..own };
+        let features = vec![
+            PropFeature::new(PropFeatureId(0), FeatureOp::Material { surface: red }),
+            cube(1, named),
+        ];
+        let evaluated = evaluate(&features);
+        assert!(evaluated.problems.is_empty(), "{:?}", evaluated.problems);
+        let surface = evaluated.bodies[0].1.dominant_surface();
+        assert_eq!(surface, Surface::from_material(PropFeatureId(0), red));
+
+        // Named from above the material: it stands for nothing yet, so the cube keeps its own.
+        let backwards = vec![cube(1, named), PropFeature::new(PropFeatureId(0), FeatureOp::Material { surface: red })];
+        let evaluated = evaluate(&backwards);
+        assert_eq!(evaluated.problems.len(), 1);
+        assert_eq!(evaluated.bodies[0].1.dominant_surface(), own);
+    }
+
+    #[test]
+    fn a_material_makes_no_body_and_is_depended_on() {
+        let material = FeatureOp::Material { surface: Surface::default() };
+        assert!(!material.makes_body());
+        assert_eq!(material.bodies_made(), 0);
+        let painted = FeatureOp::Primitive {
+            shape: Shape::default(),
+            placement: Placement::default(),
+            surface: Surface { material: Some(PropFeatureId(4)), ..Surface::default() },
+        };
+        assert_eq!(painted.depends_on(), vec![PropFeatureId(4)]);
     }
 
     /// Fails if a reference is left out of [`FeatureOp::fields`]: the feature

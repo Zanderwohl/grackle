@@ -69,6 +69,8 @@ pub struct Choice {
     /// What is shown, on the button and as a tile with no preview.
     pub label: String,
     pub preview: Option<egui::TextureId>,
+    /// Multiplies the preview, or is the whole tile without one.
+    pub tint: Option<egui::Color32>,
     pub badge: Option<String>,
     /// `None` is the label.
     pub tooltip: Option<String>,
@@ -79,7 +81,7 @@ pub struct Choice {
 impl Choice {
     pub fn named(name: impl Into<String>) -> Self {
         let name = name.into();
-        Self { label: name.clone(), name, preview: None, badge: None, tooltip: None, placeholder: None }
+        Self { label: name.clone(), name, preview: None, tint: None, badge: None, tooltip: None, placeholder: None }
     }
 }
 
@@ -182,7 +184,9 @@ fn tile_ui(ui: &mut egui::Ui, kind: PickerKind, choice: Option<&Choice>, current
     let label = choice.map_or(plain, |choice| choice.label.as_str());
     let face = match choice {
         None => Face::Text(plain),
+        Some(Choice { preview: Some(texture), tint: Some(tint), .. }) => Face::Tinted(*texture, *tint),
         Some(Choice { preview: Some(texture), .. }) => Face::Picture(*texture),
+        Some(Choice { tint: Some(tint), .. }) => Face::Swatch(*tint),
         Some(Choice { placeholder: Some(text), .. }) => Face::Text(text),
         Some(_) => Face::NoPreview,
     };

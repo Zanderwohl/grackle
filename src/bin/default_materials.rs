@@ -12,9 +12,38 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use grackle::material::uses::Uses;
 use grackle::material::{self, MATERIALS_DIR};
 use texture_graph_core::color::oklcha;
 use texture_graph_core::*;
+
+/// Offered to a prop material's texture as well as to rooms; the rest are for maps only.
+const FOR_PROPS: &[&str] = &[
+    "board_formed_concrete",
+    "concrete",
+    "corrugated_steel",
+    "hardwood_floor",
+    "osb",
+    "painted_brick_white",
+    "painted_brick_gray",
+    "painted_brick_orange",
+    "painted_brick_red",
+    "painted_brick_blue",
+    "painted_brick_yellow",
+    "painted_brick_green",
+    "pine_brown",
+    "pine_honey",
+    "pine_pale",
+    "pine_silvering",
+    "pine_gray",
+    "plaster",
+    "red_brick",
+    "steel_plate",
+    "tread_plate",
+    "weathered_wood",
+    "wood_grain_laminate",
+    "wooden_fence",
+];
 
 fn main() {
     let dir = Path::new("assets/default").join(MATERIALS_DIR);
@@ -88,7 +117,11 @@ fn main() {
         ("grid_green", grid(GridPaint::GREEN)),
     ] {
         let path = dir.join(format!("{name}.{}", material::FILE_EXTENSION));
-        material::save(&path, &graph).unwrap_or_else(|e| panic!("{e}"));
+        let mut document = material::Document::new(graph);
+        if FOR_PROPS.contains(&name) {
+            Uses { maps: true, props: true }.write_into(&mut document.tags);
+        }
+        material::save(&path, &document).unwrap_or_else(|e| panic!("{e}"));
         println!("wrote {}", path.display());
     }
 }

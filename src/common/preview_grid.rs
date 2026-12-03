@@ -10,6 +10,10 @@ const PLACEHOLDER_GRAY: egui::Color32 = egui::Color32::from_gray(90);
 #[derive(Clone, Copy)]
 pub enum Face<'a> {
     Picture(egui::TextureId),
+    /// A picture multiplied by a color.
+    Tinted(egui::TextureId, egui::Color32),
+    /// A color and nothing else.
+    Swatch(egui::Color32),
     /// White on gray, for a choice that says what it is in words.
     Text(&'a str),
     /// "[No preview]" over the name, black on white.
@@ -42,12 +46,16 @@ fn face(ui: &mut egui::Ui, size: egui::Vec2, tile: &Tile) -> egui::Response {
     let inside = size - ui.spacing().button_padding * 2.0;
     let button = match tile.face {
         Face::Picture(texture) => egui::Button::image(egui::Image::new((texture, inside))),
-        Face::Text(_) | Face::NoPreview => egui::Button::new(""),
+        Face::Tinted(texture, tint) => egui::Button::image(egui::Image::new((texture, inside)).tint(tint)),
+        Face::Text(_) | Face::NoPreview | Face::Swatch(_) => egui::Button::new(""),
     };
     let response = ui.add_sized(size, button.selected(tile.selected));
     let rect = egui::Rect::from_center_size(response.rect.center(), inside);
     match tile.face {
-        Face::Picture(_) => {}
+        Face::Picture(_) | Face::Tinted(..) => {}
+        Face::Swatch(color) => {
+            ui.painter_at(rect).rect_filled(rect, 2.0, color);
+        }
         Face::Text(text) => {
             let painter = ui.painter_at(rect);
             painter.rect_filled(rect, 2.0, PLACEHOLDER_GRAY);

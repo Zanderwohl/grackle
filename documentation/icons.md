@@ -37,6 +37,7 @@ When an icon ships, check its box.
 | [x] | `cone` | Cone resting on its flat base, outline only | Cone |
 | [x] | `sphere_shine` | Circle with a specular highlight, outline only | Sphere |
 | [x] | `wedge` | Wedge, outline only | Wedge |
+| [x] | `paint_swatches` | Three paint chips fanned out from their bottom ends, the middle one solid | Material (prop editor) |
 | [x] | `square_arrow` | Vertical square, outline only, with an arrow from its center pointing right | Extrude |
 | [x] | `axis_arrow_around` | Vertical line with a partial circular arrow turning about it | Revolve |
 | [x] | `square_along_path` | A square, a dashed curve leading from it, and a smaller turned square at its end | Sweep, Chain |

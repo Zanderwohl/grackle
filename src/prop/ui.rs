@@ -52,7 +52,7 @@ use crate::prop::gizmo::HoldHandles;
 use crate::prop::hold::{Framing, MuzzleFlashSpec, MuzzleSpec};
 use crate::prop::profile::{Placement, MAX_REVOLVE_STEPS, MIN_SIDES};
 use crate::prop::solid::{Shape, MIN_EXTENT};
-use crate::prop::surface::{Style, Surface};
+use crate::prop::surface::{Finish, PropTexture, Style, Surface};
 use crate::prop::camera::FrameTheProp;
 use crate::prop::view::PropBuild;
 use crate::prop::construct::{Construct, Making};
@@ -959,6 +959,13 @@ fn toolbar(
             placement: Placement::at(0.0, colliders[index].half_extents().y, 0.0),
         });
     }
+    // Starts from a picked body's look, so a color already set can be shared.
+    if toolbar::button(ui, "paint_swatches", get!("prop.features.material"), false, Joins::NONE).clicked() {
+        let picked = editor.picked_bodies(&build.evaluated);
+        let standing = build.evaluated.bodies.iter().find(|(body, _)| picked.contains(body));
+        let surface = standing.map(|(_, solid)| solid.dominant_surface()).unwrap_or_default();
+        added = Some(FeatureOp::Material { surface: Surface { material: None, ..surface } });
+    }
 
     ui.separator();
 
@@ -1674,6 +1681,8 @@ fn feature_inspector(
         }
         _ => None,
     };
+    let materials = materials_before(editor.doc(), selected);
+    publish_material_choices(ui.ctx(), &materials);
     let feature = &mut edited;
     let mut region_action: Option<RegionAction> = None;
 
@@ -1730,7 +1739,7 @@ fn feature_inspector(
                     changed |= placement_ui(ui, placement, main);
                 });
                 section(ui, "material", get!("prop.inspector.sections.material"), |ui| {
-                    changed |= surface_ui(ui, surface);
+                    changed |= surface_ui(ui, surface, &materials);
                 });
             }
             FeatureOp::Sweep { profile, orient, twist, scale, op, targets, surface, .. } => {
@@ -1758,7 +1767,7 @@ fn feature_inspector(
                     changed |= sweep_op_ui(ui, op, targets, selected, 2, requests);
                 });
                 section(ui, "material", get!("prop.inspector.sections.material"), |ui| {
-                    changed |= surface_ui(ui, surface);
+                    changed |= surface_ui(ui, surface, &materials);
                 });
             }
             FeatureOp::Loft { closed, op, targets, profiles, surface } => {
@@ -1779,7 +1788,7 @@ fn feature_inspector(
                     changed |= sweep_op_ui(ui, op, targets, selected, profiles.len() + 1, requests);
                 });
                 section(ui, "material", get!("prop.inspector.sections.material"), |ui| {
-                    changed |= surface_ui(ui, surface);
+                    changed |= surface_ui(ui, surface, &materials);
                 });
             }
             FeatureOp::Extrude { profile, taper, op, targets, end, other, direction, surface } => {
@@ -1827,7 +1836,7 @@ fn feature_inspector(
                     changed |= sweep_op_ui(ui, op, targets, selected, 4, requests);
                 });
                 section(ui, "material", get!("prop.inspector.sections.material"), |ui| {
-                    changed |= surface_ui(ui, surface);
+                    changed |= surface_ui(ui, surface, &materials);
                 });
             }
             FeatureOp::Revolve { profile, degrees, steps, symmetric, op, targets, surface, .. } => {
@@ -1852,7 +1861,7 @@ fn feature_inspector(
                     changed |= sweep_op_ui(ui, op, targets, selected, 2, requests);
                 });
                 section(ui, "material", get!("prop.inspector.sections.material"), |ui| {
-                    changed |= surface_ui(ui, surface);
+                    changed |= surface_ui(ui, surface, &materials);
                 });
             }
             boolean @ (FeatureOp::Union { .. } | FeatureOp::Subtract { .. } | FeatureOp::Intersect { .. }) => {
@@ -1881,9 +1890,15 @@ fn feature_inspector(
                         .changed();
                 });
             }
+            FeatureOp::Material { surface } => {
+                section(ui, "material", get!("prop.inspector.sections.material"), |ui| {
+                    changed |= finish_ui(ui, surface);
+                    changed |= texture_ui(ui, surface);
+                });
+            }
             FeatureOp::Paint { surface, .. } => {
                 section(ui, "material", get!("prop.inspector.sections.material"), |ui| {
-                    changed |= surface_ui(ui, surface);
+                    changed |= surface_ui(ui, surface, &materials);
                 });
             }
             FeatureOp::Pattern { count, along, .. } => {
@@ -2920,18 +2935,156 @@ fn tidy_angles(angles: Vec3) -> [f32; 3] {
     angles.to_array().map(|angle| if angle.abs() < 1e-6 { 0.0 } else { angle })
 }
 
-fn surface_ui(ui: &mut Ui, surface: &mut Surface) -> bool {
+const PROP_MATERIALS: crate::common::picker::PickerKind = crate::common::picker::PickerKind::new("prop_material");
+
+/// A material feature a surface may name: one standing, enabled, before the feature edited.
+struct MaterialChoice {
+    id: PropFeatureId,
+    name: String,
+    surface: Surface,
+}
+
+fn materials_before(doc: &PropDoc, selected: PropFeatureId) -> Vec<MaterialChoice> {
+    doc.features
+        .iter()
+        .take_while(|feature| feature.id != selected)
+        .filter(|feature| feature.enabled)
+        .filter_map(|feature| match &feature.op {
+            FeatureOp::Material { surface } => Some(MaterialChoice { id: feature.id, name: feature.name.clone(), surface: *surface }),
+            _ => None,
+        })
+        .collect()
+}
+
+fn swatch(surface: &Surface) -> egui::Color32 {
+    let [r, g, b] = surface.tint.0.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8);
+    egui::Color32::from_rgb(r, g, b)
+}
+
+fn publish_material_choices(ctx: &egui::Context, materials: &[MaterialChoice]) {
+    use crate::material::prop_textures::{preview, want_preview};
+    let choices = materials
+        .iter()
+        .map(|material| {
+            let picture = material.surface.texture.and_then(|texture| {
+                want_preview(ctx, texture.name.as_str());
+                preview(ctx, texture.name.as_str())
+            });
+            crate::common::picker::Choice {
+                label: material.name.clone(),
+                preview: picture,
+                tint: Some(swatch(&material.surface)),
+                badge: Some(material.surface.style.name()),
+                ..crate::common::picker::Choice::named(material.id.0.to_string())
+            }
+        })
+        .collect();
+    PROP_MATERIALS.publish(ctx, choices);
+}
+
+/// Its own style and tint, or a material feature's; switching keeps the other.
+fn surface_ui(ui: &mut Ui, surface: &mut Surface, materials: &[MaterialChoice]) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
+        let mut named = surface.material.is_some();
+        changed |= ui.selectable_value(&mut named, false, get!("prop.inspector.custom_surface")).changed();
+        let offered = !materials.is_empty() || named;
+        changed |= ui
+            .add_enabled_ui(offered, |ui| ui.selectable_value(&mut named, true, get!("prop.inspector.material_surface")))
+            .inner
+            .changed();
+        surface.material = match (named, surface.material) {
+            (false, _) => None,
+            (true, Some(id)) => Some(id),
+            (true, None) => materials.last().map(|material| material.id),
+        };
+    });
+    let Some(id) = surface.material else {
+        return finish_ui(ui, surface) | changed;
+    };
+    ui.horizontal(|ui| {
+        ui.label(get!("prop.inspector.material"));
+        let current = id.0.to_string();
+        let missing = get!("prop.inspector.missing_material");
+        if let Some(Some(pick)) =
+            crate::common::picker::picker_button_or_missing(ui, PROP_MATERIALS, Some(&current), None, &missing)
+            && let Ok(number) = pick.parse()
+        {
+            changed |= surface.material != Some(PropFeatureId(number));
+            surface.material = Some(PropFeatureId(number));
+        }
+    });
+    changed
+}
+
+/// Style, the numbers of a custom one, and the tint.
+fn finish_ui(ui: &mut Ui, surface: &mut Surface) -> bool {
+    let mut changed = false;
+    ui.horizontal_wrapped(|ui| {
         ui.label(get!("prop.inspector.style"));
+        let was = surface.style;
         for style in Style::ALL {
             changed |= ui.selectable_value(&mut surface.style, style, style.name()).changed();
         }
+        // A custom finish starts from the preset it was switched from.
+        if surface.style == Style::Custom && surface.finish.is_none() {
+            surface.finish = Some(was.preset().unwrap_or_default());
+        }
     });
+    if surface.style == Style::Custom {
+        let finish = surface.finish.get_or_insert_with(Finish::default);
+        let textured = surface.texture.is_some();
+        // A texture's own maps decide metallic and roughness; see `Surface::material`.
+        for (label, value, enabled) in [
+            (get!("prop.inspector.metallic"), &mut finish.metallic, !textured),
+            (get!("prop.inspector.roughness"), &mut finish.roughness, !textured),
+            (get!("prop.inspector.reflectance"), &mut finish.reflectance, true),
+        ] {
+            ui.horizontal(|ui| {
+                ui.label(label);
+                changed |= ui.add_enabled(enabled, egui::Slider::new(value, 0.0..=1.0)).changed();
+            });
+        }
+    }
     ui.horizontal(|ui| {
         ui.label(get!("prop.inspector.tint"));
         changed |= ui.color_edit_button_rgb(&mut surface.tint.0).changed();
     });
+    changed
+}
+
+fn texture_ui(ui: &mut Ui, surface: &mut Surface) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.label(get!("prop.inspector.texture"));
+        let mut name = surface.texture.map(|texture| texture.name.as_str().to_owned());
+        if crate::material::prop_textures::texture_button(ui, &mut name) {
+            changed = true;
+            // How it is laid on is about the prop's shape, not the texture, so a new pick keeps it.
+            let old = surface.texture;
+            surface.texture = name.map(|name| {
+                let new = PropTexture::named(&name);
+                old.map_or(new, |old| PropTexture { name: new.name, ..old })
+            });
+        }
+    });
+    if let Some(texture) = &mut surface.texture {
+        ui.horizontal(|ui| {
+            ui.label(get!("prop.inspector.texture_tile"));
+            changed |= ui
+                .add(egui::DragValue::new(&mut texture.tile).speed(0.005).range(PropTexture::MIN_TILE..=100.0).suffix(" m"))
+                .changed();
+        });
+        let turns = &mut texture.turns;
+        for (label, turn) in [("XY", &mut turns.xy), ("XZ", &mut turns.xz), ("YZ", &mut turns.yz)] {
+            ui.horizontal(|ui| {
+                ui.label(get!("prop.inspector.texture_turn", "plane", label));
+                for choice in crate::prop::surface::QuarterTurn::ALL {
+                    changed |= ui.selectable_value(turn, choice, format!("{}°", choice.degrees())).changed();
+                }
+            });
+        }
+    }
     changed
 }
 

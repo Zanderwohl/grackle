@@ -8819,8 +8819,8 @@ dependencies = [
 
 [[package]]
 name = "texture-graph-core"
-version = "0.1.0"
-source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#57d9cd644ca38dead7d610c7420ae7bd4decc3b7"
+version = "0.2.1"
+source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#7eee2575675f767c9b81f9fc148542513712aba4"
 dependencies = [
  "palette",
  "ron",
@@ -8830,8 +8830,8 @@ dependencies = [
 
 [[package]]
 name = "texture-graph-editor"
-version = "0.1.0"
-source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#57d9cd644ca38dead7d610c7420ae7bd4decc3b7"
+version = "0.2.1"
+source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#7eee2575675f767c9b81f9fc148542513712aba4"
 dependencies = [
  "egui",
  "glam 0.33.12",
@@ -8844,8 +8844,8 @@ dependencies = [
 
 [[package]]
 name = "texture-graph-gpu"
-version = "0.1.0"
-source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#57d9cd644ca38dead7d610c7420ae7bd4decc3b7"
+version = "0.2.1"
+source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#7eee2575675f767c9b81f9fc148542513712aba4"
 dependencies = [
  "bytemuck",
  "glam 0.33.12",

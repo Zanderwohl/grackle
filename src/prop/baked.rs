@@ -46,6 +46,11 @@ impl SurfaceMaterials {
         }
     }
 
+    /// Every material made for a surface with a texture, which [`crate::material`] lays on.
+    pub fn textured(&self) -> impl Iterator<Item = (crate::prop::surface::PropTexture, &Handle<LitMaterial>)> {
+        self.0.iter().filter_map(|(surface, handle)| Some((surface.texture?, handle)))
+    }
+
     pub fn surface_of(&self, material: AssetId<LitMaterial>) -> Option<Surface> {
         self.0.iter().find(|(_, handle)| handle.id() == material).map(|(surface, _)| *surface)
     }

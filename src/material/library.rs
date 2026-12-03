@@ -6,17 +6,18 @@
 //! glTF-packed metallic-roughness and a normal map, each mipmapped by texture-graph's
 //! `MaterialMapper`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 
 use bevy::prelude::*;
+use bevy::tasks::{futures_lite::future, AsyncComputeTaskPool, Task};
 use texture_graph_core::{EvalCtx, Graph};
 use texture_graph_gpu::{Baker, MaterialMapper};
 
 use bevy::light::NotShadowCaster;
 use bevy::pbr::Lightmap;
 
-use super::gpu::{submitting, BakedTextures, BevyDevice, Encoding, Sampling};
+use super::gpu::{BakedTextures, BevyDevice, Encoding, Sampling};
 use super::pit::{Pit, PIT};
 use super::sky::{Sky, SkyMaterial};
 use crate::common::sky::SKYBOX;
@@ -59,12 +60,25 @@ impl LibraryEntry {
     }
 }
 
+/// What a bake on the async compute pool hands back, with the baker it borrowed.
+struct Baked {
+    name: String,
+    baker: (Baker, MaterialMapper),
+    maps: Option<(texture_graph_gpu::MaterialMaps, PathBuf)>,
+}
+
 #[derive(Resource, Default)]
 pub struct MaterialLibrary {
-    /// Made on first use: the render device does not exist while plugins build.
+    /// Made on first use: the render device does not exist while plugins build. Lent to the bake
+    /// in flight.
     baker: Option<(Baker, MaterialMapper)>,
     /// `None`: looked for and not there, or would not bake.
     entries: HashMap<String, Option<LibraryEntry>>,
+    /// Asked for and not yet started, nearest first.
+    queue: VecDeque<String>,
+    baking: Option<(String, Task<Baked>)>,
+    /// The bake in flight was forgotten while it ran, so it lands as nothing and is asked again.
+    stale: bool,
 }
 
 impl MaterialLibrary {
@@ -77,54 +91,31 @@ impl MaterialLibrary {
         self.entries.contains_key(name)
     }
 
-    /// `None` once it is known not to exist. Also `None`, but not remembered, while there is no
-    /// device to bake on yet.
-    pub fn ensure(
-        &mut self,
-        name: &str,
-        packs: &PackAssets,
-        device: &BevyDevice,
-        baked: &mut BakedTextures,
-        standard: &mut Assets<StandardMaterial>,
-    ) -> Option<&LibraryEntry> {
-        if !self.entries.contains_key(name) {
-            if self.baker.is_none() {
-                self.baker = device.baker().map(|baker| {
-                    let mapper = MaterialMapper::new(&baker.ctx().device);
-                    (baker, mapper)
-                });
-            }
-            let (baker, mapper) = self.baker.as_mut()?;
-            let entry = find(name, packs).and_then(|(graph, file)| {
-                let maps = submitting(|| {
-                    let out = baker
-                        .bake_output(&graph, (TILE_TEXELS, TILE_TEXELS), &EvalCtx::default(), false)
-                        .map_err(|e| warn!("Baking material {name}: {e}"))
-                        .ok()?;
-                    Some(mapper.maps(baker.ctx(), &out))
-                })?;
-                let maps = [
-                    baked.insert(&maps.color, Sampling::Repeat, Encoding::Color),
-                    baked.insert(&maps.metallic_roughness, Sampling::Repeat, Encoding::Data),
-                    baked.insert(&maps.normal, Sampling::Repeat, Encoding::Data),
-                ];
-                let material = standard.add(StandardMaterial {
-                    base_color_texture: Some(BakedTextures::handle(maps[0])),
-                    // Both multiply the texture's value, so 1 lets the map decide.
-                    perceptual_roughness: 1.0,
-                    metallic: 1.0,
-                    metallic_roughness_texture: Some(BakedTextures::handle(maps[1])),
-                    normal_map_texture: Some(BakedTextures::handle(maps[2])),
-                    flip_normal_map_y: FLIP_NORMAL_MAP_Y,
-                    ..default()
-                });
-                info!("Baked material {name} from {}", file.display());
-                Some(LibraryEntry { material, maps, file })
-            });
-            if entry.is_none() {
-                warn!("No material named {name}; drawing its surfaces as the default");
-            }
-            self.entries.insert(name.to_owned(), entry);
+    /// A bake is queued or running.
+    pub fn busy(&self) -> bool {
+        self.baking.is_some() || !self.queue.is_empty()
+    }
+
+    fn asked(&self, name: &str) -> bool {
+        self.entries.contains_key(name)
+            || self.baking.as_ref().is_some_and(|(baking, _)| baking == name)
+            || self.queue.iter().any(|queued| queued == name)
+    }
+
+    /// Queues `name` to be baked, behind whatever is queued already, unless it is baked, queued
+    /// or baking. [`MaterialLibrary::get`] has it once [`run_bakes`] has.
+    pub fn request(&mut self, name: &str) -> Option<&LibraryEntry> {
+        if !self.asked(name) {
+            self.queue.push_back(name.to_owned());
+        }
+        self.get(name)
+    }
+
+    /// As [`MaterialLibrary::request`], ahead of everything queued: for what is being drawn.
+    pub fn request_first(&mut self, name: &str) -> Option<&LibraryEntry> {
+        if !self.entries.contains_key(name) && self.baking.as_ref().is_none_or(|(baking, _)| baking != name) {
+            self.queue.retain(|queued| queued != name);
+            self.queue.push_front(name.to_owned());
         }
         self.get(name)
     }
@@ -136,6 +127,7 @@ impl MaterialLibrary {
             self.forget(&name, baked, standard);
         }
         self.entries.clear();
+        self.stale |= self.baking.is_some();
     }
 
     /// So the next room to ask bakes it again, as after a save.
@@ -146,65 +138,139 @@ impl MaterialLibrary {
             }
             standard.remove(&entry.material);
         }
+        self.stale |= self.baking.as_ref().is_some_and(|(baking, _)| baking == name);
+    }
+
+    fn finish(&mut self, done: Baked, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
+        self.baker = Some(done.baker);
+        if std::mem::take(&mut self.stale) {
+            self.request_first(&done.name);
+            return;
+        }
+        let entry = done.maps.map(|(maps, file)| {
+            let maps = [
+                baked.insert(&maps.color, Sampling::Repeat, Encoding::Color),
+                baked.insert(&maps.metallic_roughness, Sampling::Repeat, Encoding::Data),
+                baked.insert(&maps.normal, Sampling::Repeat, Encoding::Data),
+            ];
+            let material = standard.add(StandardMaterial {
+                base_color_texture: Some(BakedTextures::handle(maps[0])),
+                // Both multiply the texture's value, so 1 lets the map decide.
+                perceptual_roughness: 1.0,
+                metallic: 1.0,
+                metallic_roughness_texture: Some(BakedTextures::handle(maps[1])),
+                normal_map_texture: Some(BakedTextures::handle(maps[2])),
+                flip_normal_map_y: FLIP_NORMAL_MAP_Y,
+                ..default()
+            });
+            info!("Baked material {} from {}", done.name, file.display());
+            LibraryEntry { material, maps, file }
+        });
+        if entry.is_none() {
+            warn!("No material named {}; drawing its surfaces as the default", done.name);
+        }
+        self.entries.insert(done.name, entry);
     }
 }
 
-/// Highest-priority pack last, so an overriding pack wins.
-fn find(name: &str, packs: &PackAssets) -> Option<(Graph, PathBuf)> {
+/// Every pack's copy of `name`, highest-priority pack last.
+fn read_copies(name: &str, packs: &PackAssets) -> Vec<(PathBuf, Vec<u8>)> {
     let relative = format!("{MATERIALS_DIR}/{name}.{FILE_EXTENSION}");
+    packs.packs().iter().filter_map(|pack| Some((pack.join(&relative), packs.read(pack, &relative).ok()?))).collect()
+}
+
+/// The last copy that parses, so an overriding pack wins.
+fn parse_last(copies: Vec<(PathBuf, Vec<u8>)>) -> Option<(Graph, PathBuf)> {
     let mut found = None;
-    for pack in packs.packs() {
-        let Ok(bytes) = packs.read(&pack, &relative) else { continue };
+    for (path, bytes) in copies {
         let parsed = String::from_utf8(bytes)
             .map_err(|e| e.to_string())
             .and_then(|text| texture_graph_core::load_from_str(&text).map_err(|e| e.to_string()));
         match parsed {
-            Ok(file) => found = Some((file.graph, pack.join(&relative))),
-            Err(e) => warn!("{}: {e}", pack.join(&relative).display()),
+            Ok(file) => found = Some((file.graph, path)),
+            Err(e) => warn!("{}: {e}", path.display()),
         }
     }
     found
+}
+
+/// Bakes the library's queue one material at a time on the async compute pool, so a frame never
+/// waits on one, and takes each into the library as it lands. Without a device yet it waits.
+pub fn run_bakes(
+    mut library: ResMut<MaterialLibrary>,
+    mut baked: ResMut<BakedTextures>,
+    mut standard: ResMut<Assets<StandardMaterial>>,
+    packs: Res<PackAssets>,
+    device: BevyDevice,
+) {
+    // Read first: a mutable borrow marks the resources changed, and `BakedTextures` is extracted
+    // to the render world on every change.
+    if library.baking.is_none() && library.queue.is_empty() {
+        return;
+    }
+    if let Some((_, task)) = &mut library.baking {
+        let Some(done) = future::block_on(future::poll_once(task)) else { return };
+        library.baking = None;
+        library.finish(done, &mut baked, &mut standard);
+    }
+    if library.baker.is_none() {
+        library.baker = device.baker().map(|baker| {
+            let mapper = MaterialMapper::new(&baker.ctx().device);
+            (baker, mapper)
+        });
+    }
+    let Some(name) = library.queue.pop_front() else { return };
+    let Some((mut baker, mapper)) = library.baker.take() else {
+        library.queue.push_front(name);
+        return;
+    };
+    let copies = read_copies(&name, &packs);
+    let task_name = name.clone();
+    let task = AsyncComputeTaskPool::get().spawn(async move {
+        let maps = parse_last(copies).and_then(|(graph, file)| {
+            // Each submission passes the GPU gate on its own; see `gpu::submitting`.
+            let out = baker
+                .bake_output(&graph, (TILE_TEXELS, TILE_TEXELS), &EvalCtx::default(), false)
+                .map_err(|e| warn!("Baking material {task_name}: {e}"))
+                .ok()?;
+            let maps = mapper.maps(baker.ctx(), &out);
+            Some((maps, file))
+        });
+        Baked { name: task_name, baker: (baker, mapper), maps }
+    });
+    library.baking = Some((name, task));
 }
 
 /// Every frame rather than on change: a slot's material can arrive late (a bake that waited
 /// for the device) or go away (a name cleared), and there are three slots a room. A slot painted
 /// [`SKYBOX`] swaps its `StandardMaterial` for the [`Sky`]; one painted [`PIT`] takes the [`Pit`].
 #[allow(clippy::too_many_arguments)]
-/// One of the materials the server's manifest lists a frame, so a room drawn after joining finds
-/// it baked. Without a device yet it waits.
-pub fn bake_a_material_for_joining(
-    mut build: ResMut<crate::common::joining::JoinBuild>,
-    mut library: ResMut<MaterialLibrary>,
-    mut baked: ResMut<BakedTextures>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
-    packs: Res<PackAssets>,
-    device: BevyDevice,
-    _main_thread: bevy::ecs::system::NonSendMarker,
-) {
-    if !build.props.is_empty() || !device.ready() {
+/// The materials the server's manifest lists, one at a time, so a room drawn after joining finds
+/// each baked. A name leaves the list once its bake has landed.
+pub fn bake_a_material_for_joining(mut build: ResMut<crate::common::joining::JoinBuild>, mut library: ResMut<MaterialLibrary>) {
+    if !build.props.is_empty() {
         return;
     }
-    let Some(name) = build.materials.pop_front() else { return };
-    library.ensure(&name, &packs, &device, &mut baked, &mut standard);
+    let Some(name) = build.materials.front().cloned() else { return };
+    if library.has_looked_for(&name) {
+        build.materials.pop_front();
+        return;
+    }
+    library.request_first(&name);
     build.current = Some((crate::common::resource::ResourceKind::Material, name));
 }
 
 pub fn paint_rooms(
     mut commands: Commands,
     mut library: ResMut<MaterialLibrary>,
-    mut baked: ResMut<BakedTextures>,
     mut standard: ResMut<Assets<StandardMaterial>>,
     mut bake: ResMut<RoomBake>,
-    packs: Res<PackAssets>,
-    device: BevyDevice,
     palette: Res<Palette>,
     sky: Res<Sky>,
     pit: Res<Pit>,
     rooms: Query<(&RoomSurfaces, Option<&Side>)>,
     parts: Query<(Entity, &RoomSlotMesh, Option<&MeshMaterial3d<StandardMaterial>>, Has<MeshMaterial3d<SkyMaterial>>)>,
     mut light_only: crate::common::camera_filter::LightOnly,
-    // Baking waits on the GPU gate; see `gpu::submitting`.
-    _main_thread: bevy::ecs::system::NonSendMarker,
 ) {
     let white = light_only.white(&mut standard);
     for (entity, part, drawn, drawn_as_sky) in &parts {
@@ -219,26 +285,39 @@ pub fn paint_rooms(
             }
             continue;
         }
-        // Read first: a mutable borrow marks the resources changed, and `BakedTextures` is
-        // extracted to the render world on every change.
-        let mut material = |name: &str| {
-            if let Some(entry) = library.entries.get(name) {
-                return entry.as_ref().map(|entry| entry.material.clone());
+        // `None` while it bakes; then `Some(None)` if it is not there.
+        let mut material = |name: &str| match library.entries.get(name) {
+            Some(entry) => Some(entry.as_ref().map(|entry| entry.material.clone())),
+            None => {
+                library.request_first(name);
+                None
             }
-            library.ensure(name, &packs, &device, &mut baked, &mut standard).map(|entry| entry.material.clone())
         };
         let wanted = if named == Some(PIT) {
-            pit.material.clone()
+            Some(pit.material.clone())
         } else if let Some(white) = &white {
-            white.clone()
+            Some(white.clone())
         } else {
-            match named.and_then(&mut material).or_else(|| material(default_material(part.slot))) {
-                Some(material) => material,
-                None => match bake.existing_material() {
-                    Some(material) => material.clone(),
-                    None => bake.material(&mut standard),
-                },
+            match named.map(&mut material) {
+                Some(Some(Some(material))) => Some(material),
+                Some(None) => None,
+                Some(Some(None)) | None => material(default_material(part.slot)).map(|default| {
+                    default.unwrap_or_else(|| match bake.existing_material() {
+                        Some(material) => material.clone(),
+                        None => bake.material(&mut standard),
+                    })
+                }),
             }
+        };
+        // What it shows until its material lands: what it had, else the bake's plain material,
+        // rather than the default flashing up in between.
+        let wanted = match (wanted, drawn) {
+            (Some(wanted), _) => wanted,
+            (None, Some(drawn)) if !drawn_as_sky => drawn.0.clone(),
+            (None, _) => match bake.existing_material() {
+                Some(material) => material.clone(),
+                None => bake.material(&mut standard),
+            },
         };
         if drawn_as_sky {
             commands
@@ -300,7 +379,7 @@ mod tests {
             if path.extension().and_then(|e| e.to_str()) != Some(FILE_EXTENSION) {
                 continue;
             }
-            let graph = super::super::load(&path).unwrap_or_else(|e| panic!("{e}"));
+            let graph = super::super::load(&path).unwrap_or_else(|e| panic!("{e}")).graph;
             for step in 0..=16 {
                 let t = step as f32 / 16.0;
                 let at = |u, v| evaluate_material(&graph, Sample { u, v, w: FLAT_W }, &ctx).color;
@@ -327,7 +406,7 @@ mod tests {
             if path.extension().and_then(|e| e.to_str()) != Some(FILE_EXTENSION) {
                 continue;
             }
-            let graph = super::super::load(&path).unwrap_or_else(|e| panic!("{e}"));
+            let graph = super::super::load(&path).unwrap_or_else(|e| panic!("{e}")).graph;
             for layer in &graph.layers {
                 if let texture_graph_core::LayerKind::ColorRamp(ramp) = &layer.kind {
                     assert!(

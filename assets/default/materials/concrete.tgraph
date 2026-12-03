@@ -6,6 +6,10 @@ TextureGraphFile(
         authors: [],
         modified: "",
         written_by: "grackle 0.1.0",
+        tags: [
+            "maps",
+            "props",
+        ],
     ),
     graph: Graph(
         layers: [

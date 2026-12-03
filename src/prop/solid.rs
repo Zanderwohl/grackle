@@ -185,7 +185,8 @@ impl Solid {
         (min.x <= max.x).then_some((min, max))
     }
 
-    /// One mesh per distinct surface. UVs are a planar projection in meters.
+    /// One mesh per distinct surface. UVs are a planar projection in meters; a textured surface
+    /// ignores them, since [`crate::common::air_lit`] lays its texture on triplanar.
     pub fn meshes(&self) -> Vec<(Surface, Mesh)> {
         let mut groups: Vec<(Surface, MeshParts)> = Vec::new();
         for polygon in &self.polygons {

@@ -13,7 +13,8 @@
 //! Bakes submit from the main world while the render world runs on its own thread, and wgpu
 //! refuses to configure a surface while another thread is submitting — it waits for the queue to
 //! empty and fails if it did not stay empty. So every bake goes through [`submitting`], which the
-//! render world shuts while it prepares the windows.
+//! render world shuts while it prepares the windows. Every texture-graph submission passes the
+//! gate on its own, so a bake on a task holds it for one submit at a time.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
@@ -141,7 +142,8 @@ impl BevyDevice<'_> {
             Arc::new((**self.adapter.as_deref()?).clone()),
             Arc::new(self.device.as_deref()?.wgpu_device().clone()),
             Arc::new((**self.queue.as_deref()?).clone()),
-        );
+        )
+        .with_submit_gate(through_the_gate);
         Some(Baker::new(ctx))
     }
 
@@ -152,34 +154,87 @@ impl BevyDevice<'_> {
 
 struct GateState {
     configuring: bool,
+    /// Shut to tasks only, from before the surfaces are made until the gate opens. On macOS
+    /// `create_surfaces` runs on the main thread, so a main-thread bake cannot overlap it but a
+    /// task's can.
+    shut_to_tasks: bool,
     submitting: usize,
+    tasks_submitting: usize,
 }
 
-static GATE: (Mutex<GateState>, Condvar) =
-    (Mutex::new(GateState { configuring: false, submitting: 0 }), Condvar::new());
+static GATE: (Mutex<GateState>, Condvar) = (
+    Mutex::new(GateState { configuring: false, shut_to_tasks: false, submitting: 0, tasks_submitting: 0 }),
+    Condvar::new(),
+);
+
+thread_local! {
+    /// Inside [`submitting`], whose pass covers every submission it makes.
+    static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// Runs `f`, which submits on Bevy's queue, outside any surface configuration. Blocks for at most
-/// the render world's window preparation. Call it only from a system pinned to the main thread (a
-/// `NonSend` or `NonSendMarker` parameter): a render system waiting on a task scope while the gate is
-/// shut can run any other main-world system on its own thread, and that one waiting here deadlocks.
-/// The gate is therefore never shut across a render system that needs the main thread.
+/// the render world's window preparation. Call it from a system pinned to the main thread (a
+/// `NonSend` or `NonSendMarker` parameter), never from a system on the compute pool: a render
+/// system waiting on a task scope while the gate is shut can run any other main-world system on
+/// its own thread, and that one waiting here deadlocks. The gate is therefore never shut across a
+/// render system that needs the main thread.
+///
+/// A bake on another thread needs none of this: every texture-graph submission goes through the
+/// gate on its own ([`through_the_gate`]), so the render world waits for one submit, not a bake.
 pub fn submitting<R>(f: impl FnOnce() -> R) -> R {
+    pass_the_gate(false, || {
+        INSIDE.with(|inside| inside.set(true));
+        struct Leave;
+        impl Drop for Leave {
+            fn drop(&mut self) {
+                INSIDE.with(|inside| inside.set(false));
+            }
+        }
+        let _leave = Leave;
+        f()
+    })
+}
+
+/// Texture-graph's [`texture_graph_gpu::SubmitGate`]. A task is also kept out of the surfaces
+/// being made, which the main thread cannot overlap on macOS.
+fn through_the_gate(run: &mut dyn FnMut()) {
+    if INSIDE.with(|inside| inside.get()) {
+        return run();
+    }
+    let task = std::thread::current().name() != Some("main");
+    pass_the_gate(task, run);
+}
+
+fn pass_the_gate<R>(task: bool, f: impl FnOnce() -> R) -> R {
     let (lock, signal) = &GATE;
     {
         let state = lock.lock().unwrap_or_else(|e| e.into_inner());
-        let mut state = signal.wait_while(state, |s| s.configuring).unwrap_or_else(|e| e.into_inner());
+        let mut state = signal
+            .wait_while(state, |s| s.configuring || (task && s.shut_to_tasks))
+            .unwrap_or_else(|e| e.into_inner());
         state.submitting += 1;
+        state.tasks_submitting += usize::from(task);
     }
-    struct Done;
+    struct Done(bool);
     impl Drop for Done {
         fn drop(&mut self) {
             let (lock, signal) = &GATE;
-            lock.lock().unwrap_or_else(|e| e.into_inner()).submitting -= 1;
+            let mut state = lock.lock().unwrap_or_else(|e| e.into_inner());
+            state.submitting -= 1;
+            state.tasks_submitting -= usize::from(self.0);
             signal.notify_all();
         }
     }
-    let _done = Done;
+    let _done = Done(task);
     f()
+}
+
+#[cfg_attr(not(any(target_os = "macos", target_os = "ios")), allow(dead_code))]
+fn shut_the_gate_to_tasks() {
+    let (lock, signal) = &GATE;
+    let state = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let mut state = signal.wait_while(state, |s| s.tasks_submitting > 0).unwrap_or_else(|e| e.into_inner());
+    state.shut_to_tasks = true;
 }
 
 fn shut_the_gate() {
@@ -191,7 +246,9 @@ fn shut_the_gate() {
 
 fn open_the_gate() {
     let (lock, signal) = &GATE;
-    lock.lock().unwrap_or_else(|e| e.into_inner()).configuring = false;
+    let mut state = lock.lock().unwrap_or_else(|e| e.into_inner());
+    state.configuring = false;
+    state.shut_to_tasks = false;
     signal.notify_all();
 }
 
@@ -280,11 +337,17 @@ impl Plugin for MaterialGpuPlugin {
             // Shut as late as possible: a render system waiting on a task scope while the gate is
             // shut may run a main-world system that waits for it to open.
             let shut = shut_the_gate.after(RenderSystems::Specialize).before(prepare_windows);
-            // On macOS `create_surfaces` runs on the main thread, as every bake does, so the two
-            // cannot overlap. Shut before it, a bake on the main thread waits for a gate that
-            // opens only after a system needing the main thread: the window hangs at startup.
+            // On macOS `create_surfaces` runs on the main thread, so a main-thread bake cannot
+            // overlap it, and a task's submission is kept out by `shut_the_gate_to_tasks`. Shut before
+            // it, a bake on the main thread waits for a gate that opens only after a system
+            // needing the main thread: the window hangs at startup.
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             let shut = shut.after(create_surfaces);
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            render_app.add_systems(
+                Render,
+                shut_the_gate_to_tasks.before(create_surfaces).before(shut_the_gate),
+            );
             #[cfg(not(any(target_os = "macos", target_os = "ios")))]
             let shut = shut.before(create_surfaces);
             render_app.add_systems(Render, (shut, open_the_gate.after(prepare_windows)));

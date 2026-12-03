@@ -1059,7 +1059,9 @@ and each is a decision rather than a shortcut:
   references listed in `FeatureOp::fields` (and written by `set_field`), and a
   row in `tool::TOOLS` — `consumes`, `references`, re-picking and the
   Inspector's Pick rows are all read from `fields`.
-  `every_reference_is_a_field` fails for a reference left out.
+  `every_reference_is_a_field` fails for a reference left out. The one
+  reference outside `fields` is a surface's material (below), chosen by its
+  own picker rather than a Pick row.
 - **Undo is whole-document snapshots**, not before-and-after deltas. A prop is
   a couple of kilobytes, so cloning per edit is free and correct by
   construction: no pair to get the wrong way round, no operation that can
@@ -1151,7 +1153,35 @@ A **style** (metal, plastic, wood) is how light comes off a surface and a
 **tint** is what color it was painted; they are kept apart so a red plastic
 grip and a red painted barrel are obviously different objects. A style is four
 numbers on a `StandardMaterial`, not a texture — the right fidelity for
-flat-shaded polygons and the only one that costs a browser nothing.
+flat-shaded polygons and the only one that costs a browser nothing. **Custom**
+is the style whose three numbers (metallic, roughness, reflectance) the surface
+holds itself (`Surface::finish`), starting from the preset it was switched from.
+
+**A material is a feature** (`FeatureOp::Material`, the toolbar's swatches
+button), which makes no body: a surface, optionally with a texture-graph
+texture, that a later feature's surface names instead of its own
+(`Surface::material`, chosen in the inspector from a picker of the material
+features above it, each tiled as its color or its texture tinted). `evaluate`
+swaps the material's surface in, keeping the id on every polygon, so one color
+set in one place repaints everything naming it. It is a reference like any other: `references`
+lists it, so reordering and delete warnings respect it, and one named from below
+it, or deleted, is a Problem and the feature keeps its own style and tint, which
+naming a material never overwrites. **A textured surface's maps decide
+metallic and roughness** and its tint multiplies the texture's color. **It is laid on
+triplanar, not through UVs** (`AirLit::set_triplanar`, `air_lit.wesl`): sampled on the three
+planes of the mesh's own space, which for a prop is prop space, in repeats of its `tile` (meters
+per repeat), blended by the normal raised to the fourth, and its normal map added to the surface
+normal per plane, so a curve has no seam and the texture moves with the prop. Opposite faces show
+mirror images. Each plane (`xy`, `xz`, `yz`) can turn the image by quarter turns
+(`PlaneTurns`, written as degrees), so a pattern that runs along one face of a shape can be made
+to run along the others too. The maps go in the extension's own bindings, not `StandardMaterial`'s, which keep
+reading UVs. The texture is laid on after the fact: `SurfaceMaterials` makes the material
+untextured and
+`prop_textures::texture_prop_surfaces` ([`src/material/prop_textures.rs`](src/material/prop_textures.rs))
+asks `MaterialLibrary` for the texture ahead of the pickers' previews and gives it the
+maps once baked, again whenever the texture is baked anew. A prop's thumbnail waits up to 600
+frames for its textures to be laid on. A prop names its textures to
+the resource closure (`named::describe`), so a client is sent them.
 
 **Forward camera** is the one style that is not: in the viewmodel a lens of
 it shows a square from the middle of the play view, rendered by a camera
@@ -2017,7 +2047,11 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
   three maps `StandardMaterial` reads — color, glTF-packed
   metallic-roughness, normal — each with a full mip chain, by texture-graph's
   `MaterialMapper`. Sampled trilinear and 16x anisotropic: a wall seen
-  edge-on is where tiling shimmers. Saving one in the material editor makes
+  edge-on is where tiling shimmers. **Baking is off the main thread**
+  (`library::run_bakes`): one at a time on the async compute pool, the files read on the main
+  thread and the maps made into assets there when the bake lands, so a picker full of previews
+  never holds a frame. A room's slot keeps what it drew until its material lands, and the startup
+  screen waits for the queue to empty. Saving one in the material editor makes
   the map bake it again.
 - **Color is viewed as sRGB and the other two are not** (`Encoding`).
   texture-graph stores display bytes; metallic-roughness and normals are
@@ -2084,6 +2118,13 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
   picked, its tiles the Library's (`preview_grid`): a `Prop`'s model ([`src/prop/picker.rs`](src/prop/picker.rs), every
   pack's `props/` as thumbnails, badged with the archetype) and a weapon
   pickup's weapon (pictured by its model) use it too.
+- **A material is tagged for maps, props or both** by `"maps"` and `"props"` in its `.tgraph`'s
+  metadata `tags` ([`src/material/uses.rs`](src/material/uses.rs)); a file with neither is for
+  maps, and other tags are kept and ignored. Only the pickers read them — the room slot picker
+  offers maps' and a prop material's texture picker props' — so a map or prop already naming a
+  material draws it whatever its tags. The material editor's menu bar edits them for the open file
+  ("Offered for: Maps, Props"), as an undo step saved with the file; the last box checked cannot
+  be unchecked. The default pack's are set by `FOR_PROPS` in `default_materials`.
 - **Not sent to clients.** Materials are pack content like props, but nothing
   syncs them yet; a client without the file draws that slot as the default.
 
