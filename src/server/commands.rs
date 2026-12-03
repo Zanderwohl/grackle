@@ -126,8 +126,7 @@ fn take_the_hosts_commands(
     mut exit: MessageWriter<AppExit>,
     mut look: MessageWriter<crate::tool::nav_bake::LookInTheCache>,
 ) {
-    // Only the frame's last mode request counts, compared with the mode now: an `EndRound` then a
-    // `Play` in one frame is a round that goes on.
+    // Only the frame's last mode request counts, so `EndRound` then `Play` keeps the round going.
     let mut wanted = None;
     for mut receiver in &mut links {
         for command in receiver.receive() {
@@ -182,8 +181,8 @@ fn take_the_hosts_postcards(
     }
 }
 
-/// Run when the host's lines, the map or any laid line changed: `drape_paths` lays a line onto
-/// the server's unbaked rooms whenever a path's curve changes, and this lays the host's back.
+/// `drape_paths` drapes a changed curve onto the server's unbaked rooms; this puts the host's line
+/// back.
 fn lay_the_hosts_paths(
     mut commands: Commands,
     paths: Res<HostPathLines>,

@@ -31,7 +31,6 @@ pub struct TickReport {
     pub last: Duration,
 }
 
-/// The server's UDP socket, as the server app reports it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum ServerSocket {
     #[default]
@@ -41,7 +40,7 @@ pub enum ServerSocket {
     Failed(String),
 }
 
-/// What the server app says about itself for the host's menu bar, sent when it changes.
+/// For the host's menu bar, sent to the window when it changes.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostedStatus {
     pub socket: ServerSocket,
@@ -49,9 +48,8 @@ pub struct HostedStatus {
     pub clients: usize,
 }
 
-/// The server's thread, held by the host's link entity. Dropping it tells the thread to stop and
-/// joins it only if it has already ended, so despawning the link never freezes the window: a
-/// thread still in a long update is detached and stops at its next check.
+/// The server's thread, on the host's link entity. Dropping it stops the thread but joins it only
+/// if it has ended, so the window never waits on a long update.
 #[derive(Component)]
 pub struct ServerThread {
     stop: Sender<()>,
@@ -290,7 +288,6 @@ fn run_ticks(mut app: App, stopped: Receiver<()>, report: Sender<TickReport>, st
     }
 }
 
-/// What the host's menu bar says: whether the UDP port bound and who is connected over it.
 pub fn report_hosted_status(
     mut status: ResMut<HostedStatus>,
     failed: Option<Res<crate::common::net_transport::ListenFailed>>,

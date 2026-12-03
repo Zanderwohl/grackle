@@ -69,8 +69,8 @@ fn enter_joining(
     if !role.is_changed() {
         return;
     }
-    // What the last server said is no news about the next: the host's window decides its mode
-    // requests from it.
+    // The host's window decides its mode requests from this, so a past server's mode must not
+    // carry over.
     server_mode.0 = None;
     if !matches!(*role, NetRole::Client { .. }) {
         return;

@@ -81,8 +81,7 @@ fn spike_server(setup: ServerSetup, io: HostIo) -> App {
     app
 }
 
-/// The host's window is linked to its server, which listens: the window reports the server's
-/// status rather than its own link's.
+/// The host's window reports its server's status: `Hosting` once the server listens.
 fn hosting(status: &NetStatus) -> bool {
     matches!(status, NetStatus::Hosting { .. })
 }
@@ -971,8 +970,8 @@ fn a_shot_hits_the_body_as_its_shooter_saw_it() {
 /// The updates the slow server below has run, which stop once it is told to stop.
 static SLOW_UPDATES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// Dropping the thread while its server is in a long warm-up update returns
-/// at once, and the thread stops at its next check rather than after its whole warm-up.
+/// Breaks if dropping the thread waits for a long warm-up update, or the thread runs its whole
+/// warm-up after being told to stop.
 #[test]
 fn dropping_a_busy_server_thread_does_not_wait_for_it() {
     let (thread, _window_half) = start(|io| {
@@ -1006,9 +1005,8 @@ fn two_slot_server(mut setup: ServerSetup, io: HostIo) -> App {
     app
 }
 
-/// On a server with two slots, the host's own link does not take the
-/// remote player's slot, and the host's link outlives a window frame longer than netcode's 3 s
-/// timeout.
+/// Breaks if the host's link takes the remote player's slot on a two-slot server, or a window frame
+/// longer than netcode's 3 s timeout drops the host's link.
 #[test]
 fn a_two_slot_server_takes_a_remote_player_and_keeps_its_host_through_a_stall() {
     let port = free_port();
@@ -1071,8 +1069,8 @@ fn nav_server(setup: ServerSetup, io: HostIo) -> App {
     app
 }
 
-/// A hosted server in a round with bots gets its nav graph from what its
-/// window baked, written after the round started, and never bakes one itself.
+/// Breaks if a hosted server bakes a nav graph, or misses the one its window writes after the round
+/// started.
 #[test]
 fn a_hosted_server_reads_its_nav_graph_from_the_windows_cache() {
     let port = free_port();

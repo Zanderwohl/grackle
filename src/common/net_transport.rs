@@ -427,7 +427,6 @@ fn open_link_for_role(
         NetRole::Listen { port } => {
             // `UNSPECIFIED` so the LAN can reach it.
             let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), *port);
-            // The host's window is a netcode client of its own server, over crossbeam.
             let hosted = host_link.is_some();
             let server = commands
                 .spawn((
@@ -485,9 +484,9 @@ fn open_link_for_role(
                     private_key: DEV_PRIVATE_KEY,
                     protocol_id: NETCODE_PROTOCOL_ID,
                 },
-                // The timeout rides in the connect token, so both ends keep this link through a
-                // window frame or a server warm-up longer than netcode's 3 s. The link is
-                // in-process: the thread ending is noticed by `notice_the_server_thread_ending`.
+                // No timeout, carried in the token to both ends: a window frame or server warm-up
+                // past netcode's 3 s would drop this in-process link. A dead thread is noticed by
+                // `notice_the_server_thread_ending`.
                 ClientNetcodeConfig { client_timeout_secs: -1, ..default() },
             ) {
                 Ok(netcode) => netcode,
@@ -685,8 +684,8 @@ fn drop_links_that_never_connect(
     }
 }
 
-/// Reads the link's state into [`NetStatus`] for the UI. Decides nothing. The host's window is a
-/// client of its server, so its status is the server's own, as the thread reports it.
+/// Reads the link's state into [`NetStatus`] for the UI. Decides nothing. The host's window reports
+/// its server's status, from the thread.
 #[allow(clippy::too_many_arguments)]
 fn report_status(
     mut commands: Commands,
