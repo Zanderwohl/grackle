@@ -119,7 +119,7 @@ const ON_LINE: f32 = 1e-5;
 /// Meters; a boundary piece shorter than this is a BSP sliver, left out.
 const SHORTEST: f32 = 1e-4;
 /// Meters two pieces' ends may be apart and still join into one seam.
-const JOIN: f32 = 2e-4;
+pub(crate) const JOIN: f32 = 2e-4;
 /// The line-key cells: of a unit direction, and of meters for the point on
 /// the line nearest the origin.
 const DIRECTION_CELL: f32 = 0.02;
@@ -343,7 +343,7 @@ pub fn offer(seams: &mut [Seam], junctions: &mut [Junction], pickables: &[Pickab
     replaced
 }
 
-fn distance_to_segment(point: Vec3, a: Vec3, b: Vec3) -> f32 {
+pub(crate) fn distance_to_segment(point: Vec3, a: Vec3, b: Vec3) -> f32 {
     let along = b - a;
     let t = ((point - a).dot(along) / along.length_squared().max(f32::EPSILON)).clamp(0.0, 1.0);
     point.distance(a + along * t)

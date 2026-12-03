@@ -364,6 +364,16 @@ pub fn fill(task: Task, picks: &[Pick], marks: &Marks, doc: &PropDoc, evaluated:
     wizard::fill_marked(&PropSteps::new(task, doc, evaluated), picks, marks)
 }
 
+/// Whether `pick` lands in a path slot, picked now or if picked next.
+pub fn takes_as_path(task: Task, picks: &[Pick], marks: &Marks, pick: &Pick, doc: &PropDoc, evaluated: &Evaluated) -> bool {
+    let mut with = picks.to_vec();
+    if !with.contains(pick) {
+        with.push(pick.clone());
+    }
+    let filled = fill(task, &with, marks, doc, evaluated);
+    task.slots(doc).iter().zip(&filled.has).any(|(slot, has)| slot.kind == slot::Kind::Path && has.contains(pick))
+}
+
 /// Whether Enter or Next would close the slot under way and move on.
 pub fn can_move_on(task: Task, filled: &Filled, marks: &Marks, doc: &PropDoc, evaluated: &Evaluated) -> bool {
     wizard::can_move_on_marked(&PropSteps::new(task, doc, evaluated), filled, marks)
@@ -1243,6 +1253,15 @@ mod tests {
         assert!(accepts(task, &[arc.clone()], &Marks::default(), &last, &doc, &evaluated), "joins the arc's end");
         assert!(!accepts(task, &[arc], &Marks::default(), &apart, &doc, &evaluated));
         assert!(!accepts(task, &[line], &Marks::default(), &last, &doc, &evaluated), "touches neither end");
+    }
+
+    #[test]
+    fn only_a_path_slot_takes_an_edge_as_a_path() {
+        let doc = bent_path();
+        let evaluated = evaluate(&doc.features);
+        let marks = Marks::default();
+        assert!(takes_as_path(Task::Make(Tool::Sweep), &[], &marks, &piece(7), &doc, &evaluated));
+        assert!(!takes_as_path(Task::Make(Tool::Plane), &[], &marks, &piece(7), &doc, &evaluated));
     }
 
     #[test]

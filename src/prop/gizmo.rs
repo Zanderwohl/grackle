@@ -18,6 +18,8 @@ use crate::editor::input::CurrentMouseInput;
 use crate::editor::multicam::Multicam;
 use crate::prop::collider::ColliderShape;
 use crate::prop::document::{Pick, PropEditor};
+use crate::prop::edge_loop::{face_loop, Beside};
+use crate::prop::reference::GeomRef;
 use crate::prop::feature::FeatureOp;
 use crate::prop::figure::{FigureReach, ScaleFigure, ScaleFigureMarker};
 use crate::prop::hold::HoldSpec;
@@ -26,7 +28,7 @@ use crate::prop::plane::shown_plane_under;
 use crate::prop::feature::{Axis, Evaluated};
 use crate::prop::refs::CurveRef;
 use crate::prop::reference::{corner_under, edge_under, point_under, segment_under, Pointer};
-use crate::prop::tool::{accepts, stood_for, unpick, ActiveTool};
+use crate::prop::tool::{accepts, stood_for, takes_as_path, unpick, ActiveTool};
 use crate::prop::solid::{Shape, MIN_EXTENT};
 use crate::tool::tool_helpers::{closest_param_on_axis, ray_point_distance};
 
@@ -454,7 +456,11 @@ fn pick_in_the_viewport(
     cameras: Query<(&Camera, &GlobalTransform, &Projection), With<Multicam>>,
     stand_in: Res<crate::prop::stand_in::StandInGrab>,
     transform: Res<crate::prop::transform_gizmo::TransformGrab>,
+    time: Res<Time<Real>>,
+    mut last_click: Local<Option<(Pick, f64)>>,
+    mut last_loop: Local<Option<LastLoop>>,
 ) {
+    let mut face = None;
     let under = (!hold_handles.0 && grab.held.is_none() && !stand_in.busy() && !transform.busy())
         .then(|| {
             let ray = mouse.world_pos?;
@@ -462,6 +468,7 @@ fn pick_in_the_viewport(
             let scale = crate::editor::viewport_gizmos::pixels_per_meter(camera, projection, at, Vec3::ZERO);
             let evaluated = &build.evaluated;
             let hit = evaluated.face_under(ray.origin, *ray.direction);
+            face = hit.and_then(|hit| evaluated.surface_of_hit(hit).1);
             let pointer = Pointer {
                 ray,
                 face: hit.map(|(_, _, distance)| distance),
@@ -483,6 +490,30 @@ fn pick_in_the_viewport(
     if !pointing || !(mouse.just_pressed && mouse.pressed == Some(MouseButton::Left)) {
         return;
     }
+    let now = time.elapsed_secs_f64();
+    let double = last_click.take().is_some_and(|(pick, at)| Some(&pick) == under.as_ref() && now - at < DOUBLE_CLICK_SECONDS);
+    if double && let Some(pick) = &under {
+        let again = last_loop.take().filter(|last| last.edge == *pick && last.still_stands(editor.picks()));
+        let into_a_path = match tool.task {
+            None => true,
+            Some(task) => takes_as_path(task, editor.picks(), &tool.marks, pick, editor.doc(), &build.evaluated),
+        };
+        let beside = match &again {
+            Some(last) => Beside::AwayFrom(&last.face),
+            None => Beside::Toward(face.as_ref()),
+        };
+        if let Some(round) = face_loop(&build.evaluated, pick, beside).filter(|_| into_a_path) {
+            for gone in again.iter().flat_map(|last| &last.added).filter(|gone| *gone != pick) {
+                if editor.picks().contains(gone) {
+                    unpick(&mut tool, &mut editor, &build.evaluated, gone);
+                }
+            }
+            let added = pick_the_loop(&mut tool, &mut editor, &build.evaluated, &round.picks);
+            *last_loop = Some(LastLoop { edge: pick.clone(), face: round.face, added, after: editor.picks().to_vec() });
+            return;
+        }
+    }
+    *last_click = under.clone().map(|pick| (pick, now));
     let already = match (tool.task, &under) {
         (Some(task), Some(pick)) => stood_for(task, editor.picks(), &tool.marks, pick, editor.doc(), &build.evaluated),
         _ => None,
@@ -497,6 +528,50 @@ fn pick_in_the_viewport(
         None if tool.task.is_some() => {}
         None => editor.clear_selection(),
     }
+}
+
+/// The loop a double-click picked last, so another on the same edge can swap
+/// it for the other face's.
+struct LastLoop {
+    edge: Pick,
+    face: GeomRef,
+    added: Vec<Pick>,
+    /// The selection as the loop left it.
+    after: Vec<Pick>,
+}
+
+impl LastLoop {
+    /// The edge may be missing: the first click of the next double-click
+    /// toggles it off.
+    fn still_stands(&self, picks: &[Pick]) -> bool {
+        let without = |list: &'_ [Pick]| -> bevy::platform::collections::HashSet<Pick> {
+            list.iter().filter(|p| **p != self.edge).cloned().collect()
+        };
+        without(picks) == without(&self.after)
+    }
+}
+
+/// Seconds between two clicks on one edge that pick its face's loop.
+const DOUBLE_CLICK_SECONDS: f64 = 0.3;
+
+/// Picks the loop's edges in order, so a waiting path slot takes them end to
+/// end, and returns what it picked.
+fn pick_the_loop(tool: &mut ActiveTool, editor: &mut PropEditor, evaluated: &Evaluated, round: &[Pick]) -> Vec<Pick> {
+    let mut added = vec![];
+    for pick in round.iter().cloned() {
+        let wanted = match tool.task {
+            None => !editor.picks().contains(&pick),
+            Some(task) => {
+                stood_for(task, editor.picks(), &tool.marks, &pick, editor.doc(), evaluated).is_none()
+                    && accepts(task, editor.picks(), &tool.marks, &pick, editor.doc(), evaluated)
+            }
+        };
+        if wanted {
+            added.push(pick.clone());
+            editor.toggle(pick);
+        }
+    }
+    added
 }
 
 /// Everything under the pointer, in the order a click prefers it, each found
@@ -770,6 +845,25 @@ fn draw(
 
 #[cfg(test)]
 mod tests {
+    use super::LastLoop;
+
+    #[test]
+    fn a_loop_stands_until_the_selection_changes() {
+        use crate::prop::document::Pick;
+        use crate::prop::feature::Axis;
+        use crate::prop::reference::{Element, GeomRef, Source};
+        use crate::prop::feature::PropFeatureId;
+        let edge = Pick::Axis(Axis::X);
+        let rest = [Pick::Axis(Axis::Y), Pick::Axis(Axis::Z)];
+        let face = GeomRef { element: Element::Face(0), source: Source { feature: PropFeatureId(0), copies: vec![] } };
+        let after = vec![edge.clone(), rest[0].clone(), rest[1].clone()];
+        let last = LastLoop { edge: edge.clone(), face, added: after.clone(), after };
+        assert!(last.still_stands(&[edge.clone(), rest[0].clone(), rest[1].clone()]));
+        assert!(last.still_stands(&[rest[1].clone(), rest[0].clone()]), "without the edge, in any order");
+        assert!(!last.still_stands(&[]), "cleared");
+        assert!(!last.still_stands(&[edge, rest[0].clone()]), "one dropped");
+    }
+
     use super::*;
 
     fn box_shape() -> Shape {

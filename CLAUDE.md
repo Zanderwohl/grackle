@@ -1439,7 +1439,14 @@ checks and the evaluator reports.
 **The selection is an ordered list of `Pick`s** — bodies, named corners,
 edges and faces, and plane features — and in the viewport **every click
 toggles**: a click adds what is under the pointer, the same click again
-removes it, a click on nothing clears. Building a plane is always several
+removes it, a click on nothing clears. **A double-click on an edge picks the
+loop round the face beside it** — the face the pointer is over, else the first
+the edge borders — walked from the seams naming that face, an offered seam
+picked as itself and any other as the generator edges it lies on, in order
+from the edge so a path slot takes them end to end
+([`edge_loop.rs`](src/prop/edge_loop.rs)). Another double-click on the same
+edge swaps that loop for the other face's, taking back only what the last
+loop added. Building a plane is always several
 picks, so a held modifier would be a key held for every one of them. The last
 pick is the primary. With more than one, the Inspector lists them, each with a
 button that drops it, above the primary's details. `pick_in_the_viewport`
