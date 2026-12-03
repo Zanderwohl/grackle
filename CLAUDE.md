@@ -2317,7 +2317,14 @@ nothing is sent. The tip is up when the map's cards are and also, alone, while S
 in order of priority, each kept off those before it and taking the first of its zones (`Spot`)
 still free with room: the map's first two, the tip, then the map's third. A zone is data in
 `ZONES`; the tip's are the bottom middle in the bottom half, then the same anywhere. Two cards may overlap by `OVERLAP` (5%) of the narrower one's width,
-which stays inside their margins. A new card of this machine's own (stats, say) is a field of
+which stays inside their margins. **The stats card** is another of this machine's own: this player's totals on the map from
+`stats.toml` (`career::map_totals`, every version of the map added together, the map named as
+`career` files it), read and typed on the IO pool at the same moments the tip is picked, and
+not printed where the player has never played the map or no `StatsPath` exists. It is up when the
+map's cards are, last in priority, at the upper right, else the right (`Spot::Stats`).
+`typed_postcard` types it in `TYPEWRITER_FONT` (Special Elite) on a fixed pitch, the widest
+ASCII character the card uses, with each value at the first tab stop (every four cells) past the longest
+label and the heading overstruck with underscores. A new card of this machine's own is a field of
 `LiminalPostcards`, a `Spot` and a place in `shown_cards`.
 
 **A card is printed, not drawn** ([`src/common/postcard_print.rs`](src/common/postcard_print.rs)):

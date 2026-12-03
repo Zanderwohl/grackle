@@ -91,6 +91,16 @@ pub fn add_to(text: Option<&str>, filed: &Filed, played: &Totals) -> Result<Stri
     toml::to_string_pretty(&table).map_err(|e| format!("it will not write: {e}"))
 }
 
+/// `profile`'s totals on `map` over every version of it, from a stats file's `text`; `None` when
+/// they never played it.
+pub fn map_totals(text: &str, profile: &str, map: &str) -> Result<Option<Totals>, toml::de::Error> {
+    let table: StatsTable = toml::from_str(text)?;
+    let Some(versions) = table.get(profile).and_then(|stats| stats.maps.get(map)) else { return Ok(None) };
+    let mut totals = Totals::default();
+    versions.values().for_each(|version| totals.add(version));
+    Ok((!versions.is_empty()).then_some(totals))
+}
+
 #[derive(Resource, Clone, Debug)]
 pub struct StatsPath(pub PathBuf);
 
@@ -294,6 +304,17 @@ mod tests {
         assert_eq!(profile.lifetime.deaths, 6);
         assert_eq!(profile.lifetime.seconds_played, 180.0);
         assert!(text.contains("[0.lifetime]"), "{text}");
+    }
+
+    #[test]
+    fn a_maps_totals_add_up_over_its_versions() {
+        let text = add_to(None, &filed("Foundry", "a"), &played(2)).unwrap();
+        let text = add_to(Some(&text), &filed("Foundry", "b"), &played(3)).unwrap();
+        let text = add_to(Some(&text), &filed("Cloister", "a"), &played(7)).unwrap();
+        assert_eq!(map_totals(&text, "0", "Foundry").unwrap().map(|totals| totals.frags), Some(5));
+        assert_eq!(map_totals(&text, "0", "Waterworks").unwrap(), None);
+        assert_eq!(map_totals(&text, "1", "Foundry").unwrap(), None);
+        assert!(map_totals("not = [toml", "0", "Foundry").is_err());
     }
 
     #[test]

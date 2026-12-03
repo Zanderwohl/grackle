@@ -1,0 +1,6 @@
+Name: Special Elite
+File: SpecialElite-Regular.ttf
+Designer: Astigmatic
+Copyright: Copyright (c) 2010 by Brian J. Bonislawsky DBA Astigmatic (AOETI). All rights reserved.
+License: Apache License, Version 2.0
+License File: LICENSE.txt

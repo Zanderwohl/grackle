@@ -4,7 +4,8 @@
 //! outline, then a 3:2 picture an eighth of the card in from every side.
 //!
 //! [`text_postcard`] prints words instead of a picture: a heading and a body, each wrapped and
-//! shrunk to fit its part of the card.
+//! shrunk to fit its part of the card. [`typed_postcard`] types a table on a fixed pitch, as a
+//! typewriter would, its values at a tab stop and its heading overstruck with underscores.
 //!
 //! The noise is a hash of each pixel's place and the layer's number, so every machine prints the
 //! same card.
@@ -282,26 +283,177 @@ fn wrap(font: &FontVec, text: &str, px: f32, width: f32) -> Vec<String> {
 
 fn draw_line(font: &FontVec, line: &str, px: f32, mut x: f32, baseline: f32, layer: &mut image::RgbaImage) {
     let scaled = font.as_scaled(PxScale::from(px));
-    let (width, height) = (layer.width() as i32, layer.height() as i32);
     let mut previous = None;
     for c in line.chars() {
         let id = scaled.glyph_id(c);
         x += previous.map_or(0.0, |p| scaled.kern(p, id));
         previous = Some(id);
-        let glyph = id.with_scale_and_position(px, ab_glyph::point(x, baseline));
+        draw_glyph(font, id, px, x, baseline, 1.0, layer);
         x += scaled.h_advance(id);
-        let Some(outline) = font.outline_glyph(glyph) else { continue };
-        let corner = outline.px_bounds().min;
-        outline.draw(|gx, gy, coverage| {
-            let (px, py) = (corner.x as i32 + gx as i32, corner.y as i32 + gy as i32);
-            if px < 0 || py < 0 || px >= width || py >= height {
-                return;
-            }
-            let pixel = layer.get_pixel_mut(px as u32, py as u32);
-            let alpha = (coverage.clamp(0.0, 1.0) * 255.0).round() as u8;
-            pixel.0[3] = pixel.0[3].max(alpha);
-        });
     }
+}
+
+/// Each pixel keeps the larger of its alpha and the glyph's coverage times `strength`.
+fn draw_glyph(font: &FontVec, id: ab_glyph::GlyphId, px: f32, x: f32, baseline: f32, strength: f32, layer: &mut image::RgbaImage) {
+    let (width, height) = (layer.width() as i32, layer.height() as i32);
+    let glyph = id.with_scale_and_position(px, ab_glyph::point(x, baseline));
+    let Some(outline) = font.outline_glyph(glyph) else { return };
+    let corner = outline.px_bounds().min;
+    outline.draw(|gx, gy, coverage| {
+        let (px, py) = (corner.x as i32 + gx as i32, corner.y as i32 + gy as i32);
+        if px < 0 || py < 0 || px >= width || py >= height {
+            return;
+        }
+        let pixel = layer.get_pixel_mut(px as u32, py as u32);
+        let alpha = (coverage.clamp(0.0, 1.0) * strength * 255.0).round() as u8;
+        pixel.0[3] = pixel.0[3].max(alpha);
+    });
+}
+
+/// Relative to a pack.
+pub const TYPEWRITER_FONT: &str = "fonts/Special_Elite/SpecialElite-Regular.ttf";
+
+/// Pixels of a typed card's largest and smallest type.
+pub const TYPED_PX: (f32, f32) = (40.0, 14.0);
+const TYPED_INK: [u8; 3] = [25, 25, 35];
+/// Times the font's own line height.
+const TYPED_LINE_SPACING: f32 = 1.15;
+/// Cells between tab stops.
+const TAB_EVERY: usize = 4;
+/// Pixels, as shares of the type's size, a struck character may sit off its line.
+const STRIKE_JITTER: f32 = 0.04;
+/// The least share of a full strike's ink a character takes.
+const FAINTEST_STRIKE: f32 = 0.7;
+
+/// A typed table: a heading, underlined, then rows of a label and a value, each value at the tab
+/// stop past the longest label.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TypedCard {
+    pub heading: String,
+    pub rows: Vec<(String, String)>,
+}
+
+impl TypedCard {
+    /// The cell the values start in.
+    fn tab_stop(&self) -> usize {
+        let longest = self.rows.iter().map(|(label, _)| label.chars().count()).max().unwrap_or(0);
+        (longest + 1).div_ceil(TAB_EVERY) * TAB_EVERY
+    }
+
+    fn table_cells(&self) -> usize {
+        let value = self.rows.iter().map(|(_, value)| value.chars().count()).max().unwrap_or(0);
+        self.tab_stop() + value
+    }
+}
+
+/// Blank paper, the outline, then `card` typed in [`Area::PICTURE`].
+pub fn typed_postcard(font: &FontVec, card: &TypedCard) -> image::RgbaImage {
+    let mut printed = Postcard::outlined();
+    let (width, height) = Area::PICTURE.size();
+    printed.print(&typed_layer(font, card, width, height).0, Area::PICTURE);
+    printed.into_image()
+}
+
+/// The width of one cell at `px`: the widest ASCII character the card uses. Anything else may
+/// overhang its cell, so one wide glyph in a name does not shrink the whole card.
+fn pitch(font: &FontVec, card: &TypedCard, px: f32) -> f32 {
+    let scaled = font.as_scaled(PxScale::from(px));
+    let chars = card.heading.chars().chain(card.rows.iter().flat_map(|(label, value)| label.chars().chain(value.chars())));
+    chars.filter(char::is_ascii_graphic).map(|c| scaled.h_advance(scaled.glyph_id(c))).fold(scaled.h_advance(scaled.glyph_id('0')), f32::max)
+}
+
+/// Left-aligned and centered top to bottom, at the largest size in [`TYPED_PX`] at which every
+/// line fits. Also returns the size used.
+pub fn typed_layer(font: &FontVec, card: &TypedCard, width: u32, height: u32) -> (image::RgbaImage, f32) {
+    let lines_at = |px: f32| {
+        let columns = (width as f32 / pitch(font, card, px)).floor().max(1.0) as usize;
+        (columns, wrap_cells(&card.heading, columns))
+    };
+    let fits = |px: f32| {
+        let (columns, heading) = lines_at(px);
+        let lines = heading.len() + 1 + card.rows.len();
+        card.table_cells() <= columns && lines as f32 * typed_line_height(font, px) <= height as f32
+    };
+    let (largest, smallest) = TYPED_PX;
+    let size = if fits(largest) {
+        largest
+    } else {
+        let (mut low, mut high) = (smallest, largest);
+        for _ in 0..12 {
+            let middle = (low + high) / 2.0;
+            match fits(middle) {
+                true => low = middle,
+                false => high = middle,
+            }
+        }
+        low
+    };
+    let (_, heading) = lines_at(size);
+    let mut lines: Vec<(String, bool)> = heading.into_iter().map(|line| (line, true)).collect();
+    lines.push((String::new(), false));
+    let stop = card.tab_stop();
+    for (label, value) in &card.rows {
+        let gap = stop.saturating_sub(label.chars().count());
+        lines.push((format!("{label}{}{value}", " ".repeat(gap)), false));
+    }
+
+    let mut layer = image::RgbaImage::from_pixel(width, height, image::Rgba([TYPED_INK[0], TYPED_INK[1], TYPED_INK[2], 0]));
+    let scaled = font.as_scaled(PxScale::from(size));
+    let cell = pitch(font, card, size);
+    let step = typed_line_height(font, size);
+    let mut top = ((height as f32 - lines.len() as f32 * step) / 2.0).max(0.0);
+    for (row, (line, underlined)) in lines.iter().enumerate() {
+        let baseline = top + (step - (scaled.ascent() - scaled.descent())) / 2.0 + scaled.ascent();
+        let strike = |c: char, column: usize, salt: u32, layer: &mut image::RgbaImage| {
+            let id = scaled.glyph_id(c);
+            let x = column as f32 * cell + (cell - scaled.h_advance(id)) / 2.0;
+            let jitter = (noise(column as u32, row as u32, salt) - 0.5) * 2.0 * STRIKE_JITTER * size;
+            let strength = FAINTEST_STRIKE + (1.0 - FAINTEST_STRIKE) * noise(column as u32, row as u32, salt + 1);
+            draw_glyph(font, id, size, x, baseline + jitter, strength, layer);
+        };
+        for (column, c) in line.chars().enumerate().filter(|(_, c)| !c.is_whitespace()) {
+            strike(c, column, 3, &mut layer);
+        }
+        if *underlined {
+            for column in 0..line.trim_end().chars().count() {
+                strike('_', column, 5, &mut layer);
+            }
+        }
+        top += step;
+    }
+    (layer, size)
+}
+
+fn typed_line_height(font: &FontVec, px: f32) -> f32 {
+    let scaled = font.as_scaled(PxScale::from(px));
+    (scaled.ascent() - scaled.descent() + scaled.line_gap()) * TYPED_LINE_SPACING
+}
+
+/// `text` broken at spaces into lines of at most `columns` characters; a longer word is broken
+/// wherever it reaches the edge.
+fn wrap_cells(text: &str, columns: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let mut word: Vec<char> = word.chars().collect();
+        let used = line.chars().count();
+        if used > 0 && used + 1 + word.len() <= columns {
+            line.push(' ');
+            line.extend(word.iter());
+            continue;
+        }
+        if used > 0 {
+            lines.push(std::mem::take(&mut line));
+        }
+        while word.len() > columns {
+            lines.push(word.drain(..columns).collect());
+        }
+        line = word.into_iter().collect();
+    }
+    if !line.is_empty() || lines.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 /// A number in [0, 1) from a pixel's place and a `salt`.
@@ -450,6 +602,35 @@ mod tests {
         }
         let inked = (MARGIN_Y..HEIGHT - MARGIN_Y).flat_map(|y| (MARGIN_X..WIDTH - MARGIN_X).map(move |x| (x, y)));
         assert!(inked.into_iter().any(|(x, y)| is_ink(card.get_pixel(x, y))), "no words were printed");
+    }
+
+    fn special_elite() -> FontVec {
+        let bytes = crate::common::assets::Assets::default().read_from_packs(TYPEWRITER_FONT).expect("the typewriter font is missing");
+        FontVec::try_from_vec(bytes).unwrap()
+    }
+
+    #[test]
+    fn a_typed_tables_values_start_at_one_tab_stop() {
+        let card = TypedCard { heading: "Stats".into(), rows: vec![("Frags:".into(), "1".into()), ("Total time:".into(), "00:01:00".into())] };
+        assert_eq!(card.tab_stop(), 12);
+        let font = special_elite();
+        let (width, height) = Area::PICTURE.size();
+        let (layer, size) = typed_layer(&font, &card, width, height);
+        assert_eq!(size, TYPED_PX.0);
+        assert!(layer.pixels().any(|pixel| pixel.0[3] > 200), "nothing was typed");
+    }
+
+    #[test]
+    fn a_long_heading_wraps_and_the_type_shrinks_to_fit() {
+        let font = special_elite();
+        let (width, height) = Area::PICTURE.size();
+        let rows: Vec<_> = (0..5).map(|i| (format!("Row {i}:"), "1234567".to_owned())).collect();
+        let short = TypedCard { heading: "A's stats in B:".into(), rows: rows.clone() };
+        let long = TypedCard { heading: "Somebody with a very long name indeed's stats in A Map Whose Name Goes On And On:".into(), rows };
+        let (_, short_size) = typed_layer(&font, &short, width, height);
+        let (_, long_size) = typed_layer(&font, &long, width, height);
+        assert!(long_size <= short_size && long_size >= TYPED_PX.1);
+        assert_eq!(wrap_cells("aaaa bb cccccccc", 4), ["aaaa", "bb", "cccc", "cccc"]);
     }
 
     #[test]
