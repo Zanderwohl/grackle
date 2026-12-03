@@ -76,8 +76,15 @@ fn play_at_once(mut next: ResMut<NextState<AppMode>>, mut done: Local<bool>) {
 fn spike_server(setup: ServerSetup, io: HostIo) -> App {
     let mut app = game_app(NetRole::Listen { port: setup.port }, note_skipped::<SPIKE>);
     app.insert_resource(io)
-        .add_systems(Update, (link_the_host, measure_on_the_server, play_at_once));
+        .init_resource::<HostedStatus>()
+        .add_systems(Update, (link_the_host, report_hosted_status, measure_on_the_server, play_at_once));
     app
+}
+
+/// The host's window is linked to its server, which listens: the window reports the server's
+/// status rather than its own link's.
+fn hosting(status: &NetStatus) -> bool {
+    matches!(status, NetStatus::Hosting { .. })
 }
 
 fn free_port() -> u16 {
@@ -108,7 +115,7 @@ fn a_body_walks_on_a_server_thread() {
         if log.last().is_none_or(|(s, m)| *s != status || *m != mode) {
             log.push((status.clone(), mode));
         }
-        if status == NetStatus::Connected && mode == AppMode::Play && !chose {
+        if hosting(&status) && mode == AppMode::Play && !chose {
             world.write_message(crate::game::team_choice::ChooseTeam {
                 choice: crate::game::team_choice::TeamChoice::Random,
                 from: crate::game::respawn::Seat::Choosing,
@@ -367,7 +374,7 @@ fn conditioned_link_states_per_second() {
     loop {
         window.update();
         let world = window.world_mut();
-        let connected = *world.resource::<NetStatus>() == NetStatus::Connected;
+        let connected = hosting(world.resource::<NetStatus>());
         if connected && !asked {
             world.resource_mut::<NextState<AppMode>>().set(AppMode::Play);
             asked = true;
@@ -520,7 +527,7 @@ fn a_hosted_servers_path_walker_gets_a_line_and_walks() {
     while start.elapsed() < Duration::from_secs(20) && WALKER_WALKED_MM.load(std::sync::atomic::Ordering::Relaxed) < 3000 {
         window.update();
         let world = window.world_mut();
-        let connected = *world.resource::<NetStatus>() == NetStatus::Connected;
+        let connected = hosting(world.resource::<NetStatus>());
         if connected && !asked {
             world.resource_mut::<NextState<AppMode>>().set(AppMode::Play);
             asked = true;
@@ -795,7 +802,7 @@ fn run_window_and_remote(
     while start.elapsed().as_secs_f32() < seconds && !stop.load(std::sync::atomic::Ordering::Relaxed) {
         window.update();
         let world = window.world_mut();
-        let connected = *world.resource::<NetStatus>() == NetStatus::Connected;
+        let connected = hosting(world.resource::<NetStatus>());
         if connected && !asked {
             world.resource_mut::<NextState<AppMode>>().set(AppMode::Play);
             asked = true;
@@ -959,4 +966,165 @@ fn a_shot_hits_the_body_as_its_shooter_saw_it() {
     eprintln!("hits on the host's body: {}, of which {outside} at points its boxes had left", hits.len());
     assert!(!hits.is_empty(), "no shot hit the host's body");
     assert!(outside > 0, "every hit was inside the boxes as they stand now, so nothing was rewound");
+}
+
+/// The updates the slow server below has run, which stop once it is told to stop.
+static SLOW_UPDATES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Item 3 of the fixes: dropping the thread while its server is in a long warm-up update returns
+/// at once, and the thread stops at its next check rather than after its whole warm-up.
+#[test]
+fn dropping_a_busy_server_thread_does_not_wait_for_it() {
+    let (thread, _window_half) = start(|io| {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins).insert_resource(io).add_systems(Update, || {
+            SLOW_UPDATES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            std::thread::sleep(Duration::from_millis(500));
+        });
+        app
+    });
+    // Inside the first warm-up update.
+    let start = Instant::now();
+    while SLOW_UPDATES.load(std::sync::atomic::Ordering::Relaxed) == 0 && start.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let dropping = Instant::now();
+    drop(thread);
+    let took = dropping.elapsed();
+    assert!(took < Duration::from_millis(100), "dropping the thread took {took:?}");
+    std::thread::sleep(Duration::from_millis(1500));
+    let updates = SLOW_UPDATES.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(updates <= 2, "the thread ran {updates} updates after it was told to stop");
+}
+
+/// A server for the transport tests: two slots, no bots.
+fn two_slot_server(mut setup: ServerSetup, io: HostIo) -> App {
+    setup.round.slots = 2;
+    setup.round.bots_enabled = false;
+    let mut app = app(setup, io);
+    app.set_error_handler(bevy::ecs::error::ignore);
+    app
+}
+
+/// Items 2 and 4 of the fixes: on a server with two slots, the host's own link does not take the
+/// remote player's slot, and the host's link outlives a window frame longer than netcode's 3 s
+/// timeout.
+#[test]
+fn a_two_slot_server_takes_a_remote_player_and_keeps_its_host_through_a_stall() {
+    let port = free_port();
+    let mut window = game_app(NetRole::Host { port }, bevy::ecs::error::ignore);
+    window.insert_resource(HostRecipe(two_slot_server));
+    window.finish();
+    window.cleanup();
+    let start = Instant::now();
+    while !hosting(window.world().resource::<NetStatus>()) && start.elapsed() < Duration::from_secs(20) {
+        window.update();
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    assert!(hosting(window.world().resource::<NetStatus>()), "the window never reported hosting: {:?}", window.world().resource::<NetStatus>());
+
+    let mut client = game_app(NetRole::Client { host: "127.0.0.1".into(), port }, bevy::ecs::error::ignore);
+    client.finish();
+    client.cleanup();
+    let start = Instant::now();
+    let joined = |window: &App, client: &App| {
+        *client.world().resource::<NetStatus>() == NetStatus::Connected
+            && *window.world().resource::<NetStatus>() == NetStatus::Hosting { clients: 1 }
+    };
+    while !joined(&window, &client) && start.elapsed() < Duration::from_secs(20) {
+        window.update();
+        client.update();
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    assert_eq!(*client.world().resource::<NetStatus>(), NetStatus::Connected, "the remote player was not let in");
+    assert_eq!(*window.world().resource::<NetStatus>(), NetStatus::Hosting { clients: 1 });
+
+    // The window stalls for 4 s while the remote client goes on.
+    let stall = Instant::now();
+    while stall.elapsed() < Duration::from_secs(4) {
+        client.update();
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    for _ in 0..30 {
+        window.update();
+        client.update();
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    assert_eq!(*window.world().resource::<NetStatus>(), NetStatus::Hosting { clients: 1 }, "the host's link did not outlive the stall");
+    assert_eq!(*client.world().resource::<NetStatus>(), NetStatus::Connected, "the server closed on the remote player");
+}
+
+static SERVER_BAKED_NAV: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SERVER_NAV_CELLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn watch_the_servers_nav(nav: Res<crate::tool::nav_bake::NavBake>) {
+    if nav.is_baking() {
+        SERVER_BAKED_NAV.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    SERVER_NAV_CELLS.store(nav.graph().cells().len(), std::sync::atomic::Ordering::Relaxed);
+}
+
+fn nav_server(setup: ServerSetup, io: HostIo) -> App {
+    let mut app = app(setup, io);
+    app.set_error_handler(bevy::ecs::error::ignore);
+    app.add_systems(Update, watch_the_servers_nav);
+    app
+}
+
+/// Item 1 of the fixes: a hosted server in a round with bots gets its nav graph from what its
+/// window baked, written after the round started, and never bakes one itself.
+#[test]
+fn a_hosted_server_reads_its_nav_graph_from_the_windows_cache() {
+    let port = free_port();
+    // The window opens `new.gmb` at startup, and its server opens what the window holds.
+    let mut window = App::new();
+    window.set_error_handler(bevy::ecs::error::ignore);
+    window
+        .add_plugins((
+            MinimalPlugins,
+            bevy::state::app::StatesPlugin,
+            bevy::input::InputPlugin,
+            bevy::asset::AssetPlugin::default(),
+            bevy::mesh::MeshPlugin,
+            bevy::gizmos::GizmoPlugin,
+        ))
+        .init_asset::<Image>()
+        .init_asset::<StandardMaterial>()
+        .add_plugins(crate::common::net::NetPlugin)
+        .add_plugins(crate::common::net_transport::NetTransportPlugin)
+        .add_plugins(crate::game::GamePlugin)
+        .add_plugins(crate::game::net_bodies::NetBodiesPlugin)
+        .add_plugins(crate::editor::editable::EditorStepsPlugin)
+        .add_plugins(crate::tool::bakes::BakePlugin)
+        .add_plugins(crate::tool::nav_bake::NavBakePlugin)
+        .init_resource::<crate::editor::panels::CurrentFilePath>()
+        .insert_resource(NetRole::Solo)
+        .insert_resource(HostRecipe(nav_server));
+    window.finish();
+    window.cleanup();
+    for _ in 0..3 {
+        window.update();
+    }
+    *window.world_mut().resource_mut::<NetRole>() = NetRole::Host { port };
+
+    let start = Instant::now();
+    let mut asked_to_play = false;
+    let mut asked_to_bake = false;
+    while start.elapsed() < Duration::from_secs(60) && SERVER_NAV_CELLS.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+        window.update();
+        let world = window.world_mut();
+        if hosting(world.resource::<NetStatus>()) && !asked_to_play {
+            world.resource_mut::<NextState<AppMode>>().set(AppMode::Play);
+            asked_to_play = true;
+        }
+        // Once the server plays, so its round starts with nothing in the cache.
+        if asked_to_play && !asked_to_bake && *world.resource::<State<AppMode>>().get() == AppMode::Play {
+            world.write_message(crate::tool::nav_bake::BakeNav);
+            asked_to_bake = true;
+        }
+        std::thread::sleep(Duration::from_millis(16));
+    }
+    assert!(asked_to_bake, "the window never followed its server into Play");
+    assert!(SERVER_NAV_CELLS.load(std::sync::atomic::Ordering::Relaxed) > 0, "the server never read the window's nav graph");
+    assert!(!SERVER_BAKED_NAV.load(std::sync::atomic::Ordering::Relaxed), "the server baked a nav graph or sightlines");
 }

@@ -44,6 +44,8 @@ pub enum HostCommand {
     /// Every path feature's line as the window draped it onto its baked rooms, which the server
     /// does not bake. Sent on each change, so always before the `Play` that needs it.
     PathLines(Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)>),
+    /// The window wrote a bake to `cache/`, so the server reads its nav graph again.
+    BakesLanded,
     /// Close the server: tell its clients and end the thread.
     Close,
 }
@@ -113,6 +115,8 @@ struct SentToServer {
     lightmap: Option<Option<u64>>,
     paths: Option<Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)>>,
     postcards: Option<u64>,
+    /// [`crate::tool::nav_bake::NavBake::written`] when last told.
+    nav_written: Option<u64>,
     /// A mode asked for and not yet answered.
     asked: Option<AppMode>,
 }
@@ -148,7 +152,8 @@ fn send_what_changed(
     player: Option<Res<crate::common::player_settings::PlayerSettings>>,
     sun: Option<Res<crate::tool::sun_bake::SunBake>>,
     postcards: Option<Res<crate::common::postcard_sync::PostcardFiles>>,
-    lines: Query<&crate::editor::path::PathLine>,
+    nav: Option<Res<crate::tool::nav_bake::NavBake>>,
+    (lines, relaid): (Query<&crate::editor::path::PathLine>, Query<(), Changed<crate::editor::path::PathLine>>),
     mut sent: ResMut<SentToServer>,
     mut links: Query<
         (&mut MessageSender<HostMap>, &mut MessageSender<HostCommand>, &mut MessageSender<HostPostcards>),
@@ -202,7 +207,10 @@ fn send_what_changed(
         commands.send::<ControlChannel>(HostCommand::RoundSettings(round));
         sent.round = Some(round);
     }
-    if let Some(listing) = listing.as_deref() {
+    let listing_moved = listing.as_ref().is_some_and(|listing| listing.is_changed())
+        || player.as_ref().is_some_and(|player| player.is_changed())
+        || sent.listing.is_none();
+    if let Some(listing) = listing.as_deref().filter(|_| listing_moved) {
         let mut listing = listing.clone();
         if listing.name.trim().is_empty() {
             listing.name = player.as_deref().map(|player| player.name.trim().to_owned()).unwrap_or_default();
@@ -217,7 +225,8 @@ fn send_what_changed(
         commands.send::<ControlChannel>(HostCommand::Lightmap(lightmap));
         sent.lightmap = Some(lightmap);
     }
-    if let Some(timeline) = timeline.as_deref() {
+    let paths_moved = timeline.as_ref().is_some_and(|timeline| timeline.is_changed()) || !relaid.is_empty() || sent.paths.is_none();
+    if let Some(timeline) = timeline.as_deref().filter(|_| paths_moved) {
         let paths = draped_paths(timeline, &lines);
         if sent.paths.as_ref() != Some(&paths) {
             debug!("Sending our server {} path line(s)", paths.len());
@@ -230,6 +239,12 @@ fn send_what_changed(
     {
         cards.send::<BulkChannel>(HostPostcards { pngs: postcards.pngs.clone() });
         sent.postcards = Some(postcards.generation);
+    }
+    if let Some(nav) = nav.as_deref()
+        && sent.nav_written != Some(nav.written())
+    {
+        commands.send::<ControlChannel>(HostCommand::BakesLanded);
+        sent.nav_written = Some(nav.written());
     }
 }
 
@@ -286,6 +301,7 @@ mod tests {
             HostCommand::Listing(ServerListing { name: "Host".into(), ..default() }),
             HostCommand::Lightmap(Some(7)),
             HostCommand::PathLines(vec![]),
+            HostCommand::BakesLanded,
             HostCommand::Close,
         ] {
             let bytes = postcard::to_allocvec(&command).unwrap();

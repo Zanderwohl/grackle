@@ -24,6 +24,10 @@ use crate::constants::{one_tick, DEV_PRIVATE_KEY, NETCODE_PROTOCOL_ID, TICK_HZ};
 #[derive(Component)]
 pub struct NetLink;
 
+/// On a listen server whose UDP port would not bind, with the operating system's reason.
+#[derive(Resource, Debug, Clone)]
+pub struct ListenFailed(pub String);
+
 /// Sends to the server's clients that have finished the handshake. A link that has not has no
 /// channels, so a message sent to it is an error in the log every frame.
 pub type ToClients<'w, 's> = ServerMultiMessageSender<'w, 's, With<ClientOf>>;
@@ -63,6 +67,8 @@ impl NetStatus {
 pub enum LinkLoss {
     FailedToConnect,
     Disconnected,
+    /// The server this window started could not listen on its port.
+    CouldNotHost,
 }
 
 /// A client link that failed, with what to tell the player. Written once per link, when it fails;
@@ -392,14 +398,19 @@ fn open_link_for_role(
     mut pending: ResMut<OpenPending>,
     mut status: ResMut<NetStatus>,
     round: Option<Res<crate::common::round_settings::RoundSettings>>,
-    #[cfg(not(target_arch = "wasm32"))] hosting: (Option<Res<crate::server::HostRecipe>>, crate::server::GatherSetup, Query<(), With<ClosingHostedServer>>),
+    #[cfg(not(target_arch = "wasm32"))] hosting: (
+        Option<Res<crate::server::HostRecipe>>,
+        crate::server::GatherSetup,
+        Query<(), With<ClosingHostedServer>>,
+        Option<Res<crate::server::HostIo>>,
+    ),
     mut lost: MessageWriter<LinkLost>,
 ) {
     if !closing.is_empty() {
         return;
     }
     #[cfg(not(target_arch = "wasm32"))]
-    let (recipe, gather, closing_hosted) = hosting;
+    let (recipe, gather, closing_hosted, host_link) = hosting;
     #[cfg(not(target_arch = "wasm32"))]
     if !closing_hosted.is_empty() {
         return;
@@ -416,6 +427,8 @@ fn open_link_for_role(
         NetRole::Listen { port } => {
             // `UNSPECIFIED` so the LAN can reach it.
             let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), *port);
+            // The host's window is a netcode client of its own server, over crossbeam.
+            let hosted = host_link.is_some();
             let server = commands
                 .spawn((
                     NetLink,
@@ -423,19 +436,30 @@ fn open_link_for_role(
                     NetcodeServer::new(ServerNetcodeConfig {
                         protocol_id: NETCODE_PROTOCOL_ID,
                         private_key: DEV_PRIVATE_KEY,
-                        max_clients: round.as_deref().copied().unwrap_or_default().most_clients(),
+                        max_clients: round.as_deref().copied().unwrap_or_default().netcode_clients(hosted),
                         // `LocalAddr` is `0.0.0.0`, which the check matches only against a loopback
                         // token, so it would ignore a client that joined by the LAN address. With
                         // `DEV_PRIVATE_KEY` in the binary the check proves nothing.
                         server_addr_check: false,
                         ..default()
                     }),
-                    ServerUdpIo::default(),
-                    LocalAddr(address),
                 ))
                 .id();
+            // Bound once here for the reason: Lightyear's own bind reports a failure only to the
+            // error handler. A server whose port will not bind still serves its host's link.
+            match std::net::UdpSocket::bind(address) {
+                Ok(probe) => {
+                    drop(probe);
+                    commands.entity(server).insert((ServerUdpIo::default(), LocalAddr(address)));
+                    commands.remove_resource::<ListenFailed>();
+                    info!("Listening on {address}");
+                }
+                Err(error) => {
+                    warn!("Cannot listen on {address}: {error}");
+                    commands.insert_resource(ListenFailed(error.to_string()));
+                }
+            }
             commands.trigger(Start { entity: server });
-            info!("Listening on {address}");
         }
         #[cfg(not(target_arch = "wasm32"))]
         NetRole::Host { port } => {
@@ -461,7 +485,10 @@ fn open_link_for_role(
                     private_key: DEV_PRIVATE_KEY,
                     protocol_id: NETCODE_PROTOCOL_ID,
                 },
-                ClientNetcodeConfig::default(),
+                // The timeout rides in the connect token, so both ends keep this link through a
+                // window frame or a server warm-up longer than netcode's 3 s. The link is
+                // in-process: the thread ending is noticed by `notice_the_server_thread_ending`.
+                ClientNetcodeConfig { client_timeout_secs: -1, ..default() },
             ) {
                 Ok(netcode) => netcode,
                 Err(error) => {
@@ -658,16 +685,20 @@ fn drop_links_that_never_connect(
     }
 }
 
-/// Reads the link's state into [`NetStatus`] for the UI. Decides nothing.
+/// Reads the link's state into [`NetStatus`] for the UI. Decides nothing. The host's window is a
+/// client of its server, so its status is the server's own, as the thread reports it.
+#[allow(clippy::too_many_arguments)]
 fn report_status(
     mut commands: Commands,
     mut status: ResMut<NetStatus>,
+    role: Res<NetRole>,
     servers: Query<Entity, (With<NetLink>, With<Started>)>,
     clients: Query<
         (Entity, Option<&Connected>, Option<&Connecting>, Option<&Disconnected>, Has<WasConnected>),
         (With<NetLink>, With<lightyear::prelude::client::Client>),
     >,
     links_of: Query<&LinkOf, With<ClientOf>>,
+    #[cfg(not(target_arch = "wasm32"))] mut threads: Query<&mut crate::server::ServerThread, With<NetLink>>,
     mut lost: MessageWriter<LinkLost>,
 ) {
     // A failure stays until the next role change, so it does not blink past
@@ -686,7 +717,22 @@ fn report_status(
                 if !was_connected {
                     commands.entity(link).insert(WasConnected);
                 }
-                NetStatus::Connected
+                match *role {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    NetRole::Host { port } => {
+                        let hosted = threads.single_mut().map(|mut thread| thread.status().clone()).unwrap_or_default();
+                        match hosted.socket {
+                            crate::server::ServerSocket::Failed(reason) => {
+                                let message = crate::get!("net.lost.cannot_listen", "port", port, "reason", reason);
+                                lost.write(LinkLost { loss: LinkLoss::CouldNotHost, message: message.clone() });
+                                NetStatus::Failed(message)
+                            }
+                            crate::server::ServerSocket::Binding => NetStatus::Connecting,
+                            crate::server::ServerSocket::Listening => NetStatus::Hosting { clients: hosted.clients },
+                        }
+                    }
+                    _ => NetStatus::Connected,
+                }
             }
             (_, Some(_), _) => NetStatus::Connecting,
             // `Unknown` is also the state before any attempt; not a failure.

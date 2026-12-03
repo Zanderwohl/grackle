@@ -2,8 +2,10 @@
 //! the background, under a window showing how far along they are, rather than entering Play and
 //! freezing the frame on them. Without this plugin entering Play still bakes what it must, blocked.
 //!
-//! On the authority only: a client follows the server's mode, and holding it back here would
-//! leave it a round behind with nothing to tell it the round has since ended.
+//! Only where the map is edited (solo and the host's window): a client follows the server's mode,
+//! and holding it back here would leave it a round behind with nothing to tell it the round has
+//! since ended. The host's window holds its own requests, which `take_mode_requests` then sends to
+//! its server, but never a `Play` it is following because its server already plays.
 
 use bevy::diagnostic::FrameCount;
 use bevy::prelude::*;
@@ -66,9 +68,12 @@ pub fn hold_the_round_for_its_bakes(
     mut bake_sunlight: MessageWriter<BakeSunlight>,
     mut bake_nav: MessageWriter<BakeNav>,
     settings: Option<Res<RoundSettings>>,
+    server: Option<Res<crate::common::match_state::ServerMode>>,
 ) {
     let settings = settings.as_deref();
-    if *mode.get() == AppMode::Play || !role.is_none_or(|role| role.edits_the_map()) {
+    let following = role.as_deref().is_some_and(|role| role.takes_the_servers_world())
+        && server.is_some_and(|server| server.0 == Some(AppMode::Play));
+    if *mode.get() == AppMode::Play || !role.is_none_or(|role| role.edits_the_map()) || following {
         prep.since = None;
         return;
     }
@@ -235,5 +240,19 @@ mod tests {
         app.update();
         assert_eq!(mode(&app), AppMode::Play, "a round without bots was held for the nav graph");
         assert!(app.world().resource::<Messages<BakeNav>>().is_empty(), "the nav graph was asked to bake");
+    }
+
+    /// Breaks if the host's window holds back a `Play` it is following from its server, which
+    /// would leave it in the editor while its server plays.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_hosts_window_follows_its_server_into_play() {
+        let mut app = app();
+        app.insert_resource(NetRole::Host { port: 1 });
+        app.insert_resource(crate::common::match_state::ServerMode(Some(AppMode::Play)));
+        set(&mut app, BakeKind::Nav, BakeState::Stale);
+        app.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::Play);
+        app.update();
+        assert_eq!(mode(&app), AppMode::Play, "the host's window was held behind its server");
     }
 }

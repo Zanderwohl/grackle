@@ -81,6 +81,11 @@ pub struct NavBake {
     statistics: MapStatistics,
     /// Every cell's links counted, for the same reason.
     link_count: usize,
+    /// Cache writes still running, and how many have finished, so the host's window tells its
+    /// server to read the cache only once the file is there.
+    #[cfg(not(target_arch = "wasm32"))]
+    writing: Vec<bevy::tasks::Task<()>>,
+    written: u64,
 }
 
 impl Default for NavBake {
@@ -103,6 +108,9 @@ impl Default for NavBake {
             sight: BackgroundBake::new(true),
             statistics: MapStatistics::default(),
             link_count: 0,
+            #[cfg(not(target_arch = "wasm32"))]
+            writing: Vec::new(),
+            written: 0,
         }
     }
 }
@@ -122,6 +130,29 @@ impl NavBake {
 
     pub fn link_count(&self) -> usize {
         self.link_count
+    }
+
+    /// Cache writes finished so far; a change means `cache/nav/` holds something new.
+    pub fn written(&self) -> u64 {
+        self.written
+    }
+
+    fn write_to_cache(&mut self, hash: u64) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.writing.push(nav_cache::write_task(hash, self.graph.clone()));
+        #[cfg(target_arch = "wasm32")]
+        let _ = hash;
+    }
+
+    fn count_writes(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.writing.retain_mut(|task| {
+            let done = bevy::tasks::futures::check_ready(task).is_some();
+            if done {
+                self.written += 1;
+            }
+            !done
+        });
     }
 
     /// Holding `graph`, as if it had just been baked.
@@ -144,10 +175,10 @@ impl NavBake {
 
     /// A bake that just landed, which is also written to the cache.
     fn landed(&mut self, hash: Option<u64>, built: (NavGraph, Surface)) {
-        if let Some(hash) = hash {
-            nav_cache::write(hash, built.0.clone());
-        }
         self.replace(hash, built);
+        if let Some(hash) = hash {
+            self.write_to_cache(hash);
+        }
     }
 
     /// Takes the graph of `snapshot` from the cache, sightlines and all if they were written.
@@ -168,6 +199,24 @@ impl NavBake {
         true
     }
 
+    /// The server app's only way to a graph: whatever the host's window left in the cache for
+    /// `snapshot`, read again whenever asked, unless the graph held is already that one with its
+    /// sightlines.
+    fn read_from_cache(&mut self, snapshot: &Snapshot) -> bool {
+        if self.built_hash == Some(snapshot.hash) && self.graph.fields().has_sight() {
+            return true;
+        }
+        let Some(graph) = nav_cache::read(snapshot.hash) else { return false };
+        let sighted = graph.fields().has_sight();
+        info!("Read the host's nav graph from the cache: {} cell(s){}", graph.cells().len(), if sighted { ", with sightlines" } else { "" });
+        self.replace(Some(snapshot.hash), (graph, snapshot.surface()));
+        self.bake.adopt(snapshot.hash);
+        if sighted {
+            self.sight.adopt(self.built);
+        }
+        true
+    }
+
     /// Dropped if the graph was replaced while the sightlines were cast.
     fn add_sight(&mut self, (of, sight): (u64, Sight)) {
         if of != self.built {
@@ -179,7 +228,7 @@ impl NavBake {
         self.generation += 1;
         self.statistics = MapStatistics::of(&self.graph);
         if let Some(hash) = self.built_hash {
-            nav_cache::write(hash, self.graph.clone());
+            self.write_to_cache(hash);
         }
     }
 
@@ -605,28 +654,20 @@ fn auto_bake_nav(
     sight.update_since(*built, true, time.elapsed_secs(), Some(f32::NEG_INFINITY), || SightJob::new(*built, built_from.clone(), graph.clone()));
 }
 
-/// Everywhere but a client of somebody else's server: solo and the host's window bake, and the
-/// server app reads what the host's window baked from the cache.
+/// Solo and the host's window bake. The server app never does: it reads what its window baked
+/// ([`read_the_graph_for_the_round`], [`read_the_graph_the_host_baked`]), and a client's server
+/// runs its bots.
 fn bakes_the_graph(role: Option<Res<NetRole>>) -> bool {
-    !crate::common::net::takes_the_servers_files(role)
+    crate::common::net::edits_the_map(role)
 }
 
-/// A round never starts on a stale graph: bots will walk it. The server app never bakes on its tick
-/// thread: round prep held the round in the host's window until the graph was in the cache, and a
-/// graph missing there is baked in the background as auto-bake would.
-fn bake_nav_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, settings: Option<Res<RoundSettings>>, role: Option<Res<NetRole>>) {
+/// A round never starts on a stale graph: bots will walk it.
+fn bake_nav_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, settings: Option<Res<RoundSettings>>) {
     if !RoundSettings::wants_bots(settings.as_deref()) {
         return;
     }
     let snapshot = inputs.snapshot();
-    let cached = state.take_from_cache(&snapshot) || state.bake.baked() == Some(snapshot.hash);
-    if role.is_some_and(|role| role.serves()) {
-        if !cached {
-            warn!("The nav graph for this round is not in the cache; bots wait for it to bake in the background");
-        }
-        state.snapshot = Some(snapshot);
-        return;
-    }
+    state.take_from_cache(&snapshot);
     if let Some(built) = state.bake.for_the_round(snapshot.hash, || snapshot.job()) {
         state.landed(Some(snapshot.hash), built);
     }
@@ -634,8 +675,38 @@ fn bake_nav_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, setting
     state.dirty_since = None;
 }
 
-fn report_nav(state: Res<NavBake>, mut progress: ResMut<BakeProgress>, role: Option<Res<NetRole>>) {
-    if crate::common::net::takes_the_servers_files(role) {
+/// Round prep held the host's `Play` until its window's graph was baked, so it is in the cache,
+/// unless the write is still running; then [`LookInTheCache`] follows once it lands.
+fn read_the_graph_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, settings: Option<Res<RoundSettings>>) {
+    if !RoundSettings::wants_bots(settings.as_deref()) {
+        return;
+    }
+    let snapshot = inputs.snapshot();
+    if !state.read_from_cache(&snapshot) {
+        warn!("The nav graph for this round is not in the cache yet; bots wait for the host's window to write it");
+    }
+}
+
+/// Asks the server app to read the nav cache again: the host's window wrote to it.
+#[derive(Message)]
+pub struct LookInTheCache;
+
+fn read_the_graph_the_host_baked(
+    mut asked: MessageReader<LookInTheCache>,
+    mut state: ResMut<NavBake>,
+    inputs: NavInputs,
+    settings: Option<Res<RoundSettings>>,
+) {
+    if asked.read().count() == 0 || !RoundSettings::wants_bots(settings.as_deref()) {
+        return;
+    }
+    let snapshot = inputs.snapshot();
+    state.read_from_cache(&snapshot);
+}
+
+fn report_nav(mut state: ResMut<NavBake>, mut progress: ResMut<BakeProgress>, role: Option<Res<NetRole>>) {
+    state.count_writes();
+    if !crate::common::net::edits_the_map(role) {
         for kind in [BakeKind::Nav, BakeKind::Sight] {
             bake_job::report(&mut progress, kind, BakeStatus { state: bake_job::BakeState::Skipped, ..default() });
         }
@@ -673,10 +744,25 @@ impl Plugin for NavBakePlugin {
         app.init_resource::<NavBake>()
             .add_message::<BakeNav>()
             .add_message::<ClearNav>()
-            // Not gated on the mode, since the map can change during a round; gated on authority,
-            // since only the authority runs bots.
-            .add_systems(Update, (forget_the_graph_as_a_client.run_if(crate::common::net::takes_the_servers_files), auto_bake_nav.run_if(bakes_the_graph), report_nav).chain())
-            .add_systems(OnEnter(AppMode::Play), bake_nav_for_the_round.in_set(BakeSystems::All).run_if(bakes_the_graph));
+            .add_message::<LookInTheCache>()
+            .add_systems(
+                Update,
+                (
+                    forget_the_graph_as_a_client.run_if(crate::common::net::takes_the_servers_files),
+                    auto_bake_nav.run_if(bakes_the_graph),
+                    read_the_graph_the_host_baked.run_if(crate::common::net::is_hosting),
+                    report_nav,
+                )
+                    .chain(),
+            )
+            .add_systems(
+                OnEnter(AppMode::Play),
+                (
+                    bake_nav_for_the_round.run_if(bakes_the_graph),
+                    read_the_graph_for_the_round.run_if(crate::common::net::is_hosting),
+                )
+                    .in_set(BakeSystems::All),
+            );
     }
 }
 

@@ -181,6 +181,12 @@ impl RoundSettings {
         self.slots.saturating_sub(1) as usize
     }
 
+    /// Netcode's connection cap: the remote clients, and on a hosted server the host's own link,
+    /// which is a netcode client over crossbeam and holds the host's slot.
+    pub fn netcode_clients(&self, hosted: bool) -> usize {
+        self.most_clients() + usize::from(hosted)
+    }
+
     /// Slots open to somebody connecting, with `people` playing. Bots filling slots leave them open.
     pub fn open_slots(&self, people: usize) -> usize {
         (self.slots as usize).saturating_sub(people)

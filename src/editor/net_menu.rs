@@ -131,6 +131,7 @@ fn link_notice_window(mut contexts: EguiContexts, mut notice: ResMut<LinkNotice>
     let title = match lost.loss {
         LinkLoss::Disconnected => get!("net.lost.disconnected"),
         LinkLoss::FailedToConnect => get!("net.lost.failed_to_connect"),
+        LinkLoss::CouldNotHost => get!("net.lost.could_not_host"),
     };
     let mut ok = false;
     egui::Window::new(&title)
