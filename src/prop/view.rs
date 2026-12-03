@@ -327,7 +327,12 @@ fn rebuild_the_prop(
 
     // Debounce only props whose last evaluation was expensive. Gizmos draw
     // from the document, so handles keep following the pointer meanwhile.
-    if build.cost > REBUILD_BUDGET && !stage.is_empty() {
+    // Not when other features are shown (a peek, the rollback bar, one added):
+    // picking reads this build, and a re-pick must see the prop before its feature.
+    let same_features = build.input.as_deref().is_some_and(|input| {
+        input.len() == shown.len() && input.iter().zip(shown).all(|(a, b)| a.id == b.id)
+    });
+    if build.cost > REBUILD_BUDGET && !stage.is_empty() && same_features {
         let now = time.elapsed();
         let since = match &build.waiting {
             Some((waiting_for, since)) if waiting_for.as_slice() == shown => Some(*since),

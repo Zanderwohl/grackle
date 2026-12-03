@@ -311,7 +311,16 @@ impl wizard::Steps for PropSteps<'_> {
         // Re-picking may only name what already stands when the feature runs.
         if let Task::Repick { feature, .. } = self.task {
             let Some(at) = self.doc.index_of(feature) else { return false };
-            if !pick.features().all(|id| self.doc.index_of(id).is_some_and(|index| index < at)) {
+            let before = |id| self.doc.index_of(id).is_some_and(|index| index < at);
+            if !pick.features().all(before) {
+                return false;
+            }
+            // A face names its generator, but stands for the body it lies on
+            // in `evaluated`, which lags the peek for a frame or more: on the
+            // whole prop that is this feature's result or a later one.
+            if matches!(self.slots[step].kind, slot::Kind::Bodies(_))
+                && pick.body(self.evaluated).is_some_and(|body| !before(body.feature))
+            {
                 return false;
             }
         }
@@ -1409,6 +1418,35 @@ mod tests {
         assert_eq!(tools(&editor), vec![whole(1)], "one undo step");
     }
 
+    /// The view can still be the whole prop when a click lands: a face of the
+    /// target then lies on the cut's own result, which is refused.
+    #[test]
+    fn a_repick_resolves_a_face_against_the_prop_before_the_feature() {
+        let mut doc = two_cubes();
+        let whole = |id| BodyRef::whole(PropFeatureId(id));
+        let cut = doc.push(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] });
+        let after = doc.push(FeatureOp::Paint { targets: vec![whole(cut.0)], surface: Surface::default() });
+        let mut editor = PropEditor::default();
+        editor.open(doc, None);
+        let mut active = ActiveTool::default();
+        let mut session = SketchSession::default();
+        let whole_prop = editor.doc().evaluate();
+        start(Task::Repick { feature: cut, field: 0 }, &mut active, &mut editor, &whole_prop, &mut session);
+        editor.set_picks(vec![element(0, Element::Face(0))]);
+        advance(&mut active, &mut editor, &whole_prop, &mut session, true);
+        assert!(active.task.is_some(), "on the whole prop the face is on the cut's own result");
+        let before = crate::prop::feature::evaluate(&editor.doc().features[..2]);
+        advance(&mut active, &mut editor, &before, &mut session, true);
+        assert_eq!(active.task, None);
+        match &editor.doc().feature(cut).unwrap().op {
+            FeatureOp::Subtract { targets, .. } => assert_eq!(targets, &vec![whole(0)]),
+            other => panic!("{other:?}"),
+        }
+        let built = editor.doc().evaluate();
+        assert!(built.problems.is_empty(), "{:?}", built.problems);
+        assert!(built.bodies.iter().any(|(body, _)| body.feature == after));
+    }
+
     #[test]
     fn escaping_a_preloaded_repick_takes_its_picks_back_then_keeps_the_field() {
         let mut doc = two_cubes();
@@ -1481,4 +1519,5 @@ mod tests {
         assert_eq!(editor.doc().features.len(), 3, "the document is untouched");
     }
 }
+
 
