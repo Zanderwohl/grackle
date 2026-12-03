@@ -99,7 +99,7 @@ impl<E: Relayed> Held<E> {
 
 /// The newest server tick whose replication this client has applied: updates (spawns, despawns,
 /// inserts) or mutations, which replicon applies only after the updates they follow.
-fn applied_tick(checkpoints: &ReplicationCheckpointMap, updates: Option<&ServerUpdateTick>, mutations: Option<&ServerMutateTicks>) -> Option<Tick> {
+pub(crate) fn applied_tick(checkpoints: &ReplicationCheckpointMap, updates: Option<&ServerUpdateTick>, mutations: Option<&ServerMutateTicks>) -> Option<Tick> {
     [updates.map(|tick| **tick), mutations.map(ServerMutateTicks::last_tick)]
         .into_iter()
         .flatten()

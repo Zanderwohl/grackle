@@ -482,7 +482,7 @@ fn replace_parts(
 /// placing the weapon and solving the arms onto it.
 pub(crate) fn place_the_weapon(
     mut bodies: Query<(
-        Option<&Player>,
+        (Option<&Player>, Option<&crate::game::remote_time::StateBuffer>),
         &Skeleton,
         &Pose,
         Option<&SkeletonRoot>,
@@ -490,7 +490,7 @@ pub(crate) fn place_the_weapon(
         &mut WeaponInHand,
     )>,
 ) {
-    for (player, skeleton, pose, offset, held, mut weapon) in &mut bodies {
+    for ((player, remote), skeleton, pose, offset, held, mut weapon) in &mut bodies {
         if !held.resolved || held.weapon.is_none() {
             continue;
         }
@@ -499,7 +499,7 @@ pub(crate) fn place_the_weapon(
         // `-Z` is forward and positive `X` rotation lifts it: the opposite sign
         // to a spine bone.
         // A body nobody steers, a portrait's, aims level.
-        let aim = Quat::from_rotation_x(player.map_or(0.0, |player| player.pitch));
+        let aim = Quat::from_rotation_x(player.map_or(0.0, |player| crate::game::remote_time::drawn_pitch(player, remote)));
 
         let Some(placed) = weapon_transform(skeleton, pose, &root, &held.hold, aim) else {
             continue;
@@ -635,7 +635,7 @@ pub const DEPLOY: &str = "deploy";
 /// own floor with no collision built (editor, tests, animation grid).
 pub(crate) fn play_the_clips(
     mut bodies: Query<(
-        Option<&Player>,
+        (Option<&Player>, Option<&crate::game::remote_time::StateBuffer>),
         &Skeleton,
         &mut Pose,
         Option<&SkeletonRoot>,
@@ -645,14 +645,14 @@ pub(crate) fn play_the_clips(
     clips: Res<Assets<Clip>>,
     world: Option<Res<CollisionWorld>>,
 ) {
-    for (player, skeleton, mut pose, offset, stack, weapon) in &mut bodies {
+    for ((player, remote), skeleton, mut pose, offset, stack, weapon) in &mut bodies {
         if stack.0.is_empty() {
             continue;
         }
 
         let root = Transform::from_translation(offset.map_or(Vec3::ZERO, |offset| offset.0));
         // A body nobody steers, an animation grid's, looks level.
-        let aim = Quat::from_rotation_x(player.map_or(0.0, |player| player.pitch));
+        let aim = Quat::from_rotation_x(player.map_or(0.0, |player| crate::game::remote_time::drawn_pitch(player, remote)));
 
         // Read before the closure borrows anything.
         let floor = root.translation.y;

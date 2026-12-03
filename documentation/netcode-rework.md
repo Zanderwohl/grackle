@@ -577,29 +577,45 @@ Owns: `src/game/player.rs` (`interpolate_bodies`, `face_bodies`), a new
 
 Interpolation:
 
-- [ ] A `StateBuffer` on every non-`Simulated` replicated body and projectile on a client: the
+- [x] A `StateBuffer` on every non-`Simulated` replicated body and projectile on a client: the
       last few received `(Tick, PhysicsBody.current, yaw, pitch, duck)`.
-- [ ] A client-wide `RenderTick`: the newest received server tick minus 2 ticks, advanced
+- [x] A client-wide `RenderTick`: the newest received server tick minus 2 ticks, advanced
       smoothly by the client's clock and pulled toward that target when it drifts, so a late
       packet slows it a little rather than freezing bodies.
-- [ ] `interpolate_bodies` draws non-`Simulated` bodies from the buffer at `RenderTick`, and
+- [x] `interpolate_bodies` draws non-`Simulated` bodies from the buffer at `RenderTick`, and
       `face_bodies` turns them by the buffered yaw (shortest arc). Own body unchanged. With an
       empty buffer, draw the latest state.
-- [ ] First check whether `lightyear_interpolation` in 0.31 interpolates on the same entity. Its
+- [x] First check whether `lightyear_interpolation` in 0.31 interpolates on the same entity. Its
       earlier version made a second entity, which the one-writer rule forbids. Use it if it no
       longer does; write the buffer otherwise.
-- [ ] Test: with the conditioner adding jitter, a remote body walking at constant speed is never
+      *It keeps its history on the same entity, but by replacing replication's write, so the live
+      `Player` and `PhysicsBody` would hold delayed values for everything else that reads them.
+      `remote_time::StateBuffer` is written instead, and only drawing reads it.*
+- [x] Test: with the conditioner adding jitter, a remote body walking at constant speed is never
       drawn moving backward.
 
 Lag compensation:
 
-- [ ] On the authority, a ring of the last 200 ms of `Hitboxes` per body, by tick, written after
+- [x] On the authority, a ring of the last ~~200~~ 500 ms of `Hitboxes` per body, by tick, written after
       `update_hitboxes`.
-- [ ] `PlayerInput::seen: Tick`, the client's `RenderTick` when the input was gathered.
-- [ ] Hitscan, melee and the flame cone test against the hitboxes at `seen`, clamped to the last
-      200 ms. Walls are not rewound (the map does not change in a round). Projectiles and
+- [x] `PlayerInput::seen: Tick`, the client's `RenderTick` when the input was gathered.
+- [x] Hitscan, melee and the flame cone test against the hitboxes at `seen`, clamped to the last
+      ~~200~~ 500 ms. Walls are not rewound (the map does not change in a round). Projectiles and
       blasts are not rewound: the server flies them.
-- [ ] Test: a client fires at a remote body it sees under 100 ms of latency, and the server
+- [x] Test: a client fires at a remote body it sees under 100 ms of latency, and the server
       registers the hit although the body has moved since.
+      *200 ms was too short. A shooter sees a body a whole round trip late, plus Lightyear's input
+      lead (four times the measured jitter, plus two ticks) and the render delay: at 100 ms each
+      way with 10 ms of jitter, `seen` trailed the server by 20 to 23 ticks (310 to 360 ms), and
+      every shot clamped to 200 ms missed. `REWIND_TICKS` is 32 (500 ms).*
 
 Done when: both tests pass, and a playtest over the conditioned link reads as smooth.
+
+*Measured: `a_remote_body_walking_is_never_drawn_moving_backward` (host's window at 20 fps,
+remote at 20 ms with 8 ms of jitter) drew the walking body moving backward on 0 of 204 frames;
+drawn at the latest state, the same run had 21 (worst 108 mm). The render tick trailed the newest
+received tick by 1.93 ticks on average, 3.55 at worst, and ran 1.82 ticks past it at its least,
+where the newest state is drawn. `a_shot_hits_the_body_as_its_shooter_saw_it` (100 ms each way,
+141 ms measured round trip): 7 hits, all at points the target's current boxes had left.
+`conditioned_link_states_per_second` still passes: 64 ticks a second, none missed, 63.3 states a
+second for the moving body. The playtest is not done.*

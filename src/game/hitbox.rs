@@ -88,19 +88,21 @@ pub fn update_hitboxes(
         Option<&PhysicsBody>,
         (Option<&Player>, Option<&ClipStack>, Option<&BodyRequests>),
         &mut Hitboxes,
-        Option<&Pose>,
+        (Option<&Pose>, Has<crate::game::remote_time::StateBuffer>),
     )>,
 ) {
     // A client resolves no hits, and only draws with the boxes, so the pose it already drew does.
     let client = crate::common::net::is_remote_client(role);
-    for ((skeleton, animator, phase, gait), stance, global, offset, physics, layers, mut boxes, drawn) in
+    for ((skeleton, animator, phase, gait), stance, global, offset, physics, layers, mut boxes, (drawn, remote)) in
         &mut bodies
     {
         let (player, stack, requests) = layers;
         // The step's position, not the interpolated transform, which depends
-        // on frame rate.
+        // on frame rate. A body a client draws from its buffer is boxed where it is drawn.
         let mut placed = *global;
-        if let Some(physics) = physics {
+        if let Some(physics) = physics
+            && !(client && remote)
+        {
             placed = GlobalTransform::from(
                 global.compute_transform().with_translation(physics.current),
             );
@@ -111,7 +113,7 @@ pub fn update_hitboxes(
         let crouch = player.map(|player| player.duck.amount);
         // The body box is the hull, wherever a duck draws the feet: blasts and shots are measured
         // from where the body is, not from where it is drawn catching up.
-        let hull = physics.zip(stance).map(|(physics, stance)| Box3 { center: physics.current, half_extents: stance.half_extents() });
+        let hull = physics.zip(stance).map(|(_, stance)| Box3 { center: placed.translation(), half_extents: stance.half_extents() });
         // A body shown rather than simulated has no stance; infer it from the animation.
         let stance = || stance.copied().unwrap_or_else(|| {
             if animator.state().ducks() {

@@ -106,11 +106,18 @@ pub(crate) fn trace_past(
     shooter: Entity,
     targets: &Query<(Entity, &Hitboxes)>,
 ) -> Option<Hit<Entity>> {
-    let others = targets
-        .iter()
-        .filter(|(entity, _)| *entity != shooter)
-        .map(|(entity, boxes)| (entity, *boxes));
-    trace(ray, range, others)
+    trace_past_in(ray, range, shooter, targets.iter().map(|(entity, boxes)| (entity, *boxes)))
+}
+
+/// As [`trace_past`], among boxes given rather than queried: a shot checks the boxes as its
+/// shooter saw them ([`crate::game::remote_time::Rewind`]).
+pub(crate) fn trace_past_in(
+    ray: &Ray3d,
+    range: f32,
+    shooter: Entity,
+    targets: impl IntoIterator<Item = (Entity, Hitboxes)>,
+) -> Option<Hit<Entity>> {
+    trace(ray, range, targets.into_iter().filter(|(entity, _)| *entity != shooter))
 }
 
 /// `distance` is meters from the eye. A crit ignores it and the hit zone.
@@ -131,7 +138,7 @@ pub fn fire_hitscan(
     mut fired: MessageReader<WeaponActionFired>,
     world: Res<CollisionWorld>,
     shooters: Query<(&PhysicsBody, &Player, &Stance, Option<&PlayerId>)>,
-    targets: Query<(Entity, &Hitboxes)>,
+    rewind: crate::game::remote_time::Rewind,
     mut damage: MessageWriter<Damage>,
     mut shoves: MessageWriter<RagdollShove>,
     mut effects: MessageWriter<Effect>,
@@ -141,6 +148,7 @@ pub fn fire_hitscan(
         // switch in the same tick cannot change this shot.
         let WeaponAction::Hitscan(spec) = shot.action else { continue };
         let Ok((body, player, stance, id)) = shooters.get(shot.shooter) else { continue };
+        let targets = rewind.boxes(shot.shooter);
 
         // The step's position, not `Transform`, which is interpolated at
         // frame rate and differs per machine.
@@ -167,7 +175,7 @@ pub fn fire_hitscan(
             let ray = Ray3d::new(origin, direction);
             let range = world.ray_distance(&ray, spec.range_m).unwrap_or(spec.range_m);
 
-            let hit = trace_past(&ray, range, shot.shooter, &targets);
+            let hit = trace_past_in(&ray, range, shot.shooter, targets.iter().copied());
 
             // Before the `continue`: a miss still draws a tracer.
             effects.write(Effect::Tracer {

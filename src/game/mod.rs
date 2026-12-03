@@ -70,6 +70,7 @@ pub mod recoil;
 pub mod reloading;
 pub mod sights;
 pub mod scope_vignette;
+pub mod remote_time;
 pub mod reset;
 pub mod respawn;
 pub mod kill_cam;
@@ -202,7 +203,7 @@ impl Plugin for GamePlugin {
             .init_resource::<ViewPreference>()
             .init_resource::<crate::game::player::CameraPull>()
             .add_plugins(crate::game::condition::ConditionPlugin)
-            .add_plugins((crate::game::input_guard::InputGuardPlugin, crate::game::correction::CorrectionPlugin))
+            .add_plugins((crate::game::input_guard::InputGuardPlugin, crate::game::correction::CorrectionPlugin, crate::game::remote_time::RemoteTimePlugin))
             .init_resource::<crate::common::app_mode::CameFrom>()
             .init_resource::<crate::common::app_mode::JoinedFrom>()
             .add_systems(Update, crate::common::app_mode::remember_where_play_came_from.before(toggle_mode))
