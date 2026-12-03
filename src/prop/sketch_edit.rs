@@ -1307,7 +1307,7 @@ mod tests {
         app.insert_resource(editor)
             .init_resource::<SketchSession>()
             .init_resource::<HoveredPick>()
-            .insert_resource(ActiveTool { task: Some(Task::Repick { feature: second, field: 0 }), moved_on: vec![] })
+            .insert_resource(ActiveTool { task: Some(Task::Repick { feature: second, field: 0 }), marks: crate::prop::tool::Marks::default() })
             .add_systems(Update, keep_the_session);
         app.update();
         assert_eq!(app.world().resource::<PropEditor>().peek(), Some(first));

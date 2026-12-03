@@ -1777,6 +1777,22 @@ done = "Done"
 next = "Next"
 chain = "Chain"
 cancel = "Cancel"
+none_selected = "None selected."
+
+[prop.tool.slot]
+bodies = "Bodies"
+targets = "Targets"
+tools = "Tools"
+profile = "Profile"
+axis = "Axis"
+direction = "Direction"
+plane = "Plane"
+profiles = "Profiles"
+bound = "Up to"
+point = "Point"
+path = "Path"
+through = "Through"
+from = "From"
 
 [prop.tool.pick]
 bodies = "Pick bodies"

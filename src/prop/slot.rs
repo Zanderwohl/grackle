@@ -50,6 +50,8 @@ pub type Check = fn(&SlotCx, &Pick) -> bool;
 #[derive(Clone, Copy)]
 pub struct Slot {
     pub kind: Kind,
+    /// Lang key of the slot's heading in the Inspector.
+    pub title: &'static str,
     /// Lang key of what is asked for while the slot is empty.
     pub prompt: &'static str,
     pub checks: &'static [Check],
@@ -61,21 +63,21 @@ pub struct SlotCx<'a> {
     pub others: &'a [Value],
 }
 
-pub const BODIES: Slot = Slot { kind: Kind::Bodies(1), prompt: "prop.tool.pick.bodies", checks: &[another_body] };
-pub const BODIES_2: Slot = Slot { kind: Kind::Bodies(2), prompt: "prop.tool.pick.bodies", checks: &[another_body] };
-pub const TARGETS: Slot = Slot { kind: Kind::Bodies(1), prompt: "prop.tool.pick.targets", checks: &[another_body] };
-pub const TOOLS: Slot = Slot { kind: Kind::Bodies(1), prompt: "prop.tool.pick.tools", checks: &[another_body] };
-pub const REGIONS: Slot = Slot { kind: Kind::Regions, prompt: "prop.tool.pick.region", checks: &[around_the_axis] };
-pub const AXIS: Slot = Slot { kind: Kind::Curve, prompt: "prop.tool.pick.axis", checks: &[in_the_regions_plane] };
-pub const DIRECTION: Slot = Slot { kind: Kind::Direction, prompt: "prop.tool.pick.direction", checks: &[] };
-pub const PLANE: Slot = Slot { kind: Kind::Plane, prompt: "prop.tool.pick.plane", checks: &[] };
-pub const PROFILES: Slot = Slot { kind: Kind::Profiles, prompt: "prop.tool.pick.profile", checks: &[] };
-pub const BOUND: Slot = Slot { kind: Kind::Bound, prompt: "prop.tool.pick.bound", checks: &[] };
-pub const POINT: Slot = Slot { kind: Kind::Point, prompt: "prop.tool.pick.point", checks: &[] };
-pub const PATH: Slot = Slot { kind: Kind::Path, prompt: "prop.tool.pick.path", checks: &[] };
-pub const MAKE_PLANE: Slot = Slot { kind: Kind::Construct(Construct::Plane), prompt: "prop.tool.pick.through", checks: &[] };
-pub const MAKE_AXIS: Slot = Slot { kind: Kind::Construct(Construct::Axis), prompt: "prop.tool.pick.axis_from", checks: &[] };
-pub const MAKE_POINT: Slot = Slot { kind: Kind::Construct(Construct::Point), prompt: "prop.tool.pick.point_from", checks: &[] };
+pub const BODIES: Slot = Slot { kind: Kind::Bodies(1), title: "prop.tool.slot.bodies", prompt: "prop.tool.pick.bodies", checks: &[another_body] };
+pub const BODIES_2: Slot = Slot { kind: Kind::Bodies(2), title: "prop.tool.slot.bodies", prompt: "prop.tool.pick.bodies", checks: &[another_body] };
+pub const TARGETS: Slot = Slot { kind: Kind::Bodies(1), title: "prop.tool.slot.targets", prompt: "prop.tool.pick.targets", checks: &[another_body] };
+pub const TOOLS: Slot = Slot { kind: Kind::Bodies(1), title: "prop.tool.slot.tools", prompt: "prop.tool.pick.tools", checks: &[another_body] };
+pub const REGIONS: Slot = Slot { kind: Kind::Regions, title: "prop.tool.slot.profile", prompt: "prop.tool.pick.region", checks: &[around_the_axis] };
+pub const AXIS: Slot = Slot { kind: Kind::Curve, title: "prop.tool.slot.axis", prompt: "prop.tool.pick.axis", checks: &[in_the_regions_plane] };
+pub const DIRECTION: Slot = Slot { kind: Kind::Direction, title: "prop.tool.slot.direction", prompt: "prop.tool.pick.direction", checks: &[] };
+pub const PLANE: Slot = Slot { kind: Kind::Plane, title: "prop.tool.slot.plane", prompt: "prop.tool.pick.plane", checks: &[] };
+pub const PROFILES: Slot = Slot { kind: Kind::Profiles, title: "prop.tool.slot.profiles", prompt: "prop.tool.pick.profile", checks: &[] };
+pub const BOUND: Slot = Slot { kind: Kind::Bound, title: "prop.tool.slot.bound", prompt: "prop.tool.pick.bound", checks: &[] };
+pub const POINT: Slot = Slot { kind: Kind::Point, title: "prop.tool.slot.point", prompt: "prop.tool.pick.point", checks: &[] };
+pub const PATH: Slot = Slot { kind: Kind::Path, title: "prop.tool.slot.path", prompt: "prop.tool.pick.path", checks: &[] };
+pub const MAKE_PLANE: Slot = Slot { kind: Kind::Construct(Construct::Plane), title: "prop.tool.slot.through", prompt: "prop.tool.pick.through", checks: &[] };
+pub const MAKE_AXIS: Slot = Slot { kind: Kind::Construct(Construct::Axis), title: "prop.tool.slot.from", prompt: "prop.tool.pick.axis_from", checks: &[] };
+pub const MAKE_POINT: Slot = Slot { kind: Kind::Construct(Construct::Point), title: "prop.tool.slot.from", prompt: "prop.tool.pick.point_from", checks: &[] };
 
 /// What a slot's picks come to, before any face is given its plane feature.
 #[derive(Clone, Debug, PartialEq)]

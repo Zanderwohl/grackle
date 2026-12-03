@@ -227,7 +227,9 @@ pub fn find(body: PropFeatureId, solid: &Solid, faces: &FaceTable) -> (Vec<Seam>
         let (Some(name_a), Some(name_b)) = (faces.name(a), faces.name(b)) else { continue };
         let mut names = [name_a.clone(), name_b.clone()];
         names.sort();
-        let mut chains = chain(pieces);
+        // A run shorter than `JOIN` merges to one point: no edge to pick, and
+        // numbered, it would shift the index of every real seam after it.
+        let mut chains: Vec<_> = chain(pieces).into_iter().filter(|(points, _)| points.len() >= 2).collect();
         chains.sort_by_key(|(points, _)| {
             let middle = points.iter().sum::<Vec3>() / points.len() as f32;
             let at = (middle / JOIN).round().as_ivec3();
@@ -442,6 +444,7 @@ fn straighten(points: Vec<Vec3>, closed: bool) -> Vec<Vec3> {
 mod tests {
     use super::*;
     use crate::prop::feature::BodyRef;
+    use crate::prop::refs::Scope;
     use crate::prop::feature::{evaluate, FeatureOp, PropFeature};
     use crate::prop::plane::{OriginPlane, PlaneRef};
     use crate::prop::profile::Placement;
@@ -563,10 +566,10 @@ mod tests {
         }
     }
 
-    /// Every seam on every shipped prop has a name no other seam has, and
-    /// resolves by it.
+    /// Saved references store seam names, so each must be unique, have length,
+    /// and resolve the same from the bodies alone.
     #[test]
-    fn every_shipped_seam_resolves_by_its_name() {
+    fn shipped_seams_have_unique_names_and_length() {
         let Ok(entries) = std::fs::read_dir("assets/default/props") else { return };
         for path in entries.flatten().map(|entry| entry.path()) {
             if path.extension().and_then(|e| e.to_str()) != Some("gpp") {
@@ -579,10 +582,12 @@ mod tests {
             let count = names.len();
             names.dedup();
             assert_eq!(names.len(), count, "{}: two seams share a name", path.display());
-            let scope = evaluated.scope();
+            let cold = Scope::new(evaluated.wires.iter().flat_map(|(_, wires)| wires), &[], &[], &[], &[], 0.0)
+                .with_bodies(evaluated.bodies.iter().map(|(body, solid)| (body.feature, solid)), &evaluated.faces);
             for seam in evaluated.seams() {
-                assert!(seam.points.len() >= 2, "{}: {:?}", path.display(), seam.name);
-                assert!(scope.seam(&seam.name).is_some());
+                assert!(seam.points.len() >= 2, "{}: {:?} has no length", path.display(), seam.name);
+                let found = cold.seam(&seam.name);
+                assert_eq!(found.map(|found| found.points), Some(seam.points.clone()), "{}: {:?}", path.display(), seam.name);
             }
         }
     }

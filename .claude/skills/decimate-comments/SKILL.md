@@ -38,7 +38,7 @@ Read each hit: `cancellation` and `analysis` are American and stay.
   again in the test's doc.
 - Metaphor, simile, and bold used for emphasis rather than for a warning.
 - Design-document prose. Link to the document instead.
-- The phrases "surface" (as a verb), "quietly", and "flag rather than bury".
+- The phrases "surface" (as a verb), "quietly", "held" and "flag rather than bury".
 
 ## Keep
 
@@ -73,6 +73,7 @@ corrections.
 | Fragment cadence | Six legs. One GPU, one server build, one sampler, one question set. | All six legs ran on the same GPU, server build, sampler, and question set. |
 | Dressed metaphor | That is information loss wearing the costume of a style fix. | The change was labeled a style fix, but it removes the units column, so readers lose information. |
 | Topic-Comment structure | A point, defined by its constraints. | A constraint-defined point. |
+| "Names" for a reference | The taunt the weapon names. / A field that names a prop. | The taunt the weapon references. / A field that references a prop by its string key. |
 
 ## Scope
 

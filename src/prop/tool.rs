@@ -238,17 +238,18 @@ fn repicked(doc: &PropDoc, feature: PropFeatureId, field: usize) -> Option<slot:
 #[derive(Resource, Default)]
 pub struct ActiveTool {
     pub task: Option<Task>,
-    /// The picks after which the tool was moved on to its next slot; see
-    /// [`wizard::move_on`].
-    pub moved_on: Vec<Pick>,
+    /// See [`wizard::Marks`].
+    pub marks: Marks,
 }
 
 impl ActiveTool {
     fn set(&mut self, task: Option<Task>) {
         self.task = task;
-        self.moved_on.clear();
+        self.marks = Marks::default();
     }
 }
+
+pub type Marks = wizard::Marks<Pick>;
 
 pub type Filled = wizard::Filled<Pick>;
 
@@ -328,22 +329,40 @@ impl wizard::Steps for PropSteps<'_> {
     }
 }
 
-pub fn fill(task: Task, picks: &[Pick], moved_on: &[Pick], doc: &PropDoc, evaluated: &Evaluated) -> Filled {
-    wizard::fill(&PropSteps::new(task, doc, evaluated), picks, moved_on)
-}
-
-pub fn filled(active: &ActiveTool, picks: &[Pick], doc: &PropDoc, evaluated: &Evaluated) -> Option<Filled> {
-    Some(fill(active.task?, picks, &active.moved_on, doc, evaluated))
+pub fn fill(task: Task, picks: &[Pick], marks: &Marks, doc: &PropDoc, evaluated: &Evaluated) -> Filled {
+    wizard::fill_marked(&PropSteps::new(task, doc, evaluated), picks, marks)
 }
 
 /// Whether Enter or Next would close the slot under way and move on.
-pub fn can_move_on(task: Task, filled: &Filled, doc: &PropDoc, evaluated: &Evaluated) -> bool {
-    wizard::can_move_on(&PropSteps::new(task, doc, evaluated), filled)
+pub fn can_move_on(task: Task, filled: &Filled, marks: &Marks, doc: &PropDoc, evaluated: &Evaluated) -> bool {
+    wizard::can_move_on_marked(&PropSteps::new(task, doc, evaluated), filled, marks)
 }
 
 pub fn move_on(active: &mut ActiveTool, editor: &PropEditor, evaluated: &Evaluated) {
     let Some(task) = active.task else { return };
-    wizard::move_on(&PropSteps::new(task, editor.doc(), evaluated), editor.picks(), &mut active.moved_on);
+    wizard::move_on_marked(&PropSteps::new(task, editor.doc(), evaluated), editor.picks(), &mut active.marks);
+}
+
+/// Double-clicking a section. In a re-pick, switches to that field, first
+/// writing the field under way if it changed and is answered.
+pub fn jump(active: &mut ActiveTool, editor: &mut PropEditor, evaluated: &Evaluated, session: &mut SketchSession, to: usize) {
+    match active.task {
+        Some(Task::Make(tool)) => {
+            let steps = PropSteps::new(Task::Make(tool), editor.doc(), evaluated);
+            wizard::jump(&steps, editor.picks(), &mut active.marks, to);
+        }
+        Some(task @ Task::Repick { feature, field }) if field != to => {
+            let filled = fill(task, editor.picks(), &active.marks, editor.doc(), evaluated);
+            let references_now: Option<Vec<Pick>> =
+                repicked(editor.doc(), feature, field).map(|field| field.refs.iter().flat_map(picks_of).collect());
+            let changed = references_now.as_ref() != filled.has.first();
+            if changed && is_ready(task, &filled, editor.doc(), evaluated) {
+                finish(task, &filled, editor, evaluated, session);
+            }
+            start(Task::Repick { feature, field: to }, active, editor, evaluated, session);
+        }
+        _ => {}
+    }
 }
 
 pub fn is_ready(task: Task, filled: &Filled, doc: &PropDoc, evaluated: &Evaluated) -> bool {
@@ -358,9 +377,9 @@ pub fn is_finished(task: Task, filled: &Filled, doc: &PropDoc, evaluated: &Evalu
 }
 
 /// The slot the next pick goes to, or the open-ended last one.
-pub fn prompt(task: Task, filled: &Filled, doc: &PropDoc, evaluated: &Evaluated) -> String {
+pub fn prompt(task: Task, filled: &Filled, marks: &Marks, doc: &PropDoc, evaluated: &Evaluated) -> String {
     let steps = PropSteps::new(task, doc, evaluated);
-    match wizard::asking(&steps, filled) {
+    match wizard::asking_marked(&steps, filled, marks) {
         Some(step) => get!(steps.slots[step].prompt),
         None => match steps.slots.last().map(|slot| slot.kind) {
             Some(slot::Kind::Regions) => get!("prop.tool.pick.more_regions"),
@@ -371,9 +390,94 @@ pub fn prompt(task: Task, filled: &Filled, doc: &PropDoc, evaluated: &Evaluated)
     }
 }
 
+/// The slot the next pick goes to, else the last slot while it waits for
+/// more; the one outlined in the Inspector.
+pub fn current_slot(task: Task, filled: &Filled, marks: &Marks, doc: &PropDoc, evaluated: &Evaluated) -> Option<usize> {
+    let steps = PropSteps::new(task, doc, evaluated);
+    wizard::asking_marked(&steps, filled, marks).or_else(|| {
+        (!is_finished(task, filled, doc, evaluated)).then(|| steps.slots.len().checked_sub(1)).flatten()
+    })
+}
+
+/// One section of the Inspector while a tool waits.
+pub struct Section {
+    pub title: String,
+    pub picks: Vec<Pick>,
+    /// Holds the picks being collected, which can be taken out; otherwise
+    /// what a re-picked feature's other field references now.
+    pub live: bool,
+    /// Where the next pick goes.
+    pub current: bool,
+    /// What double-clicking it jumps to: a tool's slot, or a feature's field.
+    pub step: usize,
+}
+
+/// A tool's slots, each with what it holds; for a re-pick, every field the
+/// feature has a Pick row for, the re-picked one holding the picks.
+pub fn sections(task: Task, filled: &Filled, marks: &Marks, doc: &PropDoc, evaluated: &Evaluated) -> Vec<Section> {
+    match task {
+        Task::Make(_) => {
+            let current = current_slot(task, filled, marks, doc, evaluated);
+            task.slots(doc)
+                .iter()
+                .zip(&filled.has)
+                .enumerate()
+                .map(|(index, (slot, has))| Section {
+                    title: get!(slot.title),
+                    picks: has.clone(),
+                    live: true,
+                    current: current == Some(index),
+                    step: index,
+                })
+                .collect()
+        }
+        Task::Repick { feature, field } => {
+            let fields = doc.feature(feature).map(|f| f.op.fields()).unwrap_or_default();
+            fields
+                .into_iter()
+                .enumerate()
+                .filter(|(_, f)| f.picked)
+                .map(|(index, f)| {
+                    let live = index == field;
+                    Section {
+                        title: get!(f.label),
+                        picks: match live {
+                            true => filled.has.first().cloned().unwrap_or_default(),
+                            false => f.refs.iter().flat_map(picks_of).collect(),
+                        },
+                        live,
+                        current: live,
+                        step: index,
+                    }
+                })
+                .collect()
+        }
+    }
+}
+
 /// Whether clicking `candidate` would do anything: unpick it, or fill a slot.
-pub fn accepts(task: Task, picks: &[Pick], moved_on: &[Pick], candidate: &Pick, doc: &PropDoc, evaluated: &Evaluated) -> bool {
-    wizard::accepts(&PropSteps::new(task, doc, evaluated), picks, moved_on, candidate)
+pub fn accepts(task: Task, picks: &[Pick], marks: &Marks, candidate: &Pick, doc: &PropDoc, evaluated: &Evaluated) -> bool {
+    stood_for(task, picks, marks, candidate, doc, evaluated).is_some()
+        || wizard::accepts_marked(&PropSteps::new(task, doc, evaluated), picks, marks, candidate)
+}
+
+/// The pick in a body slot for `candidate`'s body, when that is not
+/// `candidate`: clicking another face of a picked body unpicks it. A face that
+/// would fill a slot fills it instead, so a body can be mirrored about its own face.
+pub fn stood_for(task: Task, picks: &[Pick], marks: &Marks, candidate: &Pick, doc: &PropDoc, evaluated: &Evaluated) -> Option<Pick> {
+    let body = candidate.body(evaluated)?;
+    let steps = PropSteps::new(task, doc, evaluated);
+    if !picks.contains(candidate) && wizard::accepts_marked(&steps, picks, marks, candidate) {
+        return None;
+    }
+    let filled = fill(task, picks, marks, doc, evaluated);
+    task.slots(doc)
+        .iter()
+        .zip(&filled.has)
+        .filter(|(slot, _)| matches!(slot.kind, slot::Kind::Bodies(_)))
+        .flat_map(|(_, has)| has)
+        .find(|existing| *existing != candidate && existing.body(evaluated) == Some(body))
+        .cloned()
 }
 
 /// Keeps only what `task` can use of the selection, and finishes at once if
@@ -408,7 +512,7 @@ pub fn start(
                 return;
             }
             active.set(Some(task));
-            active.moved_on = moved_on;
+            active.marks.moved_on = moved_on;
         }
     }
 }
@@ -419,7 +523,7 @@ pub fn start(
 pub fn would_make(active: &ActiveTool, editor: &PropEditor, evaluated: &Evaluated) -> Option<(Vec<PropFeature>, PropFeatureId)> {
     let Some(task @ Task::Make(tool)) = active.task else { return None };
     let doc = editor.doc();
-    let filled = fill(task, editor.picks(), &active.moved_on, doc, evaluated);
+    let filled = fill(task, editor.picks(), &active.marks, doc, evaluated);
     if !is_ready(task, &filled, doc, evaluated) || is_finished(task, &filled, doc, evaluated) {
         return None;
     }
@@ -469,9 +573,17 @@ pub fn advance(
         return;
     }
     // A marker whose pick was clicked off would close a slot if it came back.
-    active.moved_on.retain(|marker| editor.picks().contains(marker));
-    let filled = fill(task, editor.picks(), &active.moved_on, editor.doc(), evaluated);
-    if confirm && can_move_on(task, &filled, editor.doc(), evaluated) {
+    active.marks.keep_only(editor.picks());
+    // Every pick is pinned on a jump, so one not pinned while a slot is
+    // jumped to was made into it.
+    if active.marks.focus.is_some() {
+        for pick in editor.picks() {
+            wizard::picked(&mut active.marks, pick);
+        }
+    }
+    wizard::settle(&PropSteps::new(task, editor.doc(), evaluated), editor.picks(), &mut active.marks);
+    let filled = fill(task, editor.picks(), &active.marks, editor.doc(), evaluated);
+    if confirm && can_move_on(task, &filled, &active.marks, editor.doc(), evaluated) {
         move_on(active, editor, evaluated);
         return;
     }
@@ -490,17 +602,31 @@ pub fn put_down(active: &mut ActiveTool) {
     active.set(None);
 }
 
-/// Escape: takes back moving on or the last pick, and with nothing picked
-/// puts the tool down as [`cancel`] does.
+/// Escape: takes back a jump, moving on or the last pick, and with nothing
+/// picked puts the tool down as [`cancel`] does.
 pub fn back(active: &mut ActiveTool, editor: &mut PropEditor, evaluated: &Evaluated) {
-    let Some(filled) = filled(active, editor.picks(), editor.doc(), evaluated) else { return };
+    let Some(task) = active.task else { return };
+    let filled = fill(task, editor.picks(), &active.marks, editor.doc(), evaluated);
     // Picks no slot holds (a feature-list click mid-tool) go first, so the
     // press always takes back something the tool was using.
     let mut picks: Vec<Pick> = editor.picks().iter().filter(|pick| filled.picks().any(|held| held == *pick)).cloned().collect();
-    match wizard::back(&mut picks, &mut active.moved_on) {
-        wizard::Back::Took(_) | wizard::Back::Reopened => editor.set_picks(picks),
+    let steps = PropSteps::new(task, editor.doc(), evaluated);
+    match wizard::step_back(&steps, &mut picks, &mut active.marks) {
+        wizard::Back::Took(_) | wizard::Back::Reopened | wizard::Back::Unjumped => editor.set_picks(picks),
         wizard::Back::Exit => cancel(active, editor),
     }
+}
+
+/// The [x] beside a pick in the Inspector: takes it out of the step it is in
+/// without moving the picks of later steps.
+pub fn unpick(active: &mut ActiveTool, editor: &mut PropEditor, evaluated: &Evaluated, pick: &Pick) {
+    let Some(task) = active.task else {
+        editor.unpick(pick);
+        return;
+    };
+    let mut picks = editor.picks().to_vec();
+    wizard::remove(&PropSteps::new(task, editor.doc(), evaluated), &mut picks, &mut active.marks, pick);
+    editor.set_picks(picks);
 }
 
 /// Puts the tool down, restoring the selection from before a re-pick. A
@@ -542,9 +668,9 @@ pub fn can_chain(task: Task, filled: &Filled, doc: &PropDoc) -> bool {
 /// joins without a corner: offered seams and edges, and sketch lines and
 /// curves. What it finds is picked, so the path is stored as the plain list
 /// of curves and no rule is kept to chain differently later.
-pub fn chain(task: Task, moved_on: &[Pick], editor: &mut PropEditor, evaluated: &Evaluated) {
+pub fn chain(task: Task, marks: &Marks, editor: &mut PropEditor, evaluated: &Evaluated) {
     let slots = task.slots(editor.doc());
-    let filled = fill(task, editor.picks(), moved_on, editor.doc(), evaluated);
+    let filled = fill(task, editor.picks(), marks, editor.doc(), evaluated);
     let Some(has) = slots.iter().zip(&filled.has).find(|(slot, _)| slot.kind == slot::Kind::Path).map(|(_, has)| has.clone())
     else {
         return;
@@ -707,7 +833,7 @@ mod tests {
         let mut session = SketchSession::default();
         start(task, &mut active, &mut editor, &evaluated, &mut session);
         let asked = |active: &ActiveTool, editor: &PropEditor| {
-            prompt(task, &fill(task, editor.picks(), &active.moved_on, editor.doc(), &evaluated), editor.doc(), &evaluated)
+            prompt(task, &fill(task, editor.picks(), &active.marks, editor.doc(), &evaluated), &active.marks, editor.doc(), &evaluated)
         };
         editor.toggle(element(0, Element::Face(0)));
         advance(&mut active, &mut editor, &evaluated, &mut session, false);
@@ -724,6 +850,96 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_face_of_a_body_held_whole_unpicks_it() {
+        let doc = two_cubes();
+        let evaluated = evaluate(&doc.features);
+        let task = Task::Make(Tool::Combine(BooleanOp::Subtract));
+        let picked = vec![Pick::Body(BodyRef::whole(PropFeatureId(0)))];
+        let face = element(0, Element::Face(2));
+        assert!(accepts(task, &picked, &Marks::default(), &face, &doc, &evaluated));
+        assert_eq!(stood_for(task, &picked, &Marks::default(), &face, &doc, &evaluated), Some(picked[0].clone()));
+        assert_eq!(stood_for(task, &picked, &Marks::default(), &element(1, Element::Face(2)), &doc, &evaluated), None, "another body is added");
+    }
+
+    #[test]
+    fn a_face_of_a_picked_body_can_be_the_mirror_plane() {
+        let doc = two_cubes();
+        let evaluated = evaluate(&doc.features);
+        let task = Task::Make(Tool::Mirror);
+        let picked = vec![Pick::Body(BodyRef::whole(PropFeatureId(0)))];
+        let face = element(0, Element::Face(0));
+        assert!(accepts(task, &picked, &Marks::default(), &face, &doc, &evaluated));
+        assert_eq!(stood_for(task, &picked, &Marks::default(), &face, &doc, &evaluated), None, "it fills the plane slot");
+        let filled = fill(task, &[picked[0].clone(), face.clone()], &Marks::default(), &doc, &evaluated);
+        assert_eq!(filled.has[1], vec![face]);
+    }
+
+    #[test]
+    fn a_repick_shows_every_picked_field_and_collects_into_its_own() {
+        let mut doc = two_cubes();
+        let whole = |id| BodyRef::whole(PropFeatureId(id));
+        let drilled = doc.push(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] });
+        let evaluated = evaluate(&doc.features[..2]);
+        let task = Task::Repick { feature: drilled, field: 0 };
+        let filled = fill(task, &[], &Marks::default(), &doc, &evaluated);
+        let shown: Vec<(String, Vec<Pick>, bool, bool)> =
+            sections(task, &filled, &Marks::default(), &doc, &evaluated).into_iter().map(|s| (s.title, s.picks, s.live, s.current)).collect();
+        assert_eq!(
+            shown,
+            vec![
+                (get!("prop.inspector.targets"), vec![], true, true),
+                (get!("prop.inspector.tools"), vec![Pick::Body(whole(1))], false, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn jumping_back_to_targets_keeps_the_tools() {
+        let mut doc = two_cubes();
+        doc.push(cube(Vec3::X * 0.6));
+        let mut editor = PropEditor::default();
+        editor.open(doc, None);
+        let evaluated = editor.doc().evaluate();
+        let task = Task::Make(Tool::Combine(BooleanOp::Subtract));
+        let mut active = ActiveTool::default();
+        let mut session = SketchSession::default();
+        let body = |id| Pick::Body(BodyRef::whole(PropFeatureId(id)));
+        start(task, &mut active, &mut editor, &evaluated, &mut session);
+        jump(&mut active, &mut editor, &evaluated, &mut session, 1);
+        assert_eq!(active.marks.focus, None, "no jump to the tools before a target");
+        editor.toggle(body(0));
+        advance(&mut active, &mut editor, &evaluated, &mut session, true);
+        editor.toggle(body(1));
+        advance(&mut active, &mut editor, &evaluated, &mut session, false);
+        jump(&mut active, &mut editor, &evaluated, &mut session, 0);
+        editor.toggle(body(2));
+        advance(&mut active, &mut editor, &evaluated, &mut session, false);
+        let filled = fill(task, editor.picks(), &active.marks, editor.doc(), &evaluated);
+        assert_eq!(filled.has, vec![vec![body(0), body(2)], vec![body(1)]]);
+    }
+
+    #[test]
+    fn jumping_to_another_field_re_picks_it() {
+        let mut doc = two_cubes();
+        let whole = |id| BodyRef::whole(PropFeatureId(id));
+        let drilled = doc.push(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] });
+        let mut editor = PropEditor::default();
+        editor.open(doc, None);
+        let evaluated = evaluate(&editor.doc().features[..2]);
+        let mut active = ActiveTool::default();
+        let mut session = SketchSession::default();
+        start(Task::Repick { feature: drilled, field: 0 }, &mut active, &mut editor, &evaluated, &mut session);
+        jump(&mut active, &mut editor, &evaluated, &mut session, 1);
+        assert_eq!(active.task, Some(Task::Repick { feature: drilled, field: 1 }));
+        assert_eq!(editor.picks(), &[Pick::Body(whole(1))], "starts from what the field references");
+        assert_eq!(
+            editor.doc().feature(drilled).map(|f| f.op.clone()),
+            Some(FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] }),
+            "the targets were left as they were"
+        );
+    }
+
     fn element(feature: u32, element: Element) -> Pick {
         Pick::Geom(GeomRef { element, source: Source { feature: PropFeatureId(feature), copies: vec![] } })
     }
@@ -734,12 +950,12 @@ mod tests {
         let evaluated = evaluate(&doc.features);
         let task = Task::Make(Tool::Mirror);
         let picks = [Pick::Axis(Axis::X), Pick::Body(BodyRef::whole(PropFeatureId(1))), Pick::Body(BodyRef::whole(PropFeatureId(0)))];
-        let filled = fill(task, &picks, &[], &doc, &evaluated);
+        let filled = fill(task, &picks, &Marks::default(), &doc, &evaluated);
         let bodies = vec![Pick::Body(BodyRef::whole(PropFeatureId(1))), Pick::Body(BodyRef::whole(PropFeatureId(0)))];
         assert_eq!(filled.has[0], bodies, "both bodies are targets, in pick order");
         assert!(filled.has[1].is_empty(), "an axis is not a plane");
         assert_eq!(
-            prompt(task, &filled, &doc, &evaluated),
+            prompt(task, &filled, &Marks::default(), &doc, &evaluated),
             get!("prop.tool.pick.bodies"),
             "a flat face, which a plane may be, would join the bodies"
         );
@@ -751,7 +967,7 @@ mod tests {
         let doc = two_cubes();
         let evaluated = evaluate(&doc.features);
         let task = Task::Make(Tool::RadialPattern);
-        let filled = fill(task, &[Pick::Axis(Axis::Y), Pick::Body(BodyRef::whole(PropFeatureId(0)))], &[], &doc, &evaluated);
+        let filled = fill(task, &[Pick::Axis(Axis::Y), Pick::Body(BodyRef::whole(PropFeatureId(0)))], &Marks::default(), &doc, &evaluated);
         assert!(is_finished(task, &filled, &doc, &evaluated));
     }
 
@@ -761,9 +977,10 @@ mod tests {
         let evaluated = evaluate(&doc.features);
         let task = Task::Make(Tool::Combine(BooleanOp::Union));
         let face = element(0, Element::Face(0));
-        assert!(!accepts(task, &[Pick::Body(BodyRef::whole(PropFeatureId(0)))], &[], &face, &doc, &evaluated), "a face of the same body");
-        assert!(accepts(task, &[Pick::Body(BodyRef::whole(PropFeatureId(0)))], &[], &Pick::Body(BodyRef::whole(PropFeatureId(1))), &doc, &evaluated));
-        assert!(accepts(task, &[Pick::Body(BodyRef::whole(PropFeatureId(0)))], &[], &Pick::Body(BodyRef::whole(PropFeatureId(0))), &doc, &evaluated), "unpicking always works");
+        let picked = [Pick::Body(BodyRef::whole(PropFeatureId(0)))];
+        assert!(!fill(task, &[picked[0].clone(), face.clone()], &Marks::default(), &doc, &evaluated).picks().any(|pick| *pick == face), "a face of the same body is not a second operand");
+        assert!(accepts(task, &[Pick::Body(BodyRef::whole(PropFeatureId(0)))], &Marks::default(), &Pick::Body(BodyRef::whole(PropFeatureId(1))), &doc, &evaluated));
+        assert!(accepts(task, &[Pick::Body(BodyRef::whole(PropFeatureId(0)))], &Marks::default(), &Pick::Body(BodyRef::whole(PropFeatureId(0))), &doc, &evaluated), "unpicking always works");
     }
 
     #[test]
@@ -771,14 +988,14 @@ mod tests {
         let doc = two_cubes();
         let evaluated = evaluate(&doc.features);
         let sketch = Task::Make(Tool::Sketch);
-        assert!(accepts(sketch, &[], &[], &Pick::Plane(PlaneRef::Origin(OriginPlane::Xy)), &doc, &evaluated));
-        assert!(accepts(sketch, &[], &[], &element(0, Element::Face(0)), &doc, &evaluated));
-        assert!(!accepts(sketch, &[], &[], &element(0, Element::Edge(0)), &doc, &evaluated));
+        assert!(accepts(sketch, &[], &Marks::default(), &Pick::Plane(PlaneRef::Origin(OriginPlane::Xy)), &doc, &evaluated));
+        assert!(accepts(sketch, &[], &Marks::default(), &element(0, Element::Face(0)), &doc, &evaluated));
+        assert!(!accepts(sketch, &[], &Marks::default(), &element(0, Element::Edge(0)), &doc, &evaluated));
         let pattern = Task::Make(Tool::LinearPattern);
         let picks = [Pick::Body(BodyRef::whole(PropFeatureId(0)))];
-        assert!(accepts(pattern, &picks, &[], &element(1, Element::Edge(0)), &doc, &evaluated));
-        assert!(accepts(pattern, &picks, &[], &Pick::Axis(Axis::Z), &doc, &evaluated));
-        assert!(!accepts(pattern, &picks, &[], &element(1, Element::Point(0)), &doc, &evaluated));
+        assert!(accepts(pattern, &picks, &Marks::default(), &element(1, Element::Edge(0)), &doc, &evaluated));
+        assert!(accepts(pattern, &picks, &Marks::default(), &Pick::Axis(Axis::Z), &doc, &evaluated));
+        assert!(!accepts(pattern, &picks, &Marks::default(), &element(1, Element::Point(0)), &doc, &evaluated));
     }
 
     #[test]
@@ -787,8 +1004,8 @@ mod tests {
         let evaluated = evaluate(&doc.features);
         let task = Task::Make(Tool::Plane);
         let corners: Vec<Pick> = (0..3).map(|i| element(0, Element::Point(i))).collect();
-        assert!(!is_ready(task, &fill(task, &corners[..2], &[], &doc, &evaluated), &doc, &evaluated));
-        assert!(is_finished(task, &fill(task, &corners, &[], &doc, &evaluated), &doc, &evaluated));
+        assert!(!is_ready(task, &fill(task, &corners[..2], &Marks::default(), &doc, &evaluated), &doc, &evaluated));
+        assert!(is_finished(task, &fill(task, &corners, &Marks::default(), &doc, &evaluated), &doc, &evaluated));
     }
 
     #[test]
@@ -850,13 +1067,13 @@ mod tests {
         let doc = two_cubes();
         let evaluated = evaluate(&doc.features);
         let task = Task::Make(Tool::Point);
-        let edge = fill(task, &[element(0, Element::Edge(0))], &[], &doc, &evaluated);
+        let edge = fill(task, &[element(0, Element::Edge(0))], &Marks::default(), &doc, &evaluated);
         assert!(is_ready(task, &edge, &doc, &evaluated), "its middle, if Done");
         assert!(!is_finished(task, &edge, &doc, &evaluated));
         let with_plane = fill(
             task,
             &[element(0, Element::Edge(8)), Pick::Plane(PlaneRef::Origin(OriginPlane::Xy))],
-            &[],
+            &Marks::default(),
             &doc,
             &evaluated,
         );
@@ -904,8 +1121,8 @@ mod tests {
         let evaluated = evaluate(&doc.features);
         let task = Task::Make(Tool::Extrude);
         let face = element(0, Element::Face(0));
-        assert!(accepts(task, &[], &[], &face, &doc, &evaluated));
-        assert!(!accepts(task, &[face.clone()], &[], &element(1, Element::Face(0)), &doc, &evaluated));
+        assert!(accepts(task, &[], &Marks::default(), &face, &doc, &evaluated));
+        assert!(!accepts(task, &[face.clone()], &Marks::default(), &element(1, Element::Face(0)), &doc, &evaluated));
     }
 
     #[test]
@@ -913,7 +1130,7 @@ mod tests {
         let doc = two_cubes();
         let evaluated = evaluate(&doc.features);
         let task = Task::Make(Tool::LinearPattern);
-        let filled = fill(task, &[Pick::Body(BodyRef::whole(PropFeatureId(0))), Pick::Plane(PlaneRef::Origin(OriginPlane::Xz))], &[], &doc, &evaluated);
+        let filled = fill(task, &[Pick::Body(BodyRef::whole(PropFeatureId(0))), Pick::Plane(PlaneRef::Origin(OriginPlane::Xz))], &Marks::default(), &doc, &evaluated);
         assert!(is_finished(task, &filled, &doc, &evaluated));
     }
 
@@ -934,8 +1151,8 @@ mod tests {
         let evaluated = evaluate(&doc.features);
         let task = Task::Repick { feature: revolve, field: 1 };
         assert_eq!(task.name(&doc), get!("prop.inspector.axis"));
-        assert!(accepts(task, &[], &[], &Pick::Axis(Axis::Z), &doc, &evaluated));
-        assert!(!accepts(task, &[], &[], &Pick::Axis(Axis::Y), &doc, &evaluated), "Y stands off the XZ plane");
+        assert!(accepts(task, &[], &Marks::default(), &Pick::Axis(Axis::Z), &doc, &evaluated));
+        assert!(!accepts(task, &[], &Marks::default(), &Pick::Axis(Axis::Y), &doc, &evaluated), "Y stands off the XZ plane");
     }
 
     #[test]
@@ -988,10 +1205,10 @@ mod tests {
         let task = Task::Make(Tool::Sweep);
         // Entities are numbered after the seven points.
         let (line, arc, last, apart) = (piece(7), piece(8), piece(9), piece(10));
-        assert!(accepts(task, &[arc.clone()], &[], &line, &doc, &evaluated), "joins the arc's start");
-        assert!(accepts(task, &[arc.clone()], &[], &last, &doc, &evaluated), "joins the arc's end");
-        assert!(!accepts(task, &[arc], &[], &apart, &doc, &evaluated));
-        assert!(!accepts(task, &[line], &[], &last, &doc, &evaluated), "touches neither end");
+        assert!(accepts(task, &[arc.clone()], &Marks::default(), &line, &doc, &evaluated), "joins the arc's start");
+        assert!(accepts(task, &[arc.clone()], &Marks::default(), &last, &doc, &evaluated), "joins the arc's end");
+        assert!(!accepts(task, &[arc], &Marks::default(), &apart, &doc, &evaluated));
+        assert!(!accepts(task, &[line], &Marks::default(), &last, &doc, &evaluated), "touches neither end");
     }
 
     #[test]
@@ -1000,7 +1217,7 @@ mod tests {
         editor.open(bent_path(), None);
         let evaluated = editor.doc().evaluate();
         editor.set_picks(vec![piece(7)]);
-        chain(Task::Make(Tool::Sweep), &[], &mut editor, &evaluated);
+        chain(Task::Make(Tool::Sweep), &Marks::default(), &mut editor, &evaluated);
         // The arc carries on from the line; the last line turns a corner.
         assert_eq!(editor.picks(), &[piece(7), piece(8)]);
     }
@@ -1015,8 +1232,8 @@ mod tests {
         });
         let evaluated = evaluate(&doc.features);
         let task = Task::Repick { feature: pattern, field: 1 };
-        assert!(accepts(task, &[], &[], &Pick::Axis(Axis::Y), &doc, &evaluated));
-        assert!(!accepts(task, &[], &[], &element(1, Element::Edge(0)), &doc, &evaluated), "cube 1 comes after");
+        assert!(accepts(task, &[], &Marks::default(), &Pick::Axis(Axis::Y), &doc, &evaluated));
+        assert!(!accepts(task, &[], &Marks::default(), &element(1, Element::Edge(0)), &doc, &evaluated), "cube 1 comes after");
     }
 
     #[test]
@@ -1091,16 +1308,16 @@ mod tests {
         start(Task::Make(Tool::Revolve), &mut active, &mut editor, &evaluated, &mut SketchSession::default());
         editor.toggle(regions[0].clone());
         let task = Task::Make(Tool::Revolve);
-        let filled = fill(task, editor.picks(), &active.moved_on, editor.doc(), &evaluated);
-        assert!(can_move_on(task, &filled, editor.doc(), &evaluated));
+        let filled = fill(task, editor.picks(), &active.marks, editor.doc(), &evaluated);
+        assert!(can_move_on(task, &filled, &active.marks, editor.doc(), &evaluated));
         advance(&mut active, &mut editor, &evaluated, &mut SketchSession::default(), true);
-        assert_eq!(active.moved_on, vec![regions[0].clone()], "Enter moved on rather than finishing");
-        assert!(!accepts(task, editor.picks(), &active.moved_on, &regions[1], editor.doc(), &evaluated));
-        assert!(accepts(task, editor.picks(), &active.moved_on, &Pick::Axis(Axis::Z), editor.doc(), &evaluated));
+        assert_eq!(active.marks.moved_on, vec![regions[0].clone()], "Enter moved on rather than finishing");
+        assert!(!accepts(task, editor.picks(), &active.marks, &regions[1], editor.doc(), &evaluated));
+        assert!(accepts(task, editor.picks(), &active.marks, &Pick::Axis(Axis::Z), editor.doc(), &evaluated));
 
         back(&mut active, &mut editor, &evaluated);
         assert_eq!(editor.picks(), &regions[..1], "Escape takes back moving on, not the region");
-        assert!(accepts(task, editor.picks(), &active.moved_on, &regions[1], editor.doc(), &evaluated));
+        assert!(accepts(task, editor.picks(), &active.marks, &regions[1], editor.doc(), &evaluated));
     }
 
     #[test]
@@ -1135,7 +1352,7 @@ mod tests {
             if active.task.is_none() {
                 continue;
             }
-            let next_frame = fill(task, editor.picks(), &active.moved_on, editor.doc(), &evaluated);
+            let next_frame = fill(task, editor.picks(), &active.marks, editor.doc(), &evaluated);
             assert_eq!(next_frame.has, seeded.has, "{:?} lost its seeded split", spec.tool);
         }
     }
@@ -1251,7 +1468,7 @@ mod tests {
         let mut editor = PropEditor::default();
         editor.open(doc, None);
         let evaluated = editor.doc().evaluate();
-        let active = ActiveTool { task: Some(Task::Make(Tool::Combine(BooleanOp::Union))), moved_on: vec![] };
+        let active = ActiveTool { task: Some(Task::Make(Tool::Combine(BooleanOp::Union))), marks: Marks::default() };
         let body = |id| Pick::Body(BodyRef::whole(PropFeatureId(id)));
         editor.set_picks(vec![body(0)]);
         assert!(would_make(&active, &editor, &evaluated).is_none(), "one body is not a union");
@@ -1264,3 +1481,4 @@ mod tests {
         assert_eq!(editor.doc().features.len(), 3, "the document is untouched");
     }
 }
+
