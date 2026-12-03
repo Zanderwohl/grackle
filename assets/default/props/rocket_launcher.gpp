@@ -1,5 +1,5 @@
 name_key = "weapon.names.rocket_launcher"
-next_id = 13
+next_id = 14
 
 [[features]]
 id = 9
@@ -87,16 +87,6 @@ tint = [
 ]
 
 [[features]]
-id = 2
-name = "Drilled"
-enabled = true
-
-[features.op]
-feature = "subtract"
-targets = [0]
-tools = [1]
-
-[[features]]
 id = 3
 name = "Grip"
 enabled = true
@@ -131,67 +121,6 @@ tint = [
     0.13,
     0.13,
     0.15,
-]
-
-[[features]]
-id = 4
-name = "Tube and grip"
-enabled = true
-
-[features.op]
-feature = "union"
-bodies = [
-    2,
-    3,
-]
-
-[[features]]
-id = 5
-name = "Sight"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "box"
-size = [
-    0.012,
-    0.05,
-    0.012,
-]
-
-[features.op.placement]
-origin = [
-    0.0,
-    0.282,
-    -0.27,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
-
-[features.op.surface]
-style = "metal"
-material = 9
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
-
-[[features]]
-id = 6
-name = "Sight fitted"
-enabled = true
-
-[features.op]
-feature = "union"
-bodies = [
-    4,
-    5,
 ]
 
 [[features]]
@@ -265,26 +194,72 @@ tint = [
 ]
 
 [[features]]
-id = 8
-name = "Rocket launcher"
+id = 2
+name = "Drilled"
+enabled = true
+
+[features.op]
+feature = "subtract"
+targets = [
+    0,
+    3,
+    7,
+]
+tools = [
+    1,
+    10,
+]
+
+[[features]]
+id = 5
+name = "Sight"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [
+    0.012,
+    0.05,
+    0.012,
+]
+
+[features.op.placement]
+origin = [
+    0.0,
+    0.282,
+    -0.27,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+material = 9
+tint = [
+    0.3,
+    0.32,
+    0.34,
+]
+
+[[features]]
+id = 13
+name = "Union"
 enabled = true
 
 [features.op]
 feature = "union"
 bodies = [
-    6,
-    7,
+    { feature = 2, index = 0, of = 3 },
+    5,
+    { feature = 2, index = 2, of = 3 },
+    { feature = 2, index = 1, of = 3 },
 ]
-
-[[features]]
-id = 12
-name = "Subtract"
-enabled = true
-
-[features.op]
-feature = "subtract"
-targets = [8]
-tools = [10]
 
 [hold]
 grip = [
