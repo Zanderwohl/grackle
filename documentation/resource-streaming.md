@@ -99,8 +99,8 @@ default pack also ships its own manifest of paths and hashes, which the browser 
 **The comparison is local.** A client does not tell the server what it has. It reads the
 manifest, works out what it lacks on its own, and sends a `Want` naming only those hashes. The
 server answers a `Want` only for hashes in the manifest it last sent, so a client cannot use it to
-ask for arbitrary files off the host's disk. The server sends each wanted file as chunks on a
-`ResourceChannel` (ordered, reliable, with a byte budget per tick so a 5 MB song does not stall
+ask for arbitrary files off the host's disk. The server sends each wanted file as chunks on
+`BulkChannel` (ordered, reliable, lowest priority, with a byte budget per tick so a 5 MB song does not stall
 the map stream). A finished file is hashed before it is stored; a mismatch is dropped and logged.
 
 **Each manifest entry states its size in bytes.** The size is not part of the hash. The loading
@@ -321,7 +321,7 @@ Noticed in this stage:
 ### Stage 3 — the wire
 
 - [x] `ManifestMessage` (with sizes and a generation) on connect and on change; `Want`, answered
-      only for hashes in the current manifest; `Chunk`s on `ResourceChannel`, 32 KiB each, 128 KiB
+      only for hashes in the current manifest; `Chunk`s on `BulkChannel`, 32 KiB each, 128 KiB
       per client per frame. No message carries content from a client
       ([`resource::sync`](../src/common/resource/sync.rs)).
 - [x] The manifest is rebuilt when what the live map names changes (read from the features

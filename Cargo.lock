@@ -4424,6 +4424,7 @@ dependencies = [
  "bevy",
  "bevy_egui",
  "bevy_hanabi",
+ "bevy_replicon",
  "bevy_vector_shapes",
  "blake3",
  "chrono",

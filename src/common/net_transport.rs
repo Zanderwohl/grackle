@@ -14,7 +14,8 @@ use lightyear::prelude::server::{ClientOf, Started, Stop};
 use lightyear::prelude::server::{NetcodeConfig as ServerNetcodeConfig, NetcodeServer, ServerUdpIo, Start};
 use lightyear::prelude::*;
 
-use crate::common::match_state::{MatchChannel, ServerClosing};
+use crate::common::channels::ControlChannel;
+use crate::common::match_state::ServerClosing;
 use crate::common::net::{NetRequest, NetRole};
 use crate::constants::{one_tick, DEV_PRIVATE_KEY, NETCODE_PROTOCOL_ID, TICK_HZ};
 
@@ -219,7 +220,7 @@ fn close_the_old_link(
         match server {
             Some(server) if has_clients => {
                 info!("Closing the server; telling its clients");
-                if let Err(e) = sender.send::<_, MatchChannel>(&ServerClosing, server, &NetworkTarget::All) {
+                if let Err(e) = sender.send::<_, ControlChannel>(&ServerClosing, server, &NetworkTarget::All) {
                     warn!("Could not tell the clients the server is closing: {e}");
                 }
                 commands
@@ -382,6 +383,8 @@ fn open_link_for_role(
                     // Without `ReplicationReceiver` replication metadata
                     // arrives with nothing to interpret it.
                     Client,
+                    // Before `MessageManager` requires a default one, which has no limiter.
+                    crate::common::channels::transport(),
                     ReplicationReceiver,
                     PingManager::default(),
                     UdpIo::default(),
@@ -440,6 +443,9 @@ fn dress_new_client(add: On<Add<LinkOf>>, mut commands: Commands) {
         .entity(add.entity)
         .insert((
             ReplicationSender,
+            // With the limiter on, so channel priorities take effect. Lightyear gives a transport
+            // its channels when `ClientOf` arrives, later than this.
+            crate::common::channels::transport(),
             // Prediction syncs timelines against round-trip time; without
             // this, pings are dropped with a warning.
             PingManager::default(),
@@ -779,6 +785,40 @@ mod tests {
         assert!(run_until(&mut [&mut host, &mut client], 3.0, seen(true)), "the client never saw it taken");
         host.world_mut().get_mut::<Pickup>(on_host).unwrap().taken = false;
         assert!(run_until(&mut [&mut host, &mut client], 3.0, seen(false)), "the client never saw it back");
+    }
+
+    #[derive(Resource, Default)]
+    struct Deaths(Vec<crate::common::damage::Died>);
+
+    /// Fails if a death naming a body spawned in the same tick reaches the client before that body
+    /// does, mapped to nothing or to some other entity.
+    #[test]
+    fn a_death_names_the_body_spawned_in_its_tick() {
+        use crate::common::damage::{DamageSource, Died};
+        use crate::game::world_prop::WorldProp;
+        let (mut host, mut client) = connected_pair();
+        client.init_resource::<Deaths>().add_systems(Last, |mut died: MessageReader<Died>, mut kept: ResMut<Deaths>| kept.0.extend(died.read().cloned()));
+
+        let body = host.world_mut().spawn(WorldProp { model: "crate".into(), at: Vec3::new(1.0, 2.0, 3.0), rotation: Quat::IDENTITY }).id();
+        host.world_mut().write_message(Died {
+            victim: body,
+            victim_name: Some("Crate".into()),
+            victim_id: None,
+            killer: DamageSource::World,
+            assist: None,
+            at: Vec3::ZERO,
+            cause: Default::default(),
+            killer_health: None,
+            rand: 0,
+        });
+        let told = |apps: &[&mut App]| !apps[1].world().resource::<Deaths>().0.is_empty();
+        assert!(run_until(&mut [&mut host, &mut client], 3.0, told), "the death never reached the client");
+
+        let world = client.world_mut();
+        let ours = world.query_filtered::<Entity, With<WorldProp>>().single(world).expect("the body reached the client");
+        let deaths = &client.world().resource::<Deaths>().0;
+        assert_eq!(deaths.len(), 1);
+        assert_eq!(deaths[0].victim, ours, "the death was mapped before the body arrived");
     }
 
     fn closed() -> LinkLost {

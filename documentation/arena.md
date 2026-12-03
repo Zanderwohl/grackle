@@ -461,7 +461,7 @@ in `assets/user/player.toml` and saved when Apply changes it, natively only.
 so two copies on one machine can join as two named players.
 
 **It is acted on by the authority.** A client sends its settings on
-connecting and on every change (`SettingsChannel`, client to server); the
+connecting and on every change (`ControlChannel`, client to server); the
 server keeps them as `ClientSettings` on the link entity, beside the
 `Identity`, cleaning the name again since a client is not trusted to.
 `settings_of` is the one answer to whose apply to whom: ours for the body

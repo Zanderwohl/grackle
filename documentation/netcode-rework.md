@@ -179,21 +179,48 @@ Target layout:
 | `StatusChannel` | sequenced unreliable | medium | the countdown (today's `CountdownChannel`) |
 | `BulkChannel` | ordered reliable | lowest | resource manifest, wants, chunks, receipts; spray pictures |
 
-- [ ] The map snapshot goes on `ControlChannel`, not `BulkChannel`, so it stays ordered with
+- [x] The four channels are declared once, in `src/common/channels.rs`, and registered by
+      `channels::ensure(app)`, which every plugin that sends calls (plugins stand alone in tests).
+      Priorities: `EventChannel` 5, `ControlChannel` 3, `StatusChannel` 3, `BulkChannel` 0.1;
+      Lightyear's own are inputs at infinity, replication updates and acks at 10, mutations at 1.
+      `StatusChannel` does not retry a message the limiter held back. The bulk resend delay
+      (`BULK_RESEND_AFTER`, 100 ms) moved there from `resource/sync.rs`. Postcards travel inside resource sync since area B,
+      so they are on `BulkChannel` too.
+- [x] The map snapshot goes on `ControlChannel`, not `BulkChannel`, so it stays ordered with
       `MatchMode`: a client must never be told Play before it has the map that round uses.
       Since the map only changes between rounds, its size does not compete with gameplay
       traffic.
-- [ ] Turn on Lightyear's bandwidth limiter per link with a LAN-sized budget, so priorities
+      One channel orders what is sent, not when it is sent, so `map_sync`'s sends run before
+      `match_state::AnnounceMode`, and `broadcast_map_changes` skips its quarter-second resend
+      wait in the frame the mode changes: an edit made just before F5 goes out ahead of Play.
+      Those are the only `map_sync.rs` changes besides the channel type.
+- [x] Turn on Lightyear's bandwidth limiter per link with a LAN-sized budget, so priorities
       take effect. Keep resource sync's `WINDOW_BYTES`, which is about the client's ability to
       take data, not the socket.
-- [ ] Event ordering. First choice: register the four events as bevy_replicon server events,
+      `channels::transport()`: 10 MiB/s each way with a 512 KiB burst, inserted in the client
+      link's spawn bundle and on each server `LinkOf` (`dress_new_client`). Lightyear gives a
+      transport its channels on `Insert<(Transport, ClientOf)>`, so replacing the default one
+      before `ClientOf` arrives loses nothing.
+- [x] Event ordering. First choice: register the four events as bevy_replicon server events,
       which are by default delivered only after the replication message for the same tick
       (unless marked independent). Confirm Lightyear 0.31 exposes that path with its
       `RepliconPlugins`. Fallback: stamp each event with its server `Tick` and hold it on the
       client until the confirmed replication tick (from `checkpoint`) reaches it, then map its
       entities.
-- [ ] A test that delivers a `Died` naming a body spawned in the same tick and checks the
+      **Used the fallback.** Lightyear 0.31's `RepliconChannelMap` holds only replicon's three
+      replication channels, and `send_server_packets` indexes it by replicon's channel index, so a
+      replicon server event would panic on send. Each event goes out as `Stamped<E> { tick, event }`
+      with the server's `LocalTimeline` tick, which is the tick that frame's replication carries.
+      A client holds it (`Held<E>`) until the newer of `ServerUpdateTick` and
+      `ServerMutateTicks::last_tick`, resolved through `ReplicationCheckpointMap`, reaches it, then
+      maps its entities through replicon's `ServerEntityMap` (an unknown one is
+      `Entity::PLACEHOLDER`). Replicon sends nothing in a frame where nothing replicated changed,
+      so an event held `HOLD_LIMIT` (0.25 s) goes through anyway. `bevy_replicon` is now a direct
+      dependency (the same locked version), since Lightyear does not re-export those two types.
+- [x] A test that delivers a `Died` naming a body spawned in the same tick and checks the
       client maps it to the right entity.
+      `a_death_names_the_body_spawned_in_its_tick` (real sockets, in `net_transport.rs`) fails
+      every run with the hold switched off; `net_events.rs` tests the hold and the mapping alone.
 
 Done when: `grep -rn "add_channel"` finds four channels, and the ordering test passes.
 

@@ -39,6 +39,7 @@ pub mod match_phase;
 pub mod effects;
 pub mod net;
 pub mod lan_discovery;
+pub mod channels;
 pub mod net_events;
 pub mod net_transport;
 pub mod protocol;

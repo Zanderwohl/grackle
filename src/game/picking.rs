@@ -12,7 +12,8 @@ use crate::common::app_mode::AppMode;
 use crate::common::net::NetSystems;
 use crate::game::class_choice::ClassOptions;
 use crate::game::class_picker::ClassPicker;
-use crate::game::team_choice::{TeamChannel, TeamOptions};
+use crate::common::channels::ControlChannel;
+use crate::game::team_choice::TeamOptions;
 use crate::game::team_picker::TeamPicker;
 
 #[derive(Resource, Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,7 +114,7 @@ fn send_whether_we_are_at_a_picker(
 ) {
     for (connected, mut sender) in &mut clients {
         if ours.is_changed() || connected.is_added() {
-            sender.send::<TeamChannel>(PickerUp(ours.0));
+            sender.send::<ControlChannel>(PickerUp(ours.0));
         }
     }
 }

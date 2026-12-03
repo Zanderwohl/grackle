@@ -882,7 +882,7 @@ and player's pair looks as far apart.
 
 **The chat** ([`src/game/chat.rs`](src/game/chat.rs), [`src/game/chat_window.rs`](src/game/chat_window.rs))
 is egui, on **`Y`**. The authority decides every line: a client sends a `SayChat` (text and an
-`Audience`, only `All` for now) on `ChatChannel`, and the server writes a `ChatEntry` — `Said`,
+`Audience`, only `All` for now) on `ControlChannel`, and the server writes a `ChatEntry` — `Said`,
 carrying the speaker's name, team and color as they stood, `Voice` (a `VoiceCommand` sent as a `SayVoice`, drawn as `Said` with its summary as the text), or `Round` (`RoundEvent`: the start,
 `TimeLeft { seconds }` at 5 and 1 minutes, `FragsLeft { frags }` at 2 and 1, each once per
 match; `Streak` at 3, 5, 10 and 15 kills in one life, `Standing::streak`; `MultiKill` for a
@@ -1996,7 +1996,7 @@ font.
 their path within a pack (`music/Pump/Pump.mp3`), so any pack's copy answers.
 The authority picks from that list and sends a `MusicCue`, never while only
 bots play (a person joining restarts the match, and the music with it)
-([`src/game/soundtrack.rs`](src/game/soundtrack.rs)) on `MatchChannel`: one
+([`src/game/soundtrack.rs`](src/game/soundtrack.rs)) on `ControlChannel`: one
 with under five seconds of the pre-game left, played over anything, and one each
 time somebody new comes within one frag of the limit, never the opening track,
 played only where nothing is playing — each machine's own question, since the
@@ -3887,7 +3887,7 @@ progress, which the joining screen draws; the comparison runs 8 MiB of local rea
 socket and a larger burst was dropped with `ENOBUFS`; and 256 KiB per client not yet reported back
 (`WINDOW_BYTES`), which each client drains by sending `Received` with the bytes it took each
 frame. A client that stops reading, as while it bakes, is sent no more than its window, and
-Lightyear resends no more than that to it. The channel waits `RESEND_AFTER` (100 ms) before
+Lightyear resends no more than that to it. `BulkChannel` waits `BULK_RESEND_AFTER` (100 ms) before
 resending: Lightyear's own wait is 1.5 round trips, a few milliseconds on a LAN, which sent every
 chunk twice.
 
@@ -4183,7 +4183,7 @@ hits of thirty in one tick and one hit of sixty leave a body at identical
 health, and a client watching only the number would draw one number instead of
 two, in the wrong place, credited to nobody.
 
-So `DamageDealt`, `Died` and `RagdollShove` are relayed as messages by
+So `DamageDealt`, `Died`, `Effect` and `RagdollShove` are relayed as messages by
 [`src/common/net_events.rs`](src/common/net_events.rs): the server reads the
 same local queue the floating numbers read and sends each record on; a client
 writes what arrives into its own local queue. Everything downstream then reads
@@ -4194,13 +4194,26 @@ relayed without naming itself anywhere.
 They are **feedback only** on the receiving end. Nothing a client does with a
 `DamageDealt` touches a health pool, because `DamageSystems` does not run
 there. A record arriving late, out of order, or not at all costs a floating
-number, never a disagreement about who is alive — which is why the channel is
+number, never a disagreement about who is alive — which is why `EventChannel` is
 unordered.
 
-**Records carry entities, and an entity is the sender's.** Both implement
-`MapEntities` and are registered with `.add_map_entities()`. Without it a
-damage number would be anchored to whatever entity happened to share that index
-locally.
+**An event never lands before the replication it follows.** Each goes out as a
+`Stamped` event carrying the server `Tick` it was sent on, the tick that frame's
+replication carries too, and a client holds it (`Held`) until it has applied
+replication from that tick or later: the newer of replicon's `ServerUpdateTick`
+and `ServerMutateTicks::last_tick`, turned into server ticks by Lightyear's
+`ReplicationCheckpointMap`. Only then are its entities mapped, through
+replicon's `ServerEntityMap`, so a death naming a body spawned in the same tick
+finds that body (`a_death_names_the_body_spawned_in_its_tick`). Replicon sends
+nothing in a frame where nothing replicated changed, so an event held
+`HOLD_LIMIT` (a quarter second) goes through anyway. Replicon's own server
+events would order themselves after replication, but Lightyear 0.31 bridges
+only replicon's three replication channels, so they cannot be sent.
+
+**Records carry entities, and an entity is the sender's.** `DamageDealt` and
+`Died` implement `MapEntities`, which `Relayed::map` calls at release. An entity
+this machine never heard of, or has despawned, maps to `Entity::PLACEHOLDER`,
+never to the server's own number, which may name an unrelated local entity.
 
 **`Effect` travels the same way, and is the only thing the visuals read.**
 [`src/common/effects.rs`](src/common/effects.rs) is a tracer or a blast — pure
@@ -4375,7 +4388,10 @@ Two things keep the cost of that honest:
   the timeline every frame and adopting rebuilds every feature entity and
   re-bakes, so sending at frame rate would spend a client's frame budget
   watching somebody resize a wall. An edit lands visibly late, which is the
-  right way round: this is editing between rounds, not aiming.
+  right way round: this is editing between rounds, not aiming. The wait is
+  skipped in the frame the mode changes, and the map is sent before the mode
+  (`AnnounceMode`) on the same ordered channel, so a round never starts on a
+  map a client has not been sent.
 
 A client also declines to adopt a map identical to the one it already has,
 since adopting is a visible rebuild in exchange for nothing.
@@ -4422,6 +4438,19 @@ Two things about assembling that entity are not optional and fail silently:
   `UNCONNECTED_LINK_SECONDS`; without it each one stayed until the server
   closed and was counted as a client.
 
+**Every message goes on one of four channels**
+([`src/common/channels.rs`](src/common/channels.rs)), registered by `channels::ensure`, which
+every plugin that sends calls: `EventChannel` (unordered reliable: damage, deaths, effects,
+shoves, held on a client as above), `ControlChannel` (ordered reliable: the match mode, the phase,
+`ServerClosing`, team, class and picker messages, player settings, chat, soundtrack cues, and the
+map snapshot with its settings, so a client is never told to play a round before it holds that round's
+map), `StatusChannel` (sequenced unreliable: the countdown) and `BulkChannel` (ordered reliable,
+last in every packet: pack files and postcards, their wants and receipts, spray pictures). A new message joins
+one of them rather than adding a fifth. **Each link's transport has Lightyear's bandwidth limiter
+on** (`channels::transport`, `LINK_BYTES_PER_SECOND`, about 80 Mbit/s each way), inserted where
+a link entity is spawned or added; without it a channel's priority does nothing. Resource sync's
+`WINDOW_BYTES` stays, since it is about what a client can take, not what the socket can.
+
 `TICK_HZ` in `constants.rs` sets both `Time<Fixed>` and Lightyear's
 `tick_duration`. They are the same number from one place on purpose — a tick is
 the unit prediction reconciles in, and two clocks that agree by coincidence
@@ -4452,7 +4481,7 @@ through is the server's or the operating system's. `go_back_after_a_lost_link` s
 joined from (`JoinedFrom`), wherever it is, and an egui window in every mode says "Disconnected"
 or "Failed to Connect", the reason, and Ok (`LinkNotice`, which the main menu's `Blocker` counts).
 A disconnect the player asked for writes none. **A host with clients closes the server rather
-than dropping it** (`close_the_old_link`): it sends `ServerClosing` on `MatchChannel`, stops
+than dropping it** (`close_the_old_link`): it sends `ServerClosing` on `ControlChannel`, stops
 netcode a tenth of a second later (a client disconnected first drops the message), and despawns
 the server after `CLOSING_SECONDS`, opening the next role's link only then. Quitting while
 clients are connected is held in `Last` until that is done (`close_the_server_before_quitting`),
@@ -4463,8 +4492,8 @@ a token for any client id. That is the right trade for a LAN listen server with
 no accounts behind it, and it is exactly what the token backend in
 `documentation/sketch.md` replaces.
 
-**Relays are received in `PreUpdate`, after `MessageSystems::Receive`.** Not
-tidiness: `FixedUpdate` runs before `Update`, so a record taken in `Update` is
+**Relays are received and released in `PreUpdate`, after `MessageSystems::Receive`
+and `ReplicationSystems::Receive`.** Not tidiness: `FixedUpdate` runs before `Update`, so a record taken in `Update` is
 not read until the next frame's fixed loop — thirteen milliseconds on this
 machine, and things happen in it.
 
@@ -4585,7 +4614,7 @@ default, which makes Shift do nothing, as does Disabled) and gravity in
 m/s². A setting added later is `#[serde(default)]`, so older maps open with
 its default. The game never reads `MapMetadata`: `publish_movement_rules` is
 the one writer of the `MovementRules` resource that `step_player`, projectiles
-and ragdolls read. Settings go to clients inside the map snapshot's text, since
+and ragdolls read. Settings go to clients inside the map snapshot's text, on `ControlChannel`, since
 `adopt_changes` rebuilds only features whose text differs, so changing gravity
 rebuilds nothing; a predicting client stepping under different gravity from the
 server's is the rubber-banding `map_sync` exists to prevent.
