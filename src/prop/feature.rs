@@ -766,9 +766,8 @@ impl FeatureOp {
         }
     }
 
-    /// How many bodies it makes before they are split into connected pieces,
-    /// so a guess at the `of` its [`BodyRef`]s carry: [`Evaluated::bodies`]
-    /// has the real count.
+    /// The count before splitting into pieces, so only a guess at `of`;
+    /// [`Evaluated::bodies`] has the real count.
     pub fn bodies_made(&self) -> u32 {
         let count = |list: &[BodyRef]| list.len() as u32;
         match self {
@@ -794,9 +793,8 @@ impl FeatureOp {
         }
     }
 
-    /// The target body `index` came from, counting bodies before they are
-    /// split; `None` where its one body joins them all. See
-    /// [`Evaluated::source_of`] for a standing body.
+    /// The target body `index` came from, counting before splitting; `None`
+    /// where one body joins them all. See [`Evaluated::source_of`].
     pub fn source_of(&self, index: u32) -> Option<BodyRef> {
         let targets = match self {
             FeatureOp::Subtract { targets, .. }
@@ -939,8 +937,8 @@ pub struct Evaluated {
     /// Each transform that ran, and the center of its targets' box as they
     /// stood, which it turns about.
     pub pivots: Vec<(PropFeatureId, Vec3)>,
-    /// Each body made from one target, and that target, for every feature
-    /// that ran, so a piece of a cut barrel can still be called "Barrel".
+    /// (made, target) for every body made from one target, so a piece of a
+    /// cut barrel is still named "Barrel".
     made_from: Vec<(BodyRef, BodyRef)>,
     /// Every body's seams and junctions, each marked whether it is offered,
     /// found the first time something asks: the game bakes props through
@@ -1070,8 +1068,7 @@ impl Evaluated {
         &self.found().junctions
     }
 
-    /// The target `body` was made from, if its feature made one body per
-    /// target; see [`FeatureOp::source_of`].
+    /// The target `body` was made from; see [`FeatureOp::source_of`].
     pub fn source_of(&self, body: BodyRef) -> Option<BodyRef> {
         self.made_from.iter().find(|(made, _)| *made == body).map(|(_, source)| *source)
     }
@@ -1094,8 +1091,8 @@ impl Evaluated {
         })
     }
 
-    /// A merged face's outline, as the seams round it: its generator's own
-    /// outline covers only the part it made. `None` for any other reference.
+    /// A merged face's outline from its seams, since its generator's outline
+    /// covers only the part it made. `None` for any other reference.
     pub fn merged_face_outline(&self, face: &GeomRef) -> Option<Vec<(Vec3, Vec3)>> {
         let tag = self.faces.standing(self.faces.tag(face)?);
         if !matches!(face.element, crate::prop::reference::Element::Face(_)) || !self.faces.is_merged(tag) {
@@ -1987,16 +1984,14 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
     }
 }
 
-/// Joins flush faces in each body `feature` made and splits it into its
-/// connected pieces, numbered across the feature in the order made. Each
-/// piece keeps the outlines whose boxes meet its own.
+/// Merges flush faces in each body `feature` made and splits it into pieces,
+/// numbered across the feature. Each piece keeps the wires whose boxes meet it.
 fn settle(feature: &PropFeature, live: &mut Vec<Live>, faces: &mut FaceTable, made_from: &mut Vec<(BodyRef, BodyRef)>) {
     if !live.iter().any(|body| body.body.feature == feature.id) {
         return;
     }
     enum Entry {
         Other(Live),
-        /// This feature's body as its pieces, with the target it came from.
         Made(Option<BodyRef>, Vec<Live>),
     }
     let entries: Vec<Entry> = live
@@ -2012,9 +2007,8 @@ fn settle(feature: &PropFeature, live: &mut Vec<Live>, faces: &mut FaceTable, ma
                 let solid = parts.pop().expect("one piece");
                 return Entry::Made(source, vec![Live { body: body.body, solid, wires: body.wires }]);
             }
-            // A name an earlier piece already carries is renamed as a copy, so
-            // no face, seam or edge name stands on two bodies. Pattern copies
-            // are named apart already and keep their names.
+            // Only names an earlier piece carries are renamed, so pattern
+            // copies, which saved files may reference, keep theirs.
             let mut seen_tags: std::collections::HashSet<u32> = std::collections::HashSet::new();
             let mut seen_sources: Vec<crate::prop::reference::Source> = Vec::new();
             let lives = parts
@@ -2070,9 +2064,9 @@ fn settle(feature: &PropFeature, live: &mut Vec<Live>, faces: &mut FaceTable, ma
     }
 }
 
-/// Copy indices a split piece's names carry, past any target or pattern
-/// index a feature gives its own copies, so the two cannot collide. Each body
-/// before the split gets [`PIECE_COPIES_PER_BODY`] of them.
+/// Copy indices for split pieces, past any index a mirror or pattern uses so
+/// the two cannot collide; each body before the split gets
+/// [`PIECE_COPIES_PER_BODY`].
 const PIECE_COPIES: u32 = 1 << 24;
 const PIECE_COPIES_PER_BODY: u32 = 1 << 12;
 
@@ -2635,8 +2629,7 @@ mod tests {
         evaluate(&[box_from_the_plane, mirror])
     }
 
-    /// Fails if a flush copy keeps its own faces: the box would have ten
-    /// faces and a seam across four of them.
+    /// Fails if a flush copy keeps its own faces.
     #[test]
     fn a_mirror_onto_itself_is_one_box_of_six_faces() {
         let evaluated = kept_mirror_onto_itself();
@@ -2709,8 +2702,7 @@ mod tests {
         }
     }
 
-    /// Fails if both halves of a cut carry the same face names: a click on
-    /// the right half would name the left.
+    /// Fails if both halves of a cut carry the same face names.
     #[test]
     fn the_halves_of_a_cut_are_named_apart() {
         let bar = primitive(0, Shape::Box { size: [0.3, 0.02, 0.02] }, Vec3::ZERO);
@@ -2735,8 +2727,7 @@ mod tests {
         }
     }
 
-    /// Fails if a face a merge took in stops resolving: a profile or a seam
-    /// named before the merge would be a Problem.
+    /// Fails if a reference to a face a merge took in stops resolving.
     #[test]
     fn a_merged_away_face_is_found_as_the_face_that_took_it_in() {
         use crate::prop::reference::CopyOf;

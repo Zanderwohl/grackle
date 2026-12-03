@@ -1,7 +1,5 @@
-//! What a feature's bodies are once it has run: flush faces it joined made
-//! one face, and each connected piece of solid its own body. Runs on every
-//! body a feature makes, so a union, a mirror onto itself and a pattern all
-//! answer the same way.
+//! After a feature runs, flush faces in each of its bodies become one face and
+//! each connected piece becomes a body of its own.
 
 use bevy::prelude::*;
 
@@ -19,11 +17,9 @@ const SAME_NORMAL: f32 = 1.0 - 1e-5;
 /// largest piece rather than made a body.
 const SLIVER: f32 = 1e-12;
 
-/// Faces that lie in one plane with one surface and share an edge become one
-/// face, named by the tag interned first. Whether they came from one feature
-/// or two does not matter: an extrude of two touching regions has one cap.
-/// A reference to a face taken in finds the face that took it in; see
-/// [`FaceTable::standing`].
+/// Faces in one plane with one surface that share an edge become the face with
+/// the smallest tag, whichever features made them. [`FaceTable::standing`]
+/// finds a joined face's survivor.
 pub fn merge_flush_faces(solid: Solid, faces: &mut FaceTable) -> Solid {
     let polygons = solid.polygons();
     let mut tags: Vec<u32> = polygons.iter().map(|polygon| polygon.surface.tag).filter(|&tag| tag != NO_FACE).collect();

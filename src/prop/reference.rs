@@ -288,9 +288,8 @@ impl<'a> SurfaceIndex<'a> {
         self.grid.near_point(point).any(|i| on_polygon(&polygons[i], point))
     }
 
-    /// Whether `point` meets no more than `most` faces, all of them merged
-    /// faces: an edge or corner a merge left inside one face, or partway along
-    /// a seam, where it is not an edge or corner any more.
+    /// Whether `point` meets at most `most` faces, all merged: a generator edge
+    /// or corner that a merge left inside a face or along a seam.
     fn inside_merged(&self, point: Vec3, most: usize, faces: &FaceTable) -> bool {
         let polygons = self.solid.polygons();
         let mut tags: Vec<u32> = self.grid.near_point(point).filter(|&i| on_polygon(&polygons[i], point)).map(|i| polygons[i].surface.tag).collect();

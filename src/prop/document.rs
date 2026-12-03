@@ -382,9 +382,8 @@ impl PropDoc {
         self.prune_sketch_regions();
     }
 
-    /// Drops names given to bodies of features that are gone or make none. A
-    /// name under another count is kept: how many pieces a feature makes
-    /// changes with its geometry, and comes back when a drag does.
+    /// Drops names of bodies whose feature is gone or makes none. A piece's
+    /// name is kept while it is not standing, since a drag can bring it back.
     pub fn prune_products(&mut self) {
         let features = &self.features;
         self.products.retain(|product| {
@@ -763,11 +762,9 @@ impl PropEditor {
         }
     }
 
-    /// Picks naming bodies of one feature, none of them standing, while that
-    /// feature has bodies standing: [`Self::select`] counted from the
-    /// feature's settings, or a pick from before the count changed. Replaced
-    /// by every body the feature made, as `select` would have picked them.
-    /// Whether it changed anything.
+    /// Replaces picks of one feature's bodies, none standing, with every body
+    /// it made: [`Self::select`] can only guess how many pieces there are.
+    /// Returns whether the picks changed.
     pub fn settle_picks(&mut self, evaluated: &Evaluated) -> bool {
         let Some(Pick::Body(first)) = self.picks.first() else { return false };
         let feature = first.feature;
@@ -1993,9 +1990,8 @@ tint = [0.5, 0.5, 0.5]
         assert!(!editor.settle_picks(&evaluated), "settled picks stay as they are");
     }
 
-    /// The flash's case is two touching sketch regions mirrored twice.
-    /// Fails if the original corner region's cap stays a face of its own,
-    /// since it shares its feature with the cap beside it.
+    /// Fails if a corner region's cap stays apart from the cap beside it made
+    /// by the same feature.
     #[test]
     fn the_flash_case_has_one_face_on_each_side() {
         let Ok(text) = std::fs::read_to_string("assets/default/props/flash.gpp") else { return };

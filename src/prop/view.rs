@@ -291,8 +291,8 @@ fn clear_the_stage(
     *build = PropBuild::default();
 }
 
-/// See [`PropEditor::settle_picks`]. The editor is marked changed only when
-/// the picks move, not every frame.
+/// Marks the editor changed only when [`PropEditor::settle_picks`] changes
+/// the picks.
 fn settle_the_picks(mut editor: ResMut<PropEditor>, build: Res<PropBuild>) {
     if editor.bypass_change_detection().settle_picks(&build.evaluated) {
         editor.set_changed();

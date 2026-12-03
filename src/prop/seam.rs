@@ -21,8 +21,7 @@ use crate::prop::solid::{Solid, NO_FACE};
 pub struct FaceTable {
     names: Vec<GeomRef>,
     index: HashMap<GeomRef, u32>,
-    /// Faces that took in a flush face from another source, and their copies;
-    /// see [`crate::prop::pieces::merge_flush_faces`].
+    /// Faces that took in a flush face, and their copies.
     merged: HashSet<u32>,
     /// Each face a merge took in, and the face that took it in.
     absorbed: HashMap<u32, u32>,
@@ -77,9 +76,8 @@ impl FaceTable {
         self.merged.insert(into);
     }
 
-    /// The face `tag`'s polygons carry now: itself, or the face a merge
-    /// joined it to, followed through later merges. Bounded, since a merge
-    /// always joins into a smaller tag.
+    /// The tag `tag`'s polygons carry now, through every merge. A merge always
+    /// joins into a smaller tag, so the walk ends.
     pub fn standing(&self, mut tag: u32) -> u32 {
         while let Some(&into) = self.absorbed.get(&tag) {
             if into >= tag {

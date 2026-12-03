@@ -312,8 +312,7 @@ impl<'a> Scope<'a> {
         Some(seam::find(*body, solid, faces))
     }
 
-    /// `name` with any face a merge took in renamed to the face that took it
-    /// in, so a seam named before the merge still finds the edge.
+    /// `name` with merged-away faces renamed to their survivors.
     fn standing_seam(&self, name: &SeamRef) -> SeamRef {
         let Some(faces) = self.faces else { return name.clone() };
         let mut renamed = name.faces.clone().map(|face| faces.standing_name(&face));
