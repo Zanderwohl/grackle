@@ -111,6 +111,7 @@ pub fn drag_the_transform(
     build: Res<PropBuild>,
     hold_handles: Res<HoldHandles>,
     tool: Res<ActiveTool>,
+    stand_in: Res<crate::prop::stand_in::StandInGrab>,
     mut grab: ResMut<TransformGrab>,
     mut gizmos: Gizmos,
 ) {
@@ -148,7 +149,9 @@ pub fn drag_the_transform(
 
     let anchor = pivot + by.origin();
     let under = match grab.held {
+        // The stand-in's handles go first, as they do for the feature handles.
         Some(_) => None,
+        None if stand_in.busy() => None,
         None => mouse.world_pos.and_then(|ray| nearest(ray, anchor, reach)),
     };
     if grab.hovered != under.is_some() {
@@ -171,7 +174,7 @@ pub fn drag_the_transform(
 
     if let (Some(ray), Some(held)) = (mouse.world_pos, grab.held)
         && let Some(moved) = dragged(&held, ray, pivot, reach)
-        // A held button with the pointer still is not an edit.
+        // A button kept down with the pointer still is not an edit.
         && moved != by
         && let Some(FeatureOp::Transform { by, .. }) = editor.doc_mut().feature_mut(id).map(|feature| &mut feature.op)
     {

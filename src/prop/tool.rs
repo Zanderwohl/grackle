@@ -794,19 +794,15 @@ fn finish(task: Task, filled: &Filled, editor: &mut PropEditor, evaluated: &Eval
     let faces: Vec<FeatureOp> = values.iter().flat_map(Value::faces).map(plane_through_face).collect();
     match task {
         Task::Make(tool) => {
-            let made = editor.add_chain(faces, |doc, planes| {
+            // Named for the tool rather than the kind, so a move and a copy
+            // read apart in the list.
+            let name = matches!(tool, Tool::Move | Tool::Duplicate).then(|| tool.name());
+            let made = editor.add_chain_named(faces, name, |doc, planes| {
                 let mut planes = planes.iter().copied();
                 let resolved = values.into_iter().map(|value| value.resolve(&mut planes, doc)).collect();
                 (tool.spec().build)(resolved)
             });
             let Some(id) = made else { return };
-            // Named for the tool rather than the kind, so a move and a copy
-            // read apart in the list. In the step `add_chain` recorded.
-            if matches!(tool, Tool::Move | Tool::Duplicate)
-                && let Some(feature) = editor.doc_mut().feature_mut(id)
-            {
-                feature.name = tool.name();
-            }
             editor.select(id);
             // Straight into it: an empty sketch is only ever made to be drawn in.
             if tool == Tool::Sketch {

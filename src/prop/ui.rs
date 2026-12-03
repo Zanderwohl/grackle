@@ -230,6 +230,15 @@ impl<'a> TabViewer for PropTabs<'a> {
         }
     }
 
+    /// The Features tab scrolls its two lists apart; the tab's own scroll
+    /// area would give them unbounded height and scroll them together.
+    fn scroll_bars(&self, tab: &Self::Tab) -> [bool; 2] {
+        match tab {
+            PropTab::Features => [false, false],
+            _ => [true, true],
+        }
+    }
+
     fn ui(&mut self, ui: &mut Ui, tab: &mut Self::Tab) {
         match tab {
             PropTab::Features => features_tab(ui, self.editor, self.build, self.session, self.requests, self.tool),
@@ -1937,10 +1946,19 @@ fn feature_inspector(
                 for (body, name) in &products {
                     ui.horizontal(|ui| {
                         ui.label(get!("prop.inspector.name"));
-                        let mut text = name.clone();
+                        // Typed into a draft, kept while the field has focus and
+                        // given to the product when it is left.
+                        let draft_id = Id::new(("product_name_draft", *body));
+                        let mut text = ui.data(|data| data.get_temp::<String>(draft_id)).unwrap_or_else(|| name.clone());
                         let field = ui.add(egui::TextEdit::singleline(&mut text).id_salt(("product_name", *body)));
-                        if field.changed() {
-                            renamed = Some((*body, text));
+                        if field.lost_focus() {
+                            ui.data_mut(|data| data.remove::<String>(draft_id));
+                            // Escape puts the name back.
+                            if !ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+                                renamed = Some((*body, text));
+                            }
+                        } else if field.has_focus() {
+                            ui.data_mut(|data| data.insert_temp(draft_id, text));
                         }
                     });
                 }
@@ -2243,10 +2261,8 @@ fn feature_inspector(
     if let Some(action) = region_action {
         apply_region_action(editor, action);
     }
-    // Through a gesture, so typing a name is one undo step.
     if let Some((body, name)) = renamed {
-        editor.begin_gesture();
-        editor.doc_mut().name_product(body, &name);
+        editor.edit(|doc| doc.name_product(body, &name));
     }
 }
 

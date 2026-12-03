@@ -378,8 +378,19 @@ impl PropDoc {
 
     pub fn remove(&mut self, id: PropFeatureId) {
         self.features.retain(|feature| feature.id != id);
-        self.products.retain(|product| product.body.feature != id);
+        self.prune_products();
         self.prune_sketch_regions();
+    }
+
+    /// Drops names given to bodies no feature makes now: its feature gone, or
+    /// making another number of bodies.
+    pub fn prune_products(&mut self) {
+        let features = &self.features;
+        self.products.retain(|product| {
+            features.iter().find(|feature| feature.id == product.body.feature).is_some_and(|feature| {
+                feature.op.makes_body() && feature.op.bodies_made().max(1) == product.body.of
+            })
+        });
     }
 
     /// Drops sketch region entries no sweep names, unless they were labeled.
@@ -652,6 +663,16 @@ impl PropEditor {
         first: Vec<FeatureOp>,
         then: impl FnOnce(&mut PropDoc, &[PropFeatureId]) -> Option<FeatureOp>,
     ) -> Option<PropFeatureId> {
+        self.add_chain_named(first, None, then)
+    }
+
+    /// [`Self::add_chain`], the last feature given `name` in the same step.
+    pub fn add_chain_named(
+        &mut self,
+        first: Vec<FeatureOp>,
+        name: Option<String>,
+        then: impl FnOnce(&mut PropDoc, &[PropFeatureId]) -> Option<FeatureOp>,
+    ) -> Option<PropFeatureId> {
         let anchor = self.rollback;
         let id = self.edit(|doc| {
             let original = doc.clone();
@@ -666,7 +687,13 @@ impl PropEditor {
             };
             let ids: Vec<PropFeatureId> = first.into_iter().map(|op| put(doc, op)).collect();
             match then(doc, &ids) {
-                Some(last) => Some(put(doc, last)),
+                Some(last) => {
+                    let id = put(doc, last);
+                    if let (Some(name), Some(feature)) = (name, doc.feature_mut(id)) {
+                        feature.name = name;
+                    }
+                    Some(id)
+                }
                 None => {
                     *doc = original;
                     None
@@ -990,8 +1017,11 @@ fn read_single_operands(table: &mut toml::Table) {
     }
 }
 
+/// Leaves out product names for bodies that no longer exist.
 pub fn to_text(doc: &PropDoc) -> Result<String, toml::ser::Error> {
-    toml::to_string_pretty(doc)
+    let mut pruned = doc.clone();
+    pruned.prune_products();
+    toml::to_string_pretty(&pruned)
 }
 
 /// Authoring side only; the one `std::fs` in this file.
