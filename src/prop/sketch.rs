@@ -12,6 +12,11 @@ use crate::prop::curve::{clamped_knots, Curve2};
 use crate::prop::plane::Plane;
 use crate::prop::region::{arrange, crossing, interior_param, Arrangement, Bound, Region, RegionRef, Side, TOLERANCE};
 
+/// Meters within which a copied curve's end reuses a point. Wider than the
+/// arrangement's tolerance: one corner reached through a seam and through a
+/// generator edge comes out of the kernel a few microns apart.
+pub const JOIN: f32 = 1e-5;
+
 /// Points and entities share one counter, and an id is never reused, so a
 /// region or a later constraint naming one cannot be handed another.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -207,6 +212,81 @@ impl Sketch {
         let knots = clamped_knots(points.len(), degree as usize);
         self.entities.push(SketchEntity::Nurbs { id, degree, points, weights, knots, construction: false });
         id
+    }
+
+    /// An end within [`JOIN`] of a point reuses it; a Bézier's or NURBS's
+    /// inner points are always new. A line along an existing one is skipped.
+    pub fn add_curves(&mut self, curves: &[Curve2]) -> Vec<SketchId> {
+        let mut made = vec![];
+        for curve in curves {
+            let id = match curve {
+                Curve2::Line { a, b } => {
+                    let covered = self.lines().filter_map(|(id, ..)| self.line(id)).any(|(p, q)| {
+                        distance_to_segment(*a, p, q) <= JOIN && distance_to_segment(*b, p, q) <= JOIN
+                    });
+                    if covered {
+                        continue;
+                    }
+                    let (a, b) = (self.point_near(*a, JOIN), self.point_near(*b, JOIN));
+                    if a == b {
+                        continue;
+                    }
+                    self.add_line(a, b)
+                }
+                // Not through `add_arc`: putting the end back on the circle
+                // would move a point it joined, and the lines ending there.
+                Curve2::Arc { center, start, end, sweep } => {
+                    let (center, start, end) =
+                        (self.point_near(*center, JOIN), self.point_near(*start, JOIN), self.point_near(*end, JOIN));
+                    let id = self.take_id();
+                    let clockwise = *sweep < 0.0;
+                    self.entities.push(SketchEntity::Arc { id, center, start, end, clockwise, construction: false });
+                    id
+                }
+                Curve2::Circle { center, radius } => {
+                    let center = self.point_near(*center, JOIN);
+                    self.add_circle(center, *radius)
+                }
+                Curve2::Bezier { points } => {
+                    let points = self.control_points(points);
+                    self.add_bezier(points)
+                }
+                Curve2::Nurbs { degree, points, weights, knots } => {
+                    let points = self.control_points(points);
+                    let id = self.take_id();
+                    let (degree, weights, knots) = (*degree as u32, weights.clone(), knots.clone());
+                    self.entities.push(SketchEntity::Nurbs { id, degree, points, weights, knots, construction: false });
+                    id
+                }
+            };
+            made.push(id);
+        }
+        made
+    }
+
+    fn control_points(&mut self, points: &[Vec2]) -> Vec<SketchId> {
+        let last = points.len().saturating_sub(1);
+        points
+            .iter()
+            .enumerate()
+            .map(|(i, at)| match i == 0 || i == last {
+                true => self.point_near(*at, JOIN),
+                false => self.add_point(*at),
+            })
+            .collect()
+    }
+
+    pub fn point_near(&mut self, at: Vec2, within: f32) -> SketchId {
+        let nearest = self
+            .points
+            .iter()
+            .map(|point| (point.id, Vec2::from_array(point.at).distance(at)))
+            .filter(|(_, distance)| *distance <= within)
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        match nearest {
+            Some((id, _)) => id,
+            None => self.add_point(at),
+        }
     }
 
     /// What entity `id` draws, where its points are now. `None` for a line or

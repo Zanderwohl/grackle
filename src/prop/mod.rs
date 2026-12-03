@@ -74,6 +74,7 @@ pub mod rig;
 pub mod seam;
 pub mod sketch;
 pub mod sketch_edit;
+pub mod sketch_use;
 pub mod skin;
 pub mod slot;
 pub mod solid;

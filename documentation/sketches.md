@@ -208,6 +208,14 @@ tested.
 - [x] Snap to a grid (5 mm), to sketch points, and to model corners seen from
       the plane (copied positions, not references).
 - [x] Regions hatched as they form, so a closed shape is visibly closed.
+- [x] Use tool (`U`, `src/prop/sketch_use.rs`): a click picks a model edge, a
+      seam or another sketch's line or curve, a double-click the loop round
+      a face, and Enter or the toolbar's Copy button copies them in, seen
+      straight down the plane, as one undo step. Lines, Béziers and NURBS land
+      as themselves; an arc or circle does between parallel planes and is cut
+      into lines otherwise; a piece that lands on a point is left out. Ends
+      join points within 10 µm (`sketch::JOIN`). Copied positions, not
+      references, so they do not follow the model. Escape drops the last pick.
 - [ ] Pick a sketch in the Model viewport by its lines (today: from the
       feature list only).
 - [ ] Grid spacing as a setting rather than a constant.

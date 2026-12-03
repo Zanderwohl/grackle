@@ -1586,7 +1586,9 @@ about what is built:
   of `PropDoc`. Its entities are lines, arcs (center, start, end; the end kept
   on the circle), circles, Béziers and NURBS; each resolves to a `Curve2`
   ([`curve.rs`](src/prop/curve.rs)), cut into straight pieces within
-  `CHORD_TOLERANCE` for the arrangement. Every piece remembers its entity
+  `CHORD_TOLERANCE` for the arrangement. The **Use** tool (`U`, [`sketch_use.rs`](src/prop/sketch_use.rs))
+  copies model edges, seams and other sketches' curves in, projected straight down the plane:
+  positions, not references, so they do not follow the model. Every piece remembers its entity
   (`Region::outer_entities`), and sweeps tag their loops with it, so an arc
   sweeps one face however many pieces it was cut into, and a piece count
   that changes as it is dragged renames nothing.

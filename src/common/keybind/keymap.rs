@@ -69,6 +69,7 @@ fn defaults(action: Action) -> Vec<Chord> {
         Action::ResetView => vec![key(K::Numpad0)],
         Action::SketchLine => vec![key(K::KeyL)],
         Action::SketchErase => vec![key(K::KeyK)],
+        Action::SketchUse => vec![key(K::KeyU)],
 
         Action::PlayClip => vec![key(K::Space)],
         Action::SetKey => vec![key(K::KeyK)],

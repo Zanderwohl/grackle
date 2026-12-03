@@ -22,7 +22,11 @@ use crate::prop::camera::OrbitPivot;
 use crate::prop::document::{PropDoc, PropEditor};
 use crate::prop::feature::{FeatureOp, PropFeatureId};
 use crate::prop::gizmo::HoveredPick;
-use crate::prop::reference::{Located, Pickable, Pointer, EDGE_PICK_PX, POINT_PICK_PX};
+use crate::prop::document::Pick;
+use crate::prop::edge_loop::{face_loop, Beside};
+use crate::prop::feature::Evaluated;
+use crate::prop::reference::{edge_under, segment_under, Located, Pickable, Pointer, EDGE_PICK_PX, POINT_PICK_PX};
+use crate::prop::sketch_use;
 use crate::prop::region::{arrange, crossing, Arrangement};
 use crate::prop::curve::{clamped_knots, Curve2};
 use crate::prop::sketch::{PlacedSketch, Sketch, SketchId};
@@ -66,12 +70,18 @@ pub enum SketchTool {
     /// Takes away the piece of a line between the junctions either side of a
     /// click, or every piece a drag passes through; a curve goes whole.
     Erase,
+    /// See [`crate::prop::sketch_use`]. A double-click picks the loop round a face.
+    Use,
 }
 
 impl SketchTool {
     /// Whether it collects points until told it is done.
     pub fn open_ended(self) -> bool {
         matches!(self, SketchTool::Bezier | SketchTool::Nurbs)
+    }
+
+    fn places_points(self) -> bool {
+        !matches!(self, SketchTool::Select | SketchTool::Erase | SketchTool::Use)
     }
 }
 
@@ -146,6 +156,11 @@ pub struct SketchSession {
     /// only the newest step needs testing.
     doomed: Vec<(Vec2, Vec2)>,
     stroke_scanned: usize,
+    /// Oldest first.
+    using: Vec<Pick>,
+    use_hovered: Option<Pick>,
+    /// Seconds of `Time::elapsed`.
+    last_use_click: Option<(Pick, f64)>,
     /// Cached for the panels, which ask every frame.
     regions: Option<(Sketch, Arrangement)>,
     view: ViewChange,
@@ -246,6 +261,27 @@ impl SketchSession {
         self.tool = tool;
         self.chain = None;
         self.pending.clear();
+        self.using.clear();
+        self.use_hovered = None;
+    }
+
+    pub fn using(&self) -> &[Pick] {
+        &self.using
+    }
+
+    /// One undo step.
+    pub fn use_picked(&mut self, editor: &mut PropEditor, evaluated: &Evaluated) {
+        let Some(id) = self.editing else { return };
+        let Some(placed) = evaluated.sketches.iter().find(|placed| placed.id == id) else { return };
+        let curves: Vec<Curve2> = std::mem::take(&mut self.using)
+            .iter()
+            .filter_map(|pick| sketch_use::used(evaluated, pick))
+            .flat_map(|used| sketch_use::project(&used, &placed.plane))
+            .collect();
+        if curves.is_empty() {
+            return;
+        }
+        editor.edit(|doc| sketch_of_mut(doc, id).map(|sketch| sketch.add_curves(&curves)));
     }
 
     /// Whether an open-ended curve tool has enough points to be finished.
@@ -340,6 +376,7 @@ fn keep_the_session(
     mut editor: ResMut<PropEditor>,
     mut hovered: ResMut<HoveredPick>,
     tool: Res<crate::prop::tool::ActiveTool>,
+    build: Res<PropBuild>,
 ) {
     // The one writer of the peek. Compared first: a `ResMut` written every
     // frame reads as changed.
@@ -367,6 +404,10 @@ fn keep_the_session(
     }
     if session.pending.iter().any(|point| sketch.point(*point).is_none()) {
         session.pending.clear();
+    }
+    let stands = |pick: &Pick| sketch_use::used(&build.evaluated, pick).is_some();
+    if !session.using.iter().all(stands) {
+        session.using.retain(stands);
     }
 }
 
@@ -468,6 +509,7 @@ fn edit_the_sketch(
     build: Res<PropBuild>,
     mouse: Res<CurrentMouseInput>,
     actions: Res<Actions>,
+    time: Res<Time>,
     cameras: Query<(&Camera, &GlobalTransform), With<Multicam>>,
 ) {
     let Some(id) = session.editing else { return };
@@ -499,16 +541,22 @@ fn edit_the_sketch(
     if actions.just_pressed(Action::Cancel) {
         session.chain = None;
         session.pending.clear();
+        session.using.pop();
     }
     if actions.just_pressed(Action::Confirm) {
         session.finish_curve(&mut editor);
+        session.use_picked(&mut editor, &build.evaluated);
     }
     if actions.just_pressed(Action::ResetView) {
         session.view = ViewChange::Aim;
     }
     // Not mid-press, which would strand an eraser stroke or a drag. Onto the
     // tool already up it drops the line in progress, as the button does.
-    let chosen = [(Action::SketchLine, SketchTool::Line), (Action::SketchErase, SketchTool::Erase)]
+    let chosen = [
+        (Action::SketchLine, SketchTool::Line),
+        (Action::SketchErase, SketchTool::Erase),
+        (Action::SketchUse, SketchTool::Use),
+    ]
         .into_iter()
         .find(|(action, _)| actions.just_pressed(*action))
         .map(|(_, tool)| tool);
@@ -528,6 +576,7 @@ fn edit_the_sketch(
         session.cursor = None;
         session.on_plane = None;
         session.hovered = None;
+        session.use_hovered = None;
         return;
     };
     let (Some(ray), Some((camera, at))) =
@@ -536,6 +585,7 @@ fn edit_the_sketch(
         session.cursor = None;
         session.on_plane = None;
         session.hovered = None;
+        session.use_hovered = None;
         return;
     };
     let pointer = Pointer { ray, face: None, project: |p: Vec3| camera.world_to_viewport(at, p).ok() };
@@ -580,6 +630,10 @@ fn edit_the_sketch(
         (SketchTool::Erase, None) => line_under(&placed, &pointer).map(SketchPick::Line),
         _ => None,
     };
+    session.use_hovered = match session.tool {
+        SketchTool::Use => use_under(&build.evaluated, &pointer, id),
+        _ => None,
+    };
 
     let clicked = mouse.just_pressed && held;
     match session.tool {
@@ -621,6 +675,11 @@ fn edit_the_sketch(
                     pending.push(target.point.unwrap_or_else(|| sketch.add_point(target.at)));
                 });
                 session.pending = pending;
+            }
+        }
+        SketchTool::Use => {
+            if clicked {
+                pick_to_use(&mut session, &build.evaluated, time.elapsed_secs_f64());
             }
         }
         SketchTool::Erase => {
@@ -671,6 +730,58 @@ fn edit_the_sketch(
         }
     }
 }
+
+/// Behind the model too: what is copied is the projection.
+fn use_under<P: Fn(Vec3) -> Option<Vec2>>(evaluated: &Evaluated, pointer: &Pointer<P>, editing: PropFeatureId) -> Option<Pick> {
+    let edge = edge_under(&evaluated.pickables, pointer)
+        .filter(|pickable| !evaluated.replaced(&pickable.reference))
+        .map(|pickable| Pick::Geom(pickable.reference.clone()));
+    edge.or_else(|| {
+        let offered = evaluated.seams().iter().filter(|seam| seam.offered);
+        segment_under(offered.flat_map(|seam| seam.segments().map(move |(a, b)| (Pick::Seam(seam.name.clone()), a, b))), pointer)
+    })
+    .or_else(|| {
+        let others = evaluated.sketches.iter().filter(|placed| placed.id != editing);
+        let lines = others.flat_map(|placed| {
+            placed.sketch.curves().flat_map(move |(entity, curve, _)| {
+                let pick = Pick::SketchCurve { sketch: placed.id, entity };
+                curve.facets().windows(2).map(|f| (pick.clone(), placed.world(f[0]), placed.world(f[1]))).collect::<Vec<_>>()
+            })
+        });
+        segment_under(lines, pointer)
+    })
+}
+
+/// A second click on the same pick within [`DOUBLE_CLICK_SECONDS`] adds the
+/// loop round the face beside it.
+fn pick_to_use(session: &mut SketchSession, evaluated: &Evaluated, now: f64) {
+    let Some(under) = session.use_hovered.clone() else {
+        session.last_use_click = None;
+        return;
+    };
+    let double = session
+        .last_use_click
+        .take()
+        .is_some_and(|(pick, at)| pick == under && now - at < DOUBLE_CLICK_SECONDS);
+    // With no loop to add, the first click's pick stands.
+    if double {
+        for pick in face_loop(evaluated, &under, Beside::Toward(None)).into_iter().flat_map(|round| round.picks) {
+            if !session.using.contains(&pick) {
+                session.using.push(pick);
+            }
+        }
+        return;
+    }
+    session.last_use_click = Some((under.clone(), now));
+    match session.using.iter().position(|picked| *picked == under) {
+        Some(at) => {
+            session.using.remove(at);
+        }
+        None => session.using.push(under),
+    }
+}
+
+const DOUBLE_CLICK_SECONDS: f64 = 0.3;
 
 /// Returns where the next click draws from: where this one landed, unless the
 /// line ended on an existing point or enclosed a new region, which ends the
@@ -981,6 +1092,22 @@ fn draw_the_session(
         }
     }
 
+    if session.tool == SketchTool::Use {
+        // On the model where it is, and on the plane where it would land.
+        let hovered = session.use_hovered.iter().filter(|pick| !session.using.contains(pick)).map(|pick| (pick, HOVERED));
+        for (pick, color) in session.using.iter().map(|pick| (pick, PICKED)).chain(hovered) {
+            let Some(used) = sketch_use::used(&build.evaluated, pick) else { continue };
+            for (a, b) in used.segments() {
+                gizmos.line(a, b, color);
+            }
+            for curve in sketch_use::project(&used, &placed.plane) {
+                for facet in curve.facets().windows(2) {
+                    dashed_line(&mut gizmos, placed.world(facet[0]), placed.world(facet[1]), color, marker, marker);
+                }
+            }
+        }
+    }
+
     if session.tool == SketchTool::Erase {
         for (a, b) in doomed(&session, &placed.sketch) {
             gizmos.line(placed.world(a), placed.world(b), DOOMED);
@@ -991,7 +1118,7 @@ fn draw_the_session(
     }
 
     // Ringed when the click would join an existing point.
-    if !matches!(session.tool, SketchTool::Select | SketchTool::Erase)
+    if session.tool.places_points()
         && let Some(cursor) = session.cursor
     {
         let at = placed.world(cursor.at);
@@ -1017,7 +1144,7 @@ fn measured_from(session: &SketchSession, sketch: &Sketch) -> Option<(SketchId, 
             _ => return None,
         },
         SketchTool::Bezier | SketchTool::Nurbs => *session.pending.last()?,
-        SketchTool::Select | SketchTool::Erase => return None,
+        SketchTool::Select | SketchTool::Erase | SketchTool::Use => return None,
     };
     Some((from, sketch.point(from)?))
 }
@@ -1307,6 +1434,7 @@ mod tests {
         app.insert_resource(editor)
             .init_resource::<SketchSession>()
             .init_resource::<HoveredPick>()
+            .init_resource::<PropBuild>()
             .insert_resource(ActiveTool { task: Some(Task::Repick { feature: second, field: 0 }), marks: crate::prop::tool::Marks::default() })
             .add_systems(Update, keep_the_session);
         app.update();

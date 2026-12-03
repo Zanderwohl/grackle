@@ -431,7 +431,7 @@ fn panels(
                     tabs.requests.workspace = Some(workspaces[index].0);
                 }
                 match (sketching, workspace) {
-                    (true, _) => sketch_toolbar(ui, tabs.editor, tabs.session, &mut tabs.requests.frame),
+                    (true, _) => sketch_toolbar(ui, tabs.editor, &tabs.build.evaluated, tabs.session, &mut tabs.requests.frame),
                     (false, Workspace::Model) => {
                         toolbar(ui, tabs.editor, tabs.build, tabs.plane, tabs.requests, tabs.tool)
                     }
@@ -1240,7 +1240,13 @@ fn frame_button(ui: &mut Ui, frame: &mut Option<bool>) {
     }
 }
 
-fn sketch_toolbar(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSession, frame: &mut Option<bool>) {
+fn sketch_toolbar(
+    ui: &mut Ui,
+    editor: &mut PropEditor,
+    evaluated: &crate::prop::feature::Evaluated,
+    session: &mut SketchSession,
+    frame: &mut Option<bool>,
+) {
     let Some(id) = session.editing() else { return };
     if toolbar::button(ui, "check_mark", get!("prop.sketch.finish"), false, Joins::NONE).clicked() {
         session.leave();
@@ -1254,6 +1260,7 @@ fn sketch_toolbar(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSess
         (SketchTool::Bezier, "curve_handles", "prop.sketch.bezier"),
         (SketchTool::Nurbs, "curve_hull", "prop.sketch.nurbs"),
         (SketchTool::Erase, "eraser", "prop.sketch.erase"),
+        (SketchTool::Use, "cube_to_line", "prop.sketch.use"),
     ];
     let segments = tools.iter().map(|(tool, icon, key)| Segment::new(icon, get!(key)).selected(session.tool() == *tool));
     if let Some(index) = toolbar::clicked(&toolbar::joined(ui, segments)) {
@@ -1263,6 +1270,13 @@ fn sketch_toolbar(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSess
         let done = Segment::new("check_mark", get!("prop.tool.done")).enabled(session.can_finish_curve());
         if toolbar::clicked(&toolbar::joined(ui, [done])).is_some() {
             session.finish_curve(editor);
+        }
+    }
+    if session.tool() == SketchTool::Use {
+        let count = session.using().len();
+        let copy = Segment::new("check_mark", get!("prop.sketch.use_picked", "count", count)).enabled(count > 0);
+        if toolbar::clicked(&toolbar::joined(ui, [copy])).is_some() {
+            session.use_picked(editor, evaluated);
         }
     }
 

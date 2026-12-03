@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <g fill="none" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="12,2 18.5,5.75 18.5,12.25 12,16 5.5,12.25 5.5,5.75" />
+    <polyline points="5.5,5.75 12,9.5 18.5,5.75" />
+    <line x1="12" y1="9.5" x2="12" y2="16" />
+    <line x1="5.5" y1="12.25" x2="5.5" y2="17.5" stroke-dasharray="1.2 1.6" />
+    <line x1="18.5" y1="12.25" x2="18.5" y2="17.5" stroke-dasharray="1.2 1.6" />
+  </g>
+  <line stroke="#ffffff" stroke-width="2" stroke-linecap="round" x1="3" y1="21" x2="21" y2="21" />
+  <circle fill="#ffffff" cx="5.5" cy="21" r="1.6" />
+  <circle fill="#ffffff" cx="18.5" cy="21" r="1.6" />
+</svg>

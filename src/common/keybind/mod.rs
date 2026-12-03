@@ -150,6 +150,7 @@ actions! {
     ResetView => "reset_view", PropEditor, true, false;
     SketchLine => "sketch_line", PropEditor, true, false;
     SketchErase => "sketch_erase", PropEditor, true, false;
+    SketchUse => "sketch_use", PropEditor, true, false;
 
     PlayClip => "play_clip", Animation, true, false;
     SetKey => "set_key", Animation, true, false;
