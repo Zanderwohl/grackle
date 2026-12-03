@@ -100,7 +100,8 @@ pub fn describe(path: &LogicalPath, bytes: &[u8]) -> Result<Described, String> {
         | ResourceKind::Icon
         | ResourceKind::Music
         | ResourceKind::Attribution
-        | ResourceKind::Lightmap => Ok(Described::default()),
+        | ResourceKind::Lightmap
+        | ResourceKind::Postcard => Ok(Described::default()),
         ResourceKind::Prop => {
             let doc = crate::prop::document::parse(text()?).map_err(|e| e.to_string())?;
             let mut textures: Vec<&str> = doc

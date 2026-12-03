@@ -259,7 +259,7 @@ pub fn lock_for(path: &Path, text: &str) -> Vec<Required> {
         .manifest
         .entries
         .iter()
-        .filter(|entry| !matches!(entry.key.kind(), ResourceKind::Blueprint | ResourceKind::Lightmap))
+        .filter(|entry| entry.key.kind() != ResourceKind::Blueprint && !entry.key.kind().is_generated())
         .map(Required::of)
         .collect()
 }

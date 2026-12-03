@@ -1,10 +1,11 @@
 //! Giving every client the server's map, so a predicting client collides with
 //! the same walls; when they differ the client rubber-bands silently.
 //!
-//! The feature timeline travels, not baked geometry, and always the whole map:
-//! a delta protocol would be a second description of a map. Cost is kept down
-//! by comparing bytes with the last send and by [`RESEND_INTERVAL`]. See
-//! CLAUDE.md, "The map every client is standing in".
+//! The map travels as the blueprint text a `.gmb` holds ([`save::to_text`]), settings included,
+//! not baked geometry, and always the whole map: a delta protocol would be a second description of
+//! a map. Cost is kept down by comparing bytes with the last send and by [`RESEND_INTERVAL`], and
+//! a client rebuilds only the features whose text differs, so a settings change rebuilds nothing.
+//! See CLAUDE.md, "The map every client is standing in".
 
 use bevy::prelude::*;
 use lightyear::prelude::server::ClientOf;
@@ -12,10 +13,10 @@ use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::net::NetRole;
-use crate::editor::editable::{Feature, FeatureId, FeatureTimeline};
+use crate::editor::editable::FeatureTimeline;
 use crate::editor::map_metadata::MapMetadata;
 use crate::editor::panels::CurrentFilePath;
-use crate::editor::save::SavedMetadata;
+use crate::editor::save::{self, SavedMetadata};
 use crate::tool::room::CalculateRoomGeometry;
 
 /// Ordered and reliable, so an older snapshot cannot replace a newer one and
@@ -27,25 +28,14 @@ pub struct MapChannel;
 /// rebuilds a second.
 const RESEND_INTERVAL: f32 = 0.25;
 
-/// Bytes, because [`Feature`] is a typetag trait object that cannot be cloned
-/// into a message.
-///
-/// JSON is knowingly temporary: it is what `typetag` gives for free, and the
-/// compiled map format is where it stops being acceptable.
-#[derive(Serialize, Deserialize, Debug, Clone)]
+/// The blueprint's RON text as bytes, since [`Feature`](crate::editor::editable::Feature) is an
+/// internally tagged typetag trait object that postcard cannot carry typed.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct MapSnapshot {
     pub blueprint: Vec<u8>,
     /// The server's [`FeatureTimeline::adoptions`]: a new count is another map, which a client takes
     /// whole, as opening it, rather than as an edit.
     pub opened: u64,
-}
-
-/// The map's settings, apart from its features so that changing one does not
-/// rebuild every client's map. Typed rather than bytes: nothing in it is
-/// internally tagged, so postcard carries it.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct MetadataSnapshot {
-    pub metadata: SavedMetadata,
     /// The server's file's stem, which names a map with no display name; a client has no file.
     pub file: Option<String>,
 }
@@ -56,26 +46,6 @@ pub struct ServerMapFile(pub Option<String>);
 
 fn stem(file: Option<&CurrentFilePath>) -> Option<String> {
     Some(file?.path.as_ref()?.file_stem()?.to_string_lossy().into_owned())
-}
-
-/// Not the whole `FeatureTimeline`: selection, pending despawns and undo
-/// history are local.
-#[derive(Serialize)]
-struct Outgoing<'a> {
-    features: Vec<&'a Feature>,
-    order: &'a [FeatureId],
-    id_counter: u64,
-}
-
-/// [`Outgoing`]'s fields, owned. Unknown fields are refused, so
-/// `a_map_survives_the_round_trip` fails when one side gains a field the
-/// other lacks.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Incoming {
-    features: Vec<Feature>,
-    order: Vec<FeatureId>,
-    id_counter: u64,
 }
 
 pub struct MapSyncPlugin;
@@ -91,8 +61,6 @@ impl Plugin for MapSyncPlugin {
 
         app.register_message::<MapSnapshot>()
             .add_direction(NetworkDirection::ServerToClient);
-        app.register_message::<MetadataSnapshot>()
-            .add_direction(NetworkDirection::ServerToClient);
 
         app.init_resource::<LastMapSent>()
             .init_resource::<ServerMapFile>()
@@ -101,21 +69,23 @@ impl Plugin for MapSyncPlugin {
                 (
                     send_map_to_new_clients,
                     broadcast_map_changes,
-                    broadcast_metadata_changes,
+                    forget_the_servers_file.in_set(crate::common::net::NetSystems::Authority),
                     adopt_the_servers_map.in_set(crate::common::net::NetSystems::Client),
-                    adopt_the_servers_metadata,
                 ),
             );
     }
 }
 
 /// Bytes rather than a dirty flag: selecting a feature marks the timeline
-/// changed.
+/// changed, and the metadata panel marks the settings changed every frame it is open.
 #[derive(Resource, Default)]
 struct LastMapSent {
     blueprint: Vec<u8>,
+    file: Option<String>,
+    /// The settings as last encoded, so an open panel does not make every frame a change.
+    metadata: Option<SavedMetadata>,
     since: f32,
-    /// The timeline changed since the last look at the bytes. Latched rather
+    /// The map changed since the last look at the bytes. Latched rather
     /// than read off `is_changed` at send time, because this system runs every
     /// frame and a change made inside the resend window has aged out of
     /// `is_changed` by the time the window closes — the last frame of a drag
@@ -124,18 +94,9 @@ struct LastMapSent {
 }
 
 /// The one encoder for both the join snapshot and the broadcast.
-fn encode(timeline: &FeatureTimeline) -> Option<Vec<u8>> {
-    let snapshot = Outgoing {
-        features: timeline
-            .feature_order()
-            .iter()
-            .filter_map(|id| timeline.get_feature(id))
-            .collect(),
-        order: timeline.feature_order(),
-        id_counter: timeline.id_counter(),
-    };
-    match serde_json::to_vec(&snapshot) {
-        Ok(bytes) => Some(bytes),
+fn encode(timeline: &FeatureTimeline, metadata: &MapMetadata) -> Option<Vec<u8>> {
+    match save::to_text(timeline, metadata) {
+        Ok(text) => Some(text.into_bytes()),
         Err(error) => {
             error!("Could not encode the map to send: {error}");
             None
@@ -143,16 +104,24 @@ fn encode(timeline: &FeatureTimeline) -> Option<Vec<u8>> {
     }
 }
 
+fn decode(bytes: &[u8]) -> Result<save::LoadedBlueprint, String> {
+    save::parse(std::str::from_utf8(bytes).map_err(|e| e.to_string())?)
+}
+
 fn broadcast_map_changes(
     time: Res<Time>,
     timeline: Res<FeatureTimeline>,
+    metadata: Res<MapMetadata>,
+    file: Option<Res<CurrentFilePath>>,
     server: Option<Single<&Endpoint, With<Server>>>,
     mut last: ResMut<LastMapSent>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     let Some(server) = server else { return Ok(()) };
 
-    last.pending |= timeline.is_changed();
+    let settings_changed = metadata.is_changed() && !last.metadata.as_ref().is_some_and(|sent| sent.matches(&metadata));
+    let file_changed = file.as_ref().is_some_and(|file| file.is_changed());
+    last.pending |= timeline.is_changed() || settings_changed || file_changed;
     last.since += time.delta_secs();
     if last.since < RESEND_INTERVAL {
         return Ok(());
@@ -163,15 +132,18 @@ fn broadcast_map_changes(
     }
     last.pending = false;
 
-    let Some(blueprint) = encode(&timeline) else { return Ok(()) };
-    if blueprint == last.blueprint {
+    let Some(blueprint) = encode(&timeline, &metadata) else { return Ok(()) };
+    let file = stem(file.as_deref());
+    last.metadata = Some(SavedMetadata::of(&metadata));
+    if blueprint == last.blueprint && file == last.file {
         return Ok(());
     }
 
     last.since = 0.0;
     last.blueprint = blueprint.clone();
+    last.file = file.clone();
     debug!("Map changed; sending {} bytes to everyone", blueprint.len());
-    sender.send::<_, MapChannel>(&MapSnapshot { blueprint, opened: timeline.adoptions() }, &server, &NetworkTarget::All)?;
+    sender.send::<_, MapChannel>(&MapSnapshot { blueprint, opened: timeline.adoptions(), file }, &server, &NetworkTarget::All)?;
     Ok(())
 }
 
@@ -188,67 +160,27 @@ fn send_map_to_new_clients(
         return Ok(());
     }
 
-    let Some(blueprint) = encode(&timeline) else { return Ok(()) };
-    let message = MapSnapshot { blueprint, opened: timeline.adoptions() };
-    let settings = MetadataSnapshot { metadata: SavedMetadata::of(&metadata), file: stem(file.as_deref()) };
-
+    let Some(blueprint) = encode(&timeline, &metadata) else { return Ok(()) };
+    let message = MapSnapshot { blueprint, opened: timeline.adoptions(), file: stem(file.as_deref()) };
     for client in &joined {
         info!("Sending the map ({} bytes) to a new client", message.blueprint.len());
         sender.send_to_entities::<_, MapChannel>(&message, core::iter::once(client))?;
-        sender.send_to_entities::<_, MapChannel>(&settings, core::iter::once(client))?;
     }
     Ok(())
 }
 
-/// Small enough to send on every change, so no resend interval; compared by
-/// value because the panel marks the metadata changed every frame it is open.
-fn broadcast_metadata_changes(
-    metadata: Res<MapMetadata>,
-    file: Option<Res<CurrentFilePath>>,
-    server: Option<Single<&Endpoint, With<Server>>>,
-    mut last: Local<Option<MetadataSnapshot>>,
-    mut sender: crate::common::net_transport::ToClients,
-) -> Result {
-    let Some(server) = server else { return Ok(()) };
-    if !metadata.is_changed() && !file.as_ref().is_some_and(|file| file.is_changed()) {
-        return Ok(());
-    }
-    let current = MetadataSnapshot { metadata: SavedMetadata::of(&metadata), file: stem(file.as_deref()) };
-    if last.as_ref() == Some(&current) {
-        return Ok(());
-    }
-    *last = Some(current.clone());
-    sender.send::<_, MapChannel>(&current, &server, &NetworkTarget::All)?;
-    Ok(())
+fn forget_the_servers_file(mut file: ResMut<ServerMapFile>) {
+    file.set_if_neq(ServerMapFile(None));
 }
 
-/// Gated on authority for the same reason as [`adopt_the_servers_map`].
-fn adopt_the_servers_metadata(
-    role: Res<NetRole>,
-    mut receivers: Query<&mut MessageReceiver<MetadataSnapshot>>,
-    mut metadata: ResMut<MapMetadata>,
-    mut file: ResMut<ServerMapFile>,
-) {
-    if role.is_authority() {
-        file.set_if_neq(ServerMapFile(None));
-        return;
-    }
-    for mut receiver in &mut receivers {
-        for message in receiver.receive() {
-            file.set_if_neq(ServerMapFile(message.file));
-            if SavedMetadata::of(&metadata) != message.metadata {
-                *metadata = message.metadata.into_metadata();
-            }
-        }
-    }
-}
-
-/// Gated on authority rather than on having a receiver: a listen server has
+/// In the client set rather than gated on having a receiver: a listen server has
 /// one too, and adopting its own map would despawn what it is replicating.
 fn adopt_the_servers_map(
     role: Res<NetRole>,
     mut receivers: Query<&mut MessageReceiver<MapSnapshot>>,
     mut timeline: ResMut<FeatureTimeline>,
+    mut metadata: ResMut<MapMetadata>,
+    mut file: ResMut<ServerMapFile>,
     mut bake: MessageWriter<CalculateRoomGeometry>,
     // Adopting is a visible rebuild, so an identical map is skipped.
     mut last: Local<Vec<u8>>,
@@ -265,35 +197,34 @@ fn adopt_the_servers_map(
         for message in receiver.receive() {
             let another_map = *opened != Some(message.opened);
             *opened = Some(message.opened);
+            file.set_if_neq(ServerMapFile(message.file));
             if message.blueprint == *last {
                 continue;
             }
             *last = message.blueprint.clone();
-            let incoming: Incoming = match serde_json::from_slice(&message.blueprint) {
+            let incoming = match decode(&message.blueprint) {
                 Ok(incoming) => incoming,
                 Err(error) => {
                     error!("The server's map would not decode: {error}");
                     continue;
                 }
             };
+            let features = incoming.timeline.feature_order().len();
             match another_map {
-                true => info!("Adopting the server's map: {} feature(s)", incoming.features.len()),
-                false => debug!("Adopting the server's changed map: {} feature(s)", incoming.features.len()),
+                true => info!("Adopting the server's map: {features} feature(s)"),
+                false => debug!("Adopting the server's changed map: {features} feature(s)"),
             }
 
-            let features = incoming
-                .features
-                .into_iter()
-                .map(|feature| (feature.id(), feature))
-                .collect();
-            // No history: a client must not undo the server's map.
-            let theirs = FeatureTimeline::from_parts(features, incoming.order, incoming.id_counter);
-            // Another map is opened, as on the server, so what was kept for the old one is evicted.
+            if !SavedMetadata::of(&incoming.metadata).matches(&metadata) {
+                *metadata = incoming.metadata;
+            }
+            // No history: a client must not undo the server's map. Another map is opened, as on
+            // the server, so what was kept for the old one is evicted.
             let rooms_touched = if another_map {
-                timeline.adopt(theirs);
+                timeline.adopt(incoming.timeline);
                 true
             } else {
-                timeline.adopt_changes(theirs)
+                timeline.adopt_changes(incoming.timeline)
             };
             // Read a frame later, after `sync_entities` has given the features
             // entities; a bake this frame would bake nothing. This covers a map
@@ -313,10 +244,52 @@ mod tests {
     use crate::editor::editable::PointRef;
     use crate::editor::editor_room::EditorRoom;
 
-    /// Fails if the settings cannot cross the wire. Lightyear encodes with
-    /// postcard, which refuses what JSON would accept.
+    fn room(at: f32) -> Box<EditorRoom> {
+        Box::new(EditorRoom::from_point_refs(PointRef::absolute(at, 0.0, at), PointRef::absolute(at + 2.0, 3.0, at + 2.0)))
+    }
+
+    /// Fails if a snapshot cannot cross the wire, which Lightyear encodes with postcard.
     #[test]
-    fn the_settings_survive_the_wire_encoding() {
+    fn a_snapshot_survives_the_wire_encoding() {
+        let mut timeline = FeatureTimeline::default();
+        timeline.apply_feature(room(0.0));
+        let sent = MapSnapshot { blueprint: encode(&timeline, &MapMetadata::default()).unwrap(), opened: 2, file: Some("harvest".into()) };
+        let bytes = postcard::to_allocvec(&sent).expect("the snapshot would not encode");
+        let received: MapSnapshot = postcard::from_bytes(&bytes).expect("the snapshot would not decode");
+        assert_eq!(received, sent);
+    }
+
+    /// Fails if selecting a feature changes the encoded bytes, which would
+    /// broadcast the map on every click.
+    #[test]
+    fn only_an_edit_changes_the_bytes() {
+        let metadata = MapMetadata::default();
+        let mut timeline = FeatureTimeline::default();
+        let id = timeline.apply_feature(room(0.0));
+        let before = encode(&timeline, &metadata).expect("the map would not encode");
+
+        timeline.select(Some(id));
+        assert_eq!(
+            encode(&timeline, &metadata).as_deref(),
+            Some(before.as_slice()),
+            "selecting a feature would have re-sent the whole map"
+        );
+
+        timeline.apply_feature(room(10.0));
+        assert_ne!(
+            encode(&timeline, &metadata).as_deref(),
+            Some(before.as_slice()),
+            "an edit did not change what would be sent"
+        );
+    }
+
+    /// Fails if a feature or a setting does not survive the wire encoding; a missing `typetag`
+    /// registration shows up here rather than at compile time.
+    #[test]
+    fn a_map_survives_the_round_trip() {
+        let mut server = FeatureTimeline::default();
+        server.apply_feature(room(-4.0));
+        server.apply_feature(room(6.0));
         let mut metadata = MapMetadata::default();
         metadata.display_name = Some("Harvest".into());
         metadata.movement.gravity = 9.81;
@@ -325,72 +298,27 @@ mod tests {
             feature: crate::editor::editable::FeatureId::from_raw(3),
             copy: None,
         });
-        let sent = MetadataSnapshot { metadata: SavedMetadata::of(&metadata), file: Some("harvest".into()) };
-        let bytes = postcard::to_allocvec(&sent).expect("the settings would not encode");
-        let received: MetadataSnapshot =
-            postcard::from_bytes(&bytes).expect("the settings would not decode");
-        assert_eq!(received, sent);
+
+        let bytes = encode(&server, &metadata).expect("the map would not encode");
+        assert!(std::str::from_utf8(&bytes).unwrap().starts_with("Blueprint("), "the map is not sent as a blueprint's text");
+        let incoming = decode(&bytes).expect("the map would not decode");
+
+        assert_eq!(incoming.timeline.feature_order(), server.feature_order());
+        assert_eq!(incoming.timeline.id_counter(), server.id_counter());
+        assert!(SavedMetadata::of(&incoming.metadata).matches(&metadata), "the settings changed on the way");
     }
 
-    /// Fails if selecting a feature changes the encoded bytes, which would
-    /// broadcast the map on every click.
+    /// A settings change resends the map's text, so adopting it must rebuild no feature.
     #[test]
-    fn only_an_edit_changes_the_bytes() {
-        let mut timeline = FeatureTimeline::default();
-        let id = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(
-            PointRef::absolute(0.0, 0.0, 0.0),
-            PointRef::absolute(4.0, 3.0, 4.0),
-        )));
-        let before = encode(&timeline).expect("the map would not encode");
-
-        timeline.select(Some(id));
-        assert_eq!(
-            encode(&timeline).as_deref(),
-            Some(before.as_slice()),
-            "selecting a feature would have re-sent the whole map"
-        );
-
-        timeline.apply_feature(Box::new(EditorRoom::from_point_refs(
-            PointRef::absolute(10.0, 0.0, 10.0),
-            PointRef::absolute(14.0, 3.0, 14.0),
-        )));
-        assert_ne!(
-            encode(&timeline).as_deref(),
-            Some(before.as_slice()),
-            "an edit did not change what would be sent"
-        );
-    }
-
-    /// Fails if a feature does not survive the wire encoding; a missing
-    /// `typetag` registration shows up here rather than at compile time.
-    #[test]
-    fn a_map_survives_the_round_trip() {
+    fn a_settings_change_rebuilds_nothing() {
+        let mut client = FeatureTimeline::default();
         let mut server = FeatureTimeline::default();
-        server.apply_feature(Box::new(EditorRoom::from_point_refs(
-            PointRef::absolute(-4.0, 0.0, -4.0),
-            PointRef::absolute(4.0, 3.0, 4.0),
-        )));
-        server.apply_feature(Box::new(EditorRoom::from_point_refs(
-            PointRef::absolute(6.0, 0.0, -2.0),
-            PointRef::absolute(12.0, 3.0, 2.0),
-        )));
-
-        let snapshot = Outgoing {
-            features: server
-                .feature_order()
-                .iter()
-                .filter_map(|id| server.get_feature(id))
-                .collect(),
-            order: server.feature_order(),
-            id_counter: server.id_counter(),
-        };
-        let bytes = serde_json::to_vec(&snapshot).expect("the map would not encode");
-        let incoming: Incoming =
-            serde_json::from_slice(&bytes).expect("the map would not decode");
-
-        assert_eq!(incoming.features.len(), 2);
-        assert_eq!(incoming.order, *server.feature_order());
-        assert_eq!(incoming.id_counter, server.id_counter());
+        server.apply_feature(room(0.0));
+        let mut metadata = MapMetadata::default();
+        client.adopt(decode(&encode(&server, &metadata).unwrap()).unwrap().timeline);
+        metadata.movement.gravity = 3.0;
+        let incoming = decode(&encode(&server, &metadata).unwrap()).unwrap();
+        assert!(!client.adopt_changes(incoming.timeline), "a gravity change rebuilt rooms");
     }
 
     /// Fails if adopting leaves the old map's entities standing, which looks
@@ -457,12 +385,7 @@ mod tests {
         let mut server = FeatureTimeline::default();
         server.apply_feature(room(0.0));
         server.apply_feature(room(10.0));
-        let copy = |server: &FeatureTimeline| {
-            let bytes = encode(server).unwrap();
-            let incoming: Incoming = serde_json::from_slice(&bytes).unwrap();
-            let features = incoming.features.into_iter().map(|feature| (feature.id(), feature)).collect();
-            FeatureTimeline::from_parts(features, incoming.order, incoming.id_counter)
-        };
+        let copy = |server: &FeatureTimeline| decode(&encode(server, &MapMetadata::default()).unwrap()).unwrap().timeline;
         app.world_mut().resource_mut::<FeatureTimeline>().adopt_changes(copy(&server));
         app.update();
         let rooms = |app: &mut App| -> Vec<Entity> {
@@ -497,16 +420,10 @@ mod tests {
             .object_mut()
             .set_entity(Some(Entity::from_raw_u32(41).unwrap()));
 
-        let snapshot = Outgoing {
-            features: server.feature_order().iter().filter_map(|id| server.get_feature(id)).collect(),
-            order: server.feature_order(),
-            id_counter: server.id_counter(),
-        };
-        let bytes = serde_json::to_vec(&snapshot).unwrap();
-        let incoming: Incoming = serde_json::from_slice(&bytes).unwrap();
+        let incoming = decode(&encode(&server, &MapMetadata::default()).unwrap()).unwrap();
 
         assert!(
-            incoming.features[0].object().entity().is_none(),
+            incoming.timeline.get_feature(&id).unwrap().object().entity().is_none(),
             "the server's entity id came across; the client would never spawn the feature"
         );
     }

@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::assets::{default_packs, Assets as PackAssets, PacksChanged};
 use crate::common::net::NetRole;
+use crate::common::postcard_sync::{manifest_path, PostcardFiles};
 use crate::common::resource::closure::{closure, match_roots};
 use crate::common::resource::session::SessionPack;
 use crate::common::resource::store::ObjectStore;
@@ -163,6 +164,8 @@ struct Served {
     named: Vec<Named>,
     saves: u64,
     lightmap: Option<u64>,
+    /// [`PostcardFiles::generation`] at the last rebuild.
+    postcards: u64,
     /// The map as the last round started.
     round: Option<(ManifestEntry, Vec<u8>)>,
     since: f32,
@@ -232,6 +235,13 @@ fn lightmap_entry(_: u64) -> Option<(ManifestEntry, Source)> {
     None
 }
 
+/// A printed card, listed by its slot so a client can put the set back in the map's order.
+fn postcard_entry(slot: usize, png: &[u8]) -> Option<(ManifestEntry, Source)> {
+    let hash = ContentHash::of(png);
+    let entry = ManifestEntry { key: ResourceKey { path: manifest_path(slot, hash)?, hash }, size: png.len() as u64, pack: "cache".into(), authors: Vec::new() };
+    Some((entry, Source::Bytes(png.to_vec())))
+}
+
 /// A stat a frame, rather than the closure, while a lightmap's file is awaited.
 #[cfg(not(target_arch = "wasm32"))]
 fn lightmap_on_disk(hash: u64) -> bool {
@@ -254,6 +264,7 @@ fn rebuild_the_manifest(
     editor: Option<Res<crate::prop::document::PropEditor>>,
     sun: Option<Res<crate::tool::sun_bake::SunBake>>,
     named: (Option<Res<crate::common::round_settings::ServerListing>>, Option<Res<crate::common::player_settings::PlayerSettings>>),
+    postcards: Option<Res<PostcardFiles>>,
     server: Option<Single<&Endpoint, With<Server>>>,
     mut packs_changed: MessageReader<PacksChanged>,
     mut served: ResMut<Served>,
@@ -266,9 +277,10 @@ fn rebuild_the_manifest(
 
     let saves = editor.map_or(0, |editor| editor.saves());
     let lightmap = sun.and_then(|sun| sun.baked_hash());
+    let postcard_generation = postcards.as_ref().map_or(0, |postcards| postcards.generation);
     served.pending |= timeline.as_ref().is_some_and(|timeline| timeline.is_changed()) || metadata.as_ref().is_some_and(|metadata| metadata.is_changed());
     // A kept map's lock mounted or unmounted changes the files served under the same names.
-    served.force |= !was_hosting || packs_changed || catalog.as_ref().is_some_and(|catalog| catalog.is_changed()) || saves != served.saves || lightmap != served.lightmap;
+    served.force |= !was_hosting || packs_changed || catalog.as_ref().is_some_and(|catalog| catalog.is_changed()) || saves != served.saves || lightmap != served.lightmap || postcard_generation != served.postcards;
     if let Some(hash) = served.lightmap_pending
         && lightmap_on_disk(hash)
     {
@@ -294,6 +306,7 @@ fn rebuild_the_manifest(
     served.named = described.named;
     served.saves = saves;
     served.lightmap = lightmap;
+    served.postcards = postcard_generation;
 
     // The live map is walked for what it names but not sent: it changes at frame rate and travels
     // as `map_sync`'s stream. Only a round's map is a file a client keeps.
@@ -342,6 +355,11 @@ fn rebuild_the_manifest(
         }
         Some((hash, None)) => served.lightmap_pending = Some(hash),
         None => {}
+    }
+    for (slot, png) in postcards.iter().flat_map(|postcards| postcards.pngs.iter().enumerate()) {
+        let Some((entry, source)) = postcard_entry(slot, png) else { continue };
+        sources.insert(entry.key.hash, source);
+        entries.push(entry);
     }
     let manifest = match Manifest::checked(entries) {
         Ok(manifest) => manifest,
@@ -838,7 +856,7 @@ fn mount_when_everything_is_stored(
     }
     record_rounds(&root, &role, &mut fetch, &manifest);
 
-    // Only changed paths, and never a round's map or a lightmap, which no loader reads; else each
+    // Only changed paths, and never a round's map or a generated file, which no loader reads; else each
     // round start would reload every table and drop every bake on every client.
     let only = assets.session().map(|before| {
         let differs = |entry: &ManifestEntry, other: &Manifest| other.get(&entry.key.path).is_none_or(|known| known.key.hash != entry.key.hash);
@@ -847,7 +865,7 @@ fn mount_when_everything_is_stored(
             .iter()
             .filter(|entry| differs(entry, &before.manifest))
             .chain(before.manifest.entries.iter().filter(|entry| differs(entry, &manifest)))
-            .filter(|entry| !matches!(entry.key.kind(), ResourceKind::Blueprint | ResourceKind::Lightmap))
+            .filter(|entry| entry.key.kind() != ResourceKind::Blueprint && !entry.key.kind().is_generated())
             .map(|entry| entry.key.path.to_string())
             .collect();
         paths.sort();

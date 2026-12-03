@@ -176,7 +176,7 @@ fn keep(session: &SessionPack, server: &str, root: &Path) -> Result<PathBuf, Str
     let requires: Vec<Required> = manifest
         .entries
         .iter()
-        .filter(|entry| !matches!(entry.key.kind(), ResourceKind::Blueprint | ResourceKind::Lightmap))
+        .filter(|entry| entry.key.kind() != ResourceKind::Blueprint && !entry.key.kind().is_generated())
         .map(Required::of)
         .collect();
     let write = |relative: &str, bytes: &[u8]| -> Result<(), String> {
@@ -186,7 +186,7 @@ fn keep(session: &SessionPack, server: &str, root: &Path) -> Result<PathBuf, Str
     };
 
     let mut files = std::collections::BTreeMap::new();
-    for entry in manifest.entries.iter().filter(|entry| entry.key.kind() != ResourceKind::Lightmap) {
+    for entry in manifest.entries.iter().filter(|entry| !entry.key.kind().is_generated()) {
         let bytes = session.read(entry.key.path.as_str()).map_err(|e| e.to_string())?;
         let bytes = match entry.key == map.key {
             // The round's map carries no lock; the copy is written with one, so it opens as it played.
