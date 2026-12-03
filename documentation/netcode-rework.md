@@ -43,34 +43,78 @@ Owns: `src/common/net.rs`, `src/common/net_transport.rs` (the `Replicate` system
 `run_if(is_remote_client)` call site, the `Replicate` insert sites (`path_walker.rs`, `score.rs`,
 `net_bodies.rs`, `spray.rs`).
 
-- [ ] Add system sets in `net.rs`: `NetSystems::Authority`, `NetSystems::Client`, and
-      `NetSystems::Replayable` / `NetSystems::NotReplayed` for `FixedUpdate` (the latter
-      `run_if(not(is_in_rollback))`, which the systems audit's B3 added by hand). Configure each
-      set once per schedule it is used in (`PreUpdate`, `FixedPreUpdate`, `FixedUpdate`,
-      `Update`, `PostUpdate`) in `NetPlugin`.
-- [ ] Consider making `NetRole` a Bevy `State` with a computed `Side` state (`Authority`,
+- [x] Add system sets in `net.rs`: `NetSystems::Authority`, `NetSystems::Client`, and
+      `NetSystems::NotReplayed` (`run_if(not(is_in_rollback))`, which the systems audit's B3
+      added by hand). No `Replayable` set: replaying is what an unmarked system already does, so
+      the set would carry no condition. Set conditions belong to one schedule, so configuring
+      them in `NetPlugin` alone left them unconfigured in tests that add a plugin without it, and
+      in every `OnEnter`/`OnExit` schedule. Instead `net::ensure_sets(app)`, called by each plugin
+      that uses a set, configures the main schedules once each (`PreUpdate`, `FixedPreUpdate`,
+      `FixedUpdate`, `FixedPostUpdate`, `Update`, `PostUpdate`), and
+      `app.net_sets_in(OnEnter(...))` configures any other schedule. Both are idempotent.
+- [x] Consider making `NetRole` a Bevy `State` with a computed `Side` state (`Authority`,
       `Client`), so role changes get `OnEnter`/`OnExit` instead of `resource_changed::<NetRole>`
       checks. `apply_net_requests` stays the one writer, through `NextState`. Decide in the
       session; the sets work either way.
-- [ ] Move every gated system into a set. `DamageSystems` is configured `in_set(Authority)` as a
-      whole rather than per system.
-- [ ] A test that builds a client app with the game plugins and fails if any system in
+      **Decided: `NetRole` stays a resource.** A state is applied in `StateTransition`, a frame
+      section after the request, so the transport (which opens and closes links on the change)
+      and the rest of the frame would see the old role for part of a frame. About eight systems
+      react to the change today, and each needs the change itself rather than an entry or exit (two
+      reset a `Local`, three despawn or reset on any change, including client to another
+      client). The run conditions treat a missing `NetRole` as a closed game, which tests and
+      tools rely on; `in_state` on a state nobody registered is false instead. And about 60
+      systems read `Res<NetRole>` for the data it carries (host, port).
+- [x] Move every gated system into a set. `DamageSystems` is configured `in_set(Authority)` as a
+      whole rather than per system. A system whose body returned early on the role became a set
+      member too (the client's send and receive halves, the phase announcements, resource sync's
+      client steps, `clear_projectiles`, the respawn timers and body hand-out). A system that does
+      different work on each side, or something on both before it asks, still asks
+      `NetRole::is_authority()` inside: `reset_for_play`, `leave_play`, the match cycle's
+      `OnEnter` systems, `see_shots`, `log_the_chat`, `share_our_spray`, `forget_the_postcards`,
+      `adopt_the_servers_metadata`, `report_nav`, the editor panels and the round prep.
+- [x] A test that builds a client app with the game plugins and fails if any system in
       `NetSystems::Authority` ran (a counting run condition, or a schedule walk).
-- [ ] One `Networked` marker, required by `Projectile`, `Ragdoll`, `CarouselBody`, `WorldProp`,
+      `a_client_runs_no_authority_system` initializes every schedule, records each authority
+      system's last-run tick, runs into Play and over some ticks, and compares.
+      `every_schedule_with_a_net_set_configures_it` fails for a set used in a schedule nobody
+      configured (both in `src/game/mod.rs`).
+- [x] One `Networked` marker, required by `Projectile`, `Ragdoll`, `CarouselBody`, `WorldProp`,
       `SprayAt`, `Standing` and path-walker bodies. One system,
       `replicate_what_is_networked`, inserts `Replicate::to_clients(NetworkTarget::All)` on
       `(With<Networked>, Without<Replicate>)` while hosting. Player bodies keep their own insert,
       since they carry `PredictionTarget` and `ControlledBy`.
-- [ ] Hosting is native only. On `wasm32`: `NetRole::Listen` does not exist (`#[cfg]` on the
+      `Player` requires the marker too, which covers path walkers, bots and the host's own
+      body; only a client's body (`spawn_body_for`) keeps its own insert, since that one carries
+      `PredictionTarget` and `ControlledBy`. A host's body and its bots stood up while solo are
+      now sent when it starts hosting, as props already were.
+- [x] Hosting is native only. On `wasm32`: `NetRole::Listen` does not exist (`#[cfg]` on the
       variant, so code that matches it fails to compile there rather than at runtime),
       `ServerPlugins` and server-only sync systems are not added, the Multiplayer menu has no
       Host entry, and `--serve` is rejected by clap. LAN discovery's server half is already
       native only.
-- [ ] Update CLAUDE.md: the "Ask `NetRole::is_authority()`" rule becomes "put it in a set", and
+      `NetRequest::Host` and `ConnectMode::Host` are cfg'd out with it; `NetRole::hosting_port`
+      answers "am I hosting" on both targets. Not added on wasm: `ServerPlugins`, the server's
+      netcode and UDP imports, and `replicate_what_is_networked`. The per-feature send systems
+      (`send_hits`, `announce_the_phase`, `send_map_to_new_clients` and the rest) are still added:
+      they find no `Server` entity on wasm and do nothing, and `ToClients` validates there because
+      `ClientPlugins` also inserts `NetworkingMetadata`. Cutting them out needs a `cfg` at each of
+      about fifteen `add_systems` sites, or a hosting-only set; area B or C can take it if it
+      matters. LAN discovery's sockets are native only, but its systems matched `Listen`; they now
+      ask `hosting_port`, which is always `None` on wasm. The wasm probe went
+      from 13 errors to 12, since `ServerUdpIo` is no longer imported there.
+- [x] Update CLAUDE.md: the "Ask `NetRole::is_authority()`" rule becomes "put it in a set", and
       "Which end of the wire this is" states that a browser never hosts.
 
 Done when: `grep -rn "run_if(has_authority)"` finds only the set configuration, one system adds
 `Replicate` to non-player entities, and the tests pass.
+
+For the later areas: a new system that runs on one side goes in `NetSystems::Authority` or
+`NetSystems::Client`; its plugin calls `crate::common::net::ensure_sets(app)` and, for a schedule
+other than the main ones, `app.net_sets_in(schedule)`. A new replicated entity requires
+`Networked`. Area A also changed `net_transport.rs` outside its `Replicate` systems (the
+`ServerPlugins` and server-import `cfg`s), and the client-side halves of `match_phase.rs`,
+`match_state.rs`, `map_sync.rs`, `postcard_sync.rs` and `resource/sync.rs` now carry
+`in_set` rather than an early return.
 
 ## B. Content on the wire (phase 1)
 

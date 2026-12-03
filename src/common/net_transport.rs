@@ -108,7 +108,6 @@ impl Plugin for NetTransportPlugin {
     fn build(&self, app: &mut App) {
         let tick_duration = one_tick();
 
-        crate::common::net::ensure_sets(app);
         app
             // Tied to Lightyear's tick so the two clocks cannot drift apart.
             .insert_resource(Time::<Fixed>::from_hz(TICK_HZ))
