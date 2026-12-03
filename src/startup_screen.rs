@@ -115,6 +115,8 @@ pub struct StartupSteps {
     pub picture_ready: bool,
     pub rooms: Option<BakeStatus>,
     pub light: Option<BakeStatus>,
+    /// The material library has bakes queued or running.
+    pub materials_baking: bool,
     /// Frames in a row quicker than [`QUICK_FRAME_SECONDS`].
     pub quick_frames: u32,
     /// Real seconds since the screen went up.
@@ -130,6 +132,7 @@ const PICTURE_WEIGHT: f32 = 1.0;
 const ROOMS_WEIGHT: f32 = 2.0;
 const LIGHT_WEIGHT: f32 = 2.0;
 const SETTLE_WEIGHT: f32 = 1.0;
+const MATERIALS_WEIGHT: f32 = 1.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct StartupProgress {
@@ -158,6 +161,7 @@ impl StartupSteps {
             && self.picture_ready
             && settled(self.rooms.as_ref())
             && settled(self.light.as_ref())
+            && !self.materials_baking
             && self.quick_frames >= QUICK_FRAMES
     }
 
@@ -170,13 +174,15 @@ impl StartupSteps {
             + f32::from(u8::from(self.picture_ready)) * PICTURE_WEIGHT
             + bake_fraction(self.rooms.as_ref()) * ROOMS_WEIGHT
             + bake_fraction(self.light.as_ref()) * LIGHT_WEIGHT
+            + f32::from(u8::from(!self.materials_baking)) * MATERIALS_WEIGHT
             + settle * SETTLE_WEIGHT;
-        let total = WARM_UP_WEIGHT + PICTURE_WEIGHT + ROOMS_WEIGHT + LIGHT_WEIGHT + SETTLE_WEIGHT;
+        let total = WARM_UP_WEIGHT + PICTURE_WEIGHT + ROOMS_WEIGHT + LIGHT_WEIGHT + MATERIALS_WEIGHT + SETTLE_WEIGHT;
         let line = match () {
             _ if !self.warmed_up() => get!("startup.compiling"),
             _ if !self.picture_ready => get!("startup.background"),
             _ if !settled(self.rooms.as_ref()) => get!("startup.rooms"),
             _ if !settled(self.light.as_ref()) => get!("startup.light"),
+            _ if self.materials_baking => get!("startup.materials"),
             _ => get!("startup.settling"),
         };
         StartupProgress { fraction: (done / total).clamp(0.0, 1.0), line }
@@ -326,6 +332,7 @@ fn watch_the_steps(
     asset_server: Option<Res<AssetServer>>,
     actions: Res<Actions>,
     bakes: Option<Res<BakeProgress>>,
+    library: Option<Res<crate::material::library::MaterialLibrary>>,
     mut frames_up: Local<u32>,
 ) {
     let delta = time.delta_secs();
@@ -350,6 +357,7 @@ fn watch_the_steps(
     }
     steps.rooms = bakes.as_deref().and_then(|bakes| bakes.get(BakeKind::Rooms)).cloned();
     steps.light = bakes.as_deref().and_then(|bakes| bakes.get(BakeKind::Sunlight)).cloned();
+    steps.materials_baking = library.is_some_and(|library| library.busy());
     steps.quick_frames = match delta < QUICK_FRAME_SECONDS {
         true => steps.quick_frames.saturating_add(1),
         false => 0,

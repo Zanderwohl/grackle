@@ -6,15 +6,17 @@
 //! Grackle's menus around them go through the lang layer. Previews are baked on Bevy's own device
 //! ([`gpu`]) and fall back to texture-graph's CPU path until it exists.
 //!
-//! Undo is whole-graph snapshots taken when the editor is idle, as the map's is: texture-graph
+//! Undo is whole-document snapshots taken when the editor is idle, as the map's is: texture-graph
 //! queues its edits as commands and has no history of its own.
 
 pub mod gpu;
 pub mod library;
 pub mod picker;
 pub mod pit;
+pub mod prop_textures;
 pub mod sky;
 pub mod ui;
+pub mod uses;
 
 use std::path::{Path, PathBuf};
 
@@ -32,16 +34,31 @@ const UNDO_DEPTH: usize = 256;
 /// Square; the panel offers others.
 const PREVIEW_SIZE: u32 = 512;
 
+/// What a `.tgraph` holds that the editor edits: the graph, and the file's tags, which say which
+/// pickers offer it ([`uses`]).
+#[derive(Clone, Debug, Default)]
+pub struct Document {
+    pub graph: Graph,
+    pub tags: Vec<String>,
+}
+
+impl Document {
+    pub fn new(graph: Graph) -> Self {
+        Self { graph, tags: Vec::new() }
+    }
+}
+
 /// Non-`Send`: the editor holds its host's texture registry as a trait object.
 pub struct MaterialEditor {
     pub editor: Editor,
     /// `None` until saved; a save then asks where.
     pub path: Option<PathBuf>,
-    undo: Vec<Graph>,
-    redo: Vec<Graph>,
-    /// The graph as of the last checkpoint, and its text. `Graph` has no `PartialEq`, so changes
-    /// are found by comparing text.
-    checkpoint: (Graph, String),
+    tags: Vec<String>,
+    undo: Vec<Document>,
+    redo: Vec<Document>,
+    /// The document as of the last checkpoint, and its text. `Graph` has no `PartialEq`, so
+    /// changes are found by comparing text.
+    checkpoint: (Document, String),
     /// The text as last opened or saved, which is what dirty is measured from.
     clean: String,
     /// Set when an edit lands; the checkpoint waits for idle.
@@ -55,14 +72,15 @@ impl Default for MaterialEditor {
         let mut material = Self {
             editor: Editor::new(None, PREVIEW_SIZE),
             path: None,
+            tags: Vec::new(),
             undo: Vec::new(),
             redo: Vec::new(),
-            checkpoint: (Graph::new(), String::new()),
+            checkpoint: (Document::default(), String::new()),
             clean: String::new(),
             unsettled: false,
             saved_names: Vec::new(),
         };
-        material.open(Graph::new(), None);
+        material.open(Document::default(), None);
         material
     }
 }
@@ -71,9 +89,29 @@ fn text_of(graph: &Graph) -> String {
     ron::to_string(graph).unwrap_or_default()
 }
 
+fn text_of_document(graph: &Graph, tags: &[String]) -> String {
+    format!("{}\n{tags:?}", text_of(graph))
+}
+
 impl MaterialEditor {
     pub fn graph(&self) -> &Graph {
         &self.editor.graph
+    }
+
+    pub fn tags(&self) -> &[String] {
+        &self.tags
+    }
+
+    /// An edit, undone like one to the graph.
+    pub fn set_tags(&mut self, tags: Vec<String>) {
+        if tags != self.tags {
+            self.tags = tags;
+            self.unsettled = true;
+        }
+    }
+
+    pub fn document(&self) -> Document {
+        Document { graph: self.editor.graph.clone(), tags: self.tags.clone() }
     }
 
     /// Changed since it was opened or saved, as of the last checkpoint.
@@ -101,11 +139,12 @@ impl MaterialEditor {
             return;
         }
         self.unsettled = false;
-        let text = text_of(&self.editor.graph);
+        let text = text_of_document(&self.editor.graph, &self.tags);
         if text == self.checkpoint.1 {
             return;
         }
-        let before = std::mem::replace(&mut self.checkpoint, (self.editor.graph.clone(), text));
+        let now = self.document();
+        let before = std::mem::replace(&mut self.checkpoint, (now, text));
         self.undo.push(before.0);
         if self.undo.len() > UNDO_DEPTH {
             self.undo.remove(0);
@@ -117,13 +156,13 @@ impl MaterialEditor {
         // An edit not yet checkpointed is the step being undone.
         self.checkpoint_when_idle(true);
         let Some(previous) = self.undo.pop() else { return };
-        self.redo.push(self.editor.graph.clone());
+        self.redo.push(self.document());
         self.show(previous);
     }
 
     pub fn redo(&mut self) {
         let Some(next) = self.redo.pop() else { return };
-        self.undo.push(self.editor.graph.clone());
+        self.undo.push(self.document());
         self.show(next);
     }
 
@@ -133,31 +172,32 @@ impl MaterialEditor {
     /// The canvas the panels draw on is added here if the graph lacks it. The panels would add it
     /// themselves on their first frame, and that is housekeeping rather than an edit: counted, a
     /// file would read as changed the moment it opened, and undo would take the canvas away.
-    fn show(&mut self, graph: Graph) {
+    fn show(&mut self, document: Document) {
         let canvas = self.editor.ui.active_canvas.clone();
-        let lacks_canvas = !graph.canvases.contains_key(&canvas);
-        self.editor.ui.push(EditCmd::Replace(graph));
+        let lacks_canvas = !document.graph.canvases.contains_key(&canvas);
+        self.editor.ui.push(EditCmd::Replace(document.graph));
         if lacks_canvas {
             self.editor.ui.push(EditCmd::AddCanvas(canvas));
         }
         self.editor.end_frame();
-        self.checkpoint = (self.editor.graph.clone(), text_of(&self.editor.graph));
+        self.tags = document.tags;
+        self.checkpoint = (self.document(), text_of_document(&self.editor.graph, &self.tags));
         self.unsettled = false;
     }
 
     /// A different document: history does not carry over.
-    pub fn open(&mut self, graph: Graph, path: Option<PathBuf>) {
+    pub fn open(&mut self, document: Document, path: Option<PathBuf>) {
         self.undo.clear();
         self.redo.clear();
         self.path = path;
-        self.show(graph);
+        self.show(document);
         self.clean = self.checkpoint.1.clone();
     }
 
     /// Back to what is on disk, as one undo step.
-    pub fn revert_to(&mut self, saved: Graph) {
+    pub fn revert_to(&mut self, saved: Document) {
         self.checkpoint_when_idle(true);
-        self.undo.push(self.editor.graph.clone());
+        self.undo.push(self.document());
         self.redo.clear();
         self.show(saved);
         self.clean = self.checkpoint.1.clone();
@@ -175,30 +215,31 @@ impl MaterialEditor {
 }
 
 /// The file's stem is its name, as a prop's is.
-pub fn to_text(graph: &Graph, path: &Path) -> Result<String, String> {
+pub fn to_text(document: &Document, path: &Path) -> Result<String, String> {
     let name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
     let metadata = FileMetadata {
         name,
         written_by: format!("grackle {}", env!("CARGO_PKG_VERSION")),
+        tags: document.tags.clone(),
         ..Default::default()
     };
-    texture_graph_core::save_to_string(&TextureGraphFile::new(metadata, graph.clone()))
+    texture_graph_core::save_to_string(&TextureGraphFile::new(metadata, document.graph.clone()))
         .map_err(|e| e.to_string())
 }
 
 /// Authoring side, so `std::fs`; the game will read materials through `Assets`.
-pub fn save(path: &Path, graph: &Graph) -> Result<(), String> {
-    let text = to_text(graph, path)?;
+pub fn save(path: &Path, document: &Document) -> Result<(), String> {
+    let text = to_text(document, path)?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-pub fn load(path: &Path) -> Result<Graph, String> {
+pub fn load(path: &Path) -> Result<Document, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     texture_graph_core::load_from_str(&text)
-        .map(|file| file.graph)
+        .map(|file| Document { graph: file.graph, tags: file.metadata.tags })
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
@@ -276,11 +317,14 @@ impl Plugin for MaterialEditorPlugin {
             .init_resource::<library::MaterialLibrary>()
             .init_resource::<pit::Pit>()
             // Ungated: rooms are drawn in the editor and in a round alike.
-            .add_systems(Update, (publish_saved_materials, forget_materials_for_new_packs, library::paint_rooms).chain())
+            .add_systems(Update, (publish_saved_materials, forget_materials_for_new_packs, library::paint_rooms, library::run_bakes).chain())
             .add_systems(Update, library::bake_a_material_for_joining.run_if(in_state(AppMode::Joining)))
             // Ungated: it has to run in whatever mode the process started in.
             .add_systems(Update, start_in_the_material_editor)
             .add_systems(Update, picker::publish_choices.run_if(in_state(AppMode::Editor)))
+            .add_systems(Update, prop_textures::publish_choices.run_if(in_state(AppMode::Prop)))
+            // Ungated: a prop is drawn in every mode that shows one.
+            .add_systems(Update, prop_textures::texture_prop_surfaces.after(forget_materials_for_new_packs))
             .add_systems(OnEnter(AppMode::Material), share_bevys_gpu)
             .add_plugins((gpu::MaterialGpuPlugin, ui::MaterialUiPlugin, sky::SkyPlugin));
     }
@@ -352,8 +396,23 @@ mod tests {
         let mut material = MaterialEditor::default();
         edited(&mut material);
         let path = Path::new("assets/user/materials/round_trip.tgraph");
-        let text = to_text(material.graph(), path).expect("writes");
-        let read = texture_graph_core::load_from_str(&text).expect("reads").graph;
-        assert_eq!(text_of(&read), text_of(material.graph()));
+        material.set_tags(vec!["props".into()]);
+        let text = to_text(&material.document(), path).expect("writes");
+        let read = texture_graph_core::load_from_str(&text).expect("reads");
+        assert_eq!(text_of(&read.graph), text_of(material.graph()));
+        assert_eq!(read.metadata.tags, ["props"]);
+    }
+
+    #[test]
+    fn changing_the_tags_is_an_undo_step() {
+        let mut material = MaterialEditor::default();
+        material.set_tags(vec!["props".into()]);
+        material.checkpoint_when_idle(true);
+        assert!(material.dirty());
+        material.undo();
+        assert!(material.tags().is_empty());
+        assert!(!material.dirty());
+        material.redo();
+        assert_eq!(material.tags(), ["props"]);
     }
 }

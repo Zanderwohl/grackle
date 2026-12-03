@@ -6,12 +6,12 @@ use std::collections::{BTreeSet, HashMap};
 use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts, EguiTextureHandle};
 
-use super::gpu::{BakedTextures, BevyDevice};
+use bevy::tasks::{futures_lite::future, Task};
+
 use super::library::MaterialLibrary;
 use super::pit::{Pit, PIT};
 use super::sky::Sky;
 use super::{FILE_EXTENSION, MATERIALS_DIR};
-use crate::common::assets::Assets as PackAssets;
 use crate::common::palette::Palette;
 use crate::common::picker::{every_in_packs, picker_button, Choice, PickerKind};
 use crate::common::sky::SKYBOX;
@@ -42,26 +42,21 @@ pub fn material_names() -> BTreeSet<String> {
 pub(super) struct PickerState {
     open: bool,
     materials: Vec<String>,
+    /// The folders, read again on opening; the list before stands until it lands.
+    listing: Option<Task<Vec<String>>>,
     /// So a material baked again after a save frees the preview it had.
     registered: HashMap<String, AssetId<Image>>,
 }
 
 /// The directory is read again each time a picker opens, so a material saved since is there.
-/// Bakes at most one material a frame, so opening onto a big pack does not stall.
-#[allow(clippy::too_many_arguments)]
+/// Previews are baked off the main thread ([`super::library::run_bakes`]) and shown as each lands.
 pub(super) fn publish_choices(
     mut contexts: EguiContexts,
     mut state: Local<PickerState>,
     mut library: ResMut<MaterialLibrary>,
-    mut baked: ResMut<BakedTextures>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
-    packs: Res<PackAssets>,
-    device: BevyDevice,
     palette: Res<Palette>,
     sky: Res<Sky>,
     pit: Res<Pit>,
-    // Baking waits on the GPU gate; see `gpu::submitting`.
-    _main_thread: bevy::ecs::system::NonSendMarker,
 ) {
     let Ok(ctx) = contexts.ctx_mut() else { return };
     // Both taken every frame, so a flag left by one does not outlive its frame.
@@ -72,11 +67,16 @@ pub(super) fn publish_choices(
     }
     if !state.open {
         state.open = true;
-        state.materials = every_in_packs(MATERIALS_DIR, FILE_EXTENSION);
+        state.listing = Some(super::uses::list_offered(|uses| uses.maps));
     }
-
-    if let Some(name) = state.materials.iter().find(|name| !library.has_looked_for(name)) {
-        library.ensure(name, &packs, &device, &mut baked, &mut standard);
+    if let Some(listing) = &mut state.listing
+        && let Some(names) = future::block_on(future::poll_once(listing))
+    {
+        state.materials = names;
+        state.listing = None;
+    }
+    for name in &state.materials {
+        library.request(name);
     }
 
     let state = &mut *state;
@@ -126,24 +126,17 @@ pub(super) fn publish_choices(
     MATERIALS.publish(ctx, materials);
 }
 
-/// Bakes at most one material a frame.
-#[allow(clippy::too_many_arguments)]
+/// Previews are baked off the main thread and shown as each lands.
 pub(super) fn show_material_library(
     mut contexts: EguiContexts,
     mut library: ResMut<crate::common::library::Library>,
     mut materials: ResMut<MaterialLibrary>,
-    mut baked: ResMut<BakedTextures>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
-    packs: Res<PackAssets>,
-    device: BevyDevice,
     // So a material baked again after a save frees the preview it had.
     mut registered: Local<HashMap<String, AssetId<Image>>>,
-    // Baking waits on the GPU gate; see `gpu::submitting`.
-    _main_thread: bevy::ecs::system::NonSendMarker,
 ) {
     let names: Vec<String> = library.entries().iter().map(|entry| entry.name.clone()).collect();
-    if let Some(name) = names.iter().find(|name| !materials.has_looked_for(name)) {
-        materials.ensure(name, &packs, &device, &mut baked, &mut standard);
+    for name in &names {
+        materials.request(name);
     }
     let pictures: HashMap<String, AssetId<Image>> =
         names.iter().filter_map(|name| Some((name.clone(), materials.get(name)?.color_map()))).collect();

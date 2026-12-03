@@ -105,6 +105,7 @@ fn panels(
             if material.dirty() {
                 ui.label("*");
             }
+            uses_ui(ui, &mut material);
         });
     });
 
@@ -181,7 +182,7 @@ fn handle_files(
     recent: &mut RecentFiles,
 ) {
     if action == Some(FileAction::New) {
-        material.open(texture_graph_core::Graph::new(), None);
+        material.open(super::Document::default(), None);
     }
 
     if let Some(result) = dialog.result.lock().unwrap().take() {
@@ -202,12 +203,12 @@ fn handle_files(
         Some(FileAction::SaveAs) => ask_where_to_save(material, dialog),
         // Written straight away, so it is in the Library and a Save does not ask where.
         Some(FileAction::Create(item)) => {
-            let graph = texture_graph_core::Graph::new();
-            match item.make_folder().and_then(|()| save(&item.path, &graph)) {
+            let document = super::Document::default();
+            match item.make_folder().and_then(|()| save(&item.path, &document)) {
                 Ok(()) => {
                     info!("Made the material {}", item.path.display());
                     recent.saved(DocumentKind::Material, &item.path);
-                    material.open(graph, Some(item.path));
+                    material.open(document, Some(item.path));
                 }
                 Err(e) => error!("Could not make the material {}: {e}", item.path.display()),
             }
@@ -232,16 +233,16 @@ fn handle_files(
 
 fn open_material(material: &mut MaterialEditor, path: PathBuf, titled: bool) {
     match load(&path) {
-        Ok(graph) => {
+        Ok(document) => {
             info!("Opened material {path:?}");
-            material.open(graph, titled.then_some(path));
+            material.open(document, titled.then_some(path));
         }
         Err(e) => error!("Opening the material: {e}"),
     }
 }
 
 fn save_to(material: &mut MaterialEditor, path: PathBuf, recent: &mut RecentFiles) {
-    match save(&path, material.graph()) {
+    match save(&path, &material.document()) {
         Ok(()) => {
             info!("Saved material to {path:?}");
             recent.saved(DocumentKind::Material, &path);
@@ -265,4 +266,19 @@ fn ask_where_to_save(material: &MaterialEditor, dialog: &MaterialFileDialog) {
             *slot.lock().unwrap() = Some(DialogResult::Save(handle.path().to_path_buf()));
         }
     });
+}
+
+/// Which pickers offer the open material: its file's tags, saved with it. The last one checked
+/// cannot be unchecked, since a file tagged with neither is offered for maps.
+fn uses_ui(ui: &mut egui::Ui, material: &mut MaterialEditor) {
+    let mut uses = super::uses::Uses::of(material.tags());
+    ui.separator();
+    ui.label(get!("material.uses.label"));
+    let changed = ui.add_enabled(!uses.maps || uses.props, egui::Checkbox::new(&mut uses.maps, get!("material.uses.maps"))).changed()
+        | ui.add_enabled(!uses.props || uses.maps, egui::Checkbox::new(&mut uses.props, get!("material.uses.props"))).changed();
+    if changed {
+        let mut tags = material.tags().to_vec();
+        uses.write_into(&mut tags);
+        material.set_tags(tags);
+    }
 }

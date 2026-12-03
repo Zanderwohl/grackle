@@ -102,8 +102,15 @@ pub fn describe(path: &LogicalPath, bytes: &[u8]) -> Result<Described, String> {
         | ResourceKind::Attribution
         | ResourceKind::Lightmap => Ok(Described::default()),
         ResourceKind::Prop => {
-            crate::prop::document::parse(text()?).map_err(|e| e.to_string())?;
-            Ok(Described::default())
+            let doc = crate::prop::document::parse(text()?).map_err(|e| e.to_string())?;
+            let mut textures: Vec<&str> = doc
+                .features
+                .iter()
+                .filter_map(|feature| feature.op.surface()?.texture.map(|texture| texture.name.as_str()))
+                .collect();
+            textures.sort();
+            textures.dedup();
+            Ok(Described { named: textures.into_iter().map(|name| Named::Material(name.to_owned())).collect(), authors: Vec::new() })
         }
     }
 }

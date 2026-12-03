@@ -1,6 +1,9 @@
 //! The material for things with no lightmap: standard, with the ambient scaled and the sun added
 //! from the mesh's `MeshTag` ([`crate::common::air_light::pack`]). A mesh with no tag draws as plain
 //! standard. See documentation/sun.md.
+//!
+//! A material with a [`Triplanar`] texture samples it on the three planes of the mesh's own space,
+//! blended by the normal, rather than through the mesh's UVs; prop surfaces are drawn this way.
 
 use bevy::asset::embedded_asset;
 use bevy::pbr::{ExtendedMaterial, MaterialExtension};
@@ -19,6 +22,42 @@ pub struct AirLit {
     /// force for the play view; the rest is padding.
     #[uniform(101)]
     pub filter: UVec4,
+    /// `x` is repeats per meter of the mesh's own space, 0 leaving the textures below unread; `y`
+    /// is 1 when there is a normal map, since the fallback image is no flat normal.
+    #[uniform(102)]
+    pub triplanar: Vec4,
+    /// Multiplies the base color, in sRGB.
+    #[texture(103)]
+    #[sampler(104)]
+    pub triplanar_color: Option<Handle<Image>>,
+    /// glTF-packed: roughness in green, metallic in blue, in place of the base's.
+    #[texture(105)]
+    #[sampler(106)]
+    pub triplanar_metallic_roughness: Option<Handle<Image>>,
+    /// Texture-graph's convention: green points down the image.
+    #[texture(107)]
+    #[sampler(108)]
+    pub triplanar_normal: Option<Handle<Image>>,
+}
+
+/// A texture-graph material's three maps, laid on by [`AirLit::set_triplanar`].
+pub struct Triplanar {
+    /// Meters of the mesh's own space one repeat covers.
+    pub tile: f32,
+    /// [`crate::prop::surface::PlaneTurns::packed`].
+    pub turns: u32,
+    pub color: Option<Handle<Image>>,
+    pub metallic_roughness: Option<Handle<Image>>,
+    pub normal: Option<Handle<Image>>,
+}
+
+impl AirLit {
+    pub fn set_triplanar(&mut self, maps: Triplanar) {
+        self.triplanar = Vec4::new(1.0 / maps.tile, if maps.normal.is_some() { 1.0 } else { 0.0 }, maps.turns as f32, 0.0);
+        self.triplanar_color = maps.color;
+        self.triplanar_metallic_roughness = maps.metallic_roughness;
+        self.triplanar_normal = maps.normal;
+    }
 }
 
 impl MaterialExtension for AirLit {
