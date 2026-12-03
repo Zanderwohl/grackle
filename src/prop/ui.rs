@@ -2754,16 +2754,28 @@ fn stand_in_ui(ui: &mut Ui, editor: &mut PropEditor) {
     }
 }
 
-/// The stand-in is the prop's; the lights are this machine's (see [`crate::prop::lighting`]).
 fn context_ui(ui: &mut Ui, editor: &mut PropEditor, lighting: &mut crate::prop::lighting::PropLighting) {
-    use crate::prop::lighting::LightPreset;
+    use crate::prop::lighting::{LightPreset, PropLighting};
     egui::ScrollArea::vertical().show(ui, |ui| {
         section(ui, "stand_in", get!("prop.context.stand_in"), |ui| stand_in_ui(ui, editor));
         section(ui, "presets", get!("prop.context.light_presets"), |ui| {
+            // The lights before the last preset, kept until they are edited past it.
+            let id = egui::Id::new("prop_context_before_preset");
+            let before = ui.data(|d| d.get_temp::<(PropLighting, PropLighting)>(id));
             ui.horizontal_wrapped(|ui| {
                 for preset in LightPreset::ALL {
                     if ui.button(preset.name()).clicked() {
-                        *lighting = preset.lighting();
+                        let applied = preset.lighting();
+                        ui.data_mut(|d| d.insert_temp(id, (lighting.clone(), applied.clone())));
+                        *lighting = applied;
+                    }
+                }
+                if let Some((before, applied)) = before {
+                    if *lighting != applied {
+                        ui.data_mut(|d| d.remove::<(PropLighting, PropLighting)>(id));
+                    } else if ui.button(get!("prop.context.undo_preset")).clicked() {
+                        *lighting = before;
+                        ui.data_mut(|d| d.remove::<(PropLighting, PropLighting)>(id));
                     }
                 }
             });
@@ -2771,16 +2783,16 @@ fn context_ui(ui: &mut Ui, editor: &mut PropEditor, lighting: &mut crate::prop::
         section(ui, "sun", get!("prop.context.sun"), |ui| {
             egui::Grid::new("prop_context_sun").num_columns(2).show(ui, |ui| {
                 ui.label(get!("prop.context.azimuth"));
-                ui.add(egui::DragValue::new(&mut lighting.sun.azimuth).range(0.0..=360.0).speed(1.0).suffix("°"));
+                ui.add(egui::DragValue::new(&mut lighting.sun.azimuth).range(0.0..=360.0).speed(1.0).suffix("°").clamp_existing_to_range(false));
                 ui.end_row();
                 ui.label(get!("prop.context.altitude"));
-                ui.add(egui::DragValue::new(&mut lighting.sun.altitude).range(-90.0..=90.0).speed(0.5).suffix("°"));
+                ui.add(egui::DragValue::new(&mut lighting.sun.altitude).range(-90.0..=90.0).speed(0.5).suffix("°").clamp_existing_to_range(false));
                 ui.end_row();
                 ui.label(get!("prop.context.intensity"));
-                ui.add(egui::DragValue::new(&mut lighting.sun_intensity).range(0.0..=100_000.0).speed(10.0).suffix(" lx"));
+                ui.add(egui::DragValue::new(&mut lighting.sun_intensity).range(0.0..=100_000.0).speed(10.0).suffix(" lx").clamp_existing_to_range(false));
                 ui.end_row();
                 ui.label(get!("prop.context.ambient"));
-                ui.add(egui::DragValue::new(&mut lighting.ambient).range(0.0..=5_000.0).speed(1.0));
+                ui.add(egui::DragValue::new(&mut lighting.ambient).range(0.0..=5_000.0).speed(1.0).clamp_existing_to_range(false));
                 ui.end_row();
             });
         });
@@ -2790,7 +2802,7 @@ fn context_ui(ui: &mut Ui, editor: &mut PropEditor, lighting: &mut crate::prop::
                 vec3_ui(ui, get!("prop.context.position"), &mut lamp.at, 0.05, " m");
                 ui.horizontal(|ui| {
                     ui.label(get!("prop.context.intensity"));
-                    ui.add(egui::DragValue::new(&mut lamp.intensity).range(0.0..=100_000_000.0).speed(5_000.0).suffix(" lm"));
+                    ui.add(egui::DragValue::new(&mut lamp.intensity).range(0.0..=100_000_000.0).speed(5_000.0).suffix(" lm").clamp_existing_to_range(false));
                 });
                 ui.horizontal(|ui| {
                     ui.label(get!("prop.context.color"));

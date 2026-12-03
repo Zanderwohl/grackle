@@ -71,8 +71,7 @@ fn retag(entity: Entity, tag: Option<u32>, current: Option<Mut<MeshTag>>, comman
     }
 }
 
-/// The prop stage takes the prop editor's own; the other modes light their own scenes, so they
-/// keep the default.
+/// Other modes light their own scenes, so they keep the default.
 fn follow_the_map_ambient(
     mode: Res<State<AppMode>>,
     brightness: Res<Brightness>,

@@ -151,6 +151,11 @@ pub struct Thumbnails {
 }
 
 impl Thumbnails {
+    /// Every directional light in the world lights a studio while it is up.
+    pub fn is_sitting(&self) -> bool {
+        self.sitting.is_some()
+    }
+
     pub fn prop(&self, name: &str) -> Option<&Handle<Image>> {
         self.props.get(name)
     }

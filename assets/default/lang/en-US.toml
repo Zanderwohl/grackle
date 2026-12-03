@@ -1652,6 +1652,7 @@ no_figure = "None"
 [prop.context]
 stand_in = "Stand-in"
 light_presets = "Light Presets"
+undo_preset = "Undo Preset"
 sun = "Sun"
 lamps = "Lamps"
 azimuth = "Azimuth"

@@ -20,8 +20,7 @@ pub const LAMPS: usize = 3;
 
 const WHITE: [f32; 3] = [1.0, 1.0, 1.0];
 
-/// How long the lights stay unchanged before they are written, so a drag on a number is one
-/// write.
+/// Seconds unchanged before the lights are written, so a drag is one write.
 const WRITE_AFTER_SECONDS: f32 = 0.5;
 
 #[derive(Resource, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -76,7 +75,6 @@ impl LightPreset {
 
     pub fn lighting(self) -> PropLighting {
         match self {
-            // The map's default sun, with the lamps off.
             LightPreset::Daytime => PropLighting {
                 sun: SunPosition::default(),
                 sun_intensity: 8_000.0,
@@ -108,7 +106,6 @@ pub(crate) struct PropSun;
 #[derive(Component)]
 pub(crate) struct PropLamp(pub usize);
 
-/// The stage lights; the caller marks them as its own.
 pub(crate) fn spawn_lights(commands: &mut Commands, marker: impl Bundle + Clone) {
     commands.spawn((marker.clone(), PropSun, DirectionalLight { shadow_maps_enabled: false, ..default() }));
     for index in 0..LAMPS {
@@ -120,15 +117,18 @@ pub(crate) fn spawn_lights(commands: &mut Commands, marker: impl Bundle + Clone)
     }
 }
 
-/// Every frame the stage is up, writing only what differs, so a light just spawned is set too.
+/// A directional light reaches every render layer, so the sun is off while a thumbnail is taken.
+/// The studio's camera has its own ambient.
 pub(crate) fn follow_the_lighting(
     lighting: Res<PropLighting>,
+    thumbnails: Option<Res<crate::prop::thumbnail::Thumbnails>>,
     mut sun: Query<(&mut DirectionalLight, &mut Transform), (With<PropSun>, Without<PropLamp>)>,
     mut lamps: Query<(&PropLamp, &mut PointLight, &mut Transform), Without<PropSun>>,
 ) {
+    let lux = if thumbnails.is_some_and(|t| t.is_sitting()) { 0.0 } else { lighting.sun_intensity };
     for (mut light, mut transform) in &mut sun {
-        if light.illuminance != lighting.sun_intensity {
-            light.illuminance = lighting.sun_intensity;
+        if light.illuminance != lux {
+            light.illuminance = lux;
         }
         let wanted = sun_transform(lighting.sun);
         if *transform != wanted {
@@ -167,7 +167,7 @@ fn path(profile: Profile) -> PathBuf {
     Path::new(USER_PACK).join(file)
 }
 
-/// Reads and writes the lights' file. The app binary only, so tests write nothing.
+/// The app binary only, so tests write nothing.
 pub struct PropLightingFilePlugin;
 
 impl Plugin for PropLightingFilePlugin {
@@ -187,7 +187,6 @@ struct LightingFile {
     written: Option<PropLighting>,
 }
 
-/// Defaults if there is no file, which is a first run; a warning if it will not read.
 fn load_the_lighting(profile: Option<Res<Profile>>, mut lighting: ResMut<PropLighting>, mut file: ResMut<LightingFile>) {
     let at = path(profile.as_deref().copied().unwrap_or_default());
     if let Ok(text) = std::fs::read_to_string(&at) {

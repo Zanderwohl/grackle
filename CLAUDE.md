@@ -1332,8 +1332,10 @@ Lamps. **The lights are this machine's, not the prop's** ([`lighting.rs`](src/pr
 point lights reaching 200 m, each with a place, lumens and a color. Opening another prop keeps
 them; they are written to `assets/user/prop_lighting.toml` (`prop_lighting-{n}.toml` for
 `--profile N`) half a second after the last change, by `PropLightingFilePlugin`, the app binary
-only. The presets (Daytime, Studio) replace all of it. The animation editor stands on the same
-stage, so it is lit the same way.
+only. The presets (Daytime, Studio) replace all of it, and Undo Preset puts back what was there
+until the lights are edited. The sun is off while a thumbnail is taken, since a directional light
+reaches every render layer. The animation editor stands on the same stage, so it is lit the same
+way.
 
 **The stand-in** ([`stand_in.rs`](src/prop/stand_in.rs)) is the Context tab's first section:
 whether a body is shown and its class, saved in

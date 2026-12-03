@@ -4,15 +4,25 @@
 
 use bevy_egui::egui::{Response, Ui};
 
-/// Edits an sRGB color with channels in 0–1. Written back only on a change, so an untouched
-/// color keeps its digits.
+/// Edits an sRGB color with channels in 0–1. Only a channel whose byte changed is written back,
+/// so an untouched channel keeps its digits.
 pub fn srgb_button(ui: &mut Ui, srgb: &mut [f32; 3]) -> Response {
-    let mut bytes = to_bytes(*srgb);
+    let before = to_bytes(*srgb);
+    let mut bytes = before;
     let response = ui.color_edit_button_srgb(&mut bytes);
     if response.changed() {
-        *srgb = from_bytes(bytes);
+        write_back(srgb, before, bytes);
     }
     response
+}
+
+fn write_back(srgb: &mut [f32; 3], before: [u8; 3], after: [u8; 3]) {
+    let picked = from_bytes(after);
+    for channel in 0..3 {
+        if before[channel] != after[channel] {
+            srgb[channel] = picked[channel];
+        }
+    }
 }
 
 fn to_bytes(srgb: [f32; 3]) -> [u8; 3] {
@@ -42,6 +52,14 @@ mod tests {
             let shown = bevy::prelude::Color::srgb(stored[0], stored[1], stored[2]).to_srgba().to_u8_array();
             assert_eq!(&shown[..3], &typed, "the renderer reads the stored numbers as the same color");
         }
+    }
+
+    #[test]
+    fn an_untouched_channel_keeps_its_digits() {
+        let mut srgb = [0.3, 0.5, 0.7];
+        let before = to_bytes(srgb);
+        write_back(&mut srgb, before, [200, before[1], before[2]]);
+        assert_eq!(srgb, [200.0 / 255.0, 0.5, 0.7]);
     }
 
     #[test]
