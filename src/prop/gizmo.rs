@@ -28,7 +28,7 @@ use crate::prop::plane::shown_plane_under;
 use crate::prop::feature::{Axis, Evaluated};
 use crate::prop::refs::CurveRef;
 use crate::prop::reference::{corner_under, edge_under, point_under, segment_under, Pointer};
-use crate::prop::tool::{accepts, stood_for, unpick, ActiveTool};
+use crate::prop::tool::{accepts, stood_for, takes_as_path, unpick, ActiveTool};
 use crate::prop::solid::{Shape, MIN_EXTENT};
 use crate::tool::tool_helpers::{closest_param_on_axis, ray_point_distance};
 
@@ -494,12 +494,16 @@ fn pick_in_the_viewport(
     let double = last_click.take().is_some_and(|(pick, at)| Some(&pick) == under.as_ref() && now - at < DOUBLE_CLICK_SECONDS);
     if double && let Some(pick) = &under {
         // Again on the same edge goes round the other face instead.
-        let again = last_loop.take().filter(|last| last.edge == *pick);
+        let again = last_loop.take().filter(|last| last.edge == *pick && last.still_stands(editor.picks()));
+        let into_a_path = match tool.task {
+            None => true,
+            Some(task) => takes_as_path(task, editor.picks(), &tool.marks, pick, editor.doc(), &build.evaluated),
+        };
         let beside = match &again {
             Some(last) => Beside::AwayFrom(&last.face),
             None => Beside::Toward(face.as_ref()),
         };
-        if let Some(round) = face_loop(&build.evaluated, pick, beside) {
+        if let Some(round) = face_loop(&build.evaluated, pick, beside).filter(|_| into_a_path) {
             // Only what the last loop added goes, so picks made before it stay.
             for gone in again.iter().flat_map(|last| &last.added).filter(|gone| *gone != pick) {
                 if editor.picks().contains(gone) {
@@ -507,7 +511,7 @@ fn pick_in_the_viewport(
                 }
             }
             let added = pick_the_loop(&mut tool, &mut editor, &build.evaluated, &round.picks);
-            *last_loop = Some(LastLoop { edge: pick.clone(), face: round.face, added });
+            *last_loop = Some(LastLoop { edge: pick.clone(), face: round.face, added, after: editor.picks().to_vec() });
             return;
         }
     }
@@ -534,6 +538,20 @@ struct LastLoop {
     edge: Pick,
     face: GeomRef,
     added: Vec<Pick>,
+    /// The selection as the loop left it.
+    after: Vec<Pick>,
+}
+
+impl LastLoop {
+    /// Whether the selection is as the loop left it, but perhaps for the
+    /// edge, which the first click of another double-click toggles. Anything
+    /// else picked or dropped since means the loop is the user's now.
+    fn still_stands(&self, picks: &[Pick]) -> bool {
+        let without = |list: &'_ [Pick]| -> bevy::platform::collections::HashSet<Pick> {
+            list.iter().filter(|p| **p != self.edge).cloned().collect()
+        };
+        without(picks) == without(&self.after)
+    }
 }
 
 /// Seconds between two clicks on one edge that pick its face's loop.
@@ -832,6 +850,25 @@ fn draw(
 
 #[cfg(test)]
 mod tests {
+    use super::LastLoop;
+
+    #[test]
+    fn a_loop_stands_until_the_selection_changes() {
+        use crate::prop::document::Pick;
+        use crate::prop::feature::Axis;
+        use crate::prop::reference::{Element, GeomRef, Source};
+        use crate::prop::feature::PropFeatureId;
+        let edge = Pick::Axis(Axis::X);
+        let rest = [Pick::Axis(Axis::Y), Pick::Axis(Axis::Z)];
+        let face = GeomRef { element: Element::Face(0), source: Source { feature: PropFeatureId(0), copies: vec![] } };
+        let after = vec![edge.clone(), rest[0].clone(), rest[1].clone()];
+        let last = LastLoop { edge: edge.clone(), face, added: after.clone(), after };
+        assert!(last.still_stands(&[edge.clone(), rest[0].clone(), rest[1].clone()]));
+        assert!(last.still_stands(&[rest[1].clone(), rest[0].clone()]), "without the edge, in any order");
+        assert!(!last.still_stands(&[]), "cleared");
+        assert!(!last.still_stands(&[edge, rest[0].clone()]), "one dropped");
+    }
+
     use super::*;
 
     fn box_shape() -> Shape {
