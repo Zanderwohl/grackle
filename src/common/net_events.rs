@@ -10,7 +10,7 @@ use lightyear::prelude::*;
 
 use crate::common::damage::{DamageDealt, Died};
 use crate::common::effects::Effect;
-use crate::common::net::{has_authority, is_remote_client};
+use crate::common::net::NetSystems;
 use crate::game::ragdoll::RagdollShove;
 
 /// Unordered: two numbers drawn in the wrong order is imperceptible. Reliable:
@@ -21,6 +21,7 @@ pub struct NetEventsPlugin;
 
 impl Plugin for NetEventsPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_channel::<EventChannel>(ChannelSettings {
             mode: ChannelMode::UnorderedReliable(ReliableSettings::default()),
             ..default()
@@ -43,7 +44,7 @@ impl Plugin for NetEventsPlugin {
 
         app.add_systems(
             Update,
-            (send_hits, send_deaths, send_effects, send_shoves).run_if(has_authority),
+            (send_hits, send_deaths, send_effects, send_shoves).in_set(NetSystems::Authority),
         );
         // `PreUpdate`: shoves are read in `FixedUpdate`, which runs before
         // `Update`, so receiving in `Update` would land a frame late.
@@ -51,7 +52,7 @@ impl Plugin for NetEventsPlugin {
             PreUpdate,
             (receive_hits, receive_deaths, receive_effects, receive_shoves)
                 .after(MessageSystems::Receive)
-                .run_if(is_remote_client),
+                .in_set(NetSystems::Client),
         );
     }
 }

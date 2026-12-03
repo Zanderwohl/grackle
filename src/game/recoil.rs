@@ -12,7 +12,7 @@ use bevy::prelude::*;
 
 use crate::common::damage::PlayerId;
 use crate::common::effects::Effect;
-use crate::common::net::{has_authority, is_remote_client, NetRole};
+use crate::common::net::{NetRole, NetSystems};
 use crate::common::weapon::{Ammo, AmmoState, Cadence, Equipped, WeaponAction, WeaponCatalog, WeaponId};
 use crate::game::condition::Condition;
 use crate::game::held::{perform_weapon_clips, HeldModel, Performance, WeaponClip};
@@ -32,6 +32,7 @@ pub struct RecoilPlugin;
 
 impl Plugin for RecoilPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         app.add_message::<ShotSeen>()
             .add_systems(
@@ -39,13 +40,13 @@ impl Plugin for RecoilPlugin {
                 announce_shots
                     .after(pull_trigger)
                     .run_if(crate::common::app_mode::simulating)
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             )
             .init_resource::<crate::game::sights::Rechamber>()
             .add_systems(
                 Update,
                 (
-                    (see_shots, guess_our_shots.run_if(is_remote_client)),
+                    (see_shots, guess_our_shots.in_set(NetSystems::Client)),
                     start_recoil,
                     crate::game::sights::time_the_rechamber,
                 )

@@ -58,6 +58,7 @@ pub struct SkeletonPlugin;
 
 impl Plugin for SkeletonPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         crate::common::assets::ensure_packs_changed(app);
         app
@@ -91,7 +92,7 @@ impl Plugin for SkeletonPlugin {
             .add_systems(Update, (
                 describe_player_bodies
                     .run_if(crate::common::app_mode::simulating)
-                    .run_if(crate::common::net::has_authority),
+                    .in_set(crate::common::net::NetSystems::Authority),
                 // Not gated on `AppMode::Play`: a replicated body can arrive
                 // before this process has finished entering the round, and a
                 // body that misses its rig stays invisible.
@@ -145,6 +146,7 @@ pub struct GameTimePlugin;
 
 impl Plugin for GameTimePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app
             .init_resource::<AnimationClock>()
             // On the tick: every viewer of a body has to agree on the clock.
@@ -155,7 +157,7 @@ impl Plugin for GameTimePlugin {
                     advance_animation_clock,
                     // After the step, since it advances on the ground the step covered.
                     advance_gaits.after(step_player),
-                ).run_if(not(lightyear::prelude::is_in_rollback)),
+                ).in_set(crate::common::net::NetSystems::NotReplayed),
                 follow_stance.after(step_player),
             ).run_if(crate::common::app_mode::simulating))
         ;

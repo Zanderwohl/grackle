@@ -29,6 +29,7 @@ lazy_static! {
 pub struct EditorStepsPlugin;
 impl Plugin for EditorStepsPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         app
             .init_resource::<FeatureTimeline>()
@@ -56,13 +57,13 @@ impl Plugin for EditorStepsPlugin {
             // `sync_entities`, `handle_edits` and `assign_sides` are deliberately ungated so an edit lands
             // mid-match.
             .add_systems(Update, (
-                FeatureTimeline::undo_redo_shortcuts.run_if(in_state(AppMode::Editor)).run_if(crate::common::net::has_authority),
+                FeatureTimeline::undo_redo_shortcuts.run_if(in_state(AppMode::Editor)).in_set(crate::common::net::NetSystems::Authority),
                 FeatureTimeline::sync_entities,
                 FeatureTimeline::handle_edits,
                 assign_sides,
                 crate::editor::volume_order::place_volumes,
                 FeatureTimeline::draw_affected_gizmos.run_if(in_state(AppMode::Editor)),
-                checkpoint_when_idle.run_if(in_state(AppMode::Editor)).run_if(crate::common::net::has_authority),
+                checkpoint_when_idle.run_if(in_state(AppMode::Editor)).in_set(crate::common::net::NetSystems::Authority),
             ).chain())
         ;
     }

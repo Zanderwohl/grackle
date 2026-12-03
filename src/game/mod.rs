@@ -127,6 +127,7 @@ pub struct GamePlugin;
 
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         crate::common::assets::ensure_packs_changed(app);
         app
@@ -228,7 +229,7 @@ impl Plugin for GamePlugin {
             // the next frame's fixed loop before `Update` does. Any later and
             // the latch's zero overwrites the spawn point's facing.
             .add_systems(PreUpdate, aim_the_view_at_our_body.run_if(in_state(AppMode::Play)))
-            .add_systems(PreUpdate, measure_eyes.run_if(crate::common::net::has_authority))
+            .add_systems(PreUpdate, measure_eyes.in_set(crate::common::net::NetSystems::Authority))
             .add_systems(RunFixedMainLoop, (
                 // Owns `Z`, and the digits and `Q` while it is up, so it reads them first.
                 crate::game::voice_menu::answer_the_voice_keys,

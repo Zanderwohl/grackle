@@ -9,7 +9,7 @@ use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
-use crate::common::net::{has_authority, NetRole};
+use crate::common::net::NetSystems;
 use crate::game::class_choice::ClassOptions;
 use crate::game::class_picker::ClassPicker;
 use crate::game::team_choice::{TeamChannel, TeamOptions};
@@ -36,6 +36,7 @@ pub struct PickingPlugin;
 
 impl Plugin for PickingPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.init_resource::<AtAPicker>().add_systems(
             Update,
             (
@@ -43,7 +44,7 @@ impl Plugin for PickingPlugin {
                 notice_the_pickers
                     .after(crate::game::team_choice::offer_teams)
                     .after(crate::game::class_choice::offer_classes),
-                hear_who_is_at_a_picker.run_if(has_authority),
+                hear_who_is_at_a_picker.in_set(NetSystems::Authority),
             )
                 .before(crate::game::net_bodies::give_bodies_to_whoever_needs_one),
         );
@@ -91,12 +92,14 @@ pub struct PickingSyncPlugin;
 
 impl Plugin for PickingSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.register_message::<PickerUp>().add_direction(NetworkDirection::ClientToServer);
         // After the choices, on the same ordered channel, so the server never hears a picker
         // close before the choice that closed it.
         app.add_systems(
             Update,
             send_whether_we_are_at_a_picker
+                .in_set(NetSystems::Client)
                 .after(notice_the_pickers)
                 .after(crate::game::team_choice::send_our_choice)
                 .after(crate::game::class_choice::send_our_choice),
@@ -105,13 +108,9 @@ impl Plugin for PickingSyncPlugin {
 }
 
 fn send_whether_we_are_at_a_picker(
-    role: Res<NetRole>,
     ours: Res<AtAPicker>,
     mut clients: Query<(Ref<Connected>, &mut MessageSender<PickerUp>), With<Client>>,
 ) {
-    if role.is_authority() {
-        return;
-    }
     for (connected, mut sender) in &mut clients {
         if ours.is_changed() || connected.is_added() {
             sender.send::<TeamChannel>(PickerUp(ours.0));

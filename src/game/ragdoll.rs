@@ -63,7 +63,7 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
-use crate::common::net::has_authority;
+use crate::common::net::NetSystems;
 use crate::common::class::ClassBuilds;
 use crate::common::skeleton::rig::{humanoid, Build, PosedBone, Scratch, BONES_ON_THE_STACK};
 use crate::common::damage::{falloff, PlayerId};
@@ -1293,6 +1293,9 @@ pub struct RagdollPlugin;
 
 impl Plugin for RagdollPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Play));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Weapon));
         app
             .add_message::<RagdollShove>()
             .add_message::<GibImpact>()
@@ -1309,18 +1312,18 @@ impl Plugin for RagdollPlugin {
                 raise_ragdolls
                     .after(announce_the_dead)
                     .before(reap_the_dead)
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
                 shove_ragdolls.after(DamageSystems::Deal),
                 // Not on replayed ticks: a corpse is not predicted.
-                (step_ragdolls, report_gib_impacts).chain().run_if(not(lightyear::prelude::is_in_rollback)),
-                retire_ragdolls.run_if(has_authority),
+                (step_ragdolls, report_gib_impacts).chain().in_set(NetSystems::NotReplayed),
+                retire_ragdolls.in_set(NetSystems::Authority),
             ).chain().run_if(crate::common::app_mode::simulating))
             // Ungated: a corpse arrives from the wire whenever, with no rig
             // until this runs.
             .add_systems(Update, dress_corpses_from_elsewhere)
             .add_systems(Update, hide_the_dying)
-            .add_systems(OnExit(AppMode::Play), clear_ragdolls.run_if(has_authority))
-            .add_systems(OnExit(AppMode::Weapon), clear_ragdolls.run_if(has_authority))
+            .add_systems(OnExit(AppMode::Play), clear_ragdolls.in_set(NetSystems::Authority))
+            .add_systems(OnExit(AppMode::Weapon), clear_ragdolls.in_set(NetSystems::Authority))
         ;
     }
 }

@@ -19,7 +19,7 @@ use crate::common::damage::{DamageDealt, DamageSource, Died, Healed, PlayerId};
 use crate::common::fonts::DisplayFont;
 use crate::common::game_rules::GameRules;
 use crate::common::match_phase::MatchPhase;
-use crate::common::net::{has_authority, NetRole};
+use crate::common::net::{NetRole, NetSystems};
 use crate::common::player_color::PlayerColor;
 use crate::common::round_settings::RoundSettings;
 use crate::common::swatch::Swatch;
@@ -192,6 +192,8 @@ pub struct ScorePlugin;
 
 impl Plugin for ScorePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(AppMode::Play));
         // Also `DamagePlugin`'s; here too for an app without weapons.
         app.add_message::<Died>()
             .add_message::<DamageDealt>()
@@ -207,16 +209,16 @@ impl Plugin for ScorePlugin {
                     .before(crate::game::death::reap_the_dead)
                     .in_set(DamageSystems::Resolve),
             )
-            .add_systems(Update, record_healing.run_if(in_state(AppMode::Play)).run_if(crate::common::match_phase::live).run_if(has_authority))
+            .add_systems(Update, record_healing.run_if(in_state(AppMode::Play)).run_if(crate::common::match_phase::live).in_set(NetSystems::Authority))
         .add_systems(
             Update,
             (keep_standings.run_if(standings_may_be_out_of_step), end_the_round_at_the_frag_limit)
                 .chain()
                 .run_if(in_state(AppMode::Play))
-                .run_if(has_authority),
+                .in_set(NetSystems::Authority),
         )
-        .add_systems(OnEnter(AppMode::Play), clear_standings.run_if(has_authority))
-        .add_systems(Update, end_the_round_at_the_time_limit.run_if(in_state(AppMode::Play)).run_if(has_authority))
+        .add_systems(OnEnter(AppMode::Play), clear_standings.in_set(NetSystems::Authority))
+        .add_systems(Update, end_the_round_at_the_time_limit.run_if(in_state(AppMode::Play)).in_set(NetSystems::Authority))
         .add_systems(
             Update,
             (spawn_the_scoreboard, fill_in_the_scoreboard).chain().run_if(in_state(AppMode::Play)),

@@ -269,6 +269,7 @@ impl<'a> TabViewer for TabViewerAndResources<'a> {
 pub struct EditorPanelPlugin;
 impl Plugin for EditorPanelPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         crate::common::recent_files::ensure(app);
         crate::common::library::ensure(app);
@@ -298,7 +299,7 @@ impl Plugin for EditorPanelPlugin {
                     .run_if(not(crate::common::library::showing(DocumentKind::Map))),
             )
             // Before the panel, so a chord is answered this frame.
-            .add_systems(Update, file_shortcuts.run_if(in_state(AppMode::Editor)).run_if(crate::common::net::has_authority))
+            .add_systems(Update, file_shortcuts.run_if(in_state(AppMode::Editor)).in_set(crate::common::net::NetSystems::Authority))
         ;
     }
 }

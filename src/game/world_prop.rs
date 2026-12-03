@@ -209,6 +209,9 @@ pub struct WorldPropPlugin;
 
 impl Plugin for WorldPropPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(AppMode::Play));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Play));
         crate::common::air_lit::ensure(app);
         app.add_message::<Healed>()
             .add_message::<PickupTaken>()
@@ -221,9 +224,9 @@ impl Plugin for WorldPropPlugin {
                 // editor as in a round. Authority-gated: see the module docs.
                 (sync_world_props, sync_weapon_pickups, kit_world_props)
                     .chain()
-                    .run_if(crate::common::net::has_authority),
+                    .in_set(crate::common::net::NetSystems::Authority),
             )
-            .add_systems(Update, drop_our_own_instances.run_if(crate::common::net::is_remote_client))
+            .add_systems(Update, drop_our_own_instances.in_set(crate::common::net::NetSystems::Client))
             // Not authority-gated, as the room rebuild beside it is not: a
             // client predicting its movement walks into its own copy.
             .add_systems(
@@ -250,7 +253,7 @@ impl Plugin for WorldPropPlugin {
                 act_on_bodies_touching_props
                     .in_set(crate::game::damage::DamageSystems::Deal)
                     .run_if(in_state(AppMode::Play))
-                    .run_if(crate::common::net::has_authority),
+                    .in_set(crate::common::net::NetSystems::Authority),
             )
             // With the bones on F6: both are what a body is measured against.
             .add_systems(
@@ -264,16 +267,16 @@ impl Plugin for WorldPropPlugin {
                 Update,
                 take_pickups
                     .run_if(in_state(AppMode::Play))
-                    .run_if(crate::common::net::has_authority),
+                    .in_set(crate::common::net::NetSystems::Authority),
             )
             // A round starts and ends with everything standing again.
             .add_systems(
                 OnEnter(AppMode::Play),
-                stand_everything_back_up.run_if(crate::common::net::has_authority),
+                stand_everything_back_up.in_set(crate::common::net::NetSystems::Authority),
             )
             .add_systems(
                 OnExit(AppMode::Play),
-                stand_everything_back_up.run_if(crate::common::net::has_authority),
+                stand_everything_back_up.in_set(crate::common::net::NetSystems::Authority),
             );
     }
 }

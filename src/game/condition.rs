@@ -95,13 +95,14 @@ pub struct ConditionPlugin;
 
 impl Plugin for ConditionPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_systems(
             FixedUpdate,
             (toggle_conditions, end_taunts)
                 .chain()
                 .before(crate::game::weapon::pull_trigger)
                 .run_if(crate::common::app_mode::simulating)
-                .run_if(crate::common::net::has_authority),
+                .in_set(crate::common::net::NetSystems::Authority),
         )
         .add_systems(
             Update,

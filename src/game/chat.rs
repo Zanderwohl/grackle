@@ -15,7 +15,7 @@ use crate::common::app_mode::AppMode;
 use crate::common::camera_filter::CameraFilter;
 use crate::common::damage::PlayerId;
 use crate::common::match_phase::{MatchNumber, MatchPhase};
-use crate::common::net::{has_authority, is_remote_client, NetRole};
+use crate::common::net::{NetRole, NetSystems};
 use crate::common::player_color::PlayerColor;
 use crate::common::player_settings::{ClientSettings, PlayerSettings};
 use crate::common::round_settings::RoundSettings;
@@ -362,6 +362,9 @@ pub struct ChatPlugin;
 
 impl Plugin for ChatPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(MatchPhase::Live));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(MatchPhase::PreGame));
         app.add_message::<SayChat>()
             .add_message::<SayVoice>()
             .add_message::<ChatEntry>()
@@ -375,10 +378,10 @@ impl Plugin for ChatPlugin {
                     hear_what_was_said,
                     (warn_of_the_time, warn_of_the_frags).run_if(in_state(AppMode::Play)).run_if(in_state(MatchPhase::Live)),
                 )
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             )
-            .add_systems(OnEnter(MatchPhase::Live), announce_the_start.run_if(has_authority))
-            .add_systems(OnEnter(MatchPhase::PreGame), start_the_log_over.run_if(has_authority))
+            .add_systems(OnEnter(MatchPhase::Live), announce_the_start.in_set(NetSystems::Authority))
+            .add_systems(OnEnter(MatchPhase::PreGame), start_the_log_over.in_set(NetSystems::Authority))
             .add_systems(Update, log_the_chat.after(hear_what_was_said))
             .add_systems(OnExit(AppMode::Play), forget_the_chat);
     }
@@ -590,6 +593,7 @@ pub struct ChatSyncPlugin;
 
 impl Plugin for ChatSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_message::<SayChat>().add_message::<SayVoice>().add_message::<ChatEntry>();
         app.add_channel::<ChatChannel>(ChannelSettings {
             mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
@@ -599,23 +603,19 @@ impl Plugin for ChatSyncPlugin {
         app.register_message::<SayChat>().add_direction(NetworkDirection::ClientToServer);
         app.register_message::<SayVoice>().add_direction(NetworkDirection::ClientToServer);
         app.register_message::<ChatEntry>().add_direction(NetworkDirection::ServerToClient);
-        app.add_systems(Update, (send_what_we_said, relay_the_chat.run_if(has_authority)));
-        app.add_systems(PreUpdate, receive_the_chat.after(MessageSystems::Receive).run_if(is_remote_client));
+        app.add_systems(Update, (send_what_we_said.in_set(NetSystems::Client), relay_the_chat.in_set(NetSystems::Authority)));
+        app.add_systems(PreUpdate, receive_the_chat.after(MessageSystems::Receive).in_set(NetSystems::Client));
     }
 }
 
 #[allow(clippy::type_complexity)]
 fn send_what_we_said(
-    role: Res<NetRole>,
     mut ours: MessageReader<SayChat>,
     mut our_voice: MessageReader<SayVoice>,
     mut clients: Query<(&mut MessageSender<SayChat>, &mut MessageSender<SayVoice>), (With<Client>, With<Connected>)>,
 ) {
     let said: Vec<SayChat> = ours.read().cloned().collect();
     let called: Vec<SayVoice> = our_voice.read().copied().collect();
-    if role.is_authority() {
-        return;
-    }
     for (mut sender, mut voice) in &mut clients {
         for say in &said {
             sender.send::<ChatChannel>(say.clone());

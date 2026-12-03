@@ -9,7 +9,7 @@ use crate::common::app_mode::AppMode;
 use crate::common::damage::{Damageable, PlayerId};
 use crate::common::game_rules::GameRules;
 use crate::common::match_phase::{phase_of, shows_the_cameras, Countdown, MatchNumber, MatchPhase, ServerPhase, ShotClock};
-use crate::common::net::{has_authority, is_remote_client, NetRole};
+use crate::common::net::{NetRole, NetSystems};
 use crate::common::round_settings::RoundSettings;
 use crate::game::bot::BotSeat;
 use crate::game::chat::{ChatEntry, RoundEvent};
@@ -85,6 +85,9 @@ pub struct MatchCyclePlugin;
 
 impl Plugin for MatchCyclePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(MatchPhase::PreGame));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(MatchPhase::PostGame));
         // After `GamePlugin`, which owns `AppMode`.
         app.add_sub_state::<MatchPhase>()
             .init_resource::<MatchCycle>()
@@ -103,7 +106,7 @@ impl Plugin for MatchCyclePlugin {
                     crate::game::rounds::stop_settling,
                     start_a_new_match,
                     crate::game::reset::reset_for_play,
-                    crate::game::score::clear_standings.run_if(has_authority),
+                    crate::game::score::clear_standings.in_set(NetSystems::Authority),
                     crate::game::kill_feed::forget_the_feed,
                     crate::game::kill_cam::end_the_kill_cam,
                 )
@@ -111,7 +114,7 @@ impl Plugin for MatchCyclePlugin {
             )
             .add_systems(OnEnter(MatchPhase::Live), crate::game::rounds::start_the_clock)
             .add_systems(OnExit(MatchPhase::Live), crate::game::rounds::record_the_round)
-            .add_systems(OnEnter(MatchPhase::PostGame), pick_the_winners.run_if(has_authority))
+            .add_systems(OnEnter(MatchPhase::PostGame), pick_the_winners.in_set(NetSystems::Authority))
             .add_systems(OnEnter(MatchPhase::BetweenRounds), (clear_the_field, crate::game::kill_cam::end_the_kill_cam).chain())
             .add_systems(
                 Update,
@@ -122,9 +125,9 @@ impl Plugin for MatchCyclePlugin {
                     run_the_time_between_rounds.run_if(in_state(MatchPhase::BetweenRounds)),
                 )
                     .run_if(in_state(AppMode::Play))
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             )
-            .add_systems(Update, follow_the_server_phase.run_if(in_state(AppMode::Play)).run_if(is_remote_client))
+            .add_systems(Update, follow_the_server_phase.run_if(in_state(AppMode::Play)).in_set(NetSystems::Client))
             .add_systems(Update, advance_the_shot_clock.run_if(|phase: Option<Res<State<MatchPhase>>>| shows_the_cameras(phase_of(&phase))))
             .add_systems(OnExit(AppMode::Play), forget_the_server_phase);
     }

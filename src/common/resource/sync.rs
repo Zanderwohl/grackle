@@ -112,6 +112,8 @@ pub struct ResourceSyncPlugin;
 
 impl Plugin for ResourceSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(crate::common::app_mode::AppMode::Play));
         crate::common::assets::ensure_packs_changed(app);
         app.add_channel::<ResourceChannel>(ChannelSettings {
             mode: ChannelMode::OrderedReliable(ReliableSettings { rtt_resend_min_delay: RESEND_AFTER, ..default() }),
@@ -133,13 +135,13 @@ impl Plugin for ResourceSyncPlugin {
             .add_systems(Startup, crate::common::resource::prune::prune_old_downloads.run_if(resource_exists::<crate::common::resource::prune::PruneDownloads>))
             .add_systems(
                 OnEnter(crate::common::app_mode::AppMode::Play),
-                remember_the_rounds_map.run_if(crate::common::net::has_authority),
+                remember_the_rounds_map.in_set(crate::common::net::NetSystems::Authority),
             )
             .add_systems(
                 Update,
                 (
                     (rebuild_the_manifest, send_the_manifest_to_new_clients, take_wants, take_receipts, send_chunks).chain(),
-                    (forget_the_server_when_not_a_client, read_manifests, compare_some, read_chunks, mount_when_everything_is_stored).chain(),
+                    (forget_the_server_when_not_a_client, (read_manifests, compare_some, read_chunks, mount_when_everything_is_stored).in_set(crate::common::net::NetSystems::Client)).chain(),
                 ),
             );
     }
@@ -646,13 +648,9 @@ fn local_copy(assets: &PackAssets, entry: &ManifestEntry) -> Option<Vec<u8>> {
 }
 
 fn read_manifests(
-    role: Res<NetRole>,
     mut fetch: ResMut<Fetch>,
     mut receivers: Query<&mut MessageReceiver<ManifestMessage>, With<Client>>,
 ) {
-    if role.is_authority() {
-        return;
-    }
     let Some(message) = receivers.iter_mut().flat_map(|mut receiver| receiver.receive().collect::<Vec<_>>()).last() else { return };
     info!("The server's manifest {} lists {} files", message.generation, message.manifest.entries.len());
     fetch.server = message.server.chars().take(MAX_SERVER_NAME).collect();
@@ -666,13 +664,12 @@ fn read_manifests(
 }
 
 fn compare_some(
-    role: Res<NetRole>,
     assets: Res<PackAssets>,
     root: Res<DownloadsRoot>,
     mut fetch: ResMut<Fetch>,
     mut senders: Query<&mut MessageSender<Want>, (With<Client>, With<Connected>)>,
 ) {
-    if role.is_authority() || fetch.phase != FetchPhase::Comparing {
+    if fetch.phase != FetchPhase::Comparing {
         return;
     }
     let Some(store) = root.store() else { return };
@@ -718,15 +715,11 @@ fn compare_some(
 }
 
 fn read_chunks(
-    role: Res<NetRole>,
     root: Res<DownloadsRoot>,
     mut fetch: ResMut<Fetch>,
     mut receivers: Query<&mut MessageReceiver<Chunk>, With<Client>>,
     mut senders: Query<(&mut MessageSender<Want>, &mut MessageSender<Received>), (With<Client>, With<Connected>)>,
 ) {
-    if role.is_authority() {
-        return;
-    }
     // Without a store nothing is kept, but every chunk is still reported, or the server stops.
     let store = root.store();
     let mut taken = 0u64;
@@ -833,7 +826,7 @@ fn mount_when_everything_is_stored(
     sun: Option<ResMut<crate::tool::sun_bake::SunBake>>,
     mut changed: MessageWriter<PacksChanged>,
 ) {
-    if role.is_authority() || fetch.phase != FetchPhase::Downloading || !fetch.wanted.is_empty() || fetch.mounted == Some(fetch.generation) {
+    if fetch.phase != FetchPhase::Downloading || !fetch.wanted.is_empty() || fetch.mounted == Some(fetch.generation) {
         return;
     }
     let Some(manifest) = fetch.manifest.clone() else { return };

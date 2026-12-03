@@ -12,7 +12,7 @@
 
 use bevy::prelude::*;
 
-use crate::common::net::has_authority;
+use crate::common::net::NetSystems;
 use crate::common::weapon::{
     Ammo, Cadence, Cost, Equipped, Magazine, Mounted, WeaponAction, WeaponCatalog, WeaponId,
 };
@@ -124,6 +124,7 @@ pub struct WeaponPlugin;
 
 impl Plugin for WeaponPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app
             // Damage plus the two things that read it.
             .add_plugins((DamagePlugin, ExplosionPlugin))
@@ -140,7 +141,7 @@ impl Plugin for WeaponPlugin {
                     .after(crate::game::player::step_player)
                     .before(DamageSystems::Deal)
                     .run_if(crate::common::app_mode::simulating)
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             )
             // Predicted, so not authority-gated.
             .add_systems(
@@ -157,7 +158,7 @@ impl Plugin for WeaponPlugin {
                     .after(crate::game::sights::work_the_sights)
                     .after(crate::game::hitbox::update_hitboxes)
                     .run_if(crate::common::app_mode::simulating)
-                    .run_if(has_authority),
+                    .in_set(NetSystems::Authority),
             )
             .add_systems(
                 Update,

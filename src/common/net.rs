@@ -1,5 +1,7 @@
 use std::net::IpAddr;
 
+use bevy::ecs::schedule::{InternedScheduleLabel, ScheduleLabel};
+use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 
 use crate::constants::DEFAULT_PORT;
@@ -57,12 +59,70 @@ pub enum NetRequest {
     Join { host: String, port: u16 },
 }
 
+/// Which side of the wire a system runs on, and whether a rollback replays it.
+///
+/// A system's side is the set it is in, not a `run_if` of its own. Each set is configured once
+/// per schedule by [`ensure_sets`] (the main schedules) and [`NetSetsExt::net_sets_in`] (any
+/// other, such as `OnEnter(AppMode::Play)`). A set used in a schedule nobody configured has no
+/// condition and runs everywhere; `every_schedule_with_a_net_set_configures_it` catches that.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NetSystems {
+    /// Where this process decides what happened: solo or hosting. Also with no `NetPlugin`,
+    /// which is a closed game.
+    Authority,
+    /// On a client of somebody else's server.
+    Client,
+    /// Not re-run when Lightyear replays fixed ticks to roll back, for state nothing rolls back.
+    /// Every system in `FixedUpdate` runs again on a replay unless it is in this set.
+    NotReplayed,
+}
+
+/// The schedules [`NetSystems`] is already configured in, so configuring twice adds no second
+/// condition.
+#[derive(Resource, Default)]
+struct NetSetSchedules(HashSet<InternedScheduleLabel>);
+
+/// Configure [`NetSystems`] in the main schedules. Every plugin that puts a system in one calls
+/// it, since plugins stand alone in tests.
+pub fn ensure_sets(app: &mut App) {
+    app.net_sets_in(PreUpdate)
+        .net_sets_in(FixedPreUpdate)
+        .net_sets_in(FixedUpdate)
+        .net_sets_in(FixedPostUpdate)
+        .net_sets_in(Update)
+        .net_sets_in(PostUpdate);
+}
+
+pub trait NetSetsExt {
+    /// Configure [`NetSystems`] in `schedule`, once.
+    fn net_sets_in(&mut self, schedule: impl ScheduleLabel) -> &mut Self;
+}
+
+impl NetSetsExt for App {
+    fn net_sets_in(&mut self, schedule: impl ScheduleLabel) -> &mut Self {
+        let label = schedule.intern();
+        let mut done = self.world_mut().get_resource_or_init::<NetSetSchedules>();
+        if !done.0.insert(label) {
+            return self;
+        }
+        self.configure_sets(
+            label,
+            (
+                NetSystems::Authority.run_if(has_authority),
+                NetSystems::Client.run_if(is_remote_client),
+                NetSystems::NotReplayed.run_if(not(lightyear::prelude::is_in_rollback)),
+            ),
+        )
+    }
+}
+
 /// Not gated on `AppMode`: a listen server that dropped its role on F5 would
 /// drop its players with it.
 pub struct NetPlugin;
 
 impl Plugin for NetPlugin {
     fn build(&self, app: &mut App) {
+        ensure_sets(app);
         app.init_resource::<NetRole>()
             .add_message::<NetRequest>()
             .add_systems(Startup, announce_role)

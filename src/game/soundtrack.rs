@@ -22,7 +22,7 @@ use crate::common::damage::PlayerId;
 use crate::common::match_phase::{Countdown, MatchNumber, MatchPhase};
 use crate::common::match_state::MatchChannel;
 use crate::common::music::MusicLibrary;
-use crate::common::net::{has_authority, is_local, is_remote_client, NetRole};
+use crate::common::net::{NetRole, NetSystems, is_local};
 use crate::common::net_transport::NetLink;
 use crate::common::player_settings::PlayerSettings;
 use crate::common::round_settings::RoundSettings;
@@ -79,10 +79,11 @@ pub struct SoundtrackSyncPlugin;
 
 impl Plugin for SoundtrackSyncPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_message::<MusicCue>();
         app.register_message::<MusicCue>().add_direction(NetworkDirection::ServerToClient);
-        app.add_systems(Update, send_cues.run_if(has_authority));
-        app.add_systems(PreUpdate, receive_cues.after(MessageSystems::Receive).run_if(is_remote_client));
+        app.add_systems(Update, send_cues.in_set(NetSystems::Authority));
+        app.add_systems(PreUpdate, receive_cues.after(MessageSystems::Receive).in_set(NetSystems::Client));
     }
 }
 
@@ -91,6 +92,8 @@ pub struct SoundtrackPlugin;
 
 impl Plugin for SoundtrackPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(MatchPhase::Live));
         app.add_message::<MusicCue>()
             .init_resource::<Cued>()
             .init_resource::<OnLan>()
@@ -100,7 +103,7 @@ impl Plugin for SoundtrackPlugin {
                 (
                     (cue_the_opening.run_if(in_state(MatchPhase::PreGame)), cue_the_closing_in)
                         .run_if(in_state(AppMode::Play))
-                        .run_if(has_authority),
+                        .in_set(NetSystems::Authority),
                     notice_the_network,
                     play_cues,
                     drop_what_will_not_load,
@@ -109,7 +112,7 @@ impl Plugin for SoundtrackPlugin {
                 )
                     .chain(),
             )
-            .add_systems(OnEnter(MatchPhase::Live), cue_the_opening.run_if(has_authority))
+            .add_systems(OnEnter(MatchPhase::Live), cue_the_opening.in_set(NetSystems::Authority))
             .add_systems(OnExit(AppMode::Play), stop_the_music);
     }
 }

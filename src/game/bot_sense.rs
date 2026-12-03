@@ -10,7 +10,7 @@ use crate::common::round_settings::{Better, BotSkill};
 use crate::common::damage::{DamageDealt, DamageSource, PlayerId};
 use crate::common::effects::Effect;
 use crate::common::hitbox::Hitboxes;
-use crate::common::net::has_authority;
+use crate::common::net::NetSystems;
 use crate::common::player_color::PlayerColor;
 use crate::common::swatch::Swatch;
 use crate::common::team::{hostile, Team};
@@ -416,6 +416,7 @@ pub struct BotSensePlugin;
 
 impl Plugin for BotSensePlugin {
     fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
         app.add_message::<Effect>()
             .add_message::<DamageDealt>()
             .init_resource::<ShowBots>()
@@ -424,7 +425,7 @@ impl Plugin for BotSensePlugin {
                 sense
                     .after(DamageSystems::Apply)
                     .after(update_hitboxes)
-                    .run_if(has_authority)
+                    .in_set(NetSystems::Authority)
                     .run_if(in_state(AppMode::Play)),
             )
             .add_systems(Update, draw_bot_senses.run_if(in_state(AppMode::Play)));
