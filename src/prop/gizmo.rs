@@ -18,6 +18,8 @@ use crate::editor::input::CurrentMouseInput;
 use crate::editor::multicam::Multicam;
 use crate::prop::collider::ColliderShape;
 use crate::prop::document::{Pick, PropEditor};
+use crate::prop::edge_loop::{face_loop, Beside};
+use crate::prop::reference::GeomRef;
 use crate::prop::feature::FeatureOp;
 use crate::prop::figure::{FigureReach, ScaleFigure, ScaleFigureMarker};
 use crate::prop::hold::HoldSpec;
@@ -454,7 +456,11 @@ fn pick_in_the_viewport(
     cameras: Query<(&Camera, &GlobalTransform, &Projection), With<Multicam>>,
     stand_in: Res<crate::prop::stand_in::StandInGrab>,
     transform: Res<crate::prop::transform_gizmo::TransformGrab>,
+    time: Res<Time<Real>>,
+    mut last_click: Local<Option<(Pick, f64)>>,
+    mut last_loop: Local<Option<LastLoop>>,
 ) {
+    let mut face = None;
     let under = (!hold_handles.0 && grab.held.is_none() && !stand_in.busy() && !transform.busy())
         .then(|| {
             let ray = mouse.world_pos?;
@@ -462,6 +468,7 @@ fn pick_in_the_viewport(
             let scale = crate::editor::viewport_gizmos::pixels_per_meter(camera, projection, at, Vec3::ZERO);
             let evaluated = &build.evaluated;
             let hit = evaluated.face_under(ray.origin, *ray.direction);
+            face = hit.and_then(|hit| evaluated.surface_of_hit(hit).1);
             let pointer = Pointer {
                 ray,
                 face: hit.map(|(_, _, distance)| distance),
@@ -483,6 +490,28 @@ fn pick_in_the_viewport(
     if !pointing || !(mouse.just_pressed && mouse.pressed == Some(MouseButton::Left)) {
         return;
     }
+    let now = time.elapsed_secs_f64();
+    let double = last_click.take().is_some_and(|(pick, at)| Some(&pick) == under.as_ref() && now - at < DOUBLE_CLICK_SECONDS);
+    if double && let Some(pick) = &under {
+        // Again on the same edge goes round the other face instead.
+        let again = last_loop.take().filter(|last| last.edge == *pick);
+        let beside = match &again {
+            Some(last) => Beside::AwayFrom(&last.face),
+            None => Beside::Toward(face.as_ref()),
+        };
+        if let Some(round) = face_loop(&build.evaluated, pick, beside) {
+            // Only what the last loop added goes, so picks made before it stay.
+            for gone in again.iter().flat_map(|last| &last.added).filter(|gone| *gone != pick) {
+                if editor.picks().contains(gone) {
+                    unpick(&mut tool, &mut editor, &build.evaluated, gone);
+                }
+            }
+            let added = pick_the_loop(&mut tool, &mut editor, &build.evaluated, &round.picks);
+            *last_loop = Some(LastLoop { edge: pick.clone(), face: round.face, added });
+            return;
+        }
+    }
+    *last_click = under.clone().map(|pick| (pick, now));
     let already = match (tool.task, &under) {
         (Some(task), Some(pick)) => stood_for(task, editor.picks(), &tool.marks, pick, editor.doc(), &build.evaluated),
         _ => None,
@@ -497,6 +526,39 @@ fn pick_in_the_viewport(
         None if tool.task.is_some() => {}
         None => editor.clear_selection(),
     }
+}
+
+/// The loop a double-click picked last, so another on the same edge can swap
+/// it for the other face's.
+struct LastLoop {
+    edge: Pick,
+    face: GeomRef,
+    added: Vec<Pick>,
+}
+
+/// Seconds between two clicks on one edge that pick its face's loop.
+const DOUBLE_CLICK_SECONDS: f64 = 0.3;
+
+/// Picks every edge of a loop not picked already, in order, so a waiting
+/// path slot takes them end to end; a waiting tool takes only what it
+/// accepts. The first click picked the edge, and the second is not a
+/// toggle back. Returns what it picked.
+fn pick_the_loop(tool: &mut ActiveTool, editor: &mut PropEditor, evaluated: &Evaluated, round: &[Pick]) -> Vec<Pick> {
+    let mut added = vec![];
+    for pick in round.iter().cloned() {
+        let wanted = match tool.task {
+            None => !editor.picks().contains(&pick),
+            Some(task) => {
+                stood_for(task, editor.picks(), &tool.marks, &pick, editor.doc(), evaluated).is_none()
+                    && accepts(task, editor.picks(), &tool.marks, &pick, editor.doc(), evaluated)
+            }
+        };
+        if wanted {
+            added.push(pick.clone());
+            editor.toggle(pick);
+        }
+    }
+    added
 }
 
 /// Everything under the pointer, in the order a click prefers it, each found

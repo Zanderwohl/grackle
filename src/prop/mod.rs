@@ -50,6 +50,7 @@ pub mod camera;
 pub mod collider;
 pub mod construct;
 pub mod curve;
+pub mod edge_loop;
 pub mod datum;
 pub mod box_grid;
 pub mod document;
