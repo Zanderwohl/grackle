@@ -493,7 +493,6 @@ fn pick_in_the_viewport(
     let now = time.elapsed_secs_f64();
     let double = last_click.take().is_some_and(|(pick, at)| Some(&pick) == under.as_ref() && now - at < DOUBLE_CLICK_SECONDS);
     if double && let Some(pick) = &under {
-        // Again on the same edge goes round the other face instead.
         let again = last_loop.take().filter(|last| last.edge == *pick && last.still_stands(editor.picks()));
         let into_a_path = match tool.task {
             None => true,
@@ -504,7 +503,6 @@ fn pick_in_the_viewport(
             None => Beside::Toward(face.as_ref()),
         };
         if let Some(round) = face_loop(&build.evaluated, pick, beside).filter(|_| into_a_path) {
-            // Only what the last loop added goes, so picks made before it stay.
             for gone in again.iter().flat_map(|last| &last.added).filter(|gone| *gone != pick) {
                 if editor.picks().contains(gone) {
                     unpick(&mut tool, &mut editor, &build.evaluated, gone);
@@ -543,9 +541,8 @@ struct LastLoop {
 }
 
 impl LastLoop {
-    /// Whether the selection is as the loop left it, but perhaps for the
-    /// edge, which the first click of another double-click toggles. Anything
-    /// else picked or dropped since means the loop is the user's now.
+    /// The edge may be missing: the first click of the next double-click
+    /// toggles it off.
     fn still_stands(&self, picks: &[Pick]) -> bool {
         let without = |list: &'_ [Pick]| -> bevy::platform::collections::HashSet<Pick> {
             list.iter().filter(|p| **p != self.edge).cloned().collect()
@@ -557,10 +554,8 @@ impl LastLoop {
 /// Seconds between two clicks on one edge that pick its face's loop.
 const DOUBLE_CLICK_SECONDS: f64 = 0.3;
 
-/// Picks every edge of a loop not picked already, in order, so a waiting
-/// path slot takes them end to end; a waiting tool takes only what it
-/// accepts. The first click picked the edge, and the second is not a
-/// toggle back. Returns what it picked.
+/// Picks the loop's edges in order, so a waiting path slot takes them end to
+/// end, and returns what it picked.
 fn pick_the_loop(tool: &mut ActiveTool, editor: &mut PropEditor, evaluated: &Evaluated, round: &[Pick]) -> Vec<Pick> {
     let mut added = vec![];
     for pick in round.iter().cloned() {

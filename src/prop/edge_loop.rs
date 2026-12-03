@@ -29,8 +29,7 @@ pub struct FaceLoop {
     pub picks: Vec<Pick>,
 }
 
-/// Every edge round a face beside `edge`. `None` when `edge` is not an edge
-/// on a body.
+/// `None` when `edge` is not an edge on a body.
 pub fn face_loop(evaluated: &Evaluated, edge: &Pick, beside: Beside) -> Option<FaceLoop> {
     let seams = evaluated.seams();
     let start: Vec<usize> = match edge {
@@ -95,8 +94,8 @@ fn meet(a: &Seam, b: &Seam) -> bool {
     a.iter().any(|p| b.iter().any(|q| p.distance(*q) < MEETS))
 }
 
-/// What picks a seam: itself where offered, else the generator edges it
-/// lies on, which keep their names.
+/// A seam that is not offered is picked as the generator edges under it,
+/// which keep their names.
 fn picks_for(evaluated: &Evaluated, seam: &Seam) -> Vec<Pick> {
     if seam.offered {
         return vec![Pick::Seam(seam.name.clone())];
@@ -143,7 +142,6 @@ mod tests {
         Pick::Geom(pickable.reference.clone())
     }
 
-    /// The loop's curves join end to end and close.
     fn closes(picks: &[Pick], evaluated: &Evaluated) -> bool {
         let Some(curves) = chained(picks, evaluated) else { return false };
         let scope = evaluated.scope();
