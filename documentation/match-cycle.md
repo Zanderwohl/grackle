@@ -48,8 +48,9 @@ no person playing.
 ## Pre-game
 
 - `RoundSettings::pre_game_length`, seconds (default 10).
-- The server sends `Countdown { left }` on its own unreliable sequenced channel every tick of
-  `PreGame` and `BetweenRounds`; `left` is `None` while it waits for players.
+- The server sends `Countdown { left }` on `StatusChannel` (sequenced unreliable) during
+  `PreGame` and `BetweenRounds` whenever the shown whole second changes, once a second otherwise
+  in case one was lost, and to a client as it joins; `left` is `None` while it waits for players.
 - Every machine draws the map's name (its `display_name`, else the file stem) as a large title a
   third of the way down, and the countdown two thirds of the way down: the seconds rounded to a
   whole number, "Start!" below half a second, and "Waiting for players" while waiting. "Start!"

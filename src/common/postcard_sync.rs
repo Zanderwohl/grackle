@@ -12,7 +12,7 @@ use crate::common::net::NetRole;
 use crate::common::postcard_print;
 use crate::common::resource::sync::{DownloadsRoot, Fetch};
 use crate::common::resource::{ContentHash, LogicalPath, Manifest, ResourceKind};
-use crate::editor::map_metadata::MapMetadata;
+use crate::editor::map_metadata::{MapMetadata, PostcardChoice, POSTCARD_SLOTS};
 use crate::game::decal::with_mips;
 use crate::tool::postcard_bake::CapturedPostcards;
 
@@ -92,7 +92,7 @@ impl<T: Send + 'static> Batch<T> {
 #[derive(Resource, Default)]
 struct Press {
     /// The kept set's generation and the choice last printed from, on the authority.
-    printed_from: Option<(u64, Vec<String>)>,
+    printed_from: Option<(u64, [Option<PostcardChoice>; POSTCARD_SLOTS])>,
     printing: Option<Batch<(Vec<u8>, Image)>>,
     /// The server's cards, on a client; a card that will not read or decode is `None`.
     decoding: Option<Batch<Option<Image>>>,
@@ -172,8 +172,7 @@ fn print_the_postcards(
     mut press: ResMut<Press>,
 ) {
     let (Some(metadata), Some(captured)) = (metadata, captured) else { return };
-    let chosen: Vec<String> = metadata.postcards.iter().flatten().map(|choice| choice.key()).collect();
-    let printed_from = Some((captured.generation(), chosen));
+    let printed_from = Some((captured.generation(), metadata.postcards));
     if press.printed_from == printed_from {
         return;
     }

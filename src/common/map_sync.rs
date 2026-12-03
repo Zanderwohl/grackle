@@ -1,8 +1,8 @@
 //! Giving every client the server's map, so a predicting client collides with
 //! the same walls; when they differ the client rubber-bands silently.
 //!
-//! The map travels as the blueprint text a `.gmb` holds ([`save::to_text`]), settings included,
-//! not baked geometry, and always the whole map: a delta protocol would be a second description of
+//! The map travels as the blueprint a `.gmb` holds, settings included, written compact
+//! ([`save::to_wire_text`]) rather than pretty, not baked geometry, and always the whole map: a delta protocol would be a second description of
 //! a map. Cost is kept down by comparing bytes with the last send and by [`RESEND_INTERVAL`], and
 //! a client rebuilds only the features whose text differs, so a settings change rebuilds nothing.
 //! See CLAUDE.md, "The map every client is standing in".
@@ -87,7 +87,7 @@ struct LastMapSent {
 
 /// The one encoder for both the join snapshot and the broadcast.
 fn encode(timeline: &FeatureTimeline, metadata: &MapMetadata) -> Option<Vec<u8>> {
-    match save::to_text(timeline, metadata) {
+    match save::to_wire_text(timeline, metadata) {
         Ok(text) => Some(text.into_bytes()),
         Err(error) => {
             error!("Could not encode the map to send: {error}");
@@ -294,7 +294,9 @@ mod tests {
         });
 
         let bytes = encode(&server, &metadata).expect("the map would not encode");
-        assert!(std::str::from_utf8(&bytes).unwrap().starts_with("Blueprint("), "the map is not sent as a blueprint's text");
+        let pretty = save::to_text(&server, &metadata).unwrap();
+        assert!(!std::str::from_utf8(&bytes).unwrap().contains('\n'), "the map is sent pretty-printed");
+        assert!(bytes.len() < pretty.len(), "the wire text is no smaller than the file's");
         let incoming = decode(&bytes).expect("the map would not decode");
 
         assert_eq!(incoming.timeline.feature_order(), server.feature_order());

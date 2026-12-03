@@ -80,6 +80,7 @@ pub struct SoundtrackSyncPlugin;
 impl Plugin for SoundtrackSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::common::channels::ensure(app);
         app.add_message::<MusicCue>();
         app.register_message::<MusicCue>().add_direction(NetworkDirection::ServerToClient);
         app.add_systems(Update, send_cues.in_set(NetSystems::Authority));

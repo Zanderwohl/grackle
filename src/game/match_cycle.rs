@@ -129,7 +129,7 @@ impl Plugin for MatchCyclePlugin {
             )
             .add_systems(Update, follow_the_server_phase.run_if(in_state(AppMode::Play)).in_set(NetSystems::Client))
             .add_systems(Update, advance_the_shot_clock.run_if(|phase: Option<Res<State<MatchPhase>>>| shows_the_cameras(phase_of(&phase))))
-            .add_systems(OnExit(AppMode::Play), forget_the_server_phase);
+            .add_systems(OnExit(AppMode::Play), forget_the_count);
     }
 }
 
@@ -361,10 +361,12 @@ fn follow_the_server_phase(
     number.set_if_neq(MatchNumber(stated.number));
 }
 
-/// What a client heard last Play would otherwise be followed on entering the next.
-fn forget_the_server_phase(mut server: ResMut<ServerPhase>, mut countdown: ResMut<Countdown>) {
-    server.0 = None;
-    *countdown = Countdown::default();
+/// Authority only: a client's phase and count are forgotten in `match_phase::hear_the_server`,
+/// since a statement heard in the frame its Play restarts is of the new match.
+fn forget_the_count(role: Option<Res<NetRole>>, mut countdown: ResMut<Countdown>) {
+    if role.as_deref().is_none_or(NetRole::is_authority) {
+        *countdown = Countdown::default();
+    }
 }
 
 fn advance_the_shot_clock(time: Res<Time<Real>>, mut clock: ResMut<ShotClock>) {
@@ -428,6 +430,20 @@ mod tests {
 
     fn person(app: &mut App, seat: Seat) {
         app.world_mut().insert_resource(OurIdentity(Identity { id: PlayerId(1), seat, color: 0, class: None }));
+    }
+
+    /// Fails if a client's round restarted within one frame forgets the phase the server stated
+    /// for the new match, which arrived in that frame.
+    #[test]
+    fn a_client_keeps_the_phase_heard_as_the_round_restarts() {
+        let mut app = app(RoundSettings::default());
+        app.world_mut().insert_resource(NetRole::Client { host: "server".into(), port: 1 });
+        let stated = crate::common::match_phase::PhaseStatement { phase: MatchPhase::PreGame, number: 9, winners: Vec::new() };
+        app.world_mut().resource_mut::<ServerPhase>().0 = Some(stated.clone());
+        app.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::Play);
+        app.update();
+        assert_eq!(app.world().resource::<ServerPhase>().0, Some(stated));
+        assert_eq!(app.world().resource::<MatchNumber>().0, 9, "the client did not follow the statement");
     }
 
     /// Breaks if the countdown runs for nobody, or bots play alone when they may not.

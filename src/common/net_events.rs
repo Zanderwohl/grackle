@@ -7,14 +7,18 @@
 //!
 //! **An event never lands before the state it follows.** Each is stamped with the server tick it
 //! was sent on, which is the tick that frame's replication carries, and a client holds it until it
-//! has applied replication from that tick or later. Only then are its entities mapped, so a death
-//! naming a body spawned in the same tick finds that body. Replicon's own server events would give
-//! this ordering, but Lightyear 0.31 bridges only replicon's three replication channels.
+//! has applied replication from that tick or later. Replicon's own server events would give this
+//! ordering, but Lightyear 0.31 bridges only replicon's three replication channels.
+//!
+//! **Its entities are mapped as it arrives**, before the frame's replication is applied: a body
+//! gets `Dying` on the tick it is killed and is despawned the tick after, and a client that applies
+//! both in one frame no longer knows the body by the time the event is released. An entity not
+//! known yet, as a body spawned on the event's own tick, is mapped again at release.
 
 use bevy::ecs::entity::hash_map::EntityHashMap;
 use bevy::ecs::entity::{EntityMapper, MapEntities};
 use bevy::prelude::*;
-use bevy_replicon::client::ServerUpdateTick;
+use bevy_replicon::client::{ClientSystems, ServerUpdateTick};
 use bevy_replicon::shared::server_entity_map::ServerEntityMap;
 use lightyear::prelude::*;
 use serde::de::DeserializeOwned;
@@ -58,22 +62,55 @@ impl Relayed for Died {
 impl Relayed for Effect {}
 impl Relayed for RagdollShove {}
 
-/// The server's entities as this machine knows them. One it never heard of, or has despawned, is
-/// `Entity::PLACEHOLDER`, never the server's own number, which may name an unrelated local entity.
-pub struct ServerEntities<'a>(pub &'a EntityHashMap<Entity>);
+/// The server's entities as this machine knows them, or knew them as the event arrived
+/// (`earlier`). An unknown one is `Entity::PLACEHOLDER`, never the server's own number, which may
+/// name an unrelated local entity.
+pub struct ServerEntities<'a> {
+    pub known: &'a EntityHashMap<Entity>,
+    pub earlier: &'a [(Entity, Entity)],
+    pub found: Vec<(Entity, Entity)>,
+    pub missed: bool,
+}
+
+impl<'a> ServerEntities<'a> {
+    pub fn new(known: &'a EntityHashMap<Entity>) -> Self {
+        Self { known, earlier: &[], found: Vec::new(), missed: false }
+    }
+}
 
 impl EntityMapper for ServerEntities<'_> {
     fn get_mapped(&mut self, source: Entity) -> Entity {
-        self.0.get(&source).copied().unwrap_or(Entity::PLACEHOLDER)
+        if source == Entity::PLACEHOLDER {
+            return source;
+        }
+        let earlier = self.earlier.iter().find(|(server, _)| *server == source).map(|(_, ours)| *ours);
+        match earlier.or_else(|| self.known.get(&source).copied()) {
+            Some(ours) => {
+                self.found.push((source, ours));
+                ours
+            }
+            None => {
+                self.missed = true;
+                Entity::PLACEHOLDER
+            }
+        }
     }
 
     fn set_mapped(&mut self, _source: Entity, _target: Entity) {}
 }
 
-/// Events received and waiting for the replication they follow, oldest first, each with the real
-/// time it arrived.
+struct Waiting<E> {
+    stamped: Stamped<E>,
+    /// Real seconds.
+    arrived: f32,
+    /// False: its entities are still the server's, and `found` holds those known on arrival.
+    mapped: bool,
+    found: Vec<(Entity, Entity)>,
+}
+
+/// Events received and waiting for the replication they follow, oldest first.
 #[derive(Resource)]
-pub struct Held<E>(Vec<(Stamped<E>, f32)>);
+pub struct Held<E>(Vec<Waiting<E>>);
 
 impl<E> Default for Held<E> {
     fn default() -> Self {
@@ -82,18 +119,30 @@ impl<E> Default for Held<E> {
 }
 
 impl<E: Relayed> Held<E> {
+    /// Keeps an event, its entities mapped now if this machine knows them all.
+    fn arrive(&mut self, stamped: Stamped<E>, now: f32, known: &EntityHashMap<Entity>) {
+        let mut mapped = stamped.event.clone();
+        let mut entities = ServerEntities::new(known);
+        mapped.map(&mut entities);
+        let waiting = match entities.missed {
+            true => Waiting { stamped, arrived: now, mapped: false, found: entities.found },
+            false => Waiting { stamped: Stamped { tick: stamped.tick, event: mapped }, arrived: now, mapped: true, found: Vec::new() },
+        };
+        self.0.push(waiting);
+    }
+
     /// Takes, in arrival order, every event replication has caught up with or that has waited
-    /// [`HOLD_LIMIT`], and leaves the rest.
-    fn take_due(&mut self, applied: Option<Tick>, now: f32) -> Vec<E> {
-        let mut due = Vec::new();
-        self.0.retain(|(stamped, arrived)| {
-            let ready = applied.is_some_and(|applied| applied >= stamped.tick) || now - arrived >= HOLD_LIMIT;
-            if ready {
-                due.push(stamped.event.clone());
-            }
-            !ready
-        });
-        due
+    /// [`HOLD_LIMIT`], mapping what was not mapped on arrival, and leaves the rest.
+    fn take_due<'a>(&'a mut self, applied: Option<Tick>, now: f32, known: &'a EntityHashMap<Entity>) -> impl Iterator<Item = E> + 'a {
+        self.0
+            .extract_if(.., move |waiting| applied.is_some_and(|applied| applied >= waiting.stamped.tick) || now - waiting.arrived >= HOLD_LIMIT)
+            .map(move |waiting| {
+                let mut event = waiting.stamped.event;
+                if !waiting.mapped {
+                    event.map(&mut ServerEntities { earlier: &waiting.found, ..ServerEntities::new(known) });
+                }
+                event
+            })
     }
 }
 
@@ -128,7 +177,13 @@ fn relay<E: Relayed>(app: &mut App) {
     // `Update` would land a frame late. After replication is applied, which is in `Receive` too.
     app.add_systems(
         PreUpdate,
-        (receive::<E>, release::<E>).chain().after(MessageSystems::Receive).after(ReplicationSystems::Receive).in_set(NetSystems::Client),
+        (
+            // Before replication is applied, so a body despawned in the frame is still known.
+            receive::<E>.after(MessageSystems::Receive).before(ClientSystems::Receive),
+            release::<E>.after(MessageSystems::Receive).after(ReplicationSystems::Receive),
+        )
+            .chain()
+            .in_set(NetSystems::Client),
     );
     app.add_systems(PreUpdate, forget::<E>.run_if(resource_changed::<NetRole>));
 }
@@ -153,10 +208,19 @@ fn send<E: Relayed>(
     Ok(())
 }
 
-fn receive<E: Relayed>(mut receivers: Query<&mut MessageReceiver<Stamped<E>>>, mut held: ResMut<Held<E>>, time: Res<Time<Real>>) {
+fn receive<E: Relayed>(
+    mut receivers: Query<&mut MessageReceiver<Stamped<E>>>,
+    mut held: ResMut<Held<E>>,
+    time: Res<Time<Real>>,
+    map: Option<Res<ServerEntityMap>>,
+) {
     let now = time.elapsed_secs();
+    let empty = EntityHashMap::default();
+    let known = map.as_deref().map_or(&empty, ServerEntityMap::to_client);
     for mut receiver in &mut receivers {
-        held.0.extend(receiver.receive().map(|stamped| (stamped, now)));
+        for stamped in receiver.receive() {
+            held.arrive(stamped, now, known);
+        }
     }
 }
 
@@ -176,9 +240,8 @@ fn release<E: Relayed>(
     }
     let applied = applied_tick(&checkpoints, updates.as_deref(), mutations.as_deref());
     let empty = EntityHashMap::default();
-    let mut entities = ServerEntities(map.as_deref().map_or(&empty, ServerEntityMap::to_client));
-    for mut event in held.take_due(applied, time.elapsed_secs()) {
-        event.map(&mut entities);
+    let known = map.as_deref().map_or(&empty, ServerEntityMap::to_client);
+    for event in held.take_due(applied, time.elapsed_secs(), known) {
         events.write(event);
     }
 }
@@ -209,40 +272,153 @@ mod tests {
         }
     }
 
+    fn waiting(tick: u32, arrived: f32) -> Waiting<Died> {
+        Waiting { stamped: died(tick), arrived, mapped: true, found: Vec::new() }
+    }
+
+    fn entity(n: u32) -> Entity {
+        Entity::from_raw_u32(n).unwrap()
+    }
+
     /// Fails if an event is let through before replication from its tick is applied, or held
     /// after it is.
     #[test]
     fn an_event_waits_for_the_replication_of_its_tick() {
+        let known = EntityHashMap::default();
         let mut held = Held::<Died>::default();
-        held.0.push((died(10), 0.0));
-        assert!(held.take_due(None, 0.0).is_empty(), "released with no replication applied");
-        assert!(held.take_due(Some(Tick(9)), 0.1).is_empty(), "released before its tick was applied");
-        assert_eq!(held.take_due(Some(Tick(10)), 0.1).len(), 1);
+        held.0.push(waiting(10, 0.0));
+        assert_eq!(held.take_due(None, 0.0, &known).count(), 0, "released with no replication applied");
+        assert_eq!(held.take_due(Some(Tick(9)), 0.1, &known).count(), 0, "released before its tick was applied");
+        assert_eq!(held.take_due(Some(Tick(10)), 0.1, &known).count(), 1);
         assert!(held.0.is_empty());
     }
 
     /// Fails if an event from a frame that replicated nothing is held forever.
     #[test]
     fn an_event_with_nothing_to_wait_for_is_let_through() {
+        let known = EntityHashMap::default();
         let mut held = Held::<Died>::default();
-        held.0.push((died(10), 0.0));
-        assert!(held.take_due(Some(Tick(3)), HOLD_LIMIT - 0.01).is_empty());
-        assert_eq!(held.take_due(Some(Tick(3)), HOLD_LIMIT).len(), 1);
+        held.0.push(waiting(10, 0.0));
+        assert_eq!(held.take_due(Some(Tick(3)), HOLD_LIMIT - 0.01, &known).count(), 0);
+        assert_eq!(held.take_due(Some(Tick(3)), HOLD_LIMIT, &known).count(), 1);
     }
 
     /// Fails if an entity this machine never heard of maps to the server's own number.
     #[test]
     fn an_unknown_entity_maps_to_the_placeholder() {
-        let known = Entity::from_raw_u32(7).unwrap();
-        let ours = Entity::from_raw_u32(40).unwrap();
-        let map: EntityHashMap<Entity> = [(known, ours)].into_iter().collect();
+        let map: EntityHashMap<Entity> = [(entity(7), entity(40))].into_iter().collect();
         let mut event = died(0).event;
-        event.map(&mut ServerEntities(&map));
-        assert_eq!(event.victim, ours);
+        event.map(&mut ServerEntities::new(&map));
+        assert_eq!(event.victim, entity(40));
         let mut stranger = died(0).event;
-        stranger.victim = Entity::from_raw_u32(8).unwrap();
-        stranger.map(&mut ServerEntities(&map));
+        stranger.victim = entity(8);
+        stranger.map(&mut ServerEntities::new(&map));
         assert_eq!(stranger.victim, Entity::PLACEHOLDER);
+    }
+
+    /// Fails if a body despawned between an event's arrival and its release maps to nothing.
+    #[test]
+    fn a_body_known_as_its_event_arrives_is_kept_after_its_despawn() {
+        let before: EntityHashMap<Entity> = [(entity(7), entity(40))].into_iter().collect();
+        let after = EntityHashMap::default();
+        let mut held = Held::<Died>::default();
+        held.arrive(died(10), 0.0, &before);
+        let released: Vec<_> = held.take_due(Some(Tick(11)), 0.0, &after).collect();
+        assert_eq!(released[0].victim, entity(40));
+    }
+
+    /// Fails if an entity known on arrival is forgotten by the mapping at release, or one first
+    /// known at release is not found then.
+    #[test]
+    fn a_second_mapping_keeps_what_the_first_found() {
+        let before: EntityHashMap<Entity> = [(entity(7), entity(40))].into_iter().collect();
+        let after: EntityHashMap<Entity> = [(entity(8), entity(41))].into_iter().collect();
+        let mut first = ServerEntities::new(&before);
+        assert_eq!((first.get_mapped(entity(7)), first.get_mapped(entity(8))), (entity(40), Entity::PLACEHOLDER));
+        assert!(first.missed);
+        let mut second = ServerEntities { earlier: &first.found, ..ServerEntities::new(&after) };
+        assert_eq!((second.get_mapped(entity(7)), second.get_mapped(entity(8))), (entity(40), entity(41)));
+        assert!(!second.missed);
+    }
+
+    fn networked_app() -> App {
+        let mut app = App::new();
+        app.set_error_handler(bevy::ecs::error::ignore);
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin, bevy::asset::AssetPlugin::default()))
+            .insert_state(crate::common::app_mode::AppMode::Editor)
+            .add_plugins(crate::common::net::NetPlugin)
+            .add_plugins(crate::common::net_transport::NetTransportPlugin);
+        app.finish();
+        app.cleanup();
+        app
+    }
+
+    fn run_until(apps: &mut [&mut App], seconds: f32, done: impl Fn(&[&mut App]) -> bool) -> bool {
+        let start = std::time::Instant::now();
+        while start.elapsed().as_secs_f32() < seconds {
+            for app in apps.iter_mut() {
+                app.update();
+            }
+            if done(apps) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        false
+    }
+
+    #[derive(Resource, Default)]
+    struct Hits(Vec<DamageDealt>);
+
+    /// Fails if a client that applies a killing hit's tick and the despawn after it in one frame,
+    /// as a client at 20 fps does, maps the hit's target to nothing.
+    #[test]
+    fn a_killing_hit_names_its_body_though_the_despawn_came_in_the_same_frame() {
+        use crate::common::net::NetRequest;
+        use crate::common::net_transport::NetStatus;
+        use crate::game::world_prop::WorldProp;
+        let port = std::net::UdpSocket::bind("0.0.0.0:0").and_then(|socket| socket.local_addr()).expect("a free port").port();
+        let mut host = networked_app();
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
+        let mut client = networked_app();
+        client.init_resource::<Hits>().add_systems(Last, |mut hits: MessageReader<DamageDealt>, mut kept: ResMut<Hits>| kept.0.extend(hits.read().cloned()));
+        assert!(run_until(&mut [&mut host], 2.0, |apps| matches!(*apps[0].world().resource::<NetStatus>(), NetStatus::Hosting { .. })));
+        client.world_mut().write_message(NetRequest::Join { host: "127.0.0.1".into(), port });
+        let connected = |apps: &[&mut App]| *apps[1].world().resource::<NetStatus>() == NetStatus::Connected;
+        assert!(run_until(&mut [&mut host, &mut client], 10.0, connected), "never connected");
+
+        let body = host.world_mut().spawn(WorldProp { model: "crate".into(), at: Vec3::ONE, rotation: Quat::IDENTITY }).id();
+        let props = |app: &mut App| app.world_mut().query_filtered::<Entity, With<WorldProp>>().iter(app.world()).collect::<Vec<_>>();
+        let arrived = |apps: &[&mut App]| {
+            let world = apps[1].world();
+            world.try_query::<&WorldProp>().unwrap().iter(world).next().is_some()
+        };
+        assert!(run_until(&mut [&mut host, &mut client], 3.0, arrived), "the body never reached the client");
+        let ours = props(&mut client)[0];
+
+        host.world_mut().write_message(DamageDealt {
+            target: body,
+            source: crate::common::damage::DamageSource::World,
+            amount: 100,
+            remaining: 0,
+            point: Vec3::ONE,
+            from: None,
+            cause: Default::default(),
+        });
+        host.update();
+        host.world_mut().despawn(body);
+        // The host runs on while the client draws no frame, so the hit and the despawn after it
+        // are waiting together when it next does.
+        for _ in 0..10 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            host.update();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        client.update();
+        assert!(props(&mut client).is_empty(), "the despawn had not arrived with the hit, so this tests nothing");
+        let told = |apps: &[&mut App]| !apps[1].world().resource::<Hits>().0.is_empty();
+        assert!(run_until(&mut [&mut host, &mut client], 1.0, told), "the hit never reached the client");
+        assert_eq!(client.world().resource::<Hits>().0[0].target, ours);
     }
 
     /// Fails if a postcard round trip of a stamped event loses anything.

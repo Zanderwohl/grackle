@@ -175,7 +175,18 @@ pub fn to_text(features: &FeatureTimeline, metadata: &MapMetadata) -> Result<Str
 }
 
 pub fn to_text_locked(features: &FeatureTimeline, metadata: &MapMetadata, requires: &[Required]) -> Result<String, String> {
-    let blueprint = BlueprintOut {
+    let config = ron::ser::PrettyConfig::new().struct_names(true);
+    ron::ser::to_string_pretty(&blueprint_out(features, metadata, requires), config).map_err(|e| e.to_string())
+}
+
+/// The same blueprint without indentation, newlines or struct names, about a third smaller, for
+/// the wire; [`parse`] reads either.
+pub fn to_wire_text(features: &FeatureTimeline, metadata: &MapMetadata) -> Result<String, String> {
+    ron::ser::to_string(&blueprint_out(features, metadata, &[])).map_err(|e| e.to_string())
+}
+
+fn blueprint_out<'a>(features: &'a FeatureTimeline, metadata: &MapMetadata, requires: &'a [Required]) -> BlueprintOut<'a> {
+    BlueprintOut {
         requires,
         metadata: SavedMetadata::of(metadata),
         next_id: features.id_counter(),
@@ -184,9 +195,7 @@ pub fn to_text_locked(features: &FeatureTimeline, metadata: &MapMetadata, requir
             .iter()
             .filter_map(|id| features.get_feature(id))
             .collect(),
-    };
-    let config = ron::ser::PrettyConfig::new().struct_names(true);
-    ron::ser::to_string_pretty(&blueprint, config).map_err(|e| e.to_string())
+    }
 }
 
 pub fn parse(text: &str) -> Result<LoadedBlueprint, String> {
