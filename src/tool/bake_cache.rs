@@ -54,13 +54,16 @@ mod disk {
     }
 
     pub fn write<T: Serialize + Send + 'static>(folder: &'static str, hash: u64, value: T) {
-        IoTaskPool::get()
-            .spawn(async move {
-                if let Err(e) = store(folder, hash, value) {
-                    warn!("Could not write {}: {e}", path(folder, hash).display());
-                }
-            })
-            .detach();
+        write_task(folder, hash, value).detach();
+    }
+
+    /// [`write`], with the task kept, for a caller that must know when the file is there.
+    pub fn write_task<T: Serialize + Send + 'static>(folder: &'static str, hash: u64, value: T) -> bevy::tasks::Task<()> {
+        IoTaskPool::get().spawn(async move {
+            if let Err(e) = store(folder, hash, value) {
+                warn!("Could not write {}: {e}", path(folder, hash).display());
+            }
+        })
     }
 
     /// Through a temporary file renamed into place, so a reader never sees half.
@@ -107,7 +110,7 @@ mod disk {
 
 pub use disk::{read, write};
 #[cfg(not(target_arch = "wasm32"))]
-pub use disk::{file, put_bytes};
+pub use disk::{file, put_bytes, write_task};
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub use disk::{spoil, store};
 

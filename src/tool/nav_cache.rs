@@ -17,8 +17,10 @@ pub fn read(hash: u64) -> Option<NavGraph> {
     bake_cache::read(FOLDER, hash)
 }
 
-pub fn write(hash: u64, graph: NavGraph) {
-    bake_cache::write(FOLDER, hash, graph);
+/// Written on the IO pool; the task ends once the file is in place.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_task(hash: u64, graph: NavGraph) -> bevy::tasks::Task<()> {
+    bake_cache::write_task(FOLDER, hash, graph)
 }
 
 #[cfg(test)]

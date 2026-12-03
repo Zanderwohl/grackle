@@ -66,11 +66,16 @@ fn enter_joining(
     mut server_mode: ResMut<ServerMode>,
     mut next: ResMut<NextState<AppMode>>,
 ) {
-    if !role.is_changed() || !matches!(*role, NetRole::Client { .. }) {
+    if !role.is_changed() {
+        return;
+    }
+    // What the last server said is no news about the next: the host's window decides its mode
+    // requests from it.
+    server_mode.0 = None;
+    if !matches!(*role, NetRole::Client { .. }) {
         return;
     }
     *build = JoinBuild { adoptions_at_start: timeline.map(|timeline| timeline.adoptions()), ..default() };
-    server_mode.0 = None;
     next.set(AppMode::Joining);
 }
 

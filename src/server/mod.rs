@@ -31,13 +31,34 @@ pub struct TickReport {
     pub last: Duration,
 }
 
-/// The server's thread, held by the host's link entity. Dropping it stops the thread and waits
-/// for it, so despawning the link is what ends a hosted server.
+/// The server's UDP socket, as the server app reports it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum ServerSocket {
+    #[default]
+    Binding,
+    Listening,
+    /// The port would not bind, with the operating system's reason.
+    Failed(String),
+}
+
+/// What the server app says about itself for the host's menu bar, sent when it changes.
+#[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
+pub struct HostedStatus {
+    pub socket: ServerSocket,
+    /// Remote clients connected, the host's own link not counted.
+    pub clients: usize,
+}
+
+/// The server's thread, held by the host's link entity. Dropping it tells the thread to stop and
+/// joins it only if it has already ended, so despawning the link never freezes the window: a
+/// thread still in a long update is detached and stops at its next check.
 #[derive(Component)]
 pub struct ServerThread {
     stop: Sender<()>,
     reports: Receiver<TickReport>,
     latest: TickReport,
+    statuses: Receiver<HostedStatus>,
+    status: HostedStatus,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -50,6 +71,14 @@ impl ServerThread {
         self.latest
     }
 
+    /// The latest status the server app sent.
+    pub fn status(&mut self) -> &HostedStatus {
+        while let Ok(status) = self.statuses.try_recv() {
+            self.status = status;
+        }
+        &self.status
+    }
+
     /// Whether the thread is still stepping: it ends on its own when its `App` exits.
     pub fn running(&self) -> bool {
         self.handle.as_ref().is_some_and(|handle| !handle.is_finished())
@@ -58,10 +87,14 @@ impl ServerThread {
 
 impl Drop for ServerThread {
     fn drop(&mut self) {
-        let _ = self.stop.send(());
-        if let Some(handle) = self.handle.take()
-            && handle.join().is_err()
-        {
+        let _ = self.stop.try_send(());
+        let Some(handle) = self.handle.take() else { return };
+        // The window has already waited `HOSTED_CLOSING_SECONDS` for a close it asked for.
+        if !handle.is_finished() {
+            warn!("The server thread is still running; leaving it to stop on its own");
+            return;
+        }
+        if handle.join().is_err() {
             error!("The server thread panicked");
         }
     }
@@ -170,18 +203,30 @@ pub fn start(build: impl FnOnce(HostIo) -> App + Send + 'static) -> (ServerThrea
     let (ours, theirs) = CrossbeamIo::new_pair();
     let (stop, stopped) = crossbeam_channel::bounded(1);
     let (report, reports) = crossbeam_channel::unbounded();
+    let (status, statuses) = crossbeam_channel::unbounded();
     let handle = std::thread::Builder::new()
         .name("grackle server".into())
         .spawn(move || {
+            if stopped.try_recv().is_ok() {
+                return;
+            }
             let mut app = build(HostIo(theirs));
             // Exactly one fixed tick per update, so each update is one tick and then Lightyear's send.
             app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
             app.finish();
             app.cleanup();
-            run_ticks(app, stopped, report);
+            run_ticks(app, stopped, report, status);
         })
         .expect("a thread for the server");
-    (ServerThread { stop, reports, latest: TickReport::default(), handle: Some(handle) }, ours)
+    let thread = ServerThread {
+        stop,
+        reports,
+        latest: TickReport::default(),
+        statuses,
+        status: HostedStatus::default(),
+        handle: Some(handle),
+    };
+    (thread, ours)
 }
 
 /// Ticks run straight through before the thread keeps time; see [`run_ticks`].
@@ -190,22 +235,34 @@ const WARM_UP_TICKS: u32 = 4;
 /// Sleeps to each tick's deadline rather than for a tick after the last one, so the rate holds
 /// however long a tick took. A tick that starts more than a tick late is counted missed, and the
 /// schedule restarts from now rather than running the lost ticks back to back.
-fn run_ticks(mut app: App, stopped: Receiver<()>, report: Sender<TickReport>) {
+fn run_ticks(mut app: App, stopped: Receiver<()>, report: Sender<TickReport>, status: Sender<HostedStatus>) {
     let tick = one_tick();
     let mut kept = TickReport::default();
+    let mut sent = None;
+    let mut send_status = |app: &App| {
+        let now = app.world().get_resource::<HostedStatus>().cloned().unwrap_or_default();
+        if sent.as_ref() != Some(&now) {
+            let _ = status.send(now.clone());
+            sent = Some(now);
+        }
+    };
+    let asked_to_stop = || !matches!(stopped.try_recv(), Err(TryRecvError::Empty));
     // The first updates load the packs and open the map, which takes far longer than a tick and
     // with nobody connected yet; they are run before time is kept.
     for _ in 0..WARM_UP_TICKS {
+        if asked_to_stop() {
+            return;
+        }
         app.update();
+        send_status(&app);
         if app.should_exit().is_some() {
             return;
         }
     }
     let mut next = Instant::now();
     loop {
-        match stopped.try_recv() {
-            Err(TryRecvError::Empty) => {}
-            Ok(()) | Err(TryRecvError::Disconnected) => break,
+        if asked_to_stop() {
+            break;
         }
         let started = Instant::now();
         app.update();
@@ -215,9 +272,8 @@ fn run_ticks(mut app: App, stopped: Receiver<()>, report: Sender<TickReport>) {
         kept.longest = kept.longest.max(took);
         if took > tick {
             debug!("Server tick {} took {:.1} ms", kept.ticks, took.as_secs_f64() * 1000.0);
-            #[cfg(test)]
-            eprintln!("server tick {} took {:.1} ms", kept.ticks, took.as_secs_f64() * 1000.0);
         }
+        send_status(&app);
         if app.should_exit().is_some() {
             let _ = report.send(kept);
             break;
@@ -233,6 +289,22 @@ fn run_ticks(mut app: App, stopped: Receiver<()>, report: Sender<TickReport>) {
         }
         let _ = report.send(kept);
     }
+}
+
+/// What the host's menu bar says: whether the UDP port bound and who is connected over it.
+pub fn report_hosted_status(
+    mut status: ResMut<HostedStatus>,
+    failed: Option<Res<crate::common::net_transport::ListenFailed>>,
+    servers: Query<Has<Linked>, (With<NetLink>, With<Started>)>,
+    clients: Query<(), (With<lightyear::prelude::server::ClientOf>, With<Connected>, Without<HostLink>)>,
+) {
+    let socket = match failed {
+        Some(failed) => ServerSocket::Failed(failed.0.clone()),
+        None if servers.iter().any(|linked| linked) => ServerSocket::Listening,
+        None => ServerSocket::Binding,
+    };
+    let now = HostedStatus { socket, clients: clients.iter().count() };
+    status.set_if_neq(now);
 }
 
 /// Spawns the host's window as a client of the server once the server has started.

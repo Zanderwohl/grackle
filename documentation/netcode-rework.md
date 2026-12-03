@@ -487,21 +487,27 @@ per frame.
 - **Postcards** are printed by the window, which takes the pictures, and sent as PNGs
   (`HostPostcards`), not read from `cache/postcards/` by the server. The lightmap's hash is sent
   by `HostCommand::Lightmap`, and resource sync serves `cache/lightmap/{hash}.bin` from it
-  (`HostLightmap`). `BakesLanded` and `PacksChanged` were not needed.
+  (`HostLightmap`). `PacksChanged` was not needed. `BakesLanded` came with the review fixes
+  below, for the nav graph.
 - **No plugin was split.** `server::headless_base` registers `Mesh`, `Image`, `StandardMaterial`
   and `Clip` assets and adds `GizmoPlugin`, and with that every system of `GamePlugin`,
   `SkeletonPlugin`, `WorldPropPlugin` and `EditorStepsPlugin` runs on the server app;
   `the_server_app_runs_every_system` plays the arena with seven bots through a match and finds
   none skipped. The drawing systems run over empty queries there. Splitting them is still the way
   to a smaller server, and nothing depends on it now.
-- **The nav graph.** The server adds `NavBakePlugin`, which reads `cache/nav/{hash}.bin`; with no
-  cache it bakes on the async compute pool, never the tick thread, and entering Play never waits
-  for it on the server (a warning instead). Its Bakes status is reported on the server too.
+- **The nav graph.** The server adds `NavBakePlugin` and never bakes: it reads
+  `cache/nav/{hash}.bin` as its round starts (`read_the_graph_for_the_round`) and again on each
+  `HostCommand::BakesLanded` (`read_the_graph_the_host_baked`), each time without the
+  once-per-hash rule the window's auto-bake keeps. The window sends `BakesLanded` when a nav cache
+  write has finished (`NavBake::written`), so a graph or sightlines written after `Play` reach the
+  server. Its Bakes status reads `Skipped` on the server.
 - **Becoming Host** drops what the window simulated (`Networked` entities, bot seats and
   `OurIdentity`, `hand_the_match_to_our_server`) and leaves Play; the server stands its own up.
 - **Closing.** `close_the_hosted_server` sends `Close` and keeps the link as
   `ClosingHostedServer` until the thread ends or for `HOSTED_CLOSING_SECONDS` (1 s). The server
   goes solo, which tells its clients, and its held `AppExit` goes through once they are told.
+  Dropping `ServerThread` then joins the thread only if it has ended and otherwise detaches it;
+  the thread checks for a stop between warm-up updates as well as between ticks.
   Quitting while hosting is held the same way. A thread that ends unasked is a lost link
   ("The server this window was hosting stopped").
 - **The thread** runs its first four updates before keeping time.
@@ -539,6 +545,45 @@ time were sent only the ticks they changed on.
   hosts a kept pack whose pistol differs from every local pack's and checks a client is sent it.
 
 Left out: loss in `F3`, above.
+
+#### Review fixes
+
+A read-only review of the merged code found these, each confirmed before it was fixed:
+
+- **The server read the nav cache once per hash.** `bakes_the_graph` was true for `Listen`, so the
+  server ran `auto_bake_nav`, whose `looked_up` read the cache once, usually before the window had
+  written it; `bake_nav_for_the_round` then asked the same gate and found nothing, and bots stood
+  idle. The server did not bake the graph itself (its auto-bake is off), but its sightline bake is
+  on, and it cast sightlines on a graph read without them and wrote the same `.partial` file the
+  window writes. Fixed as above: the server never bakes, and reads on round start and on
+  `BakesLanded`. `a_hosted_server_reads_its_nav_graph_from_the_windows_cache` starts the round
+  before the window bakes.
+- **Slots counted the host twice.** Netcode's cap was `slots - 1`, and the host's window is a
+  netcode client over crossbeam, so two slots let in nobody. The cap is now
+  `RoundSettings::netcode_clients(hosted)`, one more on a hosted server; who may play is still
+  counted in people.
+- **Closing could freeze the window**: `Drop for ServerThread` joined the thread, and warm-up
+  never checked for a stop. `dropping_a_busy_server_thread_does_not_wait_for_it`.
+- **The host's link could not survive a stall.** Netcode's timeout is in the connect token, 3 s by
+  default, on both ends; a window frame longer than that dropped the link, the window went solo
+  and the server closed on everybody. The host's token has no timeout (`client_timeout_secs: -1`);
+  the window learns of a dead thread from `ServerThread::running`. Reconnecting was not needed.
+  `a_two_slot_server_takes_a_remote_player_and_keeps_its_host_through_a_stall` covers this and
+  the slots.
+- **Mode commands compared against the current state**, so `EndRound` then `Play` in one server
+  frame lost the `Play`. Only the frame's last mode request counts now.
+- **`ServerMode` survived a role change**, so after joining a server in Play, leaving and hosting,
+  an early F5 entered Play in the window alone. `enter_joining` forgets it on every role change.
+- **The host's status read "Connected".** The server app writes `HostedStatus` (its socket and its
+  remote clients) and the thread sends it on change; the window shows "Hosting on port N |
+  Listening | K clients", and a port that will not bind as "Could Not Host" with the reason.
+- **Smaller ones.** The server took `ServerSetup`'s `opened` count as unknown, so a map opened
+  between gathering the setup and connecting was adopted as changes rather than afresh.
+  `JoinedFrom` is now recorded on hosting too, so losing the hosted thread goes back to the map
+  editor rather than to where an earlier join started. Round prep let through a `Play` the
+  window only follows. The window compared every path line and the listing every frame, and the
+  server every laid line; each now runs only on a change. The per-tick `eprintln!` in the server
+  thread is gone.
 
 Checklist:
 

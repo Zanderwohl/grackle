@@ -200,7 +200,8 @@ impl CameFrom {
 }
 
 /// The mode a client was in when it joined, which it goes back to when it leaves: the main menu,
-/// not the map editor it then waited in. Written only by [`remember_where_a_client_joined_from`].
+/// not the map editor it then waited in. The host's window is a client of its own server, so it is
+/// recorded on hosting too. Written only by [`remember_where_a_client_joined_from`].
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct JoinedFrom(pub AppMode);
 
@@ -219,7 +220,7 @@ pub fn remember_where_a_client_joined_from(
     mut joined: ResMut<JoinedFrom>,
     mut was_client: Local<bool>,
 ) {
-    let client = role.is_some_and(|role| matches!(*role, NetRole::Client { .. }));
+    let client = role.is_some_and(|role| role.takes_the_servers_world());
     if client && !*was_client {
         joined.0 = *mode.get();
     }
@@ -405,6 +406,24 @@ mod tests {
         app.insert_resource(NetRole::Client { host: "elsewhere".into(), port: 1 });
         app.update();
         assert_eq!(app.world().resource::<JoinedFrom>().after_leaving(), AppMode::Editor);
+
+        // Back to the main menu, then hosting from the map editor: losing the server's thread
+        // goes back to the map editor, not to where the last join started.
+        app.insert_resource(NetRole::Solo);
+        app.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::MainMenu);
+        app.update();
+        app.insert_resource(NetRole::Client { host: "elsewhere".into(), port: 1 });
+        app.update();
+        app.insert_resource(NetRole::Solo);
+        app.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::Editor);
+        app.update();
+        app.update();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            app.insert_resource(NetRole::Host { port: 1 });
+            app.update();
+            assert_eq!(app.world().resource::<JoinedFrom>().after_leaving(), AppMode::Editor, "a host keeps the last join's mode");
+        }
     }
 
     /// Both halves: a client that could leave a round would walk out of the

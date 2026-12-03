@@ -114,7 +114,8 @@ start with the launcher drawn. A `Goal` is a place or a pickup. The
 **Round** tab, right of Metadata, holds the server's `RoundSettings`
 ([`src/common/round_settings.rs`](src/common/round_settings.rs)) — not the
 map's, so neither saved nor sent: **slots**, the host and bots included, which
-caps the clients a server takes from when it starts listening; a **name**,
+caps the clients a server takes from when it starts listening (netcode's cap is one more on a
+hosted server, since the host's window is a netcode client of it; `netcode_clients`); a **name**,
 a **message of the day** and **discoverable over LAN** (on by default), which are
 `ServerListing`, kept apart from `RoundSettings` because they are about finding the server;
 **bots enabled** (on by default), which off retires every bot seat, grays out the other bot
@@ -188,9 +189,11 @@ by them, fading as it forgets. The nav graph they walk — walks, steps, drops a
 the third bake), with knockback, pickup distance, traffic and, as a fourth bake,
 sightlines on it (`src/game/nav_field.rs`), rated into kinds of place — cramped,
 precarious, an ambush, a death trap — for the map's statistics (`src/game/nav_rating.rs`); all
-of it is drawn over the floor from its section of the Bakes panel. Only the authority bakes
-the graph and its sightlines, since only it runs bots: a client reports both `Skipped` and drops
-a graph it had before joining (`forget_the_graph_as_a_client`). Three fields are
+of it is drawn over the floor from its section of the Bakes panel. Only solo and the host's
+window bake the graph and its sightlines: a client reports both `Skipped` and drops
+a graph it had before joining (`forget_the_graph_as_a_client`), and a hosted server never bakes,
+reading `cache/nav/{hash}.bin` as its round starts and again on each `HostCommand::BakesLanded`,
+which the window sends once a write to the cache has finished (`NavBake::written`). Three fields are
 derived from the sightlines and links in the bake's last pass, with no more rays
 (`src/game/nav_derived.rs`, [documentation/nav-derived-fields.md](documentation/nav-derived-fields.md)):
 **engagement range**, the median and quartiles of the distances a cell sees and
@@ -3829,14 +3832,16 @@ tick whatever the host's window is doing. The roles split by `World`:
   client-to-server messages believed only from the `HostLink`: the map's blueprint text
   (`HostMap`, sent outside Play by byte comparison, and always before a `Play`), `Play` and
   `EndRound`, the Round tab's settings and listing, the sun bake's hash, every path's draped line
-  (the server bakes no rooms to drape onto), the printed postcards and `Close`. The server mounts
+  (the server bakes no rooms to drape onto), `BakesLanded`, the printed postcards and `Close`.
+  Only the last mode request in a server frame counts. The server mounts
   a kept map's lock from `HostMap`'s file path, as the window does. The server is built from a `ServerSetup` the window gathers when hosting starts
   (`GatherSetup`), through the `HostRecipe` the app binary inserts.
 - **A mode change on the host's window is a request.** `take_mode_requests` takes a pending Play,
   or a pending map editor while the server plays, before `StateTransition` and after round prep's
   hold, and asks the server; the window then follows `MatchMode` as any client does. So round prep
   holds F5 until the window's bakes land, and the server reads finished caches
-  (`cache/nav/`, `cache/lightmap/`). The server never waits for a bake on entering Play.
+  (`cache/nav/`, `cache/lightmap/`). The server never bakes. Round prep never holds a `Play` the
+  window follows because its server already plays. `ServerMode` is forgotten on every role change.
 - **Ask which question you mean.** `edits_the_map` (`Solo` or `Host`): the editor, undo, the
   bakes, round prep and printing postcards. `takes_the_servers_files` (`Client` only): adopting a
   server's map and fetching its files; the host's window shares its server's packs.
@@ -3852,7 +3857,12 @@ tick whatever the host's window is doing. The roles split by `World`:
 - **Closing** sends `Close`, keeps the window's link as `ClosingHostedServer` until the thread
   ends (or a second passes), and the server goes solo, telling its clients, before its `AppExit`
   goes through. Quitting while hosting is held until then. A thread that ends unasked is a lost
-  link. The `ServerThread` component on the link stops and joins the thread when dropped.
+  link. The `ServerThread` component on the link tells the thread to stop when dropped and joins
+  it only if it has ended, detaching one still in an update; the thread checks between warm-up
+  updates too.
+- **The host's link has no netcode timeout** (`client_timeout_secs: -1`, carried in its connect
+  token), so a window frame or a server warm-up longer than 3 s does not drop it and close the
+  server on everybody.
 - `F3` shows the link (round trip, jitter, packets in, rollbacks, the largest correction) and, on
   the host's window, the server's tick time and missed ticks (`common::net_stats`).
 - `conditioned_link_states_per_second` (ignored; run it alone) is the harness: the server app on
@@ -3872,7 +3882,10 @@ about surfaces you work in, and this is a modal question with an answer. While h
 offers only **Close Server**, since hosting again or joining elsewhere would close it too.
 While hosting, the map editor's menu bar ends, against its right edge, with
 "Hosting on port N | Listening | K clients" (`hosting_summary`), the status in place of the last
-two while the socket is not yet bound or has failed, so a host can see the server is open.
+two while the socket is not yet bound or has failed, so a host can see the server is open. The
+host's window reads that from its server thread (`HostedStatus`, written by
+`report_hosted_status`): K counts remote clients only, and a port that will not bind is a
+failure ("Could Not Host", with the operating system's reason), which takes the window solo.
 
 Two rules, and both are easy to undo:
 

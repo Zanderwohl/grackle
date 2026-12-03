@@ -18,6 +18,10 @@ use crate::tool::room::CalculateRoomGeometry;
 #[derive(Resource, Default)]
 pub struct OpeningMap(pub Option<HostMap>);
 
+/// [`HostMap::opened`] of the map the server holds: a new count is another map, opened afresh.
+#[derive(Resource, Default)]
+struct OpenedCount(Option<u64>);
+
 /// The host's draped path lines, by path feature; laid on the server's path entities as they
 /// stand, since a map change rebuilds them.
 #[derive(Resource, Default)]
@@ -30,6 +34,7 @@ struct Closing(bool);
 pub fn server_side(app: &mut App) {
     app.init_resource::<OpeningMap>()
         .init_resource::<Closing>()
+        .init_resource::<OpenedCount>()
         .init_resource::<HostLightmap>()
         .init_resource::<HostPathLines>()
         .add_systems(
@@ -40,12 +45,14 @@ pub fn server_side(app: &mut App) {
 
 fn open_the_map(
     mut opening: ResMut<OpeningMap>,
+    mut opened: ResMut<OpenedCount>,
     mut timeline: ResMut<FeatureTimeline>,
     mut metadata: ResMut<MapMetadata>,
     mut file: ResMut<CurrentFilePath>,
     mut bake: MessageWriter<CalculateRoomGeometry>,
 ) {
     if let Some(map) = opening.0.take() {
+        opened.0 = Some(map.opened);
         apply(&map, true, &mut timeline, &mut metadata, &mut file, &mut bake);
     }
 }
@@ -56,13 +63,13 @@ fn take_the_hosts_map(
     mut metadata: ResMut<MapMetadata>,
     mut file: ResMut<CurrentFilePath>,
     mut bake: MessageWriter<CalculateRoomGeometry>,
-    mut opened: Local<Option<u64>>,
+    mut opened: ResMut<OpenedCount>,
 ) {
     for mut receiver in &mut links {
         for map in receiver.receive() {
-            // The first message is the map opened with, sent again on connecting.
-            let another = opened.is_some_and(|opened| opened != map.opened);
-            *opened = Some(map.opened);
+            // The map opened with is sent again on connecting, and is not another.
+            let another = opened.0 != Some(map.opened);
+            opened.0 = Some(map.opened);
             apply(&map, another, &mut timeline, &mut metadata, &mut file, &mut bake);
         }
     }
@@ -117,14 +124,15 @@ fn take_the_hosts_commands(
     mut closing: ResMut<Closing>,
     mut requests: MessageWriter<NetRequest>,
     mut exit: MessageWriter<AppExit>,
+    mut look: MessageWriter<crate::tool::nav_bake::LookInTheCache>,
 ) {
+    // Only the frame's last mode request counts, compared with the mode now: an `EndRound` then a
+    // `Play` in one frame is a round that goes on.
+    let mut wanted = None;
     for mut receiver in &mut links {
         for command in receiver.receive() {
-            if let Some(wanted) = mode_asked(&command) {
-                if wanted != *mode.get() {
-                    info!("The host asks for {}", wanted.name());
-                    next.set(wanted);
-                }
+            if let Some(asked) = mode_asked(&command) {
+                wanted = Some(asked);
                 continue;
             }
             match command {
@@ -137,6 +145,9 @@ fn take_the_hosts_commands(
                     }
                 }
                 HostCommand::PathLines(lines) => paths.0 = lines,
+                HostCommand::BakesLanded => {
+                    look.write(crate::tool::nav_bake::LookInTheCache);
+                }
                 HostCommand::Close => {
                     if !closing.0 {
                         info!("The host asks the server to close");
@@ -148,6 +159,12 @@ fn take_the_hosts_commands(
                 }
             }
         }
+    }
+    if let Some(wanted) = wanted
+        && wanted != *mode.get()
+    {
+        info!("The host asks for {}", wanted.name());
+        next.set(wanted);
     }
 }
 
@@ -165,12 +182,18 @@ fn take_the_hosts_postcards(
     }
 }
 
+/// Run when the host's lines, the map or any laid line changed: `drape_paths` lays a line onto
+/// the server's unbaked rooms whenever a path's curve changes, and this lays the host's back.
 fn lay_the_hosts_paths(
     mut commands: Commands,
     paths: Res<HostPathLines>,
     timeline: Res<FeatureTimeline>,
     lines: Query<&crate::editor::path::PathLine>,
+    relaid: Query<(), Changed<crate::editor::path::PathLine>>,
 ) {
+    if !paths.is_changed() && !timeline.is_changed() && relaid.is_empty() {
+        return;
+    }
     for (id, line) in &paths.0 {
         let Some(entity) = timeline.get_feature(id).and_then(|feature| feature.object().entity()) else { continue };
         if lines.get(entity).is_ok_and(|laid| laid.0 == *line) {

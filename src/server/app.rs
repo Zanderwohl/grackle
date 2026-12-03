@@ -74,6 +74,7 @@ pub fn simulation(app: &mut App) {
         .add_plugins(crate::tool::animation_grid::AnimationGridPlugin)
         .insert_resource(crate::game::respawn::NobodyHere)
         .init_resource::<crate::editor::panels::CurrentFilePath>()
-        .add_systems(Update, super::link_the_host);
+        .init_resource::<super::HostedStatus>()
+        .add_systems(Update, (super::link_the_host, super::report_hosted_status));
     super::commands::server_side(app);
 }
