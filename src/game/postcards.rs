@@ -1,9 +1,7 @@
 //! The map's [`PrintedPostcards`] on the HUD in the pre-game, between rounds and while the team
-//! picker is up, and this machine's [`LiminalPostcards`] then and while the class picker, the
-//! pause menu or Settings is up; flown out off the bottom otherwise. They are laid out tilted, in
-//! order of priority, in the space left by every visible node marked [`KeptClear`] ([`lay_out`]):
-//! the map's first two, the tip, then the map's third, each in the first free zone of its [`Spot`]
-//! with room. Cards may overlap a little, since only their margins are covered.
+//! picker, the class picker or the pause menu is up, and this machine's [`LiminalPostcards`] then
+//! and while Settings is up; flown out off the bottom otherwise. They are laid out tilted in the
+//! space left by every visible node marked [`KeptClear`] ([`lay_out`]).
 
 use bevy::prelude::*;
 
@@ -36,20 +34,16 @@ const SIZE_SEARCH: u32 = 10;
 
 /// Real seconds the window must keep one size before the cards are laid out for it.
 const SETTLE_SECONDS: f32 = 0.3;
-/// Seconds of the cards' clock a card takes to fly in from below the screen.
 const FLY_IN_SECONDS: f32 = 0.8;
-/// Seconds of the cards' clock a card takes to move to its place in a new layout.
 const MOVE_SECONDS: f32 = 0.5;
-/// Seconds of the cards' clock a card takes to fly out off the bottom of the screen.
 const FLY_OUT_SECONDS: f32 = 0.5;
-/// How much later each card after the first sets off, flying in, moving or flying out.
+/// How much later each card sets off than the one before.
 const STAGGER: f32 = 0.25;
 /// The most seconds the cards' clock moves in one frame, so a hitch slows a flight rather than
 /// skipping it.
 const MOST_STEP: f32 = 1.0 / 20.0;
 
-/// Where a card would like to be, as shares of the window, its tilt, and the band of the window
-/// its center stays in.
+/// `anchor` is where a card would like to be, as shares of the window.
 struct Zone {
     anchor: Vec2,
     /// Which way its cards tilt, and how much of [`tilt`]: 1 clockwise, -1 counterclockwise.
@@ -60,7 +54,6 @@ struct Zone {
     rows: (f32, f32),
 }
 
-/// Each zone holds one card.
 const ZONES: [Zone; 5] = [
     Zone { anchor: Vec2::new(0.17, 0.42), turn: 1.0, columns: (0.0, 0.5), rows: (0.0, 1.0) },
     Zone { anchor: Vec2::new(0.83, 0.66), turn: -1.0, columns: (0.5, 1.0), rows: (0.0, 1.0) },
@@ -95,11 +88,8 @@ impl Spot {
 const LEAST_TILT: f32 = 4.0;
 const MOST_TILT: f32 = 20.0;
 const LEAN: f32 = 8.0;
-/// Degrees no card tilts past.
 const STEEPEST: f32 = 30.0;
 
-/// Radians a card of `width` centered at `center` tilts in a zone turning `turn`: more the smaller
-/// it is and the lower it stands.
 fn tilt(turn: f32, center: Vec2, width: f32, window: Vec2) -> f32 {
     let height_share = width / 1.5 / window.y;
     let smallness = 1.0 - ((height_share - SHORTEST) / (TALLEST - SHORTEST)).clamp(0.0, 1.0);
@@ -194,7 +184,6 @@ pub fn ease_in_out_quart(t: f32) -> f32 {
     }
 }
 
-/// A card's move from one place to another over real time.
 #[derive(Clone, Copy, Debug)]
 struct Flight {
     from: Card,
@@ -254,8 +243,6 @@ pub fn lay_out(window: Vec2, taken: &[Rect], spots: &[Spot]) -> Vec<Option<Card>
     laid
 }
 
-/// The largest card that fits in `zone`, nearest its anchor, or `None` if none [`SHORTEST`] high
-/// does.
 fn place(zone: &Zone, window: Vec2, bounds: Rect, taken: &[Rect], laid: &[Option<Card>]) -> Option<Card> {
     let step = (window.y / STEPS).max(1.0);
     let placed: Vec<Card> = laid.iter().flatten().copied().collect();
@@ -371,7 +358,7 @@ fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, wanted: Wanted
 pub(crate) fn wanted(phase: Option<MatchPhase>, held: &MouseHeld) -> Wanted {
     let between_matches = matches!(phase, Some(MatchPhase::PreGame | MatchPhase::BetweenRounds));
     Wanted {
-        map: held.team_picker || between_matches,
+        map: held.team_picker || held.class_picker || held.pause || between_matches,
         tip: held.team_picker || held.class_picker || held.pause || held.settings || between_matches,
     }
 }
@@ -628,27 +615,26 @@ mod tests {
     }
 
     #[test]
-    fn the_tip_shows_over_every_menu_and_between_matches() {
+    fn the_tip_shows_over_every_menu_and_the_maps_cards_over_all_but_settings() {
         let held = |f: fn(&mut MouseHeld)| {
             let mut held = MouseHeld::default();
             f(&mut held);
             held
         };
         let live = Some(MatchPhase::Live);
-        for menu in [held(|h| h.pause = true), held(|h| h.settings = true), held(|h| h.class_picker = true), held(|h| h.team_picker = true)] {
-            assert!(wanted(live, &menu).tip, "no tip over {menu:?}");
+        assert_eq!(wanted(live, &held(|h| h.settings = true)), Wanted { map: false, tip: true });
+        for menu in [held(|h| h.pause = true), held(|h| h.class_picker = true), held(|h| h.team_picker = true)] {
+            assert_eq!(wanted(live, &menu), Wanted { map: true, tip: true }, "{menu:?}");
         }
         for phase in [MatchPhase::PreGame, MatchPhase::BetweenRounds] {
             assert_eq!(wanted(Some(phase), &MouseHeld::default()), Wanted { map: true, tip: true });
         }
         assert_eq!(wanted(live, &MouseHeld::default()), Wanted::default());
         assert_eq!(wanted(Some(MatchPhase::PostGame), &MouseHeld::default()), Wanted::default());
-        assert!(!wanted(live, &held(|h| h.pause = true)).map, "the map's cards showed over the pause menu");
     }
 
     #[test]
     fn the_tip_stays_at_the_bottom_round_a_menu_with_more_room_above() {
-        // A menu that leaves more room above it than below.
         let window = Vec2::new(1280.0, 720.0);
         let taken = [Rect::from_corners(Vec2::new(381.0, 160.0), Vec2::new(899.5, 575.0))];
         let tip = lay_out(window, &taken, &[Spot::BottomMiddle])[0].expect("the tip found no room");

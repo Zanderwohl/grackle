@@ -78,7 +78,6 @@ fn load_the_font(assets: Res<crate::common::assets::Assets>, mut font: ResMut<Te
     }
 }
 
-/// The tip card for `seed`, which picks from `liminal.tips` as `get_random!` does.
 pub fn tip_card(seed: u8) -> TextCard {
     TextCard { heading: Some(get!("liminal.tip_heading")), body: get_random!("liminal.tips", seed) }
 }

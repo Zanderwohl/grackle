@@ -2292,10 +2292,10 @@ own checkbox in the Bakes panel, on by default; a round never waits for it. `Pos
 added in `launch.rs`, since it renders.
 
 **The chosen postcards are on the HUD** while nobody is fighting — the pre-game, between rounds,
-and while the team picker is up ([`src/game/postcards.rs`](src/game/postcards.rs)); when none of those holds they fly out off the bottom (easeInQuart, a quarter second apart). Up to
+and while the team picker, the class picker or the pause menu is up ([`src/game/postcards.rs`](src/game/postcards.rs)); when none of those holds they fly out off the bottom (easeInQuart, a quarter second apart). Up to
 three are laid out tilted — 4° at the tallest to 20° at the smallest, up to 8° more toward the
 bottom of the window, never past 30° — in the space left by every visible node marked
-`KeptClear` — the pickers' panels, the scoreboards and the banner's lines. A new piece of
+`KeptClear` — the pickers' and the pause menu's panels, the scoreboards and the banner's lines. A new piece of
 pre-game UI is marked too, or a card may land on it. The kill feed is not: cards draw over the HUD
 and under the pickers, since a feed line coming and going moved them. Cards are placed as large as
 fit, up to a third of the window high, each as near its zone's anchor as it can be. The cards are
@@ -2312,9 +2312,8 @@ kept clear changes while a card waits for room (`lays_out_again`). `PostcardHudP
 each machine picks one of `liminal.tips` by a random `u8` (`get_random!`, so 256 tips at most) as
 the pre-game and the time between rounds start and each time the tip comes to be wanted up, in its
 own language, prints it on the async pool and shows it at the bottom middle, tilted a little;
-nothing is sent. The tip is up when the map's cards are and also while the class picker, the pause
-menu or Settings is up, alone there (`Wanted`), under the pause menu's dimming, whose panel is
-kept clear. Cards are laid out
+nothing is sent. The tip is up when the map's cards are and also, alone, while Settings is up
+(`Wanted`). Cards are laid out
 in order of priority, each kept off those before it and taking the first of its zones (`Spot`)
 still free with room: the map's first two, the tip, then the map's third. A zone is data in
 `ZONES`; the tip's are the bottom middle in the bottom half, then the same anywhere. Two cards may overlap by `OVERLAP` (5%) of the narrower one's width,
