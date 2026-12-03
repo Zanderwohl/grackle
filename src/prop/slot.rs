@@ -130,7 +130,39 @@ pub struct Field {
     pub refs: Vec<AnyRef>,
 }
 
+/// What a click can land on, as far as which slots could take it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Takes {
+    Body,
+    Face,
+    Region,
+    Point,
+    Curve,
+    Plane,
+}
+
 impl Kind {
+    fn takes(self) -> &'static [Takes] {
+        use Takes::*;
+        match self {
+            // A face stands in for its body.
+            Kind::Bodies(_) => &[Body, Face],
+            Kind::Regions => &[Region, Face],
+            Kind::Profiles => &[Region],
+            Kind::Point => &[Point],
+            Kind::Bound => &[Point, Plane, Face],
+            Kind::Curve | Kind::Path => &[Curve],
+            Kind::Direction => &[Curve, Plane, Face],
+            Kind::Plane => &[Plane, Face],
+            Kind::Construct(_) => &[Point, Curve, Plane, Face],
+        }
+    }
+
+    /// Whether some pick could fill a slot of either kind.
+    pub fn overlaps(self, other: Kind) -> bool {
+        self.takes().iter().any(|taken| other.takes().contains(taken))
+    }
+
     /// Enough to build from.
     pub fn answered(self, has: &[Pick], evaluated: &Evaluated) -> bool {
         match self {

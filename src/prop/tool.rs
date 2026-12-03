@@ -322,6 +322,10 @@ impl wizard::Steps for PropSteps<'_> {
         let cx = SlotCx { evaluated: self.evaluated, others: &others };
         slot.checks.iter().all(|check| check(&cx, pick))
     }
+
+    fn competes(&self, earlier: usize, later: usize) -> bool {
+        self.slots[earlier].kind.overlaps(self.slots[later].kind)
+    }
 }
 
 pub fn fill(task: Task, picks: &[Pick], moved_on: &[Pick], doc: &PropDoc, evaluated: &Evaluated) -> Filled {
@@ -353,10 +357,10 @@ pub fn is_finished(task: Task, filled: &Filled, doc: &PropDoc, evaluated: &Evalu
     wizard::is_finished(&PropSteps::new(task, doc, evaluated), filled)
 }
 
-/// The slot under way, or the open-ended last one.
+/// The slot the next pick goes to, or the open-ended last one.
 pub fn prompt(task: Task, filled: &Filled, doc: &PropDoc, evaluated: &Evaluated) -> String {
     let steps = PropSteps::new(task, doc, evaluated);
-    match wizard::under_way(&steps, filled) {
+    match wizard::asking(&steps, filled) {
         Some(step) => get!(steps.slots[step].prompt),
         None => match steps.slots.last().map(|slot| slot.kind) {
             Some(slot::Kind::Regions) => get!("prop.tool.pick.more_regions"),
@@ -692,6 +696,34 @@ mod tests {
         doc
     }
 
+
+    #[test]
+    fn subtract_by_clicks_asks_for_targets_until_next_then_tools() {
+        let mut editor = PropEditor::default();
+        editor.open(two_cubes(), None);
+        let evaluated = editor.doc().evaluate();
+        let task = Task::Make(Tool::Combine(BooleanOp::Subtract));
+        let mut active = ActiveTool::default();
+        let mut session = SketchSession::default();
+        start(task, &mut active, &mut editor, &evaluated, &mut session);
+        let asked = |active: &ActiveTool, editor: &PropEditor| {
+            prompt(task, &fill(task, editor.picks(), &active.moved_on, editor.doc(), &evaluated), editor.doc(), &evaluated)
+        };
+        editor.toggle(element(0, Element::Face(0)));
+        advance(&mut active, &mut editor, &evaluated, &mut session, false);
+        assert_eq!(asked(&active, &editor), get!("prop.tool.pick.targets"), "another click is another target");
+        advance(&mut active, &mut editor, &evaluated, &mut session, true);
+        assert_eq!(asked(&active, &editor), get!("prop.tool.pick.tools"));
+        editor.toggle(element(1, Element::Face(0)));
+        advance(&mut active, &mut editor, &evaluated, &mut session, true);
+        let whole = |id| BodyRef::whole(PropFeatureId(id));
+        assert_eq!(active.task, None);
+        assert_eq!(
+            editor.doc().features.last().map(|f| &f.op),
+            Some(&FeatureOp::Subtract { targets: vec![whole(0)], tools: vec![whole(1)] })
+        );
+    }
+
     fn element(feature: u32, element: Element) -> Pick {
         Pick::Geom(GeomRef { element, source: Source { feature: PropFeatureId(feature), copies: vec![] } })
     }
@@ -706,7 +738,11 @@ mod tests {
         let bodies = vec![Pick::Body(BodyRef::whole(PropFeatureId(1))), Pick::Body(BodyRef::whole(PropFeatureId(0)))];
         assert_eq!(filled.has[0], bodies, "both bodies are targets, in pick order");
         assert!(filled.has[1].is_empty(), "an axis is not a plane");
-        assert_eq!(prompt(task, &filled, &doc, &evaluated), get!("prop.tool.pick.plane"));
+        assert_eq!(
+            prompt(task, &filled, &doc, &evaluated),
+            get!("prop.tool.pick.bodies"),
+            "a flat face, which a plane may be, would join the bodies"
+        );
         assert!(!is_ready(task, &filled, &doc, &evaluated));
     }
 

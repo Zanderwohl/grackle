@@ -22,6 +22,9 @@ pub trait Steps {
     }
     /// Whether `pick` may join step `step`, given what every step holds.
     fn fits(&self, step: usize, pick: &Self::Pick, filled: &Filled<Self::Pick>) -> bool;
+    /// Whether some pick could go in both `earlier` and `later`, so that while
+    /// `earlier` is open it takes the picks `later` asks for.
+    fn competes(&self, earlier: usize, later: usize) -> bool;
 }
 
 /// Each step's picks, in step order, and which steps were moved on from.
@@ -119,6 +122,16 @@ pub fn under_way<S: Steps>(steps: &S, filled: &Filled<S::Pick>) -> Option<usize>
     (0..steps.count()).find(|&i| !steps.answered(i, &filled.has[i]))
 }
 
+/// The step the next pick goes to, whose prompt is shown: the step under way,
+/// unless an earlier one still open would take the same picks first.
+pub fn asking<S: Steps>(steps: &S, filled: &Filled<S::Pick>) -> Option<usize> {
+    let under_way = under_way(steps, filled)?;
+    match filled.last_held() {
+        Some(last) if can_move_on(steps, filled) && steps.competes(last, under_way) => Some(last),
+        _ => Some(under_way),
+    }
+}
+
 /// Whether Enter or Next would move on. A full step moves on by itself.
 pub fn can_move_on<S: Steps>(steps: &S, filled: &Filled<S::Pick>) -> bool {
     let (Some(under_way), Some(last)) = (under_way(steps, filled), filled.last_held()) else { return false };
@@ -196,6 +209,9 @@ mod tests {
         fn fits(&self, step: usize, pick: &u32, filled: &Filled<u32>) -> bool {
             pick % 2 == step as u32 && !filled.picks().any(|p| p == pick)
         }
+        fn competes(&self, _: usize, _: usize) -> bool {
+            false
+        }
     }
 
     /// Two lists of any numbers but 9, each wanting one at least.
@@ -214,6 +230,9 @@ mod tests {
         }
         fn fits(&self, _: usize, pick: &u32, filled: &Filled<u32>) -> bool {
             *pick != 9 && !filled.picks().any(|p| p == pick)
+        }
+        fn competes(&self, _: usize, _: usize) -> bool {
+            true
         }
     }
 
@@ -270,6 +289,17 @@ mod tests {
         assert_eq!(back(&mut picks, &mut moved_on), Back::Reopened);
         assert_eq!(fill(&TwoLists, &[1, 2, 3], &moved_on).has, vec![vec![1, 2, 3], vec![]]);
         assert_eq!(back(&mut picks, &mut moved_on), Back::Took(2));
+    }
+
+    #[test]
+    fn the_prompt_names_the_step_the_next_pick_goes_to() {
+        let mut moved_on = vec![];
+        assert_eq!(asking(&TwoLists, &fill(&TwoLists, &[], &moved_on)), Some(0));
+        assert_eq!(under_way(&TwoLists, &fill(&TwoLists, &[1], &moved_on)), Some(1));
+        assert_eq!(asking(&TwoLists, &fill(&TwoLists, &[1], &moved_on)), Some(0), "the first list still takes the next pick");
+        move_on(&TwoLists, &[1], &mut moved_on);
+        assert_eq!(asking(&TwoLists, &fill(&TwoLists, &[1], &moved_on)), Some(1), "moved on, so the second list is asked for");
+        assert_eq!(asking(&EvenThenOdds, &fill(&EvenThenOdds, &[2], &[])), Some(1), "an odd pick cannot go in the even step");
     }
 
     #[test]

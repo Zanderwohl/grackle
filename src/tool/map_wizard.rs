@@ -259,6 +259,12 @@ impl Steps for MapSteps<'_> {
             _ => false,
         }
     }
+
+    fn competes(&self, earlier: usize, later: usize) -> bool {
+        let takes_points = |kind| !matches!(kind, MapKind::Features);
+        let (a, b) = (self.entry.steps[earlier].kind, self.entry.steps[later].kind);
+        takes_points(a) == takes_points(b)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -456,7 +462,7 @@ fn run_map_wizard(
         return;
     }
 
-    let under_way = wizard::under_way(&steps, &filled).or_else(|| {
+    let under_way = wizard::asking(&steps, &filled).or_else(|| {
         let last = entry.steps.len().checked_sub(1)?;
         (!filled.closed[last] && steps.open(last, &filled.has[last])).then_some(last)
     });
@@ -821,7 +827,7 @@ pub fn status_ui(ui: &mut egui::Ui, tool: &Tools, wizard: &mut MapWizard, featur
     let filled = wizard::fill(&steps, &wizard.picks, &wizard.moved_on);
     let next = wizard::can_move_on(&steps, &filled);
     let ready = wizard::is_ready(&steps, &filled) || *tool == Tools::MirrorSources;
-    let under_way = wizard::under_way(&steps, &filled);
+    let under_way = wizard::asking(&steps, &filled);
     // A pick inside the point picker asks for its own point, whatever the step.
     let asked = if wizard.picker.reference().is_some() {
         get!("tools.pick.relative")
