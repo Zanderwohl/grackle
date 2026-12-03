@@ -19,10 +19,11 @@ const SAME_NORMAL: f32 = 1.0 - 1e-5;
 /// largest piece rather than made a body.
 const SLIVER: f32 = 1e-12;
 
-/// Faces from different generators, or different copies of one, that lie in
-/// one plane with one surface and share an edge become one face, named by
-/// the tag interned first. Two faces of one generator stay apart: an extrude
-/// of two collinear lines keeps a face per line.
+/// Faces that lie in one plane with one surface and share an edge become one
+/// face, named by the tag interned first. Whether they came from one feature
+/// or two does not matter: an extrude of two touching regions has one cap.
+/// A reference to a face taken in finds the face that took it in; see
+/// [`FaceTable::standing`].
 pub fn merge_flush_faces(solid: Solid, faces: &mut FaceTable) -> Solid {
     let polygons = solid.polygons();
     let mut tags: Vec<u32> = polygons.iter().map(|polygon| polygon.surface.tag).filter(|&tag| tag != NO_FACE).collect();
@@ -49,8 +50,7 @@ pub fn merge_flush_faces(solid: Solid, faces: &mut FaceTable) -> Solid {
             if !same_plane(plane_a, plane_b) || polygons[members_a[0]].surface.surface != polygons[members_b[0]].surface.surface {
                 continue;
             }
-            let (Some(name_a), Some(name_b)) = (faces.name(*tag_a), faces.name(*tag_b)) else { continue };
-            if name_a.source == name_b.source {
+            if faces.name(*tag_a).is_none() || faces.name(*tag_b).is_none() {
                 continue;
             }
             let adjacent = members_a.iter().any(|&i| members_b.iter().any(|&j| share_an_edge(&polygons[i], &polygons[j])));

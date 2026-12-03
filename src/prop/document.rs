@@ -1992,4 +1992,21 @@ tint = [0.5, 0.5, 0.5]
         assert_eq!(editor.picks(), &[body(2), body(1), body(0)]);
         assert!(!editor.settle_picks(&evaluated), "settled picks stay as they are");
     }
+
+    /// The flash's case is two touching sketch regions mirrored twice.
+    /// Fails if the original corner region's cap stays a face of its own,
+    /// since it shares its feature with the cap beside it.
+    #[test]
+    fn the_flash_case_has_one_face_on_each_side() {
+        let Ok(text) = std::fs::read_to_string("assets/default/props/flash.gpp") else { return };
+        let built = parse(&text).unwrap().evaluate();
+        let (_, case) = built.bodies.iter().find(|(body, _)| body.feature == PropFeatureId(33)).expect("the case");
+        for side in [1.0, -1.0] {
+            let mut tags: Vec<u32> =
+                case.polygons().iter().filter(|p| p.plane.normal.z * side > 0.99).map(|p| p.surface.tag).collect();
+            tags.sort_unstable();
+            tags.dedup();
+            assert_eq!(tags.len(), 1, "the side facing {side} z is {} faces", tags.len());
+        }
+    }
 }

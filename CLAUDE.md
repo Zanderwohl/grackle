@@ -1098,10 +1098,12 @@ target; a Mirror, Pattern or Paint one per target; a primitive eats none. What i
 Without the consuming half, subtracting a bore from a barrel would draw the
 barrel, the bore *and* the result, visible only where they disagree.
 **Then each body is one connected piece** ([`pieces.rs`](src/prop/pieces.rs),
-`settle` in `feature.rs`): once a feature runs, faces of different sources
-(two features, or a copy and its original) that lie flush in one plane with one
-surface become one face, named by the tag interned first, and each connected
-piece becomes a body of its own, numbered by target and then by piece. So a
+`settle` in `feature.rs`): once a feature runs, faces that lie flush in one
+plane with one surface and share an edge become one face, named by the tag
+interned first, whether they came from one feature or two; a reference to a
+face taken in finds the face that took it in (`FaceTable::standing`). Each
+connected piece becomes a body of its own, numbered by target and then by
+piece, and a name an earlier piece carries is renamed as a copy. So a
 pattern whose copies do not touch makes a body per copy, a cut through a bar
 makes two, a mirror onto itself makes one box of six faces, and a union of
 bodies that do not touch leaves them apart. A closed hollow stays with the
