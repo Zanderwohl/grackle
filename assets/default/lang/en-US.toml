@@ -2525,6 +2525,14 @@ to_trash_on_save = "Saving moves its file to cache/trash, where it is kept for 3
 # Shown on a postcard in the pre-game and between rounds; each machine picks one at random. At
 # most 256 are ever picked.
 tip_heading = "Tip"
+# This player's totals on the map, typed on a postcard beside the map's.
+stats.heading = "{ player }'s stats in { map }:"
+stats.nameless = "Player"
+stats.time = "Total time:"
+stats.frags = "Frags:"
+stats.deaths = "Deaths:"
+stats.assists = "Assists:"
+stats.healing = "Healing:"
 tips = [
     "With the flamethrower equipped, use secondary fire to airblast. You can knock players and reflect projectiles!",
     "With the flamethrower equipped, use secondary fire to airblast. Airblast puts out a teammate who is on fire.",

@@ -54,7 +54,7 @@ struct Zone {
     rows: (f32, f32),
 }
 
-const ZONES: [Zone; 5] = [
+const ZONES: [Zone; 6] = [
     Zone { anchor: Vec2::new(0.17, 0.42), turn: 1.0, columns: (0.0, 0.5), rows: (0.0, 1.0) },
     Zone { anchor: Vec2::new(0.83, 0.66), turn: -1.0, columns: (0.5, 1.0), rows: (0.0, 1.0) },
     Zone { anchor: Vec2::new(0.17, 0.80), turn: -1.0, columns: (0.0, 0.5), rows: (0.0, 1.0) },
@@ -62,6 +62,8 @@ const ZONES: [Zone; 5] = [
     // that fits wins, and round a menu the top often has more room.
     Zone { anchor: Vec2::new(0.5, 0.84), turn: 0.3, columns: (0.3, 0.7), rows: (0.5, 1.0) },
     Zone { anchor: Vec2::new(0.5, 0.84), turn: 0.3, columns: (0.3, 0.7), rows: (0.0, 1.0) },
+    // Tilted a little, since it is read.
+    Zone { anchor: Vec2::new(0.83, 0.28), turn: 0.5, columns: (0.5, 1.0), rows: (0.0, 1.0) },
 ];
 
 /// Which zones a card would take, best first.
@@ -71,6 +73,7 @@ pub enum Spot {
     /// side.
     Map,
     BottomMiddle,
+    Stats,
 }
 
 impl Spot {
@@ -79,6 +82,7 @@ impl Spot {
         match self {
             Spot::Map => &[0, 1, 2],
             Spot::BottomMiddle => &[3, 4],
+            Spot::Stats => &[5, 1],
         }
     }
 }
@@ -343,7 +347,8 @@ pub(crate) struct Wanted {
     pub tip: bool,
 }
 
-/// In order of priority: the map's first two, the tip, then the rest of the map's.
+/// In order of priority: the map's first two, the tip, the rest of the map's, then the stats,
+/// which are up when the map's cards are.
 fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, wanted: Wanted) -> Vec<(Handle<Image>, Spot)> {
     let mut shown: Vec<(Handle<Image>, Spot)> = match wanted.map {
         true => map.iter().map(|card| (card.clone(), Spot::Map)).collect(),
@@ -351,6 +356,9 @@ fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, wanted: Wanted
     };
     if let Some(tip) = liminal.tip().filter(|_| wanted.tip) {
         shown.insert(shown.len().min(2), (tip.clone(), Spot::BottomMiddle));
+    }
+    if let Some(stats) = liminal.stats().filter(|_| wanted.map) {
+        shown.push((stats.clone(), Spot::Stats));
     }
     shown
 }
@@ -578,6 +586,16 @@ mod tests {
     }
 
     #[test]
+    fn the_stats_go_on_the_right_after_every_other_card() {
+        let spots = [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map, Spot::Stats];
+        let taken = pre_game();
+        let cards = lay_out(WINDOW, &taken, &spots);
+        let stats = cards[4].expect("the stats found no room");
+        assert!(stats.center.x > WINDOW.x / 2.0, "the stats are not on the right: {stats:?}");
+        assert!(still_fits(WINDOW, &cards, &taken));
+    }
+
+    #[test]
     fn two_cards_go_either_side() {
         let cards: Vec<Card> = lay_out(WINDOW, &pre_game(), &[Spot::Map; 2]).into_iter().flatten().collect();
         assert!(cards[0].center.x < WINDOW.x / 2.0);
@@ -611,6 +629,9 @@ mod tests {
         assert_eq!(spots(&shown_cards(&map, &liminal, both)), [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map]);
         assert_eq!(spots(&shown_cards(&map[..1], &liminal, both)), [Spot::Map, Spot::BottomMiddle]);
         assert_eq!(spots(&shown_cards(&[], &liminal, both)), [Spot::BottomMiddle]);
+        assert_eq!(spots(&shown_cards(&map, &liminal, Wanted { map: false, tip: true })), [Spot::BottomMiddle]);
+        liminal.set_stats_for_test(Handle::default());
+        assert_eq!(spots(&shown_cards(&map, &liminal, both)), [Spot::Map, Spot::Map, Spot::BottomMiddle, Spot::Map, Spot::Stats]);
         assert_eq!(spots(&shown_cards(&map, &liminal, Wanted { map: false, tip: true })), [Spot::BottomMiddle]);
     }
 
