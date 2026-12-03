@@ -141,8 +141,13 @@ impl Plugin for ResourceSyncPlugin {
 enum Source {
     /// Its highest local pack's copy, checked against the hash again when sent.
     Pack(LogicalPath),
+    #[cfg(test)]
     Bytes(Vec<u8>),
     File(PathBuf),
+    /// The round's map in [`Served::round`], and the card in a slot of [`PostcardFiles`]: read
+    /// where they are kept when sent, so a rebuild copies no bytes.
+    Round,
+    Postcard(usize),
 }
 
 #[derive(Resource, Default)]
@@ -229,7 +234,7 @@ fn lightmap_entry(_: u64) -> Option<(ManifestEntry, Source)> {
 fn postcard_entry(slot: usize, png: &[u8]) -> Option<(ManifestEntry, Source)> {
     let hash = ContentHash::of(png);
     let entry = ManifestEntry { key: ResourceKey { path: manifest_path(slot, hash)?, hash }, size: png.len() as u64, pack: "cache".into(), authors: Vec::new() };
-    Some((entry, Source::Bytes(png.to_vec())))
+    Some((entry, Source::Postcard(slot)))
 }
 
 /// A stat a frame, rather than the closure, while a lightmap's file is awaited.
@@ -334,8 +339,8 @@ fn rebuild_the_manifest(
         sources.insert(entry.key.hash, Source::Pack(entry.key.path.clone()));
         entries.push(entry);
     }
-    if let Some((entry, bytes)) = &served.round {
-        sources.insert(entry.key.hash, Source::Bytes(bytes.clone()));
+    if let Some((entry, _)) = &served.round {
+        sources.insert(entry.key.hash, Source::Round);
         entries.push(entry.clone());
     }
     served.lightmap_pending = None;
@@ -449,11 +454,14 @@ fn take_wants(
     }
 }
 
-fn read_source(assets: &PackAssets, source: &Source) -> Option<Vec<u8>> {
+fn read_source(assets: &PackAssets, served: &Served, postcards: Option<&PostcardFiles>, source: &Source) -> Option<Vec<u8>> {
     match source {
         Source::Pack(path) => assets.read_from_packs(path.as_str()),
+        #[cfg(test)]
         Source::Bytes(bytes) => Some(bytes.clone()),
         Source::File(file) => std::fs::read(file).ok(),
+        Source::Round => served.round.as_ref().map(|(_, bytes)| bytes.clone()),
+        Source::Postcard(slot) => postcards?.pngs.get(*slot).cloned(),
     }
 }
 
@@ -461,6 +469,7 @@ fn read_source(assets: &PackAssets, source: &Source) -> Option<Vec<u8>> {
 /// frame's budget is spent or every client is out of work or window.
 fn send_chunks(
     assets: Res<PackAssets>,
+    postcards: Option<Res<PostcardFiles>>,
     mut served: ResMut<Served>,
     mut links: Query<(Entity, &mut Outbox), With<ClientOf>>,
     mut sender: crate::common::net_transport::ToClients,
@@ -480,7 +489,7 @@ fn send_chunks(
                 return true;
             }
             let Ok((_, mut outbox)) = links.get_mut(*link) else { return false };
-            match next_chunk(&assets, &mut served, &mut outbox, budget) {
+            match next_chunk(&assets, postcards.as_deref(), &mut served, &mut outbox, budget) {
                 Some(chunk) => {
                     let sent = chunk.bytes.len();
                     if let Err(e) = sender.send_to_entities::<_, BulkChannel>(&chunk, core::iter::once(*link)) {
@@ -515,14 +524,14 @@ fn sent_from(outbox: &mut Outbox, sent: usize) {
 
 /// The next piece of what the client asked for, at most `limit` bytes, if it has window left.
 /// Takes nothing off the outbox until [`sent_from`].
-fn next_chunk(assets: &PackAssets, served: &mut Served, outbox: &mut Outbox, limit: usize) -> Option<Chunk> {
+fn next_chunk(assets: &PackAssets, postcards: Option<&PostcardFiles>, served: &mut Served, outbox: &mut Outbox, limit: usize) -> Option<Chunk> {
     let room = WINDOW_BYTES.saturating_sub(outbox.in_flight);
     if room == 0 {
         return None;
     }
     while outbox.current.is_none() {
         let hash = outbox.queue.pop_front()?;
-        let Some(bytes) = served.sources.get(&hash).and_then(|source| read_source(assets, source)) else {
+        let Some(bytes) = served.sources.get(&hash).and_then(|source| read_source(assets, served, postcards, source)) else {
             warn!("{} is in the manifest but could not be read to send", hash.short());
             continue;
         };
@@ -935,13 +944,13 @@ mod tests {
         served.sources.insert(hash, Source::Bytes(bytes));
         let mut outbox = Outbox { queue: VecDeque::from([hash]), ..default() };
         let mut sent = 0u64;
-        while let Some(chunk) = next_chunk(&assets, &mut served, &mut outbox, usize::MAX) {
+        while let Some(chunk) = next_chunk(&assets, None, &mut served, &mut outbox, usize::MAX) {
             sent += chunk.bytes.len() as u64;
             sent_from(&mut outbox, chunk.bytes.len());
         }
         assert_eq!(sent, WINDOW_BYTES);
         outbox.in_flight -= CHUNK_BYTES as u64;
-        let chunk = next_chunk(&assets, &mut served, &mut outbox, usize::MAX).expect("a report frees room");
+        let chunk = next_chunk(&assets, None, &mut served, &mut outbox, usize::MAX).expect("a report frees room");
         assert_eq!(chunk.offset, WINDOW_BYTES);
         assert_eq!(chunk.bytes.len(), CHUNK_BYTES);
     }

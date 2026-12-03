@@ -767,8 +767,14 @@ process owns the transition. Two details there are load-bearing: the message
 states what the mode *is* rather than that it changed, so a client joining
 mid-round is told where things stand and a dropped message is corrected by the
 next one instead of leaving somebody inverted; and a restatement of the mode
-already in force is ignored, because `NextState::set` runs the transition even
-for the same state and `OnEnter(Play)` tears the match down and rebuilds it.
+the client is already heading to is ignored, because `NextState::set` runs the transition even
+for the same state and `OnEnter(Play)` tears the match down and rebuilds it. "Heading to" is
+the pending `NextState`, not the state in force: Play, the editor and Play again in one client
+frame restart the round rather than leaving the client in the editor (`match_state::follow`).
+A client forgets the server's phase and countdown when the server's last word is that it is not
+playing (`match_phase::hear_the_server`), not on leaving Play, so a statement of the new match
+heard in that frame survives. The countdown goes out when its shown whole second changes, once a
+second otherwise, and to a client as it joins, not every tick.
 `toggle_mode` answers a client's F5 with a line in the log rather than
 swallowing it — a key that silently does nothing reads as a bug.
 
@@ -4326,9 +4332,12 @@ unordered.
 replication carries too, and a client holds it (`Held`) until it has applied
 replication from that tick or later: the newer of replicon's `ServerUpdateTick`
 and `ServerMutateTicks::last_tick`, turned into server ticks by Lightyear's
-`ReplicationCheckpointMap`. Only then are its entities mapped, through
-replicon's `ServerEntityMap`, so a death naming a body spawned in the same tick
-finds that body (`a_death_names_the_body_spawned_in_its_tick`). Replicon sends
+`ReplicationCheckpointMap`. **Its entities are mapped through replicon's `ServerEntityMap` as it
+arrives**, before the frame's replication is applied, since a killed body is despawned the tick
+after its hit and a client applying both in one frame (any client under 64 fps) no longer knows it
+at release (`a_killing_hit_names_its_body_though_the_despawn_came_in_the_same_frame`). An entity
+not known yet is mapped again at release, so a death naming a body spawned in the same tick finds
+that body (`a_death_names_the_body_spawned_in_its_tick`). Replicon sends
 nothing in a frame where nothing replicated changed, so an event held
 `HOLD_LIMIT` (a quarter second) goes through anyway. Replicon's own server
 events would order themselves after replication, but Lightyear 0.31 bridges
@@ -4457,8 +4466,9 @@ server stops it at, is corrected, walks into it again, and rubber-bands there
 for as long as you watch it.
 
 [`src/common/map_sync.rs`](src/common/map_sync.rs) sends the **feature
-timeline**, not the baked geometry, as the blueprint text a `.gmb` holds
-(`save::to_text`, read back by `save::parse`), the map's settings and the
+timeline**, not the baked geometry, as the blueprint a `.gmb` holds written
+compact (`save::to_wire_text`, a third smaller than the pretty `save::to_text` a file gets; both
+read back by `save::parse`), the map's settings and the
 server's file stem with it: features are what the editor edits, so
 sending them is what will let an edit made between rounds reach everybody. The
 snapshot goes on connect rather than on entering Play, because a client is in

@@ -91,8 +91,13 @@ impl Plugin for MatchPhaseSyncPlugin {
         app.init_resource::<ServerPhase>()
             .init_resource::<Countdown>()
             .init_resource::<MatchNumber>()
-            .add_systems(Update, ((announce_the_phase, tell_new_clients_the_phase).in_set(crate::common::net::NetSystems::Authority), hear_the_server))
-            .add_systems(FixedUpdate, send_the_countdown.in_set(crate::common::net::NetSystems::Authority));
+            .add_systems(
+                Update,
+                (
+                    (announce_the_phase, tell_new_clients_the_phase, send_the_countdown).in_set(crate::common::net::NetSystems::Authority),
+                    hear_the_server.after(crate::common::match_state::FollowTheServer),
+                ),
+            );
     }
 }
 
@@ -136,35 +141,80 @@ fn tell_new_clients_the_phase(
     Ok(())
 }
 
+/// Real seconds after which an unchanged count is sent again: its channel is unreliable, so a lost
+/// message would otherwise stand until the shown number next changes.
+const COUNTDOWN_REPEAT: f32 = 1.0;
+
+/// What a client shows of a count: whole seconds, as the banner rounds them.
+fn shown(countdown: &CountdownMessage) -> (MatchPhase, Option<i32>) {
+    (countdown.phase, countdown.left.map(|left| left.round() as i32))
+}
+
 fn send_the_countdown(
+    time: Res<Time<Real>>,
     phase: Option<Res<State<MatchPhase>>>,
     countdown: Res<Countdown>,
     server: Option<Single<&Endpoint, With<Server>>>,
+    joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
+    mut last: Local<Option<((MatchPhase, Option<i32>), f32)>>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     let Some(server) = server else { return Ok(()) };
-    if !shows_the_cameras(phase_of(&phase)) {
+    let (true, Some(phase)) = (shows_the_cameras(phase_of(&phase)), countdown.phase) else {
+        *last = None;
         return Ok(());
+    };
+    let message = CountdownMessage { phase, left: countdown.left };
+    let now = time.elapsed_secs();
+    let due = last.is_none_or(|(sent, at)| sent != shown(&message) || now - at >= COUNTDOWN_REPEAT);
+    if due {
+        *last = Some((shown(&message), now));
+        return sender.send::<_, StatusChannel>(&message, &server, &NetworkTarget::All);
     }
-    let Some(phase) = countdown.phase else { return Ok(()) };
-    sender.send::<_, StatusChannel>(&CountdownMessage { phase, left: countdown.left }, &server, &NetworkTarget::All)
+    for client in &joined {
+        sender.send_to_entities::<_, StatusChannel>(&message, core::iter::once(client))?;
+    }
+    Ok(())
 }
 
+/// After this frame's mode messages. A client forgets the phase while the server's last mode is not
+/// Play; the server states a phase only in Play, so with Play last, the latest statement is current.
 fn hear_the_server(
+    role: Option<Res<crate::common::net::NetRole>>,
+    server_mode: Option<Res<crate::common::match_state::ServerMode>>,
     mut phases: Query<&mut MessageReceiver<PhaseStatement>>,
     mut countdowns: Query<&mut MessageReceiver<CountdownMessage>>,
     mut server_phase: ResMut<ServerPhase>,
     mut countdown: ResMut<Countdown>,
 ) {
-    for mut receiver in &mut phases {
-        for message in receiver.receive() {
-            server_phase.0 = Some(message);
+    let statements = phases.iter_mut().flat_map(|mut receiver| receiver.receive().collect::<Vec<_>>());
+    let counts = countdowns.iter_mut().flat_map(|mut receiver| receiver.receive().collect::<Vec<_>>());
+    let client = role.is_some_and(|role| !role.is_authority());
+    let server_plays = server_mode.is_some_and(|mode| mode.0 == Some(AppMode::Play));
+    hear(client && !server_plays, statements, counts, &mut server_phase, &mut countdown);
+}
+
+fn hear(
+    forget: bool,
+    statements: impl Iterator<Item = PhaseStatement>,
+    counts: impl Iterator<Item = CountdownMessage>,
+    server_phase: &mut ResMut<ServerPhase>,
+    countdown: &mut ResMut<Countdown>,
+) {
+    if forget {
+        statements.for_each(drop);
+        counts.for_each(drop);
+        if server_phase.0.is_some() {
+            server_phase.0 = None;
         }
+        countdown.set_if_neq(Countdown::default());
+        return;
     }
-    for mut receiver in &mut countdowns {
-        for message in receiver.receive() {
-            countdown.set_if_neq(Countdown { phase: Some(message.phase), left: message.left });
-        }
+    if let Some(statement) = statements.last() {
+        server_phase.0 = Some(statement);
+    }
+    if let Some(message) = counts.last() {
+        countdown.set_if_neq(Countdown { phase: Some(message.phase), left: message.left });
     }
 }
 

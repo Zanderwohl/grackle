@@ -94,6 +94,7 @@ pub struct PickingSyncPlugin;
 impl Plugin for PickingSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::common::channels::ensure(app);
         app.register_message::<PickerUp>().add_direction(NetworkDirection::ClientToServer);
         // After the choices, on the same ordered channel, so the server never hears a picker
         // close before the choice that closed it.

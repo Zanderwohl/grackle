@@ -41,6 +41,9 @@ impl From<MatchMode> for AppMode {
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ServerClosing;
 
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct FollowTheServer;
+
 /// Where the mode is sent. Whatever a client needs before a round starts (the map) is sent
 /// before this, on the same ordered channel, so it arrives first.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
@@ -68,7 +71,7 @@ impl Plugin for MatchStatePlugin {
                 // A client connecting between mode changes still has to be
                 // told, and there may be no change coming.
                 tell_new_clients.in_set(AnnounceMode),
-                follow_the_server,
+                follow_the_server.in_set(FollowTheServer),
                 // After, so a client that left for a mode not offered networked is solo by then.
                 back_to_the_map_editor_when_networked.after(crate::common::net::apply_net_requests),
             ),
@@ -128,23 +131,39 @@ fn follow_the_server(
 ) {
     for mut receiver in &mut receivers {
         for message in receiver.receive() {
-            let wanted = AppMode::from(message);
-            server_mode.0 = Some(wanted);
-            if *current.get() == AppMode::Joining || matches!(*next, NextState::Pending(AppMode::Joining)) {
-                debug!("Server says the match is {wanted:?}, which joining goes to once it is done");
-                continue;
-            }
-            // `set` runs the transition even for the same state, and
-            // `OnEnter(Play)` rebuilds the match; a restatement must not
-            // restart the round.
-            if wanted == *current.get() {
-                debug!("Server restated the mode: still {wanted:?}");
-                continue;
-            }
-            info!("Server says the match is now {wanted:?}");
-            next.set(wanted);
+            follow(message, *current.get(), &mut next, &mut server_mode);
         }
     }
+}
+
+/// Compared with the pending mode, not the one in force, so Play, the editor and Play again in one
+/// frame restarts the round rather than leaving the client in the editor.
+fn follow(message: MatchMode, current: AppMode, next: &mut NextState<AppMode>, server_mode: &mut ServerMode) {
+    let wanted = AppMode::from(message);
+    server_mode.0 = Some(wanted);
+    if current == AppMode::Joining || matches!(*next, NextState::Pending(AppMode::Joining)) {
+        debug!("Server says the match is {wanted:?}, which joining goes to once it is done");
+        return;
+    }
+    let heading_to = match *next {
+        NextState::Pending(pending) | NextState::PendingIfDifferent(pending) => pending,
+        NextState::Unchanged => current,
+    };
+    // `set` runs the transition even for the same state, and `OnEnter(Play)` rebuilds the match;
+    // a restatement must not restart the round.
+    if wanted == heading_to {
+        debug!("Server restated the mode: still {wanted:?}");
+        return;
+    }
+    // The editor, left and come back to within the frame, is not entered again; Play is, since
+    // the server built a new match.
+    if wanted == current && wanted != AppMode::Play {
+        debug!("Server went back to {wanted:?} within the frame");
+        next.reset();
+        return;
+    }
+    info!("Server says the match is now {wanted:?}");
+    next.set(wanted);
 }
 
 #[cfg(test)]
@@ -156,6 +175,39 @@ mod tests {
         for mode in [AppMode::Editor, AppMode::Play] {
             assert_eq!(AppMode::from(MatchMode::from(mode)), mode);
         }
+    }
+
+    /// The client's mode after `messages` arrive in one frame and the frame's transition runs.
+    fn after_one_frame(start: AppMode, messages: &[MatchMode]) -> (AppMode, u32) {
+        let mut app = App::new();
+        app.add_plugins(bevy::state::app::StatesPlugin).insert_state(start).init_resource::<ServerMode>().init_resource::<Entered>();
+        app.add_systems(OnEnter(AppMode::Play), |mut entered: ResMut<Entered>| entered.0 += 1);
+        app.update();
+        app.world_mut().resource_mut::<Entered>().0 = 0;
+        let mut messages = messages.to_vec();
+        app.add_systems(Update, move |current: Res<State<AppMode>>, mut next: ResMut<NextState<AppMode>>, mut server: ResMut<ServerMode>| {
+            for message in messages.drain(..) {
+                follow(message, *current.get(), &mut next, &mut server);
+            }
+        });
+        // The transition runs before `Update`, so in the frame after.
+        app.update();
+        app.update();
+        (*app.world().resource::<State<AppMode>>().get(), app.world().resource::<Entered>().0)
+    }
+
+    #[derive(Resource, Default)]
+    struct Entered(u32);
+
+    /// Fails if the server leaving Play and starting it again within one client frame leaves the
+    /// client in the editor, or does not restart its round.
+    #[test]
+    fn two_flips_in_one_frame_end_in_the_servers_last_mode() {
+        let play = MatchMode { playing: true };
+        let edit = MatchMode { playing: false };
+        assert_eq!(after_one_frame(AppMode::Play, &[edit, play]), (AppMode::Play, 1));
+        assert_eq!(after_one_frame(AppMode::Editor, &[play, edit]), (AppMode::Editor, 0));
+        assert_eq!(after_one_frame(AppMode::Play, &[play]), (AppMode::Play, 0), "a restatement restarted the round");
     }
 
     #[test]

@@ -212,9 +212,9 @@ Target layout:
       replicon server event would panic on send. Each event goes out as `Stamped<E> { tick, event }`
       with the server's `LocalTimeline` tick, which is the tick that frame's replication carries.
       A client holds it (`Held<E>`) until the newer of `ServerUpdateTick` and
-      `ServerMutateTicks::last_tick`, resolved through `ReplicationCheckpointMap`, reaches it, then
-      maps its entities through replicon's `ServerEntityMap` (an unknown one is
-      `Entity::PLACEHOLDER`). Replicon sends nothing in a frame where nothing replicated changed,
+      `ServerMutateTicks::last_tick`, resolved through `ReplicationCheckpointMap`, reaches it. Its
+      entities are mapped through replicon's `ServerEntityMap` as it arrives, and those not known
+      yet again at release (an unknown one is `Entity::PLACEHOLDER`); see "Fixes after review". Replicon sends nothing in a frame where nothing replicated changed,
       so an event held `HOLD_LIMIT` (0.25 s) goes through anyway. `bevy_replicon` is now a direct
       dependency (the same locked version), since Lightyear does not re-export those two types.
 - [x] A test that delivers a `Died` naming a body spawned in the same tick and checks the
@@ -635,3 +635,35 @@ where the newest state is drawn. `a_shot_hits_the_body_as_its_shooter_saw_it` (1
 141 ms measured round trip): 7 hits, all at points the target's current boxes had left.
 `conditioned_link_states_per_second` still passes: 64 ticks a second, none missed, 63.3 states a
 second for the moving body. The playtest is not done.*
+
+## Fixes after review
+
+A read-only review of A–F found these; each was confirmed by reading the code before the fix.
+
+- [x] **A killing hit's target mapped to nothing on a slow client.** Events were mapped at
+      release, after replication was applied; a body is despawned the tick after its killing hit,
+      so a client applying both ticks in one frame had dropped it from `ServerEntityMap`, and the
+      blood pool and hit spurt never appeared. `net_events::receive` now runs before replicon's
+      `ClientSystems::Receive` and maps what it can as the event arrives; an entity not known yet
+      is mapped at release, keeping what was found on arrival (`ServerEntities::earlier`). Tests:
+      `a_killing_hit_names_its_body_though_the_despawn_came_in_the_same_frame` (real sockets, the
+      client drawing one frame while the host runs ten) and the unit tests beside it. Releasing
+      no longer collects into a `Vec` (`extract_if`).
+- [x] **Mode messages were compared with the state in force.** Play, the editor and Play in one
+      client frame left the client in the editor. `match_state::follow` compares with the pending
+      `NextState`; the editor left and returned to within a frame is not entered again, Play is.
+      `forget_the_server_phase` on `OnExit(Play)` wiped a phase statement heard in that frame;
+      the client now forgets the phase in `hear_the_server` when the server's last mode is not
+      Play, and `OnExit(Play)` resets only the authority's count. Tests:
+      `two_flips_in_one_frame_end_in_the_servers_last_mode`,
+      `a_client_keeps_the_phase_heard_as_the_round_restarts`. The server-side twin in
+      `src/server/commands.rs` is the server session's.
+- [x] **The countdown went out every tick.** Now when its shown whole second changes, once a
+      second otherwise (its channel is unreliable), and to a client as it joins.
+- [x] **The map went out as pretty RON.** `save::to_wire_text` writes it compact for the wire;
+      files keep `to_text`. The byte comparison compares compact bytes with compact bytes.
+- [x] `print_the_postcards` compares the kept set's generation and the raw choice instead of
+      formatting keys every frame.
+- [x] A manifest rebuild no longer copies the round's map and the printed cards: their sources
+      are `Source::Round` and `Source::Postcard(slot)`, read where they are kept when sent.
+- [x] `class_choice`, `picking` and `soundtrack`'s sync plugins call `channels::ensure`.

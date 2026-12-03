@@ -171,6 +171,7 @@ pub struct ClassChoiceSyncPlugin;
 impl Plugin for ClassChoiceSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::common::channels::ensure(app);
         app.register_message::<ClassOptions>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<ChooseClass>().add_direction(NetworkDirection::ClientToServer);
         app.add_systems(Update, (send_our_choice.in_set(NetSystems::Client), send_offers, take_the_offer));
