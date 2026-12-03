@@ -8,7 +8,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use bevy::prelude::*;
 use lightyear::prelude::client::{Client, NetcodeClient, NetcodeConfig as ClientNetcodeConfig};
-use lightyear::prediction::prelude::PredictionManager;
+use lightyear::prediction::prelude::{CorrectionEase, CorrectionPolicy, PredictionManager};
 use lightyear::prelude::server::{ClientOf, Started, Stop};
 #[cfg(not(target_arch = "wasm32"))]
 use lightyear::prelude::server::{NetcodeConfig as ServerNetcodeConfig, NetcodeServer, ServerUdpIo, Start};
@@ -101,6 +101,12 @@ pub fn explain(reason: &DisconnectedReason) -> String {
     }
 }
 
+/// How fast a rollback's correction leaves the drawn body (`game::correction`): half of what is
+/// left every 200 ms, Lightyear's default, stated here so tuning it is one place.
+fn correction_policy() -> CorrectionPolicy {
+    CorrectionPolicy::with_ease(CorrectionEase::Exponential { decay_ratio: 0.5, decay_period_secs: 0.2 }, 0.5)
+}
+
 /// Adds Lightyear and keeps its link entity in step with [`NetRole`].
 pub struct NetTransportPlugin;
 
@@ -138,7 +144,7 @@ impl Plugin for NetTransportPlugin {
             .add_plugins(crate::game::chat::ChatSyncPlugin)
             // Prediction is gated on this resource existing, so it stays: a
             // host now may be a client after the next menu click.
-            .insert_resource(PredictionManager::default())
+            .insert_resource(PredictionManager { correction_policy: correction_policy(), ..default() })
             .init_resource::<NetStatus>()
             .add_message::<LinkLost>()
             .init_resource::<OpenPending>()
