@@ -3,7 +3,6 @@ use clap::{Arg, ArgAction, Command};
 use std::path::PathBuf;
 
 use crate::common::net::{parse_endpoint, NetRole};
-use crate::constants::DEFAULT_PORT_TEXT;
 
 pub struct EditorParams {
     /// `None` leaves it to the saved settings.
@@ -82,16 +81,7 @@ impl EditorParams {
                     .default_value("none")
                     .help("ID of game to launch with special tools.")
             )
-            // A listen server: the window still opens and the host plays.
-            .arg(
-                Arg::new("serve")
-                    .long("serve")
-                    .num_args(0..=1)
-                    .default_missing_value(DEFAULT_PORT_TEXT)
-                    .value_name("PORT")
-                    .conflicts_with("connect")
-                    .help("Host a game on PORT while playing locally.")
-            )
+            .args(serve_arg())
             // Lets a host start a round unattended, and is the only way to
             // drive the mode from a script.
             .arg(
@@ -230,14 +220,8 @@ impl EditorParams {
         let lang = matches.get_one::<String>("lang").cloned();
         let game_id = matches.get_one::<String>("game_id").ok_or("invalid game_id")?;
 
-        let net = match (matches.get_one::<String>("serve"), matches.get_one::<String>("connect")) {
-            (Some(port), _) => NetRole::Listen {
-                port: port
-                    .parse::<u16>()
-                    .ok()
-                    .filter(|port| *port != 0)
-                    .ok_or_else(|| format!("--serve wants a port, not {port:?}"))?,
-            },
+        let net = match (serve_role(&matches)?, matches.get_one::<String>("connect")) {
+            (Some(role), _) => role,
             (_, Some(endpoint)) => {
                 let (host, port) = parse_endpoint(endpoint)?;
                 NetRole::Client { host, port }
@@ -279,6 +263,39 @@ impl EditorParams {
             class,
         })
     }
+}
+
+/// A listen server: the window still opens and the host plays. Native only, since a browser never
+/// hosts; on wasm clap refuses `--serve` as an unknown argument.
+fn serve_arg() -> Option<Arg> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return Some(
+        Arg::new("serve")
+            .long("serve")
+            .num_args(0..=1)
+            .default_missing_value(crate::constants::DEFAULT_PORT_TEXT)
+            .value_name("PORT")
+            .conflicts_with("connect")
+            .help("Host a game on PORT while playing locally."),
+    );
+    #[cfg(target_arch = "wasm32")]
+    None
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn serve_role(matches: &clap::ArgMatches) -> Result<Option<NetRole>, String> {
+    let Some(port) = matches.get_one::<String>("serve") else { return Ok(None) };
+    let port = port
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port != 0)
+        .ok_or_else(|| format!("--serve wants a port, not {port:?}"))?;
+    Ok(Some(NetRole::Listen { port }))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn serve_role(_: &clap::ArgMatches) -> Result<Option<NetRole>, String> {
+    Ok(None)
 }
 
 #[cfg(test)]

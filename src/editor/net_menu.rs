@@ -12,6 +12,7 @@ use crate::get;
 /// other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectMode {
+    #[cfg(not(target_arch = "wasm32"))]
     Host,
     Join,
 }
@@ -47,6 +48,7 @@ impl ConnectDialog {
         // Not reset when already open in this mode, so a half-typed address survives.
         if !self.open || self.mode != mode {
             self.endpoint = match mode {
+                #[cfg(not(target_arch = "wasm32"))]
                 ConnectMode::Host => DEFAULT_PORT.to_string(),
                 ConnectMode::Join => format!("localhost:{DEFAULT_PORT}"),
             };
@@ -59,6 +61,7 @@ impl ConnectDialog {
     /// Separate from drawing so it is testable without egui.
     pub fn submit(&self) -> Result<NetRequest, String> {
         match self.mode {
+            #[cfg(not(target_arch = "wasm32"))]
             ConnectMode::Host => {
                 let text = self.endpoint.trim();
                 match text.parse::<u16>() {
@@ -153,7 +156,7 @@ fn link_notice_window(mut contexts: EguiContexts, mut notice: ResMut<LinkNotice>
 
 /// `None` when not hosting.
 pub fn hosting_summary(role: &NetRole, status: &NetStatus) -> Option<String> {
-    let NetRole::Listen { port } = role else { return None };
+    let port = role.hosting_port()?;
     let mut parts = vec![get!("net.bar.hosting", "port", port)];
     match status {
         NetStatus::Hosting { clients } => {
@@ -193,13 +196,14 @@ pub fn network_menu(
 
         // Hosting again or joining elsewhere would also close the server, so a host is offered only
         // closing it.
-        if matches!(role, NetRole::Listen { .. }) {
+        if role.hosting_port().is_some() {
             if ui.button(get!("net.menu.close_server")).clicked() {
                 ui.close_kind(UiKind::Menu);
                 requests.write(NetRequest::GoSolo);
             }
             return;
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if ui.button(get!("net.menu.host")).clicked() {
             ui.close_kind(UiKind::Menu);
             dialog.show(ConnectMode::Host);
@@ -240,6 +244,7 @@ fn connect_dialog(
     let Ok(ctx) = contexts.ctx_mut() else { return };
 
     let title = match dialog.mode {
+        #[cfg(not(target_arch = "wasm32"))]
         ConnectMode::Host => get!("net.dialog.host_title"),
         ConnectMode::Join => get!("net.dialog.join_title"),
     };
@@ -258,12 +263,14 @@ fn connect_dialog(
         .open(&mut open)
         .show(ctx, |ui| {
             ui.label(match dialog.mode {
+                #[cfg(not(target_arch = "wasm32"))]
                 ConnectMode::Host => get!("net.dialog.port_label"),
                 ConnectMode::Join => get!("net.dialog.endpoint_label"),
             });
 
             // Read out before the field borrows `dialog.endpoint` mutably.
             let hint = match dialog.mode {
+                #[cfg(not(target_arch = "wasm32"))]
                 ConnectMode::Host => DEFAULT_PORT.to_string(),
                 ConnectMode::Join => format!("localhost:{DEFAULT_PORT}"),
             };
@@ -286,6 +293,7 @@ fn connect_dialog(
             ui.separator();
             ui.horizontal(|ui| {
                 let confirm = match dialog.mode {
+                    #[cfg(not(target_arch = "wasm32"))]
                     ConnectMode::Host => get!("net.dialog.host_confirm"),
                     ConnectMode::Join => get!("net.dialog.join_confirm"),
                 };

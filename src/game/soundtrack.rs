@@ -340,6 +340,7 @@ pub fn on_a_local_network(role: &NetRole, peers: impl IntoIterator<Item = Socket
         NetRole::Client { host, .. } => {
             host.trim_end_matches('.').to_ascii_lowercase().ends_with(".local") || peers.any(|peer| is_local(peer.ip()))
         }
+        #[cfg(not(target_arch = "wasm32"))]
         NetRole::Listen { .. } => false,
     }
 }

@@ -11,7 +11,8 @@ use crate::get;
 ///
 /// `Solo` is a real role with no socket, not a degenerate server: laying out a
 /// room must not need a loopback connection. `Listen` is `Solo` that also
-/// accepts connections; the host is still a player.
+/// accepts connections; the host is still a player. A browser never hosts, so
+/// `Listen` does not exist on wasm.
 ///
 /// Ask [`NetRole::is_authority`] rather than matching the variant, so a fourth
 /// role does not have to be found again in every match.
@@ -19,6 +20,7 @@ use crate::get;
 pub enum NetRole {
     #[default]
     Solo,
+    #[cfg(not(target_arch = "wasm32"))]
     Listen { port: u16 },
     Client { host: String, port: u16 },
 }
@@ -28,7 +30,9 @@ impl NetRole {
     /// death or pickups belongs behind this, not behind `AppMode::Play` alone.
     pub fn is_authority(&self) -> bool {
         match self {
-            NetRole::Solo | NetRole::Listen { .. } => true,
+            NetRole::Solo => true,
+            #[cfg(not(target_arch = "wasm32"))]
+            NetRole::Listen { .. } => true,
             NetRole::Client { .. } => false,
         }
     }
@@ -37,10 +41,20 @@ impl NetRole {
         !matches!(self, NetRole::Solo)
     }
 
+    /// The port while hosting. Always `None` on wasm, which cannot host.
+    pub fn hosting_port(&self) -> Option<u16> {
+        match self {
+            #[cfg(not(target_arch = "wasm32"))]
+            NetRole::Listen { port } => Some(*port),
+            _ => None,
+        }
+    }
+
     /// Localized display text; not for parsing or comparing.
     pub fn describe(&self) -> String {
         match self {
             NetRole::Solo => get!("net.role.solo"),
+            #[cfg(not(target_arch = "wasm32"))]
             NetRole::Listen { port } => get!("net.role.listen", "port", port),
             NetRole::Client { host, port } => {
                 get!("net.role.client", "host", host, "port", port)
@@ -61,6 +75,7 @@ pub struct Networked;
 pub enum NetRequest {
     /// Also how a client leaves a server.
     GoSolo,
+    #[cfg(not(target_arch = "wasm32"))]
     Host { port: u16 },
     Join { host: String, port: u16 },
 }
@@ -148,6 +163,7 @@ pub fn apply_net_requests(mut requests: MessageReader<NetRequest>, mut role: Res
     for request in requests.read() {
         let wanted = match request {
             NetRequest::GoSolo => NetRole::Solo,
+            #[cfg(not(target_arch = "wasm32"))]
             NetRequest::Host { port } => NetRole::Listen { port: *port },
             NetRequest::Join { host, port } => NetRole::Client {
                 host: host.clone(),
@@ -179,7 +195,7 @@ pub fn is_remote_client(role: Option<Res<NetRole>>) -> bool {
 /// Run condition: there are clients to send things to. A run condition, not an
 /// early return, so `Added` filters still see what was added while solo.
 pub fn is_hosting(role: Option<Res<NetRole>>) -> bool {
-    role.is_some_and(|role| matches!(*role, NetRole::Listen { .. }))
+    role.is_some_and(|role| role.hosting_port().is_some())
 }
 
 /// Whether `ip` is on this network rather than the internet: loopback, private (10/8,
