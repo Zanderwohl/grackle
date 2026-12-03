@@ -15,6 +15,7 @@ use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::channels::ControlChannel;
 use crate::common::assets::USER_PACK;
 
 const SETTINGS_FILE: &str = "player.toml";
@@ -155,9 +156,6 @@ pub fn settings_of<'a>(
     }
 }
 
-/// Reliable and ordered, so the latest change is the one that stands.
-pub struct SettingsChannel;
-
 /// Which settings file this process reads and writes: `None` is the usual
 /// player, `Some(1..=9)` a profile.
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -182,11 +180,7 @@ pub struct PlayerSettingsSyncPlugin;
 
 impl Plugin for PlayerSettingsSyncPlugin {
     fn build(&self, app: &mut App) {
-        app.add_channel::<SettingsChannel>(ChannelSettings {
-            mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
-            ..default()
-        })
-        .add_direction(NetworkDirection::ClientToServer);
+        crate::common::channels::ensure(app);
         app.register_message::<PlayerSettings>().add_direction(NetworkDirection::ClientToServer);
         app.add_systems(Update, (send_our_settings, take_client_settings));
     }
@@ -239,7 +233,7 @@ fn send_our_settings(
     let Some(settings) = settings else { return };
     for (mut sender, connected) in &mut clients {
         if connected.is_added() || settings.is_changed() {
-            sender.send::<SettingsChannel>(settings.clone().cleaned());
+            sender.send::<ControlChannel>(settings.clone().cleaned());
         }
     }
 }

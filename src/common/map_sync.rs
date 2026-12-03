@@ -12,16 +12,13 @@ use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::channels::ControlChannel;
 use crate::common::net::NetRole;
 use crate::editor::editable::FeatureTimeline;
 use crate::editor::map_metadata::MapMetadata;
 use crate::editor::panels::CurrentFilePath;
 use crate::editor::save::{self, SavedMetadata};
 use crate::tool::room::CalculateRoomGeometry;
-
-/// Ordered and reliable, so an older snapshot cannot replace a newer one and
-/// a dropped one is not lost.
-pub struct MapChannel;
 
 /// Seconds between sends, at least. Dragging edits every frame and adopting
 /// rebuilds every feature entity and re-bakes, so this caps a client at four
@@ -53,11 +50,7 @@ pub struct MapSyncPlugin;
 impl Plugin for MapSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
-        app.add_channel::<MapChannel>(ChannelSettings {
-            mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
-            ..default()
-        })
-        .add_direction(NetworkDirection::ServerToClient);
+        crate::common::channels::ensure(app);
 
         app.register_message::<MapSnapshot>()
             .add_direction(NetworkDirection::ServerToClient);
@@ -67,8 +60,7 @@ impl Plugin for MapSyncPlugin {
             .add_systems(
                 Update,
                 (
-                    send_map_to_new_clients,
-                    broadcast_map_changes,
+                    (send_map_to_new_clients, broadcast_map_changes).before(crate::common::match_state::AnnounceMode),
                     forget_the_servers_file.in_set(crate::common::net::NetSystems::Authority),
                     adopt_the_servers_map.in_set(crate::common::net::NetSystems::Client),
                 ),
@@ -110,6 +102,7 @@ fn decode(bytes: &[u8]) -> Result<save::LoadedBlueprint, String> {
 
 fn broadcast_map_changes(
     time: Res<Time>,
+    mode: Option<Res<State<crate::common::app_mode::AppMode>>>,
     timeline: Res<FeatureTimeline>,
     metadata: Res<MapMetadata>,
     file: Option<Res<CurrentFilePath>>,
@@ -123,7 +116,8 @@ fn broadcast_map_changes(
     let file_changed = file.as_ref().is_some_and(|file| file.is_changed());
     last.pending |= timeline.is_changed() || settings_changed || file_changed;
     last.since += time.delta_secs();
-    if last.since < RESEND_INTERVAL {
+    // A round is not started on a map clients may not have yet.
+    if last.since < RESEND_INTERVAL && !mode.is_some_and(|mode| mode.is_changed()) {
         return Ok(());
     }
     // Pre-filter only; the byte comparison decides.
@@ -143,7 +137,7 @@ fn broadcast_map_changes(
     last.blueprint = blueprint.clone();
     last.file = file.clone();
     debug!("Map changed; sending {} bytes to everyone", blueprint.len());
-    sender.send::<_, MapChannel>(&MapSnapshot { blueprint, opened: timeline.adoptions(), file }, &server, &NetworkTarget::All)?;
+    sender.send::<_, ControlChannel>(&MapSnapshot { blueprint, opened: timeline.adoptions(), file }, &server, &NetworkTarget::All)?;
     Ok(())
 }
 
@@ -164,7 +158,7 @@ fn send_map_to_new_clients(
     let message = MapSnapshot { blueprint, opened: timeline.adoptions(), file: stem(file.as_deref()) };
     for client in &joined {
         info!("Sending the map ({} bytes) to a new client", message.blueprint.len());
-        sender.send_to_entities::<_, MapChannel>(&message, core::iter::once(client))?;
+        sender.send_to_entities::<_, ControlChannel>(&message, core::iter::once(client))?;
     }
     Ok(())
 }

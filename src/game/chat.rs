@@ -11,6 +11,7 @@ use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::channels::ControlChannel;
 use crate::common::app_mode::AppMode;
 use crate::common::camera_filter::CameraFilter;
 use crate::common::damage::PlayerId;
@@ -585,9 +586,6 @@ fn warn_of_the_frags(
     }
 }
 
-/// Reliable and ordered, so a conversation reads in the order it was said.
-pub struct ChatChannel;
-
 /// The wire half, beside the transport's other plugins.
 pub struct ChatSyncPlugin;
 
@@ -595,11 +593,7 @@ impl Plugin for ChatSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
         app.add_message::<SayChat>().add_message::<SayVoice>().add_message::<ChatEntry>();
-        app.add_channel::<ChatChannel>(ChannelSettings {
-            mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
-            ..default()
-        })
-        .add_direction(NetworkDirection::Bidirectional);
+        crate::common::channels::ensure(app);
         app.register_message::<SayChat>().add_direction(NetworkDirection::ClientToServer);
         app.register_message::<SayVoice>().add_direction(NetworkDirection::ClientToServer);
         app.register_message::<ChatEntry>().add_direction(NetworkDirection::ServerToClient);
@@ -618,10 +612,10 @@ fn send_what_we_said(
     let called: Vec<SayVoice> = our_voice.read().copied().collect();
     for (mut sender, mut voice) in &mut clients {
         for say in &said {
-            sender.send::<ChatChannel>(say.clone());
+            sender.send::<ControlChannel>(say.clone());
         }
         for say in &called {
-            voice.send::<ChatChannel>(*say);
+            voice.send::<ControlChannel>(*say);
         }
     }
 }
@@ -647,7 +641,7 @@ fn relay_the_chat(
             },
             ChatEntry::FilterSwitched(_) => continue,
         };
-        sender.send::<_, ChatChannel>(entry, &server, &target)?;
+        sender.send::<_, ControlChannel>(entry, &server, &target)?;
     }
     Ok(())
 }

@@ -15,6 +15,7 @@ use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::channels::BulkChannel;
 use crate::common::assets::{default_packs, Assets as PackAssets, PacksChanged};
 use crate::common::net::NetRole;
 use crate::common::postcard_sync::{manifest_path, PostcardFiles};
@@ -24,9 +25,6 @@ use crate::common::resource::store::ObjectStore;
 use crate::common::resource::{ContentHash, LogicalPath, Manifest, ManifestEntry, Named, ResourceKey, ResourceKind, MAX_MANIFEST_ENTRIES};
 use crate::editor::editable::FeatureTimeline;
 use crate::editor::map_metadata::MapMetadata;
-
-/// Ordered and reliable, so a file's chunks arrive in order.
-pub struct ResourceChannel;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct ManifestMessage {
@@ -74,10 +72,6 @@ const BYTES_PER_FRAME: usize = 128 * 1024;
 /// Sent to one client and not yet reported [`Received`]. A client that stops reading, as while it
 /// bakes, is sent no more than this, and Lightyear resends no more than this to it.
 const WINDOW_BYTES: u64 = 256 * 1024;
-/// Before Lightyear sends an unacknowledged chunk again. Its own delay is 1.5 round trips, a few
-/// milliseconds on a LAN and shorter than a client takes to acknowledge, so every chunk would go
-/// out twice.
-const RESEND_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
 /// Seconds between manifest rebuilds at least: a drag changes the map every frame.
 const REBUILD_INTERVAL: f32 = 0.25;
 /// After which a file that keeps arriving damaged is given up on, and reads as missing.
@@ -116,11 +110,7 @@ impl Plugin for ResourceSyncPlugin {
         crate::common::net::ensure_sets(app);
         crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(crate::common::app_mode::AppMode::Play));
         crate::common::assets::ensure_packs_changed(app);
-        app.add_channel::<ResourceChannel>(ChannelSettings {
-            mode: ChannelMode::OrderedReliable(ReliableSettings { rtt_resend_min_delay: RESEND_AFTER, ..default() }),
-            ..default()
-        })
-        .add_direction(NetworkDirection::Bidirectional);
+        crate::common::channels::ensure(app);
         app.register_message::<ManifestMessage>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<Chunk>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<Want>().add_direction(NetworkDirection::ClientToServer);
@@ -374,7 +364,7 @@ fn rebuild_the_manifest(
     info!("Clients need {} files, {} bytes (manifest {})", served.manifest.entries.len(), served.manifest.total_bytes(), served.generation);
     let server_name = server_name(named.0.as_deref(), named.1.as_deref());
     let message = ManifestMessage { manifest: served.manifest.clone(), generation: served.generation, server: server_name };
-    sender.send::<_, ResourceChannel>(&message, &server, &NetworkTarget::All)?;
+    sender.send::<_, BulkChannel>(&message, &server, &NetworkTarget::All)?;
     Ok(())
 }
 
@@ -391,7 +381,7 @@ fn send_the_manifest_to_new_clients(
     let server = server_name(listing.as_deref(), player.as_deref());
     let message = ManifestMessage { manifest: served.manifest.clone(), generation: served.generation, server };
     for client in &joined {
-        sender.send_to_entities::<_, ResourceChannel>(&message, core::iter::once(client))?;
+        sender.send_to_entities::<_, BulkChannel>(&message, core::iter::once(client))?;
     }
     Ok(())
 }
@@ -492,7 +482,7 @@ fn send_chunks(
             match next_chunk(&assets, &mut served, &mut outbox, budget) {
                 Some(chunk) => {
                     let sent = chunk.bytes.len();
-                    if let Err(e) = sender.send_to_entities::<_, ResourceChannel>(&chunk, core::iter::once(*link)) {
+                    if let Err(e) = sender.send_to_entities::<_, BulkChannel>(&chunk, core::iter::once(*link)) {
                         if !outbox.send_failing {
                             warn!("Could not send a piece of {} to a client: {e}", chunk.hash.short());
                             outbox.send_failing = true;
@@ -721,7 +711,7 @@ fn compare_some(
     info!("{} of the server's files to fetch, {} bytes", wanted.len(), wanted.values().map(|(size, _)| size).sum::<u64>());
     if !ask.is_empty() {
         for mut sender in &mut senders {
-            sender.send::<ResourceChannel>(Want { hashes: ask.clone() });
+            sender.send::<BulkChannel>(Want { hashes: ask.clone() });
         }
         fetch.asked.extend(ask);
     }
@@ -778,7 +768,7 @@ fn read_chunks(
 
     if taken > 0 {
         for (_, mut receipts) in &mut senders {
-            receipts.send::<ResourceChannel>(Received { bytes: taken });
+            receipts.send::<BulkChannel>(Received { bytes: taken });
         }
     }
 
@@ -803,7 +793,7 @@ fn read_chunks(
     }
     if !again.is_empty() {
         for (mut sender, _) in &mut senders {
-            sender.send::<ResourceChannel>(Want { hashes: again.clone() });
+            sender.send::<BulkChannel>(Want { hashes: again.clone() });
         }
         fetch.asked.extend(again);
     }

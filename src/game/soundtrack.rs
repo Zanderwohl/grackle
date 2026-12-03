@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::common::app_mode::AppMode;
 use crate::common::damage::PlayerId;
 use crate::common::match_phase::{Countdown, MatchNumber, MatchPhase};
-use crate::common::match_state::MatchChannel;
+use crate::common::channels::ControlChannel;
 use crate::common::music::MusicLibrary;
 use crate::common::net::{NetRole, NetSystems, is_local};
 use crate::common::net_transport::NetLink;
@@ -222,7 +222,7 @@ fn send_cues(
 ) -> Result {
     let Some(server) = server else { return Ok(()) };
     for cue in cues.read() {
-        sender.send::<_, MatchChannel>(cue, &server, &NetworkTarget::All)?;
+        sender.send::<_, ControlChannel>(cue, &server, &NetworkTarget::All)?;
     }
     Ok(())
 }

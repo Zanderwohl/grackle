@@ -25,7 +25,8 @@ use crate::common::match_phase::MatchPhase;
 use crate::common::net::NetSystems;
 use crate::common::player_color::PlayerColor;
 use crate::game::respawn::{HueStart, Identity, OurIdentity};
-use crate::game::team_choice::{Chair, TeamChannel};
+use crate::common::channels::ControlChannel;
+use crate::game::team_choice::Chair;
 use crate::game::telemetry::{log_event, Event};
 
 /// Written by the picker on every machine; the authority answers its own and a client's goes
@@ -179,7 +180,7 @@ impl Plugin for ClassChoiceSyncPlugin {
 #[allow(clippy::type_complexity)]
 fn send_offers(offers: Query<(Entity, &ClassOffer), (With<ClientOf>, Changed<ClassOffer>)>, mut sender: crate::common::net_transport::ToClients) -> Result {
     for (link, offer) in &offers {
-        sender.send_to_entities::<_, TeamChannel>(&offer.0, core::iter::once(link))?;
+        sender.send_to_entities::<_, ControlChannel>(&offer.0, core::iter::once(link))?;
     }
     Ok(())
 }
@@ -191,7 +192,7 @@ pub(crate) fn send_our_choice(
     let requests: Vec<ChooseClass> = ours.read().copied().collect();
     for mut sender in &mut clients {
         for request in &requests {
-            sender.send::<TeamChannel>(*request);
+            sender.send::<ControlChannel>(*request);
         }
     }
 }

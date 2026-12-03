@@ -7,7 +7,7 @@ use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
-use crate::common::match_state::MatchChannel;
+use crate::common::channels::{ControlChannel, StatusChannel};
 
 /// Without the cycle's plugin it never exists, and a round is live throughout ([`live`]).
 #[derive(SubStates, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -75,9 +75,6 @@ pub struct CountdownMessage {
     pub left: Option<f32>,
 }
 
-/// Sent every tick, so a lost one is replaced by the next; an old one is worth nothing.
-pub struct CountdownChannel;
-
 /// The last phase the server stated, which a client in Play follows.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ServerPhase(pub Option<PhaseStatement>);
@@ -88,8 +85,7 @@ pub struct MatchPhaseSyncPlugin;
 impl Plugin for MatchPhaseSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
-        app.add_channel::<CountdownChannel>(ChannelSettings { mode: ChannelMode::SequencedUnreliable, ..default() })
-            .add_direction(NetworkDirection::ServerToClient);
+        crate::common::channels::ensure(app);
         app.register_message::<PhaseStatement>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<CountdownMessage>().add_direction(NetworkDirection::ServerToClient);
         app.init_resource::<ServerPhase>()
@@ -123,7 +119,7 @@ fn announce_the_phase(
     }
     sent.clone_from(&now);
     let (Some(now), Some(server)) = (now, server) else { return Ok(()) };
-    sender.send::<_, MatchChannel>(&now, &server, &NetworkTarget::All)
+    sender.send::<_, ControlChannel>(&now, &server, &NetworkTarget::All)
 }
 
 fn tell_new_clients_the_phase(
@@ -135,7 +131,7 @@ fn tell_new_clients_the_phase(
 ) -> Result {
     let Some(now) = statement(&phase, &number, winners.as_deref()) else { return Ok(()) };
     for client in &joined {
-        sender.send_to_entities::<_, MatchChannel>(&now, core::iter::once(client))?;
+        sender.send_to_entities::<_, ControlChannel>(&now, core::iter::once(client))?;
     }
     Ok(())
 }
@@ -151,7 +147,7 @@ fn send_the_countdown(
         return Ok(());
     }
     let Some(phase) = countdown.phase else { return Ok(()) };
-    sender.send::<_, CountdownChannel>(&CountdownMessage { phase, left: countdown.left }, &server, &NetworkTarget::All)
+    sender.send::<_, StatusChannel>(&CountdownMessage { phase, left: countdown.left }, &server, &NetworkTarget::All)
 }
 
 fn hear_the_server(

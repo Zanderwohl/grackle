@@ -7,12 +7,9 @@ use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::channels::ControlChannel;
 use crate::common::app_mode::AppMode;
 use crate::common::net::NetRole;
-
-/// Reliable and ordered: one mode change out of order would leave a client in
-/// the editor for the rest of the round.
-pub struct MatchChannel;
 
 /// A statement of the mode, not a toggle: a missed toggle leaves a client
 /// inverted, and a client joining mid-round needs to be told where things stand.
@@ -44,16 +41,17 @@ impl From<MatchMode> for AppMode {
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ServerClosing;
 
+/// Where the mode is sent. Whatever a client needs before a round starts (the map) is sent
+/// before this, on the same ordered channel, so it arrives first.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AnnounceMode;
+
 pub struct MatchStatePlugin;
 
 impl Plugin for MatchStatePlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
-        app.add_channel::<MatchChannel>(ChannelSettings {
-            mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
-            ..default()
-        })
-        .add_direction(NetworkDirection::ServerToClient);
+        crate::common::channels::ensure(app);
 
         app.register_message::<MatchMode>()
             .add_direction(NetworkDirection::ServerToClient);
@@ -63,10 +61,13 @@ impl Plugin for MatchStatePlugin {
         app.init_resource::<ServerMode>().add_systems(
             Update,
             (
-                announce_mode_change.run_if(state_changed::<AppMode>).in_set(crate::common::net::NetSystems::Authority),
+                announce_mode_change
+                    .run_if(state_changed::<AppMode>)
+                    .in_set(crate::common::net::NetSystems::Authority)
+                    .in_set(AnnounceMode),
                 // A client connecting between mode changes still has to be
                 // told, and there may be no change coming.
-                tell_new_clients,
+                tell_new_clients.in_set(AnnounceMode),
                 follow_the_server,
                 // After, so a client that left for a mode not offered networked is solo by then.
                 back_to_the_map_editor_when_networked.after(crate::common::net::apply_net_requests),
@@ -94,7 +95,7 @@ fn announce_mode_change(
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     let Some(server) = server else { return Ok(()) };
-    sender.send::<_, MatchChannel>(
+    sender.send::<_, ControlChannel>(
         &MatchMode::from(*mode.get()),
         &server,
         &NetworkTarget::All,
@@ -107,7 +108,7 @@ fn tell_new_clients(
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     for client in &joined {
-        sender.send_to_entities::<_, MatchChannel>(
+        sender.send_to_entities::<_, ControlChannel>(
             &MatchMode::from(*mode.get()),
             core::iter::once(client),
         )?;

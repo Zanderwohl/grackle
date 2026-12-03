@@ -13,6 +13,7 @@ use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::channels::BulkChannel;
 use crate::common::app_mode::AppMode;
 use crate::common::damage::PlayerId;
 use crate::common::decal::Projection;
@@ -72,9 +73,6 @@ pub struct SprayPictureOf {
     pub owner: u64,
     pub png: Vec<u8>,
 }
-
-/// Reliable and ordered, so a newer picture is never overtaken by an older one.
-pub struct SprayChannel;
 
 #[derive(Resource, Default)]
 pub struct SprayArt {
@@ -260,7 +258,7 @@ fn share_our_spray(
     }
     for (mut sender, connected) in &mut clients {
         if connected.is_added() || spray.is_changed() {
-            sender.send::<SprayChannel>(SprayPicture { png: png.clone() });
+            sender.send::<BulkChannel>(SprayPicture { png: png.clone() });
         }
     }
 }
@@ -316,12 +314,12 @@ fn send_pictures(
     let Some(server) = server else { return Ok(()) };
     for owner in changed {
         if let Some(png) = art.pictures.get(&owner) {
-            sender.send::<_, SprayChannel>(&SprayPictureOf { owner, png: png.clone() }, &server, &NetworkTarget::All)?;
+            sender.send::<_, BulkChannel>(&SprayPictureOf { owner, png: png.clone() }, &server, &NetworkTarget::All)?;
         }
     }
     for client in &joined {
         for (owner, png) in &art.pictures {
-            sender.send_to_entities::<_, SprayChannel>(&SprayPictureOf { owner: *owner, png: png.clone() }, core::iter::once(client))?;
+            sender.send_to_entities::<_, BulkChannel>(&SprayPictureOf { owner: *owner, png: png.clone() }, core::iter::once(client))?;
         }
     }
     Ok(())
@@ -408,11 +406,7 @@ pub struct SpraySyncPlugin;
 
 impl Plugin for SpraySyncPlugin {
     fn build(&self, app: &mut App) {
-        app.add_channel::<SprayChannel>(ChannelSettings {
-            mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
-            ..default()
-        })
-        .add_direction(NetworkDirection::Bidirectional);
+        crate::common::channels::ensure(app);
         app.register_message::<SprayPicture>().add_direction(NetworkDirection::ClientToServer);
         app.register_message::<SprayPictureOf>().add_direction(NetworkDirection::ServerToClient);
     }

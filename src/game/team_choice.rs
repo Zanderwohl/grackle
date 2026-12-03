@@ -20,6 +20,7 @@ use lightyear::prelude::*;
 use rand::seq::IndexedRandom;
 use serde::{Deserialize, Serialize};
 
+use crate::common::channels::ControlChannel;
 use crate::common::app_mode::AppMode;
 use crate::common::damage::{DamageSource, Kill, PlayerId};
 use crate::common::game_rules::GameRules;
@@ -338,20 +339,13 @@ pub(crate) fn offer_teams(
     }
 }
 
-/// Reliable and ordered: an offer out of order would show a full team as open.
-pub struct TeamChannel;
-
 /// The wire half, beside the transport's other plugins.
 pub struct TeamChoiceSyncPlugin;
 
 impl Plugin for TeamChoiceSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
-        app.add_channel::<TeamChannel>(ChannelSettings {
-            mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
-            ..default()
-        })
-        .add_direction(NetworkDirection::Bidirectional);
+        crate::common::channels::ensure(app);
         app.register_message::<TeamOptions>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<ChooseTeam>().add_direction(NetworkDirection::ClientToServer);
         app.add_systems(Update, (send_our_choice.in_set(NetSystems::Client), send_offers, take_the_offer));
@@ -361,7 +355,7 @@ impl Plugin for TeamChoiceSyncPlugin {
 #[allow(clippy::type_complexity)]
 fn send_offers(offers: Query<(Entity, &Offer), (With<ClientOf>, Changed<Offer>)>, mut sender: crate::common::net_transport::ToClients) -> Result {
     for (link, offer) in &offers {
-        sender.send_to_entities::<_, TeamChannel>(&offer.0, core::iter::once(link))?;
+        sender.send_to_entities::<_, ControlChannel>(&offer.0, core::iter::once(link))?;
     }
     Ok(())
 }
@@ -373,7 +367,7 @@ pub(crate) fn send_our_choice(
     let requests: Vec<ChooseTeam> = ours.read().copied().collect();
     for mut sender in &mut clients {
         for request in &requests {
-            sender.send::<TeamChannel>(*request);
+            sender.send::<ControlChannel>(*request);
         }
     }
 }
