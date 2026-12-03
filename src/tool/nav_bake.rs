@@ -199,9 +199,8 @@ impl NavBake {
         true
     }
 
-    /// The server app's only way to a graph: whatever the host's window left in the cache for
-    /// `snapshot`, read again whenever asked, unless the graph held is already that one with its
-    /// sightlines.
+    /// The server app's only way to a graph. Reads every time it is asked, unless this graph with
+    /// sightlines is already loaded.
     fn read_from_cache(&mut self, snapshot: &Snapshot) -> bool {
         if self.built_hash == Some(snapshot.hash) && self.graph.fields().has_sight() {
             return true;
@@ -654,9 +653,8 @@ fn auto_bake_nav(
     sight.update_since(*built, true, time.elapsed_secs(), Some(f32::NEG_INFINITY), || SightJob::new(*built, built_from.clone(), graph.clone()));
 }
 
-/// Solo and the host's window bake. The server app never does: it reads what its window baked
-/// ([`read_the_graph_for_the_round`], [`read_the_graph_the_host_baked`]), and a client's server
-/// runs its bots.
+/// Solo and the host's window bake. The server app reads its window's cache instead, and a client's
+/// server runs its bots.
 fn bakes_the_graph(role: Option<Res<NetRole>>) -> bool {
     crate::common::net::edits_the_map(role)
 }
@@ -675,8 +673,8 @@ fn bake_nav_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, setting
     state.dirty_since = None;
 }
 
-/// Round prep held the host's `Play` until its window's graph was baked, so it is in the cache,
-/// unless the write is still running; then [`LookInTheCache`] follows once it lands.
+/// Round prep kept the host's `Play` back until the window's graph was baked. If the cache write
+/// has not finished, [`LookInTheCache`] arrives once it has.
 fn read_the_graph_for_the_round(mut state: ResMut<NavBake>, inputs: NavInputs, settings: Option<Res<RoundSettings>>) {
     if !RoundSettings::wants_bots(settings.as_deref()) {
         return;
