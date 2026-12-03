@@ -64,15 +64,14 @@ pub struct Projectile {
     #[serde(skip)]
     #[reflect(ignore)]
     pub shooter: Option<Entity>,
-    /// What fired it, for the records of what it hits. Not sent, like `shooter`.
-    #[serde(skip)]
+    /// What fired it, for the records of what it hits, and whose round bone it is drawn as.
     #[reflect(ignore)]
     pub weapon: Option<crate::common::weapon::WeaponId>,
-    /// Airblasted back. Not sent, like `weapon`.
+    /// Airblasted back. Not sent, like `shooter`.
     #[serde(skip)]
     #[reflect(ignore)]
     pub reflected: bool,
-    /// Fired, or last reflected, as a critical hit. Not sent, like `weapon`.
+    /// Fired, or last reflected, as a critical hit. Not sent, like `shooter`.
     #[serde(skip)]
     #[reflect(ignore)]
     pub critical: bool,
@@ -385,31 +384,53 @@ pub fn advance(
 /// One mesh and material for every projectile, scaled per projectile by the
 /// transform. Filled on first use so the plugin does not need the renderer.
 #[derive(Resource, Default)]
-struct ProjectileAssets {
+pub struct ProjectileAssets {
     mesh: Option<Handle<Mesh>>,
     material: Option<Handle<LitMaterial>>,
 }
 
+/// Drawn as its weapon's round bone rather than the ball, by
+/// [`crate::game::projectile_round`].
+#[derive(Component)]
+pub struct DrawnAsRound;
+
 /// `spin` is replicated and drawn here rather than in the step, which only
 /// runs where the projectile is simulated. Rotation only:
-/// `interpolate_bodies` owns the translation.
-fn spin_projectiles(mut projectiles: Query<(&Projectile, &mut Transform)>) {
-    for (projectile, mut transform) in &mut projectiles {
-        let rotation = Quat::from_rotation_x(projectile.spin) * Quat::from_rotation_y(projectile.spin * 0.5);
+/// `interpolate_bodies` owns the translation. A round points its prop's `-Z`,
+/// which a weapon fires along, down its velocity and rolls by its spin.
+fn spin_projectiles(mut projectiles: Query<(&Projectile, &mut Transform, Has<DrawnAsRound>)>) {
+    for (projectile, mut transform, round) in &mut projectiles {
+        let rotation = if round {
+            match projectile.velocity.try_normalize() {
+                Some(along) => along_the_flight(along) * Quat::from_rotation_z(projectile.spin),
+                None => transform.rotation,
+            }
+        } else {
+            Quat::from_rotation_x(projectile.spin) * Quat::from_rotation_y(projectile.spin * 0.5)
+        };
         if transform.rotation != rotation {
             transform.rotation = rotation;
         }
     }
 }
 
-fn dress_projectiles(
+/// Turns `-Z` onto `along`, keeping `+Y` up unless the flight is near vertical.
+pub fn along_the_flight(along: Vec3) -> Quat {
+    if along.y.abs() < 0.999 {
+        Transform::IDENTITY.looking_to(along, Vec3::Y).rotation
+    } else {
+        Quat::from_rotation_arc(Vec3::NEG_Z, along)
+    }
+}
+
+pub fn dress_projectiles(
     mut commands: Commands,
     mut assets: ResMut<ProjectileAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<LitMaterial>>,
     mut undressed: Query<
         (Entity, &Projectile, Option<&PhysicsBody>, Option<&mut Transform>),
-        Without<Mesh3d>,
+        (Without<Mesh3d>, Without<DrawnAsRound>),
     >,
 ) {
     if undressed.is_empty() {

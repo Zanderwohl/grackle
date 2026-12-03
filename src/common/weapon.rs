@@ -532,6 +532,23 @@ pub struct Weapon {
 }
 
 impl Weapon {
+    #[cfg(test)]
+    pub fn bare(name: &str, model: Option<&str>) -> Weapon {
+        Weapon {
+            key: String::new(),
+            id: WeaponId::of(name),
+            name_key: format!("weapon.names.{name}"),
+            model: model.map(str::to_owned),
+            icon: None,
+            bucket: 1,
+            deploy: 0.0,
+            primary: Mounted::EMPTY,
+            secondary: Mounted::EMPTY,
+            scoped_primary: None,
+            magazine: Magazine::BOTTOMLESS,
+        }
+    }
+
     /// Whether any button draws rounds.
     pub fn uses_ammo(&self) -> bool {
         [Some(self.primary), Some(self.secondary), self.scoped_primary]

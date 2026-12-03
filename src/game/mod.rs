@@ -63,6 +63,7 @@ pub mod nav_derived;
 pub mod nav_field;
 pub mod nav_rating;
 pub mod projectile;
+pub mod projectile_round;
 pub mod recoil;
 pub mod reloading;
 pub mod sights;

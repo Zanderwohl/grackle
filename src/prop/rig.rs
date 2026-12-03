@@ -76,6 +76,15 @@ impl PropRig {
         self.bones.iter().position(|bone| bone.name == name)
     }
 
+    /// Per bone: a round, or under one. Its parts are the projectile in flight.
+    pub fn in_a_round(&self) -> Vec<bool> {
+        let mut inside = vec![false; self.bones.len()];
+        for (index, bone) in self.bones.iter().enumerate() {
+            inside[index] = bone.round || bone.parent.is_some_and(|parent| inside[parent]);
+        }
+        inside
+    }
+
     pub fn is_empty(&self) -> bool {
         self.bones.is_empty()
     }
@@ -465,6 +474,7 @@ mod tests {
     #[test]
     fn a_round_is_drawn_only_while_loaded() {
         let rig = round_rig();
+        assert_eq!(rig.in_a_round(), [true, true, false], "the fins ride the round in flight");
         let (stack, clips) = (ClipStack::default(), Assets::<Clip>::default());
         let loaded = rig.drawn_deltas(&stack, &clips, true);
         assert!(loaded.iter().all(|delta| delta.scale == Vec3::ONE));
@@ -505,6 +515,7 @@ mod tests {
         let rig = PropRig::of(&doc.bones);
         let round = rig.index_of("round").unwrap();
         assert!(rig.bones[round].round);
+        assert!(rig.in_a_round()[round]);
         let evaluated = doc.evaluate();
         let bones = bone_of_each_body(&doc.features, &doc.bones, &evaluated);
         let rocket = doc.features.iter().find(|feature| feature.name == "Round").unwrap().id;

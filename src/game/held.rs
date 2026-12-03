@@ -842,26 +842,10 @@ mod tests {
 
     use super::*;
     use crate::common::skeleton::play::Playing;
-    use crate::common::weapon::{Magazine, Mounted, Weapon};
+    use crate::common::weapon::Weapon;
     use crate::common::class::Class;
     use crate::common::skeleton::rig::bone;
     use crate::common::skeleton::{default_humanoid, humanoid, Pose};
-
-    fn weapon(name: &str, model: Option<&str>) -> Weapon {
-        Weapon {
-            key: String::new(),
-            id: WeaponId::of(name),
-            name_key: format!("weapon.names.{name}"),
-            model: model.map(str::to_owned),
-            icon: None,
-            bucket: 1,
-            deploy: 0.0,
-            primary: Mounted::EMPTY,
-            secondary: Mounted::EMPTY,
-            scoped_primary: None,
-            magazine: Magazine::BOTTOMLESS,
-        }
-    }
 
     fn holding(id: Option<WeaponId>) -> Equipped {
         Equipped::carrying(id)
@@ -871,8 +855,8 @@ mod tests {
     #[test]
     fn an_unknown_weapon_is_asked_about_again_and_an_unmodeled_one_is_not() {
         let mut catalog = WeaponCatalog::default();
-        catalog.insert(weapon("modeled", Some("rocket_launcher")));
-        catalog.insert(weapon("bare", None));
+        catalog.insert(Weapon::bare("modeled", Some("rocket_launcher")));
+        catalog.insert(Weapon::bare("bare", None));
 
         assert_eq!(
             wanted_model(&holding(Some(WeaponId::of("modeled"))), &catalog),
@@ -905,8 +889,8 @@ mod tests {
         world.init_resource::<ViewMode>();
 
         let mut catalog = WeaponCatalog::default();
-        catalog.insert(weapon("launcher", Some("rocket_launcher")));
-        catalog.insert(weapon("bare", None));
+        catalog.insert(Weapon::bare("launcher", Some("rocket_launcher")));
+        catalog.insert(Weapon::bare("bare", None));
         world.insert_resource(catalog);
 
         let held = world

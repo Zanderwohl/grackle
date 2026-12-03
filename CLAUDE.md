@@ -1768,7 +1768,11 @@ A bone marked **`round`** holds the round ready to fire: in hand and in first
 person it is scaled to nothing while the held weapon has none (`Ammo::loaded`),
 unless a playing clip has reached that bone's first key
 (`PropRig::drawn_deltas`). A clip ends, so the ammo keeps a fired round
-hidden, and a reload shows the next one from the key that places it. The RPG's
+hidden, and a reload shows the next one from the key that places it. A projectile
+fired by a weapon whose prop has one flies as that bone's parts, the round's tail
+at the projectile's position and its `-Z` down the flight
+([`projectile_round`](src/game/projectile_round.rs)). Without a round, or before the
+model is baked, it is the orange ball. Its `weapon` is sent for this. The RPG's
 rocket is one; its reloads fetch it from the hip in the free hand. A
 one-handed weapon's free hand is gripped onto it at the stored support point
 as far as a clip keying a `Space::Grip` track for it shows (`Grips::taken`),
