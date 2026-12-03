@@ -22,6 +22,8 @@ use crate::prop::feature::PropFeatureId;
 pub enum Style {
     #[default]
     Metal,
+    /// Paint over metal: the paint is what light comes off, so it is not metallic.
+    PaintedMetal,
     Plastic,
     Wood,
     /// Glass everywhere but the viewmodel, where it is the forward camera's
@@ -32,11 +34,12 @@ pub enum Style {
 }
 
 impl Style {
-    pub const ALL: [Style; 5] = [Style::Metal, Style::Plastic, Style::Wood, Style::ForwardCamera, Style::Custom];
+    pub const ALL: [Style; 6] = [Style::Metal, Style::PaintedMetal, Style::Plastic, Style::Wood, Style::ForwardCamera, Style::Custom];
 
     pub fn name(self) -> String {
         match self {
             Style::Metal => get!("prop.styles.metal"),
+            Style::PaintedMetal => get!("prop.styles.painted_metal"),
             Style::Plastic => get!("prop.styles.plastic"),
             Style::Wood => get!("prop.styles.wood"),
             Style::ForwardCamera => get!("prop.styles.forward_camera"),
@@ -48,6 +51,7 @@ impl Style {
     pub fn preset(self) -> Option<Finish> {
         Some(match self {
             Style::Metal => Finish { metallic: 1.0, roughness: 0.35, reflectance: 0.5 },
+            Style::PaintedMetal => Finish { metallic: 0.0, roughness: 0.5, reflectance: 0.5 },
             Style::Plastic => Finish { metallic: 0.0, roughness: 0.55, reflectance: 0.35 },
             Style::Wood => Finish { metallic: 0.0, roughness: 0.85, reflectance: 0.15 },
             Style::ForwardCamera => Finish { metallic: 0.0, roughness: 0.05, reflectance: 0.6 },

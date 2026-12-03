@@ -3388,7 +3388,7 @@ fn finish_ui(ui: &mut Ui, surface: &mut Surface) -> bool {
     }
     ui.horizontal(|ui| {
         ui.label(get!("prop.inspector.tint"));
-        changed |= ui.color_edit_button_rgb(&mut surface.tint.0).changed();
+        changed |= crate::common::color_edit::srgb_button(ui, &mut surface.tint.0).changed();
     });
     changed
 }

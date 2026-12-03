@@ -16,6 +16,7 @@ pub mod credits;
 pub mod music;
 pub mod pack_fonts;
 pub mod swatch;
+pub mod color_edit;
 pub mod ui_shape;
 pub mod damage;
 pub mod team;

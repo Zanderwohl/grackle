@@ -1766,6 +1766,7 @@ wedge = "Wedge"
 
 [prop.styles]
 metal = "Metal"
+painted_metal = "Painted metal"
 plastic = "Plastic"
 wood = "Wood"
 forward_camera = "Forward camera"
