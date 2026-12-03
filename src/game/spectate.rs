@@ -197,6 +197,7 @@ pub(crate) fn watch(
             commands.entity(body).remove::<Watched>();
         }
         if let Some(target) = target.filter(|target| !watched.contains(*target)) {
+            debug!("Watching {target}");
             commands.entity(target).insert(Watched);
         }
     };

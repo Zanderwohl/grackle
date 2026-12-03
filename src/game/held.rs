@@ -179,6 +179,11 @@ impl HeldModel {
         (self.weapon, self.cached_at)
     }
 
+    /// The catalog and prop cache have both answered.
+    pub fn is_resolved(&self) -> bool {
+        self.resolved
+    }
+
     pub fn parts(&self) -> &[Entity] {
         &self.parts
     }

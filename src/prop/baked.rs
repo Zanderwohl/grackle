@@ -280,7 +280,11 @@ fn bake(
     surfaces: &mut SurfaceMaterials,
     clips: &mut Assets<Clip>,
 ) -> Option<BakedProp> {
-    let (doc, file) = document::from_the_packs(packs, name, document::load)?;
+    let Some((doc, file)) = document::from_the_packs(packs, name, document::load) else {
+        // Once per name: the cache remembers the failure.
+        warn!("No pack has a readable props/{name}.gpp, so the prop {name} is not built");
+        return None;
+    };
     let clips = publish_clips(&doc.animations, None, clips);
     let mut baked = bake_doc(name, &doc, meshes, materials, surfaces, clips);
     baked.file = Some(file);
@@ -342,8 +346,12 @@ fn bake_doc(
                 body: built.bodies[body].0,
             }
         })
-        .collect();
-    info!("Baked prop {name}");
+        .collect::<Vec<_>>();
+    if parts.is_empty() && built.colliders.is_empty() {
+        warn!("Baked prop {name}, but it has no bodies to draw");
+    } else {
+        info!("Baked prop {name}");
+    }
     BakedProp {
         parts,
         rig: PropRig::of(&doc.bones),

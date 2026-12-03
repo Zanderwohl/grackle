@@ -214,16 +214,18 @@ fn give_the_view_its_own_camera(
 /// still be in flight.
 pub fn dress_the_viewmodel(
     mut commands: Commands,
-    held: Query<&HeldModel, Viewed>,
+    catalog: Option<Res<WeaponCatalog>>,
+    held: Query<(Entity, &HeldModel), Viewed>,
     // Copied off the body's own parts rather than a second cache lookup that
     // could disagree.
     drawn: Query<(&Mesh3d, &MeshMaterial3d<LitMaterial>, Option<&OnPropBone>, Option<&OwnMaterial>), With<HeldPart>>,
+    exists: Query<()>,
     mut views: Query<(Entity, &mut Viewmodel)>,
     cameras: Query<Entity, With<ViewmodelCamera>>,
 ) {
     let Ok(camera) = cameras.single() else { return };
     // Otherwise the last body's weapon stays on the camera.
-    let Ok(held) = held.single() else {
+    let Ok((body, held)) = held.single() else {
         for (_, mut viewmodel) in &mut views {
             if viewmodel.showing.is_some() {
                 viewmodel.showing = None;
@@ -247,9 +249,18 @@ pub fn dress_the_viewmodel(
         }
 
         let mut parts = Vec::new();
+        let mut gone = 0;
+        let mut undrawn = 0;
         commands.entity(camera).with_children(|camera| {
             for part in held.parts() {
-                let Ok((mesh, material, bone, own)) = drawn.get(*part) else { continue };
+                let Ok((mesh, material, bone, own)) = drawn.get(*part) else {
+                    if exists.contains(*part) {
+                        undrawn += 1;
+                    } else {
+                        gone += 1;
+                    }
+                    continue;
+                };
                 // The world's copy may be the Light filter's white one, which the viewmodel never is.
                 let material = own.map_or_else(|| material.clone(), |own| MeshMaterial3d(own.0.clone()));
                 let mut spawning = camera.spawn((
@@ -267,7 +278,29 @@ pub fn dress_the_viewmodel(
                 parts.push(spawning.id());
             }
         });
+        report_the_copy(body, held, catalog.as_deref(), parts.len(), gone, undrawn);
         viewmodel.parts = parts;
+    }
+}
+
+/// Logged once per rebuild, which happens only when the viewed body's weapon or its bake changes,
+/// so a viewmodel left empty stays empty until then.
+fn report_the_copy(body: Entity, held: &HeldModel, catalog: Option<&WeaponCatalog>, copied: usize, gone: usize, undrawn: usize) {
+    let (weapon, generation) = held.showing();
+    let entry = weapon.and_then(|id| catalog?.get(id));
+    let key = entry.map_or_else(|| format!("{weapon:?}"), |weapon| weapon.key.clone());
+    let listed = held.parts().len();
+    debug!("The viewmodel copied {copied} of {listed} part(s) of {key} from {body} (bake generation {generation})");
+    if gone > 0 || undrawn > 0 {
+        warn!(
+            "The viewmodel of {key} from {body} is missing {} of {listed} part(s): {gone} despawned, {undrawn} without a mesh or material",
+            gone + undrawn
+        );
+    } else if listed == 0
+        && held.is_resolved()
+        && let Some(model) = entry.and_then(|weapon| weapon.model.as_deref())
+    {
+        warn!("The viewmodel of {key} from {body} is empty: the body holds no parts of the prop {model}");
     }
 }
 
