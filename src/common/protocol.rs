@@ -117,11 +117,9 @@ fn body_differs(confirmed: &PhysicsBody, predicted: &PhysicsBody) -> bool {
     !near3(confirmed.current, predicted.current) || !near3(confirmed.previous, predicted.previous)
 }
 
-/// Aim is left out while the step copies it from the input: the two ends can then only disagree
-/// about it by lag, and turning would roll back every tick. Under a taunt's turn limit, or catching
-/// up after one (`catching_up` on either end), the step rate-limits it and it is state, so it is
-/// compared. Velocity is in, which a wrong aim moves. Destructured so a new field has to be
-/// classified here.
+/// Aim is left out while the step copies it from the input, since then it can only differ by lag.
+/// While `catching_up` (a taunt's turn limit) the step rate-limits it, so it is state and compared.
+/// Velocity is in, which a wrong aim moves. Destructured so a new field has to be classified here.
 fn player_differs(confirmed: &Player, predicted: &Player) -> bool {
     let Player { velocity, yaw, pitch, ground, against_wall, catching_up, sliding, duck, duck_before, eye } = confirmed;
     let aim_differs = (*catching_up || predicted.catching_up)

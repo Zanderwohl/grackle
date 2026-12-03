@@ -42,7 +42,6 @@ pub fn sanitize_inputs(
 ) {
     for (body, mut input, controller, last) in &mut bodies {
         let mut cleaned = input.0;
-        // A client cannot ask for a shot checked further back than its own lag accounts for.
         let window = links
             .get(controller.owner)
             .map_or(crate::game::remote_time::REWIND_TICKS, |link| crate::game::remote_time::rewind_window(link.stats.rtt, link.stats.jitter));
@@ -152,8 +151,7 @@ mod tests {
         assert!(after.distance(before) < 1e-4, "moved from {before} to {after}");
     }
 
-    /// Breaks if a client on a quick link may still ask for its shots to be checked half a second
-    /// back, or if one with no measured link is held to less than the whole history.
+    /// Breaks if a quick link may rewind half a second, or an unmeasured one less than the history.
     #[test]
     fn a_quick_link_may_rewind_only_as_far_as_its_lag() {
         let (mut world, body) = stand();

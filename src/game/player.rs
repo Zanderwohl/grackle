@@ -255,10 +255,9 @@ pub struct PlayerInput {
     /// Look direction up and down, radians, positive up. Tilts the head only;
     /// the run direction stays level.
     pub pitch: f32,
-    /// Ticks before this input's own tick that a client was drawing the others at, which a shot
-    /// is checked against ([`crate::game::remote_time::Rewind`]); 0, as a bot's and a solo
-    /// player's are, is the present. An offset rather than a tick so it stays the same from tick
-    /// to tick and Lightyear's input compression can repeat it.
+    /// Ticks before this input's tick that the client drew the others at, for
+    /// [`crate::game::remote_time::Rewind`]; 0 is the present. An offset rather than a tick so it
+    /// repeats and Lightyear's input compression applies.
     pub behind: u8,
 }
 

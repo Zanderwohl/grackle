@@ -104,19 +104,16 @@ pub fn update_hitboxes(
         if let Some(physics) = physics
             && remote.is_none()
         {
-            // The facing as of this step too: the transform's rotation is written by
-            // `face_bodies` after the fixed loop, so it is the last frame's.
+            // `face_bodies` writes the rotation after the fixed loop, so it is a tick stale.
             let mut transform = global.compute_transform().with_translation(physics.current);
             if let Some(player) = player {
                 transform.rotation = Quat::from_rotation_y(player.yaw);
             }
             placed = GlobalTransform::from(transform);
         }
-        // A buffered body is boxed in the stance it is drawn in, since its position is the
-        // buffer's too; any other body as of this step.
         let stance = stance.map(|stance| crate::game::remote_time::drawn_stance(*stance, remote));
         let stance = stance.as_ref();
-        // A player's duck as of this step, not as drawn, unless the body is drawn from a buffer.
+        // As of this step, not as drawn, unless drawn from a buffer.
         let ducked = player.zip(stance).map(|(player, stance)| {
             let duck = remote.and_then(|remote| remote.drawn()).map_or(player.duck, |drawn| drawn.duck);
             SkeletonRoot(Vec3::Y * duck.feet_from_center(*stance))

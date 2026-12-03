@@ -197,7 +197,6 @@ fn equip_new_bodies(
 /// The offset changes with stance because ducking halves the box. On the tick
 /// beside the step, so the crouch and its drawing land together. A player's is
 /// [`follow_ducks`].
-/// A body a client draws from its buffer follows the buffered stance.
 #[allow(clippy::type_complexity)]
 pub fn follow_stance(
     mut bodies: Query<
