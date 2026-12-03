@@ -28,8 +28,8 @@ impl Plugin for ProtocolPlugin {
 
         // Everything the step reads back, so a rollback replays from the right
         // state: position, velocity and on-ground flag, and hull height.
-        app.component::<PhysicsBody>().replicate().predict();
-        app.component::<Player>().replicate().predict();
+        app.component::<PhysicsBody>().replicate().predict().with_rollback_condition(body_differs);
+        app.component::<Player>().replicate().predict().with_rollback_condition(player_differs);
         app.component::<Stance>().replicate().predict();
 
         // Poses are never sent; each process runs `AnimationState` over these
@@ -101,6 +101,43 @@ impl Plugin for ProtocolPlugin {
     }
 }
 
+/// Meters, and meters per second: a difference smaller than this between the server's state and
+/// the prediction is float noise, not a misprediction.
+const ROLLBACK_TOLERANCE: f32 = 1e-3;
+
+fn near(a: f32, b: f32) -> bool {
+    (a - b).abs() <= ROLLBACK_TOLERANCE
+}
+
+fn near3(a: Vec3, b: Vec3) -> bool {
+    a.distance(b) <= ROLLBACK_TOLERANCE
+}
+
+fn body_differs(confirmed: &PhysicsBody, predicted: &PhysicsBody) -> bool {
+    !near3(confirmed.current, predicted.current) || !near3(confirmed.previous, predicted.previous)
+}
+
+/// Aim is left out: the step copies it from the input, so the two ends can only disagree about
+/// it by lag, and turning would roll back every tick. Velocity is in, which a wrong aim moves.
+/// Destructured so a new field has to be classified here.
+fn player_differs(confirmed: &Player, predicted: &Player) -> bool {
+    let Player { velocity, yaw: _, pitch: _, ground, against_wall, catching_up, sliding, duck, duck_before, eye } = confirmed;
+    let duck_differs = |a: &crate::game::player::Duck, b: &crate::game::player::Duck| !near(a.amount, b.amount) || !near(a.feet, b.feet);
+    let ground_differs = match (ground, predicted.ground) {
+        (Some(a), Some(b)) => !near3(*a, b),
+        (None, None) => false,
+        _ => true,
+    };
+    !near3(*velocity, predicted.velocity)
+        || ground_differs
+        || *against_wall != predicted.against_wall
+        || *catching_up != predicted.catching_up
+        || !near(*sliding, predicted.sliding)
+        || duck_differs(duck, &predicted.duck)
+        || duck_differs(duck_before, &predicted.duck_before)
+        || !near(*eye, predicted.eye)
+}
+
 /// Nothing in [`PlayerInput`] is an entity, deliberately: a client asserts
 /// what it did (slot, aim), not what it hit.
 impl MapEntities for PlayerInput {
@@ -127,5 +164,32 @@ mod tests {
         app.add_plugins(crate::common::resource::sync::ResourceSyncPlugin);
         app.add_plugins(crate::common::postcard_sync::PostcardSyncPlugin);
         app.finish();
+    }
+
+    /// Fails if turning the mouse would roll a client back, or if a real disagreement would not.
+    #[test]
+    fn a_mouse_turn_causes_no_rollback() {
+        let mut app = App::new();
+        app.add_plugins(bevy::state::app::StatesPlugin);
+        app.add_plugins(bevy::time::TimePlugin);
+        app.add_plugins(lightyear::prelude::client::ClientPlugins { tick_duration: crate::constants::one_tick() });
+        app.add_plugins(ProtocolPlugin);
+        let registry = app.world().resource::<lightyear::prediction::prelude::PredictionRegistry>();
+
+        let server = Player { velocity: Vec3::new(1.0, 0.0, 2.0), ground: Some(Vec3::Y), ..default() };
+        let turned = Player { yaw: server.yaw + 1.3, pitch: 0.4, ..server.clone() };
+        assert!(!registry.should_rollback(&server, &turned), "a turn rolled back");
+        let noisy = Player { velocity: server.velocity + Vec3::splat(1e-5), ..server.clone() };
+        assert!(!registry.should_rollback(&server, &noisy), "float noise rolled back");
+        let wrong = Player { velocity: server.velocity + Vec3::X * 0.5, ..server.clone() };
+        assert!(registry.should_rollback(&server, &wrong), "a wrong velocity did not roll back");
+        let airborne = Player { ground: None, ..server.clone() };
+        assert!(registry.should_rollback(&server, &airborne), "a wrong ground did not roll back");
+
+        let at = PhysicsBody::at(Vec3::new(4.0, 1.0, -2.0));
+        let close = PhysicsBody::at(at.current + Vec3::X * 5e-4);
+        let far = PhysicsBody::at(at.current + Vec3::X * 5e-3);
+        assert!(!registry.should_rollback(&at, &close), "half a millimeter rolled back");
+        assert!(registry.should_rollback(&at, &far), "five millimeters did not roll back");
     }
 }

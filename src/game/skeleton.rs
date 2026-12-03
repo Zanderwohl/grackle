@@ -204,10 +204,13 @@ pub fn follow_stance(mut bodies: Query<(&Stance, &mut SkeletonRoot), (Changed<St
 }
 
 /// A player's rig stands where its duck draws the feet, between the last two steps.
-pub fn follow_ducks(fixed: Res<Time<Fixed>>, mut bodies: Query<(&Stance, &Player, &mut SkeletonRoot)>) {
+pub fn follow_ducks(
+    fixed: Res<Time<Fixed>>,
+    mut bodies: Query<(&Stance, &Player, &mut SkeletonRoot, Option<&crate::game::correction::DrawnCorrection>)>,
+) {
     let overstep = fixed.overstep_fraction();
-    for (stance, player, mut root) in &mut bodies {
-        let offset = Vec3::Y * player.drawn_duck(overstep).feet_from_center(*stance);
+    for (stance, player, mut root, correction) in &mut bodies {
+        let offset = Vec3::Y * player.drawn_duck(overstep).corrected(correction).feet_from_center(*stance);
         if root.0 != offset {
             root.0 = offset;
         }
@@ -500,14 +503,15 @@ pub(crate) fn advance_animators(
         Option<&Gait>,
         Option<&ClipStack>,
         Option<&Player>,
+        Option<&crate::game::correction::DrawnCorrection>,
     )>,
 ) {
     let dt = time.delta_secs();
     let clips = library.as_deref();
-    for (skeleton, mut animator, mut pose, global, offset, requests, forced, phase, gait, stack, player) in
+    for (skeleton, mut animator, mut pose, global, offset, requests, forced, phase, gait, stack, player, correction) in
         &mut bodies
     {
-        let crouch = player.map(|player| player.drawn_duck(fixed.overstep_fraction()).amount);
+        let crouch = player.map(|player| player.drawn_duck(fixed.overstep_fraction()).corrected(correction).amount);
         match forced {
             // Being shown rather than driven: requests, if any, are ignored.
             Some(ForcedAnimation(state)) => animator.force(*state, dt),

@@ -4091,6 +4091,33 @@ The collision rebuild is in there too and is no longer authority-gated: a
 client predicting movement walks into its own copy of the walls, so that copy
 has to be current.
 
+**A rollback happens only on a real disagreement**
+([`src/common/protocol.rs`](src/common/protocol.rs)): `PhysicsBody` compares
+within a millimeter, and `Player` within the same tolerance but without `yaw`
+and `pitch`, which the step copies from the input and which can only differ by
+lag. A new `Player` field is a compile error there until it is classified.
+
+**A correction is eased in the drawing, never in the step**
+([`src/game/correction.rs`](src/game/correction.rs)). Lightyear's own
+`add_correction_fn` is not used: it adds the error to the live component in
+`PostUpdate` and puts the simulated value back before the fixed loop, so
+`interpolate_bodies`, which draws earlier, would never see it, and everything
+between `PostUpdate` and the next fixed loop would read a drawn position as the
+body's. Instead the drawn position and duck are remembered before Lightyear's
+`RollbackSystems::Check`, compared after `EndRollback`, and the difference kept
+as a `DrawnCorrection` that `interpolate_bodies` adds to the position and
+`Duck::corrected` to the duck, decaying on `PredictionManager::correction_policy`
+(set in `net_transport.rs`). A jump past `SNAP_DISTANCE` (2 m) is drawn where it
+lands.
+
+**The authority sanitizes a remote client's input before any step reads it**
+([`src/game/input_guard.rs`](src/game/input_guard.rs), bodies with
+`ControlledBy` only): non-finite aim or movement becomes the last sane value,
+pitch is clamped to `PITCH_LIMIT`, yaw wrapped to `(-π, π]` and movement held to
+length 1. A client wraps its own yaw the same way in `write_client_inputs`, so
+the yaw it predicts with is the yaw the server steps with; the latch itself
+stays unwrapped, since the taunt view measures how far it moved each frame.
+
 ### The view is not the body
 
 `place_camera` puts the camera at the local body's position and aims it
@@ -4283,12 +4310,6 @@ origin until somebody starts a round.
   weapon you cannot resolve yet draws nothing.
 - `BodyTint` is not replicated either, so a corpse elsewhere is drawn in its
   class's default color rather than whatever its body was tinted.
-- Aim is part of the predicted `Player`, so turning triggers a rollback per
-  tick while you turn. It is correct and cheap — the replay reaches the same
-  yaw — but wasteful, since aim is copied from input and can only ever
-  disagree by lag. A `with_rollback_condition` on `Player` that ignored
-  `yaw`/`pitch` would remove it. Idle rollbacks are already zero, so this is
-  not urgent.
 
 ### The map every client is standing in
 

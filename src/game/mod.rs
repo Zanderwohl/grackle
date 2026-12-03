@@ -37,6 +37,8 @@ pub mod bot_fight;
 pub mod pull_table;
 pub mod collision;
 pub mod condition;
+pub mod correction;
+pub mod input_guard;
 pub mod damage;
 pub mod damage_direction;
 pub mod death;
@@ -200,6 +202,7 @@ impl Plugin for GamePlugin {
             .init_resource::<ViewPreference>()
             .init_resource::<crate::game::player::CameraPull>()
             .add_plugins(crate::game::condition::ConditionPlugin)
+            .add_plugins((crate::game::input_guard::InputGuardPlugin, crate::game::correction::CorrectionPlugin))
             .init_resource::<crate::common::app_mode::CameFrom>()
             .init_resource::<crate::common::app_mode::JoinedFrom>()
             .add_systems(Update, crate::common::app_mode::remember_where_play_came_from.before(toggle_mode))

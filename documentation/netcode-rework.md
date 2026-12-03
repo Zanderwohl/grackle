@@ -205,21 +205,43 @@ server never steps a body with invalid input.
 Owns: `src/common/protocol.rs` (prediction registrations), `src/game/player.rs` (`step_player`
 input handling only), a new `src/game/input_guard.rs`.
 
-- [ ] `add_should_rollback` on `Player` that ignores `yaw` and `pitch` (copied from input, so
+- [x] `add_should_rollback` on `Player` that ignores `yaw` and `pitch` (copied from input, so
       they can only differ by lag) and compares the rest with a small tolerance.
-- [ ] `add_should_rollback` on `PhysicsBody` with a tolerance (start at 1 mm).
-- [ ] `add_correction_fn` on `PhysicsBody` (linear on `previous` and `current`) and on `Player`'s
+- [x] `add_should_rollback` on `PhysicsBody` with a tolerance (start at 1 mm).
+- [x] `add_correction_fn` on `PhysicsBody` (linear on `previous` and `current`) and on `Player`'s
       `duck`. Check Lightyear 0.31's correction semantics first: the step must read the corrected
       truth, and only the drawn value may ease. If Lightyear eases the component itself, add the
       error as a drawing offset in `interpolate_bodies` instead.
-- [ ] Set `PredictionManager::correction_policy` explicitly (start with the 0.5 s default, tune
+      **Lightyear eases the component itself.** Its `update_visual_correction` adds the error
+      to the live `C` in `PostUpdate`, after `FrameInterpolationSystems::Interpolate` has
+      written the frame's value, and `FrameInterpolationSystems::Restore` puts the simulated
+      value back in `RunFixedMainLoop` before the fixed loop. So the step reads the truth, but
+      `interpolate_bodies` (in `AfterFixedMainLoop`, before `PostUpdate`) would never see the
+      eased value, and `PreUpdate` and the start of the next frame would read a drawn value.
+      Registering it would also put Lightyear's frame interpolation on `PhysicsBody`, a second
+      writer beside `interpolate_bodies`. So nothing is registered: `src/game/correction.rs`
+      remembers the drawn position and duck before `RollbackSystems::Check`, compares after
+      `EndRollback`, and keeps the difference as `DrawnCorrection`, which
+      `interpolate_bodies` adds to the position and `Duck::corrected` to the duck (the
+      camera's eye, the rig's feet and the pose; the laser dot and the `F4` laser do not take
+      it yet). A jump over 2 m snaps. For area F: a `DrawnCorrection` is drawing state on a
+      client's own body only, and the buffered remote bodies F adds never get one.
+- [x] Set `PredictionManager::correction_policy` explicitly (start with the 0.5 s default, tune
       with E's link conditioner).
-- [ ] `sanitize_inputs`, on the authority, after Lightyear writes `ActionState<PlayerInput>` and
+      `net_transport::correction_policy`, read by `game::correction` rather than Lightyear.
+- [x] `sanitize_inputs`, on the authority, after Lightyear writes `ActionState<PlayerInput>` and
       before `step_player`: a non-finite `yaw`, `pitch` or `movement` is replaced with the last
       valid value; `pitch` is clamped to `±PITCH_LIMIT`; `yaw` is wrapped to `(-π, π]`;
       `movement` is clamped to length 1. One place, so every reader downstream gets clean input.
-- [ ] Tests: a NaN yaw leaves the body where it was; a pitch of 10 rad is clamped; a mouse turn
+      In `FixedPreUpdate` after the server's `InputSystems::UpdateActionState`, on bodies with
+      `ControlledBy` only (a bot's and the host's input are this process's). The client wraps
+      the yaw it sends in `write_client_inputs`, so its predicted yaw matches; `TauntTurning::
+      follow` already turns the short way across the wrap.
+- [x] Tests: a NaN yaw leaves the body where it was; a pitch of 10 rad is clamped; a mouse turn
       causes no rollback.
+      The rollback test checks the registered conditions through `PredictionRegistry`
+      (`a_mouse_turn_causes_no_rollback`); no test runs a predicted client over sockets yet, so
+      "a client turning in place reports zero rollbacks" is not measured end to end.
 
 Done when: a client turning in place reports zero rollbacks, and the input tests pass.
 
