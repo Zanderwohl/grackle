@@ -292,7 +292,7 @@ impl Plugin for LanDiscoveryPlugin {
 }
 
 fn open_or_close_the_responder(role: Option<Res<NetRole>>, listing: Option<Res<ServerListing>>, mut responder: ResMut<Responder>) {
-    let hosting = role.as_deref().and_then(NetRole::hosting_port).is_some();
+    let hosting = role.as_deref().is_some_and(NetRole::serves);
     let wanted = hosting && listing.is_some_and(|listing| listing.discoverable);
     if !wanted {
         if responder.socket.take().is_some() {

@@ -8,6 +8,7 @@ pub mod material;
 pub mod lang_editor;
 pub mod launch;
 pub mod main_menu;
+pub mod server;
 pub mod server_browser;
 pub mod title_background;
 pub mod onboarding;

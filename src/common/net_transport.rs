@@ -308,6 +308,7 @@ fn open_link_for_role(
     mut pending: ResMut<OpenPending>,
     mut status: ResMut<NetStatus>,
     round: Option<Res<crate::common::round_settings::RoundSettings>>,
+    #[cfg(not(target_arch = "wasm32"))] recipe: Option<Res<crate::server::HostRecipe>>,
     mut lost: MessageWriter<LinkLost>,
 ) {
     if !closing.is_empty() {
@@ -345,6 +346,49 @@ fn open_link_for_role(
                 .id();
             commands.trigger(Start { entity: server });
             info!("Listening on {address}");
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        NetRole::Host { port } => {
+            let Some(recipe) = recipe.as_deref().copied() else {
+                error!("Hosting with no server recipe");
+                fail(&mut status, crate::get!("net.lost.ended"));
+                return;
+            };
+            let setup = crate::server::ServerSetup { port: *port };
+            let (thread, io) = crate::server::start(move |io| (recipe.0)(setup, io));
+            let netcode = match NetcodeClient::new(
+                Authentication::Manual {
+                    // Never checked (`server_addr_check: false`), and nothing is sent to it.
+                    server_addr: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), *port),
+                    client_id: rand::random::<u64>(),
+                    private_key: DEV_PRIVATE_KEY,
+                    protocol_id: NETCODE_PROTOCOL_ID,
+                },
+                ClientNetcodeConfig::default(),
+            ) {
+                Ok(netcode) => netcode,
+                Err(error) => {
+                    error!("Cannot build a connect token: {error}");
+                    fail(&mut status, crate::get!("net.lost.no_token"));
+                    return;
+                }
+            };
+            let client = commands
+                .spawn((
+                    NetLink,
+                    Name::from("Host's client"),
+                    netcode,
+                    Client,
+                    crate::common::channels::transport(),
+                    ReplicationReceiver,
+                    PingManager::default(),
+                    io,
+                    thread,
+                ))
+                .id();
+            commands.trigger(Connect { entity: client });
+            *status = NetStatus::Connecting;
+            info!("Hosting on port {port} from a thread of our own");
         }
         NetRole::Client { host, port } => {
             let address = match resolve(host, *port) {
@@ -705,7 +749,7 @@ mod tests {
         let port = free_port();
 
         let mut host = networked_app(AppMode::Play);
-        host.world_mut().write_message(NetRequest::Host { port });
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
         let mut client = networked_app(AppMode::Editor);
         let mode = |app: &App| *app.world().resource::<State<AppMode>>().get();
         assert!(run_until(&mut [&mut host], 2.0, |apps| matches!(*apps[0].world().resource::<NetStatus>(), NetStatus::Hosting { .. })));
@@ -730,7 +774,7 @@ mod tests {
         use crate::common::app_mode::AppMode;
         let port = free_port();
         let mut host = networked_app(AppMode::Editor);
-        host.world_mut().write_message(NetRequest::Host { port });
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
         let mut client = networked_app(AppMode::Editor);
         assert!(run_until(&mut [&mut host], 2.0, |apps| matches!(*apps[0].world().resource::<NetStatus>(), NetStatus::Hosting { .. })));
         client.world_mut().write_message(NetRequest::Join { host: "127.0.0.1".into(), port });
@@ -903,7 +947,7 @@ mod tests {
         use crate::common::app_mode::AppMode;
         let port = free_port();
         let mut host = networked_app(AppMode::Editor);
-        host.world_mut().write_message(NetRequest::Host { port });
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
         let mut client = networked_app(AppMode::Editor);
         let root = std::env::temp_dir().join(format!("grackle-downloads-{}-fetches", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -941,7 +985,7 @@ mod tests {
         let played = crate::editor::save::to_text(&loaded.timeline, &loaded.metadata).unwrap();
         host.world_mut().insert_resource(loaded.timeline);
         host.world_mut().insert_resource(loaded.metadata);
-        host.world_mut().write_message(NetRequest::Host { port });
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
         let mut client = networked_app(AppMode::Editor);
         let root = std::env::temp_dir().join(format!("grackle-downloads-{}-window", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -977,7 +1021,7 @@ mod tests {
         let played = crate::editor::save::to_text(&loaded.timeline, &loaded.metadata).unwrap();
         host.world_mut().insert_resource(loaded.timeline);
         host.world_mut().insert_resource(loaded.metadata);
-        host.world_mut().write_message(NetRequest::Host { port });
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
         let mut client = networked_app(AppMode::Editor);
         let root = std::env::temp_dir().join(format!("grackle-downloads-{}-rounds", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -1014,7 +1058,7 @@ mod tests {
         let loaded = crate::editor::save::parse(&std::fs::read_to_string("assets/default/blueprints/new.gmb").unwrap()).unwrap();
         host.world_mut().insert_resource(loaded.timeline);
         host.world_mut().insert_resource(loaded.metadata);
-        host.world_mut().write_message(NetRequest::Host { port });
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
         let mut client = networked_app(AppMode::Editor);
         client.world_mut().insert_resource(crate::editor::editable::FeatureTimeline::default());
         client.world_mut().insert_resource(crate::editor::map_metadata::MapMetadata::default());
@@ -1046,7 +1090,7 @@ mod tests {
         use crate::common::resource::ContentHash;
         let port = free_port();
         let mut host = networked_app(AppMode::Editor);
-        host.world_mut().write_message(NetRequest::Host { port });
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
         let mut client = networked_app(AppMode::Editor);
         client.init_asset::<Image>();
         let root = std::env::temp_dir().join(format!("grackle-downloads-{}-postcards", std::process::id()));
