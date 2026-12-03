@@ -129,13 +129,13 @@ pub fn problems(bones: &[PropBone]) -> Vec<String> {
 /// binding its own feature, else the bone of the target it was made from (`FeatureOp::source_of`),
 /// else of the first operand it ate that has one.
 pub fn bone_of_each_body(features: &[PropFeature], bones: &[PropBone], evaluated: &Evaluated) -> Vec<Option<usize>> {
-    evaluated.bodies.iter().map(|(body, _)| bone_of(*body, features, bones, 0)).collect()
+    evaluated.bodies.iter().map(|(body, _)| bone_of(*body, features, bones, evaluated, 0)).collect()
 }
 
 /// Deeper than any feature list has consumed, so a malformed one cannot loop.
 const MOST_ANCESTORS: usize = 256;
 
-fn bone_of(body: BodyRef, features: &[PropFeature], bones: &[PropBone], depth: usize) -> Option<usize> {
+fn bone_of(body: BodyRef, features: &[PropFeature], bones: &[PropBone], evaluated: &Evaluated, depth: usize) -> Option<usize> {
     if depth > MOST_ANCESTORS {
         return None;
     }
@@ -143,8 +143,8 @@ fn bone_of(body: BodyRef, features: &[PropFeature], bones: &[PropBone], depth: u
         return Some(bone);
     }
     let feature = features.iter().find(|feature| feature.id == body.feature && feature.enabled)?;
-    let own = feature.op.source_of(body.index).and_then(|source| bone_of(source, features, bones, depth + 1));
-    own.or_else(|| feature.op.eats().into_iter().find_map(|operand| bone_of(operand, features, bones, depth + 1)))
+    let own = evaluated.source_of(body).and_then(|source| bone_of(source, features, bones, evaluated, depth + 1));
+    own.or_else(|| feature.op.eats().into_iter().find_map(|operand| bone_of(operand, features, bones, evaluated, depth + 1)))
 }
 
 /// `id` and every feature whose body it ate, nearest first.

@@ -284,18 +284,27 @@ impl<'a> Scope<'a> {
         self
     }
 
-    /// The body with `name`'s polygons, the face's tag, and the face table.
+    /// The body with `name`'s polygons, the face's tag, and the face table. A
+    /// face a merge took in is found as the face that took it in.
     pub fn body_with_face(&self, name: &GeomRef) -> Option<(&'a Solid, u32, &'a FaceTable)> {
         let faces = self.faces?;
-        let tag = faces.tag(name)?;
+        let tag = self.standing_tag(name)?;
         let (_, solid) = self.bodies.iter().find(|(_, solid)| solid.polygons().iter().any(|p| p.surface.tag == tag))?;
         Some((*solid, tag, faces))
+    }
+
+    /// `name`'s tag if some body carries it, else the face a merge joined it to.
+    fn standing_tag(&self, name: &GeomRef) -> Option<u32> {
+        let faces = self.faces?;
+        let tag = faces.tag(name)?;
+        let carried = |tag: u32| self.bodies.iter().any(|(_, solid)| solid.polygons().iter().any(|p| p.surface.tag == tag));
+        Some(if carried(tag) { tag } else { faces.standing(tag) })
     }
 
     /// The body that has both faces' polygons on it, and all its seams.
     fn seams_with(&self, names: &[GeomRef]) -> Option<(Vec<Seam>, Vec<Junction>)> {
         let faces = self.faces?;
-        let tags: Vec<u32> = names.iter().map(|name| faces.tag(name)).collect::<Option<_>>()?;
+        let tags: Vec<u32> = names.iter().map(|name| self.standing_tag(name)).collect::<Option<_>>()?;
         let (body, solid) = self
             .bodies
             .iter()
@@ -303,18 +312,38 @@ impl<'a> Scope<'a> {
         Some(seam::find(*body, solid, faces))
     }
 
+    /// `name` with any face a merge took in renamed to the face that took it
+    /// in, so a seam named before the merge still finds the edge.
+    fn standing_seam(&self, name: &SeamRef) -> SeamRef {
+        let Some(faces) = self.faces else { return name.clone() };
+        let mut renamed = name.faces.clone().map(|face| faces.standing_name(&face));
+        renamed.sort();
+        SeamRef { index: name.index, faces: renamed }
+    }
+
+    fn standing_junction(&self, name: &JunctionRef) -> JunctionRef {
+        let Some(faces) = self.faces else { return name.clone() };
+        let mut renamed = name.faces.clone().map(|face| faces.standing_name(&face));
+        renamed.sort();
+        JunctionRef { faces: renamed }
+    }
+
     pub fn seam(&self, name: &SeamRef) -> Option<Seam> {
+        let find = |seams: &[Seam], name: &SeamRef| seams.iter().find(|seam| seam.name == *name).cloned();
         if let Some((seams, _)) = self.known {
-            return seams.iter().find(|seam| seam.name == *name).cloned();
+            return find(seams, name).or_else(|| find(seams, &self.standing_seam(name)));
         }
-        self.seams_with(&name.faces)?.0.into_iter().find(|seam| seam.name == *name)
+        let found = self.seams_with(&name.faces)?.0;
+        find(&found, name).or_else(|| find(&found, &self.standing_seam(name)))
     }
 
     pub fn junction(&self, name: &JunctionRef) -> Option<Junction> {
+        let find = |junctions: &[Junction], name: &JunctionRef| junctions.iter().find(|junction| junction.name == *name).cloned();
         if let Some((_, junctions)) = self.known {
-            return junctions.iter().find(|junction| junction.name == *name).cloned();
+            return find(junctions, name).or_else(|| find(junctions, &self.standing_junction(name)));
         }
-        self.seams_with(&name.faces)?.1.into_iter().find(|junction| junction.name == *name)
+        let found = self.seams_with(&name.faces)?.1;
+        find(&found, name).or_else(|| find(&found, &self.standing_junction(name)))
     }
 
     /// Where a named element is now, whether or not it can be seen.

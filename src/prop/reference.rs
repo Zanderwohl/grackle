@@ -11,6 +11,7 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::prop::feature::PropFeatureId;
+use crate::prop::seam::FaceTable;
 use crate::prop::solid::Solid;
 
 /// One duplication a piece of geometry went through. The original is never
@@ -238,13 +239,13 @@ const DEGENERATE_EDGE: f32 = 1e-5;
 /// Every named element of `wires` on `solid`'s surface. A cut-away corner is
 /// not offered: a dot floating beside a bore reads as a bug. An edge needs its
 /// middle on the surface too, or a long tool's sides poke out of its hole.
-pub fn pickables(body: PropFeatureId, solid: &Solid, wires: &[Wire]) -> Vec<Pickable> {
+pub fn pickables(body: PropFeatureId, solid: &Solid, wires: &[Wire], faces: &FaceTable) -> Vec<Pickable> {
     let surface = SurfaceIndex::of(solid);
     let mut found = Vec::new();
     for wire in wires {
         let named = |element| GeomRef { element, source: wire.source.clone() };
         for (i, &point) in wire.outline.points.iter().enumerate() {
-            if surface.contains(point) {
+            if surface.contains(point) && !surface.inside_merged(point, 2, faces) {
                 found.push(Pickable { body, reference: named(Element::Point(i as u32)), at: Located::Point(point) });
             }
         }
@@ -253,7 +254,7 @@ pub fn pickables(body: PropFeatureId, solid: &Solid, wires: &[Wire]) -> Vec<Pick
             if a.distance(b) < DEGENERATE_EDGE {
                 continue;
             }
-            if [a, (a + b) / 2.0, b].into_iter().all(|p| surface.contains(p)) {
+            if [a, (a + b) / 2.0, b].into_iter().all(|p| surface.contains(p)) && !surface.inside_merged((a + b) / 2.0, 1, faces) {
                 found.push(Pickable { body, reference: named(Element::Edge(i as u32)), at: Located::Edge(a, b) });
             }
         }
@@ -285,6 +286,17 @@ impl<'a> SurfaceIndex<'a> {
     fn contains(&self, point: Vec3) -> bool {
         let polygons = self.solid.polygons();
         self.grid.near_point(point).any(|i| on_polygon(&polygons[i], point))
+    }
+
+    /// Whether `point` meets no more than `most` faces, all of them merged
+    /// faces: an edge or corner a merge left inside one face, or partway along
+    /// a seam, where it is not an edge or corner any more.
+    fn inside_merged(&self, point: Vec3, most: usize, faces: &FaceTable) -> bool {
+        let polygons = self.solid.polygons();
+        let mut tags: Vec<u32> = self.grid.near_point(point).filter(|&i| on_polygon(&polygons[i], point)).map(|i| polygons[i].surface.tag).collect();
+        tags.sort_unstable();
+        tags.dedup();
+        !tags.is_empty() && tags.len() <= most && tags.iter().all(|&tag| faces.is_merged(tag))
     }
 }
 

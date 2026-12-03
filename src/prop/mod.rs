@@ -64,6 +64,7 @@ pub mod lighting;
 pub mod loft;
 pub mod nice_f32;
 pub mod picker;
+pub mod pieces;
 pub mod plane;
 pub mod path;
 pub mod profile;

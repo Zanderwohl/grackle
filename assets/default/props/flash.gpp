@@ -158,13 +158,23 @@ count = 2
 
 [[features.op.targets]]
 feature = 18
-index = 1
-of = 2
+index = 2
+of = 4
+
+[[features.op.targets]]
+feature = 18
+index = 3
+of = 4
 
 [[features.op.targets]]
 feature = 18
 index = 0
-of = 2
+of = 4
+
+[[features.op.targets]]
+feature = 18
+index = 1
+of = 4
 
 [features.op.along]
 kind = "linear"
@@ -491,14 +501,32 @@ enabled = true
 [features.op]
 feature = "subtract"
 targets = [
-    { feature = 19, index = 1, of = 2 },
+    { feature = 19, index = 4, of = 8 },
+    { feature = 19, index = 5, of = 8 },
+    { feature = 19, index = 6, of = 8 },
+    { feature = 19, index = 7, of = 8 },
     29,
 ]
 
 [[features.op.tools]]
 feature = 19
 index = 0
-of = 2
+of = 8
+
+[[features.op.tools]]
+feature = 19
+index = 1
+of = 8
+
+[[features.op.tools]]
+feature = 19
+index = 2
+of = 8
+
+[[features.op.tools]]
+feature = 19
+index = 3
+of = 8
 
 [[features]]
 id = 33
@@ -511,13 +539,28 @@ keep_tools = true
 
 [[features.op.targets]]
 feature = 32
-index = 1
-of = 2
+index = 4
+of = 5
 
 [[features.op.tools]]
 feature = 32
 index = 0
-of = 2
+of = 5
+
+[[features.op.tools]]
+feature = 32
+index = 1
+of = 5
+
+[[features.op.tools]]
+feature = 32
+index = 2
+of = 5
+
+[[features.op.tools]]
+feature = 32
+index = 3
+of = 5
 
 [[features]]
 id = 34

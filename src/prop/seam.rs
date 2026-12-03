@@ -21,6 +21,11 @@ use crate::prop::solid::{Solid, NO_FACE};
 pub struct FaceTable {
     names: Vec<GeomRef>,
     index: HashMap<GeomRef, u32>,
+    /// Faces that took in a flush face from another source, and their copies;
+    /// see [`crate::prop::pieces::merge_flush_faces`].
+    merged: HashSet<u32>,
+    /// Each face a merge took in, and the face that took it in.
+    absorbed: HashMap<u32, u32>,
 }
 
 impl FaceTable {
@@ -51,7 +56,46 @@ impl FaceTable {
     pub fn copied(&mut self, tag: u32, by: PropFeatureId, index: u32) -> u32 {
         let Some(mut name) = self.name(tag).cloned() else { return tag };
         name.source.copies.push(CopyOf { by, index });
-        self.intern(name)
+        let copy = self.intern(name);
+        if self.merged.contains(&tag) {
+            self.merged.insert(copy);
+        }
+        copy
+    }
+
+    pub fn mark_merged(&mut self, tag: u32) {
+        self.merged.insert(tag);
+    }
+
+    pub fn is_merged(&self, tag: u32) -> bool {
+        self.merged.contains(&tag)
+    }
+
+    /// `from`'s polygons now carry `into`'s tag.
+    pub fn absorb(&mut self, from: u32, into: u32) {
+        self.absorbed.insert(from, into);
+        self.merged.insert(into);
+    }
+
+    /// The face `tag`'s polygons carry now: itself, or the face a merge
+    /// joined it to, followed through later merges. Bounded, since a merge
+    /// always joins into a smaller tag.
+    pub fn standing(&self, mut tag: u32) -> u32 {
+        while let Some(&into) = self.absorbed.get(&tag) {
+            if into >= tag {
+                break;
+            }
+            tag = into;
+        }
+        tag
+    }
+
+    /// `name` as it is named now; see [`Self::standing`].
+    pub fn standing_name(&self, name: &GeomRef) -> GeomRef {
+        match self.tag(name) {
+            Some(tag) => self.name(self.standing(tag)).cloned().unwrap_or_else(|| name.clone()),
+            None => name.clone(),
+        }
     }
 }
 
@@ -514,7 +558,7 @@ mod tests {
         let swept = skin(&revolution(vec![ring], 360.0, 12), Surface::default()).unwrap();
         let solid = swept.solid.retagged(|face| faces.of_generator(PropFeatureId(0), face));
         let wires = [crate::prop::reference::Wire::new(PropFeatureId(0), swept.outline)];
-        let pickables = crate::prop::reference::pickables(PropFeatureId(0), &solid, &wires);
+        let pickables = crate::prop::reference::pickables(PropFeatureId(0), &solid, &wires, &Default::default());
         let (mut seams, mut junctions) = find(PropFeatureId(0), &solid, &faces);
         let replaced = offer(&mut seams, &mut junctions, &pickables);
         assert_eq!(seams.len(), 4, "one circle per corner of the ring");

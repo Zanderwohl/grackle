@@ -670,7 +670,7 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
     ui.label(egui::RichText::new(get!("prop.panels.products")).strong());
     let picked = editor.picked_bodies(&build.evaluated);
     let rows: Vec<(BodyRef, String)> =
-        build.evaluated.bodies.iter().map(|(body, _)| (*body, editor.doc().product_name(*body))).collect();
+        build.evaluated.bodies.iter().map(|(body, _)| (*body, editor.doc().product_name(*body, &build.evaluated))).collect();
 
     enum ProductAction {
         Click { body: BodyRef, extending: bool },
@@ -717,7 +717,7 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
             true => editor.toggle(Pick::Body(body)),
             false => editor.select_pick(Pick::Body(body)),
         },
-        Some(ProductAction::Rename { body, name }) => editor.edit(|doc| doc.name_product(body, &name)),
+        Some(ProductAction::Rename { body, name }) => editor.edit(|doc| doc.name_product(body, &name, &build.evaluated)),
         // With the product picked, the tool has what it needs and finishes as it starts.
         Some(ProductAction::Start { body, tool }) => {
             editor.select_pick(Pick::Body(body));
@@ -1677,15 +1677,15 @@ fn feature_name(editor: &PropEditor, id: PropFeatureId) -> String {
 }
 
 /// A body by its product name; see [`PropDoc::product_name`].
-fn body_name(editor: &PropEditor, body: BodyRef) -> String {
-    editor.doc().product_name(body)
+fn body_name(editor: &PropEditor, build: &PropBuild, body: BodyRef) -> String {
+    editor.doc().product_name(body, &build.evaluated)
 }
 
 /// Elements are counted from one, as a person counts corners.
 fn pick_label(editor: &PropEditor, build: &PropBuild, pick: &Pick) -> String {
     let name = |id: PropFeatureId| feature_name(editor, id);
     let reference = match pick {
-        Pick::Body(body) => return body_name(editor, *body),
+        Pick::Body(body) => return body_name(editor, build, *body),
         Pick::Plane(PlaneRef::Feature(id)) | Pick::DatumAxis(id) | Pick::DatumPoint(id) => {
             return name(*id);
         }
@@ -1937,7 +1937,7 @@ fn feature_inspector(
         .iter()
         .map(|(body, _)| *body)
         .filter(|body| body.feature == selected)
-        .map(|body| (body, editor.doc().product_name(body)))
+        .map(|body| (body, editor.doc().product_name(body, &build.evaluated)))
         .collect();
     let mut renamed: Option<(BodyRef, String)> = None;
     let pivot = build.evaluated.pivots.iter().find(|(id, _)| *id == selected).map(|(_, at)| *at);
@@ -2285,7 +2285,7 @@ fn feature_inspector(
         apply_region_action(editor, action);
     }
     if let Some((body, name)) = renamed {
-        editor.edit(|doc| doc.name_product(body, &name));
+        editor.edit(|doc| doc.name_product(body, &name, &build.evaluated));
     }
 }
 
@@ -2525,7 +2525,7 @@ fn bones_ui(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild) {
     let mut renamed: Option<(String, String)> = None;
     let mut remove = None;
     let bodies: Vec<(BodyRef, String)> =
-        build.evaluated.bodies.iter().map(|(body, _)| (*body, body_name(editor, *body))).collect();
+        build.evaluated.bodies.iter().map(|(body, _)| (*body, body_name(editor, build, *body))).collect();
     // Ticked for the bone a body rides on, which may come through a feature it ate.
     let riding = crate::prop::rig::bone_of_each_body(editor.shown(), &bones, &build.evaluated);
     let lineages: Vec<Vec<PropFeatureId>> =

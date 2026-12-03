@@ -152,6 +152,7 @@ impl Plugin for PropViewPlugin {
                     // Every frame: map edits and replication land mid-session.
                     set_the_world_aside,
                     rebuild_the_prop,
+                    settle_the_picks,
                     // After the rebuild, which respawns the stage at the
                     // origin, so an animated prop does not snap home a frame.
                     carry_the_prop,
@@ -288,6 +289,14 @@ fn clear_the_stage(
     }
     // The geometry too, rather than holding it until the next visit.
     *build = PropBuild::default();
+}
+
+/// See [`PropEditor::settle_picks`]. The editor is marked changed only when
+/// the picks move, not every frame.
+fn settle_the_picks(mut editor: ResMut<PropEditor>, build: Res<PropBuild>) {
+    if editor.bypass_change_detection().settle_picks(&build.evaluated) {
+        editor.set_changed();
+    }
 }
 
 fn rebuild_the_prop(
@@ -430,11 +439,7 @@ fn draw_the_bench(
     for pick in editor.picks() {
         match pick {
             Pick::Body(picked) => draw_body_box(&mut gizmos, &build, *picked, picked_color(pick)),
-            Pick::Geom(reference) => {
-                if let Some(at) = build.evaluated.locate(reference) {
-                    draw_located(&mut gizmos, at, marker, picked_color(pick));
-                }
-            }
+            Pick::Geom(reference) => draw_geom(&mut gizmos, &build.evaluated, reference, marker, picked_color(pick)),
             // Drawn with every other plane, axis and datum.
             Pick::Plane(_) | Pick::Axis(_) | Pick::DatumAxis(_) | Pick::DatumPoint(_) => {}
             Pick::SketchCurve { .. } | Pick::SketchPoint { .. } | Pick::Seam(_) | Pick::Junction(_) => {
@@ -446,11 +451,7 @@ fn draw_the_bench(
         }
     }
     match &hovered.0 {
-        Some(Pick::Geom(reference)) => {
-            if let Some(at) = build.evaluated.locate(reference) {
-                draw_located(&mut gizmos, at, marker * 0.8, HOVERED);
-            }
-        }
+        Some(Pick::Geom(reference)) => draw_geom(&mut gizmos, &build.evaluated, reference, marker * 0.8, HOVERED),
         Some(Pick::Region { sketch, region }) => draw_region(&mut gizmos, &build, &mut regions, *sketch, region, HOVERED),
         Some(pick @ (Pick::SketchCurve { .. } | Pick::SketchPoint { .. } | Pick::Seam(_) | Pick::Junction(_))) => {
             draw_reference(&mut gizmos, &build, pick, marker * 0.8, HOVERED);
@@ -549,11 +550,7 @@ fn draw_pick(gizmos: &mut Gizmos, build: &PropBuild, regions: &mut RegionHatchin
     let evaluated = &build.evaluated;
     match pick {
         Pick::Body(body) => draw_body_box(gizmos, build, *body, color),
-        Pick::Geom(reference) => {
-            if let Some(at) = evaluated.locate(reference) {
-                draw_located(gizmos, at, size, color);
-            }
-        }
+        Pick::Geom(reference) => draw_geom(gizmos, evaluated, reference, size, color),
         Pick::Region { sketch, region } => draw_region(gizmos, build, regions, *sketch, region, color),
         Pick::SketchCurve { .. } | Pick::SketchPoint { .. } | Pick::Seam(_) | Pick::Junction(_) => {
             draw_reference(gizmos, build, pick, size, color);
@@ -657,6 +654,20 @@ fn draw_region(
 const MARKER_SIZE: f32 = 0.012;
 /// Meters.
 const MIN_MARKER: f32 = 0.002;
+
+fn draw_geom(gizmos: &mut Gizmos, evaluated: &crate::prop::feature::Evaluated, reference: &crate::prop::reference::GeomRef, size: f32, color: Color) {
+    if let Some(segments) = evaluated.merged_face_outline(reference) {
+        for (a, b) in &segments {
+            gizmos.line(*a, *b, color);
+        }
+        let center = segments.iter().map(|(a, b)| a + b).sum::<Vec3>() / (2 * segments.len()) as f32;
+        gizmos.sphere(Isometry3d::from_translation(center), size * 0.5, color);
+        return;
+    }
+    if let Some(at) = evaluated.locate(reference) {
+        draw_located(gizmos, at, size, color);
+    }
+}
 
 fn draw_located(gizmos: &mut Gizmos, at: Located, size: f32, color: Color) {
     match at {

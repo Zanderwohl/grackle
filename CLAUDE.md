@@ -1096,8 +1096,17 @@ under its own id, numbered in the order of the targets they came from.** A
 Union eats every body it names and leaves one; a Subtract leaves one per
 target; a Mirror, Pattern or Paint one per target; a primitive eats none. What is left standing is what gets drawn.
 Without the consuming half, subtracting a bore from a barrel would draw the
-barrel, the bore *and* the result, visible only where they disagree. Two
-consequences:
+barrel, the bore *and* the result, visible only where they disagree.
+**Then each body is one connected piece** ([`pieces.rs`](src/prop/pieces.rs),
+`settle` in `feature.rs`): once a feature runs, faces of different sources
+(two features, or a copy and its original) that lie flush in one plane with one
+surface become one face, named by the tag interned first, and each connected
+piece becomes a body of its own, numbered by target and then by piece. So a
+pattern whose copies do not touch makes a body per copy, a cut through a bar
+makes two, a mirror onto itself makes one box of six faces, and a union of
+bodies that do not touch leaves them apart. A closed hollow stays with the
+piece around it. Edges and corners a merge leaves inside a face are not
+offered, and a merged face is drawn by its seams. Two consequences:
 
 - **Nothing refuses.** A feature naming a body that was deleted, disabled, or
   already eaten is skipped with a note that reaches the Problems panel. A tool
@@ -1112,8 +1121,11 @@ consequences:
 feature, the body's index among those it made, and how many it made (`of`). A
 reference whose `of` no longer matches is a Problem rather than a quiet swap to
 another body. A feature's only body is written as its bare feature id
-(`index: 0, of: 1`). `FeatureOp::bodies_made` is the count every `of` carries,
-and `source_of` which target a body came from, which a body's bone follows.
+(`index: 0, of: 1`). How many a feature makes depends on its geometry, so
+only an evaluation knows: `Evaluated::source_of` is which target a body came
+from, which its product name and its bone follow, and `FeatureOp::bodies_made`
+is only the count before splitting, which `PropEditor::select` guesses with
+until `settle_picks` replaces the picks with every body that stands.
 `consumes` answers which features are eaten, for ordering; `eats` which bodies.
 **Operands are lists** (`Union { bodies }`, `Subtract { targets, tools }`,
 `targets` on Mirror, Paint, Pattern and the sweeps); `document::parse` reads the

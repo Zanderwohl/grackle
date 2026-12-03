@@ -327,7 +327,7 @@ impl PropDoc {
     /// The name given to `body`, else to the body it was made from (a cut
     /// barrel keeps the barrel's name), else its feature's, numbered when the
     /// feature made several.
-    pub fn product_name(&self, body: BodyRef) -> String {
+    pub fn product_name(&self, body: BodyRef, evaluated: &Evaluated) -> String {
         let mut at = body;
         // Each step goes to an earlier feature, so a well-formed list ends;
         // the bound is for one that is not.
@@ -335,7 +335,7 @@ impl PropDoc {
             if let Some(named) = self.products.iter().find(|product| product.body == at) {
                 return named.name.clone();
             }
-            match self.feature(at.feature).and_then(|feature| feature.op.source_of(at.index)) {
+            match evaluated.source_of(at) {
                 Some(source) if source.feature != at.feature => at = source,
                 _ => break,
             }
@@ -356,10 +356,10 @@ impl PropDoc {
     }
 
     /// A blank name, or the one it would have anyway, clears it.
-    pub fn name_product(&mut self, body: BodyRef, name: &str) {
+    pub fn name_product(&mut self, body: BodyRef, name: &str, evaluated: &Evaluated) {
         self.products.retain(|product| product.body != body);
         let name = name.trim();
-        if !name.is_empty() && name != self.product_name(body) {
+        if !name.is_empty() && name != self.product_name(body, evaluated) {
             self.products.push(ProductName { body, name: name.to_owned() });
         }
     }
@@ -382,14 +382,13 @@ impl PropDoc {
         self.prune_sketch_regions();
     }
 
-    /// Drops names given to bodies no feature makes now: its feature gone, or
-    /// making another number of bodies.
+    /// Drops names given to bodies of features that are gone or make none. A
+    /// name under another count is kept: how many pieces a feature makes
+    /// changes with its geometry, and comes back when a drag does.
     pub fn prune_products(&mut self) {
         let features = &self.features;
         self.products.retain(|product| {
-            features.iter().find(|feature| feature.id == product.body.feature).is_some_and(|feature| {
-                feature.op.makes_body() && feature.op.bodies_made().max(1) == product.body.of
-            })
+            features.iter().find(|feature| feature.id == product.body.feature).is_some_and(|feature| feature.op.makes_body())
         });
     }
 
@@ -764,6 +763,26 @@ impl PropEditor {
         }
     }
 
+    /// Picks naming bodies of one feature, none of them standing, while that
+    /// feature has bodies standing: [`Self::select`] counted from the
+    /// feature's settings, or a pick from before the count changed. Replaced
+    /// by every body the feature made, as `select` would have picked them.
+    /// Whether it changed anything.
+    pub fn settle_picks(&mut self, evaluated: &Evaluated) -> bool {
+        let Some(Pick::Body(first)) = self.picks.first() else { return false };
+        let feature = first.feature;
+        let stale = self.picks.iter().all(|pick| match pick {
+            Pick::Body(body) => body.feature == feature && !evaluated.bodies.iter().any(|(standing, _)| standing == body),
+            _ => false,
+        });
+        let made: Vec<BodyRef> = evaluated.bodies.iter().map(|(body, _)| *body).filter(|body| body.feature == feature).collect();
+        if !stale || made.is_empty() {
+            return false;
+        }
+        self.picks = made.into_iter().rev().map(Pick::Body).collect();
+        true
+    }
+
     pub fn set_picks(&mut self, picks: Vec<Pick>) {
         self.picks = picks;
     }
@@ -1089,7 +1108,8 @@ mod tests {
     fn product_names_and_a_transform_survive_a_save() {
         let mut doc = sample();
         let drilled = BodyRef::whole(PropFeatureId(2));
-        doc.name_product(drilled, "Barrel");
+        let evaluated = doc.evaluate();
+        doc.name_product(drilled, "Barrel", &evaluated);
         let mirrored = BodyRef::whole(PropFeatureId(3));
         doc.push(FeatureOp::Transform { keep_original: true, targets: vec![mirrored], by: Placement::at(0.0, 0.1, 0.0) });
         let text = to_text(&doc).unwrap();
@@ -1102,13 +1122,14 @@ mod tests {
         let mut doc = sample();
         let tube = BodyRef::whole(PropFeatureId(0));
         let drilled = BodyRef::whole(PropFeatureId(2));
-        assert_eq!(doc.product_name(drilled), doc.feature(PropFeatureId(2)).unwrap().name, "unnamed is the feature's name");
-        doc.name_product(tube, "Barrel");
-        assert_eq!(doc.product_name(drilled), "Barrel", "the cut forgot the barrel's name");
-        doc.name_product(drilled, "Bored barrel");
-        assert_eq!(doc.product_name(drilled), "Bored barrel");
+        let evaluated = doc.evaluate();
+        assert_eq!(doc.product_name(drilled, &evaluated), doc.feature(PropFeatureId(2)).unwrap().name, "unnamed is the feature's name");
+        doc.name_product(tube, "Barrel", &evaluated);
+        assert_eq!(doc.product_name(drilled, &evaluated), "Barrel", "the cut forgot the barrel's name");
+        doc.name_product(drilled, "Bored barrel", &evaluated);
+        assert_eq!(doc.product_name(drilled, &evaluated), "Bored barrel");
         // Typing back what it would be called anyway leaves no entry behind.
-        doc.name_product(drilled, "Barrel");
+        doc.name_product(drilled, "Barrel", &evaluated);
         assert_eq!(doc.products.len(), 1);
         doc.remove(PropFeatureId(0));
         assert!(doc.products.is_empty(), "a deleted feature's product name stayed");
@@ -1948,5 +1969,27 @@ tint = [0.5, 0.5, 0.5]
         assert_eq!(editor.primary_body(&evaluated), Some(BodyRef { feature: painted, index: 0, of: 2 }));
     }
 
+    #[test]
+    fn selecting_a_pattern_picks_each_copy_once_it_is_built() {
+        let mut editor = PropEditor::default();
+        let cube = editor.edit(|doc| doc.push(FeatureOp::default()));
+        let pattern = editor.edit(|doc| {
+            doc.push(FeatureOp::Pattern {
+                targets: vec![BodyRef::whole(cube)],
+                count: 3,
+                along: crate::prop::feature::PatternKind::Linear {
+                    spacing: 1.0,
+                    direction: crate::prop::refs::DirectionRef::Along {
+                        curve: crate::prop::refs::CurveRef::Axis { axis: crate::prop::feature::Axis::X },
+                    },
+                },
+            })
+        });
+        editor.select(pattern);
+        let evaluated = editor.doc().evaluate();
+        assert!(editor.settle_picks(&evaluated));
+        let body = |index| Pick::Body(BodyRef { feature: pattern, index, of: 3 });
+        assert_eq!(editor.picks(), &[body(2), body(1), body(0)]);
+        assert!(!editor.settle_picks(&evaluated), "settled picks stay as they are");
+    }
 }
-

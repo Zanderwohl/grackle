@@ -53,7 +53,7 @@ height = 0.227
 [features.op.placement]
 origin = [
     0.0,
-    0.127,
+    0.125,
     0.0,
 ]
 rotation = [

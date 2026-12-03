@@ -766,8 +766,9 @@ impl FeatureOp {
         }
     }
 
-    /// How many bodies it makes when it runs, which every [`BodyRef`] to them
-    /// carries as its `of`.
+    /// How many bodies it makes before they are split into connected pieces,
+    /// so a guess at the `of` its [`BodyRef`]s carry: [`Evaluated::bodies`]
+    /// has the real count.
     pub fn bodies_made(&self) -> u32 {
         let count = |list: &[BodyRef]| list.len() as u32;
         match self {
@@ -793,8 +794,9 @@ impl FeatureOp {
         }
     }
 
-    /// The target body `index` came from; `None` where its one body joins
-    /// them all.
+    /// The target body `index` came from, counting bodies before they are
+    /// split; `None` where its one body joins them all. See
+    /// [`Evaluated::source_of`] for a standing body.
     pub fn source_of(&self, index: u32) -> Option<BodyRef> {
         let targets = match self {
             FeatureOp::Subtract { targets, .. }
@@ -937,6 +939,9 @@ pub struct Evaluated {
     /// Each transform that ran, and the center of its targets' box as they
     /// stood, which it turns about.
     pub pivots: Vec<(PropFeatureId, Vec3)>,
+    /// Each body made from one target, and that target, for every feature
+    /// that ran, so a piece of a cut barrel can still be called "Barrel".
+    made_from: Vec<(BodyRef, BodyRef)>,
     /// Every body's seams and junctions, each marked whether it is offered,
     /// found the first time something asks: the game bakes props through
     /// [`evaluate`] and never does.
@@ -1053,6 +1058,7 @@ impl Evaluated {
             &self.points,
             self.origin_half,
         )
+        .with_bodies(self.bodies.iter().map(|(body, solid)| (body.feature, solid)), &self.faces)
         .with_seams(self.seams(), self.junctions())
     }
 
@@ -1062,6 +1068,12 @@ impl Evaluated {
 
     pub fn junctions(&self) -> &[Junction] {
         &self.found().junctions
+    }
+
+    /// The target `body` was made from, if its feature made one body per
+    /// target; see [`FeatureOp::source_of`].
+    pub fn source_of(&self, body: BodyRef) -> Option<BodyRef> {
+        self.made_from.iter().find(|(made, _)| *made == body).map(|(_, source)| *source)
     }
 
     /// Whether an offered seam stands in for this generator edge.
@@ -1080,6 +1092,19 @@ impl Evaluated {
             let replaced = seam::offer(&mut seams, &mut junctions, &self.pickables);
             Found { seams, junctions, replaced }
         })
+    }
+
+    /// A merged face's outline, as the seams round it: its generator's own
+    /// outline covers only the part it made. `None` for any other reference.
+    pub fn merged_face_outline(&self, face: &GeomRef) -> Option<Vec<(Vec3, Vec3)>> {
+        let tag = self.faces.standing(self.faces.tag(face)?);
+        if !matches!(face.element, crate::prop::reference::Element::Face(_)) || !self.faces.is_merged(tag) {
+            return None;
+        }
+        let face = self.faces.name(tag)?;
+        let segments: Vec<(Vec3, Vec3)> =
+            self.seams().iter().filter(|seam| seam.name.faces.contains(face)).flat_map(|seam| seam.segments()).collect();
+        (!segments.is_empty()).then_some(segments)
     }
 
     /// Where a reference is now, whether or not it can be seen.
@@ -1545,12 +1570,18 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
     let mut colliders = Vec::new();
     let mut materials: Vec<(PropFeatureId, Surface)> = Vec::new();
     let mut pivots = Vec::new();
+    let mut made_from = Vec::new();
+    // Settled before the next feature runs, so it sees the pieces.
+    let mut pending: Option<&PropFeature> = None;
 
     for feature in features {
-
+        if let Some(previous) = pending.take() {
+            settle(previous, &mut live, &mut faces, &mut made_from);
+        }
         if !feature.enabled {
             continue;
         }
+        pending = Some(feature);
 
         // A material named but not standing before this feature leaves its own surface.
         let painted = feature.op.surface().map_or_else(Surface::default, |surface| match surface.material {
@@ -1931,7 +1962,10 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
         }
     }
 
-    let pickables: Vec<Pickable> = live.iter().flat_map(|body| pickables(body.body.feature, &body.solid, &body.wires)).collect();
+    if let Some(previous) = pending {
+        settle(previous, &mut live, &mut faces, &mut made_from);
+    }
+    let pickables: Vec<Pickable> = live.iter().flat_map(|body| pickables(body.body.feature, &body.solid, &body.wires, &faces)).collect();
     let origin_half = origin_half_of(&live);
     planes.splice(0..0, OriginPlane::ALL.map(|which| Datum::origin(which, origin_half)));
     let (bodies, wires) = live.into_iter().map(|body| ((body.body, body.solid), (body.body, body.wires))).unzip();
@@ -1948,8 +1982,108 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
         faces,
         colliders,
         pivots,
+        made_from,
         found: Default::default(),
     }
+}
+
+/// Joins flush faces in each body `feature` made and splits it into its
+/// connected pieces, numbered across the feature in the order made. Each
+/// piece keeps the outlines whose boxes meet its own.
+fn settle(feature: &PropFeature, live: &mut Vec<Live>, faces: &mut FaceTable, made_from: &mut Vec<(BodyRef, BodyRef)>) {
+    if !live.iter().any(|body| body.body.feature == feature.id) {
+        return;
+    }
+    enum Entry {
+        Other(Live),
+        /// This feature's body as its pieces, with the target it came from.
+        Made(Option<BodyRef>, Vec<Live>),
+    }
+    let entries: Vec<Entry> = live
+        .drain(..)
+        .map(|body| {
+            if body.body.feature != feature.id {
+                return Entry::Other(body);
+            }
+            let source = feature.op.source_of(body.body.index);
+            let solid = crate::prop::pieces::merge_flush_faces(body.solid, faces);
+            let mut parts = crate::prop::pieces::pieces(solid);
+            if parts.len() == 1 {
+                let solid = parts.pop().expect("one piece");
+                return Entry::Made(source, vec![Live { body: body.body, solid, wires: body.wires }]);
+            }
+            // A name an earlier piece already carries is renamed as a copy, so
+            // no face, seam or edge name stands on two bodies. Pattern copies
+            // are named apart already and keep their names.
+            let mut seen_tags: std::collections::HashSet<u32> = std::collections::HashSet::new();
+            let mut seen_sources: Vec<crate::prop::reference::Source> = Vec::new();
+            let lives = parts
+                .into_iter()
+                .enumerate()
+                .map(|(piece, solid)| {
+                    let span = solid.bounds();
+                    let copy = PIECE_COPIES + body.body.index * PIECE_COPIES_PER_BODY + piece as u32;
+                    let wires: Vec<Wire> = body
+                        .wires
+                        .iter()
+                        .filter(|wire| span.is_some_and(|span| wire_meets(wire, span)))
+                        .map(|wire| match seen_sources.contains(&wire.source) {
+                            true => wire.copied(feature.id, copy, wire.outline.clone()),
+                            false => wire.clone(),
+                        })
+                        .collect();
+                    let tags: Vec<u32> = solid.polygons().iter().map(|polygon| polygon.surface.tag).collect();
+                    let solid = solid.retagged(|tag| match seen_tags.contains(&tag) {
+                        true => faces.copied(tag, feature.id, copy),
+                        false => tag,
+                    });
+                    seen_tags.extend(tags);
+                    seen_sources.extend(wires.iter().map(|wire| wire.source.clone()));
+                    Live { body: body.body, solid, wires }
+                })
+                .collect();
+            Entry::Made(source, lives)
+        })
+        .collect();
+    let of = entries
+        .iter()
+        .map(|entry| match entry {
+            Entry::Made(_, lives) => lives.len() as u32,
+            Entry::Other(_) => 0,
+        })
+        .sum();
+    let mut index = 0;
+    for entry in entries {
+        match entry {
+            Entry::Other(body) => live.push(body),
+            Entry::Made(source, lives) => {
+                for mut piece in lives {
+                    piece.body = BodyRef { feature: feature.id, index, of };
+                    index += 1;
+                    if let Some(source) = source {
+                        made_from.push((piece.body, source));
+                    }
+                    live.push(piece);
+                }
+            }
+        }
+    }
+}
+
+/// Copy indices a split piece's names carry, past any target or pattern
+/// index a feature gives its own copies, so the two cannot collide. Each body
+/// before the split gets [`PIECE_COPIES_PER_BODY`] of them.
+const PIECE_COPIES: u32 = 1 << 24;
+const PIECE_COPIES_PER_BODY: u32 = 1 << 12;
+
+fn wire_meets(wire: &Wire, (low, high): (Vec3, Vec3)) -> bool {
+    let reach = Vec3::splat(1e-4);
+    let Some((a, b)) = wire.outline.points.iter().fold(None, |span: Option<(Vec3, Vec3)>, p| {
+        Some(span.map_or((*p, *p), |(lo, hi)| (lo.min(*p), hi.max(*p))))
+    }) else {
+        return true;
+    };
+    a.cmple(high + reach).all() && (low - reach).cmple(b).all()
 }
 
 #[cfg(test)]
@@ -2214,8 +2348,12 @@ mod tests {
                 PropFeature::new(PropFeatureId(1), FeatureOp::Pattern { targets: vec![BodyRef::whole(PropFeatureId(0))], count, along }),
             ]);
             assert!(evaluated.problems.is_empty(), "{:?}", evaluated.problems);
-            assert_eq!(evaluated.bodies.len(), 1, "the copies are one body");
-            evaluated.bodies[0].1.volume()
+            assert_eq!(evaluated.bodies.len(), count as usize, "each copy that touches no other is a body");
+            for (index, (body, _)) in evaluated.bodies.iter().enumerate() {
+                assert_eq!(*body, BodyRef { feature: PropFeatureId(1), index: index as u32, of: count });
+                assert_eq!(evaluated.source_of(*body), Some(BodyRef::whole(PropFeatureId(0))));
+            }
+            evaluated.bodies.iter().map(|(_, solid)| solid.volume()).sum::<f32>()
         };
 
         let z = DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::Z } };
@@ -2477,8 +2615,161 @@ mod tests {
         ];
         let result = evaluate(&features);
         assert!(result.problems.is_empty(), "{:?}", result.problems);
-        assert_eq!(result.bodies.len(), 1);
-        assert!((result.bodies[0].1.volume() - 2.0).abs() < 1e-3);
+        assert_eq!(result.bodies.len(), 2, "the copy does not touch the original");
+        for (_, solid) in &result.bodies {
+            assert!((solid.volume() - 1.0).abs() < 1e-3);
+        }
+    }
+
+    fn kept_mirror_onto_itself() -> Evaluated {
+        let box_from_the_plane = primitive(0, Shape::Box { size: [0.1; 3] }, Vec3::new(0.05, 0.0, 0.0));
+        let mirror = PropFeature::new(
+            PropFeatureId(1),
+            FeatureOp::Mirror {
+                targets: vec![BodyRef::whole(PropFeatureId(0))],
+                about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
+                offset: 0.0,
+                keep_original: true,
+            },
+        );
+        evaluate(&[box_from_the_plane, mirror])
+    }
+
+    /// Fails if a flush copy keeps its own faces: the box would have ten
+    /// faces and a seam across four of them.
+    #[test]
+    fn a_mirror_onto_itself_is_one_box_of_six_faces() {
+        let evaluated = kept_mirror_onto_itself();
+        assert!(evaluated.problems.is_empty(), "{:?}", evaluated.problems);
+        assert_eq!(evaluated.bodies.len(), 1);
+        let solid = &evaluated.bodies[0].1;
+        assert!((solid.volume() - 0.002).abs() < 1e-7, "{}", solid.volume());
+        let mut tags: Vec<u32> = solid.polygons().iter().map(|polygon| polygon.surface.tag).collect();
+        tags.sort_unstable();
+        tags.dedup();
+        assert_eq!(tags.len(), 6);
+        assert_eq!(evaluated.seams().len(), 12, "a seam per edge of the box, none across a face");
+        let top = solid.polygons().iter().find(|polygon| polygon.plane.normal.y > 0.99).expect("a top");
+        let top = evaluated.faces.name(top.surface.tag).expect("a named top").clone();
+        let outline = evaluated.merged_face_outline(&top).expect("the top is a merged face");
+        let length: f32 = outline.iter().map(|(a, b)| a.distance(*b)).sum();
+        assert!((length - 0.6).abs() < 1e-4, "drawn round the whole top: {length}");
+        for pickable in &evaluated.pickables {
+            if let crate::prop::reference::Located::Edge(a, b) = pickable.at {
+                assert!(a.x.abs() > 1e-4 || b.x.abs() > 1e-4, "an edge on the mirror plane is offered: {a} {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_double_click_on_a_mirrored_box_loops_round_the_whole_face() {
+        use crate::prop::document::Pick;
+        use crate::prop::edge_loop::{face_loop, Beside};
+        let evaluated = kept_mirror_onto_itself();
+        let top = evaluated
+            .seams()
+            .iter()
+            .find(|seam| seam.points.iter().all(|p| (p.y - 0.05).abs() < 1e-5) && seam.points.iter().all(|p| (p.z - 0.05).abs() < 1e-5))
+            .expect("the seam along the top front edge");
+        let found = face_loop(&evaluated, &Pick::Seam(top.name.clone()), Beside::Toward(None)).expect("a loop");
+        let length: f32 = found
+            .picks
+            .iter()
+            .map(|pick| match pick {
+                Pick::Seam(name) => {
+                    let seam = evaluated.seams().iter().find(|seam| seam.name == *name).expect("a seam");
+                    seam.segments().map(|(a, b)| a.distance(b)).sum()
+                }
+                Pick::Geom(edge) => match evaluated.locate(edge) {
+                    Some(crate::prop::reference::Located::Edge(a, b)) => a.distance(b),
+                    other => panic!("{other:?}"),
+                },
+                other => panic!("{other:?}"),
+            })
+            .sum();
+        assert_eq!(found.picks.len(), 4, "{:?}", found.picks);
+        assert!((length - 0.6).abs() < 1e-4, "round a 0.2 by 0.1 face: {length}");
+    }
+
+    #[test]
+    fn a_cut_through_a_bar_leaves_two_bodies_named_for_it() {
+        let bar = primitive(0, Shape::Box { size: [0.3, 0.02, 0.02] }, Vec3::ZERO);
+        let blade = primitive(1, Shape::Box { size: [0.01, 0.1, 0.1] }, Vec3::ZERO);
+        let cut = PropFeature::new(
+            PropFeatureId(2),
+            FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
+        );
+        let evaluated = evaluate(&[bar, blade, cut]);
+        assert!(evaluated.problems.is_empty(), "{:?}", evaluated.problems);
+        assert_eq!(evaluated.bodies.len(), 2);
+        for (index, (body, solid)) in evaluated.bodies.iter().enumerate() {
+            assert_eq!(*body, BodyRef { feature: PropFeatureId(2), index: index as u32, of: 2 });
+            assert_eq!(evaluated.source_of(*body), Some(BodyRef::whole(PropFeatureId(0))));
+            assert!((solid.volume() - 0.145 * 0.02 * 0.02).abs() < 1e-8, "{}", solid.volume());
+        }
+    }
+
+    /// Fails if both halves of a cut carry the same face names: a click on
+    /// the right half would name the left.
+    #[test]
+    fn the_halves_of_a_cut_are_named_apart() {
+        let bar = primitive(0, Shape::Box { size: [0.3, 0.02, 0.02] }, Vec3::ZERO);
+        let blade = primitive(1, Shape::Box { size: [0.01, 0.1, 0.1] }, Vec3::ZERO);
+        let cut = PropFeature::new(
+            PropFeatureId(2),
+            FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
+        );
+        let evaluated = evaluate(&[bar, blade, cut]);
+        assert_eq!(evaluated.bodies.len(), 2);
+        let tags = |solid: &Solid| solid.polygons().iter().map(|polygon| polygon.surface.tag).collect::<std::collections::HashSet<u32>>();
+        let (left, right) = (tags(&evaluated.bodies[0].1), tags(&evaluated.bodies[1].1));
+        assert!(left.is_disjoint(&right), "a face name on both halves");
+        let mut names: Vec<_> = evaluated.seams().iter().map(|seam| seam.name.clone()).collect();
+        let count = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), count, "a seam name on both halves");
+        for (body, solid) in &evaluated.bodies {
+            let face = evaluated.faces.name(solid.polygons()[0].surface.tag).expect("a named face");
+            assert_eq!(evaluated.body_of(face), Some(*body));
+        }
+    }
+
+    /// Fails if a face a merge took in stops resolving: a profile or a seam
+    /// named before the merge would be a Problem.
+    #[test]
+    fn a_merged_away_face_is_found_as_the_face_that_took_it_in() {
+        use crate::prop::reference::CopyOf;
+        let evaluated = kept_mirror_onto_itself();
+        let solid = &evaluated.bodies[0].1;
+        let top = solid.polygons().iter().find(|polygon| polygon.plane.normal.y > 0.99).expect("a top");
+        let top = evaluated.faces.name(top.surface.tag).expect("a named top").clone();
+        let mut copy = top.clone();
+        copy.source.copies.push(CopyOf { by: PropFeatureId(1), index: 1 });
+        assert!(evaluated.faces.tag(&copy).is_some(), "the copy's top was named before the merge");
+        let scope = evaluated.scope();
+        let (_, found, _) = scope.body_with_face(&copy).expect("the copy's top resolves");
+        assert_eq!(evaluated.faces.name(found), Some(&top));
+        let seam = evaluated.seams().iter().find(|seam| seam.name.faces.contains(&top)).expect("a seam round the top");
+        let mut before = seam.name.clone();
+        before.faces = before.faces.map(|face| if face == top { copy.clone() } else { face });
+        before.faces.sort();
+        assert_eq!(scope.seam(&before).map(|found| found.name), Some(seam.name.clone()));
+    }
+
+    /// Fails if a hollow's inside-out shell is made a body of its own.
+    #[test]
+    fn a_hollow_stays_with_the_body_around_it() {
+        let cube = primitive(0, Shape::Box { size: [0.1; 3] }, Vec3::ZERO);
+        let inside = primitive(1, Shape::Box { size: [0.02; 3] }, Vec3::ZERO);
+        let cut = PropFeature::new(
+            PropFeatureId(2),
+            FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
+        );
+        let evaluated = evaluate(&[cube, inside, cut]);
+        assert!(evaluated.problems.is_empty(), "{:?}", evaluated.problems);
+        assert_eq!(evaluated.bodies.len(), 1);
+        assert!((evaluated.bodies[0].1.volume() - (0.001 - 0.000008)).abs() < 1e-9);
     }
 
     fn whole(id: u32) -> BodyRef {
