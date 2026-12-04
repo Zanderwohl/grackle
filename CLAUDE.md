@@ -1689,7 +1689,10 @@ name stands on two bodies. A **Transform** (the Move and Duplicate tools, which
 differ only in `keep_original` and the name they give the feature) moves its
 targets by `by.origin` and turns them by `by.rotation` about the center of
 their box as they stood, which `Evaluated::pivots` records for its arrows and
-rings ([`transform_gizmo.rs`](src/prop/transform_gizmo.rs)).
+rings ([`transform_gizmo.rs`](src/prop/transform_gizmo.rs)). A **Rotate**
+(the Rotate tool, second in the Move group) turns its targets `degrees` about a
+picked straight line instead (a `CurveRef`, right-handed along it), and keeps them
+with **Keep original** as a Transform does.
 
 **What a boolean may point at is what was live when it ran**, not what is live
 now — so a re-pick shows the prop as it stood just before the feature and offers

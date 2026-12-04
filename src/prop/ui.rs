@@ -717,7 +717,7 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
                             action = Some(ProductAction::ToggleHidden { body });
                         }
                         ui.separator();
-                        for verb in [Tool::Move, Tool::Duplicate] {
+                        for verb in [Tool::Move, Tool::Rotate, Tool::Duplicate] {
                             if ui.button(verb.name()).clicked() {
                                 ui.close_kind(UiKind::Menu);
                                 action = Some(ProductAction::Start { body, tool: verb });
@@ -1170,10 +1170,7 @@ fn toolbar(
 
     tool_family(ui, "prop_combine", &BooleanOp::ALL.map(Tool::Combine), active, requests);
     tool_button(ui, Tool::Mirror, active, requests, Joins::NONE);
-    toolbar::cluster(ui, |ui| {
-        tool_button(ui, Tool::Move, active, requests, Joins::RIGHT);
-        tool_button(ui, Tool::Duplicate, active, requests, Joins::LEFT);
-    });
+    tool_family(ui, "prop_move", &[Tool::Move, Tool::Rotate, Tool::Duplicate], active, requests);
     tool_family(ui, "prop_pattern", &[Tool::LinearPattern, Tool::RadialPattern], active, requests);
 
     toolbar::cluster(ui, |ui| {
@@ -2211,6 +2208,12 @@ fn feature_inspector(
                             ui.label(format!("{:.4}, {:.4}, {:.4} m", pivot.x, pivot.y, pivot.z));
                         });
                     }
+                    changed |= ui.checkbox(keep_original, get!("prop.inspector.keep_original")).changed();
+                });
+            }
+            FeatureOp::Rotate { keep_original, degrees, .. } => {
+                section(ui, "rotate", get!("prop.inspector.sections.rotate"), |ui| {
+                    changed |= drag(ui, get!("prop.inspector.degrees"), degrees, 1.0, "°");
                     changed |= ui.checkbox(keep_original, get!("prop.inspector.keep_original")).changed();
                 });
             }

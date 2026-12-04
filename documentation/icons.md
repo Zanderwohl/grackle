@@ -31,6 +31,7 @@ When an icon ships, check its box.
 | [x] | `double_pennant_solid` | `double_pennant` filled solid, the line between its two triangles in negative space | Footprint Block |
 | [x] | `square_mirrored` | Square on the left, solid vertical line, dashed square on the right | Mirror (map editor), Mirror (prop editor) |
 | [x] | `four_arrows` | A plus sign with an arrowhead at each of its four ends | Move (prop editor) |
+| [x] | `square_turned_about_dot` | Dashed square, and a solid copy turned 30° about its lower left corner, marked by a dot, with a curved arrow round it | Rotate (prop editor) |
 | [x] | `square_copied` | Dashed square top left, overlapped by a solid square bottom right | Duplicate (prop editor) |
 | [x] | `runner` | Running human figure, side-on | Animation Display |
 | [x] | `two_runners` | Two running human figures, side-on | Animation Grid |

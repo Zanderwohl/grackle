@@ -272,6 +272,16 @@ pub enum FeatureOp {
         #[serde(default)]
         by: Placement,
     },
+    /// Each target turned `degrees` about `axis`, right-handed along the
+    /// line's direction: one body per target. `keep_original` makes it a copy.
+    Rotate {
+        #[serde(default)]
+        keep_original: bool,
+        targets: Vec<BodyRef>,
+        axis: CurveRef,
+        #[serde(with = "crate::prop::nice_f32::scalar")]
+        degrees: f32,
+    },
     /// Each target about a plane, as it stood when this runs: one body per
     /// target.
     Mirror {
@@ -470,6 +480,7 @@ impl FeatureOp {
             FeatureOp::Intersect { .. } => BooleanOp::Intersect.name(),
             FeatureOp::Mirror { .. } => get!("prop.features.mirror"),
             FeatureOp::Transform { .. } => get!("prop.features.transform"),
+            FeatureOp::Rotate { .. } => get!("prop.features.rotate"),
             FeatureOp::Paint { .. } => get!("prop.features.paint"),
             FeatureOp::Pattern { .. } => get!("prop.features.pattern"),
             FeatureOp::Plane { .. } => get!("prop.features.plane"),
@@ -552,6 +563,10 @@ impl FeatureOp {
                 vec![bodies("prop.inspector.bodies", slot::BODIES_2, list)]
             }
             FeatureOp::Transform { targets, .. } => vec![bodies("prop.inspector.targets", slot::BODIES, targets)],
+            FeatureOp::Rotate { targets, axis, .. } => vec![
+                bodies("prop.inspector.targets", slot::BODIES, targets),
+                field("prop.inspector.axis", slot::AXIS, vec![AnyRef::Curve(axis.clone())]),
+            ],
             FeatureOp::Subtract { targets, tools, .. } => vec![
                 bodies("prop.inspector.targets", slot::TARGETS, targets),
                 bodies("prop.inspector.tools", slot::TOOLS, tools),
@@ -609,11 +624,12 @@ impl FeatureOp {
             (FeatureOp::Loft { profiles, .. }, at, Resolved::Point(to)) if at >= 1 && at <= profiles.len() => {
                 profiles[at - 1].start = Some(to);
             }
-            (FeatureOp::Revolve { axis, .. }, 1, Resolved::Curve(curve)) => *axis = curve,
+            (FeatureOp::Revolve { axis, .. } | FeatureOp::Rotate { axis, .. }, 1, Resolved::Curve(curve)) => *axis = curve,
             (
                 FeatureOp::Union { bodies: list, .. }
                 | FeatureOp::Intersect { bodies: list, .. }
                 | FeatureOp::Transform { targets: list, .. }
+                | FeatureOp::Rotate { targets: list, .. }
                 | FeatureOp::Subtract { targets: list, .. }
                 | FeatureOp::Mirror { targets: list, .. }
                 | FeatureOp::Paint { targets: list, .. }
@@ -650,7 +666,8 @@ impl FeatureOp {
             FeatureOp::Union { keep_tools: true, bodies } | FeatureOp::Intersect { keep_tools: true, bodies } => {
                 bodies.iter().skip(1).copied().collect()
             }
-            FeatureOp::Transform { keep_original: true, targets, .. } => targets.clone(),
+            FeatureOp::Transform { keep_original: true, targets, .. }
+            | FeatureOp::Rotate { keep_original: true, targets, .. } => targets.clone(),
             _ => vec![],
         }
     }
@@ -719,6 +736,7 @@ impl FeatureOp {
             | FeatureOp::Intersect { .. }
             | FeatureOp::Mirror { .. }
             | FeatureOp::Transform { .. }
+            | FeatureOp::Rotate { .. }
             | FeatureOp::Paint { .. }
             | FeatureOp::Pattern { .. }
             | FeatureOp::Plane { .. }
@@ -744,6 +762,7 @@ impl FeatureOp {
             | FeatureOp::Intersect { .. }
             | FeatureOp::Mirror { .. }
             | FeatureOp::Transform { .. }
+            | FeatureOp::Rotate { .. }
             | FeatureOp::Pattern { .. }
             | FeatureOp::Plane { .. }
             | FeatureOp::Axis { .. }
@@ -780,6 +799,7 @@ impl FeatureOp {
             FeatureOp::Subtract { targets, .. }
             | FeatureOp::Mirror { targets, .. }
             | FeatureOp::Transform { targets, .. }
+            | FeatureOp::Rotate { targets, .. }
             | FeatureOp::Paint { targets, .. }
             | FeatureOp::Pattern { targets, .. } => count(targets),
             FeatureOp::Extrude { op, targets, .. }
@@ -800,6 +820,7 @@ impl FeatureOp {
             FeatureOp::Subtract { targets, .. }
             | FeatureOp::Mirror { targets, .. }
             | FeatureOp::Transform { targets, .. }
+            | FeatureOp::Rotate { targets, .. }
             | FeatureOp::Paint { targets, .. }
             | FeatureOp::Pattern { targets, .. } => targets,
             FeatureOp::Extrude { op, targets, .. }
@@ -1857,6 +1878,33 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                 }
                 live.extend(made);
             }
+            FeatureOp::Rotate { targets, axis, degrees, keep_original } => {
+                let Some((a, along)) = axis.resolve(&scope).and_then(|curve| curve.line()).and_then(|(a, b)| Some((a, Dir3::new(b - a).ok()?)))
+                else {
+                    problems.push(Problem { feature: feature.id, message: get!("prop.problems.missing_line") });
+                    continue;
+                };
+                let taken = match take(targets, &mut live, feature.id) {
+                    Ok(taken) => taken,
+                    Err(problem) => {
+                        problems.push(problem);
+                        continue;
+                    }
+                };
+                let turn = Quat::from_axis_angle(*along, degrees.to_radians());
+                let turned = Transform::from_translation(a - turn * a).with_rotation(turn);
+                let of = taken.len() as u32;
+                let mut made = Vec::with_capacity(taken.len());
+                for (index, (_, body)) in taken.iter().enumerate() {
+                    let solid = body.solid.clone().transformed(turned).retagged(|tag| faces.copied(tag, feature.id, 1));
+                    let wires = body.wires.iter().map(|wire| wire.copied(feature.id, 1, wire.outline.clone().transformed(turned))).collect();
+                    made.push(Live { body: BodyRef { feature: feature.id, index: index as u32, of }, solid, wires });
+                }
+                if *keep_original {
+                    put_back(taken, &mut live);
+                }
+                live.extend(made);
+            }
             FeatureOp::Mirror { targets, about, offset, keep_original } => {
                 let Some(plane) = scope.plane(*about) else {
                     problems.push(Problem { feature: feature.id, message: get!("prop.problems.no_mirror_plane") });
@@ -2833,6 +2881,29 @@ mod tests {
         let (min, max) = result.bodies[0].1.bounds().unwrap();
         assert!(((min + max) / 2.0).distance(Vec3::new(3.0, 0.0, 0.0)) < 1e-4, "center {}", (min + max) / 2.0);
         assert!((max - min).distance(Vec3::new(3.0, 1.0, 1.0)) < 1e-4, "not turned a quarter about Y: {}", max - min);
+    }
+
+    #[test]
+    fn a_rotate_turns_about_its_axis_not_the_targets_center() {
+        let about_y = CurveRef::Axis { axis: Axis::Y };
+        let features = vec![
+            primitive(0, Shape::Box { size: [1.0, 1.0, 3.0] }, Vec3::new(2.0, 0.0, 0.0)),
+            PropFeature::new(
+                PropFeatureId(1),
+                FeatureOp::Rotate { keep_original: false, targets: vec![whole(0)], axis: about_y.clone(), degrees: 90.0 },
+            ),
+        ];
+        let result = evaluate(&features);
+        assert!(result.problems.is_empty(), "{:?}", result.problems);
+        assert_eq!(result.bodies.len(), 1, "the original was left standing");
+        let (min, max) = result.bodies[0].1.bounds().unwrap();
+        assert!(((min + max) / 2.0).distance(Vec3::new(0.0, 0.0, -2.0)) < 1e-4, "center {}", (min + max) / 2.0);
+        assert!((max - min).distance(Vec3::new(3.0, 1.0, 1.0)) < 1e-4, "not turned a quarter about Y: {}", max - min);
+
+        let kept = FeatureOp::Rotate { keep_original: true, targets: vec![whole(0)], axis: about_y, degrees: 90.0 };
+        assert!(kept.consumes().is_empty());
+        let result = evaluate(&[features[0].clone(), PropFeature::new(PropFeatureId(1), kept)]);
+        assert_eq!(result.bodies.len(), 2);
     }
 
     #[test]

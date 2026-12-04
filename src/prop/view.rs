@@ -487,22 +487,27 @@ fn draw_the_bench(
         draw_pick(&mut gizmos, &build, &mut regions, pick, marker * 1.2, DOOMED);
     }
     let picked_features = editor.picked_features(&build.evaluated);
-    // The line a revolve or pattern is about is one among many; drawn long
-    // and dashed, it says which.
+    // The line a revolve, rotate or pattern is about is one among many; drawn long
+    // and dashed, it says which. The line's direction sets a rotate's sense, so
+    // that is drawn too.
     let about = editor
         .primary_feature(&build.evaluated)
         .and_then(|id| editor.doc().feature(id))
         .and_then(|feature| match &feature.op {
             FeatureOp::Revolve { axis, .. } | FeatureOp::Pattern { along: PatternKind::Radial { axis, .. }, .. } => {
-                Some(axis.clone())
+                Some((axis.clone(), None))
             }
-            FeatureOp::Pattern { along: PatternKind::Linear { direction, .. }, .. } => direction.curve().cloned(),
+            FeatureOp::Rotate { axis, degrees, .. } => Some((axis.clone(), Some(*degrees))),
+            FeatureOp::Pattern { along: PatternKind::Linear { direction, .. }, .. } => direction.curve().cloned().map(|curve| (curve, None)),
             _ => None,
         });
-    if let Some((a, b)) = about.and_then(|curve| build.evaluated.drawn_curve(&curve)) {
+    if let Some(((a, b), turn)) = about.and_then(|(curve, turn)| Some((build.evaluated.drawn_curve(&curve)?, turn))) {
         let middle = (a + b) / 2.0;
         let reach = (b - a).normalize_or_zero() * build.evaluated.origin_half.max(a.distance(b));
         dashed_line(&mut gizmos, middle - reach, middle + reach, HOVERED, marker * 2.0, marker);
+        if let (Some(degrees), Ok(along)) = (turn, Dir3::new(b - a)) {
+            draw_turn(&mut gizmos, middle, along, degrees, marker * 4.0);
+        }
     }
     // The sketch being edited is drawn by the session, from the document.
     for placed in build.evaluated.sketches.iter().filter(|placed| Some(placed.id) != session.editing()) {
@@ -622,6 +627,23 @@ fn draw_reference(gizmos: &mut Gizmos, build: &PropBuild, pick: &Pick, size: f32
 }
 
 const PICKED: Color = Color::srgb(1.0, 0.8, 0.2);
+/// Arrows for which way `along` runs and which way the turn goes.
+fn draw_turn(gizmos: &mut Gizmos, center: Vec3, along: Dir3, degrees: f32, radius: f32) {
+    // A whole turn would end where it started, with nothing to say its sense.
+    const MOST: f32 = 330.0;
+    let sweep = degrees.clamp(-MOST, MOST).to_radians();
+    if sweep.abs() < 1e-3 {
+        return;
+    }
+    let start = along.any_orthonormal_vector() * radius;
+    let steps = ((sweep.abs() / 0.15).ceil() as usize).max(2);
+    let at = |t: f32| center + Quat::from_axis_angle(*along, sweep * t) * start;
+    gizmos.linestrip((0..=steps).map(|i| at(i as f32 / steps as f32)), HOVERED);
+    let (end, before) = (at(1.0), at((1.0 - 0.15 / sweep.abs()).max(0.0)));
+    gizmos.arrow(before, end, HOVERED).with_tip_length(radius * 0.4);
+    gizmos.arrow(center, center + *along * radius * 1.5, HOVERED).with_tip_length(radius * 0.4);
+}
+
 const HOVERED: Color = Color::srgb(0.5, 0.9, 1.0);
 const DOOMED: Color = Color::srgb(1.0, 0.15, 0.15);
 const BONE: Color = Color::srgb(0.85, 0.45, 0.95);

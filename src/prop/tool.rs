@@ -31,6 +31,7 @@ pub enum Tool {
     Combine(BooleanOp),
     Mirror,
     Move,
+    Rotate,
     Duplicate,
     LinearPattern,
     RadialPattern,
@@ -97,6 +98,13 @@ pub const TOOLS: &[ToolSpec] = &[
         icon: "four_arrows",
         slots: &[slot::BODIES],
         build: |values| transform(false, values),
+    },
+    ToolSpec {
+        tool: Tool::Rotate,
+        name: "prop.features.rotate",
+        icon: "square_turned_about_dot",
+        slots: &[slot::BODIES, slot::AXIS],
+        build: rotate,
     },
     ToolSpec {
         tool: Tool::Duplicate,
@@ -201,6 +209,11 @@ fn mirror(values: Vec<Resolved>) -> Option<FeatureOp> {
 fn transform(keep_original: bool, values: Vec<Resolved>) -> Option<FeatureOp> {
     let [Resolved::Bodies(targets)] = <[_; 1]>::try_from(values).ok()? else { return None };
     Some(FeatureOp::Transform { keep_original, targets, by: Default::default() })
+}
+
+fn rotate(values: Vec<Resolved>) -> Option<FeatureOp> {
+    let [Resolved::Bodies(targets), Resolved::Curve(axis)] = <[_; 2]>::try_from(values).ok()? else { return None };
+    Some(FeatureOp::Rotate { keep_original: false, targets, axis, degrees: 90.0 })
 }
 
 fn row(values: Vec<Resolved>) -> Option<FeatureOp> {
@@ -1273,6 +1286,65 @@ mod tests {
         chain(Task::Make(Tool::Sweep), &Marks::default(), &mut editor, &evaluated);
         // The arc carries on from the line; the last line turns a corner.
         assert_eq!(editor.picks(), &[piece(7), piece(8)]);
+    }
+
+    #[test]
+    fn rotate_takes_a_body_and_a_straight_line_and_turns_it_a_quarter() {
+        let mut doc = bent_path();
+        doc.push(cube(Vec3::ZERO));
+        let evaluated = evaluate(&doc.features);
+        let task = Task::Make(Tool::Rotate);
+        let body = [Pick::Body(BodyRef::whole(PropFeatureId(1)))];
+        let (line, arc) = (piece(7), piece(8));
+        assert!(accepts(task, &body, &Marks::default(), &line, &doc, &evaluated));
+        assert!(accepts(task, &body, &Marks::default(), &Pick::Axis(Axis::Y), &doc, &evaluated));
+        assert!(!accepts(task, &body, &Marks::default(), &arc, &doc, &evaluated), "a curve has no one line to turn about");
+
+        let mut editor = PropEditor::default();
+        editor.open(doc, None);
+        let evaluated = editor.doc().evaluate();
+        editor.set_picks(vec![body[0].clone(), Pick::Axis(Axis::Y)]);
+        let mut active = ActiveTool::default();
+        start(task, &mut active, &mut editor, &evaluated, &mut SketchSession::default());
+        assert_eq!(active.task, None);
+        assert_eq!(
+            editor.doc().features.last().map(|f| &f.op),
+            Some(&FeatureOp::Rotate {
+                keep_original: false,
+                targets: vec![BodyRef::whole(PropFeatureId(1))],
+                axis: CurveRef::Axis { axis: Axis::Y },
+                degrees: 90.0,
+            })
+        );
+    }
+
+    #[test]
+    fn a_rotates_axis_is_picked_again_as_a_straight_line() {
+        let mut doc = bent_path();
+        doc.push(cube(Vec3::ZERO));
+        let rotate = doc.push(FeatureOp::Rotate {
+            keep_original: false,
+            targets: vec![BodyRef::whole(PropFeatureId(1))],
+            axis: CurveRef::Axis { axis: Axis::Y },
+            degrees: 45.0,
+        });
+        let evaluated = evaluate(&doc.features);
+        let task = Task::Repick { feature: rotate, field: 1 };
+        assert!(!accepts(task, &[], &Marks::default(), &piece(8), &doc, &evaluated), "not the arc");
+
+        let mut editor = PropEditor::default();
+        editor.open(doc, None);
+        let evaluated = editor.doc().evaluate();
+        let mut active = ActiveTool::default();
+        let mut session = SketchSession::default();
+        start(task, &mut active, &mut editor, &evaluated, &mut session);
+        editor.toggle(Pick::Axis(Axis::Z));
+        advance(&mut active, &mut editor, &evaluated, &mut session, true);
+        assert_eq!(active.task, None);
+        assert!(matches!(
+            editor.doc().feature(rotate).map(|f| &f.op),
+            Some(FeatureOp::Rotate { axis: CurveRef::Axis { axis: Axis::Z }, degrees, .. }) if *degrees == 45.0
+        ));
     }
 
     #[test]
