@@ -361,10 +361,41 @@ pub enum ViewMode {
     ThirdPerson,
 }
 
-/// The view picked with `F`. [`ViewMode`] is what is drawn, so a condition
-/// forcing third person never has to remember what to put back.
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ViewPreference(pub ViewMode);
+/// The views picked with `F`, kept apart for our own body and a [`Watched`] one so a spectator's
+/// choice does not carry into the next life. [`ViewMode`] is what is drawn, so a condition forcing
+/// third person has nothing to put back.
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ViewPreference {
+    pub embodied: ViewMode,
+    /// Third person by default, so a dead player can see they are watching somebody else.
+    pub watching: ViewMode,
+}
+
+impl Default for ViewPreference {
+    fn default() -> Self {
+        Self { embodied: ViewMode::FirstPerson, watching: ViewMode::ThirdPerson }
+    }
+}
+
+impl ViewPreference {
+    pub fn both(view: ViewMode) -> Self {
+        Self { embodied: view, watching: view }
+    }
+
+    pub fn of(&self, ours: bool) -> ViewMode {
+        match ours {
+            true => self.embodied,
+            false => self.watching,
+        }
+    }
+
+    fn of_mut(&mut self, ours: bool) -> &mut ViewMode {
+        match ours {
+            true => &mut self.embodied,
+            false => &mut self.watching,
+        }
+    }
+}
 
 /// How far the camera has come out of the head: 0 at the eye, 1 where third
 /// person puts it. [`ViewMode`] is third person whenever this is above zero,
@@ -710,12 +741,20 @@ pub fn face_bodies(mut bodies: Query<(&Player, &mut Transform, Option<&crate::ga
     }
 }
 
-/// `F` swaps between looking out of the body and looking at it.
-pub fn toggle_view(actions: Res<Actions>, mut preference: ResMut<ViewPreference>) {
+/// `F` toggles first and third person for the body on screen: ours, else the watched one. With no
+/// body on screen (the death cam, a spectator camera, a spawn overlook) no view would change, so
+/// it does nothing.
+pub fn toggle_view(
+    actions: Res<Actions>,
+    viewed: Query<Has<LocalPlayer>, Viewed>,
+    mut preference: ResMut<ViewPreference>,
+) {
     if !actions.just_pressed(Action::ToggleView) {
         return;
     }
-    preference.0 = match preference.0 {
+    let Ok(ours) = viewed.single() else { return };
+    let view = preference.of_mut(ours);
+    *view = match *view {
         ViewMode::FirstPerson => ViewMode::ThirdPerson,
         ViewMode::ThirdPerson => ViewMode::FirstPerson,
     };
@@ -1835,12 +1874,24 @@ mod tests {
             keys.clear();
         };
 
-        let view = |app: &App| app.world().resource::<ViewPreference>().0;
-        assert_eq!(view(&app), ViewMode::FirstPerson);
+        let view = |app: &App| *app.world().resource::<ViewPreference>();
+        let body = app.world_mut().spawn(LocalPlayer).id();
+        assert_eq!(view(&app).embodied, ViewMode::FirstPerson);
         press(&mut app);
-        assert_eq!(view(&app), ViewMode::ThirdPerson);
+        assert_eq!(view(&app).embodied, ViewMode::ThirdPerson);
         press(&mut app);
-        assert_eq!(view(&app), ViewMode::FirstPerson);
+        assert_eq!(view(&app).embodied, ViewMode::FirstPerson);
+        assert_eq!(view(&app).watching, ViewMode::ThirdPerson, "F with a body changed the spectator's view");
+
+        // No body on screen, as in the death cam.
+        app.world_mut().despawn(body);
+        press(&mut app);
+        assert_eq!(view(&app), ViewPreference::default(), "F with no body on screen changed a preference");
+
+        // Watching somebody: `F` is the spectator's.
+        app.world_mut().spawn(Watched);
+        press(&mut app);
+        assert_eq!(view(&app), ViewPreference { embodied: ViewMode::FirstPerson, watching: ViewMode::FirstPerson });
     }
 
     /// Your own body is hidden only in first person.

@@ -204,7 +204,9 @@ pub fn decide_the_view(
     }
     let dead = death_cam.is_some() && !respawned;
     let forced = dead || viewed.and_then(|(_, condition, _)| condition).is_some_and(|condition| condition.forces_third_person());
-    let wanted = if forced { ViewMode::ThirdPerson } else { preference.0 };
+    // With no body of ours on screen, the spectator's preference, as in `toggle_view`.
+    let ours = viewed.is_some_and(|(_, _, ours)| ours);
+    let wanted = if forced { ViewMode::ThirdPerson } else { preference.of(ours) };
     let out = match wanted {
         ViewMode::ThirdPerson => 1.0,
         ViewMode::FirstPerson => 0.0,
@@ -408,7 +410,7 @@ mod tests {
 
     fn a_view_world(preference: ViewMode) -> World {
         let mut world = World::new();
-        world.insert_resource(ViewPreference(preference));
+        world.insert_resource(ViewPreference::both(preference));
         world.init_resource::<ViewMode>();
         world.init_resource::<CameraPull>();
         world.init_resource::<Time>();
@@ -429,7 +431,7 @@ mod tests {
 
         decide_after(&mut world, 1.0);
         assert_eq!(*world.resource::<ViewMode>(), ViewMode::ThirdPerson);
-        assert_eq!(world.resource::<ViewPreference>().0, ViewMode::FirstPerson);
+        assert_eq!(world.resource::<ViewPreference>().embodied, ViewMode::FirstPerson);
 
         *world.get_mut::<Condition>(body).unwrap() = Condition::default();
         decide_after(&mut world, 1.0);
@@ -512,7 +514,7 @@ mod tests {
         decide_after(&mut world, 0.001);
         assert_eq!(world.resource::<CameraPull>().0, 1.0, "the first body was swung onto");
 
-        world.resource_mut::<ViewPreference>().0 = ViewMode::FirstPerson;
+        world.resource_mut::<ViewPreference>().watching = ViewMode::FirstPerson;
         decide_after(&mut world, CAMERA_PULL_SECONDS * 0.5);
         assert!((world.resource::<CameraPull>().0 - 0.5).abs() < 1e-4, "F did not swing the view in");
 
@@ -520,6 +522,24 @@ mod tests {
         world.spawn((Watched, Condition::HUMILIATED));
         decide_after(&mut world, 0.001);
         assert_eq!(world.resource::<CameraPull>().0, 1.0, "the next body was swung onto, or its humiliation ignored");
+    }
+
+    /// Breaks if a watched body is seen through the embodied preference, or the other way round.
+    #[test]
+    fn a_watched_body_and_our_own_have_their_own_views() {
+        let mut world = World::new();
+        world.init_resource::<ViewPreference>();
+        world.init_resource::<ViewMode>();
+        world.init_resource::<CameraPull>();
+        world.init_resource::<Time>();
+        let watched = world.spawn((Watched, Condition::default())).id();
+        decide_after(&mut world, 0.001);
+        assert_eq!(*world.resource::<ViewMode>(), ViewMode::ThirdPerson, "a spectator starts in first person");
+
+        world.entity_mut(watched).despawn();
+        world.spawn((LocalPlayer, Condition::default()));
+        decide_after(&mut world, 0.001);
+        assert_eq!(*world.resource::<ViewMode>(), ViewMode::FirstPerson, "our own body took the spectator's view");
     }
 
     /// The clip goes on with the condition and is sent out with it, and a

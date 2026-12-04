@@ -996,7 +996,9 @@ section of their own there, but clash by their context like any action.
 
 Five more keys while playing: **`.`** brings the team picker back and **`,`** the class picker (see "Teams"), **`F`** swaps between first and third person
 (`ViewPreference` in [`src/game/player.rs`](src/game/player.rs), which a
-condition can override; `ViewMode` is what is drawn, and the camera swings
+condition can override: one choice for our own body, first person by default, and one for a
+watched body, third person by default, so a dead player watching from behind a body can tell
+they are not playing; `F` changes our own body's while we have one, the watched body's while spectating one, and nothing while no body is on screen (the death cam, a spectator camera); `ViewMode` is what is drawn, and the camera swings
 between the two over `CAMERA_PULL_SECONDS` rather than cutting — your own body and
 its hitboxes are hidden from inside your own head, nobody else's are),
 **`F4`** toggles the hitbox gizmos, the debug laser aimed at them and each shot's line, and

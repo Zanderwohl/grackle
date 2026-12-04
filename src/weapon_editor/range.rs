@@ -307,7 +307,7 @@ fn enter_range(
     mut roots: Query<(Entity, &mut Visibility, Option<&RenderLayers>), (Without<ChildOf>, Without<Node>, Without<Camera>)>,
 ) {
     chosen.0 = Some(*view);
-    *view = ViewPreference(ViewMode::FirstPerson);
+    *view = ViewPreference::both(ViewMode::FirstPerson);
     // Hidden as they stand now, and put back as they were: something hidden on purpose stays so.
     // Only what the world's cameras draw, so a thumbnail being taken is left alone.
     let world_layer = RenderLayers::layer(render_layers::WORLD);
