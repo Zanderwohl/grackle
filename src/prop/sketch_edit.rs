@@ -452,8 +452,14 @@ fn aim_the_view(
             session.view = ViewChange::None;
         }
         ViewChange::Aim => {
+            // An origin plane's square is sized to the prop as built, so wait
+            // for the build that stops at the sketch.
+            if !build.shows(editor.shown()) {
+                return;
+            }
             let Some(placed) = live(&session, &editor, &build) else { return };
-            let (center, radius) = extent(&placed.sketch);
+            let reference = plane_square(editor.doc(), &build.evaluated, &placed);
+            let (center, radius) = framing(&placed.sketch, &reference);
             let center = placed.plane.lift(center);
             for (entity, transform, projection, multicam) in &mut cameras {
                 if multicam.axis != CameraAxis::None {
@@ -500,6 +506,41 @@ fn extent(sketch: &Sketch) -> (Vec2, f32) {
         return (Vec2::ZERO, 0.05);
     };
     ((min + max) / 2.0, ((max - min).length() / 2.0).max(0.05))
+}
+
+/// How many times its own reach the plane's square may widen a sketch's
+/// framing, so a small detail on a large face is not lost in it.
+const WIDEST_REFERENCE: f32 = 10.0;
+
+/// Includes the plane's square, so an empty or small sketch is framed at the
+/// size of the face or prop it is drawn on.
+fn framing(sketch: &Sketch, reference: &[Vec2]) -> (Vec2, f32) {
+    let own = extent(sketch);
+    let points = sketch.points.iter().map(|point| Vec2::from_array(point.at)).chain(reference.iter().copied());
+    let Some((min, max)) = points.map(|p| (p, p)).reduce(|(min, max), (p, _)| (min.min(p), max.max(p))) else {
+        return own;
+    };
+    let widened = ((min + max) / 2.0, ((max - min).length() / 2.0).max(0.05));
+    match !sketch.points.is_empty() && widened.1 > own.1 * WIDEST_REFERENCE {
+        true => own,
+        false => widened,
+    }
+}
+
+/// The corners of the square the sketch's plane is drawn as, in the sketch's
+/// plane: a face's outline for a plane through a face.
+fn plane_square(doc: &PropDoc, evaluated: &crate::prop::feature::Evaluated, placed: &PlacedSketch) -> Vec<Vec2> {
+    sketch_plane(doc, placed.id)
+        .and_then(|on| evaluated.datum(on))
+        .map(|datum| datum.corners.iter().map(|corner| placed.plane.flatten(*corner)).collect())
+        .unwrap_or_default()
+}
+
+fn sketch_plane(doc: &PropDoc, id: PropFeatureId) -> Option<crate::prop::plane::PlaneRef> {
+    match &doc.feature(id)?.op {
+        FeatureOp::Sketch { on, .. } => Some(*on),
+        _ => None,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1416,6 +1457,55 @@ mod tests {
     }
 
     use super::*;
+
+    /// Fails if an empty or tiny sketch is framed at its own size.
+    #[test]
+    fn a_sketch_is_framed_with_what_it_is_drawn_on() {
+        let face = [Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(1.0, 1.0), Vec2::new(-1.0, 1.0)];
+        let (center, radius) = framing(&Sketch::default(), &face);
+        assert_eq!(center, Vec2::ZERO);
+        assert!((radius - 2f32.sqrt()).abs() < 1e-5, "{radius}");
+
+        let mut small = Sketch::default();
+        small.add_point(Vec2::new(0.2, 0.2));
+        small.add_point(Vec2::new(0.6, 0.5));
+        assert!((framing(&small, &face).1 - 2f32.sqrt()).abs() < 1e-5);
+
+        // Far smaller than the face: framed at its own size.
+        let mut tiny = Sketch::default();
+        tiny.add_point(Vec2::new(0.5, 0.5));
+        tiny.add_point(Vec2::new(0.51, 0.5));
+        assert_eq!(framing(&tiny, &face), extent(&tiny));
+
+        let mut beyond = Sketch::default();
+        beyond.add_point(Vec2::new(2.0, 1.0));
+        beyond.add_point(Vec2::new(3.0, 1.0));
+        let (center, _) = framing(&beyond, &face);
+        assert_eq!(center, Vec2::new(1.0, 0.0));
+
+        assert_eq!(framing(&Sketch::default(), &[]), extent(&Sketch::default()));
+    }
+
+    /// Fails if a sketch on a plane through a face does not find that face's
+    /// outline to frame.
+    #[test]
+    fn a_sketch_on_a_face_frames_the_face() {
+        use crate::prop::plane::{PlaneDef, PlaneRef};
+        use crate::prop::reference::{Element, GeomRef, Source};
+        use crate::prop::refs::AnyRef;
+        let mut doc = PropDoc::new("face");
+        let body = doc.push(FeatureOp::default());
+        let face = GeomRef { element: Element::Face(1), source: Source { feature: body, copies: vec![] } };
+        let plane = doc.push(FeatureOp::Plane { def: PlaneDef::Through { through: vec![AnyRef::Face { face }] } });
+        let sketch = doc.push(FeatureOp::Sketch { on: PlaneRef::Feature(plane), sketch: Sketch::default() });
+        let evaluated = crate::prop::feature::evaluate(&doc.features);
+        let placed = evaluated.sketches.iter().find(|placed| placed.id == sketch).expect("placed");
+        let square = plane_square(&doc, &evaluated, placed);
+        assert_eq!(square.len(), 4);
+        // The default box is 0.2 m on a side, so the face's half-diagonal is about 0.14 m.
+        let (_, radius) = framing(&placed.sketch, &square);
+        assert!((0.14..0.2).contains(&radius), "{radius}");
+    }
 
     #[test]
     fn a_repick_stops_the_view_before_its_feature_until_it_ends() {

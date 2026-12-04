@@ -85,6 +85,12 @@ impl PropBuild {
         self.bounds
     }
 
+    /// Whether `evaluated` was built from these features, by id: a peek or the
+    /// rollback bar changes which are shown before the next build lands.
+    pub fn shows(&self, shown: &[PropFeature]) -> bool {
+        self.input.as_deref().is_some_and(|input| input.len() == shown.len() && input.iter().zip(shown).all(|(a, b)| a.id == b.id))
+    }
+
     /// [`Evaluated::triangle_count`] of `evaluated`.
     pub fn triangle_count(&self) -> usize {
         self.triangles
