@@ -471,6 +471,9 @@ pub struct PropEditor {
     /// it is not in the way. Not the rollback bar: nothing is inserted at it,
     /// and it is never drawn in the list.
     peek: Option<PropFeatureId>,
+    /// Products hidden from the viewport while modeling, drawn as wireframe.
+    /// View state, as the rollback bar is; the game never reads it.
+    hidden: Vec<HiddenBody>,
     pub path: Option<PathBuf>,
     pub dirty: bool,
     /// Bumped on every change, as a cue to look; the viewport compares the
@@ -478,6 +481,19 @@ pub struct PropEditor {
     generation: u64,
     /// Bumped on every save; `publish_the_saved_prop` watches it.
     saves: u64,
+}
+
+/// `center` is the body's box center, which [`PropEditor::settle_hidden`] matches by.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct HiddenBody {
+    body: BodyRef,
+    center: Vec3,
+}
+
+fn center_of(evaluated: &Evaluated, body: BodyRef) -> Option<Vec3> {
+    let (_, solid) = evaluated.bodies.iter().find(|(standing, _)| *standing == body)?;
+    let (min, max) = solid.bounds()?;
+    Some((min + max) / 2.0)
 }
 
 impl Default for PropEditor {
@@ -490,6 +506,7 @@ impl Default for PropEditor {
             picks: vec![],
             rollback: None,
             peek: None,
+            hidden: vec![],
             path: None,
             dirty: false,
             generation: 0,
@@ -600,6 +617,50 @@ impl PropEditor {
             self.rollback = at;
             self.generation += 1;
         }
+    }
+
+    pub fn hidden(&self) -> Vec<BodyRef> {
+        self.hidden.iter().map(|hidden| hidden.body).collect()
+    }
+
+    pub fn is_hidden(&self, body: BodyRef) -> bool {
+        self.hidden.iter().any(|hidden| hidden.body == body)
+    }
+
+    /// Needs no rebuild: the stage hides the body's meshes each frame.
+    pub fn toggle_hidden(&mut self, body: BodyRef, evaluated: &Evaluated) {
+        match self.hidden.iter().position(|hidden| hidden.body == body) {
+            Some(at) => {
+                self.hidden.remove(at);
+            }
+            None => self.hidden.push(HiddenBody { body, center: center_of(evaluated, body).unwrap_or(Vec3::ZERO) }),
+        }
+    }
+
+    /// A body's index and count change when its feature makes a different
+    /// number of pieces, or the same number in another order, so each hidden
+    /// body moves to the nearest standing piece of its feature.
+    pub fn settle_hidden(&mut self, evaluated: &Evaluated) -> bool {
+        let mut changed = false;
+        let mut claimed: Vec<BodyRef> = vec![];
+        for hidden in &mut self.hidden {
+            let nearest = evaluated
+                .bodies
+                .iter()
+                .filter(|(body, _)| body.feature == hidden.body.feature && !claimed.contains(body))
+                .filter_map(|(body, solid)| {
+                    let (min, max) = solid.bounds()?;
+                    Some((*body, (min + max) / 2.0))
+                })
+                .min_by(|a, b| a.1.distance_squared(hidden.center).total_cmp(&b.1.distance_squared(hidden.center)));
+            let Some((body, center)) = nearest else { continue };
+            claimed.push(body);
+            if body != hidden.body || center != hidden.center {
+                *hidden = HiddenBody { body, center };
+                changed = true;
+            }
+        }
+        changed
     }
 
     pub fn peek(&self) -> Option<PropFeatureId> {
@@ -825,6 +886,7 @@ impl PropEditor {
         }
         let doc = &self.doc;
         self.picks.retain(|pick| pick.features().all(|id| doc.feature(id).is_some()));
+        self.hidden.retain(|hidden| doc.feature(hidden.body.feature).is_some());
     }
 
     /// `(target, tool)` when exactly two picks stand for two different
@@ -862,6 +924,7 @@ impl PropEditor {
         self.pending = None;
         self.clear_selection();
         self.rollback = None;
+        self.hidden.clear();
         self.path = path;
         self.generation += 1;
         self.dirty = false;
@@ -1768,6 +1831,69 @@ radius = 0.3
         assert_eq!(editor.shown().len(), 1);
         editor.peek_at(None);
         assert_eq!(editor.shown().len(), 2);
+    }
+
+    /// Fails if hiding a product dirties the prop, asks for a rebuild, or
+    /// outlives the document it was hidden in or the feature that made it.
+    #[test]
+    fn hiding_a_product_is_view_state() {
+        let mut editor = PropEditor::default();
+        let a = editor.add(FeatureOp::default());
+        let evaluated = editor.doc().evaluate();
+        editor.dirty = false;
+        let generation = editor.generation();
+        let body = BodyRef::whole(a);
+
+        editor.toggle_hidden(body, &evaluated);
+        assert!(editor.is_hidden(body));
+        assert!(!editor.dirty);
+        assert_eq!(editor.generation(), generation);
+        editor.toggle_hidden(body, &evaluated);
+        assert!(!editor.is_hidden(body));
+
+        editor.toggle_hidden(body, &evaluated);
+        editor.open(PropDoc::new("prop.untitled"), None);
+        assert!(editor.hidden().is_empty());
+
+        let a = editor.add(FeatureOp::default());
+        let evaluated = editor.doc().evaluate();
+        editor.toggle_hidden(BodyRef::whole(a), &evaluated);
+        editor.edit(|doc| doc.features.clear());
+        editor.forget_missing();
+        assert!(editor.hidden().is_empty(), "a deleted feature's product stayed hidden");
+    }
+
+    /// Fails if changing a pattern's count shows its hidden piece or hides another.
+    #[test]
+    fn a_hidden_piece_stays_hidden_when_its_feature_makes_more() {
+        use crate::prop::feature::PatternKind;
+        let mut editor = PropEditor::default();
+        let cube = editor.add(FeatureOp::default());
+        let along = DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::Z } };
+        let pattern = |count| FeatureOp::Pattern {
+            count,
+            targets: vec![BodyRef::whole(cube)],
+            along: PatternKind::Linear { spacing: 1.0, direction: along.clone() },
+        };
+        let row = editor.add(pattern(2));
+        let evaluated = editor.doc().evaluate();
+        assert_eq!(evaluated.bodies.iter().filter(|(body, _)| body.feature == row).count(), 2, "the copies touch");
+        let second = BodyRef { feature: row, index: 1, of: 2 };
+        editor.toggle_hidden(second, &evaluated);
+
+        editor.edit(|doc| doc.feature_mut(row).unwrap().op = pattern(3));
+        let evaluated = editor.doc().evaluate();
+        assert!(editor.settle_hidden(&evaluated));
+        let hidden = editor.hidden();
+        assert_eq!(hidden.len(), 1);
+        let center = |body: BodyRef| {
+            let (_, solid) = evaluated.bodies.iter().find(|(standing, _)| *standing == body).unwrap();
+            let (min, max) = solid.bounds().unwrap();
+            (min + max) / 2.0
+        };
+        assert_eq!(hidden[0].of, 3);
+        assert!((center(hidden[0]).z.abs() - 1.0).abs() < 1e-4, "hid the piece at {}", center(hidden[0]));
+        assert!(!editor.settle_hidden(&evaluated), "settling twice moved it");
     }
 
     #[test]

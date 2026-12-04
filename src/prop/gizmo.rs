@@ -467,7 +467,7 @@ fn pick_in_the_viewport(
             let (camera, at, projection) = cameras.get(mouse.in_camera?).ok()?;
             let scale = crate::editor::viewport_gizmos::pixels_per_meter(camera, projection, at, Vec3::ZERO);
             let evaluated = &build.evaluated;
-            let hit = evaluated.face_under(ray.origin, *ray.direction);
+            let hit = evaluated.face_under_except(ray.origin, *ray.direction, &editor.hidden());
             face = hit.and_then(|hit| evaluated.surface_of_hit(hit).1);
             let pointer = Pointer {
                 ray,

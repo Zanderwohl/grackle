@@ -990,8 +990,13 @@ impl Evaluated {
     /// [`Evaluated::surface_under`] and [`Evaluated::region_under`] each cast for, so one cast
     /// can serve all three.
     pub fn face_under(&self, origin: Vec3, direction: Vec3) -> Option<(BodyRef, &Polygon, f32)> {
+        self.face_under_except(origin, direction, &[])
+    }
+
+    pub fn face_under_except(&self, origin: Vec3, direction: Vec3, skipped: &[BodyRef]) -> Option<(BodyRef, &Polygon, f32)> {
         self.bodies
             .iter()
+            .filter(|(id, _)| !skipped.contains(id))
             .flat_map(|(id, solid)| solid.polygons().iter().map(move |polygon| (*id, polygon)))
             .filter_map(|(id, polygon)| {
                 let v = &polygon.vertices;
@@ -2387,6 +2392,16 @@ mod tests {
             Some(BodyRef::whole(PropFeatureId(3))),
             "beside the hole is the drilled body, under its own id",
         );
+    }
+
+    /// Fails if a hidden product still catches the click meant for what is behind it.
+    #[test]
+    fn a_skipped_body_lets_the_ray_through() {
+        let cube = |id: u32, z: f32| primitive(id, Shape::Box { size: [0.1, 0.1, 0.1] }, Vec3::new(0.0, 0.0, z));
+        let evaluated = evaluate(&[cube(0, 0.0), cube(1, -0.5)]);
+        let near = BodyRef::whole(PropFeatureId(0));
+        let hit = evaluated.face_under_except(Vec3::new(0.0, 0.0, 1.0), Vec3::NEG_Z, &[near]);
+        assert_eq!(hit.map(|(body, _, _)| body), Some(BodyRef::whole(PropFeatureId(1))));
     }
 
     fn small_cube(id: u32, x: f32) -> PropFeature {

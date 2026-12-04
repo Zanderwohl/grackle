@@ -158,6 +158,7 @@ impl Plugin for PropViewPlugin {
                     carry_the_prop,
                     draw_the_bench,
                     ghost_the_operands,
+                    ghost_the_hidden.run_if(in_state(AppMode::Prop)),
                     preview_the_result,
                 )
                     .chain()
@@ -197,7 +198,7 @@ pub fn carry_the_prop(
     clips: Option<Res<Assets<crate::common::skeleton::clip::Clip>>>,
     mode: Option<Res<State<AppMode>>>,
     mut stage: Query<(&mut Transform, &mut Visibility), With<PropStage>>,
-    mut parts: Query<(&StageBody, &mut Transform), Without<PropStage>>,
+    mut parts: Query<(&StageBody, &mut Transform, &mut Visibility), Without<PropStage>>,
     mut rigged: Local<Option<StageRig>>,
 ) {
     let key = (editor.generation(), build.built);
@@ -214,11 +215,21 @@ pub fn carry_the_prop(
         (Some(performance), Some(clips)) => rigged.rig.deltas_for(&performance.0, clips),
         _ => vec![],
     };
-    for (body, mut transform) in &mut parts {
+    // Products hidden while modeling; the animation editor shows the whole prop.
+    let modeling = mode.as_deref().is_some_and(|mode| *mode.get() == AppMode::Prop);
+    for (body, mut transform, mut visibility) in &mut parts {
         let bone = rigged.bones.get(body.0).copied().flatten().map(crate::prop::rig::OnPropBone);
         let wanted = crate::prop::rig::place_part(Transform::IDENTITY, &deltas, bone.as_ref());
         if *transform != wanted {
             *transform = wanted;
+        }
+        let hidden = modeling && build.evaluated.bodies.get(body.0).is_some_and(|(made, _)| editor.is_hidden(*made));
+        let shown = match hidden {
+            true => Visibility::Hidden,
+            false => Visibility::Inherited,
+        };
+        if *visibility != shown {
+            *visibility = shown;
         }
     }
     let staged = crate::prop::figure::stage_in_force(figure.as_deref(), mode.as_deref());
@@ -293,9 +304,16 @@ fn clear_the_stage(
 
 /// Marks the editor changed only when [`PropEditor::settle_picks`] changes
 /// the picks.
-fn settle_the_picks(mut editor: ResMut<PropEditor>, build: Res<PropBuild>) {
+fn settle_the_picks(mut editor: ResMut<PropEditor>, build: Res<PropBuild>, mut settled: Local<Option<u64>>) {
     if editor.bypass_change_detection().settle_picks(&build.evaluated) {
         editor.set_changed();
+    }
+    // Once per build: matching measures every standing body's box.
+    if *settled != build.built {
+        *settled = build.built;
+        if editor.bypass_change_detection().settle_hidden(&build.evaluated) {
+            editor.set_changed();
+        }
     }
 }
 
@@ -375,7 +393,7 @@ fn rebuild_the_prop(
     root.with_children(|parent| {
         for (body, surface, mesh) in parts_of_bodies(&build.evaluated) {
             let material = surfaces.get(surface, &mut materials);
-            parent.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), StageBody(body)));
+            parent.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), StageBody(body), Visibility::Inherited));
         }
     });
 }
@@ -747,9 +765,39 @@ fn ghost_the_operands(
         }
     }
     for (a, b) in &cache.edges {
-        gizmos.line(*a, *b, Color::srgba(0.5, 0.8, 1.0, 0.25));
+        gizmos.line(*a, *b, GHOST);
     }
 }
+
+#[derive(Default)]
+struct HiddenGhosts {
+    key: Option<(Option<u64>, Vec<crate::prop::feature::BodyRef>)>,
+    edges: Vec<(Vec3, Vec3)>,
+}
+
+/// Hidden products that are selected, or whose feature is, as wireframe in
+/// the operands' ghost color.
+fn ghost_the_hidden(mut gizmos: Gizmos, editor: Res<PropEditor>, build: Res<PropBuild>, mut cache: Local<HiddenGhosts>) {
+    let picked = editor.picked_bodies(&build.evaluated);
+    let hidden: Vec<_> = editor.hidden().into_iter().filter(|body| picked.contains(body)).collect();
+    if cache.key.as_ref().is_none_or(|(built, was)| *built != build.built || *was != hidden) {
+        cache.edges.clear();
+        for (_, solid) in build.evaluated.bodies.iter().filter(|(body, _)| hidden.contains(body)) {
+            for polygon in solid.polygons() {
+                let v = &polygon.vertices;
+                for i in 0..v.len() {
+                    cache.edges.push((v[i], v[(i + 1) % v.len()]));
+                }
+            }
+        }
+        cache.key = Some((build.built, hidden));
+    }
+    for (a, b) in &cache.edges {
+        gizmos.line(*a, *b, GHOST);
+    }
+}
+
+const GHOST: Color = Color::srgba(0.5, 0.8, 1.0, 0.25);
 
 #[derive(Default)]
 struct PreviewCache {
@@ -929,6 +977,50 @@ mod tests {
         let undone = build(&mut world);
         assert_ne!(undone, whole, "undo did not rebuild");
         assert_eq!(world.resource::<PropBuild>().input.as_deref().map(<[_]>::len), Some(1));
+    }
+
+    /// Fails if a hidden product's meshes stay drawn in the prop editor, or are
+    /// hidden in the animation editor, which shows the whole prop.
+    #[test]
+    fn a_hidden_product_is_hidden_only_while_modeling() {
+        use crate::prop::feature::{BodyRef, FeatureOp};
+
+        let mut world = World::new();
+        world.insert_resource(Time::<()>::default());
+        world.init_resource::<PropBuild>();
+        world.init_resource::<SurfaceMaterials>();
+        world.init_resource::<Assets<LitMaterial>>();
+        world.init_resource::<Assets<Mesh>>();
+        world.init_resource::<crate::prop::figure::FigureWeapon>();
+        let mut editor = PropEditor::default();
+        let hidden = editor.edit(|doc| doc.push(FeatureOp::default()));
+        let shown = editor.edit(|doc| doc.push(FeatureOp::default()));
+        world.insert_resource(editor);
+        world.run_system_once(rebuild_the_prop).unwrap();
+        let evaluated = world.resource::<PropBuild>().evaluated.clone();
+        world.resource_mut::<PropEditor>().toggle_hidden(BodyRef::whole(hidden), &evaluated);
+
+        let visibility_of = |world: &mut World, mode: AppMode| {
+            world.insert_resource(State::new(mode));
+            world.run_system_once(carry_the_prop).unwrap();
+            let bodies = world.resource::<PropBuild>().evaluated.bodies.clone();
+            let mut parts = world.query::<(&StageBody, &Visibility)>();
+            let mut seen = vec![];
+            for (body, visibility) in parts.iter(world) {
+                seen.push((bodies[body.0].0.feature, *visibility));
+            }
+            seen
+        };
+        let modeling = visibility_of(&mut world, AppMode::Prop);
+        assert!(!modeling.is_empty());
+        for (feature, visibility) in &modeling {
+            let wanted = if *feature == hidden { Visibility::Hidden } else { Visibility::Inherited };
+            assert_eq!(*visibility, wanted, "feature {feature:?} while modeling");
+        }
+        assert!(modeling.iter().any(|(feature, _)| *feature == shown));
+        for (feature, visibility) in visibility_of(&mut world, AppMode::Animation) {
+            assert_eq!(visibility, Visibility::Inherited, "feature {feature:?} while animating");
+        }
     }
 
     /// Fails if a second sweep overwrites what the first recorded.

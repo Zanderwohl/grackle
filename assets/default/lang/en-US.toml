@@ -1953,6 +1953,8 @@ result = "Result"
 
 [prop.products]
 none = "No bodies"
+hide = "Hide"
+show = "Show"
 
 [prop.transform]
 offset = "Offset"

@@ -675,6 +675,7 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
     enum ProductAction {
         Click { body: BodyRef, extending: bool },
         Rename { body: BodyRef, name: String },
+        ToggleHidden { body: BodyRef },
         Start { body: BodyRef, tool: Tool },
     }
     let mut action: Option<ProductAction> = None;
@@ -686,7 +687,17 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
             let body = *body;
             let row_id = Id::new(("prop_product_row", body));
             let blank = |typed: &str| typed.is_empty().then(|| get!("prop.tree.name_blank"));
-            match list_row::renamable_row(ui, row_id, picked.contains(&body), name.as_str(), None, blank) {
+            let hidden = editor.is_hidden(body);
+            // Faded as a feature past the rollback bar is, but not while its name is typed.
+            let event = ui
+                .scope(|ui| {
+                    if hidden && !list_row::is_renaming(ui.ctx(), row_id) {
+                        ui.multiply_opacity(0.4);
+                    }
+                    list_row::renamable_row(ui, row_id, picked.contains(&body), name.as_str(), None, blank)
+                })
+                .inner;
+            match event {
                 list_row::RowEvent::Row(response) => {
                     if response.clicked() {
                         let extending = ui.input(|input| input.modifiers.command || input.modifiers.ctrl);
@@ -696,6 +707,14 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
                         if ui.button(get!("prop.tree.rename")).clicked() {
                             ui.close_kind(UiKind::Menu);
                             list_row::begin_rename(ui.ctx(), row_id, name);
+                        }
+                        let verb = match hidden {
+                            true => get!("prop.products.show"),
+                            false => get!("prop.products.hide"),
+                        };
+                        if ui.button(verb).clicked() {
+                            ui.close_kind(UiKind::Menu);
+                            action = Some(ProductAction::ToggleHidden { body });
                         }
                         ui.separator();
                         for verb in [Tool::Move, Tool::Duplicate] {
@@ -718,6 +737,7 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
             false => editor.select_pick(Pick::Body(body)),
         },
         Some(ProductAction::Rename { body, name }) => editor.edit(|doc| doc.name_product(body, &name, &build.evaluated)),
+        Some(ProductAction::ToggleHidden { body }) => editor.toggle_hidden(body, &build.evaluated),
         // With the product picked, the tool has what it needs and finishes as it starts.
         Some(ProductAction::Start { body, tool }) => {
             editor.select_pick(Pick::Body(body));

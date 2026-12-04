@@ -1670,8 +1670,12 @@ product with none takes the name given to the body it came from through
 `Pick::Body`, so picking one selects the feature that made it last, and
 `PropEditor::select` picks every body a feature makes, the first as the
 primary. The Inspector's **Product** section, under Feature, renames the
-selected feature's standing bodies; the list's right-click menu renames, moves
-and duplicates.
+selected feature's standing bodies; the list's right-click menu renames, hides, moves
+and duplicates. **Hide** is view state on `PropEditor` (`hidden`), as the rollback bar is:
+not saved, undone or sent, and forgotten when another prop is opened. A hidden product's
+meshes are hidden in the prop editor only (never the animation editor or the game). It is
+drawn as a wireframe in the operands' ghost color while it or its feature is selected, its
+faces let clicks through, and its row is faded as a feature past the bar is.
 
 **Some operands are named but not eaten** (`FeatureOp::kept`): a boolean's
 tools with **Keep tools** (`keep_tools`; for a union or intersection, every body
