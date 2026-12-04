@@ -1,5 +1,5 @@
 name_key = "weapon.names.rocket_launcher"
-next_id = 38
+next_id = 46
 
 [[features]]
 id = 14
@@ -711,9 +711,1724 @@ feature = 24
 by = 27
 index = 1
 
+[[features]]
+id = 38
+name = "Plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+
+[features.op.def]
+kind = "through"
+
+[[features.op.def.through]]
+ref = "face"
+
+[features.op.def.through.face.element]
+face = 0
+
+[features.op.def.through.face.source]
+feature = 24
+
+[[features]]
+id = 39
+name = "Sketch"
+enabled = true
+
+[features.op]
+feature = "sketch"
+
+[features.op.on]
+feature = 38
+
+[features.op.sketch]
+next_id = 106
+
+[[features.op.sketch.points]]
+id = 0
+at = [
+    0.109999985,
+    -0.08,
+]
+
+[[features.op.sketch.points]]
+id = 1
+at = [
+    0.109999985,
+    0.07999999,
+]
+
+[[features.op.sketch.points]]
+id = 3
+at = [
+    0.07999998,
+    -0.11,
+]
+
+[[features.op.sketch.points]]
+id = 4
+at = [
+    0.086675614,
+    -0.10924783,
+]
+
+[[features.op.sketch.points]]
+id = 6
+at = [
+    0.093016505,
+    -0.107029065,
+]
+
+[[features.op.sketch.points]]
+id = 8
+at = [
+    0.098704666,
+    -0.10345495,
+]
+
+[[features.op.sketch.points]]
+id = 10
+at = [
+    0.10345492,
+    -0.098704696,
+]
+
+[[features.op.sketch.points]]
+id = 12
+at = [
+    0.10702905,
+    -0.09301651,
+]
+
+[[features.op.sketch.points]]
+id = 14
+at = [
+    0.10924783,
+    -0.08667563,
+]
+
+[[features.op.sketch.points]]
+id = 17
+at = [
+    0.10924783,
+    0.08667562,
+]
+
+[[features.op.sketch.points]]
+id = 19
+at = [
+    0.10702905,
+    0.09301651,
+]
+
+[[features.op.sketch.points]]
+id = 21
+at = [
+    0.10345492,
+    0.09870469,
+]
+
+[[features.op.sketch.points]]
+id = 23
+at = [
+    0.098704666,
+    0.10345494,
+]
+
+[[features.op.sketch.points]]
+id = 25
+at = [
+    0.093016505,
+    0.10702906,
+]
+
+[[features.op.sketch.points]]
+id = 27
+at = [
+    0.086675614,
+    0.10924784,
+]
+
+[[features.op.sketch.points]]
+id = 29
+at = [
+    0.07999998,
+    0.10999999,
+]
+
+[[features.op.sketch.points]]
+id = 31
+at = [
+    -0.07999998,
+    -0.11,
+]
+
+[[features.op.sketch.points]]
+id = 33
+at = [
+    -0.07999998,
+    0.10999999,
+]
+
+[[features.op.sketch.points]]
+id = 35
+at = [
+    -0.109999985,
+    -0.08,
+]
+
+[[features.op.sketch.points]]
+id = 36
+at = [
+    -0.10924783,
+    -0.08667563,
+]
+
+[[features.op.sketch.points]]
+id = 38
+at = [
+    -0.10702905,
+    -0.09301651,
+]
+
+[[features.op.sketch.points]]
+id = 40
+at = [
+    -0.10345492,
+    -0.098704696,
+]
+
+[[features.op.sketch.points]]
+id = 42
+at = [
+    -0.098704666,
+    -0.10345495,
+]
+
+[[features.op.sketch.points]]
+id = 44
+at = [
+    -0.093016505,
+    -0.107029065,
+]
+
+[[features.op.sketch.points]]
+id = 46
+at = [
+    -0.086675614,
+    -0.10924783,
+]
+
+[[features.op.sketch.points]]
+id = 49
+at = [
+    -0.086675614,
+    0.10924784,
+]
+
+[[features.op.sketch.points]]
+id = 51
+at = [
+    -0.093016505,
+    0.10702906,
+]
+
+[[features.op.sketch.points]]
+id = 53
+at = [
+    -0.098704666,
+    0.10345494,
+]
+
+[[features.op.sketch.points]]
+id = 55
+at = [
+    -0.10345492,
+    0.09870469,
+]
+
+[[features.op.sketch.points]]
+id = 57
+at = [
+    -0.10702905,
+    0.09301651,
+]
+
+[[features.op.sketch.points]]
+id = 59
+at = [
+    -0.10924783,
+    0.08667562,
+]
+
+[[features.op.sketch.points]]
+id = 61
+at = [
+    -0.109999985,
+    0.07999999,
+]
+
+[[features.op.sketch.points]]
+id = 64
+at = [
+    0.105,
+    0.08,
+]
+
+[[features.op.sketch.points]]
+id = 66
+at = [
+    0.105,
+    -0.08,
+]
+
+[[features.op.sketch.points]]
+id = 68
+at = [
+    0.08,
+    -0.105,
+]
+
+[[features.op.sketch.points]]
+id = 70
+at = [
+    -0.08,
+    -0.105,
+]
+
+[[features.op.sketch.points]]
+id = 71
+at = [
+    -0.105,
+    -0.08,
+]
+
+[[features.op.sketch.points]]
+id = 73
+at = [
+    -0.08,
+    -0.08,
+]
+
+[[features.op.sketch.points]]
+id = 76
+at = [
+    -0.105,
+    0.08,
+]
+
+[[features.op.sketch.points]]
+id = 78
+at = [
+    -0.08,
+    0.08,
+]
+
+[[features.op.sketch.points]]
+id = 80
+at = [
+    -0.08,
+    0.105,
+]
+
+[[features.op.sketch.points]]
+id = 83
+at = [
+    0.08,
+    0.08,
+]
+
+[[features.op.sketch.points]]
+id = 85
+at = [
+    0.08,
+    0.105,
+]
+
+[[features.op.sketch.points]]
+id = 88
+at = [
+    0.08,
+    -0.08,
+]
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 2
+a = 0
+b = 1
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 5
+a = 3
+b = 4
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 7
+a = 4
+b = 6
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 9
+a = 6
+b = 8
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 11
+a = 8
+b = 10
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 13
+a = 10
+b = 12
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 15
+a = 12
+b = 14
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 16
+a = 14
+b = 0
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 18
+a = 1
+b = 17
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 20
+a = 17
+b = 19
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 22
+a = 19
+b = 21
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 24
+a = 21
+b = 23
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 26
+a = 23
+b = 25
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 28
+a = 25
+b = 27
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 30
+a = 27
+b = 29
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 32
+a = 31
+b = 3
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 34
+a = 29
+b = 33
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 37
+a = 35
+b = 36
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 39
+a = 36
+b = 38
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 41
+a = 38
+b = 40
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 43
+a = 40
+b = 42
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 45
+a = 42
+b = 44
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 47
+a = 44
+b = 46
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 48
+a = 46
+b = 31
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 50
+a = 33
+b = 49
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 52
+a = 49
+b = 51
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 54
+a = 51
+b = 53
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 56
+a = 53
+b = 55
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 58
+a = 55
+b = 57
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 60
+a = 57
+b = 59
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 62
+a = 59
+b = 61
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 63
+a = 61
+b = 35
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 65
+a = 1
+b = 64
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 67
+a = 0
+b = 66
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 69
+a = 3
+b = 68
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 72
+a = 35
+b = 71
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 74
+a = 71
+b = 73
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 75
+a = 73
+b = 70
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 77
+a = 61
+b = 76
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 79
+a = 76
+b = 78
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 81
+a = 78
+b = 80
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 82
+a = 80
+b = 33
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 84
+a = 64
+b = 83
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 86
+a = 83
+b = 85
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 87
+a = 85
+b = 29
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 89
+a = 66
+b = 88
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 90
+a = 88
+b = 68
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "arc"
+id = 91
+center = 83
+start = 85
+end = 64
+clockwise = true
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "arc"
+id = 92
+center = 88
+start = 66
+end = 68
+clockwise = true
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "arc"
+id = 93
+center = 73
+start = 71
+end = 70
+clockwise = false
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "arc"
+id = 94
+center = 78
+start = 80
+end = 76
+clockwise = false
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 95
+a = 85
+b = 80
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 96
+a = 76
+b = 71
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 97
+a = 70
+b = 68
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 98
+a = 66
+b = 64
+construction = false
+
+[[features.op.sketch.regions]]
+id = 99
+hint = [
+    0.10749999,
+    -0.0000000037252903,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 2
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 65
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 67
+side = "right"
+
+[[features.op.sketch.regions.bounds]]
+entity = 98
+side = "right"
+
+[[features.op.sketch.regions]]
+id = 100
+hint = [
+    0.08731556,
+    0.10601453,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 18
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 20
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 22
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 24
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 26
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 28
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 30
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 65
+side = "right"
+
+[[features.op.sketch.regions.bounds]]
+entity = 87
+side = "right"
+
+[[features.op.sketch.regions.bounds]]
+entity = 91
+side = "left"
+
+[[features.op.sketch.regions]]
+id = 101
+hint = [
+    0.0,
+    0.107499994,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 34
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 82
+side = "right"
+
+[[features.op.sketch.regions.bounds]]
+entity = 87
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 95
+side = "right"
+
+[[features.op.sketch.regions]]
+id = 102
+hint = [
+    -0.08731556,
+    0.10601453,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 50
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 52
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 54
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 56
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 58
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 60
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 62
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 77
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 82
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 94
+side = "right"
+
+[[features.op.sketch.regions]]
+id = 103
+hint = [
+    -0.10749999,
+    -0.0000000037252903,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 63
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 72
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 77
+side = "right"
+
+[[features.op.sketch.regions.bounds]]
+entity = 96
+side = "right"
+
+[[features.op.sketch.regions]]
+id = 104
+hint = [
+    -0.007315561,
+    -0.106014535,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 32
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 37
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 39
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 41
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 43
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 45
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 47
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 48
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 69
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 72
+side = "right"
+
+[[features.op.sketch.regions.bounds]]
+entity = 93
+side = "right"
+
+[[features.op.sketch.regions.bounds]]
+entity = 97
+side = "right"
+
+[[features.op.sketch.regions]]
+id = 105
+hint = [
+    0.08731556,
+    -0.106014535,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 5
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 7
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 9
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 11
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 13
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 15
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 16
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 67
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 69
+side = "right"
+
+[[features.op.sketch.regions.bounds]]
+entity = 92
+side = "left"
+
+[[features]]
+id = 40
+name = "Extrude"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 0.0
+op = "new_body"
+
+[features.op.end]
+kind = "distance"
+distance = 0.025
+
+[features.op.profile]
+from = "regions"
+sketch = 39
+regions = [
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+]
+
+[features.op.surface]
+style = "metal"
+material = 25
+tint = [
+    0.42,
+    0.44,
+    0.47,
+]
+
+[[features]]
+id = 41
+name = "Plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+
+[features.op.def]
+kind = "through"
+
+[[features.op.def.through]]
+ref = "face"
+
+[features.op.def.through.face.element]
+face = 1
+
+[features.op.def.through.face.source]
+feature = 40
+
+[[features]]
+id = 42
+name = "Sketch"
+enabled = true
+
+[features.op]
+feature = "sketch"
+
+[features.op.on]
+feature = 41
+
+[features.op.sketch]
+next_id = 65
+
+[[features.op.sketch.points]]
+id = 0
+at = [
+    0.0,
+    0.0,
+]
+
+[[features.op.sketch.points]]
+id = 1
+at = [
+    0.15999997,
+    0.0,
+]
+
+[[features.op.sketch.points]]
+id = 3
+at = [
+    0.16667563,
+    0.000752151,
+]
+
+[[features.op.sketch.points]]
+id = 5
+at = [
+    -0.006675631,
+    0.000752151,
+]
+
+[[features.op.sketch.points]]
+id = 7
+at = [
+    0.17301649,
+    0.002970934,
+]
+
+[[features.op.sketch.points]]
+id = 9
+at = [
+    -0.013016529,
+    0.002970934,
+]
+
+[[features.op.sketch.points]]
+id = 11
+at = [
+    0.17870465,
+    0.006545067,
+]
+
+[[features.op.sketch.points]]
+id = 13
+at = [
+    -0.018704697,
+    0.006545067,
+]
+
+[[features.op.sketch.points]]
+id = 15
+at = [
+    0.1834549,
+    0.011295319,
+]
+
+[[features.op.sketch.points]]
+id = 17
+at = [
+    -0.023454957,
+    0.011295319,
+]
+
+[[features.op.sketch.points]]
+id = 19
+at = [
+    0.18702903,
+    0.016983509,
+]
+
+[[features.op.sketch.points]]
+id = 21
+at = [
+    -0.027029075,
+    0.01698348,
+]
+
+[[features.op.sketch.points]]
+id = 23
+at = [
+    0.18924782,
+    0.02332437,
+]
+
+[[features.op.sketch.points]]
+id = 25
+at = [
+    -0.029247843,
+    0.02332437,
+]
+
+[[features.op.sketch.points]]
+id = 27
+at = [
+    0.18999997,
+    0.030000001,
+]
+
+[[features.op.sketch.points]]
+id = 29
+at = [
+    -0.030000001,
+    0.030000001,
+]
+
+[[features.op.sketch.points]]
+id = 31
+at = [
+    0.18999997,
+    0.18999997,
+]
+
+[[features.op.sketch.points]]
+id = 33
+at = [
+    -0.030000009,
+    0.18999997,
+]
+
+[[features.op.sketch.points]]
+id = 35
+at = [
+    0.18924782,
+    0.1966756,
+]
+
+[[features.op.sketch.points]]
+id = 37
+at = [
+    -0.029247843,
+    0.1966756,
+]
+
+[[features.op.sketch.points]]
+id = 39
+at = [
+    0.18702903,
+    0.20301649,
+]
+
+[[features.op.sketch.points]]
+id = 41
+at = [
+    -0.02702909,
+    0.20301649,
+]
+
+[[features.op.sketch.points]]
+id = 43
+at = [
+    0.18345493,
+    0.20870464,
+]
+
+[[features.op.sketch.points]]
+id = 45
+at = [
+    -0.023454972,
+    0.20870465,
+]
+
+[[features.op.sketch.points]]
+id = 47
+at = [
+    0.17870465,
+    0.2134549,
+]
+
+[[features.op.sketch.points]]
+id = 49
+at = [
+    -0.01870472,
+    0.2134549,
+]
+
+[[features.op.sketch.points]]
+id = 51
+at = [
+    0.17301649,
+    0.21702902,
+]
+
+[[features.op.sketch.points]]
+id = 53
+at = [
+    -0.0130165145,
+    0.21702902,
+]
+
+[[features.op.sketch.points]]
+id = 55
+at = [
+    0.1666756,
+    0.21924782,
+]
+
+[[features.op.sketch.points]]
+id = 57
+at = [
+    -0.006675653,
+    0.21924782,
+]
+
+[[features.op.sketch.points]]
+id = 59
+at = [
+    0.15999997,
+    0.21999997,
+]
+
+[[features.op.sketch.points]]
+id = 61
+at = [
+    -0.000000007450581,
+    0.21999997,
+]
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 2
+a = 0
+b = 1
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 4
+a = 1
+b = 3
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 6
+a = 5
+b = 0
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 8
+a = 3
+b = 7
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 10
+a = 9
+b = 5
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 12
+a = 7
+b = 11
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 14
+a = 13
+b = 9
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 16
+a = 11
+b = 15
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 18
+a = 17
+b = 13
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 20
+a = 15
+b = 19
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 22
+a = 21
+b = 17
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 24
+a = 19
+b = 23
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 26
+a = 25
+b = 21
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 28
+a = 23
+b = 27
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 30
+a = 29
+b = 25
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 32
+a = 27
+b = 31
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 34
+a = 33
+b = 29
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 36
+a = 31
+b = 35
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 38
+a = 37
+b = 33
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 40
+a = 35
+b = 39
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 42
+a = 41
+b = 37
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 44
+a = 39
+b = 43
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 46
+a = 45
+b = 41
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 48
+a = 43
+b = 47
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 50
+a = 49
+b = 45
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 52
+a = 47
+b = 51
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 54
+a = 53
+b = 49
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 56
+a = 51
+b = 55
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 58
+a = 57
+b = 53
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 60
+a = 55
+b = 59
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 62
+a = 61
+b = 57
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 63
+a = 59
+b = 61
+construction = false
+
+[[features.op.sketch.regions]]
+id = 64
+hint = [
+    0.07999998,
+    0.109999985,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 2
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 4
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 6
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 8
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 10
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 12
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 14
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 16
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 18
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 20
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 22
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 24
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 26
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 28
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 30
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 32
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 34
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 36
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 38
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 40
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 42
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 44
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 46
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 48
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 50
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 52
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 54
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 56
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 58
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 60
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 62
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 63
+side = "left"
+
+[[features]]
+id = 43
+name = "Extrude"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 0.0
+op = "new_body"
+
+[features.op.end]
+kind = "distance"
+distance = 0.025
+
+[features.op.profile]
+from = "regions"
+sketch = 42
+regions = [64]
+
+[features.op.surface]
+style = "metal"
+material = 25
+tint = [
+    0.42,
+    0.44,
+    0.47,
+]
+
+[[features]]
+id = 44
+name = "Lid"
+enabled = true
+
+[features.op]
+feature = "union"
+bodies = [
+    43,
+    40,
+]
+
+[[features]]
+id = 45
+name = "Duplicate"
+enabled = true
+
+[features.op]
+feature = "transform"
+keep_original = true
+targets = [44]
+
+[features.op.by]
+origin = [
+    0.0,
+    0.0,
+    0.55,
+]
+rotation = [
+    0.0,
+    3.1415927,
+    0.0,
+]
+
 [hold]
 grip = [
-    0.021,
+    0.075,
     0.07,
     -0.001,
 ]
@@ -759,9 +2474,16 @@ rotation = [
 [muzzle]
 at = [
     0.0,
-    0.21,
-    -0.57,
+    0.3300605,
+    -0.565,
 ]
+
+[muzzle.flash]
+enabled = false
+length = 0.3
+radius = 0.14
+base = 0.025
+seconds = 0.1
 
 [stand_in]
 shown = false
@@ -772,6 +2494,46 @@ at = [
     0.0,
 ]
 yaw = 0.0
+
+[[products]]
+name = "Tube Bottom Left"
+
+[products.body]
+feature = 32
+index = 0
+of = 5
+
+[[products]]
+name = "Tube Top Left"
+
+[products.body]
+feature = 32
+index = 1
+of = 5
+
+[[products]]
+name = "Tube Bottom Right"
+
+[products.body]
+feature = 32
+index = 2
+of = 5
+
+[[products]]
+name = "Tube Top Right"
+
+[products.body]
+feature = 32
+index = 3
+of = 5
+
+[[products]]
+name = "Main Body"
+body = 33
+
+[[products]]
+name = "Handle"
+body = 35
 
 [animations.clips.deploy]
 name_key = "anim.clips.deploy"
