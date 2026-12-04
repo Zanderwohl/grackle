@@ -182,33 +182,8 @@ struct Segment {
 /// by overlap along a shared line, never by shared corners: the BSP leaves
 /// a corner of one polygon partway along another's edge.
 pub fn find(body: PropFeatureId, solid: &Solid, faces: &FaceTable) -> (Vec<Seam>, Vec<Junction>) {
-    let mut segments = Vec::new();
-    for polygon in solid.polygons() {
-        if polygon.surface.tag == NO_FACE {
-            continue;
-        }
-        let v = &polygon.vertices;
-        for i in 0..v.len() {
-            let (a, b) = (v[i], v[(i + 1) % v.len()]);
-            let length = a.distance(b);
-            if length >= SHORTEST {
-                segments.push(Segment { a, along: (b - a) / length, length, tag: polygon.surface.tag });
-            }
-        }
-    }
-
-    let mut buckets: HashMap<[i32; 6], Vec<usize>> = HashMap::default();
-    let mut found = Vec::new();
-    for (i, segment) in segments.iter().enumerate() {
-        // Under both senses of the line, so no rule for which way it points
-        // can file two copies of one line apart.
-        for sense in [1.0, -1.0] {
-            cells(&line_key(segment, sense), &mut found);
-            for cell in &found {
-                buckets.entry(*cell).or_default().push(i);
-            }
-        }
-    }
+    let segments = segments_of(solid, false);
+    let mut buckets = bucketed(&segments);
     // Members of a bucket lie on one line, so only those whose spans along it
     // overlap can share an edge: sorted by where each starts, a member is
     // compared with those starting before it ends. A pattern along an axis
@@ -332,6 +307,86 @@ pub fn find(body: PropFeatureId, solid: &Solid, faces: &FaceTable) -> (Vec<Seam>
         }
     }
     (seams, junctions)
+}
+
+/// Untagged polygons' edges too when `untagged`.
+fn segments_of(solid: &Solid, untagged: bool) -> Vec<Segment> {
+    let mut segments = Vec::new();
+    for polygon in solid.polygons() {
+        if polygon.surface.tag == NO_FACE && !untagged {
+            continue;
+        }
+        let v = &polygon.vertices;
+        for i in 0..v.len() {
+            let (a, b) = (v[i], v[(i + 1) % v.len()]);
+            let length = a.distance(b);
+            if length >= SHORTEST {
+                segments.push(Segment { a, along: (b - a) / length, length, tag: polygon.surface.tag });
+            }
+        }
+    }
+    segments
+}
+
+/// Filed under both senses of each line, so no rule for which way a line
+/// points can file two copies of one line apart.
+fn bucketed(segments: &[Segment]) -> HashMap<[i32; 6], Vec<usize>> {
+    let mut buckets: HashMap<[i32; 6], Vec<usize>> = HashMap::default();
+    let mut found = Vec::new();
+    for (i, segment) in segments.iter().enumerate() {
+        for sense in [1.0, -1.0] {
+            cells(&line_key(segment, sense), &mut found);
+            for cell in &found {
+                buckets.entry(*cell).or_default().push(i);
+            }
+        }
+    }
+    buckets
+}
+
+/// What [`find`] cannot see: edge pieces no neighbor walks back the other
+/// way (an open boundary, a face wound against its neighbors, a crack), and
+/// every edge of an untagged polygon.
+pub fn open_edges(solid: &Solid) -> Vec<(Vec3, Vec3)> {
+    let segments = segments_of(solid, true);
+    let buckets = bucketed(&segments);
+    let mut covered: Vec<Vec<(f32, f32)>> = vec![Vec::new(); segments.len()];
+    for members in buckets.values() {
+        for &i in members {
+            for &j in members {
+                let (s, t) = (&segments[i], &segments[j]);
+                if i == j || s.tag == NO_FACE || s.along.dot(t.along) > -(1.0 - 1e-4) {
+                    continue;
+                }
+                let t_end = t.a + t.along * t.length;
+                let off = |p: Vec3| {
+                    let to = p - s.a;
+                    (to - s.along * to.dot(s.along)).length()
+                };
+                if off(t.a) > ON_LINE || off(t_end) > ON_LINE {
+                    continue;
+                }
+                let (u, w) = ((t.a - s.a).dot(s.along), (t_end - s.a).dot(s.along));
+                let (low, high) = (u.min(w).max(0.0), u.max(w).min(s.length));
+                if high > low {
+                    covered[i].push((low, high));
+                }
+            }
+        }
+    }
+    let mut open = Vec::new();
+    for (segment, spans) in segments.iter().zip(&mut covered) {
+        spans.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let mut reached = 0.0f32;
+        let point = |at: f32| segment.a + segment.along * at;
+        for &(low, high) in spans.iter().chain([&(segment.length, segment.length)]) {
+            if low > reached + JOIN {
+                open.push((point(reached), point(low)));
+            }
+            reached = reached.max(high);
+        }
+    }
+    open
 }
 
 /// Marks which seams and junctions are offered, and returns the generator
@@ -532,6 +587,17 @@ mod tests {
             .solid
             .retagged(|face| faces.of_generator(PropFeatureId(1), face));
         (body.subtract(&bore), faces)
+    }
+
+    #[test]
+    fn a_missing_face_leaves_its_rim_open() {
+        let evaluated = evaluate(&[cube(0)]);
+        let solid = &evaluated.bodies[0].1;
+        assert!(open_edges(solid).is_empty());
+        let gone = solid.polygons()[0].surface.tag;
+        let open = Solid::from_polygons(solid.polygons().iter().filter(|p| p.surface.tag != gone).cloned().collect());
+        let length: f32 = open_edges(&open).iter().map(|(a, b)| a.distance(*b)).sum();
+        assert!((length - 0.8).abs() < 1e-4, "the missing side's rim, {length} m");
     }
 
     #[test]

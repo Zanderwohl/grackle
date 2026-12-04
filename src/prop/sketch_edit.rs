@@ -1078,7 +1078,7 @@ fn draw_the_session(
             false => color_of(pick).unwrap_or(POINT),
         };
         let at = placed.world(Vec2::from_array(point.at));
-        gizmos.sphere(Isometry3d::from_translation(at), marker, color);
+        gizmos.sphere(Isometry3d::from_translation(at), marker / 3.0, color);
     }
     for (id, curve, construction) in placed.sketch.curves() {
         let color = color_of(SketchPick::Line(id)).unwrap_or(POINT);
@@ -1163,10 +1163,10 @@ fn draw_the_session(
         && let Some(cursor) = session.cursor
     {
         let at = placed.world(cursor.at);
-        gizmos.sphere(Isometry3d::from_translation(at), marker * 1.3, HOVERED);
+        gizmos.sphere(Isometry3d::from_translation(at), marker * 1.3 / 3.0, HOVERED);
         if cursor.point.is_some() {
             let facing = Quat::from_rotation_arc(Vec3::Z, *placed.plane.normal);
-            gizmos.circle(Isometry3d::new(at, facing), marker * 3.0, HOVERED);
+            gizmos.circle(Isometry3d::new(at, facing), marker, HOVERED);
         }
         if let Some(from) = session.chain.and_then(|chain| placed.sketch.point(chain)) {
             gizmos.line(placed.world(from), at, HOVERED);

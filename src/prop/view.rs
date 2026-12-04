@@ -678,6 +678,12 @@ fn draw_region(
 const MARKER_SIZE: f32 = 0.012;
 /// Meters.
 const MIN_MARKER: f32 = 0.002;
+/// Meters: the smallest marker sphere, so a small prop's corners still show.
+const MIN_SPHERE: f32 = 0.001;
+
+fn sphere_radius(size: f32) -> f32 {
+    (size / 6.0).max(MIN_SPHERE)
+}
 
 fn draw_geom(gizmos: &mut Gizmos, evaluated: &crate::prop::feature::Evaluated, reference: &crate::prop::reference::GeomRef, size: f32, color: Color) {
     if let Some(segments) = evaluated.merged_face_outline(reference) {
@@ -685,7 +691,7 @@ fn draw_geom(gizmos: &mut Gizmos, evaluated: &crate::prop::feature::Evaluated, r
             gizmos.line(*a, *b, color);
         }
         let center = segments.iter().map(|(a, b)| a + b).sum::<Vec3>() / (2 * segments.len()) as f32;
-        gizmos.sphere(Isometry3d::from_translation(center), size * 0.5, color);
+        gizmos.sphere(Isometry3d::from_translation(center), sphere_radius(size), color);
         return;
     }
     if let Some(at) = evaluated.locate(reference) {
@@ -703,14 +709,14 @@ fn draw_located(gizmos: &mut Gizmos, at: Located, size: f32, color: Color) {
             }
             let points = facets.concat();
             let center = points.iter().sum::<Vec3>() / points.len().max(1) as f32;
-            gizmos.sphere(Isometry3d::from_translation(center), size * 0.5, color);
+            gizmos.sphere(Isometry3d::from_translation(center), sphere_radius(size), color);
         }
         Located::Point(p) => {
-            gizmos.sphere(Isometry3d::from_translation(p), size, color);
+            gizmos.sphere(Isometry3d::from_translation(p), sphere_radius(size), color);
         }
         Located::Edge(a, b) => {
             gizmos.line(a, b, color);
-            gizmos.sphere(Isometry3d::from_translation((a + b) / 2.0), size * 0.5, color);
+            gizmos.sphere(Isometry3d::from_translation((a + b) / 2.0), sphere_radius(size), color);
         }
     }
 }
@@ -758,14 +764,7 @@ fn ghost_the_operands(
             cache.edges.clear();
             if !operands.is_empty() {
                 let evaluated = crate::prop::feature::evaluate(before);
-                for (_, solid) in evaluated.bodies.iter().filter(|(id, _)| operands.contains(id)) {
-                    for polygon in solid.polygons() {
-                        let v = &polygon.vertices;
-                        for i in 0..v.len() {
-                            cache.edges.push((v[i], v[(i + 1) % v.len()]));
-                        }
-                    }
-                }
+                cache.edges = face_outlines(&evaluated, |body| operands.contains(body));
             }
             cache.input = Some((before.to_vec(), operands));
         }
@@ -787,15 +786,7 @@ fn ghost_the_hidden(mut gizmos: Gizmos, editor: Res<PropEditor>, build: Res<Prop
     let picked = editor.picked_bodies(&build.evaluated);
     let hidden: Vec<_> = editor.hidden().into_iter().filter(|body| picked.contains(body)).collect();
     if cache.key.as_ref().is_none_or(|(built, was)| *built != build.built || *was != hidden) {
-        cache.edges.clear();
-        for (_, solid) in build.evaluated.bodies.iter().filter(|(body, _)| hidden.contains(body)) {
-            for polygon in solid.polygons() {
-                let v = &polygon.vertices;
-                for i in 0..v.len() {
-                    cache.edges.push((v[i], v[(i + 1) % v.len()]));
-                }
-            }
-        }
+        cache.edges = face_outlines(&build.evaluated, |body| hidden.contains(body));
         cache.key = Some((build.built, hidden));
     }
     for (a, b) in &cache.edges {
@@ -844,14 +835,17 @@ fn preview_the_result(
 fn preview_edges(tool: &ActiveTool, editor: &PropEditor, evaluated: &Evaluated) -> Vec<(Vec3, Vec3)> {
     let Some((features, made)) = crate::prop::tool::would_make(tool, editor, evaluated) else { return vec![] };
     let previewed = crate::prop::feature::evaluate(&features);
+    face_outlines(&previewed, |body| body.feature == made)
+}
+
+/// Edges between distinct faces rather than the kernel's polygons, plus edges
+/// with no neighbor, so broken geometry still shows.
+fn face_outlines(evaluated: &Evaluated, keep: impl Fn(&BodyRef) -> bool) -> Vec<(Vec3, Vec3)> {
     let mut edges = Vec::new();
-    for (_, solid) in previewed.bodies.iter().filter(|(body, _)| body.feature == made) {
-        for polygon in solid.polygons() {
-            let v = &polygon.vertices;
-            for i in 0..v.len() {
-                edges.push((v[i], v[(i + 1) % v.len()]));
-            }
-        }
+    for (body, solid) in evaluated.bodies.iter().filter(|(body, _)| keep(body)) {
+        let (seams, _) = crate::prop::seam::find(body.feature, solid, &evaluated.faces);
+        edges.extend(seams.iter().flat_map(|seam| seam.segments()));
+        edges.extend(crate::prop::seam::open_edges(solid));
     }
     edges
 }
@@ -861,6 +855,20 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+
+    #[test]
+    fn a_box_is_outlined_by_its_twelve_edges() {
+        let doc = {
+            let mut doc = crate::prop::document::PropDoc::new("box");
+            doc.push(crate::prop::feature::FeatureOp::Primitive {
+                shape: crate::prop::solid::Shape::Box { size: [0.1; 3] },
+                placement: crate::prop::profile::Placement::default(),
+                surface: crate::prop::surface::Surface::default(),
+            });
+            doc
+        };
+        assert_eq!(face_outlines(&doc.evaluate(), |_| true).len(), 12);
+    }
 
     #[test]
     fn the_preview_draws_only_what_enter_would_make() {
