@@ -3,6 +3,9 @@
 //! does not flip between two at a threshold. The one writer of [`BotIntent::goal`]. See "Think" in
 //! documentation/bot-brain.md.
 
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
 use bevy::prelude::*;
 
 use crate::common::app_mode::AppMode;
@@ -754,11 +757,38 @@ pub fn think(
     }
 }
 
+/// A place [`hunt_from`] weighs: its score, lower better, and its place in the order found.
+#[derive(Clone, Copy)]
+struct Ranked {
+    score: f32,
+    found: usize,
+}
+
+impl Ord for Ranked {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.score.total_cmp(&other.score).then(self.found.cmp(&other.found))
+    }
+}
+
+impl PartialOrd for Ranked {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Ranked {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for Ranked {}
+
 /// A place `range` meters from a quarry standing at `quarry` with a clear line to it, as feet: the
 /// one `keep` names if it still is one, else the nearest to `feet` and to the range.
 fn hunt_from(graph: &NavGraph, index: &MapIndex, world: Option<&CollisionWorld>, feet: Vec3, quarry: Vec3, range: f32, keep: Option<Vec3>) -> Option<Vec3> {
     let band = STANDOFF_BAND.max(range * STANDOFF_BAND_SHARE);
-    let mut places: Vec<(Vec3, f32)> = index
+    let places: Vec<(Vec3, f32)> = index
         .near(graph, quarry, range + band)
         .filter_map(|cell| {
             let at = graph.cells()[cell as usize].feet;
@@ -768,10 +798,14 @@ fn hunt_from(graph: &NavGraph, index: &MapIndex, world: Option<&CollisionWorld>,
             (off <= band).then_some((at, if kept { f32::NEG_INFINITY } else { off + STANDOFF_PER_WALK * at.distance(feet) + RANGE_FIT * misfit }))
         })
         .collect();
-    places.sort_by(|a, b| a.1.total_cmp(&b.1));
-    let Some(world) = world else { return places.first().map(|(at, _)| *at) };
+    let Some(world) = world else { return places.iter().min_by(|a, b| a.1.total_cmp(&b.1)).map(|(at, _)| *at) };
+    // Best first, equals in the order found, as a stable sort would give them. The band holds
+    // thousands of cells and the first or second usually has a clear line, so they are taken off
+    // a heap as needed rather than all sorted.
+    let mut best_first: BinaryHeap<Reverse<Ranked>> = places.iter().enumerate().map(|(found, (_, score))| Reverse(Ranked { score: *score, found })).collect();
     let mut blocked: Vec<Vec3> = Vec::new();
-    for (at, _) in places {
+    while let Some(Reverse(Ranked { found, .. })) = best_first.pop() {
+        let at = places[found].0;
         if blocked.len() >= STANDOFF_TRIES {
             break;
         }

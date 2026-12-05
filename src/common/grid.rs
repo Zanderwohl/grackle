@@ -93,12 +93,17 @@ impl Grid {
     }
 
     /// Calls `hit` with the shapes in each cell the segment crosses, nearest cell first, and stops
-    /// at the first that answers true. A shape in several cells is offered once per cell. Cheaper
+    /// at the first that answers true. A shape is offered once, in the first of its cells. Cheaper
     /// than [`Grid::near`] for a long segment, whose box covers cells the segment never enters.
     pub fn any_along(&self, from: Vec3, to: Vec3, mut hit: impl FnMut(u32) -> bool) -> bool {
         let mut found = false;
         self.along(from, to, |_, shapes| {
-            found = shapes.iter().any(|shape| hit(*shape));
+            for shape in shapes {
+                if hit(shape) {
+                    found = true;
+                    break;
+                }
+            }
             found
         });
         found
@@ -107,14 +112,14 @@ impl Grid {
     /// Calls `visit` with the shapes in each cell the segment crosses, nearest cell first, with
     /// the fraction of the segment at which it enters that cell, until `visit` answers true. The
     /// shapes too big to file come first, at zero; a segment that cannot be walked offers every
-    /// shape at once, at zero.
-    pub fn along(&self, from: Vec3, to: Vec3, mut visit: impl FnMut(f32, &[u32]) -> bool) {
-        if visit(0.0, &self.everywhere) {
+    /// shape at once, at zero. A shape filed in several of the cells crossed is offered only in
+    /// the first: a floor slab spans dozens, and a long ray would test it in each.
+    pub fn along(&self, from: Vec3, to: Vec3, mut visit: impl FnMut(f32, &mut dyn Iterator<Item = u32>) -> bool) {
+        if visit(0.0, &mut self.everywhere.iter().copied()) {
             return;
         }
         let (Some((start, _)), Some((end, _))) = (span(from, from), span(to, to)) else {
-            let every: Vec<u32> = (0..self.len).collect();
-            visit(0.0, &every);
+            visit(0.0, &mut (0..self.len));
             return;
         };
         let delta = to - from;
@@ -126,17 +131,26 @@ impl Grid {
         let mut next = Vec3::select(moving, (boundary - from) / delta, Vec3::INFINITY);
         let mut cell = start;
         let mut entered = 0.0;
+        let mut before: Option<IVec3> = None;
         loop {
-            if let Some(shapes) = self.cells.get(&cell)
-                && visit(entered, shapes)
-            {
-                return;
+            if let Some(shapes) = self.cells.get(&cell) {
+                // A shape whose span holds the cell walked just before was offered there.
+                let new = |shape: &u32| {
+                    before.is_none_or(|before| {
+                        let (lo, hi) = self.spans[*shape as usize];
+                        before.clamp(lo, hi) != before
+                    })
+                };
+                if visit(entered, &mut shapes.iter().copied().filter(new)) {
+                    return;
+                }
             }
             let axis = next.min_position();
             if cell == end || next[axis] > 1.0 {
                 return;
             }
             entered = next[axis];
+            before = Some(cell);
             cell[axis] += step[axis];
             next[axis] += across[axis];
         }

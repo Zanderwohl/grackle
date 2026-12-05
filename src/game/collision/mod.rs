@@ -348,7 +348,7 @@ impl CollisionWorld {
             if best.is_some_and(|(distance, _, _)| entered * walked > distance + FILING_SLACK) {
                 return true;
             }
-            for &index in shapes {
+            for index in shapes {
                 let Some((distance, normal)) = self.hulls[index as usize].ray(ray, range) else { continue };
                 if best.is_none_or(|(best, _, at)| distance.total_cmp(&best).then(index.cmp(&at)).is_lt()) {
                     best = Some((distance, normal, index));

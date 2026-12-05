@@ -407,7 +407,8 @@ impl EditorPanels {
         // A client's map is the server's: a request queued before it joined (onboarding asks for
         // the demo scene) would stand a map over it that the server never corrects.
         let mut pending_file_op: Option<FileAction> =
-            current_file.requested_op.take().or_else(|| messages.library.take(DocumentKind::Map)).filter(|_| net_role.edits_the_map());
+            // Read before taking: a write marks the path changed, which a host sends its map on.
+            current_file.requested_op.is_some().then(|| current_file.requested_op.take()).flatten().or_else(|| messages.library.take(DocumentKind::Map)).filter(|_| net_role.edits_the_map());
         let mut wanted_mode: Option<AppMode> = None;
         let mut pending_edit: Option<EditAction> = None;
         // Read before the viewer borrows the timeline for the rest of the frame.
@@ -601,8 +602,12 @@ impl EditorPanels {
             }
         }
 
-        pending_file_op = current_file.discard.guard(pending_file_op, editor_features.is_dirty());
-        if let Some(discarded) = current_file.discard.show(ctx) {
+        if pending_file_op.is_some() {
+            pending_file_op = current_file.discard.guard(pending_file_op, editor_features.is_dirty());
+        }
+        if current_file.discard.is_up()
+            && let Some(discarded) = current_file.discard.show(ctx)
+        {
             pending_file_op = Some(discarded);
         }
         if let Some(op) = pending_file_op {

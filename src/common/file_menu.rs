@@ -239,6 +239,11 @@ impl DiscardQuestion {
         }
     }
 
+    /// Whether an action is held and the question up.
+    pub fn is_up(&self) -> bool {
+        self.held.is_some()
+    }
+
     /// Draws the question while an action is held, and gives the action back once the player
     /// discards.
     pub fn show(&mut self, ctx: &egui::Context) -> Option<FileAction> {

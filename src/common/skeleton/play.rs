@@ -180,6 +180,10 @@ pub fn sample_key(keys: &[Key], time: f32, length: f32, looping: bool) -> Option
 ///
 /// [`EULER_ORDER`]: crate::common::rotation::EULER_ORDER
 pub(crate) fn angles_for(to: [Axis; 3], beneath: Quat) -> Vec3 {
+    // A baked clip keys all three, and then nothing is read back from beneath.
+    if let [Axis::Value(x), Axis::Value(y), Axis::Value(z)] = to {
+        return Vec3::new(x, y, z);
+    }
     let already = crate::common::rotation::euler_from_quat(beneath);
     let mut wanted = already;
     for axis in 0..3 {

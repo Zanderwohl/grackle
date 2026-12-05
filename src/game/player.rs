@@ -1281,12 +1281,12 @@ fn duck(player: &mut Player, stance: &mut Stance, body: &mut PhysicsBody, wants_
     }
 
     let rate = dt / DUCK_SECONDS;
-    let down = if player.on_ground() { wants_crouch } else { *stance == Stance::Crouched };
-    let room = *stance == Stance::Standing || !player.on_ground() || fits_standing(body.current + Vec3::Y * shift);
+    let on_ground = player.on_ground();
+    let down = if on_ground { wants_crouch } else { *stance == Stance::Crouched };
     let amount = &mut player.duck.amount;
     if down {
         *amount = (*amount + rate).min(1.0);
-    } else if room {
+    } else if *stance == Stance::Standing || !on_ground || fits_standing(body.current + Vec3::Y * shift) {
         *amount = (*amount - rate).max(0.0);
     }
     if player.on_ground() {

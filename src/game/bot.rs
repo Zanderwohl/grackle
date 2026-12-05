@@ -23,6 +23,7 @@ use crate::common::player_color::PlayerColor;
 use crate::common::swatch::Swatch;
 use crate::common::team::Team;
 use crate::game::respawn::{Identity, OurIdentity, Seat};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use crate::game::bot_fight::{Aim, Footwork};
 use crate::game::bot_sense::BotMind;
@@ -191,10 +192,20 @@ impl RouteCosts {
 
     /// Seconds on top of `link`'s own for entering `cell` by it, as this bot sees it.
     pub fn extra(&self, graph: &NavGraph, cell: CellId, link: &Link) -> f32 {
+        self.extra_by(self.risk_of(graph, cell), link)
+    }
+
+    /// The part of [`RouteCosts::extra`] that is the same by whichever link `cell` is entered:
+    /// its risk per second there, and how wrong this bot is about it.
+    fn risk_of(&self, graph: &NavGraph, cell: CellId) -> (f32, f32) {
         let field = |field| graph.field(cell, field).unwrap_or(0.0);
         let hurt = graph.cells()[cell as usize].hurt as f32;
-        let risk = link.seconds * (self.exposure * field(Field::Exposure) / 100.0 + self.danger * field(Field::Knockback) + self.hurt * hurt / 10.0);
-        let wrong = self.misjudgment * self.belief(graph.cells()[cell as usize].feet);
+        let risk = self.exposure * field(Field::Exposure) / 100.0 + self.danger * field(Field::Knockback) + self.hurt * hurt / 10.0;
+        (risk, self.misjudgment * self.belief(graph.cells()[cell as usize].feet))
+    }
+
+    fn extra_by(&self, (risk, wrong): (f32, f32), link: &Link) -> f32 {
+        let risk = link.seconds * risk;
         let hurt_self = link.leap.map_or(0.0, |leap| leap.damage as f32 / 10.0 * self.self_damage);
         (risk * (1.0 + wrong) + link.seconds * PHANTOM_RISK * wrong.max(0.0)).max(0.0) + hurt_self
     }
@@ -202,9 +213,18 @@ impl RouteCosts {
     /// Seconds on top for entering `cell` by `link` holding a weapon whose standoff is `standoff`
     /// meters: a closet costs a rifle nothing, since nothing there sees it.
     pub fn misfit(&self, graph: &NavGraph, cell: CellId, link: &Link, standoff: f32) -> f32 {
-        let (Some(median), Some(exposure)) = (graph.field(cell, Field::RangeMedian), graph.field(cell, Field::Exposure)) else { return 0.0 };
-        let off = ((median - standoff).abs() / standoff.max(1.0)).min(1.0);
-        link.seconds * self.range * off * (exposure / 100.0).min(1.0)
+        self.misfit_by(Self::misfit_of(graph, cell, standoff), link)
+    }
+
+    /// The part of [`RouteCosts::misfit`] that is the same by whichever link `cell` is entered:
+    /// how far off the standoff it is, and how exposed.
+    fn misfit_of(graph: &NavGraph, cell: CellId, standoff: f32) -> Option<(f32, f32)> {
+        let (Some(median), Some(exposure)) = (graph.field(cell, Field::RangeMedian), graph.field(cell, Field::Exposure)) else { return None };
+        Some((((median - standoff).abs() / standoff.max(1.0)).min(1.0), (exposure / 100.0).min(1.0)))
+    }
+
+    fn misfit_by(&self, misfit: Option<(f32, f32)>, link: &Link) -> f32 {
+        misfit.map_or(0.0, |(off, exposed)| link.seconds * self.range * off * exposed)
     }
 
     /// How wrong this bot is about the stretch of floor at `feet`, -1 to 1: the same for every cell
@@ -344,6 +364,14 @@ impl Gear<'_> {
     }
 }
 
+/// What entering a cell costs a planning bot per second of the link taken, by any link.
+#[derive(Clone, Copy)]
+struct Entered {
+    risk: (f32, f32),
+    crowd: f32,
+    misfit: Option<(f32, f32)>,
+}
+
 /// Plans `route` to `goal` from `feet` if what it was planned for has changed. A rocket jump the
 /// bot has nothing to fire for is a link it cannot take.
 fn plan(route: &mut BotRoute, graph: &NavGraph, generation: u64, feet: Vec3, goal: Option<Goal>, costs: &RouteCosts, gear: &Gear, crowd: &[Vec3]) {
@@ -359,12 +387,27 @@ fn plan(route: &mut BotRoute, graph: &NavGraph, generation: u64, feet: Vec3, goa
     route.careless = rand::random::<f32>() < costs.shortsightedness;
     let Some(from) = graph.cell_at(feet) else { return };
     let careless = route.careless;
-    let crowded = |cell: CellId, link: &Link| {
-        let at = graph.cells()[cell as usize].feet;
-        crowd.iter().map(|enemy| (1.0 - enemy.distance(at) / PERSONAL_SPACE).max(0.0)).sum::<f32>() * CROWDING * link.seconds
+    // A cell is entered by up to eight links, and all but each link's seconds and leap is the
+    // cell's own, so that part is worked out once per cell.
+    let entered: RefCell<Vec<Option<Entered>>> = RefCell::new(vec![None; graph.cells().len()]);
+    let entering = |cell: CellId| {
+        *entered.borrow_mut()[cell as usize].get_or_insert_with(|| {
+            let at = graph.cells()[cell as usize].feet;
+            Entered {
+                risk: costs.risk_of(graph, cell),
+                crowd: crowd.iter().map(|enemy| (1.0 - enemy.distance(at) / PERSONAL_SPACE).max(0.0)).sum::<f32>(),
+                misfit: gear.standoff.and_then(|standoff| RouteCosts::misfit_of(graph, cell, standoff)),
+            }
+        })
     };
-    let misfit = |cell, link: &Link| gear.standoff.map_or(0.0, |standoff| costs.misfit(graph, cell, link, standoff));
-    let extra = |cell, link: &Link| if gear.can_take(link, careless) { costs.extra(graph, cell, link) + crowded(cell, link) + misfit(cell, link) } else { f32::INFINITY };
+    let extra = |cell, link: &Link| {
+        if !gear.can_take(link, careless) {
+            return f32::INFINITY;
+        }
+        let entered = entering(cell);
+        let misfit = if gear.standoff.is_some() { costs.misfit_by(entered.misfit, link) } else { 0.0 };
+        costs.extra_by(entered.risk, link) + entered.crowd * CROWDING * link.seconds + misfit
+    };
     let path = match goal {
         Goal::Place(place) => graph.cell_at(place).and_then(|to| graph.path(from, to, extra)),
         Goal::Pickup(pickup) => graph.path_to_pickup(from, pickup, extra),
@@ -556,17 +599,21 @@ pub fn steer_bots(
                 // Along the route: a goal above or behind a wall is near in a line but far by path.
                 let arriving = match (intent.goal, nav.as_deref()) {
                     _ if intent.rush => 1.0,
-                    (Some(Goal::Place(_)), Some(nav)) if route.ahead().iter().all(|link| link.leap.is_none()) => {
+                    (Some(Goal::Place(_)), Some(nav)) => {
+                        // Stops at a leap or once `EASE_IN` of route is counted: either way the
+                        // answer is 1, and a route is often a hundred links.
                         let cells = nav.graph().cells();
-                        let left = route
-                            .ahead()
-                            .iter()
-                            .scan(feet, |at, link| {
-                                let to = cells[link.to as usize].feet;
-                                Some(std::mem::replace(at, to).distance(to))
-                            })
-                            .sum::<f32>();
-                        if route.ahead().is_empty() { 1.0 } else { (left / EASE_IN).clamp(SLOWEST_ARRIVAL, 1.0) }
+                        let (mut at, mut left, mut eased) = (feet, 0.0, !route.ahead().is_empty());
+                        for link in route.ahead() {
+                            let to = cells[link.to as usize].feet;
+                            left += at.distance(to);
+                            at = to;
+                            if link.leap.is_some() || left >= EASE_IN {
+                                eased = false;
+                                break;
+                            }
+                        }
+                        if eased { (left / EASE_IN).clamp(SLOWEST_ARRIVAL, 1.0) } else { 1.0 }
                     }
                     _ => 1.0,
                 };

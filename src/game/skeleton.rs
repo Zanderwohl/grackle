@@ -502,7 +502,8 @@ pub(crate) fn advance_animators(
     library: Option<Res<ClipLibrary>>,
     layer_clips: Option<Res<Assets<crate::common::skeleton::clip::Clip>>>,
     mut bodies: Query<(
-        &Skeleton,
+        Entity,
+        Ref<Skeleton>,
         &mut SkeletonAnimator,
         &mut Pose,
         &GlobalTransform,
@@ -515,12 +516,21 @@ pub(crate) fn advance_animators(
         Option<&Player>,
         (Option<&crate::game::correction::DrawnCorrection>, Option<&crate::game::remote_time::StateBuffer>),
     )>,
+    mut posed: Local<PosedBefore>,
 ) {
     let dt = time.delta_secs();
     let clips = library.as_deref();
-    for (skeleton, mut animator, mut pose, global, offset, requests, forced, phase, gait, stack, player, (correction, remote)) in
+    if library.as_ref().is_some_and(|library| library.is_changed()) || posed.with_clips != clips.is_some() {
+        posed.bodies.clear();
+        posed.with_clips = clips.is_some();
+    }
+    let mut seen = 0;
+    for (entity, skeleton, mut animator, mut pose, global, offset, requests, forced, phase, gait, stack, player, (correction, remote)) in
         &mut bodies
     {
+        seen += 1;
+        let rebuilt = skeleton.is_changed();
+        let skeleton = &*skeleton;
         let crouch = player.map(|player| crate::game::remote_time::drawn_duck(player, fixed.overstep_fraction(), remote).corrected(correction).amount);
         match forced {
             // Being shown rather than driven: requests, if any, are ignored.
@@ -543,7 +553,24 @@ pub(crate) fn advance_animators(
         let root = skeleton_root(global, offset);
         // `commit_poses` says whether it changed, once the chain has finished with it.
         let pose = pose.bypass_change_detection();
-        animator_pose_into(skeleton, &animator, &inputs, &root, clips, crouch, pose);
+        // The animator's pose is a function of these alone. With the clock stopped, as in every
+        // authoring mode, a standing body's are what they were, and its pose is not solved again.
+        let key = PoseKey::of(&animator, &inputs, &root, crouch);
+        match posed.bodies.get_mut(&entity) {
+            Some((before, kept)) if *before == key && !rebuilt => pose.copy_from(kept),
+            kept => {
+                animator_pose_into(skeleton, &animator, &inputs, &root, clips, crouch, pose);
+                match kept {
+                    Some((before, kept)) => {
+                        *before = key;
+                        kept.copy_from(pose);
+                    }
+                    None => {
+                        posed.bodies.insert(entity, (key, pose.clone()));
+                    }
+                }
+            }
+        }
 
         if let Some(stack) = stack {
             let still = AnimationState::from_requests(&BodyRequests {
@@ -556,6 +583,53 @@ pub(crate) fn advance_animators(
             });
         }
     }
+    if posed.bodies.len() > seen {
+        posed.bodies.retain(|entity, _| bodies.contains(*entity));
+    }
+}
+
+/// Everything [`animator_pose_into`] reads besides the rig and the clips, as bits, so equal keys
+/// give the same pose bit for bit.
+#[derive(Clone, Copy, PartialEq)]
+struct PoseKey {
+    states: (AnimationState, AnimationState),
+    numbers: [u32; 18],
+}
+
+impl PoseKey {
+    fn of(animator: &SkeletonAnimator, inputs: &PoseInputs, root: &Transform, crouch: Option<f32>) -> PoseKey {
+        let (at, turn, scale) = (root.translation, root.rotation, root.scale);
+        let numbers = [
+            animator.blend(),
+            inputs.seconds,
+            inputs.stride,
+            inputs.speed,
+            inputs.travel.x,
+            inputs.travel.y,
+            inputs.feet_free,
+            at.x,
+            at.y,
+            at.z,
+            turn.x,
+            turn.y,
+            turn.z,
+            turn.w,
+            scale.x,
+            scale.y,
+            scale.z,
+            // A duck of NaN is never asked for, so it stands for no duck at all.
+            crouch.unwrap_or(f32::NAN),
+        ];
+        PoseKey { states: (animator.state(), animator.previous()), numbers: numbers.map(f32::to_bits) }
+    }
+}
+
+/// Each body's last key and the pose the animator made of it, for [`advance_animators`].
+#[derive(Default)]
+pub(crate) struct PosedBefore {
+    bodies: bevy::ecs::entity::EntityHashMap<(PoseKey, Pose)>,
+    /// Whether a clip library was there, since one arriving or going changes every pose.
+    with_clips: bool,
 }
 
 /// The pose a body was last drawn in, so a pose rebuilt the same is not reported as changed.

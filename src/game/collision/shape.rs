@@ -83,6 +83,9 @@ impl PropShape {
     /// A ray starting inside or on the shape passes out of it, so a blast on a crate's face is not
     /// stopped by the crate.
     pub fn ray(&self, ray: &Ray3d, range: f32) -> Option<(f32, Vec3)> {
+        if !self.ray_reaches_bounds(ray, range) {
+            return None;
+        }
         if self.overlaps(ray.origin, Vec3::splat(ON_SURFACE)) {
             return None;
         }
@@ -93,6 +96,31 @@ impl PropShape {
                 Some((hit.t * range, hit.normal))
             }
         }
+    }
+}
+
+impl PropShape {
+    /// Whether the ray passes within `range` through this shape's bounds, grown by more than
+    /// rounding. Every hit lies in them, so most rays on a map are answered here, before the
+    /// shape's own planes.
+    fn ray_reaches_bounds(&self, ray: &Ray3d, range: f32) -> bool {
+        const SLACK: f32 = 1.0e-3;
+        let (low, high) = self.bounds();
+        let (low, high) = (low - SLACK, high + SLACK);
+        let (mut enters, mut leaves) = (0.0f32, range + SLACK);
+        for axis in 0..3 {
+            let (from, along) = (ray.origin[axis], ray.direction[axis]);
+            if along == 0.0 {
+                if from < low[axis] || from > high[axis] {
+                    return false;
+                }
+                continue;
+            }
+            let (a, b) = ((low[axis] - from) / along, (high[axis] - from) / along);
+            enters = enters.max(a.min(b));
+            leaves = leaves.min(a.max(b));
+        }
+        enters <= leaves
     }
 }
 

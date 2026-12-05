@@ -792,11 +792,16 @@ impl NavGraph {
         let mut best: Option<(f32, CellId, Option<usize>)> = None;
         scratch.reach(from, 0.0, NO_LINK);
         let mut queue = BinaryHeap::from(std::mem::take(&mut scratch.queue));
-        queue.push(Reverse((0u32, from)));
-        while let Some(Reverse((_, at))) = queue.pop() {
+        queue.push(Reverse((0u32, from, 0f32.to_bits())));
+        while let Some(Reverse((_, at, pushed_at))) = queue.pop() {
             let cost = scratch.seconds(at);
             if best.is_some_and(|(least, ..)| least <= cost) {
                 break;
+            }
+            // Reached more cheaply since this entry was pushed: the cheaper entry sorts first, so
+            // the cell has been expanded at its present cost already.
+            if pushed_at != cost.to_bits() {
+                continue;
             }
             if ends(at) {
                 best = Some((cost, at, None));
@@ -812,7 +817,7 @@ impl NavGraph {
                 }
                 if next < scratch.seconds(link.to) {
                     scratch.reach(link.to, next, (at, index as u32));
-                    queue.push(Reverse(((next * 1000.0) as u32, link.to)));
+                    queue.push(Reverse(((next * 1000.0) as u32, link.to, next.to_bits())));
                 }
             }
         }
@@ -843,7 +848,8 @@ struct Scratch {
     stamps: Vec<u32>,
     seconds: Vec<f32>,
     came_by: Vec<CameBy>,
-    queue: Vec<Reverse<(u32, CellId)>>,
+    /// Each entry is its cost in milliseconds, the cell, and the bits of the cost it was pushed at.
+    queue: Vec<Reverse<(u32, CellId, u32)>>,
 }
 
 impl Scratch {

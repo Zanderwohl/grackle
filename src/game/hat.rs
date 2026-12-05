@@ -113,7 +113,8 @@ fn dress_hats(
 }
 
 fn place_hats(
-    bodies: Query<(&Skeleton, &Pose, Option<&SkeletonRoot>, &WornHat)>,
+    // `commit_poses` marks a pose changed only when it differs from the one last shown.
+    bodies: Query<(&Skeleton, &Pose, Option<&SkeletonRoot>, &WornHat), Or<(Changed<Pose>, Changed<SkeletonRoot>, Changed<WornHat>, Changed<Skeleton>)>>,
     mut parts: Query<&mut Transform, With<HatPart>>,
 ) {
     for (skeleton, pose, offset, worn) in &bodies {
