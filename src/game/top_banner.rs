@@ -147,27 +147,68 @@ fn banner_words(
     Some(Words { text: get!("match.spectating", "name", name), swatch: Swatch::of_body(team.copied(), color.copied()) })
 }
 
+/// What the banner's words were last worked out from. The words are only worked out again when
+/// this differs or a standing, the winners or the rules changed.
+#[derive(Clone, PartialEq)]
+struct BannerInputs {
+    phase: Option<MatchPhase>,
+    watched: Option<(PlayerId, Option<Team>, Option<PlayerColor>)>,
+    through_camera: bool,
+    won: bool,
+    rules: bool,
+    language: u64,
+}
+
+#[derive(Default)]
+struct BannerCache {
+    inputs: Option<BannerInputs>,
+    words: Option<Words>,
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn write_the_banner(
     phase: Option<Res<State<MatchPhase>>>,
     won: Option<Res<Winners>>,
     rules: Option<Res<GameRules>>,
     standings: Query<&Standing>,
+    changed_standings: Query<(), Changed<Standing>>,
+    mut lost_standings: RemovedComponents<Standing>,
     watched: Option<Single<(&PlayerId, Option<&Team>, Option<&PlayerColor>), (With<Watched>, Without<Dying>)>>,
     through_camera: Option<Res<ThroughCamera>>,
     mut plate: Query<(&mut Plate, &ComputedNode)>,
     mut text: Query<(&mut Text, &ChildOf), With<BannerText>>,
     mut banner: Query<(&mut Visibility, &mut Node), With<TopBanner>>,
+    mut cache: Local<BannerCache>,
 ) {
-    let standings: Vec<&Standing> = standings.iter().collect();
-    let words = banner_words(
-        phase_of(&phase),
-        won.as_deref().unwrap_or(&Winners::default()),
-        rules.as_deref().unwrap_or(&GameRules::default()),
-        &standings,
-        watched.as_deref().map(|(id, team, color)| (*id, *team, *color)),
-        through_camera.is_some(),
-    );
+    let watched = watched.as_deref().map(|(id, team, color)| (**id, team.copied(), color.copied()));
+    let inputs = BannerInputs {
+        phase: phase_of(&phase),
+        watched,
+        through_camera: through_camera.is_some(),
+        won: won.is_some(),
+        rules: rules.is_some(),
+        language: crate::common::lang::generation(),
+    };
+    // Drained either way, or a removal seen on a frame with other changes is seen again.
+    let lost = lost_standings.read().count() > 0;
+    if cache.inputs.as_ref() != Some(&inputs)
+        || lost
+        || !changed_standings.is_empty()
+        || won.as_ref().is_some_and(|won| won.is_changed())
+        || rules.as_ref().is_some_and(|rules| rules.is_changed())
+    {
+        let standings: Vec<&Standing> = standings.iter().collect();
+        cache.words = banner_words(
+            inputs.phase,
+            won.as_deref().unwrap_or(&Winners::default()),
+            rules.as_deref().unwrap_or(&GameRules::default()),
+            &standings,
+            watched.as_ref().map(|(id, team, color)| (id, team.as_ref(), color.as_ref())),
+            inputs.through_camera,
+        );
+        cache.inputs = Some(inputs);
+    }
+    let words = &cache.words;
     let mut ready = false;
     let mut height = None;
     if let Some(words) = &words {

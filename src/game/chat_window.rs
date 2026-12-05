@@ -15,7 +15,7 @@ use bevy_egui::{egui, EguiContexts, EguiPrimaryContextPass};
 use crate::common::app_mode::AppMode;
 use crate::common::keybind::{Action, Actions};
 use crate::common::swatch::Swatch;
-use crate::game::chat::{cleaned, Audience, ChatEntry, ChatLog, SayChat, CHAT_LIMIT};
+use crate::game::chat::{cleaned, Audience, ChatEntry, ChatLog, LoggedLine, SayChat, CHAT_LIMIT};
 use crate::game::hud::{SAFE_ZONE_ASPECT, WINDOW_MARGIN};
 use crate::game::pause_menu::{EscapeTaken, MouseHeld, PauseMenu, TakeEscape};
 use crate::get;
@@ -195,12 +195,24 @@ fn line(entry: &ChatEntry, alpha: f32, width: f32) -> egui::text::LayoutJob {
     job
 }
 
+/// A floating line laid out once, at full opacity, and faded as it is drawn, so a fading line is
+/// not laid out again each frame.
+struct Floated {
+    line: LoggedLine,
+    width: f32,
+    language: u64,
+    /// A galley is laid out for one scale's fonts.
+    pixels_per_point: f32,
+    galley: std::sync::Arc<egui::Galley>,
+}
+
 fn show_the_chat(
     mut contexts: EguiContexts,
     log: Res<ChatLog>,
     time: Res<Time<Real>>,
     mut chat: ResMut<ChatWindow>,
     mut said: MessageWriter<SayChat>,
+    mut floated: Local<Vec<Floated>>,
 ) {
     let ctx = match contexts.ctx_mut() {
         Ok(ctx) => ctx,
@@ -212,7 +224,7 @@ fn show_the_chat(
     let screen = ctx.content_rect();
     let zone = rect(chat_zone(screen.width(), screen.height())).translate(screen.min.to_vec2());
     match chat.open {
-        false => float_the_latest(ctx, &log, time.elapsed_secs(), zone),
+        false => float_the_latest(ctx, &log, time.elapsed_secs(), zone, &mut floated),
         true => {
             if let Some(text) = show_the_window(ctx, &log, &mut chat, zone) {
                 said.write(SayChat { audience: Audience::All, text });
@@ -222,7 +234,16 @@ fn show_the_chat(
 }
 
 /// Newest at the bottom of `zone`. Takes no input.
-fn float_the_latest(ctx: &egui::Context, log: &ChatLog, now: f32, zone: egui::Rect) {
+fn float_the_latest(ctx: &egui::Context, log: &ChatLog, now: f32, zone: egui::Rect, floated: &mut Vec<Floated>) {
+    let language = crate::common::lang::generation();
+    let width = zone.width();
+    let pixels_per_point = ctx.pixels_per_point();
+    floated.retain(|kept| {
+        now - kept.line.at < SHOWN_SECONDS
+            && kept.width == width
+            && kept.language == language
+            && kept.pixels_per_point == pixels_per_point
+    });
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Background, egui::Id::new("chat_log")));
     let mut bottom = zone.max.y;
     for logged in log.lines.iter().rev().take(CLOSED_LINES) {
@@ -231,15 +252,26 @@ fn float_the_latest(ctx: &egui::Context, log: &ChatLog, now: f32, zone: egui::Re
             break;
         }
         let alpha = (left / FADE_SECONDS).clamp(0.0, 1.0);
-        let galley = ctx.fonts_mut(|fonts| fonts.layout_job(line(&logged.entry, alpha, zone.width())));
+        let galley = match floated.iter().find(|kept| kept.line == *logged) {
+            Some(kept) => kept.galley.clone(),
+            None => {
+                let galley = ctx.fonts_mut(|fonts| fonts.layout_job(line(&logged.entry, 1.0, width)));
+                floated.push(Floated { line: logged.clone(), width, language, pixels_per_point, galley: galley.clone() });
+                galley
+            }
+        };
         let top = bottom - galley.size().y;
         if top < zone.min.y {
             break;
         }
         let at = egui::pos2(zone.min.x, top);
-        let shadow = egui::Color32::from_black_alpha((220.0 * alpha) as u8);
-        painter.galley_with_override_text_color(at + egui::vec2(1.0, 1.0), galley.clone(), shadow);
-        painter.galley(at, galley, egui::Color32::WHITE);
+        let shadow = egui::Color32::from_black_alpha(220);
+        painter.add(
+            egui::epaint::TextShape::new(at + egui::vec2(1.0, 1.0), galley.clone(), shadow)
+                .with_override_text_color(shadow)
+                .with_opacity_factor(alpha),
+        );
+        painter.add(egui::epaint::TextShape::new(at, galley, egui::Color32::WHITE).with_opacity_factor(alpha));
         bottom = top;
     }
 }

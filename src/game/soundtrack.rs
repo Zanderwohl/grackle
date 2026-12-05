@@ -258,6 +258,9 @@ fn play_cues(
     lan: Res<OnLan>,
     playing: Query<Entity, With<Soundtrack>>,
 ) {
+    if cues.is_empty() {
+        return;
+    }
     let mut playing: Vec<Entity> = playing.iter().collect();
     for cue in cues.read() {
         if !starts(cue.start, !playing.is_empty()) {

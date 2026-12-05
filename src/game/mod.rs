@@ -1,3 +1,4 @@
+use bevy::ecs::system::SystemChangeTick;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 
@@ -189,6 +190,7 @@ impl Plugin for GamePlugin {
             )
 
             .init_resource::<CollisionWorld>()
+            .init_resource::<CollisionBuilt>()
             .init_resource::<MovementRules>()
             .init_resource::<NextPlayerId>()
             // Owned by `SkeletonPlugin`, initialized here too because the
@@ -342,6 +344,8 @@ fn leave_a_round_without_a_server(
 fn enter_play(
     mut commands: Commands,
     mut collision: ResMut<CollisionWorld>,
+    mut built: ResMut<CollisionBuilt>,
+    ticks: SystemChangeTick,
     volumes: MapVolumes,
     stairs: Query<&Stairs>,
     mut editor_cameras: Query<&mut Camera, With<Multicam>>,
@@ -349,7 +353,7 @@ fn enter_play(
     // First: `give_bodies_to_whoever_needs_one` asks it where a body can stand
     // on the next Update.
     let volumes = volumes.volumes();
-    rebuild_collision(&mut collision, &volumes, &stairs);
+    rebuild_collision(&mut collision, &mut built, ticks.this_run(), &volumes, &stairs);
 
     // A new match is a new player: dropping the identity makes the next body
     // allocate a fresh id. Dying inside a match keeps it. A new match turns
@@ -408,30 +412,60 @@ pub(crate) fn set_cursor_captured(
     });
 }
 
-#[allow(clippy::type_complexity)]
+/// What `CollisionWorld` was last built from. `Changed` filters would see, on a round's first
+/// tick, every room edited since the last round, and rebuild what `enter_play` just built.
+#[derive(Resource, Default)]
+pub(crate) struct CollisionBuilt {
+    at: bevy::ecs::change_detection::Tick,
+    /// Rooms and blocks, then flights: a removal shows only as a smaller count, since a removed
+    /// component has no tick.
+    volumes: usize,
+    stairs: usize,
+    rebuilds: u32,
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn rebuild_collision_when_rooms_change(
     mut collision: ResMut<CollisionWorld>,
-    changed: Query<(), Or<(Changed<Room>, Changed<Block>, Changed<VolumeOrder>, Changed<Stairs>)>>,
-    mut removed_rooms: RemovedComponents<Room>,
-    mut removed_blocks: RemovedComponents<Block>,
-    mut removed_stairs: RemovedComponents<Stairs>,
+    mut built: ResMut<CollisionBuilt>,
+    ticks: SystemChangeTick,
+    rooms: Query<Ref<Room>>,
+    blocks: Query<Ref<Block>>,
+    orders: Query<Ref<VolumeOrder>>,
+    flights: Query<Ref<Stairs>>,
     volumes: MapVolumes,
     stairs: Query<&Stairs>,
 ) {
-    // Drained either way, or a removal seen on a frame with a change is seen
-    // again next frame.
-    let removed = removed_rooms.read().count() + removed_blocks.read().count() + removed_stairs.read().count() > 0;
-    if changed.is_empty() && !removed {
+    let this_run = ticks.this_run();
+    let since = |changed: bevy::ecs::change_detection::Tick| changed.is_newer_than(built.at, this_run);
+    // A room removed and another added in one frame leaves the count alone, but the new one's
+    // tick is newer.
+    let changed = rooms.iter().any(|room| since(room.last_changed()))
+        || blocks.iter().any(|block| since(block.last_changed()))
+        || orders.iter().any(|order| since(order.last_changed()))
+        || flights.iter().any(|flight| since(flight.last_changed()))
+        || rooms.iter().len() + blocks.iter().len() != built.volumes
+        || flights.iter().len() != built.stairs;
+    if !changed {
+        // Kept current, or a stored tick hours old wraps and a later change reads as older.
+        built.at = this_run;
         return;
     }
-    rebuild_collision(&mut collision, &volumes.volumes(), &stairs);
+    rebuild_collision(&mut collision, &mut built, this_run, &volumes.volumes(), &stairs);
 }
 
 /// From the features' components rather than the baked meshes, so a flight collides as soon as
 /// it is placed.
-fn rebuild_collision(collision: &mut CollisionWorld, volumes: &[Volume], stairs: &Query<&Stairs>) {
+fn rebuild_collision(
+    collision: &mut CollisionWorld,
+    built: &mut CollisionBuilt,
+    at: bevy::ecs::change_detection::Tick,
+    volumes: &[Volume],
+    stairs: &Query<&Stairs>,
+) {
     let stairs: Vec<_> = stairs.iter().map(|flight| flight.0).collect();
     collision.rebuild_map(volumes, &stairs);
+    *built = CollisionBuilt { at, volumes: volumes.len(), stairs: stairs.len(), rebuilds: built.rebuilds + 1 };
 }
 
 #[cfg(test)]
@@ -521,6 +555,32 @@ mod tests {
 
     fn room(min: Vec3, max: Vec3) -> Room {
         Room::new(min, max)
+    }
+
+    /// `enter_play` builds collision; the round's first tick must not build it again for rooms the
+    /// editor touched before the round, but must for one changed or removed during it.
+    #[test]
+    fn collision_is_built_once_at_round_start_and_again_on_a_change() {
+        let mut app = headless(&[room(Vec3::new(-5.0, 0.0, -5.0), Vec3::new(5.0, 4.0, 5.0))]);
+        let extra = app.world_mut().spawn(room(Vec3::new(5.0, 0.0, -2.0), Vec3::new(9.0, 3.0, 2.0))).id();
+        app.update();
+        app.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::Play);
+        app.update();
+        let rebuilds = |app: &App| app.world().resource::<CollisionBuilt>().rebuilds;
+        let entered = rebuilds(&app);
+
+        tick(&mut app, 2);
+        assert_eq!(rebuilds(&app), entered, "the first ticks rebuilt what entering Play built");
+
+        app.world_mut().get_mut::<Room>(extra).unwrap().set_changed();
+        tick(&mut app, 1);
+        let changed = rebuilds(&app);
+        assert_eq!(changed, entered + 1, "a room changed in the round did not rebuild collision");
+
+        app.world_mut().despawn(extra);
+        tick(&mut app, 1);
+        assert_eq!(rebuilds(&app), changed + 1, "a room removed in the round did not rebuild collision");
+        assert_eq!(app.world().resource::<CollisionBuilt>().volumes, 1);
     }
 
     /// F5 swaps the map editor and Play, and does nothing from the prop editor. From Play it goes

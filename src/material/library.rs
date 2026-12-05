@@ -241,10 +241,6 @@ pub fn run_bakes(
     library.baking = Some((name, task));
 }
 
-/// Every frame rather than on change: a slot's material can arrive late (a bake that waited
-/// for the device) or go away (a name cleared), and there are three slots a room. A slot painted
-/// [`SKYBOX`] swaps its `StandardMaterial` for the [`Sky`]; one painted [`PIT`] takes the [`Pit`].
-#[allow(clippy::too_many_arguments)]
 /// The materials the server's manifest lists, one at a time, so a room drawn after joining finds
 /// each baked. A name leaves the list once its bake has landed.
 pub fn bake_a_material_for_joining(mut build: ResMut<crate::common::joining::JoinBuild>, mut library: ResMut<MaterialLibrary>) {
@@ -260,6 +256,21 @@ pub fn bake_a_material_for_joining(mut build: ResMut<crate::common::joining::Joi
     build.current = Some((crate::common::resource::ResourceKind::Material, name));
 }
 
+/// What decided the last pass of [`paint_rooms`].
+#[derive(Default)]
+pub struct Painted {
+    /// A pass has run, so a frame where nothing below changed can be skipped.
+    once: bool,
+    /// A slot was left waiting for its material, so the next frame looks again.
+    waiting: bool,
+    /// The camera filter's plain white was in force.
+    white: bool,
+}
+
+/// Runs on a frame where something a slot's paint depends on changed, and on every frame while a
+/// slot waits for a bake. A slot painted [`SKYBOX`] swaps its `StandardMaterial` for the [`Sky`];
+/// one painted [`PIT`] takes the [`Pit`].
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn paint_rooms(
     mut commands: Commands,
     mut library: ResMut<MaterialLibrary>,
@@ -270,9 +281,44 @@ pub fn paint_rooms(
     pit: Res<Pit>,
     rooms: Query<(&RoomSurfaces, Option<&Side>)>,
     parts: Query<(Entity, &RoomSlotMesh, Option<&MeshMaterial3d<StandardMaterial>>, Has<MeshMaterial3d<SkyMaterial>>)>,
+    changed_rooms: Query<(), (With<RoomSurfaces>, Or<(Changed<RoomSurfaces>, Changed<Side>)>)>,
+    changed_parts: Query<
+        (),
+        (
+            With<RoomSlotMesh>,
+            Or<(Changed<RoomSlotMesh>, Changed<MeshMaterial3d<StandardMaterial>>, Changed<MeshMaterial3d<SkyMaterial>>)>,
+        ),
+    >,
+    (mut lost_sides, mut lost_surfaces, mut lost_materials, mut lost_skies): (
+        RemovedComponents<Side>,
+        RemovedComponents<RoomSurfaces>,
+        RemovedComponents<MeshMaterial3d<StandardMaterial>>,
+        RemovedComponents<MeshMaterial3d<SkyMaterial>>,
+    ),
     mut light_only: crate::common::camera_filter::LightOnly,
+    mut painted: Local<Painted>,
 ) {
     let white = light_only.white(&mut standard);
+    // Drained either way, or a removal seen on a skipped frame is seen again later.
+    let lost = lost_sides.read().count()
+        + lost_surfaces.read().count()
+        + lost_materials.read().count()
+        + lost_skies.read().count()
+        > 0;
+    let dirty = !painted.once
+        || painted.waiting
+        || painted.white != white.is_some()
+        || lost
+        || library.is_changed()
+        || palette.is_changed()
+        || sky.is_changed()
+        || pit.is_changed()
+        || !changed_rooms.is_empty()
+        || !changed_parts.is_empty();
+    if !dirty {
+        return;
+    }
+    *painted = Painted { once: true, waiting: false, white: white.is_some() };
     for (entity, part, drawn, drawn_as_sky) in &parts {
         let named =
             rooms.get(part.room).ok().and_then(|(surfaces, side)| palette.paint(surfaces, part.slot, side.copied()));
@@ -311,6 +357,7 @@ pub fn paint_rooms(
         };
         // What it shows until its material lands: what it had, else the bake's plain material,
         // rather than the default flashing up in between.
+        painted.waiting |= wanted.is_none();
         let wanted = match (wanted, drawn) {
             (Some(wanted), _) => wanted,
             (None, Some(drawn)) if !drawn_as_sky => drawn.0.clone(),

@@ -99,8 +99,7 @@ impl PropShape {
     }
 
     /// Whether the ray passes within `range` through this shape's bounds, grown by more than
-    /// rounding. Every hit lies in them, so most rays on a map are answered here, before the
-    /// shape's own planes.
+    /// rounding. Cheaper than the shape's planes, and every hit lies inside the bounds.
     fn ray_reaches_bounds(&self, ray: &Ray3d, range: f32) -> bool {
         const SLACK: f32 = 1.0e-3;
         let (low, high) = self.bounds();

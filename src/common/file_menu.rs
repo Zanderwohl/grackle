@@ -239,7 +239,7 @@ impl DiscardQuestion {
         }
     }
 
-    /// Whether an action is held and the question up.
+    /// Whether an action waits on the question and the question is up.
     pub fn is_up(&self) -> bool {
         self.held.is_some()
     }

@@ -328,6 +328,9 @@ struct Layout {
     window_since: f32,
     /// Seconds the cards' flights are timed by: real time, but never more than [`MOST_STEP`] a frame.
     clock: f32,
+    /// This frame's cards and kept-clear boxes, kept so a frame allocates nothing.
+    shown: Vec<(Handle<Image>, Spot)>,
+    seen_taken: Vec<Rect>,
 }
 
 pub struct PostcardHudPlugin;
@@ -349,18 +352,17 @@ pub(crate) struct Wanted {
 
 /// In order of priority: the map's first two, the tip, the rest of the map's, then the stats,
 /// which are up when the map's cards are.
-fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, wanted: Wanted) -> Vec<(Handle<Image>, Spot)> {
-    let mut shown: Vec<(Handle<Image>, Spot)> = match wanted.map {
-        true => map.iter().map(|card| (card.clone(), Spot::Map)).collect(),
-        false => Vec::new(),
-    };
+fn shown_cards(shown: &mut Vec<(Handle<Image>, Spot)>, map: &[Handle<Image>], liminal: &LiminalPostcards, wanted: Wanted) {
+    shown.clear();
+    if wanted.map {
+        shown.extend(map.iter().map(|card| (card.clone(), Spot::Map)));
+    }
     if let Some(tip) = liminal.tip().filter(|_| wanted.tip) {
         shown.insert(shown.len().min(2), (tip.clone(), Spot::BottomMiddle));
     }
     if let Some(stats) = liminal.stats().filter(|_| wanted.map) {
         shown.push((stats.clone(), Spot::Stats));
     }
-    shown
 }
 
 pub(crate) fn wanted(phase: Option<MatchPhase>, held: &MouseHeld) -> Wanted {
@@ -402,18 +404,17 @@ fn show_the_postcards(
     // While a tip prints, what is up stays up, so a tip landing a moment after the cards does not
     // fly them all out and in again.
     let wanted = wanted(phase_of(&phase), &held);
-    let shown = match wanted {
-        Wanted { map: false, tip: false } => Vec::new(),
-        _ if liminal.printing() => layout.pictures.clone(),
-        _ => shown_cards(printed.as_ref().map_or(&[][..], |printed| printed.cards()), &liminal, wanted),
+    let mut shown = std::mem::take(&mut layout.shown);
+    match wanted {
+        Wanted { map: false, tip: false } => shown.clear(),
+        _ if liminal.printing() => shown.clone_from(&layout.pictures),
+        _ => shown_cards(&mut shown, printed.as_ref().map_or(&[][..], |printed| printed.cards()), &liminal, wanted),
+    }
+    let Ok(window) = windows.single() else {
+        layout.shown = shown;
+        return;
     };
-    let Ok(window) = windows.single() else { return };
     let window = window.size();
-    let taken: Vec<Rect> = kept_clear
-        .iter()
-        .filter(|(_, _, visible)| visible.get())
-        .filter_map(|(computed, transform, _)| screen_rect(computed, transform))
-        .collect();
 
     let real = time.elapsed_secs();
     if layout.seen_window != window {
@@ -423,6 +424,20 @@ fn show_the_postcards(
     let settled = real - layout.window_since >= SETTLE_SECONDS;
     layout.clock += time.delta_secs().min(MOST_STEP);
     let now = layout.clock;
+
+    // No card is up or leaving, so there is nothing to lay out.
+    if shown.is_empty() && layout.pictures.is_empty() && roots.is_empty() {
+        layout.shown = shown;
+        return;
+    }
+    let mut taken = std::mem::take(&mut layout.seen_taken);
+    taken.clear();
+    taken.extend(
+        kept_clear
+            .iter()
+            .filter(|(_, _, visible)| visible.get())
+            .filter_map(|(computed, transform, _)| screen_rect(computed, transform)),
+    );
 
     for (entity, root) in &roots {
         if root.leaving_until.is_some_and(|until| now >= until) {
@@ -436,7 +451,7 @@ fn show_the_postcards(
                 image.image = picture.clone();
             }
         }
-        layout.pictures = shown.clone();
+        layout.pictures.clone_from(&shown);
     }
     if layout.pictures != shown || (staying == 0) == !shown.is_empty() {
         for (_, mut root) in &mut roots {
@@ -453,10 +468,10 @@ fn show_the_postcards(
                 card.flight = Flight { from, to: from.below(window), started, seconds: FLY_OUT_SECONDS, ease: ease_in_quart };
             }
         }
-        layout.pictures = shown.clone();
+        layout.pictures.clone_from(&shown);
         layout.window = window;
         layout.cards = lay_out(window, &taken, &spots(&shown));
-        layout.taken = taken;
+        layout.taken.clone_from(&taken);
         if !shown.is_empty() {
             fly_in(&mut commands, &layout, &shown, window, now);
         }
@@ -472,7 +487,7 @@ fn show_the_postcards(
     {
         layout.window = window;
         layout.cards = lay_out(window, &taken, &spots(&shown));
-        layout.taken = taken;
+        layout.taken.clone_from(&taken);
         for (mut card, ..) in cards.iter_mut().filter(|(card, ..)| !card.leaving) {
             let from = card.flight.at(now);
             let to = layout.cards.get(card.index).copied().flatten().unwrap_or_else(|| from.below(window));
@@ -496,6 +511,8 @@ fn show_the_postcards(
             transform.rotation = rotation;
         }
     }
+    layout.shown = shown;
+    layout.seen_taken = taken;
 }
 
 /// The same cards in the same spots, some showing a new picture, as a tip printed again.
@@ -561,6 +578,12 @@ fn put_the_postcards_away(mut commands: Commands, roots: Query<Entity, With<Post
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn shown_cards(map: &[Handle<Image>], liminal: &LiminalPostcards, wanted: Wanted) -> Vec<(Handle<Image>, Spot)> {
+        let mut shown = Vec::new();
+        super::shown_cards(&mut shown, map, liminal, wanted);
+        shown
+    }
 
     const WINDOW: Vec2 = Vec2::new(1280.0, 720.0);
 

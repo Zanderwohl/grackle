@@ -113,7 +113,7 @@ impl Grid {
     /// the fraction of the segment at which it enters that cell, until `visit` answers true. The
     /// shapes too big to file come first, at zero; a segment that cannot be walked offers every
     /// shape at once, at zero. A shape filed in several of the cells crossed is offered only in
-    /// the first: a floor slab spans dozens, and a long ray would test it in each.
+    /// the first, since a floor slab spans dozens of cells.
     pub fn along(&self, from: Vec3, to: Vec3, mut visit: impl FnMut(f32, &mut dyn Iterator<Item = u32>) -> bool) {
         if visit(0.0, &mut self.everywhere.iter().copied()) {
             return;
