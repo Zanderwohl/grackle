@@ -2644,7 +2644,9 @@ carry it.
 **`write_client_inputs` is the only place an edge is consumed.** It runs in
 `FixedPreUpdate` inside Lightyear's `WriteClientInputs` set, copies the latch
 onto the local body's `Inputs`, and clears `jump`, `attack` and `select` from
-the latch. Level fields — movement, sprint, aim — are carried across, since
+the latch. **In a frame of several ticks the press goes to the last one**, and the
+earlier ticks carry what is held and no press: a frame's ticks are sent together
+when it ends, so after a long frame the server has already run the first. Level fields — movement, sprint, aim — are carried across, since
 `gather_input` reassigns them every frame and the latest reading is the right
 one.
 
@@ -4217,7 +4219,9 @@ lands.
 ([`src/game/input_guard.rs`](src/game/input_guard.rs), bodies with
 `ControlledBy` only): non-finite aim or movement becomes the last sane value,
 pitch is clamped to `PITCH_LIMIT`, yaw wrapped to `(-π, π]` and movement held to
-length 1. A client wraps its own yaw the same way in `write_client_inputs`, so
+length 1. **A tick whose input was late or lost repeats what is held and no press**: Lightyear
+fills it with the last input it has, so the guard clears the presses (`PlayerInput::clear_presses`,
+the list the latch is cleared by) when the body's `InputBuffer` has nothing for the tick. A client wraps its own yaw the same way in `write_client_inputs`, so
 the yaw it predicts with is the yaw the server steps with; the latch itself
 stays unwrapped, since the taunt view measures how far it moved each frame.
 
@@ -4270,6 +4274,9 @@ others in **`PlayerInput::behind`** — an offset, not a tick, measured once a f
 input compression can send it as unchanged. `sanitize_inputs` holds it to the
 link's **`rewind_window`**: its measured round trip, four times its jitter, two
 ticks of input lead, the render delay and 6 ticks of margin, at most `REWIND_TICKS`.
+Everything with `Hitboxes` is recorded, breakables and grid bodies included, since a target with
+no history at the tick seen is left out. `behind` is measured from the next tick to run, the one a
+press seen on this frame is applied on.
 `fire_hitscan`, `swing` and `fire_flame` take their targets from **`Rewind`**, a
 `SystemParam` that answers each shooter's boxes `behind` ticks before the tick the
 shot is checked on (`boxes_into`, into a buffer the system keeps), leaving out a

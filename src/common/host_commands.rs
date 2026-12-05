@@ -184,6 +184,12 @@ fn send_what_changed(
             || (sent.since >= RESEND_INTERVAL && sent.map_changed))
     {
         sent.map_changed = false;
+        // Also when nothing differs: the panels mark the metadata changed every frame, which
+        // would otherwise encode the map every frame once the interval had passed.
+        let asked_for = sent.map.is_none() || sent.asked.is_some();
+        if !asked_for {
+            sent.since = 0.0;
+        }
         match crate::editor::save::to_text(timeline, metadata) {
             Ok(text) => {
                 let map = HostMap {

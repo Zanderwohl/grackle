@@ -712,3 +712,62 @@ A read-only review of A–F found these; each was confirmed by reading the code 
 - [x] A manifest rebuild no longer copies the round's map and the printed cards: their sources
       are `Source::Round` and `Source::Postcard(slot)`, read where they are kept when sent.
 - [x] `class_choice`, `picking` and `soundtrack`'s sync plugins call `channels::ensure`.
+
+## Second review
+
+A second read of A–F, with two end-to-end measurements. Fixed:
+
+- [x] **A remote client could not shoot a breakable or a grid body.** `record_hitboxes` kept a
+      `HitboxHistory` only for `Player` bodies, and `Rewind` leaves out a target with no history at
+      the tick seen. The host's window is a client too, so on a hosted server no hitscan, melee
+      or flame reached a crate. Everything with `Hitboxes` is recorded now
+      (`a_breakable_is_recorded_and_so_can_be_shot_by_a_remote_client`).
+- [x] **A tick whose input was late or lost fired the last press again.** Lightyear's server fills
+      such a tick with the last input it has, and its native `decay_tick` does nothing, so
+      `attack`, `humiliate`, `taunt` and the rest repeated: a semi-automatic weapon fired again
+      once its interval ran out, and humiliation toggled every tick. `sanitize_inputs` clears the
+      presses (`PlayerInput::clear_presses`, the list `write_client_inputs` clears from the latch)
+      on a tick the body's `InputBuffer` has nothing for
+      (`a_tick_whose_input_never_arrived_repeats_what_is_held_and_no_press`).
+- [x] **`behind` was measured (1 − overstep) ticks short.** It compared the render tick with the
+      last tick run plus the overstep, but a press seen on a frame is applied on the next tick to
+      run, so the server checked a shot half a tick later than it was drawn, on average. Measured
+      from the next tick now.
+- [x] **A phase statement could go out ahead of the mode.** The phase senders had no order
+      against `AnnounceMode`; a client that reads a phase while it believes the server is not
+      playing drops it, and the phase is restated only on a change. They run after it now.
+- [x] **The host's window could encode the map every frame.** The panels mark `MapMetadata`
+      changed every frame, and `send_what_changed` reset its interval only on a real send. It
+      resets whenever it encodes.
+- [x] **Rollback depth.** `max_rollback_ticks` was Lightyear's 20, which a link passes at about
+      130 ms each way; a rollback past it is skipped. Now 32, as `REWIND_TICKS`.
+- [x] Lightyear logs each late input that differs from its guess at `error!` with the whole input
+      buffer (target `lightyear_debug::input`); the app binary's log filter turns that target off.
+- [x] **A press made during a long client frame could be lost.** `write_client_inputs` gave a
+      press to the frame's first tick. A frame's ticks are sent together when it ends, so after a
+      hitch longer than the client's lead the server had already run that tick. A press now goes
+      to the frame's last tick (`Time<Fixed>`'s overstep is under a timestep), and the earlier
+      ticks carry what is held and no press, so nothing fires twice
+      (`a_press_goes_to_the_last_tick_of_its_frame`). Below 64 fps a press lands up to a frame's
+      worth of ticks later than before.
+
+Measured: `a_predicted_client_moving_alone_is_not_rolled_back` (remote client at 50 ms each way
+with 5 ms of jitter, strafing, hopping, crouching and turning the mouse for 5 s, 28 m): 0 rollbacks
+and no drawn correction. That is area D's "done when", end to end.
+
+Found and left:
+
+- **Resource sync, rare paths.** A `Want` for the file being sent is ignored, so a manifest that
+  drops and restores a file mid-transfer makes the client give the file up after four tries
+  (`take_wants`, `read_chunks`); a queued file that cannot be read is skipped without a manifest
+  rebuild, so the client waits for it forever (`next_chunk`).
+- **Remote clients keep netcode's 3 s timeout**, so a client frame or a server update longer than
+  that drops the link. Only the host's link has none.
+- Map broadcasts and manifests also go to the host's own link, which never reads them. The
+  resource closure runs on the server's tick thread at each round start; not measured.
+- Input redundancy is Lightyear's default 5 ticks (78 ms); a longer loss burst falls back to the
+  repeated input above.
+- Closing a hosted server and hosting again within a second can fail to bind, since a thread still
+  in an update is detached with the port held.
+- Not predicted, by design: knockback on a client's own body (a rocket jump starts a round trip
+  late and is then corrected).

@@ -153,7 +153,13 @@ impl Plugin for NetTransportPlugin {
             .add_plugins(crate::common::net_stats::NetStatsPlugin)
             // Prediction is gated on this resource existing, so it stays: a
             // host now may be a client after the next menu click.
-            .insert_resource(PredictionManager { correction_policy: correction_policy(), ..default() })
+            // 32 ticks, as far as a shot is rewound: Lightyear's 20 is passed at about 130 ms each
+            // way, and a rollback past the limit is skipped, leaving the prediction uncorrected.
+            .insert_resource(PredictionManager {
+                correction_policy: correction_policy(),
+                rollback_policy: lightyear::prediction::prelude::RollbackPolicy { max_rollback_ticks: crate::game::remote_time::REWIND_TICKS as u16, ..default() },
+                ..default()
+            })
             .init_resource::<NetStatus>()
             .add_message::<LinkLost>()
             .init_resource::<OpenPending>()

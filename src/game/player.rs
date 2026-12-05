@@ -262,6 +262,24 @@ pub struct PlayerInput {
 }
 
 impl PlayerInput {
+    /// Drop what one tick consumes, keeping what is held: movement, sprint, crouch and aim.
+    /// The latch after each tick, and the authority on a tick whose input never arrived, where
+    /// Lightyear repeats the last input and would fire a press again.
+    pub fn clear_presses(&mut self) {
+        self.jump = false;
+        self.attack = false;
+        self.alt_attack = false;
+        self.reload = false;
+        self.humiliate = false;
+        self.taunt = None;
+        self.suicide = false;
+        self.explode = false;
+        self.ignite = false;
+        self.behead = false;
+        self.spray = false;
+        self.select = None;
+    }
+
     /// Let go of every control without forgetting where you were looking.
     ///
     /// A key held as the pause menu opens would otherwise stay held. Aim is
@@ -699,9 +717,23 @@ pub fn gather_aim(
 /// fire on respawning.
 pub fn write_client_inputs(
     mut latch: ResMut<InputLatch>,
+    fixed: Option<Res<Time<Fixed>>>,
     render: Option<Res<crate::game::remote_time::RenderTick>>,
     input: Option<Single<&mut Inputs, With<LocalPlayer>>>,
 ) {
+    // A frame's ticks are sent together when it ends, so after a long frame its first ticks
+    // reach a server that has already run them. A press goes to the frame's last tick, the one
+    // furthest ahead of the server; the earlier ticks carry what is held and no press.
+    let more_ticks_follow = fixed.is_some_and(|fixed| fixed.overstep() >= fixed.timestep());
+    if more_ticks_follow {
+        if let Some(input) = input {
+            let behind = render.map_or(0, |render| render.behind());
+            let mut held = PlayerInput { yaw: crate::game::input_guard::wrap_yaw(latch.0.yaw), behind, ..latch.0 };
+            held.clear_presses();
+            input.into_inner().0 = held;
+        }
+        return;
+    }
     if let Some(input) = input {
         // Wrapped as the server's input guard wraps it, so the yaw this body is predicted with
         // is the one the server steps it with. The latch is left whole: the taunt view measures
@@ -711,18 +743,7 @@ pub fn write_client_inputs(
         input.into_inner().0 = wrapped;
     }
 
-    latch.0.jump = false;
-    latch.0.attack = false;
-    latch.0.alt_attack = false;
-    latch.0.reload = false;
-    latch.0.humiliate = false;
-    latch.0.taunt = None;
-    latch.0.suicide = false;
-    latch.0.explode = false;
-    latch.0.ignite = false;
-    latch.0.behead = false;
-    latch.0.spray = false;
-    latch.0.select = None;
+    latch.0.clear_presses();
 }
 
 /// Turn every body to the yaw it is carrying.
@@ -1333,6 +1354,32 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+
+    /// Breaks if a press goes to a frame's first tick, which a server has already run after a
+    /// long frame, or to more than one tick.
+    #[test]
+    fn a_press_goes_to_the_last_tick_of_its_frame() {
+        let mut world = World::new();
+        world.insert_resource(InputLatch(PlayerInput { attack: true, sprint: true, ..default() }));
+        world.insert_resource(Time::<Fixed>::from_hz(64.0));
+        let body = world.spawn((LocalPlayer, Inputs::default())).id();
+        let step = world.resource::<Time<Fixed>>().timestep();
+        let mut fired = Vec::new();
+        // Three ticks in one frame: the overstep left as each runs is two steps, one, none.
+        for left in [2, 1, 0] {
+            let mut fixed = world.resource_mut::<Time<Fixed>>();
+            let overstep = fixed.overstep();
+            fixed.discard_overstep(overstep);
+            fixed.accumulate_overstep(step * left);
+            world.run_system_once(write_client_inputs).unwrap();
+            let input = world.get::<Inputs>(body).unwrap().0;
+            assert!(input.sprint, "what is held was dropped on a tick");
+            fired.push(input.attack);
+        }
+        assert_eq!(fired, [false, false, true]);
+        assert!(!world.resource::<InputLatch>().0.attack, "the press outlived its frame");
+    }
+
     use crate::tool::room::Room;
 
     /// Breaks if a spectator camera's width outlives looking through it.

@@ -200,8 +200,8 @@ impl RenderTick {
         self.behind
     }
 
-    /// `ours` is this machine's fractional tick at the same moment as the render tick. Once a
-    /// frame rather than per input, so it repeats and Lightyear's input compression applies.
+    /// `ours` is the tick this frame's first input is applied on. Once a frame rather than per
+    /// input, so it repeats and Lightyear's input compression applies.
     pub fn measure_behind(&mut self, ours: f64) {
         self.behind = self.at.map_or(0, |at| (ours - at).round().clamp(0.0, u8::MAX as f64) as u8);
     }
@@ -273,16 +273,17 @@ pub fn forget_the_render_tick(role: Option<Res<crate::common::net::NetRole>>, mu
 
 fn advance_the_render_tick(
     time: Res<Time>,
-    fixed: Res<Time<Fixed>>,
     timeline: Option<Res<LocalTimeline>>,
     checkpoints: Option<Res<ReplicationCheckpointMap>>,
     updates: Option<Res<ServerUpdateTick>>,
     mutations: Option<Res<ServerMutateTicks>>,
     mut render: ResMut<RenderTick>,
 ) {
-    // Both as of the end of the last frame's fixed loop, before this frame moves either.
+    // The render tick is still where the last frame drew the others, and a press seen on that
+    // frame is applied on the next tick to run. Measured from the last tick plus the overstep
+    // instead, the server checked a shot (1 - overstep) ticks later than it was drawn.
     if let Some(timeline) = timeline {
-        render.measure_behind(timeline.tick().0 as f64 + fixed.overstep_fraction() as f64);
+        render.measure_behind(timeline.tick().0 as f64 + 1.0);
     }
     let newest = checkpoints.and_then(|checkpoints| crate::common::net_events::applied_tick(&checkpoints, updates.as_deref(), mutations.as_deref()));
     render.advance(newest, time.delta_secs_f64());
@@ -386,10 +387,12 @@ impl HitboxHistory {
     }
 }
 
+/// Everything with boxes, not only players: [`Rewind`] leaves out a target with no history at the
+/// tick seen, so a breakable or a grid body without one could not be shot by a remote client.
 fn record_hitboxes(
     mut commands: Commands,
     timeline: Option<Res<LocalTimeline>>,
-    mut bodies: Query<(Entity, &Hitboxes, Option<&mut HitboxHistory>), With<Player>>,
+    mut bodies: Query<(Entity, &Hitboxes, Option<&mut HitboxHistory>)>,
 ) {
     let Some(tick) = timeline.map(|timeline| timeline.tick()) else { return };
     for (body, boxes, history) in &mut bodies {
@@ -593,6 +596,23 @@ mod tests {
         let _respawned = with_history(&mut world, 97..100);
         let _unrecorded = world.spawn(boxes_at(3.0)).id();
         assert_eq!(rewound(&mut world, shooter), [(old, boxes_at(95.0))]);
+    }
+
+    /// Breaks if only players are recorded: a remote client's shot then passes through crates.
+    #[test]
+    fn a_breakable_is_recorded_and_so_can_be_shot_by_a_remote_client() {
+        use crate::game::player::PlayerInput;
+        let mut app = App::new();
+        app.insert_resource(timeline_at(100)).add_systems(Update, record_hitboxes);
+        let owner = app.world_mut().spawn_empty().id();
+        let mut inputs = Inputs::default();
+        inputs.0 = PlayerInput { behind: 1, ..default() };
+        let shooter = app.world_mut().spawn((inputs, ControlledBy { owner, lifetime: Default::default() })).id();
+        let crate_ = app.world_mut().spawn(boxes_at(4.0)).id();
+        app.update();
+        app.insert_resource(timeline_at(101));
+        app.update();
+        assert_eq!(rewound(app.world_mut(), shooter), [(crate_, boxes_at(4.0))]);
     }
 
     #[test]

@@ -94,7 +94,11 @@ impl Plugin for MatchPhaseSyncPlugin {
             .add_systems(
                 Update,
                 (
-                    (announce_the_phase, tell_new_clients_the_phase, send_the_countdown).in_set(crate::common::net::NetSystems::Authority),
+                    // After the mode on the same ordered channel: a client drops a phase it hears while it
+                    // believes the server is not playing, and the phase is only restated on a change.
+                    (announce_the_phase, tell_new_clients_the_phase, send_the_countdown)
+                        .after(crate::common::match_state::AnnounceMode)
+                        .in_set(crate::common::net::NetSystems::Authority),
                     hear_the_server.after(crate::common::match_state::FollowTheServer),
                 ),
             );

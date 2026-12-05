@@ -967,6 +967,110 @@ fn a_shot_hits_the_body_as_its_shooter_saw_it() {
     assert!(outside > 0, "every hit was inside the boxes as they stand now, so nothing was rewound");
 }
 
+/// What the remote client's prediction cost it while it moved.
+#[derive(Default, Clone, Copy, Debug)]
+struct Prediction {
+    frames: u32,
+    first_rollbacks: Option<(u32, u32)>,
+    rollbacks: u32,
+    rollback_ticks: u32,
+    largest_correction: f32,
+    travelled_from: Option<Vec3>,
+    travelled: f32,
+}
+
+static PREDICTION: Mutex<Option<Prediction>> = Mutex::new(None);
+/// Its own flag: the tests run at once, and `MEASURING` is the drawing tests'.
+static PREDICTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn note_the_prediction(
+    metrics: Option<Res<lightyear::prediction::diagnostics::PredictionMetrics>>,
+    ours: Query<(&PhysicsBody, Option<&crate::game::correction::DrawnCorrection>), With<LocalPlayer>>,
+) {
+    let (Some(metrics), Ok((body, correction))) = (metrics, ours.single()) else { return };
+    if !PREDICTING.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let mut noted = PREDICTION.lock().unwrap();
+    let noted = noted.get_or_insert_default();
+    let (first, first_ticks) = *noted.first_rollbacks.get_or_insert((metrics.rollbacks, metrics.rollback_ticks));
+    noted.frames += 1;
+    noted.rollbacks = metrics.rollbacks - first;
+    noted.rollback_ticks = metrics.rollback_ticks - first_ticks;
+    noted.largest_correction = noted.largest_correction.max(correction.map_or(0.0, |correction| correction.position.length()));
+    noted.travelled = body.current.distance(*noted.travelled_from.get_or_insert(body.current));
+}
+
+/// Area D end to end: a remote client 50 ms away with 5 ms of jitter runs, turns the mouse, hops
+/// and crouches for five seconds. Nothing touches it, so the server never disagrees with its
+/// prediction, and every rollback counted here is one the tolerances or the input path caused.
+#[test]
+fn a_predicted_client_moving_alone_is_not_rolled_back() {
+    fn remote_setup(client: &mut App) {
+        client.add_systems(Last, note_the_prediction);
+        client.add_systems(Update, |mut chose: Local<bool>, status: Res<NetStatus>, mode: Res<State<AppMode>>, mut choose: MessageWriter<crate::game::team_choice::ChooseTeam>| {
+            if !*chose && *status == NetStatus::Connected && *mode.get() == AppMode::Play {
+                choose.write(crate::game::team_choice::ChooseTeam {
+                    choice: crate::game::team_choice::TeamChoice::Random,
+                    from: crate::game::respawn::Seat::Choosing,
+                });
+                *chose = true;
+            }
+        });
+    }
+    static STARTED: Mutex<Option<Instant>> = Mutex::new(None);
+    fn remote_frame(world: &mut World, _: f32) {
+        let stood = world.query_filtered::<(), With<LocalPlayer>>().iter(world).next().is_some();
+        let mut keys = world.resource_mut::<ButtonInput<KeyCode>>();
+        keys.release_all();
+        if !stood {
+            return;
+        }
+        let since = STARTED.lock().unwrap().get_or_insert_with(Instant::now).elapsed().as_secs_f32();
+        // Three seconds for the hand-over and its correction to settle, five measured.
+        PREDICTING.store((3.0..8.0).contains(&since), std::sync::atomic::Ordering::Relaxed);
+        if since > 8.0 {
+            return;
+        }
+        // Along the hall, which runs along x.
+        keys.press(KeyCode::KeyD);
+        if since.fract() < 0.3 {
+            keys.press(KeyCode::Space);
+        }
+        if (since * 0.5).fract() > 0.7 {
+            keys.press(KeyCode::ControlLeft);
+        }
+        let mut latch = world.resource_mut::<crate::game::player::InputLatch>();
+        latch.0.yaw = (since * 3.0).sin() * 0.4;
+        latch.0.pitch = (since * 2.0).cos() * 0.5;
+    }
+    *PREDICTION.lock().unwrap() = None;
+    *STARTED.lock().unwrap() = None;
+    run_window_and_remote(
+        40.0,
+        env_or("GRACKLE_LATENCY_MS", 50),
+        env_or("GRACKLE_JITTER_MS", 5),
+        remote_setup,
+        |world, _| {
+            world.resource_mut::<ButtonInput<KeyCode>>().release_all();
+            STARTED.lock().unwrap().is_some_and(|started| started.elapsed() > Duration::from_secs_f32(8.5))
+        },
+        remote_frame,
+    );
+    PREDICTING.store(false, std::sync::atomic::Ordering::Relaxed);
+    let noted = PREDICTION.lock().unwrap().take().unwrap_or_default();
+    eprintln!(
+        "predicted frames {}, travelled {:.1} m, rollbacks {} over {} ticks, largest drawn correction {:.1} mm",
+        noted.frames,
+        noted.travelled,
+        noted.rollbacks,
+        noted.rollback_ticks,
+        noted.largest_correction * 1000.0
+    );
+    assert!(noted.frames > 100 && noted.travelled > 5.0, "the remote moved too little to measure: {noted:?}");
+    assert_eq!(noted.rollbacks, 0, "the server disagreed with a prediction nothing interfered with");
+}
+
 /// The updates the slow server below has run, which stop once it is told to stop.
 static SLOW_UPDATES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 

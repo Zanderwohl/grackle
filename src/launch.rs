@@ -73,7 +73,14 @@ pub fn run() {
                 exit_condition: ExitCondition::OnPrimaryClosed,
                 close_when_requested: true,
             })
-            .set(bevy::log::LogPlugin { level: log_level, custom_layer: crate::common::log_file::layer, ..default() })
+            // Lightyear logs every late input that differs from its guess as an error with the whole
+            // input buffer, which is most late inputs while the mouse moves.
+            .set(bevy::log::LogPlugin {
+                level: log_level,
+                custom_layer: crate::common::log_file::layer,
+                filter: format!("{},lightyear_debug::input=off", bevy::log::DEFAULT_FILTER),
+                ..default()
+            })
             // From the working directory, as the packs are read: Bevy's own default is
             // `CARGO_MANIFEST_DIR`, unset outside `cargo run`, else the executable's folder.
             .set(bevy::asset::AssetPlugin {

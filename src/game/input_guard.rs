@@ -9,6 +9,9 @@ use lightyear::prelude::{ControlledBy, Link};
 
 use crate::game::player::{Inputs, PlayerInput, PITCH_LIMIT};
 
+/// The inputs a client has sent for a body, by tick.
+type ReceivedInputs = lightyear::prelude::input::InputBuffer<Inputs, PlayerInput>;
+
 pub struct InputGuardPlugin;
 
 impl Plugin for InputGuardPlugin {
@@ -37,11 +40,20 @@ pub struct SaneInput {
 /// reader downstream, `step_player` first, gets clean input.
 pub fn sanitize_inputs(
     mut commands: Commands,
-    mut bodies: Query<(Entity, &mut Inputs, &ControlledBy, Option<&mut SaneInput>)>,
+    timeline: Option<Res<lightyear::prelude::LocalTimeline>>,
+    mut bodies: Query<(Entity, &mut Inputs, &ControlledBy, Option<&mut SaneInput>, Option<&ReceivedInputs>)>,
     links: Query<&Link>,
 ) {
-    for (body, mut input, controller, last) in &mut bodies {
+    let tick = timeline.map(|timeline| timeline.tick());
+    for (body, mut input, controller, last, received) in &mut bodies {
         let mut cleaned = input.0;
+        // Lightyear fills a tick whose input is late or lost with the last one it has, presses
+        // included: a semi-automatic weapon fired again and a humiliate toggled back.
+        if let (Some(tick), Some(received)) = (tick, received)
+            && received.get(tick).is_none()
+        {
+            cleaned.clear_presses();
+        }
         let window = links
             .get(controller.owner)
             .map_or(crate::game::remote_time::REWIND_TICKS, |link| crate::game::remote_time::rewind_window(link.stats.rtt, link.stats.jitter));
@@ -149,6 +161,28 @@ mod tests {
         let player = world.get::<Player>(body).unwrap();
         assert!(after.is_finite() && player.yaw.is_finite() && player.pitch.is_finite(), "{after} {player:?}");
         assert!(after.distance(before) < 1e-4, "moved from {before} to {after}");
+    }
+
+    /// Breaks if a tick with no input from the client fires the last press again.
+    #[test]
+    fn a_tick_whose_input_never_arrived_repeats_what_is_held_and_no_press() {
+        let (mut world, body) = stand();
+        let mut timeline = lightyear::prelude::LocalTimeline::default();
+        timeline.apply_delta(100);
+        world.insert_resource(timeline);
+        let sent = PlayerInput { attack: true, jump: true, select: Some(crate::common::weapon::WeaponId::of("pistol")), sprint: true, movement: Vec2::Y, ..default() };
+        let mut received = ReceivedInputs::default();
+        received.set(lightyear::prelude::Tick(100), ActionState(sent));
+        world.entity_mut(body).insert(received);
+        *input(&mut world, body) = sent;
+        world.run_system_once(sanitize_inputs).unwrap();
+        assert_eq!(world.get::<Inputs>(body).unwrap().0, sent, "an input that arrived was changed");
+
+        world.resource_mut::<lightyear::prelude::LocalTimeline>().apply_delta(1);
+        world.run_system_once(sanitize_inputs).unwrap();
+        let repeated = world.get::<Inputs>(body).unwrap().0;
+        assert!(!repeated.attack && !repeated.jump && repeated.select.is_none(), "a press was repeated: {repeated:?}");
+        assert!(repeated.sprint && repeated.movement == Vec2::Y, "what was held was let go: {repeated:?}");
     }
 
     /// Breaks if a quick link may rewind half a second, or an unmeasured one less than the history.
