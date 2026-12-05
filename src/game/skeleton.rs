@@ -74,6 +74,7 @@ impl Plugin for SkeletonPlugin {
             ))
             .add_plugins(GameTimePlugin)
             .init_resource::<ShowBones>()
+            .init_resource::<ForgetPoses>()
             .init_resource::<ClassBuilds>()
             .add_systems(Update, toggle_bones)
             // Here rather than in `ConditionPlugin`: the clips are assets, and
@@ -516,19 +517,21 @@ pub(crate) fn advance_animators(
         Option<&Player>,
         (Option<&crate::game::correction::DrawnCorrection>, Option<&crate::game::remote_time::StateBuffer>),
     )>,
+    forget: Option<Res<ForgetPoses>>,
     mut posed: Local<PosedBefore>,
 ) {
     let dt = time.delta_secs();
     let clips = library.as_deref();
-    if library.as_ref().is_some_and(|library| library.is_changed()) || posed.with_clips != clips.is_some() {
+    if library.as_ref().is_some_and(|library| library.is_changed())
+        || forget.is_some_and(|forget| forget.is_changed())
+        || posed.with_clips != clips.is_some()
+    {
         posed.bodies.clear();
         posed.with_clips = clips.is_some();
     }
-    let mut seen = 0;
     for (entity, skeleton, mut animator, mut pose, global, offset, requests, forced, phase, gait, stack, player, (correction, remote)) in
         &mut bodies
     {
-        seen += 1;
         let rebuilt = skeleton.is_changed();
         let skeleton = &*skeleton;
         let crouch = player.map(|player| crate::game::remote_time::drawn_duck(player, fixed.overstep_fraction(), remote).corrected(correction).amount);
@@ -583,10 +586,13 @@ pub(crate) fn advance_animators(
             });
         }
     }
-    if posed.bodies.len() > seen {
-        posed.bodies.retain(|entity, _| bodies.contains(*entity));
-    }
+    posed.bodies.retain(|entity, _| bodies.contains(*entity));
 }
+
+/// Changed to make [`advance_animators`] solve every pose again, for an edit to a rig that does
+/// not mark its [`Skeleton`] changed (a joint limit, in the character editor).
+#[derive(Resource, Default)]
+pub struct ForgetPoses;
 
 /// Everything [`animator_pose_into`] reads besides the rig and the clips, as bits, so equal keys
 /// give the same pose bit for bit.
@@ -599,14 +605,16 @@ struct PoseKey {
 impl PoseKey {
     fn of(animator: &SkeletonAnimator, inputs: &PoseInputs, root: &Transform, crouch: Option<f32>) -> PoseKey {
         let (at, turn, scale) = (root.translation, root.rotation, root.scale);
+        // No `..`, so a new input is a compile error here until it is in the key.
+        let PoseInputs { seconds, stride, speed, travel, feet_free } = *inputs;
         let numbers = [
             animator.blend(),
-            inputs.seconds,
-            inputs.stride,
-            inputs.speed,
-            inputs.travel.x,
-            inputs.travel.y,
-            inputs.feet_free,
+            seconds,
+            stride,
+            speed,
+            travel.x,
+            travel.y,
+            feet_free,
             at.x,
             at.y,
             at.z,
@@ -980,6 +988,70 @@ mod tests {
             app.world().get::<SkeletonAnimator>(body).unwrap().state(),
             AnimationState::Airborne
         );
+    }
+
+    /// An app running `advance_animators` from a schedule, so its pose cache lasts between frames,
+    /// with the animation clock stopped as in an authoring mode.
+    fn posing_app(skeleton: Skeleton, state: AnimationState) -> (App, Entity) {
+        let mut app = App::new();
+        app.add_plugins(bevy::time::TimePlugin);
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(16)));
+        app.init_resource::<AnimationClock>().init_resource::<ForgetPoses>();
+        app.add_systems(Update, advance_animators);
+        let body = app
+            .world_mut()
+            .spawn((skeleton, Pose::rest(), SkeletonAnimator::default(), ForcedAnimation(state), Transform::IDENTITY))
+            .id();
+        (app, body)
+    }
+
+    fn fresh_pose(app: &App, body: Entity) -> Pose {
+        let world = app.world();
+        let (skeleton, animator) = (world.get::<Skeleton>(body).unwrap(), world.get::<SkeletonAnimator>(body).unwrap());
+        let inputs = PoseInputs { seconds: world.resource::<AnimationClock>().seconds(), ..default() };
+        let root = skeleton_root(world.get::<GlobalTransform>(body).unwrap(), None);
+        crate::common::skeleton::ik::animator_pose(skeleton, animator, &inputs, &root, None, None)
+    }
+
+    /// Fails if the pose cache hands back a pose solved for inputs that have since changed.
+    #[test]
+    fn a_cached_pose_is_solved_again_when_its_inputs_change() {
+        let (mut app, body) = posing_app(default_humanoid().clone(), AnimationState::Idle);
+        for _ in 0..4 {
+            app.update();
+        }
+        let idle = app.world().get::<Pose>(body).unwrap().clone();
+        assert_eq!(idle, fresh_pose(&app, body), "the first solve is not the animator's pose");
+
+        app.world_mut().entity_mut(body).insert(ForcedAnimation(AnimationState::Crouch));
+        for _ in 0..60 {
+            app.update();
+        }
+        let crouched = app.world().get::<Pose>(body).unwrap().clone();
+        assert_ne!(crouched, idle, "a change of state kept the cached pose");
+        assert_eq!(crouched, fresh_pose(&app, body));
+    }
+
+    /// Fails if a rig swapped in without a change tick, as the character editor does for a joint
+    /// limit, keeps the pose solved for the rig before it once `ForgetPoses` is changed.
+    #[test]
+    fn forgetting_poses_solves_a_quietly_swapped_rig_again() {
+        let (mut app, body) = posing_app(default_humanoid().clone(), AnimationState::Idle);
+        for _ in 0..4 {
+            app.update();
+        }
+        let before = app.world().get::<Pose>(body).unwrap().clone();
+
+        let builds = ClassBuilds::shipped();
+        let raptor = builds.skeleton(&builds.of(Class::Raptor));
+        *app.world_mut().get_mut::<Skeleton>(body).unwrap().bypass_change_detection() = raptor;
+        app.world_mut().resource_mut::<ForgetPoses>().set_changed();
+        app.update();
+
+        let after = app.world().get::<Pose>(body).unwrap().clone();
+        let fresh = fresh_pose(&app, body);
+        assert_ne!(fresh, before, "the two rigs pose alike, so this test proves nothing");
+        assert_eq!(after, fresh, "the swapped rig kept the pose cached for the rig before it");
     }
 
     /// Which way the head's face points, in world space.

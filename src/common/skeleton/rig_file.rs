@@ -537,11 +537,13 @@ pub fn build_rig(file: &RigFile, build: &Build) -> Result<Skeleton, String> {
         None => None,
     };
 
+    let head = file.head.as_deref().map(bone).transpose()?;
+    let feet_move_the_head = super::anatomy::feet_move(&bones, head, &feet, &limbs);
     let anatomy = Anatomy {
         feet,
         hands,
         carry: file.carry.as_deref().map(bone).transpose()?,
-        head: file.head.as_deref().map(bone).transpose()?,
+        head,
         mount: file
             .mount
             .as_ref()
@@ -557,6 +559,7 @@ pub fn build_rig(file: &RigFile, build: &Build) -> Result<Skeleton, String> {
         hip,
         crouched_crown: file.measures.crouched_crown.clamp(0.1, 1.0),
         eye,
+        feet_move_the_head,
         limbs,
     };
     if let Some(problem) = file.ragdoll.problem() {

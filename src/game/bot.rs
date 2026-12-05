@@ -389,9 +389,10 @@ fn plan(route: &mut BotRoute, graph: &NavGraph, generation: u64, feet: Vec3, goa
     let careless = route.careless;
     // A cell is entered by up to eight links, and all but each link's seconds and leap is the
     // cell's own, so that part is worked out once per cell.
-    let entered: RefCell<Vec<Option<Entered>>> = RefCell::new(vec![None; graph.cells().len()]);
+    // Keyed rather than one slot per cell: a short route prices a few of a map's thousands.
+    let entered: RefCell<HashMap<CellId, Entered>> = RefCell::new(HashMap::new());
     let entering = |cell: CellId| {
-        *entered.borrow_mut()[cell as usize].get_or_insert_with(|| {
+        *entered.borrow_mut().entry(cell).or_insert_with(|| {
             let at = graph.cells()[cell as usize].feet;
             Entered {
                 risk: costs.risk_of(graph, cell),

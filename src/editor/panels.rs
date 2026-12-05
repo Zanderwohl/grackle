@@ -404,11 +404,12 @@ impl EditorPanels {
         let mut retarget_request: Option<(FeatureId, String)> = None;
         let mut loaded_blueprint: Option<LoadedBlueprint> = None;
 
+        // Read before taking: a write marks the path changed, which a host sends its map on.
+        let requested = if current_file.requested_op.is_some() { current_file.requested_op.take() } else { None };
         // A client's map is the server's: a request queued before it joined (onboarding asks for
         // the demo scene) would stand a map over it that the server never corrects.
         let mut pending_file_op: Option<FileAction> =
-            // Read before taking: a write marks the path changed, which a host sends its map on.
-            current_file.requested_op.is_some().then(|| current_file.requested_op.take()).flatten().or_else(|| messages.library.take(DocumentKind::Map)).filter(|_| net_role.edits_the_map());
+            requested.or_else(|| messages.library.take(DocumentKind::Map)).filter(|_| net_role.edits_the_map());
         let mut wanted_mode: Option<AppMode> = None;
         let mut pending_edit: Option<EditAction> = None;
         // Read before the viewer borrows the timeline for the rest of the frame.

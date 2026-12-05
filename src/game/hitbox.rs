@@ -149,7 +149,7 @@ pub fn update_hitboxes(
             travel: gait.travel(),
             // Only the head's box is read from this pose, and with no clip layered on it nothing
             // below reads a leg, so the feet's IK, most of a pose's cost, is left out.
-            feet_free: match stack.is_none_or(|stack| stack.0.is_empty()) && head_hangs_from_no_leg(skeleton) {
+            feet_free: match stack.is_none_or(|stack| stack.0.is_empty()) && !skeleton.anatomy().feet_move_the_head {
                 true => 1.0,
                 false => crate::game::skeleton::feet_free(stack, layer_clips.as_deref()),
             },
@@ -190,23 +190,6 @@ pub fn update_hitboxes(
         }
         boxes.set_if_neq(fresh);
     }
-}
-
-/// Whether planting the feet cannot move the head: no bone of a planted leg is the head or above
-/// it in the rig.
-fn head_hangs_from_no_leg(skeleton: &Skeleton) -> bool {
-    let anatomy = skeleton.anatomy();
-    let bones = skeleton.bones();
-    let mut above = anatomy.head;
-    while let Some(index) = above {
-        let name = bones[index].name;
-        let in_a_leg = anatomy.feet.iter().filter_map(|foot| anatomy.limbs.get(foot.limb)).any(|limb| limb.chain.bones().chain(limb.chain.tip).any(|bone| bone == name));
-        if in_a_leg {
-            return false;
-        }
-        above = bones[index].parent;
-    }
-    true
 }
 
 fn draw_hitboxes(

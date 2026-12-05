@@ -97,9 +97,7 @@ impl PropShape {
             }
         }
     }
-}
 
-impl PropShape {
     /// Whether the ray passes within `range` through this shape's bounds, grown by more than
     /// rounding. Every hit lies in them, so most rays on a map are answered here, before the
     /// shape's own planes.

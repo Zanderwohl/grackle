@@ -70,6 +70,21 @@ pub struct Anatomy {
     /// Standing eye height off the floor at rest, meters, for a rig that states one; `None` is
     /// the shared `TALLEST_CLASS_EYE_HEIGHT`.
     pub eye: Option<f32>,
+    /// Whether planting the feet can move the head: a bone of a planted leg is the head or above it.
+    pub feet_move_the_head: bool,
+}
+
+/// [`Anatomy::feet_move_the_head`], for a rig's bones.
+pub(super) fn feet_move(bones: &[super::rig::Bone], head: Option<usize>, feet: &[Foot], limbs: &[Limb]) -> bool {
+    let mut above = head;
+    while let Some(index) = above {
+        let name = bones[index].name;
+        if feet.iter().filter_map(|foot| limbs.get(foot.limb)).any(|limb| limb.chain.bones().chain(limb.chain.tip).any(|bone| bone == name)) {
+            return true;
+        }
+        above = bones[index].parent;
+    }
+    false
 }
 
 impl Anatomy {

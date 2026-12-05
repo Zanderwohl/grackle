@@ -1067,6 +1067,7 @@ fn pose_the_body(
     mut studio: ResMut<Studio>,
     mut clip_assets: ResMut<Assets<Clip>>,
     mut cache: Option<ResMut<crate::game::body_mesh::BodyMeshCache>>,
+    forget: Option<ResMut<crate::game::skeleton::ForgetPoses>>,
     mut bodies: Query<
         (Entity, &mut Skeleton, &mut Class, &mut Equipped, &mut ClipStack, &mut Pose, &mut Transform, Option<&ForcedAnimation>),
         With<CharacterBody>,
@@ -1086,6 +1087,10 @@ fn pose_the_body(
             // Limits shape no part, and a changed `Skeleton` is a body whose parts are rebuilt, on
             // every frame of a drag.
             *skeleton.bypass_change_detection() = rebuilt;
+            // The IK reads the limits, and the pose cache sees no changed `Skeleton`.
+            if let Some(mut forget) = forget {
+                forget.set_changed();
+            }
         } else {
             if let Some(cache) = cache.as_deref_mut() {
                 forget_unless_a_class(cache, skeleton.build(), &builds);
