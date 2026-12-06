@@ -508,13 +508,12 @@ impl FeatureOp {
             picked: true,
             refs: list.iter().map(|body| AnyRef::Body { body: *body }).collect(),
         };
-        // Regions have rows of their own; a face is a Pick row.
         let profiled = |profile: &ProfileSource| match profile {
             ProfileSource::Regions { sketch, regions } => Field {
                 label: "prop.inspector.regions_field",
                 slot: slot::REGIONS,
                 consumed: false,
-                picked: false,
+                picked: true,
                 refs: vec![AnyRef::Regions { sketch: *sketch, entries: regions.clone() }],
             },
             ProfileSource::Face { face } => Field {

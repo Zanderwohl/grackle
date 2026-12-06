@@ -1599,6 +1599,40 @@ mod tests {
     }
 
     #[test]
+    fn an_extrudes_regions_are_repicked() {
+        let (mut doc, regions) = two_squares();
+        let sketch = doc.features[0].id;
+        let extrude = doc.push(FeatureOp::Extrude {
+            profile: ProfileSource::Regions { sketch, regions: vec![] },
+            taper: 0.0,
+            op: SweepOp::NewBody,
+            targets: vec![],
+            end: End::Distance { distance: 0.1 },
+            other: None,
+            direction: None,
+            surface: Surface::default(),
+        });
+        assert!(doc.feature(extrude).unwrap().op.fields()[0].picked, "the regions are a Pick row");
+        let mut editor = PropEditor::default();
+        editor.open(doc, None);
+        let evaluated = editor.doc().evaluate();
+        let mut active = ActiveTool::default();
+        let mut session = SketchSession::default();
+        start(Task::Repick { feature: extrude, field: 0 }, &mut active, &mut editor, &evaluated, &mut session);
+        for region in &regions {
+            assert!(accepts(active.task.unwrap(), editor.picks(), &active.marks, region, editor.doc(), &evaluated));
+            editor.toggle(region.clone());
+        }
+        advance(&mut active, &mut editor, &evaluated, &mut session, true);
+        assert_eq!(active.task, None);
+        let FeatureOp::Extrude { profile: ProfileSource::Regions { regions: entries, .. }, .. } = &editor.doc().feature(extrude).unwrap().op
+        else {
+            panic!("still an extrude of regions")
+        };
+        assert_eq!(entries.len(), 2);
+    }
+
+    #[test]
     fn escaping_a_targets_pick_puts_the_sweep_back_to_a_new_body() {
         let (mut doc, _) = two_squares();
         let sketch = doc.features[0].id;
