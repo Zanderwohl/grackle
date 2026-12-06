@@ -20,6 +20,7 @@ use texture_graph_core::*;
 /// Offered to a prop material's texture as well as to rooms; the rest are for maps only.
 const FOR_PROPS: &[&str] = &[
     "board_formed_concrete",
+    "cinder_block",
     "concrete",
     "corrugated_steel",
     "hardwood_floor",
@@ -58,6 +59,7 @@ fn main() {
         ("plaster_yellow", plaster(Paint::PASTEL_YELLOW)),
         ("plaster_green", plaster(Paint::PASTEL_GREEN)),
         ("red_brick", red_brick()),
+        ("cinder_block", cinder_block()),
         ("painted_brick_white", painted_brick(Coat::WHITE)),
         ("painted_brick_gray", painted_brick(Coat::GRAY)),
         ("painted_brick_orange", painted_brick(Coat::ORANGE)),
@@ -576,14 +578,17 @@ fn stretched(g: &mut Graph, name: &str, source: LayerId, scale: [f32; 2]) -> Lay
 }
 
 /// Bricks along `u` and courses down `v` in one two-meter tile: 250 × 83 mm, a 225 × 75 mm module
-/// scaled up so a tile holds whole bricks. An even number of courses, so the bond ends on the
-/// course it began with.
+/// scaled up so a tile holds whole bricks.
 const STRETCHERS: u32 = 8;
 const COURSES: u32 = 24;
 const TILE_MM: f32 = 2000.0;
 
 /// How a wall of bricks is laid and finished, in millimeters.
 struct Bond {
+    /// Units along `u` in a tile.
+    columns: u32,
+    /// Courses down `v` in a tile. Even, so the bond ends on the course it began with.
+    courses: u32,
     joint: f32,
     /// How far in from a joint's edge the arris has rounded over to the face.
     arris: f32,
@@ -604,12 +609,12 @@ struct Bricks {
 /// Stretcher bond: each course half a brick along from the one above.
 ///
 /// Texture-graph has no cell noise, so a brick's own value is looked up: a brick's column and
-/// course, each `x - fract(x)` from a sawtooth, make an id `column / STRETCHERS + course /
-/// (STRETCHERS * COURSES)`, and a `Map` reads a lattice of that many cells at it, so each id lands
+/// course, each `x - fract(x)` from a sawtooth, make an id `column / columns + course /
+/// (columns * courses)`, and a `Map` reads a lattice of that many cells at it, so each id lands
 /// on its own lattice point. The id is wrapped into `[0, 1)` so the half brick past the tile's
 /// right edge reads the same cell as its other half at the left, since a `Map` clamps on the GPU.
 fn bricks(g: &mut Graph, bond: &Bond) -> Bricks {
-    let (columns, courses) = (STRETCHERS as f32, COURSES as f32);
+    let (columns, courses) = (bond.columns as f32, bond.courses as f32);
     let u = coordinate(g, Axis::U);
     let v = coordinate(g, Axis::V);
 
@@ -628,7 +633,7 @@ fn bricks(g: &mut Graph, bond: &Bond) -> Bricks {
     let course_share = scaled(g, "course share", course, 0.0, 1.0 / columns);
     let id_sum = mix(g, "id sum", column, course_share, BlendMode::Add);
     let id = wave(g, "id", id_sum, WaveShape::Sawtooth, 1.0, 0.0);
-    let draw = g.add_unique("draw", lattice(bond.seed, STRETCHERS * COURSES)).unwrap();
+    let draw = g.add_unique("draw", lattice(bond.seed, bond.columns * bond.courses)).unwrap();
     let lot = g.add_unique("lot", LayerKind::Map(Map { value: Some(id), palette: Some(draw) })).unwrap();
 
     // A triangle wave peaks at 1 on a joint's center line and falls by 2 per cycle, so `mm` from
@@ -688,7 +693,7 @@ fn bricks(g: &mut Graph, bond: &Bond) -> Bricks {
 /// gritty and pitted, the arrises chipped, the joints raked back in gray sand-and-cement mortar.
 fn red_brick() -> Graph {
     let mut g = empty();
-    let b = bricks(&mut g, &Bond { joint: 10.0, arris: 3.0, chips: 2.5, seed: 50 });
+    let b = bricks(&mut g, &Bond { columns: STRETCHERS, courses: COURSES, joint: 10.0, arris: 3.0, chips: 2.5, seed: 50 });
 
     let fired = mapped(&mut g, "fired", b.lot, &[
         (0.0, oklcha(0.38, 0.080, 30.0, 1.0)),
@@ -735,6 +740,79 @@ fn red_brick() -> Graph {
     let mortar_top = mix(&mut g, "mortar top", mortar_sand, mortar_grit, BlendMode::Add);
     let height = blend(&mut g, "height", mortar_top, brick_top, b.face);
     let normal = normal_of(&mut g, height, 0.004);
+    finish(g, Output {
+        color: Some(color),
+        roughness: ScalarInput::Layer(roughness),
+        metallic: ScalarInput::Const(0.0),
+        normal: Some(normal),
+    })
+}
+
+/// Concrete masonry units, 400 × 200 mm on centers with 14 mm joints: five to a course and ten courses
+/// in a tile, in running bond.
+const BLOCKS: u32 = 5;
+const BLOCK_COURSES: u32 = 10;
+
+/// Unpainted cinder block in running bond: coarse, open-textured gray faces full of small dark
+/// voids, each block a shade off its neighbors, laid in white mortar struck flush.
+fn cinder_block() -> Graph {
+    let mut g = empty();
+    let b = bricks(&mut g, &Bond { columns: BLOCKS, courses: BLOCK_COURSES, joint: 14.0, arris: 5.0, chips: 4.0, seed: 400 });
+
+    // Hue and lightness both drift a little from block to block.
+    let cast = mapped(&mut g, "cast", b.lot, &[
+        (0.0, oklcha(0.56, 0.006, 250.0, 1.0)),
+        (0.5, oklcha(0.585, 0.004, 230.0, 1.0)),
+        (1.0, oklcha(0.61, 0.007, 85.0, 1.0)),
+    ]);
+    let cloud = g.add_unique("cloud", tiling_fbm(401, 10, 4)).unwrap();
+    let (dim, bright) = noisy_pair(oklcha(0.50, 0.005, 240.0, 1.0), oklcha(0.68, 0.005, 240.0, 1.0));
+    let clouding = mapped(&mut g, "clouding", cloud, &[(0.25, dim), (0.75, bright)]);
+    let cloud_share = solid(&mut g, "cloud share", gray(0.5));
+    let block = blend(&mut g, "block", cast, clouding, cloud_share);
+
+    // Vertical striations from the mold, the faint streaking in the face.
+    let striation_noise = g.add_unique("striation noise", tiling_fbm(402, 16, 3)).unwrap();
+    let striations = stretched(&mut g, "striations", striation_noise, [8.0, 1.0]);
+    let streak = mapped(&mut g, "streak", striations, &[
+        (0.3, oklcha(0.52, 0.005, 240.0, 1.0)),
+        (0.7, oklcha(0.64, 0.005, 240.0, 1.0)),
+    ]);
+    let streak_share = solid(&mut g, "streak share", gray(0.25));
+    let streaked = blend(&mut g, "streaked", block, streak, streak_share);
+
+    // Aggregate: pale grains and dark voids, a few millimeters across.
+    let aggregate = g.add_unique("aggregate", tiling_fbm(403, 256, 2)).unwrap();
+    let grains = remap(&mut g, "grains", aggregate, 0.58, 0.72);
+    let grain_share = scaled(&mut g, "grain share", grains, 0.0, 0.5);
+    let pale = solid(&mut g, "pale", oklcha(0.72, 0.006, 80.0, 1.0));
+    let grained = blend(&mut g, "grained", streaked, pale, grain_share);
+    let pores = g.add_unique("pores", tiling_fbm(404, 256, 2)).unwrap();
+    let voids = remap(&mut g, "voids", pores, 0.36, 0.27);
+    let void_share = scaled(&mut g, "void share", voids, 0.0, 0.75);
+    let shadow = solid(&mut g, "shadow", oklcha(0.24, 0.004, 250.0, 1.0));
+    let face = blend(&mut g, "face", grained, shadow, void_share);
+
+    let mortar_grain = g.add_unique("mortar grain", tiling_fbm(405, 64, 3)).unwrap();
+    let (chalk, cream) = noisy_pair(oklcha(0.86, 0.010, 90.0, 1.0), oklcha(0.94, 0.008, 95.0, 1.0));
+    let mortar = mapped(&mut g, "mortar", mortar_grain, &[(0.25, chalk), (0.75, cream)]);
+    let color = blend(&mut g, "color", face, mortar, b.joint);
+
+    let block_rough = scaled(&mut g, "block roughness", aggregate, 0.90, 0.98);
+    let mortar_rough = solid(&mut g, "mortar roughness", gray(0.93));
+    let roughness = blend(&mut g, "roughness", block_rough, mortar_rough, b.joint);
+
+    let lumps = g.add_unique("lumps", tiling_fbm(406, 10, 3)).unwrap();
+    let swell = scaled(&mut g, "swell", lumps, 0.62, 0.72);
+    let proud = scaled(&mut g, "proud", b.lot, 0.0, 0.06);
+    let rough = scaled(&mut g, "rough", aggregate, 0.0, 0.18);
+    let holes = scaled(&mut g, "holes", voids, 0.0, 0.45);
+    let laid = mix(&mut g, "laid", swell, proud, BlendMode::Add);
+    let coarse = mix(&mut g, "coarse", laid, rough, BlendMode::Add);
+    let block_top = mix(&mut g, "block top", coarse, holes, BlendMode::Subtract);
+    let mortar_sand = scaled(&mut g, "mortar sand", mortar_grain, 0.45, 0.53);
+    let height = blend(&mut g, "height", mortar_sand, block_top, b.face);
+    let normal = normal_of(&mut g, height, 0.005);
     finish(g, Output {
         color: Some(color),
         roughness: ScalarInput::Layer(roughness),
@@ -794,7 +872,7 @@ impl Coat {
 /// softened the arrises and joints, and has a little sheen.
 fn painted_brick(paint: Coat) -> Graph {
     let mut g = empty();
-    let b = bricks(&mut g, &Bond { joint: 10.0, arris: 10.0, chips: 1.5, seed: 50 });
+    let b = bricks(&mut g, &Bond { columns: STRETCHERS, courses: COURSES, joint: 10.0, arris: 10.0, chips: 1.5, seed: 50 });
     let coat = |l: f32| oklcha(l, paint.chroma, paint.hue, 1.0);
 
     let trowel = g.add_unique("roller", tiling_fbm(70, 4, 4)).unwrap();
