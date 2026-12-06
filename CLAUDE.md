@@ -735,10 +735,7 @@ it is the same question either way.
 The map editor's shortcuts are their own system rather than more parameters on
 `EditorPanels::ui`, which is at Bevy's limit; they hand the request over in
 `CurrentFilePath::requested_op` so a keyboard save and a menu save are answered
-by the same code. Note that the prop editor opens onto the *shipped* example
-with its path already set, so `Ctrl+S` there writes straight to
-`assets/default/props/rocket_launcher.gpp` — which is intended when you are
-tuning it and worth knowing when you are not.
+by the same code.
 
 `AppMode::selectable_from` is the whole rule, out of the egui closure so it can
 be tested: you are never offered the mode you are in — `NextState::set` runs
@@ -1699,11 +1696,9 @@ now — so a re-pick shows the prop as it stood just before the feature and offe
 what is standing there, rather than the panel working the consuming rule out a
 second time.
 
-`assets/default/props/rocket_launcher.gpp` is the example, and the prop editor
-opens onto it: an empty modeling tool is a blank screen with no sense of
-scale, and loading it every time the editor starts means the path the *game*
-will read a model by is exercised constantly rather than first run in anger a
-month later. `every_prop_the_default_pack_ships_loads_and_builds` is what keeps
+The prop editor opens onto a new, untitled prop, as File → New does; the
+shipped rocket launcher is under File → Demo Props.
+`every_prop_the_default_pack_ships_loads_and_builds` is what keeps
 the shipped files honest — there is no schema version and no migration chain,
 which is the trade for being text somebody can read, so the guard is replaying
 each file and insisting it comes out as geometry with nothing to complain

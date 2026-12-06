@@ -42,8 +42,8 @@ use bevy::prelude::*;
 use crate::common::air_lit::LitMaterial;
 
 use crate::common::app_mode::AppMode;
-use crate::common::assets::{default_packs, Assets};
-use crate::prop::document::{prop_path, PropDoc, PropEditor};
+use crate::common::assets::Assets;
+use crate::prop::document::PropEditor;
 
 pub mod archetype;
 pub mod baked;
@@ -111,34 +111,10 @@ impl Plugin for PropEditorPlugin {
                 sketch_edit::SketchEditPlugin,
                 ui::PropUiPlugin,
             ))
-            .add_systems(Startup, load_the_example_prop)
             // Ungated: the save happens here but what must notice it is a
             // body in a round.
             .add_systems(Update, (start_in_the_prop_editor, publish_the_saved_prop.run_if(a_prop_was_saved)))
             .add_systems(Update, picker::publish_prop_choices.run_if(|mode: Res<State<AppMode>>| matches!(mode.get(), AppMode::Editor | AppMode::Weapon)));
-    }
-}
-
-/// A weapon rather than an empty document: a blank tool gives no sense of
-/// scale, and it exercises the game's load path on every start.
-const EXAMPLE_PROP: &str = "rocket_launcher";
-
-fn load_the_example_prop(assets: Res<Assets>, mut editor: ResMut<PropEditor>) {
-    // Highest priority last, the way the weapon catalog is read, so a pack
-    // overriding the example wins.
-    for pack in default_packs().iter() {
-        match document::load(&assets, pack, EXAMPLE_PROP) {
-            Ok(doc) => {
-                editor.open(doc, Some(prop_path(pack, EXAMPLE_PROP)));
-                info!("Prop editor opened {EXAMPLE_PROP} from {}", pack.display());
-            }
-            // A pack with no props is an ordinary pack.
-            Err(document::PropFileError::Asset(_)) => {}
-            Err(e) => warn!("The prop editor could not open the example, {}/{e}", pack.display()),
-        }
-    }
-    if editor.path.is_none() {
-        editor.open(PropDoc::new("prop.untitled"), None);
     }
 }
 
