@@ -1689,7 +1689,9 @@ their box as they stood, which `Evaluated::pivots` records for its arrows and
 rings ([`transform_gizmo.rs`](src/prop/transform_gizmo.rs)). A **Rotate**
 (the Rotate tool, second in the Move group) turns its targets `degrees` about a
 picked straight line instead (a `CurveRef`, right-handed along it), and keeps them
-with **Keep original** as a Transform does.
+with **Keep original** as a Transform does. A **Delete** (last in the Move group, and on a product's
+right-click menu) eats its targets and makes nothing, so features above it may
+name them and none below it can, and they are not in the finished prop.
 
 **What a boolean may point at is what was live when it ran**, not what is live
 now — so a re-pick shows the prop as it stood just before the feature and offers

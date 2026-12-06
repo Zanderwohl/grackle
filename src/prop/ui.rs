@@ -717,7 +717,7 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
                             action = Some(ProductAction::ToggleHidden { body });
                         }
                         ui.separator();
-                        for verb in [Tool::Move, Tool::Rotate, Tool::Duplicate] {
+                        for verb in [Tool::Move, Tool::Rotate, Tool::Duplicate, Tool::Delete] {
                             if ui.button(verb.name()).clicked() {
                                 ui.close_kind(UiKind::Menu);
                                 action = Some(ProductAction::Start { body, tool: verb });
@@ -1170,7 +1170,7 @@ fn toolbar(
 
     tool_family(ui, "prop_combine", &BooleanOp::ALL.map(Tool::Combine), active, requests);
     tool_button(ui, Tool::Mirror, active, requests, Joins::NONE);
-    tool_family(ui, "prop_move", &[Tool::Move, Tool::Rotate, Tool::Duplicate], active, requests);
+    tool_family(ui, "prop_move", &[Tool::Move, Tool::Rotate, Tool::Duplicate, Tool::Delete], active, requests);
     tool_family(ui, "prop_pattern", &[Tool::LinearPattern, Tool::RadialPattern], active, requests);
 
     toolbar::cluster(ui, |ui| {
@@ -2274,6 +2274,8 @@ fn feature_inspector(
                     });
                 }
             }
+            // Its only field, the targets, is drawn as Pick rows above.
+            FeatureOp::Delete { .. } => {}
             FeatureOp::Axis { .. } | FeatureOp::Point { .. } => {
                 let triple = |v: Vec3| format!("{:.4}, {:.4}, {:.4}", v.x, v.y, v.z);
                 section(ui, "placement", get!("prop.inspector.sections.placement"), |ui| {

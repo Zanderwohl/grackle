@@ -27,6 +27,7 @@ When an icon ships, check its box.
 | [x] | `cube_hollow` | Three-rhombus cube, outline only, hollow like the inverting-cube illusion | Room, Box |
 | [x] | `cube_solid` | Solid hexagon, the exact footprint of `cube_hollow`, with its edges as negative-space lines | Block |
 | [x] | `cube_exclamation` | `cube_hollow` with an exclamation point inside, outlined in negative space to give it a little margin | Trigger |
+| [x] | `cube_crossed` | `cube_hollow` with an X over its lower right corner, outlined in negative space the same way | Delete (prop editor) |
 | [x] | `double_pennant` | Irregular concave pentagon, like the flag of Nepal laid on its long side: two overlapping isosceles triangles of different heights on one base | Footprint |
 | [x] | `double_pennant_solid` | `double_pennant` filled solid, the line between its two triangles in negative space | Footprint Block |
 | [x] | `square_mirrored` | Square on the left, solid vertical line, dashed square on the right | Mirror (map editor), Mirror (prop editor) |

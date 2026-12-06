@@ -297,6 +297,8 @@ pub enum FeatureOp {
     /// Its own feature because what gets repainted is usually a boolean's
     /// result, which no earlier feature has a surface for.
     Paint { targets: Vec<BodyRef>, surface: Surface },
+    /// Removes each target, so only features before it can reference them.
+    Delete { targets: Vec<BodyRef> },
     /// Copies of each target joined into one body per target. The original
     /// is the first copy.
     Pattern {
@@ -482,6 +484,7 @@ impl FeatureOp {
             FeatureOp::Transform { .. } => get!("prop.features.transform"),
             FeatureOp::Rotate { .. } => get!("prop.features.rotate"),
             FeatureOp::Paint { .. } => get!("prop.features.paint"),
+            FeatureOp::Delete { .. } => get!("prop.features.delete"),
             FeatureOp::Pattern { .. } => get!("prop.features.pattern"),
             FeatureOp::Plane { .. } => get!("prop.features.plane"),
             FeatureOp::Axis { .. } => get!("prop.features.axis"),
@@ -575,7 +578,9 @@ impl FeatureOp {
                 bodies("prop.inspector.targets", slot::BODIES, targets),
                 field("prop.inspector.plane", slot::PLANE, vec![AnyRef::Plane(*about)]),
             ],
-            FeatureOp::Paint { targets, .. } => vec![bodies("prop.inspector.targets", slot::BODIES, targets)],
+            FeatureOp::Paint { targets, .. } | FeatureOp::Delete { targets } => {
+                vec![bodies("prop.inspector.targets", slot::BODIES, targets)]
+            }
             FeatureOp::Pattern { targets, along, .. } => vec![
                 bodies("prop.inspector.targets", slot::BODIES, targets),
                 match along {
@@ -633,6 +638,7 @@ impl FeatureOp {
                 | FeatureOp::Subtract { targets: list, .. }
                 | FeatureOp::Mirror { targets: list, .. }
                 | FeatureOp::Paint { targets: list, .. }
+                | FeatureOp::Delete { targets: list }
                 | FeatureOp::Pattern { targets: list, .. },
                 0,
                 Resolved::Bodies(to),
@@ -743,6 +749,7 @@ impl FeatureOp {
             | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
+            | FeatureOp::Delete { .. }
             | FeatureOp::Material { .. } => None,
         }
     }
@@ -768,6 +775,7 @@ impl FeatureOp {
             | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
+            | FeatureOp::Delete { .. }
             | FeatureOp::Collider { .. } => None,
         }
     }
@@ -795,6 +803,7 @@ impl FeatureOp {
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
             | FeatureOp::Collider { .. }
+            | FeatureOp::Delete { .. }
             | FeatureOp::Material { .. } => 0,
             FeatureOp::Subtract { targets, .. }
             | FeatureOp::Mirror { targets, .. }
@@ -864,6 +873,7 @@ impl FeatureOp {
                 | FeatureOp::Point { .. }
                 | FeatureOp::Sketch { .. }
                 | FeatureOp::Collider { .. }
+                | FeatureOp::Delete { .. }
                 | FeatureOp::Material { .. }
         )
     }
@@ -1948,6 +1958,14 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     live.push(Live { body: made, solid: body.solid.painted(painted), wires: body.wires });
                 }
             }
+            FeatureOp::Delete { targets } => {
+                // Naming a body twice still deletes it once.
+                let once: Vec<BodyRef> =
+                    targets.iter().enumerate().filter(|(at, body)| !targets[..*at].contains(body)).map(|(_, body)| *body).collect();
+                if let Err(problem) = take(&once, &mut live, feature.id) {
+                    problems.push(problem);
+                }
+            }
             FeatureOp::Plane { def } => match def.resolve(feature.id, &scope) {
                 Some(datum) => planes.push(datum),
                 None => problems.push(Problem { feature: feature.id, message: get!("prop.problems.no_plane") }),
@@ -2865,6 +2883,37 @@ mod tests {
         assert_eq!(op.eats(), vec![whole(0)]);
         assert_eq!(op.consumes(), vec![PropFeatureId(0)]);
         assert_eq!(op.depends_on(), vec![PropFeatureId(0), PropFeatureId(1), PropFeatureId(2)], "a kept body must still stand before it");
+    }
+
+    #[test]
+    fn a_deleted_body_is_used_before_and_gone_after() {
+        let features = vec![
+            unit_box(0, Vec3::ZERO),
+            unit_box(1, Vec3::new(0.5, 0.0, 0.0)),
+            PropFeature::new(PropFeatureId(2), FeatureOp::Subtract { keep_tools: true, targets: vec![whole(0)], tools: vec![whole(1)] }),
+            PropFeature::new(PropFeatureId(3), FeatureOp::Delete { targets: vec![whole(1)] }),
+        ];
+        let result = evaluate(&features);
+        assert!(result.problems.is_empty(), "{:?}", result.problems);
+        let standing: Vec<BodyRef> = result.bodies.iter().map(|(body, _)| *body).collect();
+        assert_eq!(standing, vec![whole(2)]);
+        assert!((result.bodies[0].1.volume() - 0.5).abs() < 1e-3);
+        let op = &features[3].op;
+        assert_eq!(op.eats(), vec![whole(1)]);
+        assert!(!op.makes_body());
+        assert_eq!(op.depends_on(), vec![PropFeatureId(1)], "a delete must stay below what it deletes");
+    }
+
+    #[test]
+    fn nothing_after_a_delete_can_name_what_it_deleted() {
+        let features = vec![
+            unit_box(0, Vec3::ZERO),
+            PropFeature::new(PropFeatureId(1), FeatureOp::Delete { targets: vec![whole(0)] }),
+            PropFeature::new(PropFeatureId(2), FeatureOp::Paint { targets: vec![whole(0)], surface: Surface::default() }),
+        ];
+        let result = evaluate(&features);
+        assert!(result.bodies.is_empty());
+        assert!(result.problems.iter().any(|problem| problem.feature == PropFeatureId(2)), "{:?}", result.problems);
     }
 
     #[test]

@@ -822,6 +822,7 @@ const GHOST: Color = Color::srgba(0.5, 0.8, 1.0, 0.25);
 struct PreviewCache {
     key: Option<(u64, Vec<Pick>, crate::prop::tool::Marks, crate::prop::tool::Task)>,
     edges: Vec<(Vec3, Vec3)>,
+    color: Color,
 }
 
 const PREVIEW: Color = Color::srgba(1.0, 0.85, 0.35, 0.6);
@@ -847,17 +848,21 @@ fn preview_the_result(
     });
     if !same {
         cache.key = Some((editor.generation(), editor.picks().to_vec(), tool.marks.clone(), task));
-        cache.edges = preview_edges(&tool, &editor, &build.evaluated);
+        (cache.edges, cache.color) = preview_edges(&tool, &editor, &build.evaluated);
     }
     for (a, b) in &cache.edges {
-        gizmos.line(*a, *b, PREVIEW);
+        gizmos.line(*a, *b, cache.color);
     }
 }
 
-fn preview_edges(tool: &ActiveTool, editor: &PropEditor, evaluated: &Evaluated) -> Vec<(Vec3, Vec3)> {
-    let Some((features, made)) = crate::prop::tool::would_make(tool, editor, evaluated) else { return vec![] };
+fn preview_edges(tool: &ActiveTool, editor: &PropEditor, evaluated: &Evaluated) -> (Vec<(Vec3, Vec3)>, Color) {
+    let Some((features, made)) = crate::prop::tool::would_make(tool, editor, evaluated) else { return (vec![], PREVIEW) };
+    // A delete makes nothing, so what it would take away is drawn instead.
+    if let Some(FeatureOp::Delete { targets }) = features.iter().find(|feature| feature.id == made).map(|feature| &feature.op) {
+        return (face_outlines(evaluated, |body| targets.contains(body)), DOOMED);
+    }
     let previewed = crate::prop::feature::evaluate(&features);
-    face_outlines(&previewed, |body| body.feature == made)
+    (face_outlines(&previewed, |body| body.feature == made), PREVIEW)
 }
 
 /// Edges between distinct faces rather than the kernel's polygons, plus edges
@@ -909,11 +914,15 @@ mod tests {
         editor.set_picks(vec![Pick::Body(BodyRef::whole(a)), Pick::Body(BodyRef::whole(b))]);
         let evaluated = editor.doc().evaluate();
         let mut tool = ActiveTool { task: Some(Task::Make(Tool::Combine(BooleanOp::Union))), marks: crate::prop::tool::Marks::default() };
-        let edges = preview_edges(&tool, &editor, &evaluated);
+        let (edges, color) = preview_edges(&tool, &editor, &evaluated);
         assert!(!edges.is_empty());
+        assert_eq!(color, PREVIEW);
         assert!(edges.iter().all(|(p, q)| p.x < 0.2 && q.x < 0.2), "the far cube is not drawn");
+        tool.task = Some(Task::Make(Tool::Delete));
+        let (edges, color) = preview_edges(&tool, &editor, &evaluated);
+        assert_eq!((edges.len(), color), (24, DOOMED), "a delete outlines the two cubes it would take");
         tool.task = None;
-        assert!(preview_edges(&tool, &editor, &evaluated).is_empty());
+        assert!(preview_edges(&tool, &editor, &evaluated).0.is_empty());
     }
 
     /// Covers a loose root, a child, the prop scene, a UI node and something

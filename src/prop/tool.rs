@@ -33,6 +33,7 @@ pub enum Tool {
     Move,
     Rotate,
     Duplicate,
+    Delete,
     LinearPattern,
     RadialPattern,
     Plane,
@@ -113,6 +114,7 @@ pub const TOOLS: &[ToolSpec] = &[
         slots: &[slot::BODIES],
         build: |values| transform(true, values),
     },
+    ToolSpec { tool: Tool::Delete, name: "prop.features.delete", icon: "cube_crossed", slots: &[slot::BODIES], build: delete },
     ToolSpec {
         tool: Tool::LinearPattern,
         name: "prop.features.linear_pattern",
@@ -214,6 +216,11 @@ fn transform(keep_original: bool, values: Vec<Resolved>) -> Option<FeatureOp> {
 fn rotate(values: Vec<Resolved>) -> Option<FeatureOp> {
     let [Resolved::Bodies(targets), Resolved::Curve(axis)] = <[_; 2]>::try_from(values).ok()? else { return None };
     Some(FeatureOp::Rotate { keep_original: false, targets, axis, degrees: 90.0 })
+}
+
+fn delete(values: Vec<Resolved>) -> Option<FeatureOp> {
+    let [Resolved::Bodies(targets)] = <[_; 1]>::try_from(values).ok()? else { return None };
+    Some(FeatureOp::Delete { targets })
 }
 
 fn row(values: Vec<Resolved>) -> Option<FeatureOp> {
@@ -588,8 +595,8 @@ pub fn would_make(active: &ActiveTool, editor: &PropEditor, evaluated: &Evaluate
     let planes: Vec<PropFeatureId> = values.iter().flat_map(Value::faces).map(|face| draft.push(plane_through_face(face))).collect();
     let mut planes = planes.into_iter();
     let resolved = values.into_iter().map(|value| value.resolve(&mut planes, &mut draft)).collect();
-    // A datum makes no body, so there would be nothing to draw.
-    let op = (tool.spec().build)(resolved).filter(FeatureOp::makes_body)?;
+    // A datum makes no body, so there would be nothing to draw; a delete draws what it takes.
+    let op = (tool.spec().build)(resolved).filter(|op| op.makes_body() || matches!(op, FeatureOp::Delete { .. }))?;
     let id = draft.push(op);
     Some((draft.features, id))
 }
@@ -1633,6 +1640,26 @@ mod tests {
         assert_eq!(joined.len(), 1);
         assert!((joined[0] - 0.15 * 0.1 * 0.1).abs() < 1e-7, "{joined:?}");
         assert_eq!(editor.doc().features.len(), 3, "the document is untouched");
+    }
+
+    #[test]
+    fn delete_picked_by_clicks_waits_for_enter_and_takes_every_body() {
+        let mut editor = PropEditor::default();
+        editor.open(two_cubes(), None);
+        let evaluated = editor.doc().evaluate();
+        let body = |id| BodyRef::whole(PropFeatureId(id));
+        let task = Task::Make(Tool::Delete);
+        let mut active = ActiveTool::default();
+        let mut session = SketchSession::default();
+        start(task, &mut active, &mut editor, &evaluated, &mut session);
+        editor.set_picks(vec![Pick::Body(body(0)), Pick::Body(body(1))]);
+        advance(&mut active, &mut editor, &evaluated, &mut session, false);
+        assert_eq!(active.task, Some(task), "a list of bodies waits for Enter");
+        assert!(would_make(&active, &editor, &evaluated).is_some(), "a delete is previewed");
+        advance(&mut active, &mut editor, &evaluated, &mut session, true);
+        assert_eq!(active.task, None);
+        assert_eq!(editor.doc().features.last().map(|f| &f.op), Some(&FeatureOp::Delete { targets: vec![body(0), body(1)] }));
+        assert!(editor.doc().evaluate().bodies.is_empty());
     }
 }
 
