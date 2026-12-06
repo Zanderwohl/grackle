@@ -1278,10 +1278,13 @@ fn sketch_toolbar(
         (SketchTool::Nurbs, "curve_hull", "prop.sketch.nurbs"),
         (SketchTool::Erase, "eraser", "prop.sketch.erase"),
         (SketchTool::Use, "cube_to_line", "prop.sketch.use"),
+        (SketchTool::Midpoint, "line_midpoint", "prop.sketch.midpoint"),
     ];
     let segments = tools.iter().map(|(tool, icon, key)| Segment::new(icon, get!(key)).selected(session.tool() == *tool));
-    if let Some(index) = toolbar::clicked(&toolbar::joined(ui, segments)) {
-        session.set_tool(tools[index].0);
+    match toolbar::clicked(&toolbar::joined(ui, segments)).map(|index| tools[index].0) {
+        Some(SketchTool::Midpoint) => session.midpoint(editor),
+        Some(tool) => session.set_tool(tool),
+        None => {}
     }
     if session.tool().open_ended() {
         let done = Segment::new("check_mark", get!("prop.tool.done")).enabled(session.can_finish_curve());

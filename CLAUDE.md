@@ -1601,7 +1601,7 @@ about what is built:
   ([`curve.rs`](src/prop/curve.rs)), cut into straight pieces within
   `CHORD_TOLERANCE` for the arrangement. The **Use** tool (`U`, [`sketch_use.rs`](src/prop/sketch_use.rs))
   copies model edges, seams and other sketches' curves in, projected straight down the plane:
-  positions, not references, so they do not follow the model. Every piece remembers its entity
+  positions, not references, so they do not follow the model. The **Midpoint** tool puts a point halfway along each picked line or curve by length (`Sketch::midpoint`; none on a circle), or, with none picked, along each one clicked; a point on a line is a cut the eraser stops at. Every piece remembers its entity
   (`Region::outer_entities`), and sweeps tag their loops with it, so an arc
   sweeps one face however many pieces it was cut into, and a piece count
   that changes as it is dragged renames nothing.

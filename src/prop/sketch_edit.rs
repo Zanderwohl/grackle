@@ -29,7 +29,7 @@ use crate::prop::reference::{edge_under, segment_under, Located, Pickable, Point
 use crate::prop::sketch_use;
 use crate::prop::region::{arrange, crossing, Arrangement};
 use crate::prop::curve::{clamped_knots, Curve2};
-use crate::prop::sketch::{PlacedSketch, Sketch, SketchId};
+use crate::prop::sketch::{PlacedSketch, Sketch, SketchId, SAME_POINT};
 use crate::prop::view::PropBuild;
 use crate::tool::tool_helpers::dashed_line;
 use crate::editor::viewport_gizmos::{self, ViewportGizmos};
@@ -72,6 +72,7 @@ pub enum SketchTool {
     Erase,
     /// See [`crate::prop::sketch_use`]. A double-click picks the loop round a face.
     Use,
+    Midpoint,
 }
 
 impl SketchTool {
@@ -81,7 +82,7 @@ impl SketchTool {
     }
 
     fn places_points(self) -> bool {
-        !matches!(self, SketchTool::Select | SketchTool::Erase | SketchTool::Use)
+        !matches!(self, SketchTool::Select | SketchTool::Erase | SketchTool::Use | SketchTool::Midpoint)
     }
 }
 
@@ -304,6 +305,32 @@ impl SketchSession {
                 }
             };
         });
+    }
+
+    /// One undo step, and the new points become the picks. With no picked
+    /// line that has a middle, takes up the midpoint tool instead.
+    pub fn midpoint(&mut self, editor: &mut PropEditor) {
+        let Some(id) = self.editing else { return };
+        let has_middle = |line: SketchId| sketch_of(editor.doc(), id).is_some_and(|sketch| sketch.midpoint(line).is_some());
+        let lines: Vec<SketchId> = self
+            .picks
+            .iter()
+            .filter_map(|pick| match pick {
+                SketchPick::Line(line) => Some(*line),
+                SketchPick::Point(_) => None,
+            })
+            .filter(|line| has_middle(*line))
+            .collect();
+        if lines.is_empty() {
+            self.set_tool(SketchTool::Midpoint);
+            return;
+        }
+        let points = editor
+            .edit(|doc| sketch_of_mut(doc, id).map(|sketch| lines.iter().filter_map(|line| sketch.add_midpoint(*line)).collect::<Vec<_>>()))
+            .unwrap_or_default();
+        if !points.is_empty() {
+            self.picks = points.into_iter().map(SketchPick::Point).collect();
+        }
     }
 
     pub fn toggle(&mut self, pick: SketchPick) {
@@ -669,6 +696,9 @@ fn edit_the_sketch(
     session.hovered = match (session.tool, session.press) {
         (SketchTool::Select, None) => under(&placed, &pointer),
         (SketchTool::Erase, None) => line_under(&placed, &pointer).map(SketchPick::Line),
+        (SketchTool::Midpoint, None) => line_under(&placed, &pointer)
+            .filter(|line| placed.sketch.midpoint(*line).is_some())
+            .map(SketchPick::Line),
         _ => None,
     };
     session.use_hovered = match session.tool {
@@ -716,6 +746,12 @@ fn edit_the_sketch(
                     pending.push(target.point.unwrap_or_else(|| sketch.add_point(target.at)));
                 });
                 session.pending = pending;
+            }
+        }
+        SketchTool::Midpoint => {
+            if clicked && let Some(SketchPick::Line(line)) = session.hovered {
+                let point = editor.edit(|doc| sketch_of_mut(doc, id).and_then(|sketch| sketch.add_midpoint(line)));
+                session.picks = point.into_iter().map(SketchPick::Point).collect();
             }
         }
         SketchTool::Use => {
@@ -838,9 +874,6 @@ fn draw_to(sketch: &mut Sketch, chain: Option<SketchId>, target: Snapped) -> Opt
 /// Meters within which a snapped line's end is put level with or plumb over
 /// its start.
 const SQUARE_WITHIN: f32 = 0.01;
-
-/// Meters within which a snapped arc's end is an existing point.
-const SAME_POINT: f32 = GRID * 0.01;
 
 /// Radians a snapped arc turns by.
 pub const SWEEP_STEP: f32 = std::f32::consts::PI / 12.0;
@@ -1149,6 +1182,13 @@ fn draw_the_session(
         }
     }
 
+    if session.tool == SketchTool::Midpoint
+        && let Some(SketchPick::Line(line)) = session.hovered
+        && let Some(middle) = placed.sketch.midpoint(line)
+    {
+        gizmos.sphere(Isometry3d::from_translation(placed.world(middle)), marker * 1.3 / 3.0, HOVERED);
+    }
+
     if session.tool == SketchTool::Erase {
         for (a, b) in doomed(&session, &placed.sketch) {
             gizmos.line(placed.world(a), placed.world(b), DOOMED);
@@ -1185,7 +1225,7 @@ fn measured_from(session: &SketchSession, sketch: &Sketch) -> Option<(SketchId, 
             _ => return None,
         },
         SketchTool::Bezier | SketchTool::Nurbs => *session.pending.last()?,
-        SketchTool::Select | SketchTool::Erase | SketchTool::Use => return None,
+        SketchTool::Select | SketchTool::Erase | SketchTool::Use | SketchTool::Midpoint => return None,
     };
     Some((from, sketch.point(from)?))
 }

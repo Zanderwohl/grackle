@@ -17,6 +17,9 @@ use crate::prop::region::{arrange, crossing, interior_param, Arrangement, Bound,
 /// generator edge comes out of the kernel a few microns apart.
 pub const JOIN: f32 = 1e-5;
 
+/// Meters within which a new point reuses an existing one; a hundredth of the editor's grid.
+pub const SAME_POINT: f32 = 5e-5;
+
 /// Points and entities share one counter, and an id is never reused, so a
 /// region or a later constraint naming one cannot be handed another.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -358,6 +361,35 @@ impl Sketch {
         Some((self.point(a)?, self.point(b)?))
     }
 
+    /// By length. `None` for a circle.
+    pub fn midpoint(&self, entity: SketchId) -> Option<Vec2> {
+        let curve = self.curve(entity)?;
+        match curve {
+            Curve2::Circle { .. } => None,
+            // Exact, so a line's midpoint lands on round numbers.
+            Curve2::Line { .. } | Curve2::Arc { .. } => Some(curve.point(0.5)),
+            _ => {
+                let facets = curve.facets();
+                let length: f32 = facets.windows(2).map(|f| f[0].distance(f[1])).sum();
+                let mut left = length / 2.0;
+                for f in facets.windows(2) {
+                    let step = f[0].distance(f[1]);
+                    if step >= left && step > 0.0 {
+                        return Some(f[0].lerp(f[1], left / step));
+                    }
+                    left -= step;
+                }
+                facets.last().copied()
+            }
+        }
+    }
+
+    /// Reuses a point within [`SAME_POINT`].
+    pub fn add_midpoint(&mut self, entity: SketchId) -> Option<SketchId> {
+        let at = self.midpoint(entity)?;
+        Some(self.point_near(at, SAME_POINT))
+    }
+
     pub fn point(&self, id: SketchId) -> Option<Vec2> {
         self.points.iter().find(|point| point.id == id).map(|point| Vec2::from_array(point.at))
     }
@@ -652,6 +684,41 @@ mod tests {
         sketch.add_line(b, c);
         sketch.add_line(c, a);
         sketch
+    }
+
+    #[test]
+    fn a_midpoint_is_halfway_along_by_length() {
+        let mut sketch = Sketch::default();
+        let a = sketch.add_point(Vec2::new(0.0, 0.0));
+        let b = sketch.add_point(Vec2::new(0.1, 0.04));
+        let line = sketch.add_line(a, b);
+        assert_eq!(sketch.midpoint(line), Some(Vec2::new(0.05, 0.02)));
+
+        let center = sketch.add_point(Vec2::ZERO);
+        let start = sketch.add_point(Vec2::new(0.1, 0.0));
+        let end = sketch.add_point(Vec2::new(0.0, 0.1));
+        let arc = sketch.add_arc(center, start, end, false);
+        let middle = sketch.midpoint(arc).expect("an arc has a middle");
+        assert!(middle.distance(Vec2::splat(0.1 / 2f32.sqrt())) < 1e-6, "{middle}");
+
+        // Symmetric about x = 0.05, so its middle by length is on that line.
+        let p = [Vec2::ZERO, Vec2::new(0.0, 0.1), Vec2::new(0.1, 0.1), Vec2::new(0.1, 0.0)].map(|at| sketch.add_point(at));
+        let bezier = sketch.add_bezier(p.to_vec());
+        let middle = sketch.midpoint(bezier).expect("a Bézier has a middle");
+        assert!((middle.x - 0.05).abs() < 1e-4 && (middle.y - 0.075).abs() < 1e-4, "{middle}");
+
+        let circle = sketch.add_circle(center, 0.1);
+        assert_eq!(sketch.midpoint(circle), None);
+    }
+
+    #[test]
+    fn adding_a_midpoint_twice_makes_one_point() {
+        let mut sketch = triangle();
+        let line = sketch.lines().next().expect("a line").0;
+        let before = sketch.points.len();
+        let first = sketch.add_midpoint(line);
+        assert_eq!(sketch.add_midpoint(line), first);
+        assert_eq!(sketch.points.len(), before + 1);
     }
 
     fn doc() -> (PropDoc, PropFeatureId) {
