@@ -111,7 +111,7 @@ bot takes one only while it carries that launcher loaded and the jump would
 not kill it, unless its temperament's **shortsightedness** (a chance per plan,
 0 to 0.1) forgets to ask, and sets off from a standstill within 10 cm of the
 start with the launcher drawn. A `Goal` is a place or a pickup. The
-**Round** tab, right of Metadata, holds the server's `RoundSettings`
+**Server** tab, right of Metadata, holds the server's `RoundSettings`
 ([`src/common/round_settings.rs`](src/common/round_settings.rs)) — not the
 map's, so neither saved nor sent: **slots**, the host and bots included, which
 caps the clients a server takes from when it starts listening (netcode's cap is one more on a
@@ -137,7 +137,7 @@ as the **frag limit** does — the server's for now, in every mode, though a
 mode's own `frag_limit` in `modes.toml` still decides whether it keeps a
 scoreboard — into the post-game, not back to the editor.
 All of it is kept in `assets/user/server.toml` (`USER_SERVER_CONFIG`), which
-the Round tab writes back to half a second after its last change, editing the
+the Server tab writes back to half a second after its last change, editing the
 file in place so comments and `bots` survive (`RoundSettingsFilePlugin`, the app
 binaries only, not tests). `--server-config PATH` reads all of it, and bots to seat by hand,
 from another TOML file for the run (`ServerConfig`;
@@ -145,7 +145,7 @@ from another TOML file for the run (`ServerConfig`;
 is the example), and never writes to it. **`--server-profile NAME`** runs
 the server as a profile, as `--profile N` does a player (`ServerFiles`):
 `servers/NAME.toml` from the highest pack below the user's is read until the
-user pack has its own copy, which the Round tab saves to, starting from the
+user pack has its own copy, which the Server tab saves to, starting from the
 shipped file's text so its comments and `bots` carry over; a name no pack has
 starts from the defaults, with a warning. A file that will not read is passed
 over with a warning in the log (`ServerConfig::resolve`): the named file, then
@@ -289,7 +289,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/bin/` | `ensure_lang` (fills missing translation keys), `new_map_template` (writes the new-map, demo-scene, arena, cloister, waterworks and showcase blueprints), `map_stats` (bakes a blueprint's nav graph headless and prints its statistics and top-down charts of each field), `decal_images` (rasterizes the default pack's decal SVGs), `bake_body_clips` (seeds a pack's body animations from the pose functions they replace, and writes the clips `seed::WRITTEN` generates key by key), `default_materials` (writes the default pack's materials), `crate_drop`. |
 | `scripts/` | `encode_sounds.sh` (encodes every pack's sounds to Ogg Vorbis; see [documentation/sounds.md](documentation/sounds.md)). |
 | `assets/default/` | The default pack: `lang/`, `blueprints/`, `servers/` (example `--server-config` files), `images/backgrounds/title/` (main-menu backgrounds). |
-| `assets/user/` | The user pack: gitignored, made at startup with `blueprints/`, `props/` and `images/backgrounds/title/`, last in `default_packs()` so it overrides the shipped one. A new map or prop is saved here unless the document already has a folder. Also holds `settings.toml`, the player settings, `shortcuts.toml`, `server.toml` (the Round tab), `recent.toml` (the File menu's Recent lists) and `stats.toml`: this machine's player's running totals (deaths, frags, assists, healing, points, seconds seated, matches joined and completed) under `[{profile}.lifetime]` and `[{profile}.maps.{name}.{hash}]`, profile 0 being the usual player, added to as each match ends or is left ([`src/game/career.rs`](src/game/career.rs), the app binary only). |
+| `assets/user/` | The user pack: gitignored, made at startup with `blueprints/`, `props/` and `images/backgrounds/title/`, last in `default_packs()` so it overrides the shipped one. A new map or prop is saved here unless the document already has a folder. Also holds `settings.toml`, the player settings, `shortcuts.toml`, `server.toml` (the Server tab), `recent.toml` (the File menu's Recent lists) and `stats.toml`: this machine's player's running totals (deaths, frags, assists, healing, points, seconds seated, matches joined and completed) under `[{profile}.lifetime]` and `[{profile}.maps.{name}.{hash}]`, profile 0 being the usual player, added to as each match ends or is left ([`src/game/career.rs`](src/game/career.rs), the app binary only). |
 | `cache/` | Gitignored, derived from the packs and maps: `thumbnails/{pack}/props/{name}.png`, `nav/{hash}.bin`, `lightmap/{hash}.bin`, `postcards/{pack}/{map}/*.png`, `rounds/{pack}/{map}/*.jsonl`, `trash/{kind}/` (deleted pack files, kept 30 days). What is about one pack file is filed under its pack and name ([`src/common/cache_path.rs`](src/common/cache_path.rs)); a file in no pack under `_no_pack/`, and a map with no file under `_no_pack/untitled` (its postcards in `_no_pack/untitled_{hash}`, so two unsaved maps keep a set each). Safe to delete, though the trash is the only copy of what is in it. |
 | `downloads/` | Gitignored: what servers sent, `objects/{ab}/{rest of hash}.{ext}`, and a record per connection in `sessions/{server}/{started}.toml` listing its rounds' maps and every object it used; never a pack (see "Naming pack files across machines"). Pruned at startup. |
 | `logs/` | Gitignored: the log's file drain, one file per launch, and the Bakes panel's ECS dumps (`grackle_ecsdump_{stamp}.txt`, whose path the panel shows as a link that selects the file in the file manager), all deleted after the days set in Settings → Developer. |
@@ -3152,7 +3152,9 @@ wizard entry of one `MapKind::Chain` step, each span drawn as the kind chosen
 in the status bar when its end was clicked; Enter finishes, and a click on the
 first point closes a loop. A selected path has a handle per node
 (`src/tool/path_drag.rs`), and the inspector reshapes, splits, reverses and
-removes.
+removes. Its **Edit** takes up the Path tool again from the path's end
+(`MapWizard::extend_path`), so new spans join the same feature, and a click on
+its start closes it; a loop cannot be extended.
 
 **Path Walkers** ([`src/editor/path_walkers.rs`](src/editor/path_walkers.rs),
 [`src/game/path_walker.rs`](src/game/path_walker.rs)), in the toolbar's animation group, is
@@ -3233,7 +3235,7 @@ away" below. There is no respawn system: `give_bodies_to_whoever_needs_one`
 asks who should have a body and does not, and dying is one of the ways to be in
 that state.
 
-The wait is the Round tab's respawn time (`RoundSettings::respawn_time`); wave respawns and spawn
+The wait is the Server tab's respawn time (`RoundSettings::respawn_time`); wave respawns and spawn
 protection are a gamemode's numbers. A dead player is not owed a body while
 their `RespawnTimers` entry runs, nor while they have the team or class picker up
 ([`src/game/picking.rs`](src/game/picking.rs)): they are probably changing, so the body waits
@@ -3858,7 +3860,7 @@ tick whatever the host's window is doing. The roles split by `World`:
   ([`src/common/host_commands.rs`](src/common/host_commands.rs), [`src/server/commands.rs`](src/server/commands.rs)),
   client-to-server messages believed only from the `HostLink`: the map's blueprint text
   (`HostMap`, sent outside Play by byte comparison, and always before a `Play`), `Play` and
-  `EndRound`, the Round tab's settings and listing, the sun bake's hash, every path's draped line
+  `EndRound`, the Server tab's settings and listing, the sun bake's hash, every path's draped line
   (the server bakes no rooms to drape onto), `BakesLanded`, the printed postcards and `Close`.
   Only the last mode request in a server frame counts. The server mounts
   a kept map's lock from `HostMap`'s file path, as the window does. The server is built from a `ServerSetup` the window gathers when hosting starts

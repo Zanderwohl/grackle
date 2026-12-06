@@ -132,8 +132,8 @@ enum TabKinds {
     Bakes,
     Show,
     Metadata,
-    /// How the server runs a round: slots, and bots to fill them.
-    Round,
+    /// How the server runs a round: its listing, slots, and bots to fill them.
+    Server,
     /// The feature list with its rollback bar, and the selected feature's editor beneath.
     Features,
     /// Recorded rounds, as tables.
@@ -209,7 +209,7 @@ impl<'a> TabViewer for TabViewerAndResources<'a> {
             TabKinds::Bakes => "bakes".to_owned(),
             TabKinds::Show => "show".to_owned(),
             TabKinds::Metadata => "metadata".to_owned(),
-            TabKinds::Round => "round".to_owned(),
+            TabKinds::Server => "server".to_owned(),
             TabKinds::Features => "features".to_owned(),
             TabKinds::Rounds => "rounds".to_owned(),
         })
@@ -221,7 +221,7 @@ impl<'a> TabViewer for TabViewerAndResources<'a> {
             TabKinds::Bakes => { get!("bakes.title").into() }
             TabKinds::Show => { get!("show.title").into() }
             TabKinds::Metadata => { get!("editor.metadata.title").into() }
-            TabKinds::Round => { get!("editor.round.title").into() }
+            TabKinds::Server => { get!("editor.round.title").into() }
             TabKinds::Features => { get!("editor.timeline.title").into() }
             TabKinds::Rounds => { get!("editor.rounds.title").into() }
         }
@@ -248,7 +248,7 @@ impl<'a> TabViewer for TabViewerAndResources<'a> {
                 map_metadata_panel_ui(ui, self.map_metadata, self.music);
                 self.metadata_touched |= *self.map_metadata != before;
             }
-            TabKinds::Round => {
+            TabKinds::Server => {
                 round_panel_ui(ui, self.round, self.listing);
             }
             TabKinds::Features => {
@@ -342,7 +342,7 @@ impl EditorPanels {
     pub fn new() -> Self {
         let default_top_tabs = vec![TabKinds::Tools,];
         let default_left_tabs = vec![TabKinds::Features, TabKinds::Bakes,];
-        let default_right_tabs = vec![TabKinds::Show, TabKinds::Metadata, TabKinds::Round];
+        let default_right_tabs = vec![TabKinds::Show, TabKinds::Metadata, TabKinds::Server];
         let default_bottom_tabs = vec![TabKinds::Rounds];
         
         Self {
@@ -764,6 +764,9 @@ impl EditorPanels {
             if label == crate::editor::mirror::PICK_SOURCES {
                 wizard.pick_sources(feature_id);
                 next_tool.set_if_different(Tools::MirrorSources);
+            } else if label == crate::editor::path::EXTEND {
+                wizard.extend_path(feature_id);
+                next_tool.set_if_different(Tools::Path);
             } else {
                 wizard.retarget(feature_id, label);
                 next_tool.set_if_different(Tools::Retarget);
@@ -804,7 +807,6 @@ const DEFAULT_TIME_LIMIT: f32 = 600.0;
 const DEFAULT_FRAG_LIMIT: u32 = 20;
 
 fn round_panel_ui(ui: &mut egui::Ui, settings: &mut RoundSettings, listing: &mut ServerListing) {
-    ui.heading(get!("editor.round.server"));
     egui::Grid::new("editor_round_server_grid").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
         ui.label(get!("editor.round.name"));
         ui.add(egui::TextEdit::singleline(&mut listing.name).char_limit(crate::common::lan_discovery::NAME_CHARS).desired_width(f32::INFINITY));
@@ -815,14 +817,14 @@ fn round_panel_ui(ui: &mut egui::Ui, settings: &mut RoundSettings, listing: &mut
     });
     ui.checkbox(&mut listing.discoverable, get!("editor.round.discoverable"));
 
-    ui.heading(get!("editor.round.slots"));
+    section_heading(ui, get!("editor.round.slots"));
     ui.add(egui::DragValue::new(&mut settings.slots).range(1..=MOST_SLOTS));
 
-    ui.heading(get!("editor.round.bots"));
+    section_heading(ui, get!("editor.round.bots"));
     ui.checkbox(&mut settings.bots_enabled, get!("editor.round.bots_enabled"));
     ui.add_enabled_ui(settings.bots_enabled, |ui| bot_settings_ui(ui, settings));
 
-    ui.heading(get!("editor.round.time"));
+    section_heading(ui, get!("editor.round.time"));
     ui.horizontal(|ui| {
         let mut limited = settings.time_limit.is_some();
         if ui.checkbox(&mut limited, get!("editor.round.time_limit")).changed() {
@@ -853,6 +855,13 @@ fn round_panel_ui(ui: &mut egui::Ui, settings: &mut RoundSettings, listing: &mut
         });
     }
 }
+
+fn section_heading(ui: &mut egui::Ui, text: String) {
+    ui.add_space(SECTION_GAP);
+    ui.heading(text);
+}
+
+const SECTION_GAP: f32 = 12.0;
 
 fn bot_settings_ui(ui: &mut egui::Ui, settings: &mut RoundSettings) {
     ui.checkbox(&mut settings.fill_with_bots, get!("editor.round.fill_with_bots"));

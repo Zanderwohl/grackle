@@ -33,27 +33,38 @@ impl Plugin for PathPlugin {
 }
 
 pub fn closes(points: &[Vec3], at: Vec3) -> bool {
-    points.len() >= 3 && points[0].distance(at) <= CLOSE_RADIUS
+    points.first().is_some_and(|first| closes_on(*first, points.len(), at))
+}
+
+/// Whether a click at `at` closes a chain of `ends` points on the one at `ring`.
+/// Two would retrace one line.
+pub fn closes_on(ring: Vec3, ends: usize, at: Vec3) -> bool {
+    ends >= 3 && ring.distance(at) <= CLOSE_RADIUS
 }
 
 /// `kinds[i]` is the kind chosen when `picks[i]` was made.
 pub fn build_shaped(picks: &[MapPick], kinds: &[SpanKind]) -> Option<EditorPath> {
+    let (points, kinds, closed) = chain_of(picks, kinds);
+    // The first point's kind draws no span.
+    EditorPath::from_chain(&points, kinds.get(1..).unwrap_or_default(), closed)
+}
+
+/// The points picked, the kind chosen with each point and with the close,
+/// and whether the chain closes; `kinds[i]` is the kind chosen when `picks[i]` was made.
+pub fn chain_of(picks: &[MapPick], kinds: &[SpanKind]) -> (Vec<(PointRef, Vec3)>, Vec<SpanKind>, bool) {
     let mut points = Vec::new();
-    let mut span_kinds = Vec::new();
+    let mut chosen = Vec::new();
     let mut closed = false;
     for (index, pick) in picks.iter().enumerate() {
-        let kind = kinds.get(index).copied().unwrap_or_default();
         match pick {
             MapPick::Point { at, absolute: true, .. } => points.push((PointRef::absolute(at.x, at.y, at.z), *at)),
             MapPick::Point { point, at, .. } => points.push((point.clone(), *at)),
             MapPick::Close => closed = true,
             MapPick::Feature(_) => continue,
         }
-        if index > 0 {
-            span_kinds.push(kind);
-        }
+        chosen.push(kinds.get(index).copied().unwrap_or_default());
     }
-    EditorPath::from_chain(&points, &span_kinds, closed)
+    (points, chosen, closed)
 }
 
 /// Every span a line. `finish` builds the path tool with [`build_shaped`];
@@ -63,30 +74,50 @@ pub fn build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<B
 }
 
 pub fn preview(gizmos: &mut Gizmos, points: &[Vec3], next: Vec3) {
-    preview_shaped(gizmos, points, next, &[], SpanKind::Line);
+    let Some(first) = points.first() else { return };
+    preview_shaped(gizmos, None, points, next, &[], SpanKind::Line, (*first, points.len()));
 }
 
-pub fn preview_shaped(gizmos: &mut Gizmos, points: &[Vec3], next: Vec3, kinds: &[SpanKind], kind: SpanKind) {
-    let Some(first) = points.first() else { return };
-    let closing = closes(points, next);
-    let mut picks: Vec<MapPick> = points.iter().map(|at| MapPick::Point { point: PointRef::absolute(at.x, at.y, at.z), at: *at, absolute: true }).collect();
-    picks.push(match closing {
-        true => MapPick::Close,
-        false => MapPick::Point { point: PointRef::absolute(next.x, next.y, next.z), at: next, absolute: true },
-    });
+/// Each pick's kind draws the span ending at it. `false` when the picks add nothing.
+pub fn extend_with(path: &mut EditorPath, picks: &[MapPick], kinds: &[SpanKind]) -> bool {
+    let (points, kinds, closed) = chain_of(picks, kinds);
+    if points.is_empty() && !closed {
+        return false;
+    }
+    path.extend(&points, &kinds, closed);
+    true
+}
+
+/// `points` are those picked, run on from `base`'s end when extending it.
+/// `ring` is where a click closes the chain and how many points it has, as
+/// [`closes_on`] takes them.
+pub fn preview_shaped(gizmos: &mut Gizmos, base: Option<&EditorPath>, points: &[Vec3], next: Vec3, kinds: &[SpanKind], kind: SpanKind, ring: (Vec3, usize)) {
+    let Some(start) = base.and_then(|path| path.node_at(path.end())).or(points.first().copied()) else { return };
+    let closing = closes_on(ring.0, ring.1, next);
+    let placed = |at: Vec3| MapPick::Point { point: PointRef::absolute(at.x, at.y, at.z), at, absolute: true };
+    let mut picks: Vec<MapPick> = points.iter().copied().map(placed).collect();
+    picks.push(if closing { MapPick::Close } else { placed(next) });
     let mut kinds = kinds.to_vec();
     kinds.resize(points.len(), SpanKind::Line);
     kinds.push(kind);
+    // Built as finishing would build it, so a curve leaves an extended path's end as it will.
+    let built = match base {
+        Some(path) => {
+            let mut path = path.clone();
+            extend_with(&mut path, &picks, &kinds).then_some(path)
+        }
+        None => build_shaped(&picks, &kinds),
+    };
     let pending = Color::srgb_u8(60, 120, 255);
-    if let Some(path) = build_shaped(&picks, &kinds) {
+    if let Some(path) = built {
         for run in path.curve() {
             gizmos.linestrip(run.iter().copied(), LINE_COLOR);
         }
-    } else if let Some(last) = points.last() {
-        dashed_line(gizmos, *last, next, pending, 0.15, 0.1);
+    } else {
+        dashed_line(gizmos, points.last().copied().unwrap_or(start), next, pending, 0.15, 0.1);
     }
-    let ring = Isometry3d::new(*first, Quat::from_rotation_arc(Vec3::Z, Vec3::Y));
-    gizmos.circle(ring, CLOSE_RADIUS, if closing { Color::srgb_u8(100, 255, 100) } else { pending });
+    let circle = Isometry3d::new(ring.0, Quat::from_rotation_arc(Vec3::Z, Vec3::Y));
+    gizmos.circle(circle, CLOSE_RADIUS, if closing { Color::srgb_u8(100, 255, 100) } else { pending });
 }
 
 /// Re-lays a path when its curve changes or a room it is over, or was over,
@@ -190,6 +221,17 @@ mod tests {
         let path = build_shaped(&picks, &[SpanKind::Arc, SpanKind::Line, SpanKind::Arc]).unwrap();
         let kinds: Vec<SpanKind> = path.spans().iter().map(|span| span.shape.kind()).collect();
         assert_eq!(kinds, vec![SpanKind::Line, SpanKind::Arc], "the first point's kind is no span's");
+    }
+
+    #[test]
+    fn extending_takes_each_picks_kind_for_its_span_and_closes_on_the_start() {
+        let mut path = build_shaped(&[point(Vec3::ZERO), point(Vec3::X * 4.0)], &[]).unwrap();
+        assert!(!extend_with(&mut path, &[], &[]), "no picks add nothing");
+        let picks = [point(Vec3::new(4.0, 0.0, 4.0)), MapPick::Close];
+        assert!(extend_with(&mut path, &picks, &[SpanKind::Arc, SpanKind::Line]));
+        let kinds: Vec<SpanKind> = path.spans().iter().map(|span| span.shape.kind()).collect();
+        assert_eq!(kinds, vec![SpanKind::Line, SpanKind::Arc, SpanKind::Line], "the first pick's kind is its own span's");
+        assert!(path.is_closed());
     }
 
     #[test]

@@ -32,7 +32,7 @@ choosing a team or spectating does not count. Bots never count.
 
 ## Bot-only matches
 
-`RoundSettings::bot_only_matches`, off by default, in the Round tab and `--server-config`
+`RoundSettings::bot_only_matches`, off by default, in the Server tab and `--server-config`
 (`bot_only_matches`). The countdown runs when a person is playing, or when bot-only matches are
 allowed, empty slots are filled with bots, and a bot is seated.
 
@@ -97,7 +97,7 @@ no person playing.
 ## Checklist
 
 - [x] Settings: `bot_only_matches`, `pre_game_length`, `post_game_length`, `frag_limit`, in the
-  Round tab and `ServerConfig`.
+  Server tab and `ServerConfig`.
 - [x] `MatchPhase` sub-state, server-driven, with the match number.
 - [x] Phase and countdown sent to clients.
 - [x] No bodies in `PreGame`; losers not respawned in `PostGame`.

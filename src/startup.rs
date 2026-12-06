@@ -173,7 +173,7 @@ impl EditorParams {
                     .value_name("PATH")
                     .value_parser(clap::value_parser!(PathBuf))
                     .conflicts_with("connect")
-                    .help("Read the Round tab's settings, and bots to seat, from a TOML file.")
+                    .help("Read the Server tab's settings, and bots to seat, from a TOML file.")
             )
             .arg(
                 Arg::new("server_profile")
@@ -187,7 +187,7 @@ impl EditorParams {
                         }
                     })
                     .conflicts_with_all(["connect", "server_config"])
-                    .help("Run the server as profile NAME: servers/NAME.toml from the packs, with the Round tab saving to the user pack's copy.")
+                    .help("Run the server as profile NAME: servers/NAME.toml from the packs, with the Server tab saving to the user pack's copy.")
             )
             .arg(
                 Arg::new("spectate")

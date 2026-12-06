@@ -216,6 +216,8 @@ pub struct MapSteps<'a> {
     pub features: &'a FeatureTimeline,
     /// The feature being edited: a feature step takes only what comes before it.
     pub editing: Option<FeatureId>,
+    /// Points a chain already has before its picks: an extended path's ends.
+    pub ends_before: usize,
 }
 
 impl Steps for MapSteps<'_> {
@@ -228,7 +230,10 @@ impl Steps for MapSteps<'_> {
     fn answered(&self, step: usize, has: &[MapPick]) -> bool {
         match self.entry.steps[step].kind {
             MapKind::Corners => has.last() == Some(&MapPick::Close),
-            MapKind::Chain => has.last() == Some(&MapPick::Close) || has.iter().filter(|pick| pick.at().is_some()).count() >= 2,
+            MapKind::Chain => {
+                let picked = has.iter().filter(|pick| pick.at().is_some()).count();
+                has.last() == Some(&MapPick::Close) || picked > 0 && picked + self.ends_before >= 2
+            }
             _ => !has.is_empty(),
         }
     }
@@ -246,7 +251,7 @@ impl Steps for MapSteps<'_> {
         match (self.entry.steps[step].kind, pick) {
             (MapKind::Point | MapKind::NamedPoint, MapPick::Point { .. }) => true,
             (MapKind::Corners | MapKind::Chain, MapPick::Point { .. }) => true,
-            (MapKind::Chain, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() >= 3,
+            (MapKind::Chain, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() + self.ends_before >= 3,
             (MapKind::Corners, MapPick::Close) => has.iter().filter(|pick| pick.at().is_some()).count() >= 3,
             (MapKind::Features, MapPick::Feature(id)) => {
                 let before = self.editing.is_none_or(|editing| prior_features(self.features, editing).contains(id));
@@ -294,6 +299,8 @@ pub struct MapWizard {
     pub path_kind: SpanKind,
     /// The kind chosen as each pick was made, by index into `picks`.
     path_kinds: Vec<SpanKind>,
+    /// The path the path tool draws more spans on, from its end.
+    extending: Option<FeatureId>,
 }
 
 impl Default for MapWizard {
@@ -311,6 +318,7 @@ impl Default for MapWizard {
             sources_of: None,
             path_kind: SpanKind::default(),
             path_kinds: vec![],
+            extending: None,
         }
     }
 }
@@ -326,6 +334,36 @@ impl MapWizard {
         self.sources_of = Some(mirror);
     }
 
+    /// Draws more spans on `path` from its end; the caller then switches to [`Tools::Path`].
+    pub fn extend_path(&mut self, path: FeatureId) {
+        self.clear(false);
+        self.extending = Some(path);
+    }
+
+    fn extended<'a>(&self, features: &'a FeatureTimeline) -> Option<&'a crate::editor::path::EditorPath> {
+        features.get_feature(&self.extending?)?.object().path()
+    }
+
+    fn ends_before(&self, features: &FeatureTimeline) -> usize {
+        self.extended(features).map_or(0, |path| path.spans().len() + 1)
+    }
+
+    /// The points picked, after an extended path's end.
+    fn chain_points(&self, features: &FeatureTimeline) -> Vec<Vec3> {
+        let end = self.extended(features).and_then(|path| path.node_at(path.end()));
+        end.into_iter().chain(self.points()).collect()
+    }
+
+    /// Where a click closes the chain, and how many points it has: an
+    /// extended path closes on its start.
+    fn ring(&self, features: &FeatureTimeline) -> Option<(Vec3, usize)> {
+        let points = self.points();
+        match self.extended(features) {
+            Some(path) => Some((path.node_at(path.start())?, path.spans().len() + 1 + points.len())),
+            None => Some((*points.first()?, points.len())),
+        }
+    }
+
     /// The feature an edit is of, which a feature step must come before.
     fn editing(&self) -> Option<FeatureId> {
         self.retarget.as_ref().map(|(feature, _)| *feature).or(self.sources_of)
@@ -339,7 +377,8 @@ impl MapWizard {
     fn clear(&mut self, keep_edit: bool) {
         let retarget = self.retarget.take().filter(|_| keep_edit);
         let sources_of = self.sources_of.take().filter(|_| keep_edit);
-        *self = MapWizard { last_position: self.last_position, retarget, sources_of, path_kind: self.path_kind, ..default() };
+        let extending = self.extending.take().filter(|_| keep_edit);
+        *self = MapWizard { last_position: self.last_position, retarget, sources_of, extending, path_kind: self.path_kind, ..default() };
     }
 }
 
@@ -374,7 +413,10 @@ fn start_on_a_new_tool(
     mut wizard: ResMut<MapWizard>,
     selection: Option<ResMut<crate::tool::selection::SelectionState>>,
 ) {
-    wizard.clear(matches!(tool.get(), Tools::Retarget | Tools::MirrorSources));
+    wizard.clear(matches!(tool.get(), Tools::Retarget | Tools::MirrorSources | Tools::Path));
+    if wizard.extending.is_some() {
+        return;
+    }
     // A Mirror's sources start from what it has, so a click adds and Escape takes one back.
     if *tool.get() == Tools::MirrorSources {
         let sources = wizard
@@ -409,7 +451,7 @@ fn start_on_a_new_tool(
             }
         }))
         .collect();
-    let steps = MapSteps { entry, features: &features, editing: None };
+    let steps = MapSteps { entry, features: &features, editing: None, ends_before: 0 };
     let (filled, moved_on) = wizard::seed(&steps, &candidates);
     if wizard::is_finished(&steps, &filled) && !chose_a_point {
         return;
@@ -443,7 +485,7 @@ fn run_map_wizard(
         leave(wizard, &mut next_tool);
         return;
     }
-    let steps = MapSteps { entry, features: &features, editing: wizard.editing() };
+    let steps = MapSteps { entry, features: &features, editing: wizard.editing(), ends_before: wizard.ends_before(&features) };
     let filled = wizard::fill(&steps, &wizard.picks, &wizard.moved_on);
     let can_move_on = wizard::can_move_on(&steps, &filled);
     let ready = wizard::is_ready(&steps, &filled);
@@ -532,7 +574,7 @@ fn pick_a_point(
     features: &FeatureTimeline,
     volumes: &MapVolumes,
 ) -> Taken {
-    let points = wizard.points();
+    let points = wizard.chain_points(features);
     let suggestion = points.last().copied().unwrap_or(wizard.last_position);
     wizard.cursor = match (kind, has.first().and_then(MapPick::at)) {
         (MapKind::Corners, Some(first)) => {
@@ -549,7 +591,10 @@ fn pick_a_point(
     };
     let closes = match kind {
         MapKind::Corners => pick.at().is_some_and(|at| crate::tool::footprint::closes(&points, at)),
-        MapKind::Chain => pick.at().is_some_and(|at| crate::tool::path::closes(&points, at)),
+        MapKind::Chain => {
+            let ring = wizard.ring(features);
+            pick.at().is_some_and(|at| ring.is_some_and(|(ring, ends)| crate::tool::path::closes_on(ring, ends, at)))
+        }
         _ => false,
     };
     Taken::Pick(if closes { MapPick::Close } else { pick })
@@ -645,7 +690,11 @@ fn finish(
         let held: Vec<(MapPick, SpanKind)> =
             wizard.picks.iter().cloned().zip(kinds).filter(|(pick, _)| filled.picks().any(|held| held == pick)).collect();
         let (picks, kinds): (Vec<MapPick>, Vec<SpanKind>) = held.into_iter().unzip();
-        if let Some(path) = crate::tool::path::build_shaped(&picks, &kinds) {
+        // A path deleted while it was extended is drawn and counted as a new one, so it is built as one.
+        if let Some(path) = wizard.extending.filter(|_| wizard.extended(features).is_some()) {
+            extend_path(features, path, &picks, &kinds, commands, edits);
+            features.select(Some(path));
+        } else if let Some(path) = crate::tool::path::build_shaped(&picks, &kinds) {
             let id = features.apply_feature(Box::new(path));
             features.select(Some(id));
         }
@@ -655,6 +704,28 @@ fn finish(
     }
     wizard.clear(false);
     next_tool.set(Tools::Select);
+}
+
+fn extend_path(
+    features: &mut FeatureTimeline,
+    path: FeatureId,
+    picks: &[MapPick],
+    kinds: &[SpanKind],
+    commands: &mut Commands,
+    edits: &mut MessageWriter<EditEvent>,
+) {
+    let Some(mut feature) = features.features_mut().remove(&path) else { return };
+    let added = feature.object_mut().path_mut().is_some_and(|standing| crate::tool::path::extend_with(standing, picks, kinds));
+    if !added {
+        features.features_mut().insert(path, feature);
+        return;
+    }
+    feature.object_mut().resolve_references(features.features_map());
+    if let Some(entity) = feature.object().entity() {
+        feature.object_mut().apply_to_entity(commands, entity);
+        edits.write(EditEvent { editor_id: path._id(), feature_id: path, entity });
+    }
+    features.features_mut().insert(path, feature);
 }
 
 fn set_sources(
@@ -756,7 +827,12 @@ fn draw_map_wizard(
         Some(at) => {
             gizmos.sphere(Isometry3d::from_translation(at), 0.15, CURSOR_COLOR);
             match entry.tool {
-                Tools::Path => crate::tool::path::preview_shaped(&mut gizmos, &points, at, &wizard.path_kinds, wizard.path_kind),
+                Tools::Path => {
+                    if let Some(ring) = wizard.ring(&features) {
+                        let base = wizard.extended(&features);
+                        crate::tool::path::preview_shaped(&mut gizmos, base, &points, at, &wizard.path_kinds, wizard.path_kind, ring);
+                    }
+                }
                 _ => (entry.preview)(&mut gizmos, &points, at),
             }
         }
@@ -823,7 +899,7 @@ fn mirrorings(entry: &MapEntry, wizard: &MapWizard, features: &FeatureTimeline) 
 /// then what that step still wants.
 pub fn status_ui(ui: &mut egui::Ui, tool: &Tools, wizard: &mut MapWizard, features: &FeatureTimeline) {
     let Some(entry) = entry_for(tool) else { return };
-    let steps = MapSteps { entry, features, editing: wizard.editing() };
+    let steps = MapSteps { entry, features, editing: wizard.editing(), ends_before: wizard.ends_before(features) };
     let filled = wizard::fill(&steps, &wizard.picks, &wizard.moved_on);
     let next = wizard::can_move_on(&steps, &filled);
     let ready = wizard::is_ready(&steps, &filled) || *tool == Tools::MirrorSources;
@@ -912,7 +988,7 @@ mod tests {
     fn escape_walks_back_through_the_stairs_one_point_at_a_time() {
         let features = FeatureTimeline::default();
         let entry = entry_for(&Tools::Stairs).unwrap();
-        let steps = MapSteps { entry, features: &features, editing: None };
+        let steps = MapSteps { entry, features: &features, editing: None, ends_before: 0 };
         let mut picks = vec![point(Vec3::ZERO), point(Vec3::X * 4.0), point(Vec3::new(0.0, 0.0, -2.0))];
         let mut moved_on = vec![];
         assert_eq!(wizard::under_way(&steps, &wizard::fill(&steps, &picks, &moved_on)), Some(3), "the height is next");
@@ -930,7 +1006,7 @@ mod tests {
         let a = features.apply_feature(Box::new(GlobalPoint::new(1.0, 0.0, 0.0)));
         let b = features.apply_feature(Box::new(GlobalPoint::new(2.0, 0.0, 0.0)));
         let entry = entry_for(&Tools::Mirror).unwrap();
-        let steps = MapSteps { entry, features: &features, editing: None };
+        let steps = MapSteps { entry, features: &features, editing: None, ends_before: 0 };
         let picks = vec![point(Vec3::ZERO), MapPick::Feature(a), MapPick::Feature(b)];
         let filled = wizard::fill(&steps, &picks, &[]);
         assert_eq!(filled.has[1].len(), 2);
@@ -940,10 +1016,24 @@ mod tests {
     }
 
     #[test]
+    fn an_extended_path_counts_its_ends_toward_finishing_and_closing() {
+        let features = FeatureTimeline::default();
+        let entry = entry_for(&Tools::Path).unwrap();
+        let steps = MapSteps { entry, features: &features, editing: None, ends_before: 2 };
+        assert!(!wizard::is_ready(&steps, &wizard::fill(&steps, &[], &[])), "nothing added yet");
+        let one = vec![point(Vec3::new(4.0, 0.0, 4.0))];
+        let filled = wizard::fill(&steps, &one, &[]);
+        assert!(wizard::is_ready(&steps, &filled), "one new point is a new span");
+        assert!(steps.fits(0, &MapPick::Close, &filled), "two ends and one more close into a loop");
+        let fresh = MapSteps { ends_before: 0, ..steps };
+        assert!(!fresh.fits(0, &MapPick::Close, &wizard::fill(&fresh, &one, &[])));
+    }
+
+    #[test]
     fn a_far_corner_clicked_at_the_cursor_is_a_size_from_the_first() {
         let features = FeatureTimeline::default();
         let entry = entry_for(&Tools::Room).unwrap();
-        let steps = MapSteps { entry, features: &features, editing: None };
+        let steps = MapSteps { entry, features: &features, editing: None, ends_before: 0 };
         let picks = vec![point(Vec3::ZERO), point(Vec3::new(4.0, 3.0, 2.0))];
         let filled = wizard::fill(&steps, &picks, &[]);
         assert!(wizard::is_finished(&steps, &filled));
@@ -964,7 +1054,7 @@ mod tests {
             for cursor in [Vec3::new(4.0, 1.0, 2.0), Vec3::new(0.0, 3.0, 2.0), Vec3::new(4.0, 3.0, 0.0), first] {
                 let mut features = FeatureTimeline::default();
                 let far = (entry.place)(&[first], cursor).unwrap();
-                let steps = MapSteps { entry, features: &features, editing: None };
+                let steps = MapSteps { entry, features: &features, editing: None, ends_before: 0 };
                 let filled = wizard::fill(&steps, &[point(first), point(far)], &[]);
                 let built = (entry.build)(&tool, &filled.has, &features).unwrap();
                 let id = features.apply_feature(built);
@@ -999,7 +1089,7 @@ mod tests {
     fn a_chain_of_corners_closes_on_its_first_only_with_three() {
         let features = FeatureTimeline::default();
         let entry = entry_for(&Tools::Footprint).unwrap();
-        let steps = MapSteps { entry, features: &features, editing: None };
+        let steps = MapSteps { entry, features: &features, editing: None, ends_before: 0 };
         let two = vec![point(Vec3::ZERO), point(Vec3::X), MapPick::Close];
         assert!(!wizard::is_ready(&steps, &wizard::fill(&steps, &two, &[])), "two corners do not close");
         let three = vec![point(Vec3::ZERO), point(Vec3::X), point(Vec3::Z), MapPick::Close];
@@ -1015,7 +1105,7 @@ mod tests {
         let mirror = features.apply_feature(Box::new(Mirror::new(PointRef::absolute(0.0, 0.0, 0.0))));
         let after = features.apply_feature(Box::new(GlobalPoint::new(2.0, 0.0, 0.0)));
         let entry = entry_for(&Tools::MirrorSources).unwrap();
-        let steps = MapSteps { entry, features: &features, editing: Some(mirror) };
+        let steps = MapSteps { entry, features: &features, editing: Some(mirror), ends_before: 0 };
         let filled = wizard::fill(&steps, &[MapPick::Feature(before), MapPick::Feature(after)], &[]);
         assert!(filled.has[0] == vec![MapPick::Feature(before)], "the feature after the mirror is not taken");
     }

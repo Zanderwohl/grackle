@@ -1,5 +1,5 @@
 //! What the host's window tells the server app it runs: the map it edits, when a round starts and
-//! ends, the Round tab's settings, what it baked, and to close. Sent over the crossbeam link as
+//! ends, the Server tab's settings, what it baked, and to close. Sent over the crossbeam link as
 //! client-to-server messages, and believed only from that link (`crate::server::HostLink`). The
 //! messages are registered on every build, wasm included, since the protocol is hashed into the
 //! handshake; only a native host sends them.

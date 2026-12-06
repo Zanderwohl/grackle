@@ -41,6 +41,9 @@ pub const DRAPE_STEP: f32 = 0.25;
 /// Cosine of the steepest floor a path lies on, as for a body.
 const FLOOR: f32 = crate::game::player::WALKABLE;
 
+/// Asked for through `retarget_request`: draws more spans on from the path's end.
+pub const EXTEND: &str = "@extend";
+
 pub const LINE_COLOR: Color = Color::srgb_u8(255, 170, 40);
 pub const NODE_COLOR: Color = Color::srgb_u8(255, 200, 110);
 pub const CONTROL_COLOR: Color = Color::srgb_u8(120, 200, 255);
@@ -152,52 +155,79 @@ pub struct PathCurve(pub Vec<Vec<Vec3>>);
 pub struct PathLine(pub Vec<Vec<Vec3>>);
 
 impl EditorPath {
-    /// `kinds[k]` draws the `k`th span; a missing one is a line. Consecutive
-    /// B-spline spans join into one, whose controls are the points between.
-    /// `None` with fewer than two points.
+    /// `kinds` draw the spans as in [`Self::extend`]. `None` with fewer than two points.
     pub fn from_chain(points: &[(PointRef, Vec3)], kinds: &[SpanKind], closed: bool) -> Option<Self> {
-        if points.len() < 2 {
+        let ((first, position), rest) = points.split_first()?;
+        if rest.is_empty() {
             return None;
         }
         let mut path = Self::empty();
+        path.start = path.add_node(first.clone());
+        path.resolved_nodes.push((path.start, *position));
+        path.extend(rest, kinds, closed);
+        Some(path)
+    }
+
+    pub fn is_closed(&self) -> bool {
+        !self.spans.is_empty() && self.end() == self.start
+    }
+
+    /// Adds a span from the end to each of `points`, and one more back to the
+    /// start when `closed`. `kinds[k]` draws the `k`th new span; a missing one
+    /// is a line. Consecutive B-spline spans join into one, whose controls are
+    /// the points between.
+    pub fn extend(&mut self, points: &[(PointRef, Vec3)], kinds: &[SpanKind], closed: bool) {
         let ids: Vec<SketchId> = points
             .iter()
             .map(|(at, position)| {
-                let id = path.add_node(at.clone());
-                path.resolved_nodes.push((id, *position));
+                let id = self.add_node(at.clone());
+                self.resolved_nodes.push((id, *position));
                 id
             })
             .collect();
-        path.start = ids[0];
-        let targets: Vec<SketchId> = ids[1..].iter().copied().chain(closed.then_some(ids[0])).collect();
+        let targets: Vec<SketchId> = ids.into_iter().chain(closed.then_some(self.start)).collect();
         let kind = |k: usize| kinds.get(k).copied().unwrap_or_default();
         // Every span stands before any is reshaped: reshaping drops the nodes no
         // span names, which would take the points still to come.
         let mut curved = Vec::new();
         let mut k = 0;
+        // B-spline after a B-spline continues it, as drawing both in one go would.
+        if kind(0) == SpanKind::BSpline
+            && let Some(Span { to, shape: SpanShape::BSpline { controls }, .. }) = self.spans.last_mut()
+        {
+            let mut last = 0;
+            while last + 1 < targets.len() && kind(last + 1) == SpanKind::BSpline {
+                last += 1;
+            }
+            if let Some(end) = targets.get(last) {
+                controls.push(*to);
+                controls.extend(&targets[..last]);
+                *to = *end;
+                k = last + 1;
+            }
+        }
         while k < targets.len() {
-            let id = path.take_id();
+            let id = self.take_id();
             if kind(k) == SpanKind::BSpline {
                 let mut last = k;
                 while last + 1 < targets.len() && kind(last + 1) == SpanKind::BSpline {
                     last += 1;
                 }
-                path.spans.push(Span { id, to: targets[last], shape: SpanShape::BSpline { controls: targets[k..last].to_vec() } });
+                self.spans.push(Span { id, to: targets[last], shape: SpanShape::BSpline { controls: targets[k..last].to_vec() } });
                 k = last + 1;
             } else {
-                path.spans.push(Span { id, to: targets[k], shape: SpanShape::Line });
+                self.spans.push(Span { id, to: targets[k], shape: SpanShape::Line });
                 if kind(k) != SpanKind::Line {
-                    curved.push((path.spans.len() - 1, kind(k)));
+                    curved.push((self.spans.len() - 1, kind(k)));
                 }
                 k += 1;
             }
         }
         // In order, so each leaves the way the one before it arrives.
         for (index, kind) in curved {
-            path.reshape(index, kind);
+            self.reshape(index, kind);
         }
-        path.build_curve();
-        Some(path)
+        self.build_curve();
     }
 
     fn empty() -> Self {
@@ -743,6 +773,9 @@ impl FeatureTrait for EditorPath {
             if ui.button(get!("editor.features.path.reverse")).clicked() {
                 edit = Some(Edit::Reverse);
             }
+            if ui.add_enabled(!self.is_closed(), egui::Button::new(get!("editor.features.path.edit"))).clicked() {
+                *retarget_request = Some(EXTEND.into());
+            }
         });
 
         ui.separator();
@@ -958,6 +991,31 @@ mod tests {
         assert_eq!(path.curve()[0], vec![Vec3::ZERO, Vec3::new(4.0, 0.0, 0.0), Vec3::new(4.0, 0.0, 3.0)]);
         assert!((path.length() - 7.0).abs() < 1e-5);
         assert!(path.problems().is_empty(), "{:?}", path.problems());
+    }
+
+    #[test]
+    fn extending_a_path_runs_on_from_its_end_and_may_close_on_its_start() {
+        let mut path = resolved(EditorPath::from_chain(&[at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0)], &[], false).unwrap());
+        path.extend(&[at(4.0, 0.0, 4.0)], &[SpanKind::Arc], false);
+        let path = resolved(path);
+        let kinds: Vec<SpanKind> = path.spans().iter().map(|span| span.shape.kind()).collect();
+        assert_eq!(kinds, vec![SpanKind::Line, SpanKind::Arc]);
+        assert_eq!(path.node_at(path.end()), Some(Vec3::new(4.0, 0.0, 4.0)));
+        assert!(!path.is_closed());
+        let mut path = path;
+        path.extend(&[], &[SpanKind::Line], true);
+        assert!(path.is_closed());
+        assert_eq!(path.spans().len(), 3);
+        assert_eq!(path.curve().len(), 1, "one unbroken run");
+    }
+
+    #[test]
+    fn a_b_spline_extended_with_b_spline_stays_one_span() {
+        let mut path = resolved(EditorPath::from_chain(&[at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0), at(8.0, 0.0, 4.0)], &[SpanKind::BSpline; 2], false).unwrap());
+        path.extend(&[at(12.0, 0.0, 0.0), at(16.0, 0.0, 4.0)], &[SpanKind::BSpline; 2], false);
+        assert_eq!(path.spans().len(), 1, "one spline, as if drawn in one go");
+        assert_eq!(path.spans()[0].shape.controls().len(), 3);
+        assert_eq!(path.node_at(path.end()), Some(Vec3::new(16.0, 0.0, 4.0)));
     }
 
     #[test]

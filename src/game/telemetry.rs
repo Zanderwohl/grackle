@@ -141,7 +141,7 @@ pub enum Event {
     /// rolled again.
     Player { t: f32, id: u64, name: String, bot: bool, temperament: Option<Temperament> },
     Spawn { t: f32, id: u64, at: [f32; 3], yaw: f32 },
-    /// The Round tab's bot skill changed mid-round.
+    /// The Server tab's bot skill changed mid-round.
     Skill { t: f32, bot_skill: BotSkill },
     Damage {
         t: f32,

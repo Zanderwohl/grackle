@@ -345,7 +345,7 @@ crossbeam link the server spawns itself, so no remote client can send one).
 | `NetRole` | `apply_net_requests` | `Listen { port }`, fixed for the thread's life. |
 | `FeatureTimeline`, `MapMetadata`, `CurrentFilePath` (map name) | editor, tools, File menu, Metadata tab | Initial blueprint text and file stem in `ServerSetup`. Then `HostCommand::Map { blueprint, file }` (B's RON text, as `MapSnapshot`), sent by the same byte comparison and `RESEND_INTERVAL` as `broadcast_map_changes`, only outside Play (the map never changes in a round), and always just before a `Play` command on the same ordered channel. The server adopts it with `adopt_changes` and broadcasts it to every client as today. `GameRules`, `MovementRules` and `Palette` are derived from it there by the same ungated systems. |
 | `AppMode` | F5, Mode menu, pause menu, main menu, round prep, `--play` | The server app has two modes, `Editor` (between rounds) and `Play`. `HostCommand::Play` and `HostCommand::EndRound` set its `NextState<AppMode>`; `MatchMode` comes back to every client, the window included, which follows it as `follow_the_server` already does. `CameFrom` stays in the window. While hosting, the window offers only the map editor and Play, as now. |
-| `RoundSettings`, `ServerListing` | Round tab, `server.toml` | Initial values in `ServerSetup`; `HostCommand::RoundSettings` and `HostCommand::Listing` on each change. The window keeps writing the file. |
+| `RoundSettings`, `ServerListing` | Server tab, `server.toml` | Initial values in `ServerSetup`; `HostCommand::RoundSettings` and `HostCommand::Listing` on each change. The window keeps writing the file. |
 | `BotsAtStartup`, `StartInPlay`, `StartSpectating`, `QuitAfterRounds`, `PlayAs`, `RecordRounds` | `launch.rs` from the command line | In `ServerSetup`. `--spectate` becomes the window's own spectate request, sent as any client's. `--rounds N` makes the server app exit after N rounds; the window quits when its thread ends. |
 | Host's `PlayerSettings` (name, color, auto-reload) | Settings window, onboarding | Sent by `PlayerSettingsSync` as any client's. The host's name, which LAN replies and the joining screen use when the listing has no name, rides in `HostCommand::Listing`. |
 | Host's input, team and class choices, chat, voice, spray, picker state | keyboard, pickers, chat window | Sent as any client's, over the crossbeam link. The server app has **no local player**: a `NobodyHere` resource stops `give_bodies_to_whoever_needs_one` from making an `OurIdentity`, and the `Chair::Ours` branches in team choice, class choice, chat and spray find nothing. They stay for `Solo`. |
@@ -590,7 +590,7 @@ Checklist:
 - [x] Design pass, written here: an inventory of every resource the authority reads that the
       window's `World` writes today, and how each reaches the server app. Known so far:
       `FeatureTimeline` and `MapMetadata` (edit message), `RoundSettings` and `ServerListing`
-      (Round tab), the weapon catalog and saved props (`PacksChanged`, read from disk), the
+      (Server tab), the weapon catalog and saved props (`PacksChanged`, read from disk), the
       nav graph and sightlines (`cache/nav/{hash}.bin`, baked before F5 by round prep), the sun
       bake (`cache/lightmap/{hash}.bin`), `PlayerSettings` for the host's own name and color
       (sent as any client's are), `AppMode` transitions (the server owns `MatchMode`; the

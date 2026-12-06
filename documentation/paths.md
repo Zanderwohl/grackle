@@ -80,7 +80,9 @@ the cursor in the perspective view, and across the view's plane in an
 orthographic one.
 
 The inspector shows the path's length, Reverse (the end becomes the start, and
-every span draws the same curve), and a row per span with its kind, Split
+every span draws the same curve), Edit (grayed out on a loop), which takes up
+the Path tool again from the path's end, so each click adds a span to the same
+path and a click on its start closes it, and a row per span with its kind, Split
 (cuts it halfway along its length, each half with fresh controls), and Add
 Control and Remove Control on a Bézier or B-spline. Changing a span's kind replaces its
 controls with new ones placed as the tool places them. Below that, each node

@@ -1,6 +1,6 @@
 //! How the server runs a round: how many slots it has, whether bots take the ones nobody has, how
 //! well they play, and how long it lasts. Held and acted on by the authority, and not part of the map, so neither
-//! saved with it nor sent to clients. They are kept in [`USER_SERVER_CONFIG`], which the Round tab
+//! saved with it nor sent to clients. They are kept in [`USER_SERVER_CONFIG`], which the Server tab
 //! writes back to, and `--server-config` reads them from another [`ServerConfig`] file for a run.
 
 use std::path::{Path, PathBuf};
@@ -8,20 +8,20 @@ use std::path::{Path, PathBuf};
 use bevy::prelude::*;
 use serde::Deserialize;
 
-/// The Round tab's settings between runs, read at startup unless `--server-config` or
+/// The Server tab's settings between runs, read at startup unless `--server-config` or
 /// `--server-profile` names another.
 pub const USER_SERVER_CONFIG: &str = "assets/user/server.toml";
 
 /// Where a pack keeps server configs, each a profile named by its stem.
 pub const SERVERS_DIR: &str = "servers";
 
-/// Which server configs a run reads, and which one the Round tab writes back to.
+/// Which server configs a run reads, and which one the Server tab writes back to.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ServerFiles {
     /// `--server-config`: read first and never written.
     pub named: Option<PathBuf>,
     pub profile: Option<String>,
-    /// Where the Round tab saves: the user pack's copy of the profile, else [`USER_SERVER_CONFIG`].
+    /// Where the Server tab saves: the user pack's copy of the profile, else [`USER_SERVER_CONFIG`].
     pub saved: PathBuf,
     /// The highest-priority pack's copy of the profile below the user pack. Read while `saved`
     /// does not exist, and the text the first save edits, so its comments and `bots` carry over.
@@ -52,11 +52,11 @@ pub fn is_profile_name(name: &str) -> bool {
     !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-/// How long the Round tab's settings stay unchanged before they are written, so a drag on a
+/// How long the Server tab's settings stay unchanged before they are written, so a drag on a
 /// number is one write.
 const WRITE_AFTER_SECONDS: f32 = 0.5;
 
-/// The most slots the Round tab offers.
+/// The most slots the Server tab offers.
 pub const MOST_SLOTS: u32 = 32;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Deserialize, serde::Serialize)]
@@ -201,7 +201,7 @@ impl RoundSettings {
     }
 }
 
-/// A server's settings as a file, for `--server-config`: everything the Round tab holds, and bots
+/// A server's settings as a file, for `--server-config`: everything the Server tab holds, and bots
 /// to seat by hand at startup.
 #[derive(Deserialize, Debug, PartialEq)]
 #[serde(deny_unknown_fields, default)]
@@ -338,7 +338,7 @@ impl ServerConfig {
     }
 }
 
-/// `text`, a server config, with every key the Round tab holds set to `settings` and `listing`.
+/// `text`, a server config, with every key the Server tab holds set to `settings` and `listing`.
 /// Edited in place, so comments and keys it does not hold (`bots`) survive; a file that is not TOML
 /// is replaced.
 pub fn written_into(text: &str, settings: &RoundSettings, listing: &ServerListing) -> String {
@@ -373,7 +373,7 @@ pub fn written_into(text: &str, settings: &RoundSettings, listing: &ServerListin
     doc.to_string()
 }
 
-/// Writes the Round tab's settings to a file once they have been left alone for a moment. Added
+/// Writes the Server tab's settings to a file once they have been left alone for a moment. Added
 /// by [`crate::launch::run`] only, so tests write nothing.
 pub struct RoundSettingsFilePlugin {
     pub path: PathBuf,
@@ -398,7 +398,7 @@ struct RoundSettingsFile {
 struct Written {
     /// What the file holds, as far as this run knows; the settings it started with at first.
     written: Option<(RoundSettings, ServerListing)>,
-    /// The settings last seen, and since when. Compared by value: the Round tab borrows them
+    /// The settings last seen, and since when. Compared by value: the Server tab borrows them
     /// mutably every frame it is drawn, so change detection fires whether or not anything changed.
     seen: Option<((RoundSettings, ServerListing), f32)>,
 }
@@ -611,7 +611,7 @@ mod tests {
         assert_eq!((read.slots, read.bots), (7, 3), "a broken saved profile was edited instead of the shipped one");
     }
 
-    /// Breaks if what the Round tab writes does not read back as the same settings, or the
+    /// Breaks if what the Server tab writes does not read back as the same settings, or the
     /// write loses a comment or a key the tab does not hold.
     #[test]
     fn the_round_settings_written_read_back_and_keep_the_rest_of_the_file() {
