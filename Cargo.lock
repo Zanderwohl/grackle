@@ -4430,6 +4430,7 @@ dependencies = [
  "chrono",
  "clap",
  "crossbeam-channel",
+ "ctrlc",
  "egui_dock",
  "egui_extras",
  "getrandom 0.3.3",

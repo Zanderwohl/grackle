@@ -28,6 +28,11 @@ pub const LAST_FRAG_GRACE: f32 = 2.0;
 #[derive(Resource, Default)]
 pub struct MatchCycle;
 
+/// While true the pre-game's countdown holds at its full length, as it does with nobody playing.
+/// Written by whatever a match must wait for: a dedicated server's nav bake after a map change.
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HoldThePreGame(pub bool);
+
 /// Who won the match just ended; only they come back in the post-game. Picked by the authority and
 /// stated to clients with the phase.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
@@ -96,6 +101,7 @@ impl Plugin for MatchCyclePlugin {
             .init_resource::<ServerPhase>()
             .init_resource::<ShotClock>()
             .init_resource::<Winners>()
+            .init_resource::<HoldThePreGame>()
             .init_resource::<Cycle>()
             .add_message::<ChatEntry>()
             .init_resource::<RoundSettings>()
@@ -176,12 +182,13 @@ fn run_the_countdown(
     us: Option<Res<OurIdentity>>,
     links: Query<&Identity, (With<ClientOf>, With<Connected>)>,
     bots: Query<(), With<BotSeat>>,
+    hold: Res<HoldThePreGame>,
     mut cycle: ResMut<Cycle>,
     mut countdown: ResMut<Countdown>,
     mut next: ResMut<NextState<MatchPhase>>,
 ) {
     let people = people_playing(us.as_deref(), &links);
-    let ready = people > 0 || bots_may_play_alone(&settings, &bots);
+    let ready = !hold.0 && (people > 0 || bots_may_play_alone(&settings, &bots));
     if !ready {
         cycle.left = settings.pre_game_length;
         cycle.counting_for_bots = false;

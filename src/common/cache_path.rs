@@ -6,8 +6,6 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::common::assets::ASSET_ROOT;
 
-pub const CACHE_ROOT: &str = "cache";
-
 /// The pack folder for a document with no file, or a file under no pack.
 pub const NO_PACK: &str = "_no_pack";
 
@@ -41,14 +39,14 @@ pub fn in_pack(file: &Path) -> Option<(String, PathBuf)> {
 pub fn document_folder(kind: &str, file: Option<&Path>) -> PathBuf {
     let stem = file.and_then(|file| file.file_stem()).map_or_else(|| UNTITLED.to_owned(), |stem| stem.to_string_lossy().into_owned());
     let pack = file.and_then(in_pack).map_or_else(|| NO_PACK.to_owned(), |(pack, _)| pack);
-    Path::new(CACHE_ROOT).join(kind).join(pack).join(stem)
+    crate::common::write_dir::cache().join(kind).join(pack).join(stem)
 }
 
 /// `cache/{kind}/{pack}/{path in the pack}` with `extension` in place of the file's own; `None` for
 /// a file under no pack.
 pub fn mirrored_file(kind: &str, file: &Path, extension: &str) -> Option<PathBuf> {
     let (pack, rest) = in_pack(file)?;
-    Some(Path::new(CACHE_ROOT).join(kind).join(pack).join(rest).with_extension(extension))
+    Some(crate::common::write_dir::cache().join(kind).join(pack).join(rest).with_extension(extension))
 }
 
 #[cfg(test)]

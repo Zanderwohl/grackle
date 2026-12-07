@@ -118,7 +118,7 @@ impl Default for DownloadsRoot {
     fn default() -> Self {
         match cfg!(test) {
             true => Self(std::env::temp_dir().join(format!("grackle-downloads-{}", std::process::id()))),
-            false => Self(PathBuf::from(crate::common::resource::store::DOWNLOADS_ROOT)),
+            false => Self(crate::common::write_dir::downloads()),
         }
     }
 }

@@ -29,7 +29,7 @@ struct HostPathLines(Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)>);
 
 /// The host asked the server to close: it exits once its clients have been told.
 #[derive(Resource, Default)]
-struct Closing(bool);
+pub struct Closing(bool);
 
 pub fn server_side(app: &mut App) {
     app.init_resource::<OpeningMap>()
@@ -77,7 +77,7 @@ fn take_the_hosts_map(
 
 /// `another` is a map opened afresh, which evicts what was kept for the last; otherwise only the
 /// features whose text differs are rebuilt.
-fn apply(
+pub(super) fn apply(
     map: &HostMap,
     another: bool,
     timeline: &mut FeatureTimeline,
@@ -91,7 +91,7 @@ fn apply(
     let incoming = match std::str::from_utf8(&map.blueprint).map_err(|error| error.to_string()).and_then(crate::editor::save::parse) {
         Ok(incoming) => incoming,
         Err(error) => {
-            error!("The host's map would not read: {error}");
+            error!("The map would not read: {error}");
             return;
         }
     };
@@ -102,7 +102,7 @@ fn apply(
         *metadata = incoming.metadata;
     }
     let rooms_touched = if another {
-        info!("Opening the host's map: {} feature(s)", incoming.timeline.feature_order().len());
+        info!("Opening a map: {} feature(s)", incoming.timeline.feature_order().len());
         timeline.adopt(incoming.timeline);
         true
     } else {
@@ -150,10 +150,7 @@ fn take_the_hosts_commands(
                 HostCommand::Close => {
                     if !closing.0 {
                         info!("The host asks the server to close");
-                        closing.0 = true;
-                        // Held until the clients are told (`close_the_server_before_quitting`).
-                        requests.write(NetRequest::GoSolo);
-                        exit.write(AppExit::Success);
+                        close(&mut closing, &mut requests, &mut exit);
                     }
                 }
             }
@@ -165,6 +162,41 @@ fn take_the_hosts_commands(
         info!("The host asks for {}", wanted.name());
         next.set(wanted);
     }
+}
+
+/// Tells the clients and exits. The exit is kept back until the clients are told
+/// (`close_the_server_before_quitting`).
+fn close(closing: &mut Closing, requests: &mut MessageWriter<NetRequest>, exit: &mut MessageWriter<AppExit>) {
+    closing.0 = true;
+    requests.write(NetRequest::GoSolo);
+    exit.write(AppExit::Success);
+}
+
+/// A dedicated server's stop signal (SIGTERM, Ctrl+C): the sender is the signal handler's.
+#[derive(Resource)]
+pub struct StopAsked(pub crossbeam_channel::Receiver<()>);
+
+/// Closes as a host's `Close` does. A second signal while closing exits at once.
+pub fn close_when_asked(
+    asked: Res<StopAsked>,
+    mut closing: ResMut<Closing>,
+    mut requests: MessageWriter<NetRequest>,
+    mut exit: MessageWriter<AppExit>,
+    mut commands: Commands,
+) {
+    if asked.0.try_recv().is_err() {
+        return;
+    }
+    if closing.0 {
+        warn!("Asked to stop again; exiting without waiting for the clients");
+        commands.queue(|world: &mut World| {
+            crate::common::log_file::close(world);
+            std::process::exit(1);
+        });
+        return;
+    }
+    info!("Asked to stop; closing the server");
+    close(&mut closing, &mut requests, &mut exit);
 }
 
 fn take_the_hosts_postcards(

@@ -15,7 +15,6 @@ use crate::common::settings::Settings;
 /// Bytes a file grows to before the next part of the same launch starts.
 #[cfg(not(target_arch = "wasm32"))]
 const SPLIT_AT: u64 = 32 * 1024 * 1024;
-pub const DIRECTORY: &str = "logs";
 
 static STARTUP_LEVEL: OnceLock<LogLevel> = OnceLock::new();
 
@@ -39,23 +38,36 @@ struct PruneProblems(Vec<String>);
 #[allow(dead_code)]
 struct LogFileGuard(#[cfg(not(target_arch = "wasm32"))] tracing_appender::non_blocking::WorkerGuard);
 
+/// This launch's log files start with it. Pruning leaves them alone: a process that logs
+/// nothing for longer than its days would otherwise delete the file it still writes to.
+#[cfg(not(target_arch = "wasm32"))]
+static OWN_STEM: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Writes out what is queued and stops logging to the file, for an exit that runs no destructors.
+pub fn close(world: &mut World) {
+    world.remove_resource::<LogFileGuard>();
+}
+
 /// For `LogPlugin::custom_layer`. A log that cannot be opened is a line on the console, not a
 /// failure to start.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn layer(app: &mut App) -> Option<bevy::log::BoxedLayer> {
     use bevy::log::tracing_subscriber::{fmt, Layer};
 
+    let directory = crate::common::write_dir::logs();
     let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S").to_string();
     // The process id too: a server and a client launched together would share one file.
-    let file = match SplitFile::open(std::path::Path::new(DIRECTORY), format!("grackle_{stamp}_{}", std::process::id())) {
+    let stem = format!("grackle_{stamp}_{}", std::process::id());
+    let _ = OWN_STEM.set(stem.clone());
+    let file = match SplitFile::open(&directory, stem) {
         Ok(file) => file,
         Err(error) => {
-            eprintln!("Not logging to {DIRECTORY}/: {error}");
+            eprintln!("Not logging to {}: {error}", directory.display());
             return None;
         }
     };
     let days = app.world().get_resource::<Settings>().map_or(crate::common::settings::DEFAULT_LOG_DAYS, |settings| settings.log_days);
-    let problems = prune(std::path::Path::new(DIRECTORY), std::time::Duration::from_secs(u64::from(days) * 24 * 60 * 60), std::time::SystemTime::now());
+    let problems = prune(&directory, std::time::Duration::from_secs(u64::from(days) * 24 * 60 * 60), std::time::SystemTime::now());
     if !problems.is_empty() {
         app.insert_resource(PruneProblems(problems));
         app.add_systems(Startup, report_prune_problems);
@@ -129,6 +141,13 @@ impl std::io::Write for SplitFile {
     }
 }
 
+/// [`prune`] of `logs/` now, for a process that runs longer than `days` and so cannot leave it
+/// to its next launch.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn prune_older_than(days: u32) -> Vec<String> {
+    prune(&crate::common::write_dir::logs(), std::time::Duration::from_secs(u64::from(days) * 24 * 60 * 60), std::time::SystemTime::now())
+}
+
 /// Deletes every `grackle_*` file in `logs/` last written more than `kept` before `now`: every
 /// part of every launch's log, and the ECS dumps. Returns what it could not delete.
 #[cfg(not(target_arch = "wasm32"))]
@@ -138,7 +157,8 @@ fn prune(directory: &std::path::Path, kept: std::time::Duration, now: std::time:
     for entry in entries.filter_map(Result::ok) {
         let path = entry.path();
         let ours = path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with("grackle_"));
-        if !ours || !path.is_file() {
+        let open = OWN_STEM.get().is_some_and(|stem| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with(stem.as_str())));
+        if !ours || open || !path.is_file() {
             continue;
         }
         let Ok(written) = entry.metadata().and_then(|metadata| metadata.modified()) else { continue };

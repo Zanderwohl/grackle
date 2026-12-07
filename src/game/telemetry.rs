@@ -38,7 +38,7 @@ use crate::tool::nav_bake::NavBake;
 use crate::get;
 
 /// Where round files go, a folder per map.
-/// Under [`cache_path::CACHE_ROOT`](crate::common::cache_path::CACHE_ROOT).
+/// Under [`write_dir::cache`](crate::common::write_dir::cache).
 pub const ROUNDS_KIND: &str = "rounds";
 
 /// `cache/rounds/{pack}/{map}`, for the map saved at `file`.
@@ -48,8 +48,28 @@ pub fn rounds_folder(file: Option<&std::path::Path>) -> std::path::PathBuf {
 
 /// `cache/rounds`, holding a folder per pack.
 pub fn rounds_root() -> std::path::PathBuf {
-    std::path::Path::new(crate::common::cache_path::CACHE_ROOT).join(ROUNDS_KIND)
+    crate::common::write_dir::cache().join(ROUNDS_KIND)
 }
+/// Deletes every round file last written more than `kept` before `now`, and returns what it could
+/// not delete. Nothing else removes one, so a server left running calls this.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn prune_rounds(root: &std::path::Path, kept: std::time::Duration, now: std::time::SystemTime) -> Vec<String> {
+    let folders = |folder: &std::path::Path| std::fs::read_dir(folder).into_iter().flatten().filter_map(Result::ok).map(|entry| entry.path()).collect::<Vec<_>>();
+    let mut problems = Vec::new();
+    for file in folders(root).iter().flat_map(|pack| folders(pack)).flat_map(|map| folders(&map)) {
+        if file.extension().is_none_or(|extension| extension != "jsonl") {
+            continue;
+        }
+        let Ok(written) = std::fs::metadata(&file).and_then(|metadata| metadata.modified()) else { continue };
+        if now.duration_since(written).is_ok_and(|age| age > kept)
+            && let Err(error) = std::fs::remove_file(&file)
+        {
+            problems.push(format!("Could not remove the old round file {}: {error}", file.display()));
+        }
+    }
+    problems
+}
+
 /// Game seconds between samples of where everybody is.
 const SAMPLE_EVERY: f32 = 1.0;
 /// A bot seeing somebody it last saw longer ago than this has found them again.

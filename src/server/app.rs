@@ -11,20 +11,25 @@ use crate::common::net::NetRole;
 pub fn app(setup: ServerSetup, io: HostIo) -> App {
     let mut app = App::new();
     headless_base(&mut app);
+    app.insert_resource(io);
+    authority(&mut app, setup);
+    app
+}
+
+/// The authority on `setup`, onto an app that has [`headless_base`].
+pub fn authority(app: &mut App, setup: ServerSetup) {
     app.insert_resource(NetRole::Listen { port: setup.port })
         .insert_resource(StartInPlay(setup.start_in_play))
         .insert_resource(setup.round)
         .insert_resource(setup.listing.clone())
         .insert_resource(crate::common::round_settings::BotsAtStartup(setup.bots))
         .insert_resource(crate::game::rounds::QuitAfterRounds(setup.rounds))
-        .insert_resource(crate::common::game_rules::PlayAs(setup.play_as))
-        .insert_resource(io);
+        .insert_resource(crate::common::game_rules::PlayAs(setup.play_as));
     if setup.record_rounds {
         app.init_resource::<crate::game::telemetry::RecordRounds>();
     }
-    simulation(&mut app);
+    simulation(app);
     app.insert_resource(super::commands::OpeningMap(Some(setup.map)));
-    app
 }
 
 /// What every headless app needs before the game: time, states, input resources nothing presses,

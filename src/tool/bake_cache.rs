@@ -31,7 +31,7 @@ mod disk {
             });
             root.join(folder)
         } else {
-            PathBuf::from("cache").join(folder)
+            crate::common::write_dir::cache().join(folder)
         }
     }
 

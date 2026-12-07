@@ -45,6 +45,13 @@ pub fn run() {
             eprintln!("Startup error:\n{}", message);
             std::process::exit(1);
         });
+    if let Some(root) = &editor_params.write_dir {
+        if let Err(error) = crate::common::write_dir::create(root) {
+            eprintln!("Startup error:\n--write-dir {error}");
+            std::process::exit(1);
+        }
+        crate::common::write_dir::set(root.clone());
+    }
     let (settings, settings_problem) = Settings::load();
     let server_files = ServerFiles::new(editor_params.server_config.clone(), editor_params.server_profile.clone(), &default_packs());
     let (server, server_problems) = ServerConfig::resolve(&server_files);

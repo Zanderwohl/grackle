@@ -133,9 +133,11 @@ that has to be solid.
 ## Play servers
 
 One lobby each. No server browser inside a server, no map rotation across
-lobbies, no queue — a play server is one map, one gamemode, one set of players.
-That is a real constraint and it simplifies a lot: the server's state *is* the
-match.
+lobbies, no queue — a play server is one map at a time, one gamemode, one set of
+players. That is a real constraint and it simplifies a lot: the server's state
+*is* the match. The dedicated server does change its one lobby's map between
+matches, from a list in its config
+([dedicated-server.md](dedicated-server.md)); the players stay together.
 
 Two things make this harder than a normal shooter server:
 

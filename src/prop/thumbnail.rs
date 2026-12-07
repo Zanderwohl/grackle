@@ -34,7 +34,7 @@ use crate::prop::baked::{BakedProp, PropCache, SurfaceMaterials};
 /// Square, in pixels.
 pub const SIZE: u32 = 256;
 
-/// Under [`cache_path::CACHE_ROOT`](crate::common::cache_path::CACHE_ROOT).
+/// Under [`write_dir::cache`](crate::common::write_dir::cache).
 pub const CACHE_KIND: &str = "thumbnails";
 
 /// Narrow, so a prop is not distorted by being close, and not orthographic,

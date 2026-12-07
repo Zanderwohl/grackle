@@ -109,6 +109,9 @@ pub struct HostLink;
 
 mod app;
 mod commands;
+pub mod config;
+pub mod dedicated;
+mod rotation;
 pub use app::{app, headless_base};
 
 /// What the window hands a server it starts. Gathered from the window's `World` when hosting
@@ -212,7 +215,15 @@ pub fn start(build: impl FnOnce(HostIo) -> App + Send + 'static) -> (ServerThrea
             app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
             app.finish();
             app.cleanup();
-            run_ticks(app, stopped, report, status);
+            let mut sent = None;
+            run_ticks(app, stopped, |app, kept| {
+                let now = app.world().get_resource::<HostedStatus>().cloned().unwrap_or_default();
+                if sent.as_ref() != Some(&now) {
+                    let _ = status.send(now.clone());
+                    sent = Some(now);
+                }
+                let _ = report.send(kept);
+            });
         })
         .expect("a thread for the server");
     let thread = ServerThread {
@@ -232,34 +243,27 @@ const WARM_UP_TICKS: u32 = 4;
 /// Sleeps to each tick's deadline rather than for a tick after the last one, so the rate holds
 /// however long a tick took. A tick that starts more than a tick late is counted missed, and the
 /// schedule restarts from now rather than running the lost ticks back to back.
-fn run_ticks(mut app: App, stopped: Receiver<()>, report: Sender<TickReport>, status: Sender<HostedStatus>) {
+/// `each` is called after every tick. Returns the app's exit, or `None` when it was stopped.
+fn run_ticks(mut app: App, stopped: Receiver<()>, mut each: impl FnMut(&App, TickReport)) -> Option<AppExit> {
     let tick = one_tick();
     let mut kept = TickReport::default();
-    let mut sent = None;
-    let mut send_status = |app: &App| {
-        let now = app.world().get_resource::<HostedStatus>().cloned().unwrap_or_default();
-        if sent.as_ref() != Some(&now) {
-            let _ = status.send(now.clone());
-            sent = Some(now);
-        }
-    };
     let asked_to_stop = || !matches!(stopped.try_recv(), Err(TryRecvError::Empty));
     // The first updates load the packs and open the map, which takes far longer than a tick and
     // with nobody connected yet; they are run before time is kept.
     for _ in 0..WARM_UP_TICKS {
         if asked_to_stop() {
-            return;
+            return None;
         }
         app.update();
-        send_status(&app);
-        if app.should_exit().is_some() {
-            return;
+        each(&app, kept);
+        if let Some(exit) = app.should_exit() {
+            return Some(exit);
         }
     }
     let mut next = Instant::now();
     loop {
         if asked_to_stop() {
-            break;
+            return None;
         }
         let started = Instant::now();
         app.update();
@@ -270,21 +274,23 @@ fn run_ticks(mut app: App, stopped: Receiver<()>, report: Sender<TickReport>, st
         if took > tick {
             debug!("Server tick {} took {:.1} ms", kept.ticks, took.as_secs_f64() * 1000.0);
         }
-        send_status(&app);
-        if app.should_exit().is_some() {
-            let _ = report.send(kept);
-            break;
+        if let Some(exit) = app.should_exit() {
+            each(&app, kept);
+            return Some(exit);
         }
 
         next += tick;
         let now = Instant::now();
-        if now < next {
-            std::thread::sleep(next - now);
-        } else if now - next > tick {
-            kept.missed += ((now - next).as_nanos() / tick.as_nanos()) as u64;
+        let late = now.saturating_duration_since(next);
+        if late > tick {
+            kept.missed += (late.as_nanos() / tick.as_nanos()) as u64;
             next = now;
         }
-        let _ = report.send(kept);
+        each(&app, kept);
+        let now = Instant::now();
+        if now < next {
+            std::thread::sleep(next - now);
+        }
     }
 }
 

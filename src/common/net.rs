@@ -232,6 +232,11 @@ pub fn has_authority(role: Option<Res<NetRole>>) -> bool {
     role.is_none_or(|role| role.is_authority())
 }
 
+/// On a server with no window hosting it: it opens its own map, starts its own rounds and bakes
+/// its own nav graph, where a hosted server app is told or reads its window's.
+#[derive(Resource, Default)]
+pub struct Dedicated;
+
 /// Run condition: [`NetRole::edits_the_map`], solo with no `NetPlugin`.
 pub fn edits_the_map(role: Option<Res<NetRole>>) -> bool {
     role.is_none_or(|role| role.edits_the_map())

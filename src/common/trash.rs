@@ -11,11 +11,13 @@ use bevy::prelude::*;
 
 use crate::common::recent_files::DocumentKind;
 
-pub const TRASH_DIR: &str = "cache/trash";
+pub fn trash_dir() -> std::path::PathBuf {
+    crate::common::write_dir::cache().join("trash")
+}
 pub const KEPT_DAYS: u64 = 30;
 
 impl DocumentKind {
-    /// Its folder under [`TRASH_DIR`].
+    /// Its folder under [`trash_dir`].
     pub fn trash_key(self) -> &'static str {
         match self {
             DocumentKind::Map => "map",
@@ -29,7 +31,7 @@ impl DocumentKind {
 }
 
 pub fn trash(kind: DocumentKind, path: &Path) -> Result<PathBuf, String> {
-    trash_into(&Path::new(TRASH_DIR).join(kind.trash_key()), path, SystemTime::now())
+    trash_into(&trash_dir().join(kind.trash_key()), path, SystemTime::now())
 }
 
 fn trash_into(folder: &Path, path: &Path, now: SystemTime) -> Result<PathBuf, String> {
@@ -81,7 +83,7 @@ fn empty(root: &Path, kept: Duration, now: SystemTime) -> Vec<String> {
 /// At startup.
 pub fn empty_old_trash() {
     let kept = Duration::from_secs(KEPT_DAYS * 24 * 60 * 60);
-    for problem in empty(Path::new(TRASH_DIR), kept, SystemTime::now()) {
+    for problem in empty(&trash_dir(), kept, SystemTime::now()) {
         warn!("{problem}");
     }
 }

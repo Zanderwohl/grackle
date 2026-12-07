@@ -1,0 +1,46 @@
+# Two dedicated servers reading one assets folder, each writing to a volume of its own. Run from
+# the repository root:
+#
+#     docker compose -f deploy/compose.yaml up -d --build
+#
+# Host networking, so both answer LAN discovery (UDP 27101) and appear in the server browser.
+x-server: &server
+  image: grackle-server
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  network_mode: host
+  restart: unless-stopped
+  # Closing tells the clients and waits for them.
+  stop_grace_period: 15s
+
+services:
+  arena:
+    <<: *server
+    container_name: grackle-arena
+    environment:
+      GRACKLE_PORT: "27100"
+      GRACKLE_NAME: "Grackle Arena Rotation"
+      GRACKLE_BOT_ONLY_MATCHES: "true"
+    volumes:
+      - ../assets:/srv/grackle/assets:ro
+      - ./server-config.toml:/srv/grackle/server-config.toml:ro
+      - arena-data:/data
+
+  everything:
+    <<: *server
+    container_name: grackle-everything
+    environment:
+      GRACKLE_PORT: "27110"
+      GRACKLE_NAME: "Grackle Every Map"
+      GRACKLE_BOT_ONLY_MATCHES: "true"
+      GRACKLE_MAPS_ROTATION_MODE: "not_denied"
+      GRACKLE_MAPS_DENY: "new,demo,showcase,default"
+    volumes:
+      - ../assets:/srv/grackle/assets:ro
+      - ./server-config.toml:/srv/grackle/server-config.toml:ro
+      - everything-data:/data
+
+volumes:
+  arena-data:
+  everything-data:

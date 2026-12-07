@@ -86,6 +86,16 @@ pub fn teams_in_play(sides: impl IntoIterator<Item = Option<Team>>) -> Vec<Team>
     }
 }
 
+/// Whether a seat taken on one map can be sat on a map with these rules and teams: after a map
+/// change a team may be gone, or the mode may have none.
+pub fn seat_fits(seat: Seat, has_teams: bool, teams: &[Team]) -> bool {
+    match seat {
+        Seat::Choosing | Seat::Spectating => true,
+        Seat::Playing(None) => !has_teams,
+        Seat::Playing(Some(team)) => has_teams && teams.contains(&team),
+    }
+}
+
 /// `others` is everybody else's team and points.
 pub fn tally(teams: &[Team], others: impl IntoIterator<Item = (Option<Team>, i32)>) -> Vec<TeamTally> {
     let mut tallies: Vec<TeamTally> =
@@ -397,6 +407,17 @@ mod tests {
             Team::ALL.to_vec(),
             "four ways, in the fixed order"
         );
+    }
+
+    #[test]
+    fn a_seat_fits_only_a_map_that_has_its_team() {
+        let two = [Team::Red, Team::Blue];
+        assert!(seat_fits(Seat::Playing(Some(Team::Red)), true, &two));
+        assert!(!seat_fits(Seat::Playing(Some(Team::Green)), true, &two), "a team the map lacks");
+        assert!(!seat_fits(Seat::Playing(Some(Team::Red)), false, &two), "a team in a mode without teams");
+        assert!(!seat_fits(Seat::Playing(None), true, &two), "no team in a mode with teams");
+        assert!(seat_fits(Seat::Playing(None), false, &two));
+        assert!(seat_fits(Seat::Spectating, true, &two));
     }
 
     #[test]

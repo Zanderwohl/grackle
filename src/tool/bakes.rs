@@ -633,7 +633,7 @@ fn dump_ecs(world: &mut World) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S");
-        let path = std::path::Path::new(crate::common::log_file::DIRECTORY).join(format!("grackle_ecsdump_{stamp}.txt"));
+        let path = crate::common::write_dir::logs().join(format!("grackle_ecsdump_{stamp}.txt"));
         let writing = bevy::tasks::IoTaskPool::get().spawn(async move {
             std::fs::create_dir_all(path.parent().expect("in logs/"))
                 .and_then(|()| std::fs::write(&path, text))

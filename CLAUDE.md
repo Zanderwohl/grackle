@@ -277,7 +277,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/main_menu.rs` | `AppMode::MainMenu`: the game's first screen. See "The main menu". |
 | `src/editor/` | The document model: features, timeline, save/load, panels, cameras. |
 | `src/tool/` | One module per editor tool, each its own `Plugin` with its own `Tools` state. |
-| `src/server/` | The hosted authority: a headless `App` on a thread of its own, stepped a tick at a time, and its half of the host commands. Native only. See "Which end of the wire this is". |
+| `src/server/` | The hosted authority: a headless `App` on a thread of its own, stepped a tick at a time, and its half of the host commands; and the dedicated server (`dedicated.rs`, `config.rs`, `rotation.rs`), the same `App` with no window hosting it. Native only. See "Which end of the wire this is" and "The dedicated server". |
 | `src/game/` | Playing the open map: `AppMode` swap, player body, collision, weapons, damage, ragdolls, placed props, hats. |
 | `src/prop/` | The prop editor: a CSG kernel, the modeling feature list, and the mode around it. |
 | `src/material/` | The material editor: texture-graph's panels as an authoring mode. See "Editing a material". |
@@ -287,11 +287,12 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/lang_editor/` | The lang editor: a pack's strings for one language. See "Editing a lang file". |
 | `src/common/` | Shared: i18n, geometry, rays, gamemodes, items. |
 | `src/unlock/` | The crate-drop prototype. Orthogonal — see above. |
-| `src/bin/` | `ensure_lang` (fills missing translation keys), `new_map_template` (writes the new-map, demo-scene, arena, cloister, waterworks and showcase blueprints), `map_stats` (bakes a blueprint's nav graph headless and prints its statistics and top-down charts of each field), `decal_images` (rasterizes the default pack's decal SVGs), `bake_body_clips` (seeds a pack's body animations from the pose functions they replace, and writes the clips `seed::WRITTEN` generates key by key), `default_materials` (writes the default pack's materials), `crate_drop`. |
+| `src/bin/` | `grackle_server` (the dedicated server; `grackle` stays `default-run`), `ensure_lang` (fills missing translation keys), `new_map_template` (writes the new-map, demo-scene, arena, cloister, waterworks and showcase blueprints), `map_stats` (bakes a blueprint's nav graph headless and prints its statistics and top-down charts of each field), `decal_images` (rasterizes the default pack's decal SVGs), `bake_body_clips` (seeds a pack's body animations from the pose functions they replace, and writes the clips `seed::WRITTEN` generates key by key), `default_materials` (writes the default pack's materials), `crate_drop`. |
+| `deploy/` | The dedicated server's `Dockerfile`, a `compose.yaml` running two servers from one `assets/`, and the example `server-config.toml`. |
 | `scripts/` | `encode_sounds.sh` (encodes every pack's sounds to Ogg Vorbis; see [documentation/sounds.md](documentation/sounds.md)). |
 | `assets/default/` | The default pack: `lang/`, `blueprints/`, `servers/` (example `--server-config` files), `images/backgrounds/title/` (main-menu backgrounds). |
 | `assets/user/` | The user pack: gitignored, made at startup with `blueprints/`, `props/` and `images/backgrounds/title/`, last in `default_packs()` so it overrides the shipped one. A new map or prop is saved here unless the document already has a folder. Also holds `settings.toml`, the player settings, `shortcuts.toml`, `server.toml` (the Server tab), `recent.toml` (the File menu's Recent lists) and `stats.toml`: this machine's player's running totals (deaths, frags, assists, healing, points, seconds seated, matches joined and completed) under `[{profile}.lifetime]` and `[{profile}.maps.{name}.{hash}]`, profile 0 being the usual player, added to as each match ends or is left ([`src/game/career.rs`](src/game/career.rs), the app binary only). |
-| `cache/` | Gitignored, derived from the packs and maps: `thumbnails/{pack}/props/{name}.png`, `nav/{hash}.bin`, `lightmap/{hash}.bin`, `postcards/{pack}/{map}/*.png`, `rounds/{pack}/{map}/*.jsonl`, `trash/{kind}/` (deleted pack files, kept 30 days). What is about one pack file is filed under its pack and name ([`src/common/cache_path.rs`](src/common/cache_path.rs)); a file in no pack under `_no_pack/`, and a map with no file under `_no_pack/untitled` (its postcards in `_no_pack/untitled_{hash}`, so two unsaved maps keep a set each). Safe to delete, though the trash is the only copy of what is in it. |
+| `cache/` | Gitignored, in the write folder (the working directory unless `--write-dir` or `GRACKLE_WRITE_DIR` names another; [`src/common/write_dir.rs`](src/common/write_dir.rs), which `logs/` and `downloads/` follow too), derived from the packs and maps: `thumbnails/{pack}/props/{name}.png`, `nav/{hash}.bin`, `lightmap/{hash}.bin`, `postcards/{pack}/{map}/*.png`, `rounds/{pack}/{map}/*.jsonl`, `trash/{kind}/` (deleted pack files, kept 30 days). What is about one pack file is filed under its pack and name ([`src/common/cache_path.rs`](src/common/cache_path.rs)); a file in no pack under `_no_pack/`, and a map with no file under `_no_pack/untitled` (its postcards in `_no_pack/untitled_{hash}`, so two unsaved maps keep a set each). Safe to delete, though the trash is the only copy of what is in it. |
 | `downloads/` | Gitignored: what servers sent, `objects/{ab}/{rest of hash}.{ext}`, and a record per connection in `sessions/{server}/{started}.toml` listing its rounds' maps and every object it used; never a pack (see "Naming pack files across machines"). Pruned at startup. |
 | `logs/` | Gitignored: the log's file drain, one file per launch, and the Bakes panel's ECS dumps (`grackle_ecsdump_{stamp}.txt`, whose path the panel shows as a link that selects the file in the file manager), all deleted after the days set in Settings → Developer. |
 | `screenshots/` | Gitignored, made at startup: `F12` saves the window as drawn, HUD and egui included, as `{date}_{time}_{millisecond}.png` ([`src/common/screenshot.rs`](src/common/screenshot.rs)). |
@@ -1906,7 +1907,9 @@ with those. A client drops any instance it stood up itself while it was the auth
 (`drop_our_own_instances`): after a failed link or a disconnect it is solo with the server's map,
 and its copies would stand where the server's do, never taken. A broken breakable is remembered as a feature whose `StandsFor`
 points at nothing, so the absence rule does not stand it straight back up;
-entering or leaving Play forgets. `WorldPropPlugin` is added in `launch.rs`
+entering or leaving Play forgets, and so does each match's time between rounds, which mends
+what stands. **The nav bake counts no change to props or pickups while a match is live or in its
+post-game**, so a broken breakable does not rebake the graph. `WorldPropPlugin` is added in `launch.rs`
 beside `GamePlugin` rather than inside it, because it bakes models and the
 game's tests run with no asset plugins.
 
@@ -4010,6 +4013,46 @@ Two rules, and both are easy to undo:
   already routes through the place that will do it. It also declines to write a
   role equal to the one already set, because the transport will hang off
   `Changed<NetRole>` and re-picking "Host" must not drop everybody connected.
+
+### The dedicated server
+
+`grackle_server` ([`src/server/dedicated.rs`](src/server/dedicated.rs),
+[documentation/dedicated-server.md](documentation/dedicated-server.md)) is the server app on the
+process's main thread with no window hosting it, marked by the `Dedicated` resource
+([`src/common/net.rs`](src/common/net.rs)). Its role is `Listen`, and it does itself what a hosted
+server is told or reads from its window:
+
+- **It opens its map from disk** and starts Play (`start_playing`), again whenever it is not
+  playing. `start_in_play` waits for a window only without `Dedicated`.
+- **It bakes its own nav graph** (`bakes_the_graph`), with the nav auto-bake on, and writes it to
+  `cache/nav/`. Entering Play bakes on the main thread; a map the rotation opens is baked in the
+  background.
+- **It rotates maps** ([`src/server/rotation.rs`](src/server/rotation.rs)): on entering
+  `MatchPhase::BetweenRounds`, when no body stands, the next map is opened with `adopt`, staying
+  in Play, and clients are sent it as an edit. `HoldThePreGame` (match_cycle.rs) keeps the
+  countdown at its full length while the new graph or its sightlines bake, for at most
+  `LONGEST_HOLD` (5 minutes). In that pre-game a seat the new map cannot give (a team it lacks, or
+  a team rule that changed) goes back to choosing (`team_choice::seat_fits`).
+- **Every slot is a remote client's** (`open_link_for_role`): `NobodyHere` with no `HostLink`
+  caps netcode at `slots`, where a hosted server keeps one slot for its host.
+- **SIGTERM and SIGINT close it** as `HostCommand::Close` does (`close_when_asked`, fed by a
+  channel the `ctrlc` handler holds), so clients are told before the exit.
+- **It deletes old logs and round files hourly** (`prune_old_files`), since the log's pruning runs
+  only at startup. Pruning never deletes this launch's own log files (`log_file::OWN_STEM`).
+
+**Its settings are layered: flag, then environment variable, then `server-config.toml` in the
+working directory** ([`src/server/config.rs`](src/server/config.rs)). `KEYS` is the one table of
+keys; a flag is the key with hyphens and a variable is `GRACKLE_` and the key in capitals. A new
+setting is a row there and a field of `Own` or `ServerConfig`. A bad value stops the server at
+startup; it never falls back. The file is not the Server tab's, and the server writes no settings.
+`maps.allow`, `maps.deny` and `maps.rotation_mode` (`allowed` or `not_denied`) pick the rotation,
+maps named by blueprint file stem; a voting mode will be another value of `rotation_mode`.
+
+**It writes nothing under `assets/`**, so several containers mount one `assets/` read-only, each
+with its own write folder. A system added to `server::app::simulation` must keep that true.
+
+Not built: the server bakes no sunlight (each client bakes its own), prints no postcards, and
+drapes no path lines.
 
 ### Naming pack files across machines
 

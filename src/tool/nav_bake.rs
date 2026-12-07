@@ -11,6 +11,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 
 use crate::common::app_mode::AppMode;
+use crate::common::match_phase::MatchPhase;
 use crate::common::movement_rules::MovementRules;
 use crate::common::round_settings::RoundSettings;
 use crate::common::stairs::{Stairs, StairsShape};
@@ -599,7 +600,7 @@ fn auto_bake_nav(
     mut state: ResMut<NavBake>,
     mut inputs: NavInputs,
     time: Res<Time<Real>>,
-    (mode, settings): (Option<Res<State<AppMode>>>, Option<Res<RoundSettings>>),
+    (mode, settings, phase): (Option<Res<State<AppMode>>>, Option<Res<RoundSettings>>, Option<Res<State<MatchPhase>>>),
 ) {
     let state = &mut *state;
     // Nothing in a round without bots reads the graph; it catches up back in the editor.
@@ -621,13 +622,20 @@ fn auto_bake_nav(
     }
     let now = time.elapsed_secs();
     let mut changed = inputs.changed_since_last_frame();
-    if state.seen_props.0 != inputs.collision.props || state.seen_props.1 != inputs.collision.shots {
-        state.seen_props = (inputs.collision.props.clone(), inputs.collision.shots.clone());
-        changed = true;
-    }
-    if !inputs.pickups_match(&state.seen_pickups) {
-        state.seen_pickups = inputs.pickup_keys();
-        changed = true;
+    // A breakable broken in a match is standing again before the next one, so the graph of the
+    // map as it started still holds; counted as a change it would rebake mid-match.
+    let fought_over = phase.is_some_and(|phase| matches!(phase.get(), MatchPhase::Live | MatchPhase::PostGame));
+    if fought_over {
+        changed = false;
+    } else {
+        if state.seen_props.0 != inputs.collision.props || state.seen_props.1 != inputs.collision.shots {
+            state.seen_props = (inputs.collision.props.clone(), inputs.collision.shots.clone());
+            changed = true;
+        }
+        if !inputs.pickups_match(&state.seen_pickups) {
+            state.seen_pickups = inputs.pickup_keys();
+            changed = true;
+        }
     }
     if changed {
         state.dirty_since = Some(now);
@@ -653,10 +661,15 @@ fn auto_bake_nav(
     sight.update_since(*built, true, time.elapsed_secs(), Some(f32::NEG_INFINITY), || SightJob::new(*built, built_from.clone(), graph.clone()));
 }
 
-/// Solo and the host's window bake. The server app reads its window's cache instead, and a client's
-/// server runs its bots.
-fn bakes_the_graph(role: Option<Res<NetRole>>) -> bool {
-    crate::common::net::edits_the_map(role)
+/// Solo, the host's window and a dedicated server bake. A hosted server app reads its window's
+/// cache instead, and a client's server runs its bots.
+fn bakes_the_graph(role: Option<Res<NetRole>>, own: Option<Res<crate::common::net::Dedicated>>) -> bool {
+    own.is_some() || crate::common::net::edits_the_map(role)
+}
+
+/// A hosted server app, whose window bakes.
+fn reads_the_hosts_graph(role: Option<Res<NetRole>>, own: Option<Res<crate::common::net::Dedicated>>) -> bool {
+    own.is_none() && crate::common::net::is_hosting(role)
 }
 
 /// A round never starts on a stale graph: bots will walk it.
@@ -702,9 +715,9 @@ fn read_the_graph_the_host_baked(
     state.read_from_cache(&snapshot);
 }
 
-fn report_nav(mut state: ResMut<NavBake>, mut progress: ResMut<BakeProgress>, role: Option<Res<NetRole>>) {
+fn report_nav(mut state: ResMut<NavBake>, mut progress: ResMut<BakeProgress>, role: Option<Res<NetRole>>, own: Option<Res<crate::common::net::Dedicated>>) {
     state.count_writes();
-    if !crate::common::net::edits_the_map(role) {
+    if !bakes_the_graph(role, own) {
         for kind in [BakeKind::Nav, BakeKind::Sight] {
             bake_job::report(&mut progress, kind, BakeStatus { state: bake_job::BakeState::Skipped, ..default() });
         }
@@ -748,7 +761,7 @@ impl Plugin for NavBakePlugin {
                 (
                     forget_the_graph_as_a_client.run_if(crate::common::net::takes_the_servers_files),
                     auto_bake_nav.run_if(bakes_the_graph),
-                    read_the_graph_the_host_baked.run_if(crate::common::net::is_hosting),
+                    read_the_graph_the_host_baked.run_if(reads_the_hosts_graph),
                     report_nav,
                 )
                     .chain(),
@@ -757,7 +770,7 @@ impl Plugin for NavBakePlugin {
                 OnEnter(AppMode::Play),
                 (
                     bake_nav_for_the_round.run_if(bakes_the_graph),
-                    read_the_graph_for_the_round.run_if(crate::common::net::is_hosting),
+                    read_the_graph_for_the_round.run_if(reads_the_hosts_graph),
                 )
                     .in_set(BakeSystems::All),
             );

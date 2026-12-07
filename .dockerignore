@@ -1,0 +1,10 @@
+/target
+/.git
+/.claude
+/.idea
+/cache
+/logs
+/downloads
+/screenshots
+/assets/user
+/documentation

@@ -64,7 +64,7 @@ const ASPECT: f32 = WIDTH as f32 / HEIGHT as f32;
 /// Bump after changing how a postcard is taken, so old ones are a miss.
 const FORMAT: u32 = 2;
 
-/// Under [`cache_path::CACHE_ROOT`](crate::common::cache_path::CACHE_ROOT).
+/// Under [`write_dir::cache`](crate::common::write_dir::cache).
 pub const CACHE_KIND: &str = "postcards";
 
 /// Beside the pictures in a set's folder: the hash they were taken under, in hex.

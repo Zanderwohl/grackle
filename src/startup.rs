@@ -34,6 +34,9 @@ pub struct EditorParams {
     pub rounds: Option<u32>,
     /// `--class KEY`: everybody plays as this class.
     pub class: Option<crate::common::class::Class>,
+    /// `--write-dir PATH`, else [`crate::common::write_dir::ENV`]: where `cache/`, `logs/` and
+    /// `downloads/` go.
+    pub write_dir: Option<PathBuf>,
 }
 
 impl EditorParams {
@@ -190,6 +193,13 @@ impl EditorParams {
                     .help("Run the server as profile NAME: servers/NAME.toml from the packs, with the Server tab saving to the user pack's copy.")
             )
             .arg(
+                Arg::new("write_dir")
+                    .long("write-dir")
+                    .value_name("PATH")
+                    .value_parser(clap::value_parser!(PathBuf))
+                    .help("Put cache/, logs/ and downloads/ in this folder rather than the working directory. Without it, GRACKLE_WRITE_DIR.")
+            )
+            .arg(
                 Arg::new("spectate")
                     .long("spectate")
                     .action(ArgAction::SetTrue)
@@ -261,6 +271,7 @@ impl EditorParams {
             start_spectating: matches.get_flag("spectate"),
             rounds: matches.get_one::<u32>("rounds").copied(),
             class,
+            write_dir: crate::common::write_dir::chosen(matches.get_one::<PathBuf>("write_dir").cloned()),
         })
     }
 }

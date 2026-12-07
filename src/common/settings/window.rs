@@ -508,7 +508,7 @@ impl SettingsWindow {
         });
         // At once rather than on Apply: it is an action, not a setting.
         if ui.button(get!("settings.developer.delete_downloads")).clicked() {
-            crate::common::resource::prune::delete_all_downloads(std::path::Path::new(crate::common::resource::store::DOWNLOADS_ROOT));
+            crate::common::resource::prune::delete_all_downloads(&crate::common::write_dir::downloads());
         }
         if let Some(startup) = crate::common::log_file::startup_level()
             && startup != self.draft.log_level

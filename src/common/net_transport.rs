@@ -411,6 +411,7 @@ fn open_link_for_role(
         Query<(), With<ClosingHostedServer>>,
         Option<Res<crate::server::HostIo>>,
     ),
+    nobody_here: Option<Res<crate::game::respawn::NobodyHere>>,
     mut lost: MessageWriter<LinkLost>,
 ) {
     if !closing.is_empty() {
@@ -435,6 +436,12 @@ fn open_link_for_role(
             // `UNSPECIFIED` so the LAN can reach it.
             let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), *port);
             let hosted = host_link.is_some();
+            let settings = round.as_deref().copied().unwrap_or_default();
+            // A dedicated server has no host holding a slot, so every slot is a remote client's.
+            let max_clients = match nobody_here.is_some() && !hosted {
+                true => settings.slots as usize,
+                false => settings.netcode_clients(hosted),
+            };
             let server = commands
                 .spawn((
                     NetLink,
@@ -442,7 +449,7 @@ fn open_link_for_role(
                     NetcodeServer::new(ServerNetcodeConfig {
                         protocol_id: NETCODE_PROTOCOL_ID,
                         private_key: DEV_PRIVATE_KEY,
-                        max_clients: round.as_deref().copied().unwrap_or_default().netcode_clients(hosted),
+                        max_clients,
                         // `LocalAddr` is `0.0.0.0`, which the check matches only against a loopback
                         // token, so it would ignore a client that joined by the LAN address. With
                         // `DEV_PRIVATE_KEY` in the binary the check proves nothing.

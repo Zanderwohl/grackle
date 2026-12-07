@@ -8,10 +8,8 @@ use crate::common::resource::ContentHash;
 
 /// Gitignored, beside `cache/` and `logs/`. Not a pack and not a cache: nothing in it overrides a
 /// local file outside a session, and a server that has gone cannot send it again.
-pub const DOWNLOADS_ROOT: &str = "downloads";
-pub const OBJECTS_DIR: &str = "downloads/objects";
 
-/// The Bevy asset source that reads [`OBJECTS_DIR`], for files the `AssetServer` loads (music).
+/// The Bevy asset source that reads [`write_dir::objects`](crate::common::write_dir::objects), for files the `AssetServer` loads (music).
 pub const OBJECT_SOURCE: &str = "object";
 
 #[derive(Debug)]
@@ -54,7 +52,7 @@ pub fn object_asset_path(hash: ContentHash, extension: &str) -> String {
     format!("{OBJECT_SOURCE}://{}", object_name(hash, extension))
 }
 
-/// [`OBJECTS_DIR`] on disk. Native only; a browser keeps the same layout in IndexedDB.
+/// [`write_dir::objects`](crate::common::write_dir::objects) on disk. Native only; a browser keeps the same layout in IndexedDB.
 #[cfg(not(target_arch = "wasm32"))]
 pub struct DiskObjects {
     root: PathBuf,
@@ -74,7 +72,7 @@ impl DiskObjects {
 #[cfg(not(target_arch = "wasm32"))]
 impl Default for DiskObjects {
     fn default() -> Self {
-        Self::new(OBJECTS_DIR)
+        Self::new(crate::common::write_dir::objects())
     }
 }
 

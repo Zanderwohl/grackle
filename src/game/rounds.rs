@@ -61,6 +61,11 @@ impl RoundHistory {
         RoundHistory { started: Some(started), ..default() }
     }
 
+    /// Every round that has ended here, with standings or without.
+    pub fn ended(&self) -> u32 {
+        self.ended
+    }
+
     /// A limit ended the round under way, so `--play --rounds` goes on to the next.
     pub fn run_out(&mut self) {
         self.ran_out = true;

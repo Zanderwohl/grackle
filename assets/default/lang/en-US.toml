@@ -2665,3 +2665,6 @@ tips = [
     "Jumping away from a rocket might let you avoid a direct hit and push you away from your opponent.",
     "Remember where health packs spawn in a map, and always have an exit route to one.",
 ]
+
+[dedicated]
+default_name = "Grackle Server"

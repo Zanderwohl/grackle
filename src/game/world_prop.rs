@@ -12,6 +12,7 @@ use crate::common::air_lit::LitMaterial;
 use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
+use crate::common::match_phase::MatchPhase;
 use crate::common::assets::Assets as PackAssets;
 use crate::common::class::Stance;
 use crate::common::damage::{Armor, DamageDealt, Damageable, Healed, PlayerId};
@@ -212,6 +213,7 @@ impl Plugin for WorldPropPlugin {
         crate::common::net::ensure_sets(app);
         crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(AppMode::Play));
         crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Play));
+        crate::common::net::NetSetsExt::net_sets_in(app, OnEnter(MatchPhase::BetweenRounds));
         crate::common::air_lit::ensure(app);
         app.add_message::<Healed>()
             .add_message::<PickupTaken>()
@@ -276,6 +278,11 @@ impl Plugin for WorldPropPlugin {
             )
             .add_systems(
                 OnExit(AppMode::Play),
+                stand_everything_back_up.in_set(crate::common::net::NetSystems::Authority),
+            )
+            // Matches run back to back without leaving Play.
+            .add_systems(
+                OnEnter(MatchPhase::BetweenRounds),
                 stand_everything_back_up.in_set(crate::common::net::NetSystems::Authority),
             );
     }

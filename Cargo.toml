@@ -44,7 +44,8 @@ crossbeam-channel = "0.5.15"
 bevy_egui = "0.43.1"
 egui_dock = "0.21.1"
 
-clap = { version = "4.5.31", features = ["derive"] }
+# `string`: the dedicated server builds its flags from a table of keys.
+clap = { version = "4.5.31", features = ["derive", "string"] }
 
 serde = { version = "1.0.215", features = ["derive"] }
 serde_json = "1.0"
@@ -125,6 +126,9 @@ tracing-appender = "0.2"
 # LAN discovery's sockets: `SO_REUSEADDR`/`SO_REUSEPORT`, so several servers on one machine all
 # hear a broadcast. A browser cannot send one, so it is native only. Already in the tree.
 socket2 = { version = "0.6", features = ["all"] }
+# SIGTERM and SIGINT for the dedicated server, so `docker stop` closes it as a host would.
+# Already in the tree.
+ctrlc = { version = "3.4", features = ["termination"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6.1", features = ["relax-sign-encoding"] }
@@ -141,6 +145,12 @@ debug-assertions = false
 [[bin]]
 name = "grackle"
 path = "src/bin/grackle.rs"
+test = false
+
+# A server with no window; `default-run` keeps `cargo run` on the game.
+[[bin]]
+name = "grackle_server"
+path = "src/bin/grackle_server.rs"
 test = false
 
 [[bin]]

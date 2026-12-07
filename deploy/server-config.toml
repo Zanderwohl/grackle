@@ -1,0 +1,38 @@
+# A dedicated server's settings. `grackle_server` reads `server-config.toml` from its working
+# directory. Each key is overridden by its environment variable (GRACKLE_SLOTS for `slots`,
+# GRACKLE_MAPS_ALLOW for `maps.allow`), and that by its flag (--slots, --maps-allow). A list is
+# comma-separated in a variable or a flag. Every key is optional.
+#
+# `port`           UDP port to listen on (default 27100).
+# `map`            the first map: a blueprint's name in any pack, or a path. Without it, the
+#                  first map of the rotation.
+# `write_dir`      folder for cache/, logs/ and downloads/ (default the working directory).
+# `rounds`         quit once this many rounds have ended. Absent runs until stopped.
+# `class`          everybody plays as this class, by its key.
+# `log_level`      "error", "warn", "info" (the default), "debug" or "trace".
+# `log_days`       days a log file is kept (default 7).
+# `record_rounds`  write each round's events to cache/rounds/ (default true).
+# `round_days`     days a round file is kept (default 7).
+#
+# The round and listing keys are the ones `assets/default/servers/bot_arena.toml` documents:
+# slots, bots_enabled, fill_with_bots, bot_skill, bots, time_limit, frag_limit,
+# bot_only_matches, pre_game_length, post_game_length, between_rounds_length, respawn_time,
+# name, motd, discoverable.
+
+name = "Grackle Server"
+motd = ""
+slots = 8
+fill_with_bots = true
+time_limit = 600
+frag_limit = 20
+
+# A map is named by its blueprint's file name without `.gmb`, in any pack's `blueprints/`.
+# As each match ends, the next map is opened.
+#
+# `rotation_mode`  "allowed": play `allow`, in its order.
+#                  "not_denied": play every blueprint in every pack, by name.
+# `deny`           never played, in either mode.
+[maps]
+rotation_mode = "allowed"
+allow = ["arena", "cloister", "waterworks"]
+deny = []

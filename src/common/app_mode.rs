@@ -254,12 +254,13 @@ pub fn start_in_play(
     start: Res<StartInPlay>,
     // A hosted server waits for its window to ask, after the window's bakes.
     role: Option<Res<crate::common::net::NetRole>>,
+    dedicated: Option<Res<crate::common::net::Dedicated>>,
     mut next: ResMut<NextState<AppMode>>,
     mut waited: Local<u32>,
     mut done: Local<bool>,
     rooms: Query<(), With<crate::tool::room::Room>>,
 ) {
-    if !start.0 || *done || role.is_some_and(|role| role.serves()) {
+    if !start.0 || *done || (dedicated.is_none() && role.is_some_and(|role| role.serves())) {
         return;
     }
     *waited += 1;

@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::resource::ContentHash;
 
-pub const DEFAULT_PATH: &str = "cache/hashes.bin";
+pub fn default_path() -> std::path::PathBuf {
+    crate::common::write_dir::cache().join("hashes.bin")
+}
 
 /// Seconds. A file modified this close to when it was hashed may have been written again within
 /// the same timestamp, so its hash is not trusted (git's "racy" entries).
