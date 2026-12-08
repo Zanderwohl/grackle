@@ -68,6 +68,7 @@ pub mod mode;
 pub mod game_rules;
 pub mod player_color;
 pub mod player_settings;
+pub mod player_loadouts;
 pub mod movement_rules;
 pub mod grid;
 pub mod palette;

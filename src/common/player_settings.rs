@@ -171,7 +171,8 @@ impl Plugin for PlayerSettingsPlugin {
         let profile = Profile(self.profile);
         app.insert_resource(profile)
             .insert_resource(load(profile))
-            .add_systems(Update, save_on_change.run_if(resource_changed::<PlayerSettings>));
+            .insert_resource(crate::common::player_loadouts::load(&crate::common::player_loadouts::folder(profile)))
+            .add_systems(Update, (save_on_change.run_if(resource_changed::<PlayerSettings>), crate::common::player_loadouts::warn_about_skipped_choices.run_if(resource_exists_and_changed::<crate::common::weapon::WeaponCatalog>)));
     }
 }
 

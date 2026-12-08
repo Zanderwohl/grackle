@@ -1,0 +1,214 @@
+# Player loadouts
+
+Every player of a class spawns with the same weapons and hat, taken from the
+pack's `loadouts.toml`. This plan lets a player choose. For each profile and
+each class there are five weapon loadouts and five cosmetic loadouts. Each has
+a name, and one of each kind is in use. Nothing here is built. A checklist is
+at the end.
+
+In this document a class loadout is the pack's entry in `loadouts.toml`, and a
+player loadout is a player's choice within it.
+
+## Files
+
+Each class has one file. Each profile has one folder in the user pack, beside
+`player.toml`:
+
+```
+assets/user/player_loadouts/mercenary.toml      # the usual player
+assets/user/player_loadouts-2/mercenary.toml    # --profile 2
+```
+
+The folder is not called `loadouts/` because a pack may already contain a
+`loadouts.toml` of class loadouts. The file stem is `Class::key`.
+
+```toml
+# assets/user/player_loadouts/mercenary.toml
+weapons_in_use = 2      # 1–5
+cosmetics_in_use = 1    # 1–5
+
+[weapons.1]
+name = "Close range"
+primary = "shotgun"
+secondary = "pistol"
+
+[weapons.2]
+name = "Rockets"
+primary = "shotgun"
+secondary = "rocket_launcher"
+melee = "stop_sign"
+special = ""       # carried empty
+
+[cosmetics.1]
+name = "Formal"
+hat = "top_hat"
+
+[cosmetics.3]
+hat = ""           # bare head
+```
+
+## File rules
+
+- The number in use is its own key, because `weapons` is the table of loadouts and
+  cannot also be a number. A key equal to 1 is not written.
+- Loadouts are numbered tables. `toml_merge` matches `[[arrays of tables]]` by
+  `name`, and a loadout's name may be blank or repeated.
+- A loadout with no table uses the class's defaults. The screen shows it as
+  "Loadout 3", from the lang file, and that text is not written to the file.
+- A class with no file has five default loadouts of each kind, with 1 in use.
+  A number outside 1–5 is read as 1.
+- A slot key that is absent means the class's `default`. A key with a value
+  means that weapon or prop. `""` means the slot is empty.
+- The weapon slot keys are the six `Slot` keys that `loadouts.toml` uses. A
+  cosmetic loadout has one slot, `hat`.
+- A name is at most 24 characters. It is cut when typed and when read.
+- A choice is skipped when the class does not permit the weapon, or when no
+  pack has the weapon or hat. A skipped slot is empty. The log gets one warning
+  when the file is read. The key stays in the file and applies again if a pack
+  later supplies it. The weapon editor's rename does not rewrite these files.
+- The file is saved in place through `toml_edit`, half a second after the last
+  change, by the app binary only. `server.toml` is saved the same way.
+- A class file that will not parse is skipped at startup, with a warning giving
+  its path, and the class uses the defaults. The first save for that class
+  renames the file to `{class}.unreadable.toml` and writes a new one.
+- A cosmetic value is a prop's file stem. When items exist, it becomes a
+  reference to an item the player owns.
+
+## Hats offered
+
+The screen offers every prop of the `hat` archetype in this machine's packs,
+for every class. A class's `hat` in `loadouts.toml` is unchanged and is the
+default. The props are listed when the screen opens, so loading the tables
+reads no prop file.
+
+## Types
+
+`PlayerLoadouts` is a resource, read at startup from the profile's folder by
+the plugin that reads `PlayerSettings`. For each class it stores the two
+numbers in use and the ten loadouts.
+
+`PlayerLoadouts::in_use(class)` returns a `ChosenLoadout`. That is one `Choice`
+per weapon slot and one for the hat. A `Choice` is `Default`, `Empty` or
+`Named(key)`.
+
+`Loadout::resolve` turns a `ChosenLoadout` and a class loadout into what a
+body gets. `Default` gives the slot's `default`. `Empty` gives nothing. A key
+gives that weapon or hat if the slot permits it and the packs have it, and
+nothing otherwise. The screen's portrait and the authority both call it.
+
+## From the file to a body
+
+The authority decides what a body carries.
+
+- A client sends `ChosenLoadouts` on `ControlChannel` when it connects. The
+  message has the loadout in use for every class the client has a file for, so
+  a class change needs no second message. The server stores it on the link
+  beside `ClientSettings`. It is sent once, because the screen is only on the
+  title screen.
+- The player at the authority's own machine is read from the resource.
+- `spawn_player` resolves the player's `ChosenLoadout` for the body's class
+  against the server's own tables. A weapon or hat that the server lacks, or
+  does not permit the class, is skipped. The server sends no file for a
+  client's choice.
+- Where `modes.toml` gives a mode a `loadout`, a body starts with that and the
+  player's weapon loadout is not read. The cosmetic loadout still applies.
+- A bot takes the class's defaults.
+- `ChosenLoadouts` contains no internally tagged enum and no skipped field. It
+  gets a postcard round-trip test.
+
+`dress_hats` reads a class's hat from the catalog on every machine. With a
+hat per player, the authority instead puts a replicated `Worn { hat:
+Option<String> }` on the body at spawn (`replicate_once`), and `dress_hats`
+reads it. `loadouts.toml` does not reference these hats, so the server adds
+the hats its bodies wear to the resource manifest. A client that lacks the
+prop file is sent it. A corpse wears no hat, as now.
+
+## Screen
+
+The screen is Bevy UI plates on the egui context camera, like the main menu,
+in `src/loadout_screen.rs`. It opens from a Loadouts plate at the bottom left
+of the title screen and from nowhere else. While it is up, the main menu's
+`Blocker` covers the menu. `Escape` or Back closes it.
+
+```
++------------+--------------+-------------------------------------+
+| Mercenary  |              | Weapons                             |
+| Scout      |              | [1][2][3][4][5]  [ Rockets        ] |
+| Raptor     |   portrait   | Primary    [pic] Shotgun            |
+| Soldier    |              | Secondary  [pic] Rocket launcher    |
+| Pyro       |              | Melee      [pic] Stop sign          |
+| ...        |              | ...                                 |
+|            | Mercenary    | Cosmetics                           |
+|            | 150 health,  | [1][2][3][4][5]  [ Formal         ] |
+|            | 50 armor     | Hat        [pic] Top hat            |
+|            | [Back]       |                                     |
++------------+--------------+-------------------------------------+
+```
+
+| Part | Built from |
+| --- | --- |
+| Class list, Back | `PlateButton`s in a column of one width. Every class in `Class::known`, in display order. |
+| Portrait | The class picker's `PortraitBody` studio, larger, in the neutral swatch. The body wears the cosmetic loadout shown and carries the weapon of the slot row last clicked. |
+| Tabs 1–5 | A `PlateRow` of `PlateButton`s in a `bevy_ui_widgets::RadioGroup`. The tab in use has the menu's highlight swatch. |
+| Name | The `bevy_ui_widgets` text input on a `Plate`. |
+| Slot row | The slot's label, then a `Plate` with the prop's thumbnail (`Thumbnails`) and the weapon's name. |
+| Slot picker | A `bevy_ui_widgets::Popover` under the row, with a tile per permitted weapon and a tile for Empty. The chosen tile is outlined. |
+
+## Screen rules
+
+- Clicking a tab shows that loadout and puts it in use.
+- A tab shows its number. The name is in the field beside the tabs.
+- A slot with nothing permitted has no row. The Scout has Secondary and Melee.
+- Rows and tiles come from this machine's packs (`default_packs()`).
+- The weapon rows edit the file in every mode. The screen does not mention a
+  mode that sets its own weapons.
+- The screen has no hint text and no empty-state text.
+- The panel is scaled to fit the window safe zone, as the class picker's is
+  (`fit_the_panel`).
+- The digit keys do nothing here.
+
+The repo does not use `bevy_ui_widgets` yet. Its radio group, text input and
+popover draw nothing, so the plates do the drawing. The text input uses
+`bevy_input_focus`. `resolve_actions` must fire no action while that input has
+the keyboard, as it already does for egui's text fields.
+
+## Not planned
+
+A hat per team, and copying a loadout to another number or class.
+
+## Checklist
+
+Stage 1, files:
+
+- [x] `PlayerLoadouts`, `ClassLoadouts`, `ChosenLoadout`, `Choice` and the class file's serde in `src/common/player_loadouts.rs`
+- [x] Read `player_loadouts{-N}/*.toml` at startup (`PlayerSettingsPlugin`); skip a file that will not parse, with a warning giving its path
+- [x] `PlayerLoadoutsFilePlugin`: save in place with `toml_merge`, half a second after the last change; `saving_an_untouched_file_changes_no_bytes`, `one_edit_changes_one_line`, `a_default_loadout_writes_no_table`
+- [x] `Loadout::resolve`; `a_choice_the_class_does_not_permit_is_skipped`, `an_empty_slot_stays_empty`
+- [x] One warning per skipped weapon once the class loadouts are known (`warn_about_skipped_choices`)
+- [ ] The same warning for a hat no pack has, which needs stage 4's list of hat props
+
+Stage 2, hats on bodies:
+
+- [ ] Replicated `Worn` on a body; `dress_hats` reads it
+- [ ] The hats bodies wear are in the resource manifest
+
+Stage 3, the match:
+
+- [ ] `ChosenLoadouts` on `ControlChannel`, sent on connect, stored on the link; a postcard round-trip test
+- [ ] `spawn_player` resolves it against the server's tables; a mode's `loadout` replaces the weapon loadout
+- [ ] `a_client_spawns_with_the_loadout_it_chose`, `a_weapon_the_server_lacks_is_skipped`, `a_hat_the_server_lacks_is_skipped`, `a_bot_takes_the_defaults`
+
+Stage 4, the screen:
+
+- [ ] Add the `bevy_ui_widgets` plugins; no action fires while its text input has the keyboard
+- [ ] `loadout_screen.rs`: the class list, the portrait, Back, the `Blocker`, `Escape`
+- [ ] Tabs as a radio group in a `PlateRow`; the name field
+- [ ] Slot rows with thumbnails; the popover picker with Empty; hats listed from every pack's `hat` props
+- [ ] The portrait wears and carries what is shown
+- [ ] A Loadouts plate at the bottom left of the title screen
+- [ ] `loadouts.*` lang keys, including the default loadout names
+- [ ] Tests: a tab click changes the number in use; a slot with nothing permitted has no row; the panel fits the window safe zone
+
+Stage 5:
+
+- [ ] CLAUDE.md section

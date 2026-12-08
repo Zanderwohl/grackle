@@ -140,6 +140,7 @@ pub fn run() {
             SkeletonPlugin,
             (PerfPlugin, crate::common::path_open::PathOpenPlugin, crate::common::screenshot::ScreenshotPlugin, SettingsPlugin, FontsPlugin, crate::common::music::MusicPlugin, crate::common::icons::IconsPlugin, UiShapePlugin, crate::common::player_settings::PlayerSettingsPlugin { profile: editor_params.profile }, crate::prop::lighting::PropLightingFilePlugin),
             ))
+        .add_plugins(crate::common::player_loadouts::PlayerLoadoutsFilePlugin)
         .add_plugins(RoundSettingsFilePlugin { path: server_files.saved.clone(), seed: server_files.shipped.clone() })
         .add_plugins((crate::main_menu::MainMenuPlugin, crate::common::lan_discovery::LanDiscoveryPlugin, crate::server_browser::ServerBrowserPlugin))
         .add_plugins(crate::onboarding::OnboardingPlugin { skip: editor_params.chooses_where_to_start() })
