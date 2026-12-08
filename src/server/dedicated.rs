@@ -13,10 +13,11 @@ use super::{HostedStatus, ServerSetup, ServerSocket, TickReport};
 use crate::common::app_mode::AppMode;
 use crate::common::host_commands::HostMap;
 use crate::common::lang::{change_lang_or_fallback, default_packs, FALLBACK_LANG};
-use crate::common::match_phase::MatchNumber;
+use crate::common::match_phase::{MatchNumber, MatchPhase};
 use crate::common::net::Dedicated;
 use crate::common::net_transport::ListenFailed;
 use crate::common::settings::Settings;
+use crate::editor::panels::CurrentFilePath;
 use crate::tool::room::Room;
 
 /// Seconds between status lines in the log.
@@ -111,10 +112,12 @@ pub fn run() {
     let started = Instant::now();
     let mut last_status = started;
     let mut last = Status::default();
+    let mut missed = Missed::default();
     let exit = super::run_ticks(app, stopped, |app, report| {
+        missed.log_new(app, report);
         let now = Status::of(app);
         if now != last || last_status.elapsed() >= STATUS_EVERY {
-            now.log(started.elapsed(), report);
+            now.log(started.elapsed(), report, missed.live);
             last_status = Instant::now();
             last = now;
         }
@@ -166,9 +169,9 @@ impl Status {
         }
     }
 
-    fn log(&self, up: Duration, report: TickReport) {
+    fn log(&self, up: Duration, report: TickReport, missed_live: u64) {
         info!(
-            "Status: up {:.1} h, {:?}, {} client(s), {}, match {}, {} tick(s), {} missed, longest {:.1} ms, {}",
+            "Status: up {:.1} h, {:?}, {} client(s), {}, match {}, {} tick(s), {} missed ({missed_live} live), longest {:.1} ms, {}",
             up.as_secs_f64() / 3600.0,
             self.socket,
             self.clients,
@@ -178,6 +181,39 @@ impl Status {
             report.missed,
             report.longest.as_secs_f64() * 1000.0,
             resident_memory().map_or("memory unknown".to_owned(), |mib| format!("{mib} MiB resident")),
+        );
+    }
+}
+
+/// Ticks missed so far, to log each new one with what the server was doing.
+#[derive(Default)]
+struct Missed {
+    seen: u64,
+    /// Those missed while a match was live, when a late tick is one somebody playing feels.
+    live: u64,
+}
+
+impl Missed {
+    /// The phase and map are read after the tick that ran late, so a map change is logged under
+    /// the phase and map it led to.
+    fn log_new(&mut self, app: &App, report: TickReport) {
+        let new = report.missed - self.seen;
+        if new == 0 {
+            return;
+        }
+        self.seen = report.missed;
+        let world = app.world();
+        let phase = world.get_resource::<State<MatchPhase>>().map(|phase| *phase.get());
+        if phase == Some(MatchPhase::Live) {
+            self.live += new;
+        }
+        let map = world.get_resource::<CurrentFilePath>().and_then(|file| file.path.as_deref()?.file_stem()?.to_str().map(str::to_owned));
+        info!(
+            "Missed {new} tick(s): tick {} took {:.1} ms, phase {}, map {}",
+            report.ticks,
+            report.last.as_secs_f64() * 1000.0,
+            phase.map_or("none".to_owned(), |phase| format!("{phase:?}")),
+            map.as_deref().unwrap_or("none"),
         );
     }
 }

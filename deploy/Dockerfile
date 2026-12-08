@@ -2,8 +2,7 @@
 #
 #     docker build -f deploy/Dockerfile -t grackle-server .
 #
-# The dev profile, as every other build of this repository is: dependencies are optimized, the
-# crate itself is not.
+# The release profile: with the crate itself unoptimized a server misses ticks during play.
 FROM rust:1-bookworm AS build
 RUN apt-get update \
     && apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev \
@@ -17,8 +16,8 @@ COPY assets/default assets/default
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/build/target \
-    cargo build --locked --bin grackle_server \
-    && cp target/debug/grackle_server /grackle_server
+    cargo build --locked --release --bin grackle_server \
+    && cp target/release/grackle_server /grackle_server
 
 FROM debian:bookworm-slim
 RUN apt-get update \

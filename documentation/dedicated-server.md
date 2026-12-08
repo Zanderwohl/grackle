@@ -79,8 +79,8 @@ A map that will not read is passed over with an error in the log, and the next o
 The pre-game countdown does not start while the new map's nav graph or its sightlines are baking
 (`HoldThePreGame`), since bots would stand still, for at most five minutes (`LONGEST_HOLD`); past
 that the match starts without them, with a warning in the log. A bake is written to `cache/nav/`,
-so each map is baked once per write folder. In a dev build the first bake of a map takes from tens
-of seconds to a few minutes.
+so each map is baked once per write folder. In an unoptimized build the first bake of a map takes from
+tens of seconds to a few minutes.
 
 The graph is not baked again during a match: while a match is live or in its post-game the nav
 bake counts no change to props or pickups, and every breakable is stood back up as the time
@@ -112,16 +112,24 @@ The log gets a line when the socket's state, the client count or the match numbe
 every five minutes otherwise:
 
 ```text
-Status: up 6.2 h, Listening, 2 client(s), playing, match 31, 1428480 tick(s), 3 missed, longest 9.1 ms, 412 MiB resident
+Status: up 6.2 h, Listening, 2 client(s), playing, match 31, 1428480 tick(s), 3 missed (1 live), longest 9.1 ms, 412 MiB resident
 ```
 
-`missed` counts ticks that started more than a tick late. Resident memory is read from
+`missed` counts ticks that started more than a tick late, and `live` those of them missed while a
+match was live. Each time ticks are missed the log also gets a line with the tick that ran long,
+the match phase and the map, read after that tick, so a map change is logged under the phase and
+map it led to:
+
+```text
+Missed 19 tick(s): tick 81290 took 303.3 ms, phase BetweenRounds, map arena
+```
+ Resident memory is read from
 `/proc/self/status`, so it reads "memory unknown" outside Linux. Over a long run the memory and
 the longest tick are the two figures to watch.
 
 ## Docker
 
-[`deploy/Dockerfile`](../deploy/Dockerfile) builds the server, and
+[`deploy/Dockerfile`](../deploy/Dockerfile) builds the server with the release profile, and
 [`deploy/compose.yaml`](../deploy/compose.yaml) runs two of them from one `assets/` mounted
 read-only, each with a data volume. Both use host networking, so each answers LAN discovery on UDP
 27101 and appears in the server browser.
