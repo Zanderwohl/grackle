@@ -415,7 +415,8 @@ fn write_changed_files(loadouts: Res<PlayerLoadouts>, profile: Option<Res<Profil
             // The class has played as its defaults since startup, so the file is moved aside
             // rather than losing what was edited since.
             None => {
-                let aside = path.with_extension("unreadable.toml");
+                // Stamped, so a second bad file does not replace the first.
+                let aside = path.with_extension(format!("unreadable-{}.toml", chrono::Local::now().format("%Y%m%d-%H%M%S")));
                 match std::fs::rename(&path, &aside) {
                     Ok(()) => {
                         warn!("{} will not read, so it was moved to {} and the loadouts saved fresh", path.display(), aside.display());

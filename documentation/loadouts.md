@@ -3,8 +3,8 @@
 Every player of a class spawns with the same weapons and hat, taken from the
 pack's `loadouts.toml`. This plan lets a player choose. For each profile and
 each class there are five weapon loadouts and five cosmetic loadouts. Each has
-a name, and one of each kind is in use. Nothing here is built. A checklist is
-at the end.
+a name, and one of each kind is in use. A checklist at the end says what is
+built.
 
 In this document a class loadout is the pack's entry in `loadouts.toml`, and a
 player loadout is a player's choice within it.
@@ -70,7 +70,8 @@ hat = ""           # bare head
   change, by the app binary only. `server.toml` is saved the same way.
 - A class file that will not parse is skipped at startup, with a warning giving
   its path, and the class uses the defaults. The first save for that class
-  renames the file to `{class}.unreadable.toml` and writes a new one.
+  renames the file to `{class}.unreadable-{date}-{time}.toml` and writes a new
+  one.
 - A cosmetic value is a prop's file stem. When items exist, it becomes a
   reference to an item the player owns.
 
@@ -120,12 +121,15 @@ The authority decides what a body carries.
 authority now puts a replicated `Cosmetics { hat: Option<String> }` on a
 player's body as it is stood up (`replicate_once`), and `dress_hats` reads it.
 A body without one, such as a grid body or a portrait, wears its class's hat.
+A player's body is not dressed until its `Cosmetics` has arrived. A hat stem
+that makes no path inside a pack is worn as nothing.
 Until stage 3, `spawn_player` gives every body its class's hat.
 
 `loadouts.toml` may not reference a hat that a body wears, so the authority
-lists worn hats in `WornProps` and the resource manifest includes them. A
-client that lacks the prop file is sent it. The list grows during a round and
-is emptied on entering Play. A corpse wears no hat, as before.
+lists each worn hat that no class loadout references in `WornProps`, and the
+resource manifest includes them. A client that lacks the prop file is sent
+it, and mounts the new manifest for that one path. The list grows until Play
+is left and is emptied then. A corpse wears no hat, as before.
 
 ## Screen
 
@@ -198,6 +202,7 @@ Stage 2, hats on bodies:
 
 Stage 3, the match:
 
+- [ ] Fill `WornProps` from each link's `ChosenLoadouts` as it arrives, and rebuild it from the connected links at each pre-game, so a hat is sent before its body stands and a hat nobody wears is dropped
 - [ ] `ChosenLoadouts` on `ControlChannel`, sent on connect, stored on the link; a postcard round-trip test
 - [ ] `spawn_player` resolves it against the server's tables; a mode's `loadout` replaces the weapon loadout
 - [ ] `a_client_spawns_with_the_loadout_it_chose`, `a_weapon_the_server_lacks_is_skipped`, `a_hat_the_server_lacks_is_skipped`, `a_bot_takes_the_defaults`
