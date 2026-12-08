@@ -563,6 +563,7 @@ pub fn spawn_player(
         Visibility::default(),
         Name::new("Player"),
     ));
+    body.insert(crate::game::hat::Cosmetics { hat: loadout.and_then(|loadout| loadout.hat.clone()) });
     if let Some(team) = who.team() {
         body.insert(team);
     }

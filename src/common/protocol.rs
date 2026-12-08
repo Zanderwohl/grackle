@@ -45,6 +45,8 @@ impl Plugin for ProtocolPlugin {
         // With `PhysicsBody`, everything a viewer needs to draw a body somebody
         // else drives, grid bodies included.
         app.component::<crate::common::class::Class>().replicate_once();
+        // Once: what a body wears is decided as it is stood up.
+        app.component::<crate::game::hat::Cosmetics>().replicate_once();
         // Once: a new side is a new life, which is a new body.
         app.component::<crate::common::team::Team>().replicate_once();
         app.component::<crate::common::player_color::PlayerColor>().replicate_once();

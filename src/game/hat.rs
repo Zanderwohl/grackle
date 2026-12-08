@@ -12,6 +12,8 @@ use crate::common::air_lit::LitMaterial;
 
 use crate::common::assets::Assets as PackAssets;
 use crate::common::class::Class;
+use crate::common::net::{NetSetsExt, NetSystems};
+use crate::common::resource::sync::WornProps;
 use crate::common::skeleton::clip::Clip;
 use crate::common::skeleton::{Pose, Skeleton};
 use crate::common::weapon::WeaponCatalog;
@@ -23,6 +25,14 @@ use crate::prop::baked::{PropCache, SurfaceMaterials};
 
 #[derive(Component)]
 pub struct HatPart;
+
+/// What a player's body wears, decided by the authority as the body is stood up. A body with
+/// none (a grid body, a portrait) wears its class's hat.
+#[derive(Component, Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Cosmetics {
+    /// A prop's file stem.
+    pub hat: Option<String>,
+}
 
 /// What is on a body's head, and what it was drawn for.
 #[derive(Component)]
@@ -40,12 +50,31 @@ pub struct HatPlugin;
 impl Plugin for HatPlugin {
     fn build(&self, app: &mut App) {
         crate::common::air_lit::ensure(app);
+        crate::common::net::ensure_sets(app);
+        app.net_sets_in(OnEnter(crate::common::app_mode::AppMode::Play));
         app.init_resource::<PropCache>()
             .init_resource::<SurfaceMaterials>()
-            .add_systems(Update, dress_hats)
+            .init_resource::<WornProps>()
+            .add_systems(OnEnter(crate::common::app_mode::AppMode::Play), forget_worn_hats.in_set(NetSystems::Authority))
+            .add_systems(Update, (dress_hats, note_worn_hats.in_set(NetSystems::Authority)))
             // Before propagation, with the bone meshes, or the hat trails the
             // head by a frame.
             .add_systems(PostUpdate, place_hats.before(TransformSystems::Propagate));
+    }
+}
+
+/// A worn hat may be one no table references, so clients are sent it by this list.
+fn note_worn_hats(bodies: Query<&Cosmetics, Added<Cosmetics>>, mut worn: ResMut<WornProps>) {
+    for hat in bodies.iter().filter_map(|cosmetics| cosmetics.hat.as_deref()) {
+        if !worn.contains(hat) {
+            worn.add(hat);
+        }
+    }
+}
+
+fn forget_worn_hats(mut worn: ResMut<WornProps>) {
+    if !worn.is_empty() {
+        worn.clear();
     }
 }
 
@@ -61,13 +90,16 @@ fn dress_hats(
     mut clips: ResMut<Assets<Clip>>,
     view: Res<ViewMode>,
     bodies: Query<
-        (Entity, &Class, Has<LocalPlayer>, Has<crate::game::player::Watched>, Option<&WornHat>, Option<&RenderLayers>),
+        (Entity, &Class, Option<&Cosmetics>, Has<LocalPlayer>, Has<crate::game::player::Watched>, Option<&WornHat>, Option<&RenderLayers>),
         With<Skeleton>,
     >,
 ) {
-    for (body, class, ours, watched, worn, own_layers) in &bodies {
+    for (body, class, cosmetics, ours, watched, worn, own_layers) in &bodies {
         let ours = ours || watched;
-        let named = catalog.loadout(*class).and_then(|loadout| loadout.hat.as_deref());
+        let named = match cosmetics {
+            Some(cosmetics) => cosmetics.hat.as_deref(),
+            None => catalog.loadout(*class).and_then(|loadout| loadout.hat.as_deref()),
+        };
         if let Some(worn) = worn
             && worn.model.as_deref() == named
             && worn.class == *class
@@ -175,6 +207,31 @@ mod tests {
 
         let bare = app.world().get::<WornHat>(bare).unwrap();
         assert!(bare.parts.is_empty(), "a class with no hat wore one");
+    }
+
+    /// Fails if a player's body wears its class's hat whatever the authority gave it, or the hat
+    /// it wears is left out of what clients are sent.
+    #[test]
+    fn a_body_wears_what_its_cosmetics_say_and_not_its_classes_hat() {
+        if std::fs::metadata("assets/default/props/top_hat.gpp").is_err() {
+            return;
+        }
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default(), bevy::render::mesh::MeshPlugin));
+        app.init_asset::<StandardMaterial>();
+        app.add_plugins(crate::common::skeleton::ClipAssetsPlugin);
+        let mut catalog = WeaponCatalog::default();
+        catalog.set_loadout(Class::Mercenary, Loadout { hat: Some("top_hat".into()), ..default() });
+        app.insert_resource(catalog).init_resource::<PackAssets>().init_resource::<ViewMode>().add_plugins(HatPlugin);
+
+        let bare = app.world_mut().spawn((default_humanoid().clone(), Pose::rest(), Class::Mercenary, Cosmetics { hat: None })).id();
+        let hatted = app.world_mut().spawn((default_humanoid().clone(), Pose::rest(), Class::Heavy, Cosmetics { hat: Some("top_hat".into()) })).id();
+        app.update();
+        app.update();
+
+        assert!(app.world().get::<WornHat>(bare).unwrap().parts.is_empty(), "a bare head wore its class's hat");
+        assert!(!app.world().get::<WornHat>(hatted).unwrap().parts.is_empty(), "the hat given was not worn");
+        assert!(app.world().resource::<WornProps>().contains("top_hat"), "the worn hat is not listed for clients");
     }
 
     /// Whether each part is drawn only from outside the head.

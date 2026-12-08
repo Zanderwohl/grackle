@@ -77,6 +77,34 @@ const REBUILD_INTERVAL: f32 = 0.25;
 /// After which a file that keeps arriving damaged is given up on, and reads as missing.
 const RETRIES: u32 = 3;
 
+/// Prop stems bodies have worn this round, which no table may reference. It only grows within a
+/// round, so a death and a respawn do not rebuild the manifest.
+#[derive(Resource, Default, Debug)]
+pub struct WornProps(std::collections::BTreeSet<String>);
+
+impl WornProps {
+    pub fn add(&mut self, prop: &str) {
+        self.0.insert(prop.to_owned());
+    }
+
+    pub fn contains(&self, prop: &str) -> bool {
+        self.0.contains(prop)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    /// A stem that makes no valid path, such as `../x`, is left out.
+    fn roots(&self) -> Vec<crate::common::resource::named::Reference> {
+        self.0.iter().filter_map(|prop| crate::common::resource::named::Named::Prop(prop.clone()).references().ok()).flatten().collect()
+    }
+}
+
 /// Where what servers sent is kept: `objects/` and `sessions/` under it.
 #[derive(Resource, Clone, Debug)]
 pub struct DownloadsRoot(pub PathBuf);
@@ -259,6 +287,7 @@ fn rebuild_the_manifest(
     editor: Option<Res<crate::prop::document::PropEditor>>,
     sun: (Option<Res<crate::tool::sun_bake::SunBake>>, Option<Res<crate::common::host_commands::HostLightmap>>),
     named: (Option<Res<crate::common::round_settings::ServerListing>>, Option<Res<crate::common::player_settings::PlayerSettings>>),
+    worn: Option<Res<WornProps>>,
     postcards: Option<Res<PostcardFiles>>,
     server: Option<Single<&Endpoint, With<Server>>>,
     mut packs_changed: MessageReader<PacksChanged>,
@@ -276,7 +305,7 @@ fn rebuild_the_manifest(
     let postcard_generation = postcards.as_ref().map_or(0, |postcards| postcards.generation);
     served.pending |= timeline.as_ref().is_some_and(|timeline| timeline.is_changed()) || metadata.as_ref().is_some_and(|metadata| metadata.is_changed());
     // A kept map's lock mounted or unmounted changes the files served under the same names.
-    served.force |= !was_hosting || packs_changed || catalog.as_ref().is_some_and(|catalog| catalog.is_changed()) || saves != served.saves || lightmap != served.lightmap || postcard_generation != served.postcards;
+    served.force |= !was_hosting || packs_changed || catalog.as_ref().is_some_and(|catalog| catalog.is_changed()) || saves != served.saves || lightmap != served.lightmap || postcard_generation != served.postcards || worn.as_ref().is_some_and(|worn| worn.is_changed());
     if let Some(hash) = served.lightmap_pending
         && lightmap_on_disk(hash)
     {
@@ -312,10 +341,11 @@ fn rebuild_the_manifest(
     };
     let map = map_path(file.as_deref());
     let given = live.map(|bytes| (map.clone(), (bytes, map_pack(file.as_deref())))).into_iter().collect::<BTreeMap<_, _>>();
-    let roots = match given.is_empty() {
+    let mut roots: Vec<_> = match given.is_empty() {
         true => match_roots(map.clone()).into_iter().skip(1).collect(),
         false => match_roots(map.clone()),
     };
+    roots.extend(worn.iter().flat_map(|worn| worn.roots()));
     // `packs()`, not `default_packs()`: it includes a mounted lock, which `read_from_packs` serves.
     let found = closure(&assets, &assets.packs(), &given, roots);
     for problem in found.problems.iter().filter(|problem| !served.problems.contains(problem)) {
@@ -953,6 +983,18 @@ mod tests {
         let chunk = next_chunk(&assets, None, &mut served, &mut outbox, usize::MAX).expect("a report frees room");
         assert_eq!(chunk.offset, WINDOW_BYTES);
         assert_eq!(chunk.bytes.len(), CHUNK_BYTES);
+    }
+
+    /// Fails if a worn prop is left out of the manifest's roots, or a stem off the wire can leave
+    /// its pack.
+    #[test]
+    fn a_worn_prop_is_a_root_and_a_stem_that_leaves_the_pack_is_not() {
+        let mut worn = WornProps::default();
+        worn.add("top_hat");
+        worn.add("../../secrets");
+        let roots = worn.roots();
+        assert_eq!(roots.len(), 1);
+        assert!(matches!(&roots[0], crate::common::resource::named::Reference::File { path, .. } if path.as_str() == "props/top_hat.gpp"));
     }
 
     #[test]

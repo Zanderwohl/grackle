@@ -116,12 +116,16 @@ The authority decides what a body carries.
 - `ChosenLoadouts` contains no internally tagged enum and no skipped field. It
   gets a postcard round-trip test.
 
-`dress_hats` reads a class's hat from the catalog on every machine. With a
-hat per player, the authority instead puts a replicated `Worn { hat:
-Option<String> }` on the body at spawn (`replicate_once`), and `dress_hats`
-reads it. `loadouts.toml` does not reference these hats, so the server adds
-the hats its bodies wear to the resource manifest. A client that lacks the
-prop file is sent it. A corpse wears no hat, as now.
+`dress_hats` used to read a class's hat from the catalog on every machine. The
+authority now puts a replicated `Cosmetics { hat: Option<String> }` on a
+player's body as it is stood up (`replicate_once`), and `dress_hats` reads it.
+A body without one, such as a grid body or a portrait, wears its class's hat.
+Until stage 3, `spawn_player` gives every body its class's hat.
+
+`loadouts.toml` may not reference a hat that a body wears, so the authority
+lists worn hats in `WornProps` and the resource manifest includes them. A
+client that lacks the prop file is sent it. The list grows during a round and
+is emptied on entering Play. A corpse wears no hat, as before.
 
 ## Screen
 
@@ -189,8 +193,8 @@ Stage 1, files:
 
 Stage 2, hats on bodies:
 
-- [ ] Replicated `Worn` on a body; `dress_hats` reads it
-- [ ] The hats bodies wear are in the resource manifest
+- [x] Replicated `Cosmetics` on a player's body; `dress_hats` reads it; `a_body_wears_what_its_cosmetics_say_and_not_its_classes_hat`
+- [x] `WornProps` in the resource manifest; `a_worn_prop_is_a_root_and_a_stem_that_leaves_the_pack_is_not`
 
 Stage 3, the match:
 
