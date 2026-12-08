@@ -132,3 +132,17 @@ hat stays at the origin and the figure is placed under it.
 - [ ] Armor: a pool in the damage layer
 - [ ] Flag: carried, dropped on death, returned
 - [ ] Picking a map prop's model from a list rather than typing its name
+
+### Later
+
+- [ ] **Physical props**: a `physical` archetype for props that are pushed,
+      shot and thrown around. Not needed for a long time. The technique in
+      mind:
+  - Bake a signed distance field for the prop's mesh, once per prop, as
+    `prop::baked` bakes its meshes.
+  - Fit **proxy spheres** to the prop from that field: centers inside the
+    solid, each radius the distance to the surface there. The spheres are the
+    prop's whole collision shape.
+  - A sphere against the map, against a body or against another prop's sphere
+    is a far simpler test than a hull against a hull, and each sphere's test
+    is independent of the others, so they can run in parallel.
