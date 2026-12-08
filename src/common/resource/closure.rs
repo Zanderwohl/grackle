@@ -210,7 +210,6 @@ mod tests {
             "taunts.toml",
             "weapons/rocket_launcher.toml",
             "props/rocket_launcher.gpp",
-            "props/top_hat.gpp",
             "icons/kill_rocket.svg",
             "rigs/raptor.toml",
             "animations/idle.gpa",

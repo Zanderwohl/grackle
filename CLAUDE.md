@@ -1929,7 +1929,7 @@ placement and trigger serve both and the switch can be flipped freely. Armor and
 **A hat sits at the crown** — the head bone's tail — in the *body's* frame
 (`-Z` forward), carried along by however far the head has turned from rest,
 so the head bone's own odd rest rotation never reaches a hat's numbers. A
-class's default hat is `hat` on its entry in `loadouts.toml`; a player's body wears what its
+class's default hat is `hat` on its entry in `loadouts.toml`, which no shipped class has; a player's body wears what its
 `Cosmetics` says (see "Loadouts"). In Fit a hat stays
 at the origin and the figure stands under it, inverted through the same
 `hat_transform` the game uses.

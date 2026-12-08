@@ -79,7 +79,7 @@ hat = ""           # bare head
 
 The screen offers every prop of the `hat` archetype in this machine's packs,
 for every class. A class's `hat` in `loadouts.toml` is unchanged and is the
-default. The props are listed when the screen opens, by the top-level
+default. No shipped class has one, so a default loadout is a bare head. The props are listed when the screen opens, by the top-level
 `archetype` line of each file, so no prop is parsed.
 
 ## Types

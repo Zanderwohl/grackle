@@ -559,7 +559,7 @@ mod tests {
         let defaults = world.resource::<WeaponCatalog>().starting_equipment(Class::Mercenary, None).0;
         let (bot, hat) = world.query_filtered::<(&Equipped, &Cosmetics), With<BotOf>>().single(&world).expect("the bot has no body");
         assert_eq!(bot.carried(), defaults.carried());
-        assert_eq!(hat.hat.as_deref(), Some("top_hat"));
+        assert_eq!(hat.hat, world.resource::<WeaponCatalog>().loadout(Class::Mercenary).and_then(|loadout| loadout.hat.clone()));
         let (us, hat) = world.query_filtered::<(&Equipped, &Cosmetics), With<LocalPlayer>>().single(&world).expect("we have no body");
         assert_eq!(us.carried(), ids(&["flamethrower", "pill_launcher", "rpg"]));
         assert_eq!(hat.hat, None);

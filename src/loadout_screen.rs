@@ -55,6 +55,9 @@ const ROW_GAP: f32 = 8.0;
 const LIST_ROOM: f32 = 36.0;
 /// Logical pixels between the panel's slanted side and a button that follows it.
 const EDGE_GAP: f32 = 18.0;
+/// Logical pixels right of the slot rows: the panel's right side slants in toward the bottom, past
+/// its padding by about this much at the lowest name field.
+const RIGHT_ROOM: f32 = 44.0;
 const CLASS_WIDTH: f32 = 220.0;
 const LABEL_WIDTH: f32 = 130.0;
 const SLOT_WIDTH: f32 = 330.0;
@@ -739,7 +742,7 @@ fn spawn_the_screen(commands: &mut Commands, camera: Option<Entity>, font: &Hand
                         middle.spawn((Says::Stats, hud_text(font, shown.stats.clone(), TEXT_SIZE, ink), no_wrap));
                     });
 
-                columns.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(ROW_GAP), ..default() }).with_children(|right| {
+                columns.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(ROW_GAP), margin: UiRect::right(Val::Px(RIGHT_ROOM)), ..default() }).with_children(|right| {
                     for (kind, title) in [(Kind::Weapons, get!("loadouts.weapons")), (Kind::Cosmetics, get!("loadouts.cosmetics"))] {
                         let in_use = shown.in_use[kind_index(kind)];
                         right.spawn(hud_text(font, title, ITEM_SIZE, ink));
@@ -1131,16 +1134,16 @@ mod tests {
         press(&mut app, Item::Row(Row::Weapon(Slot::Primary)));
         press(&mut app, Item::Tile(Row::Weapon(Slot::Primary), Choice::Named("shotgun".into())));
         press(&mut app, Item::Row(Row::Hat));
-        press(&mut app, Item::Tile(Row::Hat, Choice::Empty));
+        press(&mut app, Item::Tile(Row::Hat, Choice::Named("top_hat".into())));
         let chosen = app.world().resource::<PlayerLoadouts>().in_use(Class::Mercenary);
         assert_eq!(*chosen.at(Slot::Primary), Choice::Named("shotgun".into()));
-        assert_eq!(chosen.hat, Choice::Empty);
+        assert_eq!(chosen.hat, Choice::Named("top_hat".into()));
 
-        // The Mercenary's default secondary and hat.
+        // The Mercenary's default secondary, and its default of no hat.
         press(&mut app, Item::Row(Row::Weapon(Slot::Secondary)));
         press(&mut app, Item::Tile(Row::Weapon(Slot::Secondary), Choice::Named("rocket_launcher".into())));
         press(&mut app, Item::Row(Row::Hat));
-        press(&mut app, Item::Tile(Row::Hat, Choice::Named("top_hat".into())));
+        press(&mut app, Item::Tile(Row::Hat, Choice::Empty));
         let chosen = app.world().resource::<PlayerLoadouts>().in_use(Class::Mercenary);
         assert_eq!((chosen.at(Slot::Secondary).clone(), chosen.hat), (Choice::Default, Choice::Default), "a tile for the class's default wrote a choice");
         assert_eq!(app.world().resource::<LoadoutScreen>().picking, None, "the picker stayed up after a choice");
