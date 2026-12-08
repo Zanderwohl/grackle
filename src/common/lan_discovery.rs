@@ -331,6 +331,7 @@ struct Describe<'w, 's> {
     server_file: Option<Res<'w, ServerMapFile>>,
     file: Option<Res<'w, CurrentFilePath>>,
     us: Option<Res<'w, OurIdentity>>,
+    nobody_here: Option<Res<'w, crate::game::respawn::NobodyHere>>,
     links: Query<'w, 's, Option<&'static Identity>, (With<ClientOf>, With<Connected>)>,
 }
 
@@ -338,7 +339,9 @@ impl Describe<'_, '_> {
     fn reply(&self, nonce: u64) -> Option<Reply> {
         let port = self.role.as_deref().and_then(NetRole::hosting_port)?;
         let takes_a_slot = |identity: Option<&Identity>| identity.is_none_or(|who| who.seat != Seat::Spectating);
-        let people = std::iter::once(self.us.as_deref().map(|us| &us.0)).chain(self.links.iter()).filter(|who| takes_a_slot(*who)).count();
+        // A server app has nobody at it: a host is one of its links, and a dedicated server has none.
+        let at_this_machine = self.nobody_here.is_none().then(|| self.us.as_deref().map(|us| &us.0));
+        let people = at_this_machine.into_iter().chain(self.links.iter()).filter(|who| takes_a_slot(*who)).count();
         let round = self.round.as_deref().copied().unwrap_or_default();
         let listing = self.listing.as_deref().cloned().unwrap_or_default();
         let name = match listing.name.trim() {

@@ -736,12 +736,14 @@ pub(crate) fn fill_empty_slots(
     seats: Query<(Entity, Has<FillsASlot>, Option<&Identity>), With<BotSeat>>,
     identities: Query<&Identity>,
     us: Option<Res<OurIdentity>>,
+    nobody_here: Option<Res<crate::game::respawn::NobodyHere>>,
     bodies: Query<(Entity, &BotOf)>,
 ) {
     // A spectator takes no slot. Somebody still choosing does, so a bot is not stood up only to
-    // be retired when they pick. The host is always here: the authority is solo or listening.
+    // be retired when they pick. A server app has nobody at it: its host is one of its clients.
     let watching = |who: Option<&Identity>| who.is_some_and(|who| who.seat == Seat::Spectating);
-    let people = usize::from(!watching(us.as_deref().map(|us| &us.0))) + clients.iter().filter(|who| !watching(*who)).count();
+    let here = nobody_here.is_none() && !watching(us.as_deref().map(|us| &us.0));
+    let people = usize::from(here) + clients.iter().filter(|who| !watching(*who)).count();
     let by_hand = seats.iter().filter(|(_, fills, _)| !fills).count();
     let mut fillers: Vec<(Entity, Option<Team>)> = seats.iter().filter(|(_, fills, _)| *fills).map(|(seat, _, who)| (seat, who.and_then(Identity::team))).collect();
     let wanted = settings.bots_to_fill(people, by_hand);
