@@ -29,7 +29,7 @@ pub fn one_tick() -> std::time::Duration {
 
 /// Bump on any change to what goes over the wire; netcode refuses a handshake
 /// between builds that differ.
-pub const NETCODE_PROTOCOL_ID: u64 = 0x6772_6163_6b6c_6501;
+pub const NETCODE_PROTOCOL_ID: u64 = 0x6772_6163_6b6c_6502;
 
 /// Signs connect tokens. Not security: it is in the binary, so anyone can mint
 /// a token. Replaced by the token backend in `documentation/sketch.md`.

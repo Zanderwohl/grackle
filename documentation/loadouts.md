@@ -105,15 +105,17 @@ The authority decides what a body carries.
   (`src/game/loadout_choice.rs`). The message has the loadout in use for every
   class the client has a file for, so a class change needs no second message.
   The server stores it on the link as `ClientLoadouts`. It is sent once,
-  because the screen is only on the title screen. The server reads at most 64
-  classes, and a key longer than 64 bytes as an empty slot.
+  because the screen is only on the title screen, and the server keeps only a
+  link's first. The server reads at most 64 classes, and a key longer than 64
+  bytes as an empty slot.
 - The player at the authority's own machine is read from the resource.
 - `spawn_player` takes an `Outfit` and resolves the player's `ChosenLoadout`
   for the body's class against the server's own tables. A weapon or hat that
   the server lacks, or does not permit the class, is skipped.
 - A chosen hat must be a prop of the `hat` archetype in the match's packs.
   `learn_the_hats` reads the prop file once per stem and keeps the answer in
-  `HatProps` until the packs change.
+  `HatProps` until the packs change. A refusal is asked again after a prop is
+  baked, since a prop saved in the prop editor may now be a hat.
 - Where `modes.toml` gives a mode a `loadout`, a body starts with that and the
   player's weapon loadout is not read. The cosmetic loadout still applies.
 - A bot takes the class's defaults.
@@ -129,11 +131,11 @@ that makes no path inside a pack is worn as nothing.
 
 `loadouts.toml` may not reference a hat that a body wears, so the authority
 lists hats in `WornProps`, and the resource manifest includes them. A hat goes
-on the list when a client's `ChosenLoadouts` arrives, for every class in the
-message, so the file is sent before a body wears it. A hat on a body that no
+on the list when a client's `ChosenLoadouts` arrives, for every class the mode
+allows, so the file is sent before a body wears it. A hat on a body that no
 class loadout references is added too. A client that lacks the prop file is
 sent it, and mounts the new manifest for that one path. At each pre-game the
-list is cut to the hats that connected clients chose. A corpse wears no hat,
+list is cut to the hats that connected clients chose for those classes. A corpse wears no hat,
 as before.
 
 ## Screen

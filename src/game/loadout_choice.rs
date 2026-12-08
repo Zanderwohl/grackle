@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::common::assets::{Assets as PackAssets, PacksChanged};
 use crate::common::channels::ControlChannel;
 use crate::common::class::Class;
+use crate::common::game_rules::GameRules;
 use crate::common::match_phase::MatchPhase;
 use crate::common::net::{NetSetsExt, NetSystems};
 use crate::common::player_loadouts::{Choice, ChosenLoadout, PlayerLoadouts};
@@ -49,8 +50,13 @@ impl ChosenLoadouts {
     }
 
     fn hats(&self) -> impl Iterator<Item = &str> {
-        self.0.iter().filter_map(|(_, chosen)| match &chosen.hat {
-            Choice::Named(hat) => Some(hat.as_str()),
+        self.hats_of(None)
+    }
+
+    /// Only the hats of `classes`, where given: a hat of a class the mode leaves out is never worn.
+    fn hats_of<'a>(&'a self, classes: Option<&'a [Class]>) -> impl Iterator<Item = &'a str> {
+        self.0.iter().filter_map(move |(class, chosen)| match &chosen.hat {
+            Choice::Named(hat) if classes.is_none_or(|classes| classes.iter().any(|allowed| allowed.as_str() == class)) => Some(hat.as_str()),
             _ => None,
         })
     }
@@ -145,13 +151,16 @@ fn send_our_loadouts(
     }
 }
 
+/// Only a link's first message is kept: each new hat stem costs the server a file read, and a
+/// client has no reason to send twice.
 fn take_client_loadouts(
     mut commands: Commands,
-    mut links: Query<(Entity, &mut MessageReceiver<ChosenLoadouts>), With<ClientOf>>,
+    mut links: Query<(Entity, &mut MessageReceiver<ChosenLoadouts>, Has<ClientLoadouts>), With<ClientOf>>,
 ) {
-    for (link, mut receiver) in &mut links {
-        if let Some(latest) = receiver.receive().last() {
-            commands.entity(link).insert(ClientLoadouts(latest.cleaned()));
+    for (link, mut receiver, has_one) in &mut links {
+        let first = receiver.receive().next();
+        if let Some(first) = first.filter(|_| !has_one) {
+            commands.entity(link).insert(ClientLoadouts(first.cleaned()));
         }
     }
 }
@@ -176,6 +185,8 @@ fn learn_the_hats(
     links: Query<Ref<ClientLoadouts>>,
     packs: Option<Res<PackAssets>>,
     mut packs_changed: MessageReader<PacksChanged>,
+    (props, rules): (Option<Res<crate::prop::baked::PropCache>>, Option<Res<GameRules>>),
+    mut props_at: Local<u64>,
     mut hats: ResMut<HatProps>,
     mut worn: ResMut<WornProps>,
 ) {
@@ -184,17 +195,27 @@ fn learn_the_hats(
     if new_packs && !hats.0.is_empty() {
         hats.0.clear();
     }
-    let asked_again = ours.as_ref().is_some_and(|ours| ours.is_changed()) || links.iter().any(|link| link.is_changed());
-    if !new_packs && !asked_again {
+    // A prop saved in the prop editor is published without `PacksChanged`, and may now be a hat.
+    let generation = props.as_deref().map(|props| props.generation()).unwrap_or(0);
+    let new_props = std::mem::replace(&mut *props_at, generation) != generation;
+    if new_props && hats.0.values().any(|known| !known) {
+        hats.0.retain(|_, known| *known);
+    }
+    let asked_again = ours.as_ref().is_some_and(|ours| ours.is_changed())
+        || rules.as_ref().is_some_and(|rules| rules.is_changed())
+        || links.iter().any(|link| link.is_changed());
+    if !new_packs && !new_props && !asked_again {
         return;
     }
+    let allowed = rules.as_deref().map(|rules| rules.allowed_classes());
     let ours = ours.as_deref().map(|ours| ChosenLoadouts(ours.all_in_use()));
     let ask = |hat: &str, hats: &mut HatProps| match hats.0.get(hat) {
         Some(known) => *known,
         None => {
             let known = is_a_hat(&packs, hat);
             if !known {
-                info!("Nobody will wear {hat}: no pack here has a hat prop by that name");
+                // Escaped: the stem may be a client's.
+                debug!("Nobody will wear {hat:?}: no pack here has a hat prop by that name");
             }
             hats.0.insert(hat.to_owned(), known);
             known
@@ -204,7 +225,7 @@ fn learn_the_hats(
         ask(hat, &mut hats);
     }
     for link in &links {
-        for hat in link.0.hats() {
+        for hat in link.0.hats_of(allowed.as_deref()) {
             if ask(hat, &mut hats) && !worn.contains(hat) {
                 worn.add(hat);
             }
@@ -213,8 +234,9 @@ fn learn_the_hats(
 }
 
 /// Without this the list would keep the hat of everybody who ever connected.
-fn keep_only_hats_still_chosen(links: Query<&ClientLoadouts>, hats: Res<HatProps>, mut worn: ResMut<WornProps>) {
-    let chosen: BTreeSet<String> = links.iter().flat_map(|link| link.0.hats()).filter(|hat| hats.has(hat)).map(str::to_owned).collect();
+fn keep_only_hats_still_chosen(links: Query<&ClientLoadouts>, rules: Option<Res<GameRules>>, hats: Res<HatProps>, mut worn: ResMut<WornProps>) {
+    let allowed = rules.as_deref().map(|rules| rules.allowed_classes());
+    let chosen: BTreeSet<String> = links.iter().flat_map(|link| link.0.hats_of(allowed.as_deref())).filter(|hat| hats.has(hat)).map(str::to_owned).collect();
     if !worn.is(&chosen) {
         worn.replace(chosen);
     }
@@ -278,6 +300,20 @@ mod tests {
         let worn = world.resource::<WornProps>();
         assert!(worn.contains("top_hat"));
         assert!(!worn.contains("no_such_hat") && !worn.contains("crate"));
+    }
+
+    #[test]
+    fn a_hat_of_a_class_the_mode_leaves_out_is_not_listed() {
+        use crate::common::game_rules::ModeRules;
+        let mut world = a_server();
+        world.insert_resource(GameRules(ModeRules { classes: vec![Class::Mercenary], ..default() }));
+        world.spawn(ClientLoadouts(wearing("scout", "top_hat")));
+        world.run_system_once(learn_the_hats).unwrap();
+        assert!(world.resource::<WornProps>().is_empty());
+
+        world.spawn(ClientLoadouts(wearing("mercenary", "top_hat")));
+        world.run_system_once(learn_the_hats).unwrap();
+        assert!(world.resource::<WornProps>().contains("top_hat"));
     }
 
     #[test]
