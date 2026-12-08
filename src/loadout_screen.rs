@@ -3,8 +3,9 @@
 //! per slot. It edits [`PlayerLoadouts`], which [`PlayerLoadoutsFilePlugin`] saves. See
 //! [the plan](../documentation/loadouts.md).
 //!
-//! The nodes are rebuilt whenever what they show changes ([`Shown`]). A loadout's name is left
-//! out of that, so typing one does not replace the field being typed in.
+//! The nodes are spawned once and written in place when what they show changes ([`Shown`]):
+//! respawning them hid every plate for the frame its panel takes to be laid out. Only the picker
+//! comes and goes.
 //!
 //! [`PlayerLoadoutsFilePlugin`]: crate::common::player_loadouts::PlayerLoadoutsFilePlugin
 
@@ -37,7 +38,7 @@ use crate::common::swatch::Swatch;
 use crate::common::weapon::{Equipped, Slot, WeaponCatalog, WeaponId};
 use crate::game::class_picker::{fitting_scale, framing, PortraitBody};
 use crate::game::hat::Cosmetics;
-use crate::game::hud::{hud_text, WINDOW_MARGIN, ZONE_DROP, ZONE_STROKE};
+use crate::game::hud::{hud_text, LEAN, WINDOW_MARGIN, ZONE_DROP, ZONE_STROKE};
 use crate::game::menu::{menu_panel, panel_swatch, ITEM_SIZE};
 use crate::game::plate::{plate_row_node, plate_text, Plate, PlateRow};
 use crate::game::plate_button::{plate_button_node, ButtonActivated, PlateButton};
@@ -50,9 +51,10 @@ const SCREEN_LAYER: i32 = 12;
 const PICKER_LAYER: i32 = 13;
 const COLUMN_GAP: f32 = 28.0;
 const ROW_GAP: f32 = 8.0;
-/// Logical pixels the columns start right of the panel's padding: the panel is tall, and its left
-/// side slants in by about this much from bottom to top.
-const SLANT_ROOM: f32 = 64.0;
+/// Logical pixels right of the class list, whose top buttons stand right of where layout put them.
+const LIST_ROOM: f32 = 36.0;
+/// Logical pixels between the panel's slanted side and a button that follows it.
+const EDGE_GAP: f32 = 18.0;
 const CLASS_WIDTH: f32 = 220.0;
 const LABEL_WIDTH: f32 = 130.0;
 const SLOT_WIDTH: f32 = 330.0;
@@ -142,8 +144,38 @@ struct ScreenPanel;
 struct NameField(Kind);
 
 /// A node showing the thumbnail of this prop, once there is one.
-#[derive(Component)]
+#[derive(Component, PartialEq)]
 struct PictureOf(Option<String>);
+
+/// A text node written in place.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+enum Says {
+    Class,
+    Stats,
+    Row(Row),
+    DefaultName(Kind),
+}
+
+#[derive(Component)]
+struct PortraitPicture;
+
+/// A slot's line, laid out only while the class has a row for it.
+#[derive(Component)]
+struct RowLine(Row);
+
+#[derive(Component)]
+struct RowPicture(Row);
+
+#[derive(Component)]
+struct Picker;
+
+/// A button kept `EDGE_GAP` from the panel's slanted side at its own height.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+#[require(UiTransform)]
+enum HugsTheEdge {
+    Left,
+    Right,
+}
 
 /// "Loadout 3", shown in a name field that is blank.
 #[derive(Component, Clone, Copy)]
@@ -169,13 +201,15 @@ struct ShownRow {
     tiles: Vec<Tile>,
 }
 
-/// Everything the nodes are built from, compared to decide a rebuild.
+/// Everything the nodes show, compared to decide a write.
 #[derive(Debug, Clone, PartialEq)]
 struct Shown {
     classes: Vec<Class>,
     class: Class,
     stats: String,
     in_use: [usize; 2],
+    names: [String; 2],
+    default_names: [String; 2],
     rows: Vec<ShownRow>,
     portrait: Option<Handle<Image>>,
 }
@@ -204,7 +238,7 @@ impl Plugin for LoadoutScreenPlugin {
                 Update,
                 (open_or_close, stand_the_portrait, dress_the_portrait, want_pictures, show_or_hide, fill_the_pictures, take_the_names).chain(),
             )
-            .add_systems(PostUpdate, fit_the_panel.after(bevy::ui::UiSystems::Layout))
+            .add_systems(PostUpdate, (fit_the_panel, hug_the_edges).chain().after(bevy::ui::UiSystems::Layout))
             .add_systems(OnExit(AppMode::MainMenu), close);
     }
 }
@@ -502,12 +536,23 @@ fn shown(screen: &LoadoutScreen, loadouts: &PlayerLoadouts, catalog: &WeaponCata
         class,
         stats: get!("loadouts.stats", "health", catalog.health_of(class), "armor", armor),
         in_use: [of_class.weapons_in_use(), of_class.cosmetics_in_use()],
+        names: [of_class.weapons[of_class.weapons_in_use()].name.clone(), of_class.cosmetics[of_class.cosmetics_in_use()].name.clone()],
+        default_names: [of_class.weapons_in_use(), of_class.cosmetics_in_use()].map(|index| get!("loadouts.default_name", "number", index + 1)),
         rows: shown_rows(screen, catalog, &of_class.in_use()),
         portrait: portrait.image.clone(),
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+fn kind_index(kind: Kind) -> usize {
+    match kind {
+        Kind::Weapons => 0,
+        Kind::Cosmetics => 1,
+    }
+}
+
+/// Spawns the nodes when the screen opens or the classes change, and otherwise writes what
+/// changed onto the nodes standing.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn show_or_hide(
     mut commands: Commands,
     screen: Res<LoadoutScreen>,
@@ -517,6 +562,13 @@ fn show_or_hide(
     font: Res<DisplayFont>,
     camera: Query<Entity, With<bevy_egui::PrimaryEguiContext>>,
     existing: Query<Entity, With<ScreenRoot>>,
+    mut buttons: Query<(Entity, &Item, &mut PlateButton, Has<Checked>)>,
+    mut texts: Query<(&Says, &mut Text)>,
+    mut lines: Query<(Entity, &RowLine, &mut Node)>,
+    mut pictures: Query<(&RowPicture, &mut PictureOf)>,
+    mut portraits: Query<&mut ImageNode, With<PortraitPicture>>,
+    mut fields: Query<(&NameField, &mut EditableText)>,
+    pickers: Query<Entity, With<Picker>>,
     mut last: Local<Option<Shown>>,
 ) {
     let fallback = WeaponCatalog::default();
@@ -525,12 +577,93 @@ fn show_or_hide(
     if *last == wanted {
         return;
     }
-    for root in &existing {
-        commands.entity(root).despawn();
+    let before = std::mem::replace(&mut *last, wanted.clone());
+    let Some(shown) = wanted else {
+        for root in &existing {
+            commands.entity(root).despawn();
+        }
+        return;
+    };
+    if before.as_ref().is_none_or(|before| before.classes != shown.classes) {
+        for root in &existing {
+            commands.entity(root).despawn();
+        }
+        spawn_the_screen(&mut commands, camera.single().ok(), &font.0, &shown);
+        return;
     }
-    *last = wanted.clone();
-    let Some(shown) = wanted else { return };
-    spawn_the_screen(&mut commands, camera.single().ok(), &font.0, &shown, &loadouts.of(shown.class));
+
+    for (entity, item, mut button, checked) in &mut buttons {
+        let chosen = match item {
+            Item::Class(class) => *class == shown.class,
+            Item::Tab(kind, index) => shown.in_use[kind_index(*kind)] == *index,
+            Item::Back | Item::Row(_) | Item::Tile(..) => continue,
+        };
+        if button.swatch != swatch_of(chosen) {
+            button.swatch = swatch_of(chosen);
+        }
+        if let Item::Tab(..) = item
+            && chosen != checked
+        {
+            match chosen {
+                true => commands.entity(entity).insert(Checked),
+                false => commands.entity(entity).remove::<Checked>(),
+            };
+        }
+    }
+    for (says, mut text) in &mut texts {
+        let words = match says {
+            Says::Class => shown.class.name(),
+            Says::Stats => shown.stats.clone(),
+            Says::Row(row) => shown.rows.iter().find(|shown| shown.row == *row).map(|shown| shown.name.clone()).unwrap_or_default(),
+            Says::DefaultName(kind) => shown.default_names[kind_index(*kind)].clone(),
+        };
+        if text.0 != words {
+            text.0 = words;
+        }
+    }
+    for (row, mut picture) in &mut pictures {
+        let model = shown.rows.iter().find(|shown| shown.row == row.0).and_then(|shown| shown.model.clone());
+        if picture.0 != model {
+            picture.0 = model;
+        }
+    }
+    for mut picture in &mut portraits {
+        let image = shown.portrait.clone().map(ImageNode::new).unwrap_or_default().image;
+        if picture.image != image {
+            picture.image = image;
+        }
+    }
+    // A field's text is the name of the loadout in use, so it is set before `take_the_names`
+    // would read the last loadout's name into this one.
+    for (field, mut text) in &mut fields {
+        let name = &shown.names[kind_index(field.0)];
+        if text.value().to_string() != *name {
+            text.pending_edits.clear();
+            text.editor.set_text(name);
+            text.queue_edit(bevy::text::TextEdit::TextEnd(false));
+        }
+    }
+
+    let picked = |shown: &Shown| shown.rows.iter().find(|row| !row.tiles.is_empty()).cloned();
+    let picker_changed = before.as_ref().and_then(picked) != picked(&shown);
+    if picker_changed {
+        for picker in &pickers {
+            commands.entity(picker).despawn();
+        }
+    }
+    for (entity, line, mut node) in &mut lines {
+        let row = shown.rows.iter().find(|row| row.row == line.0);
+        let display = match row {
+            Some(_) => Display::Flex,
+            None => Display::None,
+        };
+        if node.display != display {
+            node.display = display;
+        }
+        if picker_changed && let Some(row) = row.filter(|row| !row.tiles.is_empty()) {
+            commands.entity(entity).with_children(|line| spawn_the_picker(line, &font.0, row));
+        }
+    }
 }
 
 fn button(item: Item, chosen: bool, node: Node) -> impl Bundle {
@@ -546,10 +679,9 @@ fn picture_node(model: &Option<String>, size: f32) -> impl Bundle {
 fn fill_the_pictures(thumbnails: Option<Res<Thumbnails>>, mut pictures: Query<(&PictureOf, &mut ImageNode)>) {
     let Some(thumbnails) = thumbnails else { return };
     for (of, mut node) in &mut pictures {
-        if let Some(picture) = of.0.as_deref().and_then(|model| thumbnails.prop(model))
-            && node.image != *picture
-        {
-            node.image = picture.clone();
+        let picture = of.0.as_deref().and_then(|model| thumbnails.prop(model)).cloned().unwrap_or_else(|| ImageNode::default().image);
+        if node.image != picture {
+            node.image = picture;
         }
     }
 }
@@ -565,13 +697,9 @@ fn row_button_node() -> Node {
     }
 }
 
-fn spawn_the_screen(
-    commands: &mut Commands,
-    camera: Option<Entity>,
-    font: &Handle<Font>,
-    shown: &Shown,
-    loadouts: &crate::common::player_loadouts::ClassLoadouts,
-) {
+/// Every node but the picker. A slot the class has no row for is spawned too and left out of
+/// layout, so a change of class spawns nothing.
+fn spawn_the_screen(commands: &mut Commands, camera: Option<Entity>, font: &Handle<Font>, shown: &Shown) {
     let ink = panel_swatch().text();
     let mut root = commands.spawn((
         ScreenRoot,
@@ -590,36 +718,31 @@ fn spawn_the_screen(
     }
     root.with_children(|root| {
         root.spawn((menu_panel(), ScreenPanel)).with_children(|panel| {
-            panel.spawn(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(COLUMN_GAP), margin: UiRect::left(Val::Px(SLANT_ROOM)), ..default() }).with_children(|columns| {
-                columns.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(ROW_GAP), ..default() }).with_children(|list| {
-                    for &class in &shown.classes {
-                        list.spawn(button(Item::Class(class), class == shown.class, Node { width: Val::Px(CLASS_WIDTH), ..plate_button_node() }))
-                            .with_child(plate_text(font, class.name(), TEXT_SIZE));
-                    }
-                });
+            panel.spawn(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(COLUMN_GAP), ..default() }).with_children(|columns| {
+                columns
+                    .spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(ROW_GAP), margin: UiRect::right(Val::Px(LIST_ROOM)), ..default() })
+                    .with_children(|list| {
+                        for &class in &shown.classes {
+                            let node = Node { width: Val::Px(CLASS_WIDTH), ..plate_button_node() };
+                            list.spawn((button(Item::Class(class), class == shown.class, node), HugsTheEdge::Left))
+                                .with_child(plate_text(font, class.name(), TEXT_SIZE));
+                        }
+                    });
 
                 columns
                     .spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(ROW_GAP), ..default() })
                     .with_children(|middle| {
                         let image = shown.portrait.clone().map(ImageNode::new).unwrap_or_default();
-                        middle.spawn((image, Node { width: Val::Px(PORTRAIT.x), height: Val::Px(PORTRAIT.y), ..default() }, Pickable::IGNORE));
-                        middle.spawn(hud_text(font, shown.class.name(), ITEM_SIZE, ink));
-                        middle.spawn((hud_text(font, shown.stats.clone(), TEXT_SIZE, ink), TextLayout { linebreak: bevy::text::LineBreak::NoWrap, ..default() }));
-                        middle
-                            .spawn(button(Item::Back, true, Node { width: Val::Px(CLASS_WIDTH), margin: UiRect::top(Val::Px(ROW_GAP)), ..plate_button_node() }))
-                            .with_child(plate_text(font, get!("loadouts.back"), TEXT_SIZE));
+                        middle.spawn((PortraitPicture, image, Node { width: Val::Px(PORTRAIT.x), height: Val::Px(PORTRAIT.y), ..default() }, Pickable::IGNORE));
+                        middle.spawn((Says::Class, hud_text(font, shown.class.name(), ITEM_SIZE, ink)));
+                        let no_wrap = TextLayout { linebreak: bevy::text::LineBreak::NoWrap, ..default() };
+                        middle.spawn((Says::Stats, hud_text(font, shown.stats.clone(), TEXT_SIZE, ink), no_wrap));
                     });
 
                 columns.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(ROW_GAP), ..default() }).with_children(|right| {
-                    for (kind, title, in_use) in [
-                        (Kind::Weapons, get!("loadouts.weapons"), shown.in_use[0]),
-                        (Kind::Cosmetics, get!("loadouts.cosmetics"), shown.in_use[1]),
-                    ] {
+                    for (kind, title) in [(Kind::Weapons, get!("loadouts.weapons")), (Kind::Cosmetics, get!("loadouts.cosmetics"))] {
+                        let in_use = shown.in_use[kind_index(kind)];
                         right.spawn(hud_text(font, title, ITEM_SIZE, ink));
-                        let name = match kind {
-                            Kind::Weapons => loadouts.weapons[in_use].name.clone(),
-                            Kind::Cosmetics => loadouts.cosmetics[in_use].name.clone(),
-                        };
                         right.spawn(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(16.0), ..default() }).with_children(|line| {
                             line.spawn((PlateRow, RadioGroup, plate_row_node())).with_children(|tabs| {
                                 for index in 0..LOADOUTS {
@@ -630,19 +753,27 @@ fn spawn_the_screen(
                                     tab.with_child(plate_text(font, (index + 1).to_string(), TEXT_SIZE));
                                 }
                             });
-                            name_field(line, font, kind, in_use, &name);
+                            name_field(line, font, kind, &shown.default_names[kind_index(kind)], &shown.names[kind_index(kind)]);
                         });
-                        for row in shown.rows.iter().filter(|row| row.row.kind() == kind) {
-                            slot_row(right, font, ink, row);
+                        let rows = match kind {
+                            Kind::Weapons => Slot::ALL.map(Row::Weapon).to_vec(),
+                            Kind::Cosmetics => vec![Row::Hat],
+                        };
+                        for row in rows {
+                            slot_row(right, font, ink, row, shown.rows.iter().find(|shown| shown.row == row));
                         }
                     }
                 });
+            });
+            panel.spawn(Node { justify_content: JustifyContent::FlexEnd, margin: UiRect::top(Val::Px(ROW_GAP)), ..default() }).with_children(|foot| {
+                foot.spawn((button(Item::Back, true, Node { width: Val::Px(CLASS_WIDTH), ..plate_button_node() }), HugsTheEdge::Right))
+                    .with_child(plate_text(font, get!("loadouts.back"), TEXT_SIZE));
             });
         });
     });
 }
 
-fn name_field(line: &mut ChildSpawnerCommands, font: &Handle<Font>, kind: Kind, in_use: usize, name: &str) {
+fn name_field(line: &mut ChildSpawnerCommands, font: &Handle<Font>, kind: Kind, default_name: &str, name: &str) {
     let swatch = Swatch::neutral();
     let text_font = TextFont { font: font.into(), font_size: bevy::text::FontSize::Px(TEXT_SIZE), ..default() };
     line.spawn((
@@ -661,7 +792,8 @@ fn name_field(line: &mut ChildSpawnerCommands, font: &Handle<Font>, kind: Kind, 
     .with_children(|plate| {
         plate.spawn((
             DefaultName(kind),
-            Text::new(get!("loadouts.default_name", "number", in_use + 1)),
+            Says::DefaultName(kind),
+            Text::new(default_name),
             text_font.clone(),
             TextColor(swatch.text().with_alpha(0.45)),
             Node { position_type: PositionType::Absolute, ..default() },
@@ -684,50 +816,66 @@ fn name_field(line: &mut ChildSpawnerCommands, font: &Handle<Font>, kind: Kind, 
     });
 }
 
-fn slot_row(right: &mut ChildSpawnerCommands, font: &Handle<Font>, ink: Color, row: &ShownRow) {
-    right.spawn(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, ..default() }).with_children(|line| {
-        line.spawn((hud_text(font, row.label.clone(), TEXT_SIZE, ink), Node { width: Val::Px(LABEL_WIDTH), ..default() }));
-        line.spawn(button(Item::Row(row.row), true, row_button_node())).with_children(|button| {
-            button.spawn(picture_node(&row.model, ROW_PICTURE));
-            button.spawn(plate_text(font, row.name.clone(), TEXT_SIZE));
+fn label_of(row: Row) -> String {
+    match row {
+        Row::Weapon(slot) => slot.name(),
+        Row::Hat => get!("loadouts.hat"),
+    }
+}
+
+fn slot_row(right: &mut ChildSpawnerCommands, font: &Handle<Font>, ink: Color, row: Row, shown: Option<&ShownRow>) {
+    let display = match shown {
+        Some(_) => Display::Flex,
+        None => Display::None,
+    };
+    right.spawn((RowLine(row), Node { display, flex_direction: FlexDirection::Row, align_items: AlignItems::Center, ..default() })).with_children(|line| {
+        line.spawn((hud_text(font, label_of(row), TEXT_SIZE, ink), Node { width: Val::Px(LABEL_WIDTH), ..default() }));
+        line.spawn(button(Item::Row(row), true, row_button_node())).with_children(|button| {
+            button.spawn((RowPicture(row), picture_node(&shown.and_then(|shown| shown.model.clone()), ROW_PICTURE)));
+            button.spawn((Says::Row(row), plate_text(font, shown.map(|shown| shown.name.clone()).unwrap_or_default(), TEXT_SIZE)));
         });
-        if row.tiles.is_empty() {
-            return;
+        if let Some(shown) = shown.filter(|shown| !shown.tiles.is_empty()) {
+            spawn_the_picker(line, font, shown);
         }
-        line.spawn((
-            Plate::new(panel_swatch()),
-            // Over the plate's own `IGNORE`, so a click between tiles does not reach a row beneath.
-            Pickable::default(),
-            GlobalZIndex(PICKER_LAYER),
-            Popover {
-                positions: [PopoverSide::Bottom, PopoverSide::Top].map(|side| PopoverPlacement { side, align: PopoverAlign::End, gap: 4.0 }).into(),
-                window_margin: WINDOW_MARGIN,
+    });
+}
+
+fn spawn_the_picker(line: &mut ChildSpawnerCommands, font: &Handle<Font>, row: &ShownRow) {
+    line.spawn((
+        Picker,
+        Plate::new(panel_swatch()),
+        // Over the plate's own `IGNORE`, so a click between tiles does not reach a row beneath.
+        Pickable::default(),
+        GlobalZIndex(PICKER_LAYER),
+        Popover {
+            positions: [PopoverSide::Bottom, PopoverSide::Top].map(|side| PopoverPlacement { side, align: PopoverAlign::End, gap: 4.0 }).into(),
+            window_margin: WINDOW_MARGIN,
+        },
+        Node {
+            position_type: PositionType::Absolute,
+            max_width: Val::Px(PICKER_WIDTH),
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::Wrap,
+            column_gap: Val::Px(ROW_GAP),
+            row_gap: Val::Px(ROW_GAP),
+            padding: UiRect {
+                left: Val::Px(ZONE_STROKE + 22.0),
+                right: Val::Px(ZONE_STROKE + ZONE_DROP.x + 22.0),
+                top: Val::Px(ZONE_STROKE + 12.0),
+                bottom: Val::Px(ZONE_STROKE + ZONE_DROP.y + 12.0),
             },
-            Node {
-                position_type: PositionType::Absolute,
-                max_width: Val::Px(PICKER_WIDTH),
-                flex_direction: FlexDirection::Row,
-                flex_wrap: FlexWrap::Wrap,
-                column_gap: Val::Px(ROW_GAP),
-                row_gap: Val::Px(ROW_GAP),
-                padding: UiRect {
-                    left: Val::Px(ZONE_STROKE + 22.0),
-                    right: Val::Px(ZONE_STROKE + ZONE_DROP.x + 22.0),
-                    top: Val::Px(ZONE_STROKE + 12.0),
-                    bottom: Val::Px(ZONE_STROKE + ZONE_DROP.y + 12.0),
-                },
-                ..default()
-            },
-        ))
-        .with_children(|picker| {
-            for tile in &row.tiles {
-                let node = Node { width: Val::Px(TILE_WIDTH), row_gap: Val::Px(4.0), padding: UiRect { left: Val::Px(ZONE_STROKE + 8.0), right: Val::Px(ZONE_STROKE + ZONE_DROP.x + 8.0), bottom: Val::Px(ZONE_STROKE + ZONE_DROP.y + 14.0), ..plate_button_node().padding }, ..plate_button_node() };
-                picker.spawn(button(Item::Tile(row.row, tile.choice.clone()), tile.chosen, node)).with_children(|button| {
-                    button.spawn(picture_node(&tile.model, TILE_PICTURE));
-                    button.spawn((plate_text(font, tile.name.clone(), 16.0), TextLayout { justify: Justify::Center, ..default() }));
-                });
-            }
-        });
+            ..default()
+        },
+    ))
+    .with_children(|picker| {
+        for tile in &row.tiles {
+            let padding = UiRect { left: Val::Px(ZONE_STROKE + 8.0), right: Val::Px(ZONE_STROKE + ZONE_DROP.x + 8.0), bottom: Val::Px(ZONE_STROKE + ZONE_DROP.y + 14.0), ..plate_button_node().padding };
+            let node = Node { width: Val::Px(TILE_WIDTH), row_gap: Val::Px(4.0), padding, ..plate_button_node() };
+            picker.spawn(button(Item::Tile(row.row, tile.choice.clone()), tile.chosen, node)).with_children(|button| {
+                button.spawn(picture_node(&tile.model, TILE_PICTURE));
+                button.spawn((plate_text(font, tile.name.clone(), 16.0), TextLayout { justify: Justify::Center, ..default() }));
+            });
+        }
     });
 }
 
@@ -870,6 +1018,37 @@ fn fit_the_panel(windows: Query<&Window, With<bevy::window::PrimaryWindow>>, mut
     }
 }
 
+/// The panel leans right: its left side is at the box's edge at the bottom and its right side at
+/// the top, each `LEAN` further in per pixel toward the other end. Measured after layout, so a
+/// button lands a frame late, while its plate is still hidden.
+fn hug_the_edges(
+    panels: Query<(&UiGlobalTransform, &ComputedNode), With<ScreenPanel>>,
+    mut buttons: Query<(&HugsTheEdge, &UiGlobalTransform, &ComputedNode, &mut UiTransform), Without<ScreenPanel>>,
+) {
+    let Ok((panel_at, panel)) = panels.single() else { return };
+    let to_logical = panel.inverse_scale_factor() / panel_at.to_scale_angle_translation().0.y.abs().max(f32::EPSILON);
+    let half = panel.size() * 0.5 * panel.inverse_scale_factor();
+    if half == Vec2::ZERO {
+        return;
+    }
+    for (side, at, computed, mut transform) in &mut buttons {
+        let from_center = (at.translation - panel_at.translation) * to_logical;
+        let half_width = computed.size().x * 0.5 * computed.inverse_scale_factor();
+        let moved = match transform.translation.x {
+            Val::Px(moved) => moved,
+            _ => 0.0,
+        };
+        let wanted = match side {
+            HugsTheEdge::Left => -half.x + LEAN * (half.y - from_center.y) + EDGE_GAP + half_width,
+            HugsTheEdge::Right => half.x - LEAN * (half.y + from_center.y) - EDGE_GAP - half_width,
+        };
+        let x = Val::Px((moved + wanted - from_center.x).round());
+        if transform.translation.x != x {
+            transform.translation.x = x;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -906,6 +1085,37 @@ mod tests {
         assert_eq!((of_class.weapons_in_use(), of_class.cosmetics_in_use()), (2, 4));
         let tab = item(&mut app, Item::Tab(Kind::Weapons, 2));
         assert!(app.world().get::<Checked>(tab).is_some(), "the tab in use is not the checked one");
+    }
+
+    #[test]
+    fn a_press_respawns_no_node_and_a_class_without_a_slot_lays_no_row_out() {
+        let mut app = app();
+        let root = app.world_mut().query_filtered::<Entity, With<ScreenRoot>>().single(app.world()).unwrap();
+        let primary = item(&mut app, Item::Row(Row::Weapon(Slot::Primary)));
+        press(&mut app, Item::Tab(Kind::Weapons, 3));
+        press(&mut app, Item::Class(Class::Scout));
+        assert_eq!(app.world_mut().query_filtered::<Entity, With<ScreenRoot>>().single(app.world()).unwrap(), root);
+        assert_eq!(item(&mut app, Item::Row(Row::Weapon(Slot::Primary))), primary);
+
+        let mut lines = app.world_mut().query::<(&RowLine, &Node)>();
+        let laid_out: Vec<Row> = lines.iter(app.world()).filter(|(_, node)| node.display != Display::None).map(|(line, _)| line.0).collect();
+        assert_eq!(laid_out, rows_of(app.world().resource::<WeaponCatalog>(), Class::Scout));
+        let scout = item(&mut app, Item::Class(Class::Scout));
+        assert_eq!(app.world().get::<PlateButton>(scout).unwrap().swatch, swatch_of(true));
+    }
+
+    #[test]
+    fn a_name_field_shows_the_name_of_the_loadout_in_use() {
+        let mut app = app();
+        let class = Class::SHIPPED[0];
+        app.world_mut().resource_mut::<PlayerLoadouts>().edit(class).weapons[2].name = "Rockets".into();
+        press(&mut app, Item::Tab(Kind::Weapons, 2));
+        let mut fields = app.world_mut().query::<(&NameField, &EditableText)>();
+        let shown: Vec<String> = fields.iter(app.world()).filter(|(field, _)| field.0 == Kind::Weapons).map(|(_, text)| text.value().to_string()).collect();
+        assert_eq!(shown, vec!["Rockets".to_owned()]);
+        press(&mut app, Item::Tab(Kind::Weapons, 0));
+        let of_class = app.world().resource::<PlayerLoadouts>().of(class);
+        assert_eq!((of_class.weapons[0].name.as_str(), of_class.weapons[2].name.as_str()), ("", "Rockets"), "a name followed the tab");
     }
 
     #[test]

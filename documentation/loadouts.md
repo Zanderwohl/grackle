@@ -156,13 +156,14 @@ of the title screen and from nowhere else. While it is up, the main menu's
 |            | Mercenary    | Cosmetics                           |
 |            | 150 health,  | [1][2][3][4][5]  [ Formal         ] |
 |            | 50 armor     | Hat        [pic] Top hat            |
-|            | [Back]       |                                     |
+|            |              |                              [Back] |
 +------------+--------------+-------------------------------------+
 ```
 
 | Part | Built from |
 | --- | --- |
-| Class list, Back | `PlateButton`s in a column of one width. Every class in `Class::known`, in display order. |
+| Class list | `PlateButton`s in a column of one width. Every class in `Class::known`, in display order. Each stands a fixed gap from the panel's slanted left side, so a lower button is further left (`hug_the_edges`). |
+| Back | A `PlateButton` at the bottom right, the same gap from the panel's right side. |
 | Portrait | A `PortraitBody` stood as the class picker stands its own, larger. The body wears the cosmetic loadout shown and carries the weapon of the slot row last clicked, else the lowest slot's. |
 | Tabs 1–5 | A `PlateRow` of `PlateButton`s in a `bevy_ui_widgets::RadioGroup`, each a `RadioButton`. The tab in use is `Checked` and lighter than the others. |
 | Name | The `bevy_ui_widgets` text input on a `Plate`. A blank name shows "Loadout 3" in gray. |
@@ -187,11 +188,15 @@ of the title screen and from nowhere else. While it is up, the main menu's
 popover draw nothing, so the plates do the drawing. The text input uses
 `bevy_input_focus`. `resolve_actions` fires no action on a key while a
 `TextInput` has the keyboard, as it does for egui's text fields. The confirm or
-cancel key in a name field gives the keyboard back. The nodes are rebuilt when
-what they show changes. A name and a thumbnail are not part of that, so typing
-does not replace the field. The tabs are not reached by the arrow keys.
+cancel key in a name field gives the keyboard back. The nodes are spawned once, when
+the screen opens or the classes change. After that `show_or_hide` writes what
+changed onto them: a button's swatch, a line of text, a picture, a name field's
+text. Respawning them hid every plate for the frame its panel takes to be laid
+out, which showed as a flicker on each press. A slot the class has no row for
+is spawned and left out of layout. Only the picker is spawned and despawned.
+The tabs are not reached by the arrow keys.
 
-The screen was checked from screenshots of the running game at 1280×720.
+The screen was checked from screenshots of the running game at 1280×720, after a change of class.
 Clicks and typing a name were not tried in the running game.
 
 ## Not planned

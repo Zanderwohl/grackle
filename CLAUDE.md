@@ -3191,10 +3191,18 @@ first, then the screen.
 - **A tab click shows that loadout and puts it in use.**
 - **A tile equal to the class default writes `Choice::Default`**, so the slot
   follows a later change to the class loadout.
-- **A slot with nothing permitted has no row.**
-- **The nodes are rebuilt when `Shown` changes.** Names and thumbnails are not
-  in `Shown`: `fill_the_pictures` and `take_the_names` write them in place, so
-  typing a name does not replace its field.
+- **A slot with nothing permitted has no row.** Its nodes are spawned and
+  left out of layout (`RowLine`, `Display::None`).
+- **The nodes are spawned once and written in place.** `show_or_hide` spawns
+  them when the screen opens or the classes change, and otherwise writes what
+  differs in `Shown` onto them: a button's swatch, a text, a picture, a name
+  field's text. Respawning hid every plate for the frame its panel takes to be
+  laid out. Only the picker is spawned and despawned.
+- **A name field is set before `take_the_names` reads it**, so a change of
+  tab or class does not copy the last loadout's name into the next.
+- **The class buttons and Back follow the panel's slanted sides**
+  (`HugsTheEdge`, `hug_the_edges`, after layout): each stands `EDGE_GAP` from
+  the side at its own height. Back is at the bottom right.
 - **The name field is `bevy_ui_widgets`' `TextInput`**, and `resolve_actions`
   fires no action on a key while one has the keyboard, as for an egui text
   field. It runs before `InputFocusSystems::Dispatch`, or the cancel key that
