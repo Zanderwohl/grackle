@@ -297,6 +297,11 @@ impl PlayerLoadouts {
     pub fn in_use(&self, class: Class) -> ChosenLoadout {
         self.classes.get(class.as_str()).map(ClassLoadouts::in_use).unwrap_or_default()
     }
+
+    /// By class key, for every class with an entry.
+    pub fn all_in_use(&self) -> Vec<(String, ChosenLoadout)> {
+        self.classes.iter().map(|(class, loadouts)| (class.clone(), loadouts.in_use())).collect()
+    }
 }
 
 pub fn folder(profile: Profile) -> PathBuf {

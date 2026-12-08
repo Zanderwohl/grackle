@@ -22,7 +22,9 @@ use crate::common::class::{
     body_center_from_feet, Class, Stance, CLASS_HALF_EXTENTS, CROUCH_EYE_HEIGHT, TALLEST_CLASS_EYE_HEIGHT,
 };
 use crate::game::collision::{CollisionWorld, Touched};
-use crate::common::weapon::{Ammo, Equipped, WeaponCatalog, WeaponId};
+use crate::common::player_loadouts::ChosenLoadout;
+use crate::common::weapon::{Ammo, Equipped, Slot, WeaponCatalog, WeaponId};
+use crate::game::loadout_choice::Outfit;
 use crate::game::condition::Condition;
 use crate::game::weapon::{AutoReload, Trigger};
 use crate::common::world_surface::Fill;
@@ -525,6 +527,7 @@ pub fn fallback_spawn(world: &CollisionWorld) -> Spawn {
 /// Does not mark the body [`LocalPlayer`]: a server spawns every player's body
 /// and drives none, and whose body it is is answered by `enter_play` or
 /// `claim_our_own_body`. It does mark it [`Simulated`].
+#[allow(clippy::too_many_arguments)]
 pub fn spawn_player(
     commands: &mut Commands,
     spawn: Spawn,
@@ -533,13 +536,22 @@ pub fn spawn_player(
     class: Class,
     rules: &ModeRules,
     catalog: &WeaponCatalog,
+    outfit: Outfit,
 ) -> Entity {
     let position = body_center_from_feet(spawn.feet);
 
+    let loadout = catalog.loadout(class);
+    let defaults = ChosenLoadout::default();
+    let chosen = loadout
+        .map(|loadout| loadout.resolve(outfit.chosen.unwrap_or(&defaults), |hat| outfit.hats.is_some_and(|hats| hats.has(hat))))
+        .unwrap_or_default();
     // This decides what the body carries; a corpse's build is still read off
     // the rig.
-    let (equipped, ammo) = catalog.starting_equipment(class, rules.loadout.as_deref());
-    let loadout = catalog.loadout(class);
+    let (equipped, ammo) = match rules.loadout.as_deref() {
+        Some(only) => catalog.starting_equipment(class, Some(only)),
+        // In slot order, so the weapon in hand is the lowest slot's, as with the defaults.
+        None => catalog.carrying(Slot::ALL.into_iter().filter_map(|slot| chosen.weapons.iter().find(|(at, _)| *at == slot).map(|(_, weapon)| *weapon))),
+    };
     let health = catalog.health_of(class);
     let armor = loadout.and_then(|loadout| loadout.armor).unwrap_or(DEFAULT_MAX_ARMOR);
 
@@ -563,7 +575,7 @@ pub fn spawn_player(
         Visibility::default(),
         Name::new("Player"),
     ));
-    body.insert(crate::game::hat::Cosmetics::wearing(loadout.and_then(|loadout| loadout.hat.clone())));
+    body.insert(crate::game::hat::Cosmetics::wearing(chosen.hat));
     if let Some(team) = who.team() {
         body.insert(team);
     }

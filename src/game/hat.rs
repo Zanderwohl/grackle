@@ -13,7 +13,7 @@ use crate::common::air_lit::LitMaterial;
 
 use crate::common::assets::Assets as PackAssets;
 use crate::common::class::Class;
-use crate::common::net::{NetSetsExt, NetSystems};
+use crate::common::net::NetSystems;
 use crate::common::resource::sync::WornProps;
 use crate::common::skeleton::clip::Clip;
 use crate::common::skeleton::{Pose, Skeleton};
@@ -63,11 +63,9 @@ impl Plugin for HatPlugin {
     fn build(&self, app: &mut App) {
         crate::common::air_lit::ensure(app);
         crate::common::net::ensure_sets(app);
-        app.net_sets_in(OnExit(crate::common::app_mode::AppMode::Play));
         app.init_resource::<PropCache>()
             .init_resource::<SurfaceMaterials>()
             .init_resource::<WornProps>()
-            .add_systems(OnExit(crate::common::app_mode::AppMode::Play), forget_worn_hats.in_set(NetSystems::Authority))
             .add_systems(Update, (dress_hats, note_worn_hats.in_set(NetSystems::Authority)))
             // Before propagation, with the bone meshes, or the hat trails the
             // head by a frame.
@@ -83,12 +81,6 @@ fn note_worn_hats(bodies: Query<&Cosmetics, Added<Cosmetics>>, catalog: Res<Weap
         if !a_classes && !worn.contains(hat) {
             worn.add(hat);
         }
-    }
-}
-
-fn forget_worn_hats(mut worn: ResMut<WornProps>) {
-    if !worn.is_empty() {
-        worn.clear();
     }
 }
 

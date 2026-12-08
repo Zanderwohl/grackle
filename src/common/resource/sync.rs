@@ -77,8 +77,8 @@ const REBUILD_INTERVAL: f32 = 0.25;
 /// After which a file that keeps arriving damaged is given up on, and reads as missing.
 const RETRIES: u32 = 3;
 
-/// Prop stems bodies have worn that no table references. It only grows until Play is left, so a
-/// death and a respawn do not rebuild the manifest.
+/// Prop stems players wear or asked to wear that no table references. It shrinks only at a
+/// pre-game, so a death and a respawn do not rebuild the manifest.
 #[derive(Resource, Default, Debug)]
 pub struct WornProps(std::collections::BTreeSet<String>);
 
@@ -95,8 +95,12 @@ impl WornProps {
         self.0.is_empty()
     }
 
-    pub fn clear(&mut self) {
-        self.0.clear();
+    pub fn is(&self, props: &std::collections::BTreeSet<String>) -> bool {
+        &self.0 == props
+    }
+
+    pub fn replace(&mut self, props: std::collections::BTreeSet<String>) {
+        self.0 = props;
     }
 
     /// A stem that makes no valid path, such as `../x`, is left out.

@@ -148,7 +148,7 @@ fn dispatch_walkers(
         let seat = commands.spawn((PathWalkerSeat { dispatch }, who, Name::new("Path walker seat"))).id();
         let spawn = Spawn { feet: points[0], yaw: aim_at(points[0], points[1]).0, side: None };
         let start = hue_start.as_deref().copied().unwrap_or(HueStart(0.0));
-        let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules.0, &catalog);
+        let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules.0, &catalog, default());
         commands.entity(body).insert((
             BotOf(seat),
             BotIntent::default(),

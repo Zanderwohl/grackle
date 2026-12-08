@@ -112,6 +112,7 @@ pub mod muzzle_flash;
 pub mod beam;
 pub mod tab_board;
 pub mod class_choice;
+pub mod loadout_choice;
 pub mod class_picker;
 pub mod team_choice;
 pub mod picking;
@@ -144,7 +145,7 @@ impl Plugin for GamePlugin {
             .add_plugins(crate::game::rounds::RoundHistoryPlugin)
             .add_plugins(crate::game::telemetry::TelemetryPlugin)
             .add_plugins(crate::game::tab_board::TabBoardPlugin)
-            .add_plugins((crate::game::class_choice::ClassChoicePlugin, crate::game::class_picker::ClassPickerPlugin, crate::game::picking::PickingPlugin))
+            .add_plugins((crate::game::class_choice::ClassChoicePlugin, crate::game::loadout_choice::LoadoutChoicePlugin, crate::game::class_picker::ClassPickerPlugin, crate::game::picking::PickingPlugin))
             .add_plugins((crate::game::team_choice::TeamChoicePlugin, crate::game::team_picker::TeamPickerPlugin, crate::game::spectate::SpectatePlugin, crate::game::kill_cam::KillCamPlugin))
             .add_plugins(crate::game::damage_direction::DamageDirectionPlugin)
             .add_plugins((crate::game::name_tag::NameTagPlugin, crate::game::top_banner::TopBannerPlugin))
@@ -2044,6 +2045,7 @@ mod tests {
                 crate::common::class::Class::Mercenary,
                 &crate::common::game_rules::ModeRules::default(),
                 &crate::common::weapon::WeaponCatalog::default(),
+                default(),
             );
         }
         queue.apply(app.world_mut());

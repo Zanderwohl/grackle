@@ -32,6 +32,7 @@ use crate::game::respawn::{choose_spawn, placed_spawns, team_name, HueStart, Ide
 use crate::game::score::Standing;
 use crate::common::match_phase::MatchPhase;
 use crate::game::match_cycle::{owed_a_body, Winners};
+use crate::game::loadout_choice::{Outfit, Outfits};
 use crate::game::picking::{AtAPicker, LinkAtAPicker};
 use crate::game::team_choice::{seat_for_a_bot, teams_in_play};
 
@@ -118,8 +119,9 @@ fn spawn_body_for(
     (link, peer): (Entity, PeerId),
     rules: &ModeRules,
     catalog: &WeaponCatalog,
+    outfit: Outfit,
 ) {
-    let body = spawn_player(commands, spawn, &who, who.color(&start), class, rules, catalog);
+    let body = spawn_player(commands, spawn, &who, who.color(&start), class, rules, catalog, outfit);
     commands.entity(body).insert((
         Replicate::to_clients(NetworkTarget::All),
         PredictionTarget::to_clients(NetworkTarget::Single(peer)),
@@ -147,7 +149,7 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
     mut ids: ResMut<NextPlayerId>,
     hue_start: Option<Res<HueStart>>,
     rules: Res<GameRules>,
-    catalog: Res<WeaponCatalog>,
+    (catalog, outfits): (Res<WeaponCatalog>, Outfits),
     timers: Option<Res<RespawnTimers>>,
     (seats, driven, round, mut taken, phase, winners, standing, (we_pick, links_picking)): (
         Query<(Entity, Option<&RouteCosts>, Option<&BotMind>), With<BotSeat>>,
@@ -223,7 +225,8 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
         {
             let spawn = place(who.team());
             debug!("Standing our own body up as {} on {}", who.id, team_name(who.team()));
-            let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules, &catalog);
+            let chosen = outfits.ours(class);
+            let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules, &catalog, outfits.outfit(&chosen));
             commands.entity(body).insert(LocalPlayer);
         }
     }
@@ -252,7 +255,8 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
         let Some(class) = rules.class_for(who.class) else { continue };
         let spawn = place(who.team());
         debug!("Standing a client's body up as {} on {}", who.id, team_name(who.team()));
-        spawn_body_for(&mut commands, spawn, (who, start, class), (link, peer.0), &rules, &catalog);
+        let chosen = outfits.of_link(link, class);
+        spawn_body_for(&mut commands, spawn, (who, start, class), (link, peer.0), &rules, &catalog, outfits.outfit(&chosen));
     }
 
     // Everybody seated, the points and the teams in play, worked out only once a bot needs a seat.
@@ -313,7 +317,7 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
         };
         let spawn = place(who.team());
         debug!("Standing a bot's body up as {} on {} as the {:?}", who.id, team_name(who.team()), class);
-        let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules, &catalog);
+        let body = spawn_player(&mut commands, spawn, &who, who.color(&start), class, &rules, &catalog, default());
         commands.entity(body).insert((BotOf(seat), BotIntent::default(), BotRoute::default(), BotStride::default(), costs, mind, BotSenses::default(), BotThought::default(), BotAim::default(), Name::new("Bot")));
     }
 }
@@ -466,6 +470,99 @@ mod tests {
         assert!(temperament.is_some(), "the seat holds no temperament");
         let reborn = world.get::<crate::game::bot::RouteCosts>(second[0].0).copied().unwrap();
         assert_eq!(crate::game::bot::RouteCosts { beliefs: 0, ..reborn }, crate::game::bot::RouteCosts { beliefs: 0, ..temperament.unwrap() }, "a bot came back with a different temperament");
+    }
+
+    fn a_link_asking_for(world: &mut World, chosen: crate::common::player_loadouts::ChosenLoadout) -> Entity {
+        use crate::game::loadout_choice::{ChosenLoadouts, ClientLoadouts};
+        let who = Identity { id: PlayerId(7), seat: Seat::Playing(None), color: 0, class: None };
+        world
+            .spawn((ClientOf, Connected, RemoteId(PeerId::Netcode(7)), who, ClientLoadouts(ChosenLoadouts(vec![("mercenary".into(), chosen)]))))
+            .id()
+    }
+
+    fn carried_by_the_body_of(world: &mut World, link: Entity) -> (Vec<crate::common::weapon::WeaponId>, Option<String>) {
+        let mut bodies = world.query::<(&ControlledBy, &crate::common::weapon::Equipped, &crate::game::hat::Cosmetics)>();
+        let (_, equipped, cosmetics) = bodies.iter(world).find(|(owned, ..)| owned.owner == link).expect("the client was given no body");
+        (equipped.carried().to_vec(), cosmetics.hat.clone())
+    }
+
+    fn ids(keys: &[&str]) -> Vec<crate::common::weapon::WeaponId> {
+        keys.iter().map(|key| crate::common::weapon::WeaponId::of(key)).collect()
+    }
+
+    #[test]
+    fn a_client_spawns_with_the_loadout_it_chose() {
+        use crate::common::player_loadouts::{Choice, ChosenLoadout};
+        let mut world = World::new();
+        a_map(&mut world);
+        world.insert_resource(crate::game::loadout_choice::HatProps::default());
+        let mut chosen = ChosenLoadout { hat: Choice::Empty, ..default() };
+        chosen.slots[0] = Choice::Named("shotgun".into());
+        chosen.slots[1] = Choice::Named("pistol".into());
+        chosen.slots[3] = Choice::Empty;
+        let link = a_link_asking_for(&mut world, chosen);
+        a_turn(&mut world);
+
+        let (carried, hat) = carried_by_the_body_of(&mut world, link);
+        assert_eq!(carried, ids(&["shotgun", "pistol", "pill_launcher", "rpg"]));
+        assert_eq!(hat, None);
+    }
+
+    /// `shotgun` exists, and the Mercenary's secondary does not permit it.
+    #[test]
+    fn a_weapon_the_server_lacks_is_skipped() {
+        use crate::common::player_loadouts::{Choice, ChosenLoadout};
+        let mut world = World::new();
+        a_map(&mut world);
+        let mut chosen = ChosenLoadout::default();
+        chosen.slots[0] = Choice::Named("no_such_gun".into());
+        chosen.slots[1] = Choice::Named("shotgun".into());
+        let link = a_link_asking_for(&mut world, chosen);
+        a_turn(&mut world);
+
+        let (carried, _) = carried_by_the_body_of(&mut world, link);
+        assert_eq!(carried, ids(&["flamethrower", "pill_launcher", "rpg"]));
+    }
+
+    #[test]
+    fn a_hat_the_server_lacks_is_skipped() {
+        use crate::common::player_loadouts::{Choice, ChosenLoadout};
+        use crate::game::loadout_choice::HatProps;
+        for (known, worn) in [(HatProps::default(), None), (HatProps::knowing(&["bowler"]), Some("bowler".to_owned()))] {
+            let mut world = World::new();
+            a_map(&mut world);
+            world.insert_resource(known);
+            let link = a_link_asking_for(&mut world, ChosenLoadout { hat: Choice::Named("bowler".into()), ..default() });
+            a_turn(&mut world);
+            assert_eq!(carried_by_the_body_of(&mut world, link).1, worn);
+        }
+    }
+
+    /// Our own loadout is read from the resource, and a bot's from nowhere.
+    #[test]
+    fn a_bot_takes_the_defaults() {
+        use crate::common::class::Class;
+        use crate::common::player_loadouts::{Choice, PlayerLoadouts};
+        use crate::common::weapon::{Equipped, Slot};
+        use crate::game::bot::{BotOf, BotSeat};
+        use crate::game::hat::Cosmetics;
+        let mut world = World::new();
+        a_map(&mut world);
+        let mut ours = PlayerLoadouts::default();
+        ours.edit(Class::Mercenary).weapons[0].set(Slot::Secondary, Choice::Empty);
+        ours.edit(Class::Mercenary).cosmetics[0].hat = Choice::Empty;
+        world.insert_resource(ours);
+        sit_down(&mut world, Seat::Playing(None));
+        world.spawn(BotSeat);
+        a_turn(&mut world);
+
+        let defaults = world.resource::<WeaponCatalog>().starting_equipment(Class::Mercenary, None).0;
+        let (bot, hat) = world.query_filtered::<(&Equipped, &Cosmetics), With<BotOf>>().single(&world).expect("the bot has no body");
+        assert_eq!(bot.carried(), defaults.carried());
+        assert_eq!(hat.hat.as_deref(), Some("top_hat"));
+        let (us, hat) = world.query_filtered::<(&Equipped, &Cosmetics), With<LocalPlayer>>().single(&world).expect("we have no body");
+        assert_eq!(us.carried(), ids(&["flamethrower", "pill_launcher", "rpg"]));
+        assert_eq!(hat.hat, None);
     }
 
     /// Breaks if a bot rolls a new class on each life rather than once for the match.

@@ -829,29 +829,32 @@ impl WeaponCatalog {
     /// `only` is a mode's loadout: each slot gets the first of those weapons
     /// the class permits there, else nothing. `None` is the class's defaults.
     pub fn starting_equipment(&self, class: Class, only: Option<&[WeaponId]>) -> (Equipped, Ammo) {
-        let mut equipped = Equipped::default();
-        let mut ammo = Ammo::default();
-
         let Some(loadout) = self.loadout(class) else {
-            return (equipped, ammo);
+            return default();
         };
 
-        for slot in Slot::ALL {
-            let Some(choices) = loadout.at(slot) else { continue };
-            let chosen = match only {
+        self.carrying(Slot::ALL.into_iter().filter_map(|slot| {
+            let choices = loadout.at(slot)?;
+            match only {
                 None => choices.default,
                 Some(only) => only.iter().copied().find(|id| choices.permitted.contains(id)),
-            };
-            let Some(weapon) = chosen.and_then(|id| self.get(id)) else { continue };
+            }
+        }))
+    }
+
+    /// A fresh body carrying `weapons`, each full, holding the first. One the catalog lacks is
+    /// left out.
+    pub fn carrying(&self, weapons: impl IntoIterator<Item = WeaponId>) -> (Equipped, Ammo) {
+        let mut equipped = Equipped::default();
+        let mut ammo = Ammo::default();
+        for weapon in weapons.into_iter().filter_map(|id| self.get(id)) {
             if equipped.add(weapon.id) {
                 *ammo.at_mut(weapon.id) = Ammo::full(&weapon.magazine);
             }
         }
-
         // The first carried rather than the primary's: a class with an empty
         // primary would spawn holding nothing.
         equipped.held = equipped.carried.first().copied();
-
         (equipped, ammo)
     }
 }

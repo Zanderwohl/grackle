@@ -1070,6 +1070,7 @@ mod tests {
                 crate::common::class::Class::Mercenary,
                 &crate::common::game_rules::ModeRules::default(),
                 &catalog,
+                default(),
             );
         }).unwrap();
         let health = world.query::<&crate::common::damage::Damageable>().single(&world).unwrap();

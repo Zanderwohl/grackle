@@ -101,16 +101,19 @@ nothing otherwise. The screen's portrait and the authority both call it.
 
 The authority decides what a body carries.
 
-- A client sends `ChosenLoadouts` on `ControlChannel` when it connects. The
-  message has the loadout in use for every class the client has a file for, so
-  a class change needs no second message. The server stores it on the link
-  beside `ClientSettings`. It is sent once, because the screen is only on the
-  title screen.
+- A client sends `ChosenLoadouts` on `ControlChannel` when it connects
+  (`src/game/loadout_choice.rs`). The message has the loadout in use for every
+  class the client has a file for, so a class change needs no second message.
+  The server stores it on the link as `ClientLoadouts`. It is sent once,
+  because the screen is only on the title screen. The server reads at most 64
+  classes, and a key longer than 64 bytes as an empty slot.
 - The player at the authority's own machine is read from the resource.
-- `spawn_player` resolves the player's `ChosenLoadout` for the body's class
-  against the server's own tables. A weapon or hat that the server lacks, or
-  does not permit the class, is skipped. The server sends no file for a
-  client's choice.
+- `spawn_player` takes an `Outfit` and resolves the player's `ChosenLoadout`
+  for the body's class against the server's own tables. A weapon or hat that
+  the server lacks, or does not permit the class, is skipped.
+- A chosen hat must be a prop of the `hat` archetype in the match's packs.
+  `learn_the_hats` reads the prop file once per stem and keeps the answer in
+  `HatProps` until the packs change.
 - Where `modes.toml` gives a mode a `loadout`, a body starts with that and the
   player's weapon loadout is not read. The cosmetic loadout still applies.
 - A bot takes the class's defaults.
@@ -123,13 +126,15 @@ player's body as it is stood up (`replicate_once`), and `dress_hats` reads it.
 A body without one, such as a grid body or a portrait, wears its class's hat.
 A player's body is not dressed until its `Cosmetics` has arrived. A hat stem
 that makes no path inside a pack is worn as nothing.
-Until stage 3, `spawn_player` gives every body its class's hat.
 
 `loadouts.toml` may not reference a hat that a body wears, so the authority
-lists each worn hat that no class loadout references in `WornProps`, and the
-resource manifest includes them. A client that lacks the prop file is sent
-it, and mounts the new manifest for that one path. The list grows until Play
-is left and is emptied then. A corpse wears no hat, as before.
+lists hats in `WornProps`, and the resource manifest includes them. A hat goes
+on the list when a client's `ChosenLoadouts` arrives, for every class in the
+message, so the file is sent before a body wears it. A hat on a body that no
+class loadout references is added too. A client that lacks the prop file is
+sent it, and mounts the new manifest for that one path. At each pre-game the
+list is cut to the hats that connected clients chose. A corpse wears no hat,
+as before.
 
 ## Screen
 
@@ -202,10 +207,10 @@ Stage 2, hats on bodies:
 
 Stage 3, the match:
 
-- [ ] Fill `WornProps` from each link's `ChosenLoadouts` as it arrives, and rebuild it from the connected links at each pre-game, so a hat is sent before its body stands and a hat nobody wears is dropped
-- [ ] `ChosenLoadouts` on `ControlChannel`, sent on connect, stored on the link; a postcard round-trip test
-- [ ] `spawn_player` resolves it against the server's tables; a mode's `loadout` replaces the weapon loadout
-- [ ] `a_client_spawns_with_the_loadout_it_chose`, `a_weapon_the_server_lacks_is_skipped`, `a_hat_the_server_lacks_is_skipped`, `a_bot_takes_the_defaults`
+- [x] Fill `WornProps` from each link's `ChosenLoadouts` as it arrives, and rebuild it from the connected links at each pre-game, so a hat is sent before its body stands and a hat nobody wears is dropped
+- [x] `ChosenLoadouts` on `ControlChannel`, sent on connect, stored on the link; a postcard round-trip test
+- [x] `spawn_player` resolves it against the server's tables; a mode's `loadout` replaces the weapon loadout
+- [x] `a_client_spawns_with_the_loadout_it_chose`, `a_weapon_the_server_lacks_is_skipped`, `a_hat_the_server_lacks_is_skipped`, `a_bot_takes_the_defaults`
 
 Stage 4, the screen:
 
