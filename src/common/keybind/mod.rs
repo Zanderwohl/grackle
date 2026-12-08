@@ -400,9 +400,12 @@ pub fn resolve_actions(
     buttons: Option<Res<ButtonInput<MouseButton>>>,
     egui: Option<Res<EguiWantsInput>>,
     quiet: Res<Quiet>,
+    focus: Option<Res<bevy::input_focus::InputFocus>>,
+    fields: Query<(), With<bevy::ui_widgets::TextInput>>,
     mut actions: ResMut<Actions>,
 ) {
-    let typing = egui.is_some_and(|egui| egui.wants_any_keyboard_input());
+    let typing = egui.is_some_and(|egui| egui.wants_any_keyboard_input())
+        || focus.and_then(|focus| focus.get()).is_some_and(|focused| fields.contains(focused));
     let read = || Actions::read(&keymap, keys.as_deref(), buttons.as_deref(), typing);
     let heard = match *quiet {
         Quiet::Off => read(),

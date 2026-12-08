@@ -15,6 +15,7 @@ use crate::common::keybind::{self, Action, Actions};
 use crate::common::settings::{OpenSettings, SettingsWindow};
 use crate::common::swatch::Swatch;
 use crate::editor::net_menu::{ConnectDialog, ConnectMode};
+use crate::loadout_screen::LoadoutScreen;
 use crate::server_browser::ServerBrowser;
 use crate::game::menu::{menu_button, menu_panel, menu_title, panel_swatch, ITEM_SIZE};
 use crate::game::hud::{LEAN, WINDOW_MARGIN, ZONE_DROP, ZONE_STROKE};
@@ -44,6 +45,7 @@ impl Plugin for MainMenuPlugin {
             .init_resource::<DisplayFont>()
             .init_resource::<ConnectDialog>()
             .init_resource::<ServerBrowser>()
+            .init_resource::<LoadoutScreen>()
             .add_message::<AppExit>()
             .add_observer(choose)
             .add_plugins(crate::title_background::TitleBackgroundPlugin)
@@ -79,6 +81,7 @@ struct QuitRoot;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 enum MenuItem {
+    Loadouts,
     BrowseServers,
     DirectJoin,
     Tools,
@@ -172,6 +175,14 @@ fn spawn_the_menu(commands: &mut Commands, camera: Option<Entity>, font: &Handle
                 .with_child(plate_text(font, get!("main_menu.direct_join"), ITEM_SIZE));
         });
         root.spawn((
+            MenuItem::Loadouts,
+            PlateButton::new(Swatch::neutral()),
+            Plate::new(Swatch::neutral()),
+            Pickable::default(),
+            Node { position_type: PositionType::Absolute, left: Val::Px(WINDOW_MARGIN), bottom: Val::Px(WINDOW_MARGIN), ..plate_button_node() },
+        ))
+        .with_child(plate_text(font, get!("main_menu.loadouts"), ITEM_SIZE));
+        root.spawn((
             Dock,
             Plate::new(panel_swatch()),
             Node {
@@ -225,11 +236,13 @@ fn choose(
     mut question: ResMut<QuitQuestion>,
     mut dialog: ResMut<ConnectDialog>,
     mut browser: ResMut<ServerBrowser>,
+    mut loadouts: ResMut<LoadoutScreen>,
     mut next: ResMut<NextState<AppMode>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     if let Ok(item) = items.get(activated.entity) {
         match item {
+            MenuItem::Loadouts => loadouts.open = true,
             MenuItem::BrowseServers => browser.open = true,
             MenuItem::DirectJoin => dialog.show(ConnectMode::Join),
             MenuItem::Tools => next.set(AppMode::Editor),
@@ -287,8 +300,10 @@ fn show_what_is_over_it(
     asked: Option<Res<OpenSettings>>,
     mut nodes: Query<(&mut Node, Has<Blocker>), Or<(With<Blocker>, With<QuitRoot>)>>,
     notice: Option<Res<crate::editor::net_menu::LinkNotice>>,
+    loadouts: Res<LoadoutScreen>,
 ) {
     let covered = question.open
+        || loadouts.open
         || dialog.open
         || browser.open
         || asked.is_some()

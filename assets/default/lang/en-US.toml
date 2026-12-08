@@ -1274,6 +1274,16 @@ window_title = "Grackle"
 title = "Grackle"
 browse_servers = "Browse Servers"
 direct_join = "Direct Join"
+loadouts = "Loadouts"
+
+[loadouts]
+weapons = "Weapons"
+cosmetics = "Cosmetics"
+hat = "Hat"
+empty = "Empty"
+back = "Back"
+default_name = "Loadout { number }"
+stats = "{ health } health, { armor } armor"
 
 [server_browser]
 title = "Servers"

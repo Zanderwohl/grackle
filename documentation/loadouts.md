@@ -163,15 +163,16 @@ of the title screen and from nowhere else. While it is up, the main menu's
 | Part | Built from |
 | --- | --- |
 | Class list, Back | `PlateButton`s in a column of one width. Every class in `Class::known`, in display order. |
-| Portrait | The class picker's `PortraitBody` studio, larger, in the neutral swatch. The body wears the cosmetic loadout shown and carries the weapon of the slot row last clicked. |
-| Tabs 1–5 | A `PlateRow` of `PlateButton`s in a `bevy_ui_widgets::RadioGroup`. The tab in use has the menu's highlight swatch. |
-| Name | The `bevy_ui_widgets` text input on a `Plate`. |
+| Portrait | A `PortraitBody` stood as the class picker stands its own, larger. The body wears the cosmetic loadout shown and carries the weapon of the slot row last clicked, else the lowest slot's. |
+| Tabs 1–5 | A `PlateRow` of `PlateButton`s in a `bevy_ui_widgets::RadioGroup`, each a `RadioButton`. The tab in use is `Checked` and lighter than the others. |
+| Name | The `bevy_ui_widgets` text input on a `Plate`. A blank name shows "Loadout 3" in gray. |
 | Slot row | The slot's label, then a `Plate` with the prop's thumbnail (`Thumbnails`) and the weapon's name. |
-| Slot picker | A `bevy_ui_widgets::Popover` under the row, with a tile per permitted weapon and a tile for Empty. The chosen tile is outlined. |
+| Slot picker | A `bevy_ui_widgets::Popover` under the row, with a tile per permitted weapon and a tile for Empty. The chosen tile is lighter than the others. It opens above the row where there is no room below. |
 
 ## Screen rules
 
 - Clicking a tab shows that loadout and puts it in use.
+- `Escape` closes an open picker first, then the screen.
 - A tab shows its number. The name is in the field beside the tabs.
 - A slot with nothing permitted has no row. The Scout has Secondary and Melee.
 - Rows and tiles come from this machine's packs (`default_packs()`).
@@ -182,10 +183,17 @@ of the title screen and from nowhere else. While it is up, the main menu's
   (`fit_the_panel`).
 - The digit keys do nothing here.
 
-The repo does not use `bevy_ui_widgets` yet. Its radio group, text input and
+`bevy_ui_widgets` is in Bevy's default plugins. Its radio group, text input and
 popover draw nothing, so the plates do the drawing. The text input uses
-`bevy_input_focus`. `resolve_actions` must fire no action while that input has
-the keyboard, as it already does for egui's text fields.
+`bevy_input_focus`. `resolve_actions` fires no action on a key while a
+`TextInput` has the keyboard, as it does for egui's text fields. Enter or
+Escape in a name field gives the keyboard back. The nodes are rebuilt when
+what they show changes, and a name is not part of that, so typing does not
+replace the field.
+
+The screen was checked from screenshots of the running game at 1280×720.
+Clicks, typing a name and the arrow keys on the tabs were not tried in the
+running game.
 
 ## Not planned
 
@@ -200,7 +208,7 @@ Stage 1, files:
 - [x] `PlayerLoadoutsFilePlugin`: save in place with `toml_merge`, half a second after the last change; `saving_an_untouched_file_changes_no_bytes`, `one_edit_changes_one_line`, `a_default_loadout_writes_no_table`
 - [x] `Loadout::resolve`; `a_choice_the_class_does_not_permit_is_skipped`, `an_empty_slot_stays_empty`
 - [x] One warning per skipped weapon once the class loadouts are known (`warn_about_skipped_choices`)
-- [ ] The same warning for a hat no pack has, which needs stage 4's list of hat props
+- [x] The same warning for a hat no pack has, when the screen opens and lists the hat props
 
 Stage 2, hats on bodies:
 
@@ -216,14 +224,14 @@ Stage 3, the match:
 
 Stage 4, the screen:
 
-- [ ] Add the `bevy_ui_widgets` plugins; no action fires while its text input has the keyboard
-- [ ] `loadout_screen.rs`: the class list, the portrait, Back, the `Blocker`, `Escape`
-- [ ] Tabs as a radio group in a `PlateRow`; the name field
-- [ ] Slot rows with thumbnails; the popover picker with Empty; hats listed from every pack's `hat` props
-- [ ] The portrait wears and carries what is shown
-- [ ] A Loadouts plate at the bottom left of the title screen
-- [ ] `loadouts.*` lang keys, including the default loadout names
-- [ ] Tests: a tab click changes the number in use; a slot with nothing permitted has no row; the panel fits the window safe zone
+- [x] Add the `bevy_ui_widgets` plugins; no action fires while its text input has the keyboard
+- [x] `loadout_screen.rs`: the class list, the portrait, Back, the `Blocker`, `Escape`
+- [x] Tabs as a radio group in a `PlateRow`; the name field
+- [x] Slot rows with thumbnails; the popover picker with Empty; hats listed from every pack's `hat` props
+- [x] The portrait wears and carries what is shown
+- [x] A Loadouts plate at the bottom left of the title screen
+- [x] `loadouts.*` lang keys, including the default loadout names
+- [x] Tests: a tab click changes the number in use; a slot with nothing permitted has no row; the panel fits the window safe zone
 
 Stage 5:
 

@@ -464,7 +464,7 @@ fn stand_the_portraits(
 
 /// Where a class at rest stands in its portrait, turned by `turned`, from its feet: the middle
 /// of its bones across, and the lowest point of them.
-fn framing(builds: &ClassBuilds, class: Class, turned: Quat) -> (f32, f32) {
+pub(crate) fn framing(builds: &ClassBuilds, class: Class, turned: Quat) -> (f32, f32) {
     let bones = builds.rig_for(class).posed_bones(&Pose::rest(), &Transform::from_rotation(turned));
     let points = bones.iter().flat_map(|bone| [bone.head, bone.tail]);
     let (low, high, floor) = points.fold((f32::INFINITY, f32::NEG_INFINITY, f32::INFINITY), |(low, high, floor), p| {
@@ -573,7 +573,7 @@ fn fit_the_names(mut names: Query<(&ComputedNode, &mut TextFont, &mut Node), Wit
 
 /// The scale that keeps a plate of `size` inside a window of `window` less [`WINDOW_MARGIN`] on
 /// every side; never above one.
-fn fitting_scale(size: Vec2, window: Vec2) -> f32 {
+pub(crate) fn fitting_scale(size: Vec2, window: Vec2) -> f32 {
     let room = (window - Vec2::splat(2.0 * WINDOW_MARGIN)).max(Vec2::ONE);
     (room / size.max(Vec2::ONE)).min_element().min(1.0)
 }

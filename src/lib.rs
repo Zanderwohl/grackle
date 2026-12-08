@@ -7,6 +7,7 @@ pub mod editor;
 pub mod material;
 pub mod lang_editor;
 pub mod launch;
+pub mod loadout_screen;
 pub mod main_menu;
 pub mod server;
 pub mod server_browser;
