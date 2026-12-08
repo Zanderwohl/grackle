@@ -1,9 +1,9 @@
 //! A player's loadouts: for each class, five weapon loadouts and five cosmetic loadouts, with one
-//! of each in use. One file per class in `assets/user/player_loadouts/` (`player_loadouts-N/` for
-//! `--profile N`). The plan is `documentation/loadouts.md`.
+//! of each in use. One file per class in `assets/user/player_loadouts/`.
+//! The plan is `documentation/loadouts.md`.
 //!
-//! A class loadout is the pack's entry in `loadouts.toml` ([`Loadout`]); a player loadout is a
-//! choice within it, and [`Loadout::resolve`] is the one place the two meet.
+//! A class loadout is the pack's entry in `loadouts.toml` ([`Loadout`]). A player loadout is a
+//! choice within it.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,6 @@ use crate::common::class::Class;
 use crate::common::player_settings::Profile;
 use crate::common::weapon::{Loadout, Slot, WeaponCatalog, WeaponId, SLOTS};
 
-/// Loadouts of each kind per class.
 pub const LOADOUTS: usize = 5;
 /// Characters in a loadout's name.
 pub const NAME_LIMIT: usize = 24;
@@ -41,8 +40,7 @@ impl Choice {
     }
 }
 
-/// A [`Choice`] as a class file writes it. `Default` has no string of its own, so every field
-/// written this way also skips it.
+/// `Default` has no string, so every field written this way also skips it.
 mod in_file {
     use super::Choice;
     use serde::{Deserialize, Deserializer, Serializer};
@@ -118,7 +116,6 @@ pub struct CosmeticLoadout {
     pub hat: Choice,
 }
 
-/// One class's file.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "ClassFile", into = "ClassFile")]
 pub struct ClassLoadouts {
@@ -217,7 +214,7 @@ impl From<ClassLoadouts> for ClassFile {
     }
 }
 
-/// The loadout a player has in use for one class: a choice per [`Slot::ALL`] and one for the hat.
+/// The loadout a player has in use for one class.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChosenLoadout {
     pub slots: [Choice; SLOTS],
@@ -230,7 +227,6 @@ impl ChosenLoadout {
     }
 }
 
-/// What a body gets from a [`ChosenLoadout`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Resolved {
     /// In the class loadout's slot order; a slot left empty is absent.
@@ -239,8 +235,7 @@ pub struct Resolved {
 }
 
 impl Loadout {
-    /// A weapon the slot does not permit, or a hat `has_hat` does not know, is skipped: the slot is
-    /// empty. A slot the class does not use is not read.
+    /// A weapon the slot does not permit, or a hat `has_hat` does not know, leaves the slot empty.
     pub fn resolve(&self, chosen: &ChosenLoadout, has_hat: impl Fn(&str) -> bool) -> Resolved {
         let weapons = self
             .slots
@@ -298,7 +293,6 @@ impl PlayerLoadouts {
         self.classes.get(class.as_str()).map(ClassLoadouts::in_use).unwrap_or_default()
     }
 
-    /// By class key, for every class with an entry.
     pub fn all_in_use(&self) -> Vec<(String, ChosenLoadout)> {
         self.classes.iter().map(|(class, loadouts)| (class.clone(), loadouts.in_use())).collect()
     }
@@ -351,8 +345,7 @@ fn written_into(text: &str, loadouts: &ClassLoadouts) -> Option<String> {
     Some(doc.to_string())
 }
 
-/// Says once per class, when its class loadout is first known, which saved choices will be skipped.
-/// Run only when the catalog changes.
+/// Warns once per class about the saved choices its class loadout will skip.
 pub(crate) fn warn_about_skipped_choices(loadouts: Res<PlayerLoadouts>, catalog: Res<WeaponCatalog>, mut checked: Local<std::collections::BTreeSet<String>>) {
     for (key, class_loadouts) in &loadouts.classes {
         if checked.contains(key) {
@@ -366,8 +359,7 @@ pub(crate) fn warn_about_skipped_choices(loadouts: Res<PlayerLoadouts>, catalog:
     }
 }
 
-/// Writes each changed class file half a second after the last change. The app binary only, so
-/// tests write nothing.
+/// Writes each changed class file half a second after the last change. The app binary only.
 pub struct PlayerLoadoutsFilePlugin;
 
 impl Plugin for PlayerLoadoutsFilePlugin {
@@ -384,7 +376,6 @@ impl Plugin for PlayerLoadoutsFilePlugin {
 #[derive(Default)]
 struct Written {
     written: Option<PlayerLoadouts>,
-    /// The loadouts last seen, and since when.
     seen: Option<(PlayerLoadouts, f32)>,
 }
 
@@ -417,8 +408,7 @@ fn write_changed_files(loadouts: Res<PlayerLoadouts>, profile: Option<Res<Profil
         };
         let text = match written_into(&text, class_loadouts) {
             Some(text) => Some(text),
-            // The class has played as its defaults since startup, so the file is moved aside
-            // rather than losing what was edited since.
+            // The unreadable file is moved aside, so the edits made since startup can be saved.
             None => {
                 // Stamped, so a second bad file does not replace the first.
                 let aside = path.with_extension(format!("unreadable-{}.toml", chrono::Local::now().format("%Y%m%d-%H%M%S")));

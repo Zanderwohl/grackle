@@ -1,13 +1,9 @@
-//! The loadout screen, opened from the title screen's Loadouts plate: a class list, a portrait,
-//! and the class's five weapon loadouts and five cosmetic loadouts, each with a name and a row
-//! per slot. It edits [`PlayerLoadouts`], which [`PlayerLoadoutsFilePlugin`] saves. See
+//! The loadout screen, opened from the title screen. It edits [`PlayerLoadouts`]. See
 //! [the plan](../documentation/loadouts.md).
 //!
-//! The nodes are spawned once and written in place when what they show changes ([`Shown`]):
-//! respawning them hid every plate for the frame its panel takes to be laid out. Only the picker
-//! comes and goes.
+//! The nodes are spawned once and written in place when [`Shown`] changes. A respawned plate
+//! is hidden for the frame its panel takes to be laid out. Only the picker is respawned.
 //!
-//! [`PlayerLoadoutsFilePlugin`]: crate::common::player_loadouts::PlayerLoadoutsFilePlugin
 
 use std::path::PathBuf;
 
@@ -55,8 +51,7 @@ const ROW_GAP: f32 = 8.0;
 const LIST_ROOM: f32 = 36.0;
 /// Logical pixels between the panel's slanted side and a button that follows it.
 const EDGE_GAP: f32 = 18.0;
-/// Logical pixels right of the slot rows: the panel's right side slants in toward the bottom, past
-/// its padding by about this much at the lowest name field.
+/// Logical pixels right of the slot rows, where the panel's right side slants in past its padding.
 const RIGHT_ROOM: f32 = 44.0;
 const CLASS_WIDTH: f32 = 220.0;
 const LABEL_WIDTH: f32 = 130.0;
@@ -69,14 +64,12 @@ const TILE_WIDTH: f32 = 130.0;
 const PICKER_WIDTH: f32 = 4.0 * TILE_WIDTH + 60.0;
 /// Logical pixels; the image is drawn at twice this.
 const PORTRAIT: Vec2 = Vec2::new(240.0, 336.0);
-/// Meters of the body shown top to bottom, as the class picker's portraits show.
 const VIEW_HEIGHT: f32 = 2.4;
 const FLOOR_MARGIN: f32 = 0.08;
 /// Beside the class picker's studio, which is never up with this screen.
 const STUDIO: Vec3 = Vec3::new(20_000.0, -10_000.0, 20_400.0);
 const CAMERA_DISTANCE: f32 = 6.0;
 const TURN: f32 = -0.45;
-/// Below the class picker's portrait cameras.
 const CAMERA_ORDER: isize = -40;
 
 /// OKLCH lightness a button that is not the chosen one is below the chosen one's cream.
@@ -93,7 +86,7 @@ fn swatch_of(chosen: bool) -> Swatch {
 pub struct LoadoutScreen {
     pub open: bool,
     class: Class,
-    /// The weapon row last clicked, whose weapon the portrait carries.
+    /// The weapon row last clicked. The portrait carries its weapon.
     carried: Option<Slot>,
     picking: Option<Row>,
     /// Every `hat` prop in this machine's packs, listed as the screen opens.
@@ -139,18 +132,15 @@ enum Item {
 #[derive(Component)]
 struct ScreenRoot;
 
-/// The plate everything stands on, scaled down to stay inside the window safe zone.
 #[derive(Component)]
 struct ScreenPanel;
 
 #[derive(Component, Clone, Copy)]
 struct NameField(Kind);
 
-/// A node showing the thumbnail of this prop, once there is one.
 #[derive(Component, PartialEq)]
 struct PictureOf(Option<String>);
 
-/// A text node written in place.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 enum Says {
     Class,
@@ -162,7 +152,6 @@ enum Says {
 #[derive(Component)]
 struct PortraitPicture;
 
-/// A slot's line, laid out only while the class has a row for it.
 #[derive(Component)]
 struct RowLine(Row);
 
@@ -180,16 +169,13 @@ enum HugsTheEdge {
     Right,
 }
 
-/// "Loadout 3", shown in a name field that is blank.
 #[derive(Component, Clone, Copy)]
 struct DefaultName(Kind);
 
 #[derive(Debug, Clone, PartialEq)]
 struct Tile {
-    /// What clicking it chooses.
     choice: Choice,
     name: String,
-    /// The prop pictured.
     model: Option<String>,
     chosen: bool,
 }
@@ -204,7 +190,6 @@ struct ShownRow {
     tiles: Vec<Tile>,
 }
 
-/// Everything the nodes show, compared to decide a write.
 #[derive(Debug, Clone, PartialEq)]
 struct Shown {
     classes: Vec<Class>,
@@ -217,7 +202,6 @@ struct Shown {
     portrait: Option<Handle<Image>>,
 }
 
-/// The body, camera, lights and image of the portrait, stood while the screen is open.
 #[derive(Resource, Default)]
 struct Portrait {
     class: Option<Class>,
@@ -281,7 +265,6 @@ fn hats_in(packs: &PackAssets) -> Vec<String> {
     hats
 }
 
-/// Lists the hats as the screen opens, and closes the picker, then the screen, on Escape.
 fn open_or_close(
     mut screen: ResMut<LoadoutScreen>,
     actions: Res<Actions>,
@@ -320,7 +303,6 @@ fn open_or_close(
     *was_open = screen.open;
 }
 
-/// A slot the class permits nothing in has no row.
 fn rows_of(catalog: &WeaponCatalog, class: Class) -> Vec<Row> {
     let weapons = Slot::ALL
         .into_iter()
@@ -371,7 +353,6 @@ fn shown_rows(screen: &LoadoutScreen, catalog: &WeaponCatalog, chosen: &ChosenLo
         .collect()
 }
 
-/// The models whose pictures the class's rows and pickers show.
 fn models_shown(screen: &LoadoutScreen, catalog: &WeaponCatalog) -> Vec<String> {
     let weapons = catalog
         .loadout(screen.class)
@@ -430,7 +411,6 @@ fn take_the_portrait_down(commands: &mut Commands, portrait: &mut Portrait, imag
     }
 }
 
-/// Stood as the class picker stands its portraits, one body at a time.
 fn stand_the_portrait(
     mut commands: Commands,
     screen: Res<LoadoutScreen>,
@@ -501,8 +481,6 @@ fn stand_the_portrait(
     portrait.class = Some(class);
 }
 
-/// The hat of the cosmetic loadout shown, and the weapon of the row last clicked, else the first
-/// the weapon loadout gives.
 fn dress_the_portrait(
     mut commands: Commands,
     screen: Res<LoadoutScreen>,
@@ -553,8 +531,6 @@ fn kind_index(kind: Kind) -> usize {
     }
 }
 
-/// Spawns the nodes when the screen opens or the classes change, and otherwise writes what
-/// changed onto the nodes standing.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn show_or_hide(
     mut commands: Commands,
@@ -636,8 +612,7 @@ fn show_or_hide(
             picture.image = image;
         }
     }
-    // A field's text is the name of the loadout in use, so it is set before `take_the_names`
-    // would read the last loadout's name into this one.
+    // Set before `take_the_names` runs, which would copy the last loadout's name into this one.
     for (field, mut text) in &mut fields {
         let name = &shown.names[kind_index(field.0)];
         if text.value().to_string() != *name {
@@ -674,7 +649,7 @@ fn button(item: Item, chosen: bool, node: Node) -> impl Bundle {
     (item, PlateButton::new(swatch), Plate::new(swatch), Pickable::default(), node)
 }
 
-/// The picture is set by [`fill_the_pictures`], so one arriving does not rebuild the screen.
+/// [`fill_the_pictures`] sets the picture.
 fn picture_node(model: &Option<String>, size: f32) -> impl Bundle {
     (PictureOf(model.clone()), ImageNode::default(), Node { width: Val::Px(size), height: Val::Px(size), ..default() }, Pickable::IGNORE)
 }
@@ -700,8 +675,6 @@ fn row_button_node() -> Node {
     }
 }
 
-/// Every node but the picker. A slot the class has no row for is spawned too and left out of
-/// layout, so a change of class spawns nothing.
 fn spawn_the_screen(commands: &mut Commands, camera: Option<Entity>, font: &Handle<Font>, shown: &Shown) {
     let ink = panel_swatch().text();
     let mut root = commands.spawn((
@@ -899,8 +872,7 @@ fn use_tab(screen: &mut LoadoutScreen, loadouts: &mut PlayerLoadouts, kind: Kind
     screen.picking = None;
 }
 
-/// A tile for what the class gives anyway is `Default`, so the slot follows the class if a pack
-/// later changes it.
+/// A tile equal to the class default is `Default`, so the slot follows a later change to it.
 fn chosen_by(catalog: Option<&WeaponCatalog>, class: Class, row: Row, tile: Choice) -> Choice {
     let Some(loadout) = catalog.and_then(|catalog| catalog.loadout(class)) else { return tile };
     let default = match row {
@@ -961,8 +933,7 @@ fn click(
     }
 }
 
-/// The confirm or cancel key in a name field gives the keyboard back. Read from the keymap, since
-/// no action fires while the field has the keyboard.
+/// Read from the keymap, since no action fires while a field has the keyboard.
 fn leave_the_field(input: On<FocusedInput<KeyboardInput>>, fields: Query<(), With<NameField>>, keymap: Res<Keymap>, mut focus: ResMut<InputFocus>) {
     let pressed = Input::Key(input.input.key_code);
     let leaves = [Action::Confirm, Action::Cancel].into_iter().any(|action| keymap.chords(action).iter().any(|chord| chord.input == pressed));
@@ -1021,9 +992,8 @@ fn fit_the_panel(windows: Query<&Window, With<bevy::window::PrimaryWindow>>, mut
     }
 }
 
-/// The panel leans right: its left side is at the box's edge at the bottom and its right side at
-/// the top, each `LEAN` further in per pixel toward the other end. Measured after layout, so a
-/// button lands a frame late, while its plate is still hidden.
+/// The panel's left side is at its box's edge at the bottom, and its right side at the top. Each
+/// is `LEAN` further in per pixel toward the other end.
 fn hug_the_edges(
     panels: Query<(&UiGlobalTransform, &ComputedNode), With<ScreenPanel>>,
     mut buttons: Query<(&HugsTheEdge, &UiGlobalTransform, &ComputedNode, &mut UiTransform), Without<ScreenPanel>>,
@@ -1139,7 +1109,6 @@ mod tests {
         assert_eq!(*chosen.at(Slot::Primary), Choice::Named("shotgun".into()));
         assert_eq!(chosen.hat, Choice::Named("top_hat".into()));
 
-        // The Mercenary's default secondary, and its default of no hat.
         press(&mut app, Item::Row(Row::Weapon(Slot::Secondary)));
         press(&mut app, Item::Tile(Row::Weapon(Slot::Secondary), Choice::Named("rocket_launcher".into())));
         press(&mut app, Item::Row(Row::Hat));

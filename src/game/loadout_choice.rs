@@ -1,6 +1,5 @@
-//! What a player asked to spawn with. A client sends the loadout it has in use for each class as
-//! it connects ([`ChosenLoadouts`]), the server keeps it on the link ([`ClientLoadouts`]), and
-//! `spawn_player` resolves it against the server's own tables ([`Outfit`]). See
+//! What a player asked to spawn with. A client sends [`ChosenLoadouts`] as it connects, the
+//! server keeps it on the link, and `spawn_player` resolves it against the server's tables. See
 //! [the plan](../../documentation/loadouts.md).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,7 +25,6 @@ const MOST_CLASSES: usize = 64;
 /// In bytes, for a class key, a weapon key or a hat's stem.
 const LONGEST_KEY: usize = 64;
 
-/// The loadout in use for each class its sender has a file for, by class key.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChosenLoadouts(pub Vec<(String, ChosenLoadout)>);
 
@@ -35,7 +33,7 @@ impl ChosenLoadouts {
         self.0.iter().find(|(key, _)| key == class.as_str()).map(|(_, chosen)| chosen.clone()).unwrap_or_default()
     }
 
-    /// A key over [`LONGEST_KEY`] is read as an empty slot, which is what a key nothing has comes to.
+    /// A key over [`LONGEST_KEY`] is read as an empty slot.
     fn cleaned(mut self) -> Self {
         self.0.truncate(MOST_CLASSES);
         self.0.retain(|(class, _)| class.len() <= LONGEST_KEY);
@@ -62,12 +60,11 @@ impl ChosenLoadouts {
     }
 }
 
-/// A client's loadouts, on the server, on that client's link entity.
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct ClientLoadouts(pub ChosenLoadouts);
 
-/// Whether each hat somebody asked for is a hat prop in the match's packs. Asked once per stem,
-/// since the answer reads and parses the prop's file, and forgotten when the packs change.
+/// Whether each hat asked for is a hat prop in the match's packs. Kept, since the answer parses
+/// the prop's file.
 #[derive(Resource, Default, Debug)]
 pub struct HatProps(BTreeMap<String, bool>);
 
@@ -82,7 +79,7 @@ impl HatProps {
     }
 }
 
-/// What `spawn_player` dresses a body from. The default is the class's own weapons and hat.
+/// The default is the class's own weapons and hat.
 #[derive(Clone, Copy, Default)]
 pub struct Outfit<'a> {
     pub chosen: Option<&'a ChosenLoadout>,
@@ -151,8 +148,7 @@ fn send_our_loadouts(
     }
 }
 
-/// Only a link's first message is kept: each new hat stem costs the server a file read, and a
-/// client has no reason to send twice.
+/// Only a link's first message is kept, since each new hat stem costs the server a file read.
 fn take_client_loadouts(
     mut commands: Commands,
     mut links: Query<(Entity, &mut MessageReceiver<ChosenLoadouts>, Has<ClientLoadouts>), With<ClientOf>>,
@@ -178,8 +174,7 @@ fn is_a_hat(packs: &PackAssets, stem: &str) -> bool {
         .is_some_and(|prop| prop.archetype == Archetype::Hat)
 }
 
-/// Asks about each hat a loadout names, and lists a client's in [`WornProps`], so its file is
-/// in the manifest before a body wears it.
+/// Lists a client's hats in [`WornProps`], so each file is in the manifest before a body wears it.
 fn learn_the_hats(
     ours: Option<Res<PlayerLoadouts>>,
     links: Query<Ref<ClientLoadouts>>,
@@ -233,7 +228,7 @@ fn learn_the_hats(
     }
 }
 
-/// Without this the list would keep the hat of everybody who ever connected.
+/// Otherwise the list keeps the hat of everybody who ever connected.
 fn keep_only_hats_still_chosen(links: Query<&ClientLoadouts>, rules: Option<Res<GameRules>>, hats: Res<HatProps>, mut worn: ResMut<WornProps>) {
     let allowed = rules.as_deref().map(|rules| rules.allowed_classes());
     let chosen: BTreeSet<String> = links.iter().flat_map(|link| link.0.hats_of(allowed.as_deref())).filter(|hat| hats.has(hat)).map(str::to_owned).collect();
@@ -289,7 +284,6 @@ mod tests {
         let mut world = a_server();
         world.spawn(ClientLoadouts(wearing("scout", "top_hat")));
         world.spawn(ClientLoadouts(wearing("scout", "no_such_hat")));
-        // A prop, and not a hat.
         world.spawn(ClientLoadouts(wearing("scout", "crate")));
         world.run_system_once(learn_the_hats).unwrap();
 
