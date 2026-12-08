@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::camera::{RenderTarget, ScalingMode};
-use bevy::input::keyboard::{KeyCode, KeyboardInput};
+use bevy::input::keyboard::KeyboardInput;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::input_focus::{FocusedInput, InputFocus};
 use bevy::prelude::*;
@@ -20,14 +20,14 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::text::EditableText;
 use bevy::ui::Checked;
 use bevy::ui_widgets::popover::{Popover, PopoverAlign, PopoverPlacement, PopoverSide};
-use bevy::ui_widgets::{RadioButton, RadioGroup, TextInput, ValueChange};
+use bevy::ui_widgets::{RadioButton, RadioGroup, TextInput};
 
 use crate::common::air_lit::LitMaterial;
 use crate::common::app_mode::AppMode;
 use crate::common::assets::{default_packs, Assets as PackAssets};
 use crate::common::class::{Class, ClassBuilds};
 use crate::common::fonts::DisplayFont;
-use crate::common::keybind::{self, Action, Actions};
+use crate::common::keybind::{self, Action, Actions, Input, Keymap};
 use crate::common::player_loadouts::{Choice, ChosenLoadout, PlayerLoadouts, LOADOUTS, NAME_LIMIT};
 use crate::common::render_layers;
 use crate::common::skeleton::clip::Clip;
@@ -42,7 +42,6 @@ use crate::game::menu::{menu_panel, panel_swatch, ITEM_SIZE};
 use crate::game::plate::{plate_row_node, plate_text, Plate, PlateRow};
 use crate::game::plate_button::{plate_button_node, ButtonActivated, PlateButton};
 use crate::get;
-use crate::prop::archetype::Archetype;
 use crate::prop::baked::{PropCache, SurfaceMaterials};
 use crate::prop::thumbnail::{Thumbnails, AMBIENT, BACK_FROM, BACK_LUX, FILL_FROM, FILL_LUX, KEY_FROM, KEY_LUX};
 
@@ -142,6 +141,10 @@ struct ScreenPanel;
 #[derive(Component, Clone, Copy)]
 struct NameField(Kind);
 
+/// A node showing the thumbnail of this prop, once there is one.
+#[derive(Component)]
+struct PictureOf(Option<String>);
+
 /// "Loadout 3", shown in a name field that is blank.
 #[derive(Component, Clone, Copy)]
 struct DefaultName(Kind);
@@ -151,7 +154,8 @@ struct Tile {
     /// What clicking it chooses.
     choice: Choice,
     name: String,
-    picture: Option<Handle<Image>>,
+    /// The prop pictured.
+    model: Option<String>,
     chosen: bool,
 }
 
@@ -160,7 +164,7 @@ struct ShownRow {
     row: Row,
     label: String,
     name: String,
-    picture: Option<Handle<Image>>,
+    model: Option<String>,
     /// The picker's tiles, for the row being picked.
     tiles: Vec<Tile>,
 }
@@ -195,11 +199,10 @@ impl Plugin for LoadoutScreenPlugin {
             .init_resource::<DisplayFont>()
             .init_resource::<PlayerLoadouts>()
             .add_observer(click)
-            .add_observer(pick_a_tab_by_key)
             .add_observer(leave_the_field)
             .add_systems(
                 Update,
-                (open_or_close, stand_the_portrait, dress_the_portrait, want_pictures, show_or_hide, take_the_names).chain(),
+                (open_or_close, stand_the_portrait, dress_the_portrait, want_pictures, show_or_hide, fill_the_pictures, take_the_names).chain(),
             )
             .add_systems(PostUpdate, fit_the_panel.after(bevy::ui::UiSystems::Layout))
             .add_systems(OnExit(AppMode::MainMenu), close);
@@ -218,6 +221,14 @@ fn as_words(key: &str) -> String {
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
 
+/// Reads the top-level `archetype` key without parsing the file, whose feature list may be long.
+fn is_a_hat_file(file: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(file) else { return false };
+    let top_level = text.lines().map(str::trim).take_while(|line| !line.starts_with('['));
+    let archetype = top_level.filter_map(|line| line.strip_prefix("archetype")).find_map(|rest| rest.trim_start().strip_prefix('='));
+    archetype.is_some_and(|value| value.trim() == "\"hat\"")
+}
+
 fn hats_in(packs: &PackAssets) -> Vec<String> {
     let mut hats: Vec<String> = default_packs()
         .iter()
@@ -225,7 +236,7 @@ fn hats_in(packs: &PackAssets) -> Vec<String> {
             packs
                 .stems(pack, "props", "gpp")
                 .into_iter()
-                .filter(|stem| crate::prop::document::load(packs, pack, stem).is_ok_and(|prop| prop.archetype == Archetype::Hat))
+                .filter(|stem| packs.read(pack, &format!("props/{stem}.gpp")).is_ok_and(|file| is_a_hat_file(&file)))
         })
         .collect();
     hats.sort();
@@ -281,21 +292,20 @@ fn rows_of(catalog: &WeaponCatalog, class: Class) -> Vec<Row> {
     weapons.chain([Row::Hat]).collect()
 }
 
-fn weapon_tile(catalog: &WeaponCatalog, thumbnails: Option<&Thumbnails>, id: WeaponId, chosen: bool) -> Option<Tile> {
+fn weapon_tile(catalog: &WeaponCatalog, id: WeaponId, chosen: bool) -> Option<Tile> {
     let weapon = catalog.get(id)?;
-    let picture = weapon.model.as_deref().and_then(|model| thumbnails?.prop(model)).cloned();
-    Some(Tile { choice: Choice::Named(weapon.key.clone()), name: get!(weapon.name_key), picture, chosen })
+    Some(Tile { choice: Choice::Named(weapon.key.clone()), name: get!(weapon.name_key), model: weapon.model.clone(), chosen })
 }
 
-fn hat_tile(thumbnails: Option<&Thumbnails>, hat: &str, chosen: bool) -> Tile {
-    Tile { choice: Choice::Named(hat.to_owned()), name: as_words(hat), picture: thumbnails.and_then(|thumbnails| thumbnails.prop(hat)).cloned(), chosen }
+fn hat_tile(hat: &str, chosen: bool) -> Tile {
+    Tile { choice: Choice::Named(hat.to_owned()), name: as_words(hat), model: Some(hat.to_owned()), chosen }
 }
 
 fn empty_tile(chosen: bool) -> Tile {
-    Tile { choice: Choice::Empty, name: get!("loadouts.empty"), picture: None, chosen }
+    Tile { choice: Choice::Empty, name: get!("loadouts.empty"), model: None, chosen }
 }
 
-fn shown_rows(screen: &LoadoutScreen, catalog: &WeaponCatalog, chosen: &ChosenLoadout, thumbnails: Option<&Thumbnails>) -> Vec<ShownRow> {
+fn shown_rows(screen: &LoadoutScreen, catalog: &WeaponCatalog, chosen: &ChosenLoadout) -> Vec<ShownRow> {
     let class = screen.class;
     let loadout = catalog.loadout(class);
     let resolved = loadout.map(|loadout| loadout.resolve(chosen, |hat| screen.hats.iter().any(|known| known == hat))).unwrap_or_default();
@@ -307,19 +317,19 @@ fn shown_rows(screen: &LoadoutScreen, catalog: &WeaponCatalog, chosen: &ChosenLo
                 Row::Weapon(slot) => {
                     let held = resolved.weapons.iter().find(|(at, _)| *at == slot).map(|(_, id)| *id);
                     let permitted = loadout.and_then(|loadout| loadout.at(slot)).map(|choices| choices.permitted.as_slice()).unwrap_or_default();
-                    let tiles = permitted.iter().filter_map(|id| weapon_tile(catalog, thumbnails, *id, held == Some(*id)));
-                    let current = held.and_then(|id| weapon_tile(catalog, thumbnails, id, true));
+                    let tiles = permitted.iter().filter_map(|id| weapon_tile(catalog, *id, held == Some(*id)));
+                    let current = held.and_then(|id| weapon_tile(catalog, id, true));
                     (slot.name(), current, tiles.chain([empty_tile(held.is_none())]).collect::<Vec<_>>())
                 }
                 Row::Hat => {
                     let worn = resolved.hat.as_deref();
-                    let tiles = screen.hats.iter().map(|hat| hat_tile(thumbnails, hat, worn == Some(hat)));
-                    let current = worn.map(|hat| hat_tile(thumbnails, hat, true));
+                    let tiles = screen.hats.iter().map(|hat| hat_tile(hat, worn == Some(hat)));
+                    let current = worn.map(|hat| hat_tile(hat, true));
                     (get!("loadouts.hat"), current, tiles.chain([empty_tile(worn.is_none())]).collect::<Vec<_>>())
                 }
             };
             let current = current.unwrap_or_else(|| empty_tile(true));
-            ShownRow { row, label, name: current.name, picture: current.picture, tiles: if picking { tiles } else { Vec::new() } }
+            ShownRow { row, label, name: current.name, model: current.model, tiles: if picking { tiles } else { Vec::new() } }
         })
         .collect()
 }
@@ -483,7 +493,7 @@ fn dress_the_portrait(
     }
 }
 
-fn shown(screen: &LoadoutScreen, loadouts: &PlayerLoadouts, catalog: &WeaponCatalog, thumbnails: Option<&Thumbnails>, portrait: &Portrait) -> Shown {
+fn shown(screen: &LoadoutScreen, loadouts: &PlayerLoadouts, catalog: &WeaponCatalog, portrait: &Portrait) -> Shown {
     let class = screen.class;
     let of_class = loadouts.of(class);
     let armor = catalog.loadout(class).and_then(|loadout| loadout.armor).unwrap_or(crate::common::damage::DEFAULT_MAX_ARMOR);
@@ -492,7 +502,7 @@ fn shown(screen: &LoadoutScreen, loadouts: &PlayerLoadouts, catalog: &WeaponCata
         class,
         stats: get!("loadouts.stats", "health", catalog.health_of(class), "armor", armor),
         in_use: [of_class.weapons_in_use(), of_class.cosmetics_in_use()],
-        rows: shown_rows(screen, catalog, &of_class.in_use(), thumbnails),
+        rows: shown_rows(screen, catalog, &of_class.in_use()),
         portrait: portrait.image.clone(),
     }
 }
@@ -503,7 +513,6 @@ fn show_or_hide(
     screen: Res<LoadoutScreen>,
     loadouts: Res<PlayerLoadouts>,
     catalog: Option<Res<WeaponCatalog>>,
-    thumbnails: Option<Res<Thumbnails>>,
     portrait: Res<Portrait>,
     font: Res<DisplayFont>,
     camera: Query<Entity, With<bevy_egui::PrimaryEguiContext>>,
@@ -512,7 +521,7 @@ fn show_or_hide(
 ) {
     let fallback = WeaponCatalog::default();
     let catalog = catalog.as_deref().unwrap_or(&fallback);
-    let wanted = screen.open.then(|| shown(&screen, &loadouts, catalog, thumbnails.as_deref(), &portrait));
+    let wanted = screen.open.then(|| shown(&screen, &loadouts, catalog, &portrait));
     if *last == wanted {
         return;
     }
@@ -529,9 +538,20 @@ fn button(item: Item, chosen: bool, node: Node) -> impl Bundle {
     (item, PlateButton::new(swatch), Plate::new(swatch), Pickable::default(), node)
 }
 
-fn picture_node(picture: &Option<Handle<Image>>, size: f32) -> impl Bundle {
-    let image = picture.clone().map(ImageNode::new).unwrap_or_default();
-    (image, Node { width: Val::Px(size), height: Val::Px(size), ..default() }, Pickable::IGNORE)
+/// The picture is set by [`fill_the_pictures`], so one arriving does not rebuild the screen.
+fn picture_node(model: &Option<String>, size: f32) -> impl Bundle {
+    (PictureOf(model.clone()), ImageNode::default(), Node { width: Val::Px(size), height: Val::Px(size), ..default() }, Pickable::IGNORE)
+}
+
+fn fill_the_pictures(thumbnails: Option<Res<Thumbnails>>, mut pictures: Query<(&PictureOf, &mut ImageNode)>) {
+    let Some(thumbnails) = thumbnails else { return };
+    for (of, mut node) in &mut pictures {
+        if let Some(picture) = of.0.as_deref().and_then(|model| thumbnails.prop(model))
+            && node.image != *picture
+        {
+            node.image = picture.clone();
+        }
+    }
 }
 
 fn row_button_node() -> Node {
@@ -668,7 +688,7 @@ fn slot_row(right: &mut ChildSpawnerCommands, font: &Handle<Font>, ink: Color, r
     right.spawn(Node { flex_direction: FlexDirection::Row, align_items: AlignItems::Center, ..default() }).with_children(|line| {
         line.spawn((hud_text(font, row.label.clone(), TEXT_SIZE, ink), Node { width: Val::Px(LABEL_WIDTH), ..default() }));
         line.spawn(button(Item::Row(row.row), true, row_button_node())).with_children(|button| {
-            button.spawn(picture_node(&row.picture, ROW_PICTURE));
+            button.spawn(picture_node(&row.model, ROW_PICTURE));
             button.spawn(plate_text(font, row.name.clone(), TEXT_SIZE));
         });
         if row.tiles.is_empty() {
@@ -676,6 +696,8 @@ fn slot_row(right: &mut ChildSpawnerCommands, font: &Handle<Font>, ink: Color, r
         }
         line.spawn((
             Plate::new(panel_swatch()),
+            // Over the plate's own `IGNORE`, so a click between tiles does not reach a row beneath.
+            Pickable::default(),
             GlobalZIndex(PICKER_LAYER),
             Popover {
                 positions: [PopoverSide::Bottom, PopoverSide::Top].map(|side| PopoverPlacement { side, align: PopoverAlign::End, gap: 4.0 }).into(),
@@ -701,7 +723,7 @@ fn slot_row(right: &mut ChildSpawnerCommands, font: &Handle<Font>, ink: Color, r
             for tile in &row.tiles {
                 let node = Node { width: Val::Px(TILE_WIDTH), row_gap: Val::Px(4.0), padding: UiRect { left: Val::Px(ZONE_STROKE + 8.0), right: Val::Px(ZONE_STROKE + ZONE_DROP.x + 8.0), bottom: Val::Px(ZONE_STROKE + ZONE_DROP.y + 14.0), ..plate_button_node().padding }, ..plate_button_node() };
                 picker.spawn(button(Item::Tile(row.row, tile.choice.clone()), tile.chosen, node)).with_children(|button| {
-                    button.spawn(picture_node(&tile.picture, TILE_PICTURE));
+                    button.spawn(picture_node(&tile.model, TILE_PICTURE));
                     button.spawn((plate_text(font, tile.name.clone(), 16.0), TextLayout { justify: Justify::Center, ..default() }));
                 });
             }
@@ -726,7 +748,32 @@ fn use_tab(screen: &mut LoadoutScreen, loadouts: &mut PlayerLoadouts, kind: Kind
     screen.picking = None;
 }
 
-fn click(activated: On<ButtonActivated>, items: Query<&Item>, mut screen: ResMut<LoadoutScreen>, mut loadouts: ResMut<PlayerLoadouts>) {
+/// A tile for what the class gives anyway is `Default`, so the slot follows the class if a pack
+/// later changes it.
+fn chosen_by(catalog: Option<&WeaponCatalog>, class: Class, row: Row, tile: Choice) -> Choice {
+    let Some(loadout) = catalog.and_then(|catalog| catalog.loadout(class)) else { return tile };
+    let default = match row {
+        Row::Weapon(slot) => loadout.at(slot).and_then(|choices| choices.default).and_then(|id| Some(catalog?.get(id)?.key.clone())),
+        Row::Hat => loadout.hat.clone(),
+    };
+    let is_default = match (&tile, &default) {
+        (Choice::Named(key), Some(default)) => key == default,
+        (Choice::Empty, None) => true,
+        _ => false,
+    };
+    match is_default {
+        true => Choice::Default,
+        false => tile,
+    }
+}
+
+fn click(
+    activated: On<ButtonActivated>,
+    items: Query<&Item>,
+    catalog: Option<Res<WeaponCatalog>>,
+    mut screen: ResMut<LoadoutScreen>,
+    mut loadouts: ResMut<PlayerLoadouts>,
+) {
     let Ok(item) = items.get(activated.entity) else { return };
     match item.clone() {
         Item::Class(class) => {
@@ -746,6 +793,7 @@ fn click(activated: On<ButtonActivated>, items: Query<&Item>, mut screen: ResMut
         }
         Item::Tile(row, choice) => {
             let class = screen.class;
+            let choice = chosen_by(catalog.as_deref(), class, row, choice);
             let of_class = loadouts.edit(class);
             match row {
                 Row::Weapon(slot) => {
@@ -762,16 +810,12 @@ fn click(activated: On<ButtonActivated>, items: Query<&Item>, mut screen: ResMut
     }
 }
 
-/// The radio group's arrow keys; a click on a tab arrives as [`ButtonActivated`].
-fn pick_a_tab_by_key(change: On<ValueChange<Entity>>, items: Query<&Item>, mut screen: ResMut<LoadoutScreen>, mut loadouts: ResMut<PlayerLoadouts>) {
-    if let Ok(&Item::Tab(kind, index)) = items.get(change.value) {
-        use_tab(&mut screen, &mut loadouts, kind, index);
-    }
-}
-
-/// Enter or Escape in a name field gives the keyboard back; no action fires while it has it.
-fn leave_the_field(input: On<FocusedInput<KeyboardInput>>, fields: Query<(), With<NameField>>, mut focus: ResMut<InputFocus>) {
-    if fields.contains(input.focused_entity) && matches!(input.input.key_code, KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Escape) {
+/// The confirm or cancel key in a name field gives the keyboard back. Read from the keymap, since
+/// no action fires while the field has the keyboard.
+fn leave_the_field(input: On<FocusedInput<KeyboardInput>>, fields: Query<(), With<NameField>>, keymap: Res<Keymap>, mut focus: ResMut<InputFocus>) {
+    let pressed = Input::Key(input.input.key_code);
+    let leaves = [Action::Confirm, Action::Cancel].into_iter().any(|action| keymap.chords(action).iter().any(|chord| chord.input == pressed));
+    if leaves && fields.contains(input.focused_entity) {
         focus.clear();
     }
 }
@@ -835,6 +879,7 @@ mod tests {
         app.add_plugins((bevy::state::app::StatesPlugin, bevy::input::InputPlugin));
         app.insert_state(AppMode::MainMenu);
         app.insert_resource(crate::common::weapon_file::default_catalog());
+        app.insert_resource(PackAssets::new(Box::new(crate::common::assets::NativeFiles)));
         app.add_plugins(LoadoutScreenPlugin);
         app.world_mut().resource_mut::<LoadoutScreen>().open = true;
         app.update();
@@ -880,6 +925,14 @@ mod tests {
         let chosen = app.world().resource::<PlayerLoadouts>().in_use(Class::Mercenary);
         assert_eq!(*chosen.at(Slot::Primary), Choice::Named("shotgun".into()));
         assert_eq!(chosen.hat, Choice::Empty);
+
+        // The Mercenary's default secondary and hat.
+        press(&mut app, Item::Row(Row::Weapon(Slot::Secondary)));
+        press(&mut app, Item::Tile(Row::Weapon(Slot::Secondary), Choice::Named("rocket_launcher".into())));
+        press(&mut app, Item::Row(Row::Hat));
+        press(&mut app, Item::Tile(Row::Hat, Choice::Named("top_hat".into())));
+        let chosen = app.world().resource::<PlayerLoadouts>().in_use(Class::Mercenary);
+        assert_eq!((chosen.at(Slot::Secondary).clone(), chosen.hat), (Choice::Default, Choice::Default), "a tile for the class's default wrote a choice");
         assert_eq!(app.world().resource::<LoadoutScreen>().picking, None, "the picker stayed up after a choice");
     }
 
@@ -894,6 +947,15 @@ mod tests {
         app.update();
         app.update();
         assert!(!app.world().resource::<LoadoutScreen>().open);
+    }
+
+    #[test]
+    fn a_hat_is_told_by_its_top_level_archetype() {
+        assert!(is_a_hat_file(b"name = \"x\"\narchetype = \"hat\"\n[[features]]\n"));
+        assert!(!is_a_hat_file(b"name = \"x\"\n[[features]]\narchetype = \"hat\"\n"));
+        assert!(!is_a_hat_file(b"archetype = \"pickup\"\n"));
+        let packs = PackAssets::new(Box::new(crate::common::assets::NativeFiles));
+        assert_eq!(hats_in(&packs).iter().filter(|hat| *hat == "top_hat").count(), 1);
     }
 
     #[test]

@@ -435,7 +435,9 @@ pub struct KeybindPlugin;
 impl Plugin for KeybindPlugin {
     fn build(&self, app: &mut App) {
         ensure_resources(app.world_mut());
-        app.add_systems(PreUpdate, resolve_actions.in_set(ResolveActions).after(InputSystems));
+        // Before a focused text field hears the key: one that gives the keyboard back on Escape
+        // would otherwise let the same press fire Cancel.
+        app.add_systems(PreUpdate, resolve_actions.in_set(ResolveActions).after(InputSystems).before(bevy::input_focus::InputFocusSystems::Dispatch));
     }
 }
 

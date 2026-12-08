@@ -79,8 +79,8 @@ hat = ""           # bare head
 
 The screen offers every prop of the `hat` archetype in this machine's packs,
 for every class. A class's `hat` in `loadouts.toml` is unchanged and is the
-default. The props are listed when the screen opens, so loading the tables
-reads no prop file.
+default. The props are listed when the screen opens, by the top-level
+`archetype` line of each file, so no prop is parsed.
 
 ## Types
 
@@ -167,7 +167,7 @@ of the title screen and from nowhere else. While it is up, the main menu's
 | Tabs 1–5 | A `PlateRow` of `PlateButton`s in a `bevy_ui_widgets::RadioGroup`, each a `RadioButton`. The tab in use is `Checked` and lighter than the others. |
 | Name | The `bevy_ui_widgets` text input on a `Plate`. A blank name shows "Loadout 3" in gray. |
 | Slot row | The slot's label, then a `Plate` with the prop's thumbnail (`Thumbnails`) and the weapon's name. |
-| Slot picker | A `bevy_ui_widgets::Popover` under the row, with a tile per permitted weapon and a tile for Empty. The chosen tile is lighter than the others. It opens above the row where there is no room below. |
+| Slot picker | A `bevy_ui_widgets::Popover` under the row, with a tile per permitted weapon and a tile for Empty. A tile for what the class gives anyway writes no key, so the slot follows the class's default. The chosen tile is lighter than the others. It opens above the row where there is no room below. |
 
 ## Screen rules
 
@@ -186,14 +186,13 @@ of the title screen and from nowhere else. While it is up, the main menu's
 `bevy_ui_widgets` is in Bevy's default plugins. Its radio group, text input and
 popover draw nothing, so the plates do the drawing. The text input uses
 `bevy_input_focus`. `resolve_actions` fires no action on a key while a
-`TextInput` has the keyboard, as it does for egui's text fields. Enter or
-Escape in a name field gives the keyboard back. The nodes are rebuilt when
-what they show changes, and a name is not part of that, so typing does not
-replace the field.
+`TextInput` has the keyboard, as it does for egui's text fields. The confirm or
+cancel key in a name field gives the keyboard back. The nodes are rebuilt when
+what they show changes. A name and a thumbnail are not part of that, so typing
+does not replace the field. The tabs are not reached by the arrow keys.
 
 The screen was checked from screenshots of the running game at 1280×720.
-Clicks, typing a name and the arrow keys on the tabs were not tried in the
-running game.
+Clicks and typing a name were not tried in the running game.
 
 ## Not planned
 
