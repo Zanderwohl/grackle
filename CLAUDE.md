@@ -283,6 +283,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/material/` | The material editor: texture-graph's panels as an authoring mode. See "Editing a material". |
 | `src/character_editor/` | The character editor: a class's build under sliders, posed by any clip, holding any weapon, in a lit View and a black Silhouette that orbit together, with each joint's constraints drawn over the body (`constraints.rs`). Its Rig tab edits the rig's bones — renamed, re-parented, added and removed everywhere the file names them, and turned by a handle at the picked bone's tail in the rest pose (`bones.rs`) — its constraints and `[ragdoll]` tuning (`rig_tab.rs`), and Drop runs the real ragdoll in the studio (`drop.rs`). Its Model tab picks the body's `model` among the character props and binds each prop body to a bone, by a click on the body then on a bone in the View, by a row's bone, or all at once by nearest bone, the model drawn see-through over the bones while it is up (`model.rs`). Save writes the class's build and its rig back in place, and Save Rig as New… copies the rig into the user pack (`save.rs`). The plan is [documentation/character-editing.md](documentation/character-editing.md). `--character` opens it. |
 | `src/weapon_editor/` | The weapon editor: every pack's weapon files (`weapons/{key}.toml`), edited and written back in place. See "Editing a weapon". |
+| `src/loadout_screen.rs` | The loadout screen, opened from the main menu. See "Loadouts". |
 | `src/lang_editor/` | The lang editor: a pack's strings for one language. See "Editing a lang file". |
 | `src/common/` | Shared: i18n, geometry, rays, gamemodes, items. |
 | `src/unlock/` | The crate-drop prototype. Orthogonal — see above. |
@@ -556,7 +557,8 @@ Game (mode, map name alone), Players (has a person, not full, bots) and Other (m
 drawn at the size of the largest as measured the frame before; a
 double-click or Join connects. The controls are an `egui::Panel` laid out before the table, which
 takes what height is left: a table sized by a guess at the controls' height grew the window every
-frame, which `the_window_keeps_its_height` catches); and Direct Join, the connect dialog's join half. A dock of small icon
+frame, which `the_window_keeps_its_height` catches); and Direct Join, the connect dialog's join half. A **Loadouts** plate at the
+bottom left opens the loadout screen (see "Loadouts"). A dock of small icon
 plates in the bottom right, on a dark plate of its own so their edges show,
 holds two clusters, each a `PlateRow`: Settings
 (the gear), which in this mode draws the Settings window's contents
@@ -1926,8 +1928,9 @@ placement and trigger serve both and the switch can be flipped freely. Armor and
 
 **A hat sits at the crown** — the head bone's tail — in the *body's* frame
 (`-Z` forward), carried along by however far the head has turned from rest,
-so the head bone's own odd rest rotation never reaches a hat's numbers. Which
-hat is a class's is `hat` on its entry in `loadouts.toml`. In Fit a hat stays
+so the head bone's own odd rest rotation never reaches a hat's numbers. A
+class's default hat is `hat` on its entry in `loadouts.toml`; a player's body wears what its
+`Cosmetics` says (see "Loadouts"). In Fit a hat stays
 at the origin and the figure stands under it, inverted through the same
 `hat_transform` the game uses.
 
@@ -3131,6 +3134,73 @@ grid's `RosterTeam` reads as changed on every frame of a drag — and a written
 `Team` is a changed one, which is `build_body_meshes` throwing sixty bodies
 away and rebuilding them for as long as the point is moving. Same trap as
 re-inserting a `Skeleton`, one component along.
+
+## Loadouts
+
+A player chooses what each class spawns with
+([`src/common/player_loadouts.rs`](src/common/player_loadouts.rs),
+[documentation/loadouts.md](documentation/loadouts.md)). For each profile and
+class there are five weapon loadouts and five cosmetic loadouts, each with a
+name, and one of each kind is in use. In this section a class loadout is the
+pack's entry in `loadouts.toml`, and a player loadout is a player's choice
+within it.
+
+- **A class has one file**, `assets/user/player_loadouts/{class key}.toml`
+  (`player_loadouts-{n}/` for `--profile N`), read at startup into the
+  `PlayerLoadouts` resource by `PlayerSettingsPlugin`. Loadouts are numbered
+  tables (`[weapons.2]`, `[cosmetics.1]`), with `weapons_in_use` and
+  `cosmetics_in_use` beside them. A file that will not parse is skipped with a
+  warning, and the class uses the defaults.
+- **A slot is a `Choice`**: an absent key is `Default` (the class loadout's
+  `default`), `""` is `Empty`, and any other value is `Named`, a weapon key or
+  a hat prop's file stem. A loadout with no table is all defaults and is not
+  written.
+- **Saving edits the file in place** (`PlayerLoadoutsFilePlugin`, through
+  `toml_merge`, the app binary only), half a second after the last change.
+  `saving_an_untouched_file_changes_no_bytes` is the guard.
+- **`Loadout::resolve` is the one rule** for what a `ChosenLoadout` gives a
+  body. A named weapon the slot does not permit or no pack has, and a hat no
+  pack has, give nothing. The key stays in the file. The screen's portrait and
+  the authority both call it.
+- **The authority decides** ([`src/game/loadout_choice.rs`](src/game/loadout_choice.rs)).
+  A client sends `ChosenLoadouts` on `ControlChannel` once, as it connects: the
+  loadout in use for every class it has a file for. The server keeps a link's
+  first message as `ClientLoadouts`, reads at most 64 classes, and reads a key
+  longer than 64 bytes as an empty slot. `spawn_player` takes an `Outfit` and
+  resolves it against the server's own tables, so the client's packs decide
+  nothing. A bot, a path walker and a range puppet take the class defaults.
+- **A mode's `loadout` in `modes.toml` replaces the weapon loadout.** The
+  cosmetic loadout still applies.
+- **A body's hat is its replicated `Cosmetics`** (`replicate_once`), which
+  `dress_hats` reads. A body without one (a grid body, a portrait) wears its
+  class's hat. A player's body is not dressed until its `Cosmetics` arrives.
+- **A chosen hat is a manifest root.** `loadouts.toml` does not reference it,
+  so `learn_the_hats` lists the hats of connected clients in `WornProps`, for
+  the classes the mode allows, and resource sync sends each file before a body
+  wears it. `HatProps` remembers whether a stem is a prop of the `hat`
+  archetype in the match's packs, until the packs change. The list is cut at
+  each pre-game to the hats still chosen.
+
+**The loadout screen** ([`src/loadout_screen.rs`](src/loadout_screen.rs)) is
+Bevy UI plates over the main menu, behind its `Blocker`: the class list, a
+portrait, and for each kind five tabs, a name field and a row per slot. A
+click on a row opens a picker of the permitted weapons, or of every `hat` prop
+in this machine's packs, with a tile for Empty. `Escape` closes an open picker
+first, then the screen.
+
+- **A tab click shows that loadout and puts it in use.**
+- **A tile equal to the class default writes `Choice::Default`**, so the slot
+  follows a later change to the class loadout.
+- **A slot with nothing permitted has no row.**
+- **The nodes are rebuilt when `Shown` changes.** Names and thumbnails are not
+  in `Shown`: `fill_the_pictures` and `take_the_names` write them in place, so
+  typing a name does not replace its field.
+- **The name field is `bevy_ui_widgets`' `TextInput`**, and `resolve_actions`
+  fires no action on a key while one has the keyboard, as for an egui text
+  field. It runs before `InputFocusSystems::Dispatch`, or the cancel key that
+  leaves a field also closes the screen.
+- **Hats are listed by each prop file's top-level `archetype` line**
+  (`is_a_hat_file`), so opening the screen parses no prop.
 
 ## Paths
 
