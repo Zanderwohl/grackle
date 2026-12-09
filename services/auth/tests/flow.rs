@@ -1,15 +1,20 @@
-//! The sign-in, end to end through the router, with the dev provider standing in for Google and
-//! Steam: the game's request, a new player choosing a name, the code traded for a session, and a
-//! ticket a game server accepts.
+//! The sign-in, end to end through the router: the game's request, a Playtest sign-in or a new
+//! player choosing a name, the code traded for a session, and a ticket a game server accepts.
+//! Google and Steam cannot be reached from a test, so a flow cookie written with the service's key
+//! stands in for their answer.
 
 use std::collections::BTreeMap;
 
 use auth_token::{check_ticket, server_audience, AuthUrl, Jwks, KeySet};
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
+use axum::response::IntoResponse;
 use axum::Router;
+use axum_extra::extract::cookie::{Key, PrivateCookieJar};
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD as B64};
+use grackle_auth::flow::{Flow, Identity};
+use grackle_auth::store::Provider;
 use grackle_auth::{router, store, AppState, Config};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
@@ -19,12 +24,13 @@ const SERVICE: &str = "http://127.0.0.1:8080";
 const VERIFIER: &str = "a-verifier-the-game-keeps-to-itself-0123456789";
 const STATE: &str = "the-games-state-value";
 const PORT: u16 = 51234;
+const COOKIE_KEY: [u8; 64] = [5; 64];
 
 async fn service() -> Router {
     let pairs = [
-        ("GRACKLE_AUTH_PUBLIC_URL", SERVICE.to_string()),
-        ("GRACKLE_AUTH_DEV_LOGIN", "1".to_string()),
-        ("GRACKLE_AUTH_COOKIE_KEY", STANDARD.encode([5u8; 64])),
+        ("AUTH_PUBLIC_URL", SERVICE.to_string()),
+        ("ENABLE_AUTH_QA", "true".to_string()),
+        ("AUTH_COOKIE_KEY", STANDARD.encode(COOKIE_KEY)),
     ];
     let config = Config::from_lookup(|key| pairs.iter().find(|(name, _)| *name == key).map(|(_, value)| value.clone())).unwrap();
     router(AppState::new(store::open_in_memory().await.unwrap(), config))
@@ -125,21 +131,36 @@ fn code_from(location: &str) -> String {
     query["code"].clone()
 }
 
-/// Signs in as `subject` from the game's first request to the provider's answer.
-async fn sign_in(browser: &mut Browser, subject: &str) -> Answer {
-    let start = browser.get(&format!("/onboarding?port={PORT}&state={STATE}&code_challenge={}", challenge())).await;
+fn start_path() -> String {
+    format!("/onboarding?port={PORT}&state={STATE}&code_challenge={}", challenge())
+}
+
+/// A Playtest sign-in as `name`, from the game's first request to the service's answer.
+async fn playtest(browser: &mut Browser, name: &str) -> Answer {
+    let start = browser.get(&start_path()).await;
     assert_eq!(start.status, StatusCode::OK);
-    assert!(start.body.contains("/login/dev"), "{}", start.body);
-    let form = browser.get("/login/dev").await;
+    assert!(start.body.contains("/login/playtest"), "{}", start.body);
+    let form = browser.get("/login/playtest").await;
     let token = csrf(&form.body);
-    browser.post_form("/login/dev", &[("csrf", &token), ("subject", subject)]).await
+    browser.post_form("/login/playtest", &[("csrf", &token), ("name", name)]).await
+}
+
+/// A browser back from a provider that named `subject` and found no account: what the provider
+/// callbacks leave behind before redirecting to the name page.
+fn back_from_steam(app: &Router, subject: &str) -> Browser {
+    let mut flow = Flow::start(Some(PORT), Some(STATE), Some(&challenge())).unwrap();
+    flow.identity = Some(Identity { provider: Provider::Steam, subject: subject.to_string() });
+    let response = (flow.write(PrivateCookieJar::new(Key::from(&COOKIE_KEY)), false), ()).into_response();
+    let cookie = response.headers()[header::SET_COOKIE].to_str().unwrap().split(';').next().unwrap().to_string();
+    let (name, value) = cookie.split_once('=').unwrap();
+    let mut browser = Browser::new(app);
+    browser.cookies.insert(name.to_string(), value.to_string());
+    browser
 }
 
 /// A new player through the name page; the code the game is sent.
 async fn new_account(app: &Router, subject: &str, name: &str) -> String {
-    let mut browser = Browser::new(app);
-    let answer = sign_in(&mut browser, subject).await;
-    assert_eq!(answer.location.as_deref(), Some("/onboarding/name"));
+    let mut browser = back_from_steam(app, subject);
     let page = browser.get("/onboarding/name").await;
     let token = csrf(&page.body);
     let created = browser.post_form("/onboarding/name", &[("csrf", &token), ("name", name)]).await;
@@ -177,17 +198,49 @@ async fn a_new_player_signs_in_and_joins_a_server() {
 }
 
 #[tokio::test]
-async fn a_returning_player_goes_straight_back_to_the_game() {
+async fn a_playtest_name_makes_an_account_and_signs_in_to_it_again() {
     let app = service().await;
-    let first = new_account(&app, "first", "Ada").await;
-    let (_, account) = session_for(&app, &first).await;
+    let mut browser = Browser::new(&app);
+    let first = playtest(&mut browser, "qa_tester").await;
+    let (_, account) = session_for(&app, &code_from(first.location.as_deref().expect("a redirect to the game"))).await;
+    assert_eq!(account["name"], "qa_tester");
+    assert!(browser.cookies.is_empty(), "the flow cookie is cleared");
 
     let mut browser = Browser::new(&app);
-    let answer = sign_in(&mut browser, "first").await;
-    let code = code_from(answer.location.as_deref().expect("a redirect to the game"));
-    let (_, again) = session_for(&app, &code).await;
-    assert_eq!(again, account);
-    assert!(browser.cookies.is_empty(), "the flow cookie is cleared");
+    let again = playtest(&mut browser, "qa_tester").await;
+    let (_, same) = session_for(&app, &code_from(again.location.as_deref().unwrap())).await;
+    assert_eq!(same, account);
+}
+
+#[tokio::test]
+async fn a_playtest_name_follows_its_rule_and_takes_no_one_elses_name() {
+    let app = service().await;
+    new_account(&app, "76561198000000001", "Ada").await;
+    let mut browser = Browser::new(&app);
+    for (name, problem) in [("Ada_x", "Lowercase letters"), ("2fast", "Lowercase letters"), ("ab", "At least 3"), ("ada", "Taken")] {
+        let refused = playtest(&mut browser, name).await;
+        assert_eq!(refused.status, StatusCode::OK, "{name}");
+        assert!(refused.body.contains(problem), "{name}: {}", refused.body);
+    }
+    assert!(browser.get("/login/playtest/check?name=ada").await.body.contains("Taken"));
+    assert!(browser.get("/login/playtest/check?name=grace").await.body.contains("New account"));
+    playtest(&mut browser, "grace").await;
+    let mut browser = Browser::new(&app);
+    browser.get(&start_path()).await;
+    assert!(browser.get("/login/playtest/check?name=grace").await.body.contains("Existing account"));
+}
+
+#[tokio::test]
+async fn a_disabled_sign_in_is_not_offered_or_answered() {
+    let pairs = [("AUTH_PUBLIC_URL", SERVICE.to_string()), ("ENABLE_AUTH_STEAM", "true".to_string())];
+    let config = Config::from_lookup(|key| pairs.iter().find(|(name, _)| *name == key).map(|(_, value)| value.clone())).unwrap();
+    let app = router(AppState::new(store::open_in_memory().await.unwrap(), config));
+    let mut browser = Browser::new(&app);
+    let start = browser.get(&start_path()).await;
+    assert!(start.body.contains("/login/steam"));
+    assert!(!start.body.contains("/login/playtest") && !start.body.contains("/login/google"));
+    assert_eq!(browser.get("/login/playtest").await.status, StatusCode::NOT_FOUND);
+    assert_eq!(browser.get("/login/google").await.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
@@ -195,8 +248,7 @@ async fn the_name_check_reports_and_the_insert_decides() {
     let app = service().await;
     new_account(&app, "first", "Ada").await;
 
-    let mut browser = Browser::new(&app);
-    sign_in(&mut browser, "second").await;
+    let mut browser = back_from_steam(&app, "second");
     assert!(browser.get("/onboarding/name/check?name=ADA").await.body.contains("Taken"));
     assert!(browser.get("/onboarding/name/check?name=Grace").await.body.contains("Available"));
     assert!(browser.get("/onboarding/name/check?name=%40all").await.body.contains("Cannot start with @"));
@@ -227,7 +279,7 @@ async fn a_code_is_spent_once_and_only_with_its_verifier() {
     assert_eq!(status, StatusCode::BAD_REQUEST, "a wrong verifier spends the code");
 
     let mut browser = Browser::new(&app);
-    let code = code_from(sign_in(&mut browser, "first").await.location.as_deref().unwrap());
+    let code = code_from(playtest(&mut browser, "first").await.location.as_deref().unwrap());
     session_for(&app, &code).await;
     let (status, _) = post_json(&app, "/api/token", None, json!({ "code": code, "code_verifier": VERIFIER })).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "a code is good once");
@@ -256,8 +308,7 @@ async fn a_ticket_names_only_a_server_key() {
 #[tokio::test]
 async fn a_form_without_the_flows_csrf_token_is_refused() {
     let app = service().await;
-    let mut browser = Browser::new(&app);
-    sign_in(&mut browser, "first").await;
+    let mut browser = back_from_steam(&app, "first");
     let answer = browser.post_form("/onboarding/name", &[("csrf", "guess"), ("name", "Ada")]).await;
     assert_eq!(answer.status, StatusCode::BAD_REQUEST);
 }

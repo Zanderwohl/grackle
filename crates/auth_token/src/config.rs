@@ -73,12 +73,12 @@ impl AuthConfig {
 mod tests {
     use super::*;
 
-    const DEFAULT: &str = "# The service this pack signs in to.\nmode = \"active\"\nurl = \"https://auth.dev.grackle.pikaia.space\"\n";
+    const DEFAULT: &str = "# The service this pack signs in to.\nmode = \"active\"\nurl = \"https://accounts.dev.grackle.pikaia.space\"\n";
 
     #[test]
     fn both_modes_read() {
         let active = AuthConfig::from_toml(DEFAULT).unwrap();
-        assert_eq!(active.url().map(AuthUrl::as_str), Some("https://auth.dev.grackle.pikaia.space"));
+        assert_eq!(active.url().map(AuthUrl::as_str), Some("https://accounts.dev.grackle.pikaia.space"));
         assert_eq!(AuthConfig::from_toml("mode = \"inactive\"  # no accounts").unwrap(), AuthConfig::Inactive);
     }
 

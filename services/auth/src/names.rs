@@ -17,6 +17,8 @@ pub enum Problem {
     Spaces,
     At,
     Reserved,
+    /// A Playtest name breaks [`playtest`]'s narrower rule.
+    Playtest,
 }
 
 impl Problem {
@@ -28,6 +30,7 @@ impl Problem {
             Problem::Spaces => "No space at either end, and no two in a row",
             Problem::At => "Cannot start with @",
             Problem::Reserved => "Not available",
+            Problem::Playtest => "Lowercase letters, digits and underscores, starting with a letter",
         }
     }
 }
@@ -63,9 +66,33 @@ pub fn check(name: &str, extra: &[String]) -> Result<(), Problem> {
     Ok(())
 }
 
+/// A Playtest name: lowercase ASCII letters, digits and underscores, starting with a letter, and
+/// within [`check`]'s length and reserved names. It is also the Playtest identity's subject.
+pub fn playtest(name: &str, extra: &[String]) -> Result<(), Problem> {
+    let mut chars = name.chars();
+    let starts_with_a_letter = chars.next().is_some_and(|c| c.is_ascii_lowercase());
+    if !starts_with_a_letter || !chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+        return Err(if name.is_empty() { Problem::TooShort } else { Problem::Playtest });
+    }
+    check(name, extra)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn playtest_names_are_lowercase_words() {
+        for name in ["ada", "qa_tester_2", "b__"] {
+            assert_eq!(playtest(name, &[]), Ok(()), "{name}");
+        }
+        for name in ["Ada", "2fast", "_ada", "ada lovelace", "ada-l", "adé"] {
+            assert_eq!(playtest(name, &[]), Err(Problem::Playtest), "{name}");
+        }
+        assert_eq!(playtest("ab", &[]), Err(Problem::TooShort));
+        assert_eq!(playtest("admin", &[]), Err(Problem::Reserved));
+        assert_eq!(playtest(&"a".repeat(25), &[]), Err(Problem::TooLong));
+    }
 
     #[test]
     fn printable_ascii_names_pass() {

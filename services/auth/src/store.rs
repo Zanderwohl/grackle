@@ -60,7 +60,7 @@ pub fn code_challenge(verifier: &str) -> String {
 pub enum Provider {
     Google,
     Steam,
-    Dev,
+    Playtest,
 }
 
 impl Provider {
@@ -68,7 +68,7 @@ impl Provider {
         match self {
             Provider::Google => "google",
             Provider::Steam => "steam",
-            Provider::Dev => "dev",
+            Provider::Playtest => "playtest",
         }
     }
 }

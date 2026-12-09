@@ -49,15 +49,17 @@ struct OnboardingPage {
     service: String,
     google: bool,
     steam: bool,
-    dev: bool,
+    playtest: bool,
 }
 
 #[derive(Template)]
-#[template(path = "dev_login.html")]
-struct DevPage {
+#[template(path = "playtest.html")]
+struct PlaytestPage {
     layout: Layout,
     service: String,
     csrf: String,
+    name: String,
+    status: Status,
 }
 
 #[derive(Default)]
@@ -136,7 +138,7 @@ pub async fn onboarding(State(app): State<AppState>, jar: PrivateCookieJar, Quer
             return problem(&app, StatusCode::BAD_REQUEST, "The game's sign-in request was not readable. Sign in again from the game.");
         }
     };
-    let page = OnboardingPage { layout: layout(), service: service(&app), google: app.config.google.is_some(), steam: app.config.steam, dev: app.config.dev_login };
+    let page = OnboardingPage { layout: layout(), service: service(&app), google: app.config.google.is_some(), steam: app.config.steam, playtest: app.config.playtest };
     (flow.write(jar, app.config.secure_cookies()), render(page)).into_response()
 }
 
@@ -252,30 +254,73 @@ pub async fn callback_steam(State(app): State<AppState>, jar: PrivateCookieJar, 
     finish(&app, jar, flow.clone(), Identity { provider: Provider::Steam, subject }).await
 }
 
-pub async fn dev_page(State(app): State<AppState>, jar: PrivateCookieJar) -> Response {
-    if !app.config.dev_login {
+pub async fn playtest_page(State(app): State<AppState>, jar: PrivateCookieJar) -> Response {
+    if !app.config.playtest {
         return StatusCode::NOT_FOUND.into_response();
     }
     let Some(flow) = Flow::read(&jar) else { return expired(&app) };
-    render(DevPage { layout: layout(), service: service(&app), csrf: flow.csrf })
+    render(PlaytestPage { layout: layout(), service: service(&app), csrf: flow.csrf, name: String::new(), status: Status::default() })
 }
 
-#[derive(Deserialize)]
-pub struct DevForm {
-    csrf: String,
-    subject: String,
+/// A Playtest name signs in to the account it made before, or makes one if no account has it.
+async fn playtest_status(app: &AppState, name: &str) -> Result<Status, sqlx::Error> {
+    if name.is_empty() {
+        return Ok(Status::default());
+    }
+    if let Err(problem_found) = names::playtest(name, &app.config.reserved) {
+        return Ok(Status { ok: false, text: problem_found.text().to_string() });
+    }
+    if store::account_for_identity(&app.db, Provider::Playtest, name).await?.is_some() {
+        return Ok(Status { ok: true, text: "Existing account".to_string() });
+    }
+    Ok(match store::name_taken(&app.db, name).await? {
+        true => Status { ok: false, text: "Taken".to_string() },
+        false => Status { ok: true, text: "New account".to_string() },
+    })
 }
 
-pub async fn dev_submit(State(app): State<AppState>, jar: PrivateCookieJar, Form(form): Form<DevForm>) -> Response {
-    if !app.config.dev_login {
+pub async fn playtest_check(State(app): State<AppState>, jar: PrivateCookieJar, Query(query): Query<NameQuery>) -> Response {
+    if !app.config.playtest {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    if Flow::read(&jar).is_none() {
+        return render(NameStatus { status: Status { ok: false, text: EXPIRED.to_string() } });
+    }
+    match playtest_status(&app, &query.name).await {
+        Ok(status) => render(NameStatus { status }),
+        Err(error) => {
+            tracing::error!("Database: {error}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+pub async fn playtest_submit(State(app): State<AppState>, jar: PrivateCookieJar, Form(form): Form<NameForm>) -> Response {
+    if !app.config.playtest {
         return StatusCode::NOT_FOUND.into_response();
     }
     let Some(flow) = Flow::read(&jar).filter(|flow| flow.csrf == form.csrf) else { return expired(&app) };
-    let subject = form.subject.trim();
-    if subject.is_empty() || subject.len() > 64 {
-        return render(DevPage { layout: layout(), service: service(&app), csrf: flow.csrf });
+    let again = |status: Status| {
+        render(PlaytestPage { layout: layout(), service: service(&app), csrf: flow.csrf.clone(), name: form.name.clone(), status })
+    };
+    let name = form.name.as_str();
+    if let Err(problem_found) = names::playtest(name, &app.config.reserved) {
+        return again(Status { ok: false, text: problem_found.text().to_string() });
     }
-    finish(&app, jar, flow, Identity { provider: Provider::Dev, subject: subject.to_string() }).await
+    match store::account_for_identity(&app.db, Provider::Playtest, name).await {
+        Ok(Some(account)) => return back_to_game(&app, jar, &flow, &account.id).await,
+        Ok(None) => {}
+        Err(error) => return database_problem(&app, error),
+    }
+    match store::create_account(&app.db, Provider::Playtest, name, name).await {
+        Ok(Created::Account(account)) => {
+            tracing::info!("Created account {} for a playtest sign-in", account.id);
+            back_to_game(&app, jar, &flow, &account.id).await
+        }
+        Ok(Created::IdentityTaken(account)) => back_to_game(&app, jar, &flow, &account.id).await,
+        Ok(Created::NameTaken) => again(Status { ok: false, text: "Taken".to_string() }),
+        Err(error) => database_problem(&app, error),
+    }
 }
 
 pub async fn name_page(State(app): State<AppState>, jar: PrivateCookieJar) -> Response {

@@ -9,7 +9,7 @@ CREATE TABLE accounts (
 );
 
 CREATE TABLE identities (
-    provider    TEXT NOT NULL,              -- 'google' | 'steam' | 'dev'
+    provider    TEXT NOT NULL,              -- 'google' | 'steam' | 'playtest'
     subject     TEXT NOT NULL,
     account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     linked_at   INTEGER NOT NULL,

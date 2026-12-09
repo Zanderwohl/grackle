@@ -1,0 +1,27 @@
+# The auth service behind Rocinante's Caddy (lightcone-proxy), which reaches it by name on the
+# `lightcone` network. See documentation/auth-deploy.md. Run from this folder:
+#
+#     AUTH_ENV_FILE=~/.config/grackle-auth/auth.env docker compose up -d --build
+name: grackle-auth
+
+services:
+  auth:
+    image: grackle-auth
+    build:
+      context: ../../..
+      dockerfile: services/auth/deploy/Dockerfile
+    container_name: grackle-auth
+    restart: unless-stopped
+    env_file: ${AUTH_ENV_FILE:-./auth.env}
+    volumes:
+      - auth-data:/data
+    networks:
+      - lightcone
+    stop_grace_period: 10s
+
+networks:
+  lightcone:
+    external: true
+
+volumes:
+  auth-data:

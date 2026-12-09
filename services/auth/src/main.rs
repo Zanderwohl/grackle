@@ -1,5 +1,8 @@
 use std::time::Duration;
 
+use std::path::Path;
+
+use grackle_auth::config::{parse_args, read_dotenv, usage, Args};
 use grackle_auth::{router, store, AppState, Config};
 use tracing_subscriber::EnvFilter;
 
@@ -15,7 +18,14 @@ async fn main() {
 }
 
 async fn run() -> Result<(), String> {
-    let config = Config::from_env()?;
+    let flags = match parse_args(std::env::args().skip(1))? {
+        Args::Run(flags) => flags,
+        Args::Help => {
+            print!("{}", usage());
+            return Ok(());
+        }
+    };
+    let config = Config::load(&flags, |var| std::env::var(var).ok(), &read_dotenv(Path::new(".env"))?)?;
     let db = store::open(&config.database).await.map_err(|error| format!("{}: {error}", config.database))?;
     store::rotate_keys_if_due(&db).await.map_err(|error| format!("Signing keys: {error}"))?;
 

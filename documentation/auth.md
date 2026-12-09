@@ -26,7 +26,7 @@ clients or servers at it.
 | Ops and bans | Keyed by `(issuer, account id)` when the server's auth is active; by name when inactive |
 | Server on a service with no account | The client asks "Add?", signs in there, appends the account and joins again |
 | Accounts | One Google and one Steam sign-in per account; printable-ASCII names; a rename every 5 minutes; deletion from the account page |
-| Deployment | `services/auth/deploy/compose.yaml`, run on Rocinante at `auth.dev.grackle.pikaia.space` |
+| Deployment | `services/auth/deploy/compose.yaml`, run on Rocinante at `accounts.dev.grackle.pikaia.space` |
 
 ## Two corrections to the brief
 
@@ -53,7 +53,7 @@ own.
 ```toml
 # assets/default/auth.toml
 mode = "active"
-url = "https://auth.dev.grackle.pikaia.space"
+url = "https://accounts.dev.grackle.pikaia.space"
 ```
 
 ```toml
@@ -148,8 +148,8 @@ CREATE TABLE accounts (
 );
 
 CREATE TABLE identities (
-    provider    TEXT NOT NULL,         -- 'google' | 'steam'
-    subject     TEXT NOT NULL,         -- Google `sub`, SteamID64
+    provider    TEXT NOT NULL,         -- 'google' | 'steam' | 'playtest'
+    subject     TEXT NOT NULL,         -- Google `sub`, SteamID64, the Playtest name
     account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     linked_at   INTEGER NOT NULL,
     PRIMARY KEY (provider, subject),
@@ -229,7 +229,7 @@ which is why tickets are short-lived and bound to one server.
 
 ```json
 {
-  "iss": "https://auth.dev.grackle.pikaia.space",
+  "iss": "https://accounts.dev.grackle.pikaia.space",
   "sub": "0193b3f2-…",
   "name": "Ada",
   "aud": "grackle-server:3q2-7w…",   // the server's public key, base64url
@@ -292,7 +292,8 @@ App                         Browser                     Auth service            
    `{url}/onboarding?port={port}&state={state}&code_challenge={S256(verifier)}`. The listener is a
    `std::net::TcpListener` on a thread (native only; see "The browser build").
 2. **The service** stores those three values in a signed, encrypted, `HttpOnly` cookie good for 15
-   minutes (the "flow cookie"), and shows the provider page: a button for Google and one for Steam.
+   minutes (the "flow cookie"), and shows the provider page: a button for each enabled sign-in
+   (Google, Steam, Playtest; see "Sign-in methods").
 3. **Google:** an OpenID Connect authorization code flow with its own `state`, `nonce` and PKCE. The
    service exchanges the code, checks the ID token's signature, `iss`, `aud`, `exp` and `nonce`, and
    reads `sub`. **Steam:** OpenID 2.0 with `return_to` set to `/callback/steam`. The service posts the
@@ -449,7 +450,7 @@ strangers.
 ```toml
 [[users]]
 name = "Ada"                                     # last name seen; for people, and for inactive mode
-issuer = "https://auth.dev.grackle.pikaia.space"  # absent: matched by name only
+issuer = "https://accounts.dev.grackle.pikaia.space"  # absent: matched by name only
 id = "0193b3f2-…"
 level = 1
 ```
@@ -474,7 +475,7 @@ templates, the structs and the tests.
   an array with at most one entry per service:
   ```toml
   [[accounts]]
-  url = "https://auth.dev.grackle.pikaia.space"
+  url = "https://accounts.dev.grackle.pikaia.space"
   token = "…"           # the session token
   id = "0193b3f2-…"
   name = "Ada"          # last known
@@ -488,7 +489,7 @@ templates, the structs and the tests.
   is blank, the General name is set to the account's name.
 - **Onboarding** (`src/onboarding.rs`) decides by the home service:
   - active, with no account there: the new sign-in screen. It says "Signing in at
-    auth.dev.grackle.pikaia.space", has **Open Browser Again** and **Continue Without an Account**,
+    accounts.dev.grackle.pikaia.space", has **Open Browser Again** and **Continue Without an Account**,
     and keeps the field of view slider, since the player has time to set it while the browser is up.
     When the session arrives it goes on to the main menu, as Continue does today.
   - inactive, with a blank General name: the screen as it is today.
@@ -520,6 +521,8 @@ templates, the structs and the tests.
 | `GET /onboarding` | Starts a flow: checks `port`, `state`, `code_challenge`; sets the flow cookie; provider page |
 | `GET /login/google`, `GET /callback/google` | Google OpenID Connect |
 | `GET /login/steam`, `GET /callback/steam` | Steam OpenID 2.0 |
+| `GET /login/playtest`, `POST /login/playtest` | Playtest: a name, signed in to or made at once |
+| `GET /login/playtest/check?name=` | htmx fragment: new account, existing account, taken, or the rule broken |
 | `GET /onboarding/name` | Name page, for a new identity |
 | `GET /onboarding/name/check?name=` | htmx fragment: available, taken, or the rule broken |
 | `POST /onboarding/name` | Creates the account, redirects to the app |
@@ -558,7 +561,7 @@ services/auth/
   migrations/                 # sqlx migrations (the service's own database, not a game format)
   src/main.rs                 # startup, hourly key rotation and expiry sweep, graceful shutdown
   src/lib.rs                  # AppState, the router, security headers
-  src/config.rs               # GRACKLE_AUTH_* environment variables
+  src/config.rs               # settings: flag, else environment variable, else .env
   src/store.rs                # every table: accounts, identities, codes, sessions, signing keys
   src/flow.rs                 # the flow cookie
   src/names.rs                # rules and the name key, shared by the check and the insert
@@ -567,7 +570,8 @@ services/auth/
   templates/*.html            # askama
   styles/main.scss
   static/htmx-4.0.2.min.js    # vendored; version, source and SHA-256 in static/VENDORED.md
-  tests/flow.rs               # the whole sign-in through the router, with the dev provider
+  tests/flow.rs               # the whole sign-in through the router
+  deploy/                     # Dockerfile, compose.yaml, auth.env.example
 ```
 
 The game depends on `crates/auth_token` for the claim types and for ticket checking, and the service
@@ -592,7 +596,7 @@ small pages.
 ### Security details
 
 - Cookies: `HttpOnly`, `SameSite=Lax`, `Secure` over https, signed and encrypted with
-  `axum-extra`'s `PrivateCookieJar` under `GRACKLE_AUTH_COOKIE_KEY`.
+  `axum-extra`'s `PrivateCookieJar` under `AUTH_COOKIE_KEY`.
 - Headers on every answer: a CSP of `default-src 'self'` whose `form-action` also allows
   `http://127.0.0.1:*` (the name form's redirect to the game), `Referrer-Policy: no-referrer`, since
   codes travel in URLs, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store` except on
@@ -612,46 +616,52 @@ small pages.
 - The public lookup returns only ids and names. Linked providers are shown only to the account's
   owner.
 
-## Deployment
+## Sign-in methods
 
-`services/auth/deploy/compose.yaml` runs one container, `grackle-auth`, with a named volume for the
-SQLite file and an env file for secrets (Google client id and secret, cookie key). It listens on a
-loopback port, and a reverse proxy on Rocinante terminates TLS for `auth.dev.grackle.pikaia.space`
-and forwards to it.
+Each method is off unless its switch is true, and the service refuses to start with none on.
 
-I could not reach Rocinante from this session, so I have not seen how lightcone is put behind its
-proxy. The compose file should copy whatever lightcone does (Caddy, Traefik labels, or nginx) rather
-than bring a second proxy.
+| Switch | Flag | Method |
+| --- | --- | --- |
+| `ENABLE_AUTH_GOOGLE` | `--enable-auth-google=true` | Google; also needs `AUTH_GOOGLE_CLIENT_ID` and `AUTH_GOOGLE_CLIENT_SECRET` |
+| `ENABLE_AUTH_STEAM` | `--enable-auth-steam=true` | Steam |
+| `ENABLE_AUTH_QA` | `--enable-auth-qa=true` | Playtest |
+
+**Playtest** is for QA and playtests, so the sign-in can be used by later features without real
+Google or Steam accounts. The player types a name of lowercase ASCII letters, digits and
+underscores, starting with a letter, within the usual 3 to 24 characters and reserved names. That
+name is both the identity's subject and the new account's name, so there is no name page: a name
+with a Playtest identity signs in to its account, a name no account has makes one, and a name
+another account has is refused as taken. Anybody can sign in as any Playtest name, so it proves
+nothing about who is playing; the service warns at startup while it is on.
+
+## Settings
+
+Every setting is a variable, read from its command-line flag, else the environment, else a line in
+`.env` in the working directory (read without putting it in the environment). The flag is the
+variable in lower case with hyphens; a switch given as a flag alone is true. `--help` lists them.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `AUTH_PUBLIC_URL` | required | Where browsers reach the service; tickets' issuer |
+| `AUTH_LISTEN` | `127.0.0.1:8080` | The address to bind |
+| `AUTH_DATABASE` | `auth.sqlite3` | The SQLite file, made if missing |
+| `AUTH_COOKIE_KEY` | random per start | Base64 of at least 64 bytes; without it a restart ends sign-ins under way |
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | unset | Google's OAuth client |
+| `ENABLE_AUTH_GOOGLE`, `ENABLE_AUTH_STEAM`, `ENABLE_AUTH_QA` | `false` | The sign-in methods, above |
+| `AUTH_RESERVED_NAMES` | none | Comma-separated names nobody may take, besides the built-in list |
+
+A switch is `true` or `false` (`1` and `0` too); anything else stops the service at startup.
 
 ### Running it locally
 
 ```bash
-GRACKLE_AUTH_PUBLIC_URL=http://127.0.0.1:8080 GRACKLE_AUTH_DEV_LOGIN=1 cargo run -p grackle_auth
+cargo run -p grackle_auth -- --auth-public-url=http://127.0.0.1:8080 --enable-auth-qa=true
 ```
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `GRACKLE_AUTH_PUBLIC_URL` | required | Where browsers reach the service; tickets' issuer |
-| `GRACKLE_AUTH_LISTEN` | `127.0.0.1:8080` | The address to bind |
-| `GRACKLE_AUTH_DATABASE` | `auth.sqlite3` | The SQLite file, made if missing |
-| `GRACKLE_AUTH_COOKIE_KEY` | random per start | Base64 of at least 64 bytes; without it a restart ends sign-ins under way |
-| `GRACKLE_AUTH_GOOGLE_CLIENT_ID`, `_SECRET` | unset | Both or neither; Google is offered only with them |
-| `GRACKLE_AUTH_STEAM` | `on` | Offer Steam |
-| `GRACKLE_AUTH_DEV_LOGIN` | `off` | A "test user" sign-in taking any typed identity; refused unless the public URL is loopback |
-| `GRACKLE_AUTH_RESERVED_NAMES` | none | Comma-separated names nobody may take, besides the built-in list |
+## Deployment
 
-The dev sign-in is what `tests/flow.rs` drives, and what lets the game's side be built and tested
-before Google is registered.
-
-What you set up outside the repo:
-
-- DNS: an A or CNAME record for `auth.dev.grackle.pikaia.space` pointing at Rocinante's public
-  address.
-- Google Cloud: an OAuth client of type "Web application", redirect URI
-  `https://auth.dev.grackle.pikaia.space/callback/google`, scopes `openid` only (no `email` or
-  `profile`, since the service needs neither).
-- Steam: nothing to register. OpenID 2.0 needs only the realm, which is the service's own URL. A
-  Steam Web API key is needed only for later features such as checking game ownership.
+The runbook is [auth-deploy.md](auth-deploy.md): the container, Rocinante's Caddy, DNS, and each
+provider's setup.
 
 ## The browser build
 

@@ -148,7 +148,7 @@ mod tests {
     }
 
     fn issuer() -> AuthUrl {
-        AuthUrl::parse("https://auth.dev.grackle.pikaia.space").unwrap()
+        AuthUrl::parse("https://accounts.dev.grackle.pikaia.space").unwrap()
     }
 
     fn audience() -> String {

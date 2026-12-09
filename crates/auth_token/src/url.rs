@@ -96,12 +96,12 @@ mod tests {
 
     #[test]
     fn spellings_of_one_service_compare_equal() {
-        let plain = AuthUrl::parse("https://auth.dev.grackle.pikaia.space").unwrap();
-        for spelling in ["https://AUTH.dev.grackle.pikaia.space/", "  https://auth.dev.grackle.pikaia.space:443 ", "HTTPS://auth.dev.grackle.pikaia.space"] {
+        let plain = AuthUrl::parse("https://accounts.dev.grackle.pikaia.space").unwrap();
+        for spelling in ["https://ACCOUNTS.dev.grackle.pikaia.space/", "  https://accounts.dev.grackle.pikaia.space:443 ", "HTTPS://accounts.dev.grackle.pikaia.space"] {
             assert_eq!(AuthUrl::parse(spelling).unwrap(), plain, "{spelling}");
         }
-        assert_eq!(plain.as_str(), "https://auth.dev.grackle.pikaia.space");
-        assert_eq!(plain.jwks(), "https://auth.dev.grackle.pikaia.space/.well-known/jwks.json");
+        assert_eq!(plain.as_str(), "https://accounts.dev.grackle.pikaia.space");
+        assert_eq!(plain.jwks(), "https://accounts.dev.grackle.pikaia.space/.well-known/jwks.json");
     }
 
     #[test]
