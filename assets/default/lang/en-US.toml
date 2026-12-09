@@ -2679,6 +2679,15 @@ title = "Console"
 send = "Send"
 # A line as it was typed, in the log above its answer.
 typed = "> { line }"
+not_connected = "Not connected to a server, so the line was not sent."
+
+# Logged as the link changes, so the log says where each line went.
+[console.link]
+solo = "Switched to self-hosted server."
+hosting = "Hosting on port { port }"
+connecting = "Connecting to { host }:{ port }"
+connected = "Connected to { host }:{ port }"
+lost = "{ what }: { reason }"
 
 [console.types]
 int = "integer"

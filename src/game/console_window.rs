@@ -4,7 +4,10 @@
 //!
 //! A line is parsed here first ([`crate::common::console::parse`]), so a mistyped one is refused
 //! without a round trip and `help` is answered here; anything else goes to the authority as a
-//! [`ConsoleLine`], whose [`Answer`] is logged when it arrives.
+//! [`ConsoleLine`], whose [`Answer`] is logged when it arrives. The authority is this game while
+//! solo and the server otherwise, the host's own window included; a line typed while a client is
+//! not connected is refused here. Every change of role, connection and lost link is logged, so
+//! the log says where each line went.
 //!
 //! Added in `launch.rs`, since it draws with egui.
 
@@ -14,6 +17,8 @@ use bevy_egui::{egui, EguiContexts, EguiPrimaryContextPass};
 use crate::common::app_mode::AppMode;
 use crate::common::console::{self, CommandId};
 use crate::common::keybind::{Action, Actions};
+use crate::common::net::NetRole;
+use crate::common::net_transport::{LinkLoss, LinkLost, NetStatus};
 use crate::game::console::{Answer, ConsoleLine, LINE_LIMIT};
 use crate::game::pause_menu::{EscapeTaken, MouseHeld, TakeEscape};
 use crate::get;
@@ -29,6 +34,8 @@ enum Kind {
     Typed,
     Answer,
     Refusal,
+    /// A change of role or connection.
+    Link,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,7 +136,8 @@ impl Plugin for ConsoleWindowPlugin {
             .init_resource::<EscapeTaken>()
             .add_message::<ConsoleLine>()
             .add_message::<Answer>()
-            .add_systems(Update, (toggle_the_console.in_set(TakeEscape), lend_the_mouse, log_the_replies).chain())
+            .add_message::<LinkLost>()
+            .add_systems(Update, (toggle_the_console.in_set(TakeEscape), lend_the_mouse, log_the_link, log_the_replies).chain())
             .add_systems(EguiPrimaryContextPass, show_the_console);
     }
 }
@@ -161,6 +169,70 @@ fn lend_the_mouse(console: Res<ConsoleWindow>, mut held: ResMut<MouseHeld>) {
     }
 }
 
+/// What the link was when last logged.
+#[derive(Default)]
+struct LinkSeen {
+    role: Option<NetRole>,
+    connected: bool,
+}
+
+fn log_the_link(
+    role: Option<Res<NetRole>>,
+    status: Option<Res<NetStatus>>,
+    mut lost: MessageReader<LinkLost>,
+    mut seen: Local<LinkSeen>,
+    mut console: ResMut<ConsoleWindow>,
+) {
+    for lost in lost.read() {
+        let what = match lost.loss {
+            LinkLoss::Disconnected => get!("net.lost.disconnected"),
+            LinkLoss::FailedToConnect => get!("net.lost.failed_to_connect"),
+            LinkLoss::CouldNotHost => get!("net.lost.could_not_host"),
+        };
+        console.say(Kind::Link, get!("console.link.lost", "what", what, "reason", lost.message));
+    }
+    let role = role.as_deref().cloned().unwrap_or_default();
+    let first = seen.role.is_none();
+    if seen.role.as_ref() != Some(&role) {
+        seen.role = Some(role.clone());
+        seen.connected = false;
+        if !(first && role == NetRole::Solo) {
+            console.say(Kind::Link, role_line(&role));
+        }
+    }
+    let connected = status.is_some_and(|status| *status == NetStatus::Connected);
+    if connected != seen.connected {
+        seen.connected = connected;
+        if let (true, Some(line)) = (connected, connected_line(&role)) {
+            console.say(Kind::Link, line);
+        }
+    }
+}
+
+fn role_line(role: &NetRole) -> String {
+    match role {
+        NetRole::Solo => get!("console.link.solo"),
+        #[cfg(not(target_arch = "wasm32"))]
+        NetRole::Host { port } => get!("console.link.hosting", "port", port),
+        #[cfg(not(target_arch = "wasm32"))]
+        NetRole::Listen { port } => get!("console.link.hosting", "port", port),
+        NetRole::Client { host, port } => get!("console.link.connecting", "host", host, "port", port),
+    }
+}
+
+/// `None` except for a client of somebody else's server; the host's own link is not logged.
+fn connected_line(role: &NetRole) -> Option<String> {
+    match role {
+        NetRole::Client { host, port } => Some(get!("console.link.connected", "host", host, "port", port)),
+        _ => None,
+    }
+}
+
+/// Whether a line typed now reaches an authority: this game, or a server it is connected to.
+fn reaches_an_authority(role: Option<&NetRole>, status: Option<&NetStatus>) -> bool {
+    role.is_none_or(NetRole::is_authority) || status == Some(&NetStatus::Connected)
+}
+
 fn log_the_replies(mut answers: MessageReader<Answer>, mut console: ResMut<ConsoleWindow>) {
     for Answer { reply, .. } in answers.read().filter(|answer| answer.to.is_none()) {
         let kind = match reply.is_refusal() {
@@ -172,11 +244,18 @@ fn log_the_replies(mut answers: MessageReader<Answer>, mut console: ResMut<Conso
 }
 
 /// Draws the window. Returns whether the draft was sent, and whether `Escape` was pressed in
-/// the field.
+/// the field or the window's close button was clicked.
 fn show_the_window(ctx: &egui::Context, console: &mut ConsoleWindow) -> (bool, bool) {
     let (mut send, mut escaped) = (false, false);
+    let mut open = true;
     let font = egui::FontId::monospace(TEXT_SIZE);
-    egui::Window::new(get!("console.title")).id(egui::Id::new(WINDOW_ID)).collapsible(false).resizable(true).default_size(DEFAULT_SIZE).show(ctx, |ui| {
+    egui::Window::new(get!("console.title"))
+        .id(egui::Id::new(WINDOW_ID))
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(true)
+        .default_size(DEFAULT_SIZE)
+        .show(ctx, |ui| {
         // The field's row is laid out first and the log takes what is left. Contents that ask
         // for more height than the window has grow it every frame.
         egui::Panel::bottom("developer_console_field").resizable(false).show_separator_line(false).show(ui, |ui| {
@@ -209,16 +288,23 @@ fn show_the_window(ctx: &egui::Context, console: &mut ConsoleWindow) -> (bool, b
                         Kind::Typed => ui.visuals().weak_text_color(),
                         Kind::Answer => ui.visuals().text_color(),
                         Kind::Refusal => ui.visuals().warn_fg_color,
+                        Kind::Link => ui.visuals().hyperlink_color,
                     };
                     ui.label(egui::RichText::new(&line.text).font(font.clone()).color(color));
                 }
             });
         });
     });
-    (send, escaped)
+    (send, escaped || !open)
 }
 
-fn show_the_console(mut contexts: EguiContexts, mut console: ResMut<ConsoleWindow>, mut lines: MessageWriter<ConsoleLine>) {
+fn show_the_console(
+    mut contexts: EguiContexts,
+    mut console: ResMut<ConsoleWindow>,
+    mut lines: MessageWriter<ConsoleLine>,
+    role: Option<Res<NetRole>>,
+    status: Option<Res<NetStatus>>,
+) {
     if !console.open {
         return;
     }
@@ -232,7 +318,12 @@ fn show_the_console(mut contexts: EguiContexts, mut console: ResMut<ConsoleWindo
     let console = &mut *console;
     let (send, escaped) = show_the_window(ctx, console);
     if send && let Some(line) = console.submit() {
-        lines.write(line);
+        match reaches_an_authority(role.as_deref(), status.as_deref()) {
+            true => {
+                lines.write(line);
+            }
+            false => console.say(Kind::Refusal, get!("console.not_connected")),
+        }
     }
     if escaped {
         console.close();
@@ -290,6 +381,44 @@ mod tests {
             assert!((last - settled).abs() < 0.5, "with {lines} lines the window grew from {settled} to {last}");
             assert!(last < DEFAULT_SIZE[1] + 80.0, "with {lines} lines the window is {last} tall against a default of {}", DEFAULT_SIZE[1]);
         }
+    }
+
+    /// Fails if a role change, a connection or a lost link goes unlogged, or a solo start logs.
+    #[test]
+    fn the_log_says_where_lines_go() {
+        let mut app = App::new();
+        app.init_resource::<ConsoleWindow>().add_message::<LinkLost>().add_systems(Update, log_the_link);
+        let kinds = |app: &App| app.world().resource::<ConsoleWindow>().log.iter().map(|line| line.text.clone()).collect::<Vec<_>>();
+        app.insert_resource(NetRole::Solo).insert_resource(NetStatus::Offline);
+        app.update();
+        assert!(kinds(&app).is_empty(), "a solo start was logged");
+        app.insert_resource(NetRole::Client { host: "example".into(), port: 27100 }).insert_resource(NetStatus::Connecting);
+        app.update();
+        app.insert_resource(NetStatus::Connected);
+        app.update();
+        app.world_mut().write_message(LinkLost { loss: LinkLoss::Disconnected, message: "Kicked".into() });
+        app.insert_resource(NetRole::Solo).insert_resource(NetStatus::Offline);
+        app.update();
+        assert_eq!(
+            kinds(&app),
+            [
+                get!("console.link.connecting", "host", "example", "port", 27100),
+                get!("console.link.connected", "host", "example", "port", 27100),
+                get!("console.link.lost", "what", get!("net.lost.disconnected"), "reason", "Kicked"),
+                get!("console.link.solo"),
+            ]
+        );
+        assert!(app.world().resource::<ConsoleWindow>().log.iter().all(|line| line.kind == Kind::Link));
+    }
+
+    #[test]
+    fn a_line_reaches_an_authority_only_while_solo_or_connected() {
+        let client = NetRole::Client { host: "example".into(), port: 1 };
+        assert!(reaches_an_authority(Some(&NetRole::Solo), Some(&NetStatus::Offline)));
+        assert!(reaches_an_authority(None, None));
+        assert!(!reaches_an_authority(Some(&client), Some(&NetStatus::Connecting)));
+        assert!(!reaches_an_authority(Some(&client), Some(&NetStatus::Failed("gone".into()))));
+        assert!(reaches_an_authority(Some(&client), Some(&NetStatus::Connected)));
     }
 
     #[test]

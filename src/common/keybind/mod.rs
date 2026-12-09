@@ -246,7 +246,10 @@ impl Action {
 
     /// Fire over the Settings window, and over a text field from a function key.
     /// Never while a binding is waited for, so the key can be bound.
-    pub const THROUGH_QUIET: [Action; 1] = [Action::Screenshot];
+    pub const THROUGH_QUIET: [Action; 2] = [Action::Screenshot, Action::Console];
+    /// Of [`Self::THROUGH_QUIET`], fire over a text field from any key, so the console can be
+    /// closed while its own field has the keyboard.
+    pub const OVER_ANY_FIELD: [Action; 1] = [Action::Console];
 
     pub fn is_fixed(self) -> bool {
         Self::FIXED.contains(&self)
@@ -327,7 +330,9 @@ impl Actions {
         let mut actions = Self::default();
         let held = keys.map(Held::of).unwrap_or_default();
         let state = |action: Action, chord: Chord| -> (bool, bool, bool) {
-            let heard = !quiet_keys || (Action::THROUGH_QUIET.contains(&action) && chord.types_nothing());
+            let heard = !quiet_keys
+                || Action::OVER_ANY_FIELD.contains(&action)
+                || (Action::THROUGH_QUIET.contains(&action) && chord.types_nothing());
             match chord.input {
                 // A bare modifier types nothing, so a Shift-click still adds to
                 // a selection while a text field has the keyboard.
@@ -600,6 +605,17 @@ mod tests {
         assert!(!actions.just_pressed(Action::SaveAs));
         assert!(actions.just_pressed(Action::Fire));
         assert!(actions.pressed(Action::Modify), "a Shift-click stopped adding to a selection");
+    }
+
+    /// Fails if the console's key stops toggling it while a text field, its own included, has
+    /// the keyboard, or while the Settings window is open.
+    #[test]
+    fn the_console_key_is_heard_over_a_text_field() {
+        let mut keymap = Keymap::default();
+        keymap.bind(Action::Console, 0, Chord::key(KeyCode::Backquote));
+        let actions = Actions::read(&keymap, Some(&keys(&[], KeyCode::Backquote)), None, true);
+        assert!(actions.just_pressed(Action::Console));
+        assert!(actions.only(&Action::THROUGH_QUIET).just_pressed(Action::Console));
     }
 
     #[test]

@@ -630,9 +630,9 @@ stand alone in tests. A test that runs a system directly calls
   previous frame's `EguiWantsInput`, since egui drops a text field's focus on
   the frame the Escape arrives. **Nothing fires while the Settings
   window is open** (`Quiet`), so a key being bound does nothing else.
-  `Action::THROUGH_QUIET` (the screenshot) is the exception: it fires over the
-  window, and over a text field when its chord is a function key, but never
-  while a binding is waited for.
+  `Action::THROUGH_QUIET` (the screenshot and the console) is the exception: it
+  fires over the window, and over a text field when its chord is a function key
+  (the console from any key), but never while a binding is waited for.
 - The editor's pointer gestures (`CurrentMouseInput`: click, drag, orbit,
   pan) still read the mouse buttons; the mouse wheel is read where it is used.
 
@@ -2017,9 +2017,15 @@ The plan and what is left is
 
 An egui window in every mode ([`src/game/console_window.rs`](src/game/console_window.rs)): the log
 of what was typed and answered, a text field and a Send button. `Action::Console` opens and closes
-it and has no default binding. `Enter` sends, and the up and down arrows bring back lines sent
-before. `Escape` closes it while its field has the keyboard, and in Play without it too; in an
-editor an `Escape` elsewhere is a tool's. In Play it frees the mouse (`MouseHeld::console`). The
+it in every mode and state, and has no default binding; it is heard over any text field, the
+console's own included, and over the Settings window (`Action::OVER_ANY_FIELD`). The window's close
+button closes it too. `Enter` sends, and the up and down arrows bring back lines sent before.
+`Escape` closes it while its field has the keyboard, and in Play without it too; in an editor an
+`Escape` elsewhere is a tool's. **A line goes to the authority**: this game while solo, the server
+while a client, the host's own window included. One typed while a client is not connected is
+refused in the window. Every change of `NetRole`, every connection and every `LinkLost` (a kick
+among them) is logged in the window as it happens (`log_the_link`), so the log says where each
+line went. In Play it frees the mouse (`MouseHeld::console`). The
 field's row is an `egui::Panel` laid out before the log, as the server browser's controls are
 (`the_window_keeps_its_height`). A `PlateButton` under any egui area ignores a click, and the main
 menu's `Blocker` is up while the console is open.
