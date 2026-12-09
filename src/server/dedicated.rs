@@ -94,7 +94,7 @@ pub fn run() {
     super::app::authority(&mut app, setup);
     app.init_resource::<Dedicated>()
         .insert_resource(super::commands::StopAsked(stop_asked))
-        .insert_resource(Rotation::new(order.clone(), &first))
+        .insert_resource(Rotation::new(config.maps.clone(), packs.clone(), &first))
         .insert_resource(Kept { log_days: config.log_days, round_days: config.round_days })
         .add_systems(Startup, describe(&config, &first, order.len(), map_problems))
         .add_systems(Update, (super::commands::close_when_asked, start_playing, quit_if_the_port_will_not_bind, prune_old_files));

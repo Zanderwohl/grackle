@@ -2,7 +2,6 @@
 //! by its environment variable, and that by its command-line flag. One table ([`KEYS`]) names
 //! every key, so a key cannot have a flag and no variable.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use clap::{Arg, Command};
@@ -96,8 +95,8 @@ pub const KEYS: &[Key] = &[
     key("name", Kind::Text, "The server's name in the server browser."),
     key("motd", Kind::Text, "The message of the day."),
     key("discoverable", Kind::Bool, "Answer LAN discovery."),
-    key("maps.allow", Kind::List, "Maps the rotation may play, in order."),
-    key("maps.deny", Kind::List, "Maps the rotation never plays."),
+    key("maps.allow", Kind::List, "Maps the rotation may play, in order, each a name or pack:name."),
+    key("maps.deny", Kind::List, "Maps the rotation never plays, each a name or pack:name."),
     key("maps.rotation_mode", Kind::Text, "allowed: play maps.allow in order. not_denied: play every map in every pack that maps.deny does not list."),
 ];
 
@@ -192,8 +191,8 @@ impl DedicatedConfig {
             return Err("rounds must be 1 or more".to_owned());
         }
         for name in own.maps.allow.iter().chain(&own.maps.deny) {
-            if !crate::common::round_settings::is_profile_name(name) {
-                return Err(format!("maps: {name:?} is not a map's name; a map is named by its file's name without .{BLUEPRINT_EXTENSION}"));
+            if MapId::parse(name).is_none() {
+                return Err(format!("maps: {name:?} is not a map's name; a map is named by its file's name without .{BLUEPRINT_EXTENSION}, or as pack:name"));
             }
         }
         let rest = toml::to_string(&table).map_err(|error| error.to_string())?;
@@ -296,58 +295,116 @@ where
     DedicatedConfig::from_table(table)
 }
 
+/// A blueprint in a pack.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RotationMap {
+    /// The pack's folder name.
+    pub pack: String,
+    /// The file's stem.
     pub name: String,
     pub path: PathBuf,
 }
 
-/// Every blueprint in `packs` by name, a later pack's replacing an earlier one's of the same name.
-pub fn maps_in(packs: &[PathBuf]) -> BTreeMap<String, PathBuf> {
-    let mut maps = BTreeMap::new();
-    for pack in packs {
-        let Ok(entries) = std::fs::read_dir(pack.join(BLUEPRINTS_DIR)) else { continue };
-        for path in entries.filter_map(Result::ok).map(|entry| entry.path()) {
-            if path.extension().is_some_and(|extension| extension == BLUEPRINT_EXTENSION)
-                && let Some(name) = path.file_stem().and_then(|stem| stem.to_str())
-            {
-                maps.insert(name.to_owned(), path);
-            }
+/// A map as typed in `maps.allow`, `maps.deny` or the console: `pack:name`, or `name` for the
+/// highest pack that has one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MapId {
+    pub pack: Option<String>,
+    pub name: String,
+}
+
+impl MapId {
+    pub fn parse(text: &str) -> Option<MapId> {
+        let text = text.trim();
+        let (pack, name) = match text.split_once(':') {
+            Some((pack, name)) => (Some(pack), name),
+            None => (None, text),
+        };
+        let pack_name = |pack: &str| !pack.is_empty() && !pack.starts_with('.') && pack.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'));
+        let fits = crate::common::round_settings::is_profile_name(name) && pack.is_none_or(pack_name);
+        fits.then(|| MapId { pack: pack.map(str::to_owned), name: name.to_owned() })
+    }
+
+    /// Whether this names `map`: by name alone, or by pack and name.
+    pub fn names(&self, map: &RotationMap) -> bool {
+        self.name == map.name && self.pack.as_ref().is_none_or(|pack| *pack == map.pack)
+    }
+
+    /// `pack` is `None` for the highest pack with one of that name.
+    pub fn find<'a>(&self, available: &'a [RotationMap]) -> Option<&'a RotationMap> {
+        available.iter().rev().find(|map| self.names(map))
+    }
+}
+
+impl std::fmt::Display for MapId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.pack {
+            Some(pack) => write!(f, "{pack}:{}", self.name),
+            None => f.write_str(&self.name),
         }
+    }
+}
+
+/// Every blueprint in every pack, lowest pack first, so a later one of a name outranks an earlier.
+pub fn maps_in(packs: &[PathBuf]) -> Vec<RotationMap> {
+    let mut maps = Vec::new();
+    for pack in packs {
+        let Some(pack_name) = pack.file_name().and_then(|name| name.to_str()) else { continue };
+        let Ok(entries) = std::fs::read_dir(pack.join(BLUEPRINTS_DIR)) else { continue };
+        let mut found: Vec<RotationMap> = entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|extension| extension == BLUEPRINT_EXTENSION))
+            .filter_map(|path| {
+                let name = path.file_stem()?.to_str()?.to_owned();
+                Some(RotationMap { pack: pack_name.to_owned(), name, path })
+            })
+            .collect();
+        found.sort_by(|a, b| a.name.cmp(&b.name));
+        maps.extend(found);
     }
     maps
 }
 
 /// The maps to play, in order, and why any named map was left out. A denied map is never
 /// played, whichever list also names it.
-pub fn rotation(maps: &Maps, available: &BTreeMap<String, PathBuf>) -> (Vec<RotationMap>, Vec<String>) {
+pub fn rotation(maps: &Maps, available: &[RotationMap]) -> (Vec<RotationMap>, Vec<String>) {
     let mut problems = Vec::new();
-    let denied = |name: &str| maps.deny.iter().any(|deny| deny == name);
+    let deny: Vec<MapId> = maps.deny.iter().filter_map(|entry| MapId::parse(entry)).collect();
+    let denied = |map: &RotationMap| deny.iter().any(|entry| entry.names(map));
     let mut order: Vec<RotationMap> = Vec::new();
     match maps.rotation_mode {
         RotationMode::Allowed => {
-            for name in &maps.allow {
-                if denied(name) || order.iter().any(|map| map.name == *name) {
+            for entry in &maps.allow {
+                let Some(id) = MapId::parse(entry) else {
+                    problems.push(format!("maps.allow: {entry:?} is not a map's name; left out of the rotation"));
                     continue;
-                }
-                match available.get(name) {
-                    Some(path) => order.push(RotationMap { name: name.clone(), path: path.clone() }),
-                    None => problems.push(format!("maps.allow: no pack has {BLUEPRINTS_DIR}/{name}.{BLUEPRINT_EXTENSION}; left out of the rotation")),
+                };
+                match id.find(available) {
+                    Some(map) if denied(map) || order.iter().any(|played| played.path == map.path) => {}
+                    Some(map) => order.push(map.clone()),
+                    None => problems.push(format!("maps.allow: no pack has {BLUEPRINTS_DIR}/{}.{BLUEPRINT_EXTENSION}; left out of the rotation", id)),
                 }
             }
         }
         RotationMode::NotDenied => {
-            order.extend(available.iter().filter(|(name, _)| !denied(name)).map(|(name, path)| RotationMap { name: name.clone(), path: path.clone() }));
+            // Of each name, the highest pack's map that is not denied.
+            let mut names: Vec<&str> = available.iter().map(|map| map.name.as_str()).collect();
+            names.sort();
+            names.dedup();
+            for name in names {
+                order.extend(available.iter().rev().find(|map| map.name == name && !denied(map)).cloned());
+            }
         }
     }
     (order, problems)
 }
 
 /// The map to open first: `asked` as a map's name, else as a path, else the rotation's first.
-pub fn first_map(asked: Option<&str>, order: &[RotationMap], available: &BTreeMap<String, PathBuf>) -> Result<PathBuf, String> {
+pub fn first_map(asked: Option<&str>, order: &[RotationMap], available: &[RotationMap]) -> Result<PathBuf, String> {
     match asked {
-        Some(asked) => match available.get(asked) {
-            Some(path) => Ok(path.clone()),
+        Some(asked) => match MapId::parse(asked).and_then(|id| id.find(available).cloned()) {
+            Some(map) => Ok(map.path),
             None if Path::new(asked).is_file() => Ok(PathBuf::from(asked)),
             None => Err(format!("map: {asked:?} is neither a map in a pack nor a file")),
         },
@@ -448,9 +505,13 @@ mod tests {
         assert!(read(["grackle_server", "--config", "no_such_file.toml"], nothing).is_err());
     }
 
+    fn map(pack: &str, name: &str) -> RotationMap {
+        RotationMap { pack: pack.into(), name: name.into(), path: PathBuf::from(format!("{pack}/{name}.gmb")) }
+    }
+
     #[test]
     fn the_rotation_follows_its_mode_and_never_plays_a_denied_map() {
-        let available: BTreeMap<String, PathBuf> = ["arena", "cloister", "new"].iter().map(|name| (name.to_string(), PathBuf::from(format!("{name}.gmb")))).collect();
+        let available = vec![map("default", "arena"), map("default", "cloister"), map("default", "new")];
         let names = |maps: &Maps| rotation(maps, &available).0.into_iter().map(|map| map.name).collect::<Vec<_>>();
         let allowed = Maps { allow: vec!["cloister".into(), "arena".into(), "lost".into(), "cloister".into()], deny: vec!["arena".into()], ..default() };
         assert_eq!(names(&allowed), ["cloister"]);
@@ -460,12 +521,34 @@ mod tests {
         assert!(names(&Maps::default()).is_empty());
     }
 
+    /// Fails if a bare name does not reach the highest pack's map, a pack's name does not reach
+    /// that pack's, or a deny naming one pack keeps the other's out.
+    #[test]
+    fn a_map_is_named_by_name_or_by_pack_and_name() {
+        let available = vec![map("default", "arena"), map("default", "cloister"), map("user", "arena")];
+        let id = |text: &str| MapId::parse(text).unwrap_or_else(|| panic!("{text}"));
+        assert_eq!(id("arena").find(&available), Some(&available[2]));
+        assert_eq!(id("default:arena").find(&available), Some(&available[0]));
+        assert_eq!(id("user:cloister").find(&available), None);
+        assert_eq!(id("host-2026.12.09:arena").to_string(), "host-2026.12.09:arena");
+        for bad in ["", ":arena", "default:", "a:b:c", "../x", ".hidden:arena", "with space"] {
+            assert_eq!(MapId::parse(bad), None, "{bad}");
+        }
+        let paths = |maps: &Maps| rotation(maps, &available).0.into_iter().map(|map| map.path).collect::<Vec<_>>();
+        let both = Maps { allow: vec!["default:arena".into(), "arena".into()], ..default() };
+        assert_eq!(paths(&both), [available[0].path.clone(), available[2].path.clone()]);
+        let deny_user = Maps { deny: vec!["user:arena".into()], rotation_mode: RotationMode::NotDenied, ..default() };
+        assert_eq!(paths(&deny_user), [available[0].path.clone(), available[1].path.clone()], "denying the user pack's arena kept the default pack's out too");
+        assert_eq!(paths(&Maps { deny: vec!["default:arena".into()], ..both }), [available[2].path.clone()]);
+    }
+
     #[test]
     fn the_first_map_is_the_one_asked_for_else_the_rotations() {
         let available = maps_in(&[PathBuf::from("assets/default")]);
         let (order, _) = rotation(&Maps { allow: vec!["cloister".into()], ..default() }, &available);
         assert_eq!(first_map(None, &order, &available).unwrap(), PathBuf::from("assets/default/blueprints/cloister.gmb"));
         assert_eq!(first_map(Some("arena"), &order, &available).unwrap(), PathBuf::from("assets/default/blueprints/arena.gmb"));
+        assert_eq!(first_map(Some("default:arena"), &order, &available).unwrap(), PathBuf::from("assets/default/blueprints/arena.gmb"));
         assert!(first_map(Some("assets/default/blueprints/arena.gmb"), &order, &available).is_ok());
         assert!(first_map(Some("no_such_map"), &order, &available).is_err());
         assert!(first_map(None, &[], &available).is_err());

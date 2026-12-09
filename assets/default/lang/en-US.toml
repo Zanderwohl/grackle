@@ -2694,6 +2694,8 @@ int = "integer"
 float = "number"
 text = "text"
 player = "player"
+time = "time, as 1h2m3s"
+frags = "a whole number, 0 or more"
 
 [console.help]
 usage = "Usage: { usage }"
@@ -2732,6 +2734,27 @@ deopped = "{ name } is no longer an operator."
 banned = "Banned { name }."
 unbanned = "Lifted every ban on { name }."
 not_saved = "Nothing changed, because the list could not be saved: { error }"
+not_playing = "No round is being played."
+not_in_pre_game = "The match is not in its pre-game."
+not_live = "No round is live."
+nothing_to_skip = "The match is in its pre-game, so there is no round to skip. Use round_start to start it."
+round_started = "The round starts now."
+round_ended = "The round is over."
+round_skipped = "The round is skipped, and the next one is starting."
+no_rotation = "This server has no map rotation. Only a dedicated server keeps one."
+bad_map_name = "{ map } is not a map's name. Type a map as name or pack:name."
+no_such_map = "No pack has a map called { map }."
+already_listed_allow = "{ map } is already on the allow list."
+already_listed_deny = "{ map } is already on the deny list."
+not_listed_allow = "{ map } is not on the allow list."
+not_listed_deny = "{ map } is not on the deny list."
+listed_allow = "Added { map } to the allow list."
+listed_deny = "Added { map } to the deny list."
+unlisted_allow = "Removed { map } from the allow list."
+unlisted_deny = "Removed { map } from the deny list."
+rotation = "The rotation is now: { maps }."
+rotation_empty = "The rotation is now empty."
+next_map = "{ map } is the next map."
 
 
 [console.replies.set]
@@ -2744,6 +2767,16 @@ bot_only_matches_on = "Matches may run with only bots playing."
 bot_only_matches_off = "Matches need a person playing."
 server_name = "Server name is \"{ name }\"."
 server_motd = "Message of the day is \"{ motd }\"."
+discoverable_on = "The server answers LAN discovery."
+discoverable_off = "The server does not answer LAN discovery."
+frag_limit = "The frag limit is { frags }."
+frag_limit_none = "There is no frag limit."
+time_limit = "The time limit is { time }."
+time_limit_none = "There is no time limit."
+pre_game_length = "The pre-game lasts { time }."
+post_game_length = "The post-game lasts { time } at most."
+between_rounds_length = "The time between rounds is { time }."
+respawn_time = "The respawn time is { time }."
 [console.commands.help]
 summary = "Lists the commands, or describes one."
 description = "With no command, lists every command with its abbreviations and summary. With a command's name or abbreviation, shows its usage and arguments. A player argument takes a name, @me, @all, or a list such as [Ada, \"Grace Hopper\", @me]."
@@ -2800,6 +2833,90 @@ description = "Sets the message the server browser shows. Host and operators onl
 
 [console.commands.server_motd.args]
 motd = "The message."
+
+[console.commands.discoverable]
+summary = "Turns LAN discovery on or off."
+description = "While on, the server answers the server browser's LAN search. Host and operators only."
+
+[console.commands.discoverable.args]
+enabled = "Whether the server answers LAN discovery."
+
+[console.commands.frag_limit]
+summary = "Sets the frag limit."
+description = "The round ends when somebody reaches this many frags. 0 is no limit. Host and operators only."
+
+[console.commands.frag_limit.args]
+frags = "The frags that end the round."
+
+[console.commands.round_pre]
+summary = "Sets the pre-game's length."
+description = "Sets the countdown before a match goes live. A countdown already running keeps its length. Host and operators only."
+
+[console.commands.round_pre.args]
+time = "The countdown's length."
+
+[console.commands.round_post]
+summary = "Sets the post-game's length."
+description = "Sets the longest the post-game lasts. It ends sooner once every loser is dead. Host and operators only."
+
+[console.commands.round_post.args]
+time = "The post-game's longest length."
+
+[console.commands.round_time_limit]
+summary = "Sets the time limit."
+description = "The round ends when it has been live this long. 0s is no limit. Host and operators only."
+
+[console.commands.round_time_limit.args]
+time = "The round's longest length."
+
+[console.commands.round_time_between]
+summary = "Sets the time between rounds."
+description = "Sets how long the scoreboard shows between a post-game and the next pre-game. Host and operators only."
+
+[console.commands.round_time_between.args]
+time = "The time between rounds."
+
+[console.commands.respawn_time]
+summary = "Sets the respawn time."
+description = "Sets how long a player who died waits before coming back. Host and operators only."
+
+[console.commands.respawn_time.args]
+time = "The wait."
+
+[console.commands.round_start]
+summary = "Starts the round now."
+description = "Ends the pre-game's countdown at once and starts the round, even with nobody playing. Host and operators only."
+
+[console.commands.round_end]
+summary = "Ends the round now."
+description = "Ends the live round as a limit would, and goes on to the post-game. Host and operators only."
+
+[console.commands.round_skip]
+summary = "Skips to the next round."
+description = "Ends the live round or the post-game with no post-game and no time between rounds, and starts the next pre-game. On a dedicated server, the next map opens. Host and operators only."
+
+[console.commands.map_allow]
+summary = "Adds a map to the rotation's allow list, or removes it."
+description = "Changes the dedicated server's maps.allow. The rotation plays the allow list in order. Adding a map to the allow list takes it off the deny list. The change lasts until the server stops, and is not written to its config file. Host and operators only."
+
+[console.commands.map_allow.args]
+action = "Whether to add the map or remove it."
+map = "The map: its name, for the highest pack that has it, or pack:name."
+
+[console.commands.map_deny]
+summary = "Adds a map to the rotation's deny list, or removes it."
+description = "Changes the dedicated server's maps.deny. The rotation never plays a denied map. Adding a map to the deny list takes it off the allow list. The change lasts until the server stops, and is not written to its config file. Host and operators only."
+
+[console.commands.map_deny.args]
+action = "Whether to add the map or remove it."
+map = "The map: its name, for the highest pack that has it, or pack:name."
+
+[console.commands.map_next]
+summary = "Sets the next map."
+description = "The dedicated server opens this map at the next change of map, then goes on with the rotation from where it was. The map may be one the rotation leaves out or denies. Host and operators only."
+
+[console.commands.map_next.args]
+map = "The map: its name, for the highest pack that has it, or pack:name."
 
 [console.commands.kick]
 summary = "Disconnects clients."

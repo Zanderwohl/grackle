@@ -33,6 +33,19 @@ pub struct MatchCycle;
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HoldThePreGame(pub bool);
 
+/// Asked of the authority's cycle by the console ([`crate::game::console`]), which checks the
+/// phase first; one that no longer fits the phase when it is read does nothing.
+#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoundControl {
+    /// The pre-game ends now, with or without players or the hold.
+    Start,
+    /// The live round ends as a limit would end it, into the post-game.
+    End,
+    /// The live round or the post-game ends, and the time between rounds with it, so the next
+    /// map is opened and the next pre-game starts. Between rounds, only the wait ends.
+    Skip,
+}
+
 /// Who won the match just ended; only they come back in the post-game. Picked by the authority and
 /// stated to clients with the phase.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
@@ -49,6 +62,8 @@ struct Cycle {
     bot_only: bool,
     post_elapsed: f32,
     losers_gone_for: f32,
+    /// The time between rounds about to start lasts no time ([`RoundControl::Skip`]).
+    skip_the_wait: bool,
 }
 
 /// Whether a player is owed a body in `phase`; with no cycle, always.
@@ -104,6 +119,7 @@ impl Plugin for MatchCyclePlugin {
             .init_resource::<HoldThePreGame>()
             .init_resource::<Cycle>()
             .add_message::<ChatEntry>()
+            .add_message::<RoundControl>()
             .init_resource::<RoundSettings>()
             .init_resource::<RespawnTimers>()
             .add_systems(
@@ -125,6 +141,7 @@ impl Plugin for MatchCyclePlugin {
             .add_systems(
                 Update,
                 (
+                    obey_round_controls,
                     run_the_countdown.run_if(in_state(MatchPhase::PreGame)),
                     watch_who_is_playing,
                     (humiliate_the_losers, end_the_post_game).chain().run_if(in_state(MatchPhase::PostGame)),
@@ -206,6 +223,42 @@ fn run_the_countdown(
         cycle.bot_only = people == 0;
         info!("The match is live{}", if cycle.bot_only { ", with bots only" } else { "" });
         next.set(MatchPhase::Live);
+    }
+}
+
+fn obey_round_controls(
+    mut controls: MessageReader<RoundControl>,
+    phase: Res<State<MatchPhase>>,
+    us: Option<Res<OurIdentity>>,
+    links: Query<&Identity, (With<ClientOf>, With<Connected>)>,
+    mut history: Option<ResMut<crate::game::rounds::RoundHistory>>,
+    mut cycle: ResMut<Cycle>,
+    mut next: ResMut<NextState<MatchPhase>>,
+) {
+    for control in controls.read() {
+        match (control, *phase.get()) {
+            (RoundControl::Start, MatchPhase::PreGame) => {
+                cycle.bot_only = people_playing(us.as_deref(), &links) == 0;
+                info!("The match is live early, by a console command");
+                next.set(MatchPhase::Live);
+            }
+            (RoundControl::End | RoundControl::Skip, MatchPhase::Live) => {
+                // Counted as a finished round, as one a limit ends is.
+                if let Some(history) = history.as_mut() {
+                    history.run_out();
+                }
+                let skip = *control == RoundControl::Skip;
+                cycle.skip_the_wait = skip;
+                info!("The round ends early, by a console command{}", if skip { ", with no post-game" } else { "" });
+                next.set(if skip { MatchPhase::BetweenRounds } else { MatchPhase::PostGame });
+            }
+            (RoundControl::Skip, MatchPhase::PostGame) => {
+                cycle.skip_the_wait = true;
+                next.set(MatchPhase::BetweenRounds);
+            }
+            (RoundControl::Skip, MatchPhase::BetweenRounds) => cycle.left = 0.0,
+            (control, phase) => debug!("{control:?} does not apply in the {phase:?}"),
+        }
     }
 }
 
@@ -322,7 +375,10 @@ fn clear_the_field(
         return;
     }
     info!("Between rounds");
-    cycle.left = settings.between_rounds_length;
+    cycle.left = match std::mem::take(&mut cycle.skip_the_wait) {
+        true => 0.0,
+        false => settings.between_rounds_length,
+    };
     let seconds = cycle.left.ceil() as u32;
     if seconds > 0 {
         chat.write(ChatEntry::Round(RoundEvent::NextRoundIn { seconds }));
@@ -539,6 +595,46 @@ mod tests {
         run(&mut app, 2.0);
         assert_eq!(phase(&app), MatchPhase::PreGame, "the time between rounds did not end");
         assert_eq!(app.world().resource::<MatchNumber>().0, number + 1, "not a new match");
+    }
+
+    fn control(app: &mut App, control: RoundControl) {
+        app.world_mut().write_message(control);
+        app.update();
+        app.update();
+    }
+
+    /// Fails if `round_start` waits out the countdown or for a person, `round_end` skips the
+    /// post-game, or `round_skip` waits between rounds rather than starting a new match.
+    #[test]
+    fn console_controls_move_the_match_on_at_once() {
+        let settings = RoundSettings { pre_game_length: 60.0, post_game_length: 60.0, between_rounds_length: 60.0, ..default() };
+        let mut app = app(settings);
+        let number = app.world().resource::<MatchNumber>().0;
+        control(&mut app, RoundControl::End);
+        assert_eq!(phase(&app), MatchPhase::PreGame, "an end in the pre-game did something");
+        control(&mut app, RoundControl::Start);
+        assert_eq!(phase(&app), MatchPhase::Live, "the round did not start with nobody playing");
+        control(&mut app, RoundControl::Skip);
+        run(&mut app, 0.3);
+        assert_eq!(phase(&app), MatchPhase::PreGame);
+
+        person(&mut app, Seat::Playing(None));
+        control(&mut app, RoundControl::Start);
+        assert_eq!(phase(&app), MatchPhase::Live);
+        app.world_mut().spawn(standing(1, None, 2));
+        control(&mut app, RoundControl::End);
+        assert_eq!(phase(&app), MatchPhase::PostGame);
+        control(&mut app, RoundControl::Skip);
+        run(&mut app, 0.3);
+        assert_eq!(phase(&app), MatchPhase::PreGame, "the skip waited between rounds");
+        assert_eq!(app.world().resource::<MatchNumber>().0, number + 2);
+
+        control(&mut app, RoundControl::Start);
+        assert_eq!(phase(&app), MatchPhase::Live);
+        control(&mut app, RoundControl::Skip);
+        run(&mut app, 0.3);
+        assert_eq!(phase(&app), MatchPhase::PreGame, "a skip from a live round did not reach the next pre-game");
+        assert_eq!(app.world().resource::<MatchNumber>().0, number + 3);
     }
 
     #[derive(Resource, Default)]

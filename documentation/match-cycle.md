@@ -83,6 +83,20 @@ no person playing.
   is shown, but the server sends the countdown as it does in the pre-game.
 - This is where editing the map between matches will go.
 
+## Console controls
+
+The host or an operator can move the cycle on from the developer console. Each writes a
+`RoundControl`, which `obey_round_controls` acts on:
+
+- `round_start`, in the pre-game: the match goes live now, with or without a person playing and
+  whatever `HoldThePreGame` says.
+- `round_end`, while live: the round ends as a limit would, into the post-game.
+- `round_skip`, while live or in the post-game: the round ends with no post-game, and the time
+  between rounds lasts no time, so a dedicated server opens its next map and the next pre-game
+  starts. Between rounds it ends the wait.
+
+`round_end` and `round_skip` count the round as finished, as a limit does.
+
 ## Rounds tab, `--rounds`, telemetry
 
 - `RoundHistory` starts a round's clock on entering `Live` and records it on leaving `Live`, so

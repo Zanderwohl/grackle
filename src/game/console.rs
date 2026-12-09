@@ -17,14 +17,16 @@ use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::channels::ControlChannel;
-use crate::common::console::{self, CommandId, Invocation, ParseError, Permission, PlayerArg, KILL_BY_EXPLODING};
+use crate::common::console::{self, time_text, CommandId, Invocation, ParseError, Permission, PlayerArg, KILL_BY_EXPLODING, LIST_ADD};
 use crate::common::damage::{DamageSource, PlayerId};
 use crate::common::kick::{Kick, KickReason, Leaving};
 use crate::common::live_config::{self, Ban, BansFile, LiveConfig, OperatorsFile, Until, WarnOnce, HOST_LEVEL};
-use crate::common::net::NetSystems;
+use crate::common::match_phase::MatchPhase;
+use crate::common::net::{Dedicated, NetSystems};
 use crate::common::player_settings::{ClientSettings, PlayerSettings};
 use crate::common::round_settings::{BotSkill, RoundSettings, ServerListing, Setting};
 use crate::game::death::{Condemned, Dying};
+use crate::game::match_cycle::RoundControl;
 use crate::game::player::Player;
 use crate::game::respawn::{Identity, OurIdentity};
 use crate::game::score::Standing;
@@ -65,8 +67,29 @@ impl Recent {
 #[derive(Message, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ConsoleLine(pub String);
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MapList {
+    Allow,
+    Deny,
+}
+
+/// A change to a dedicated server's map rotation, which `crate::server::rotation` makes and
+/// answers. `map` is as typed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RotationEdit {
+    List { list: MapList, add: bool, map: String },
+    Next { map: String },
+}
+
+#[derive(Message, Clone, Debug, PartialEq, Eq)]
+pub struct RotationRequest {
+    /// As [`Answer::to`].
+    pub to: Option<PeerId>,
+    pub edit: RotationEdit,
+}
+
 /// The answer to one line, worded by the machine that shows it.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum Reply {
     /// The server read the line differently from the client that sent it.
     Invalid(ParseError),
@@ -99,11 +122,30 @@ pub enum Reply {
     Unbanned { name: String },
     /// The list could not be read or written, so nothing changed.
     NotSaved { error: String },
+    /// A round command outside Play.
+    NotPlaying,
+    NotInPreGame,
+    NotLive,
+    /// `round_skip` in the pre-game.
+    NothingToSkip,
+    RoundStarted,
+    RoundEnded,
+    RoundSkipped,
+    /// Only a dedicated server keeps a rotation.
+    NoRotation,
+    BadMapName { map: String },
+    NoSuchMap { map: String },
+    AlreadyListed { list: MapList, map: String },
+    NotListed { list: MapList, map: String },
+    /// `order` is the rotation's maps afterward, by name.
+    Listed { list: MapList, map: String, order: Vec<String> },
+    Unlisted { list: MapList, map: String, order: Vec<String> },
+    NextMap { map: String },
 }
 
 /// A [`Reply`] on the machine that made or received it. `to` is the client it is owed to;
 /// `None` is this machine's own player, which the console window logs.
-#[derive(Message, Clone, Debug, PartialEq, Eq)]
+#[derive(Message, Clone, Debug, PartialEq)]
 pub struct Answer {
     pub to: Option<PeerId>,
     pub reply: Reply,
@@ -120,6 +162,12 @@ impl Reply {
                 | Reply::Deopped { .. }
                 | Reply::Banned { .. }
                 | Reply::Unbanned { .. }
+                | Reply::RoundStarted
+                | Reply::RoundEnded
+                | Reply::RoundSkipped
+                | Reply::Listed { .. }
+                | Reply::Unlisted { .. }
+                | Reply::NextMap { .. }
         )
     }
 
@@ -148,7 +196,40 @@ impl Reply {
             Reply::Banned { name } => get!("console.replies.banned", "name", name),
             Reply::Unbanned { name } => get!("console.replies.unbanned", "name", name),
             Reply::NotSaved { error } => get!("console.replies.not_saved", "error", error),
+            Reply::NotPlaying => get!("console.replies.not_playing"),
+            Reply::NotInPreGame => get!("console.replies.not_in_pre_game"),
+            Reply::NotLive => get!("console.replies.not_live"),
+            Reply::NothingToSkip => get!("console.replies.nothing_to_skip"),
+            Reply::RoundStarted => get!("console.replies.round_started"),
+            Reply::RoundEnded => get!("console.replies.round_ended"),
+            Reply::RoundSkipped => get!("console.replies.round_skipped"),
+            Reply::NoRotation => get!("console.replies.no_rotation"),
+            Reply::BadMapName { map } => get!("console.replies.bad_map_name", "map", map),
+            Reply::NoSuchMap { map } => get!("console.replies.no_such_map", "map", map),
+            Reply::AlreadyListed { list, map } => get!(format!("console.replies.already_listed_{}", list_key(*list)), "map", map),
+            Reply::NotListed { list, map } => get!(format!("console.replies.not_listed_{}", list_key(*list)), "map", map),
+            Reply::Listed { list, map, order } => {
+                format!("{} {}", get!(format!("console.replies.listed_{}", list_key(*list)), "map", map), order_words(order))
+            }
+            Reply::Unlisted { list, map, order } => {
+                format!("{} {}", get!(format!("console.replies.unlisted_{}", list_key(*list)), "map", map), order_words(order))
+            }
+            Reply::NextMap { map } => get!("console.replies.next_map", "map", map),
         }
+    }
+}
+
+fn list_key(list: MapList) -> &'static str {
+    match list {
+        MapList::Allow => "allow",
+        MapList::Deny => "deny",
+    }
+}
+
+fn order_words(order: &[String]) -> String {
+    match order.is_empty() {
+        true => get!("console.replies.rotation_empty"),
+        false => get!("console.replies.rotation", "maps", order.join(", ")),
     }
 }
 
@@ -164,11 +245,20 @@ fn setting_words(setting: &Setting) -> String {
         Setting::BotOnlyMatches(on) => on_off(*on, "bot_only_matches"),
         Setting::ServerName(name) => get!("console.replies.set.server_name", "name", name),
         Setting::ServerMotd(motd) => get!("console.replies.set.server_motd", "motd", motd),
+        Setting::Discoverable(on) => on_off(*on, "discoverable"),
+        Setting::FragLimit(Some(frags)) => get!("console.replies.set.frag_limit", "frags", frags),
+        Setting::FragLimit(None) => get!("console.replies.set.frag_limit_none"),
+        Setting::TimeLimit(Some(seconds)) => get!("console.replies.set.time_limit", "time", time_text(f64::from(*seconds))),
+        Setting::TimeLimit(None) => get!("console.replies.set.time_limit_none"),
+        Setting::PreGameLength(seconds) => get!("console.replies.set.pre_game_length", "time", time_text(f64::from(*seconds))),
+        Setting::PostGameLength(seconds) => get!("console.replies.set.post_game_length", "time", time_text(f64::from(*seconds))),
+        Setting::BetweenRoundsLength(seconds) => get!("console.replies.set.between_rounds_length", "time", time_text(f64::from(*seconds))),
+        Setting::RespawnTime(seconds) => get!("console.replies.set.respawn_time", "time", time_text(f64::from(*seconds))),
     }
 }
 
 /// Sent by a hosted server to its host's window.
-#[derive(Message, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Message, Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct SettingChanged(pub Setting);
 
 /// Somebody a command can name: a person, here or connected, or a bot.
@@ -222,6 +312,17 @@ enum Deed {
     /// `links`: every connected client of that name, to kick.
     Ban { name: String, reason: String, by_level: u8, links: Vec<Entity> },
     Unban { name: String },
+    Round(RoundControl),
+    Rotation(RotationEdit),
+}
+
+/// What a line's answer depends on besides the people and the lists.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Circumstances {
+    /// `None` outside Play.
+    phase: Option<MatchPhase>,
+    /// A dedicated server, which keeps a rotation.
+    rotation: bool,
 }
 
 /// The name as a connected person's settings spell it, else as typed, and every person whose
@@ -290,7 +391,7 @@ fn targets(people: &[Person], sender: Sender, who: &[PlayerArg]) -> (Vec<Target>
 /// What a line asks for and what it is refused, an entry per player it names. Matched without a
 /// catch-all arm, so a new command is a compile error here until it is answered.
 /// `lists` is `None` where no lists are kept.
-fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Option<&Lists>) -> Vec<Result<Deed, Reply>> {
+fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Option<&Lists>, now: Circumstances) -> Vec<Result<Deed, Reply>> {
     let command = invocation.command;
     let host_only = || Reply::HostOnly { command: command.name.to_owned() };
     if command.permission == Permission::Host && !sender.commands() {
@@ -338,6 +439,41 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Opt
         CommandId::BotOnlyMatches => vec![Ok(Deed::Set(Setting::BotOnlyMatches(invocation.bool("enabled"))))],
         CommandId::ServerName => vec![Ok(Deed::Set(Setting::ServerName(invocation.text("name").trim().to_owned())))],
         CommandId::ServerMotd => vec![Ok(Deed::Set(Setting::ServerMotd(invocation.text("motd").trim().to_owned())))],
+        CommandId::Discoverable => vec![Ok(Deed::Set(Setting::Discoverable(invocation.bool("enabled"))))],
+        CommandId::FragLimit => {
+            let frags = invocation.int("frags");
+            match u32::try_from(frags) {
+                Ok(frags) => vec![Ok(Deed::Set(Setting::FragLimit((frags > 0).then_some(frags))))],
+                Err(_) => {
+                    let arg = &command.args[0];
+                    vec![Err(Reply::Invalid(ParseError::BadValue { arg: arg.name.to_owned(), kind: get!("console.types.frags"), value: frags.to_string() }))]
+                }
+            }
+        }
+        CommandId::RoundTimeLimit => {
+            let seconds = invocation.seconds("time") as f32;
+            vec![Ok(Deed::Set(Setting::TimeLimit((seconds > 0.0).then_some(seconds))))]
+        }
+        CommandId::RoundPre => vec![Ok(Deed::Set(Setting::PreGameLength(invocation.seconds("time") as f32)))],
+        CommandId::RoundPost => vec![Ok(Deed::Set(Setting::PostGameLength(invocation.seconds("time") as f32)))],
+        CommandId::RoundTimeBetween => vec![Ok(Deed::Set(Setting::BetweenRoundsLength(invocation.seconds("time") as f32)))],
+        CommandId::RespawnTime => vec![Ok(Deed::Set(Setting::RespawnTime(invocation.seconds("time") as f32)))],
+        CommandId::RoundStart | CommandId::RoundEnd | CommandId::RoundSkip => vec![match (command.id, now.phase) {
+            (_, None) => Err(Reply::NotPlaying),
+            (CommandId::RoundStart, Some(MatchPhase::PreGame)) => Ok(Deed::Round(RoundControl::Start)),
+            (CommandId::RoundStart, Some(_)) => Err(Reply::NotInPreGame),
+            (CommandId::RoundEnd, Some(MatchPhase::Live)) => Ok(Deed::Round(RoundControl::End)),
+            (CommandId::RoundEnd, Some(_)) => Err(Reply::NotLive),
+            (_, Some(MatchPhase::PreGame)) => Err(Reply::NothingToSkip),
+            (_, Some(_)) => Ok(Deed::Round(RoundControl::Skip)),
+        }],
+        CommandId::MapAllow | CommandId::MapDeny | CommandId::MapNext if !now.rotation => vec![Err(Reply::NoRotation)],
+        CommandId::MapAllow | CommandId::MapDeny => {
+            let list = if command.id == CommandId::MapAllow { MapList::Allow } else { MapList::Deny };
+            let edit = RotationEdit::List { list, add: invocation.choice("action") == LIST_ADD, map: invocation.text("map").trim().to_owned() };
+            vec![Ok(Deed::Rotation(edit))]
+        }
+        CommandId::MapNext => vec![Ok(Deed::Rotation(RotationEdit::Next { map: invocation.text("map").trim().to_owned() }))],
         CommandId::Kick => {
             let (found, refused) = targets(people, sender, invocation.players("user"));
             let mut outcome: Vec<_> = refused.into_iter().map(Err).collect();
@@ -449,6 +585,7 @@ fn run_commands(
     bodies: Query<(Entity, &PlayerId), (With<Player>, Without<Dying>)>,
     (mut settings, mut listing, mut changed): (Option<ResMut<RoundSettings>>, Option<ResMut<ServerListing>>, MessageWriter<SettingChanged>),
     live: Option<Res<LiveConfig>>,
+    (phase, dedicated, mut controls, mut rotation): (Option<Res<State<MatchPhase>>>, Option<Res<Dedicated>>, MessageWriter<RoundControl>, MessageWriter<RotationRequest>),
     mut kicks: MessageWriter<Kick>,
     mut answers: MessageWriter<Answer>,
     time: Res<Time<Real>>,
@@ -472,6 +609,7 @@ fn run_commands(
         return;
     }
     let everyone = people.everyone();
+    let now = Circumstances { phase: phase.as_deref().map(|phase| *phase.get()), rotation: dedicated.is_some() };
     // Read once a frame that has lines, so an edit made by hand counts from the next line.
     let (warned_operators, warned_bans) = &mut *warned;
     let lists = live.as_deref().map(|live| Lists {
@@ -493,9 +631,11 @@ fn run_commands(
         let outcome = match console::parse(&line) {
             Ok(None) => continue,
             Err(error) => vec![Err(Reply::Invalid(error))],
-            Ok(Some(invocation)) => decide(&invocation, who, &everyone, lists.as_ref()),
+            Ok(Some(invocation)) => decide(&invocation, who, &everyone, lists.as_ref(), now),
         };
         let mut said = Vec::new();
+        // Answered by the rotation, which writes its own reply.
+        let mut passed_on = false;
         for deed in outcome {
             match deed {
                 Err(refusal) => said.push(refusal),
@@ -530,6 +670,18 @@ fn run_commands(
                     kicks.write(Kick { link, reason: KickReason::ByHost });
                     said.push(Reply::Kicked { name });
                 }
+                Ok(Deed::Round(control)) => {
+                    controls.write(control);
+                    said.push(match control {
+                        RoundControl::Start => Reply::RoundStarted,
+                        RoundControl::End => Reply::RoundEnded,
+                        RoundControl::Skip => Reply::RoundSkipped,
+                    });
+                }
+                Ok(Deed::Rotation(edit)) => {
+                    rotation.write(RotationRequest { to: from.map(|(_, peer)| peer), edit });
+                    passed_on = true;
+                }
                 Ok(deed @ (Deed::Op { .. } | Deed::Deop { .. } | Deed::Ban { .. } | Deed::Unban { .. })) => {
                     let Some(live) = live.as_deref() else {
                         said.push(Reply::NoLiveConfig);
@@ -539,10 +691,14 @@ fn run_commands(
                 }
             }
         }
+        let name = person.map_or("nobody known", |index| everyone[index].name.as_str());
+        if passed_on {
+            info!("Console line {line:?} from {name} passed to the map rotation");
+            continue;
+        }
         if said.is_empty() {
             said.push(Reply::NoPlayers);
         }
-        let name = person.map_or("nobody known", |index| everyone[index].name.as_str());
         match said.iter().all(Reply::is_refusal) {
             true => debug!("Console line {line:?} from {name} refused: {said:?}"),
             false => info!("Console line {line:?} from {name}: {said:?}"),
@@ -572,7 +728,7 @@ fn change_the_lists(live: &LiveConfig, deed: Deed, kicks: &mut MessageWriter<Kic
             true => Reply::Unbanned { name },
             false => Reply::NotBanned { name },
         })),
-        Deed::Kill { .. } | Deed::Set(_) | Deed::Kick { .. } => unreachable!("not a change to the lists"),
+        Deed::Kill { .. } | Deed::Set(_) | Deed::Kick { .. } | Deed::Round(_) | Deed::Rotation(_) => unreachable!("not a change to the lists"),
     }
 }
 
@@ -585,6 +741,8 @@ impl Plugin for ConsolePlugin {
             .add_message::<Answer>()
             .add_message::<Kick>()
             .add_message::<SettingChanged>()
+            .add_message::<RoundControl>()
+            .add_message::<RotationRequest>()
             .init_resource::<Time<Real>>()
             .add_systems(Update, run_commands.in_set(NetSystems::Authority));
     }
@@ -718,7 +876,11 @@ mod tests {
     }
 
     fn ask_lists(line: &str, sender: Sender, people: &[Person], lists: &Lists) -> Vec<Result<Deed, Reply>> {
-        decide(&console::parse(line).unwrap().unwrap(), sender, people, Some(lists))
+        decide(&console::parse(line).unwrap().unwrap(), sender, people, Some(lists), Circumstances::default())
+    }
+
+    fn ask_in(line: &str, people: &[Person], now: Circumstances) -> Vec<Result<Deed, Reply>> {
+        decide(&console::parse(line).unwrap().unwrap(), HOST, people, None, now)
     }
 
     fn banned(name: &str, by_level: Option<u8>) -> BansFile {
@@ -859,7 +1021,7 @@ mod tests {
         assert_eq!(ask_lists("unban Grace", HOST, &people, &lists(banned("grace", None))), vec![Ok(Deed::Unban { name: "Grace".into() })]);
         assert_eq!(ask_lists("unban Grace", HOST, &people, &lists(BansFile::default())), vec![Err(Reply::NotBanned { name: "Grace".into() })]);
         assert_eq!(ask_with("ban \"\"", HOST, &people, &ops), vec![Err(Reply::NoName)]);
-        assert_eq!(decide(&console::parse("ban Ada").unwrap().unwrap(), HOST, &people, None), vec![Err(Reply::NoLiveConfig)]);
+        assert_eq!(decide(&console::parse("ban Ada").unwrap().unwrap(), HOST, &people, None, Circumstances::default()), vec![Err(Reply::NoLiveConfig)]);
     }
 
     /// Fails if a blank-named client's dealt scoreboard name lends them an operator's level or
@@ -921,6 +1083,63 @@ mod tests {
         assert!(matches!(console::parse("bot_fill maybe"), Err(ParseError::BadValue { .. })));
     }
 
+    /// Fails if a limit of zero is not read as no limit, a time is not read into seconds, or a
+    /// negative frag limit is taken.
+    #[test]
+    fn limits_and_times_set_the_round_settings() {
+        let mut world = World::new();
+        let (people, _) = people(&mut world);
+        let set = |setting| vec![Ok(Deed::Set(setting))];
+        assert_eq!(ask("frag_limit 30", HOST, &people), set(Setting::FragLimit(Some(30))));
+        assert_eq!(ask("frag_limit 0", HOST, &people), set(Setting::FragLimit(None)));
+        assert!(matches!(ask("frag_limit -2", HOST, &people)[..], [Err(Reply::Invalid(ParseError::BadValue { .. }))]));
+        assert_eq!(ask("round_time_limit 10m", HOST, &people), set(Setting::TimeLimit(Some(600.0))));
+        assert_eq!(ask("round_time_limit 0s", HOST, &people), set(Setting::TimeLimit(None)));
+        assert_eq!(ask("round_pre 1m30s", HOST, &people), set(Setting::PreGameLength(90.0)));
+        assert_eq!(ask("round_post 20s", HOST, &people), set(Setting::PostGameLength(20.0)));
+        assert_eq!(ask("round_time_between 1h2m3s", HOST, &people), set(Setting::BetweenRoundsLength(3723.0)));
+        assert_eq!(ask("respawn_time 1.5s", HOST, &people), set(Setting::RespawnTime(1.5)));
+        assert_eq!(ask("discoverable disabled", HOST, &people), set(Setting::Discoverable(false)));
+        assert!(matches!(console::parse("round_pre 90"), Err(ParseError::BadValue { .. })), "a bare number is not a time");
+        assert_eq!(ask("respawn_time 5s", ADA, &people), vec![Err(Reply::HostOnly { command: "respawn_time".into() })]);
+    }
+
+    /// Fails if a round command is taken in a phase it does not apply to, or outside Play.
+    #[test]
+    fn round_commands_answer_for_the_phase() {
+        let mut world = World::new();
+        let (people, _) = people(&mut world);
+        let at = |phase| Circumstances { phase: Some(phase), rotation: false };
+        assert_eq!(ask_in("round_start", &people, at(MatchPhase::PreGame)), vec![Ok(Deed::Round(RoundControl::Start))]);
+        assert_eq!(ask_in("round_start", &people, at(MatchPhase::Live)), vec![Err(Reply::NotInPreGame)]);
+        assert_eq!(ask_in("round_end", &people, at(MatchPhase::Live)), vec![Ok(Deed::Round(RoundControl::End))]);
+        assert_eq!(ask_in("round_end", &people, at(MatchPhase::PostGame)), vec![Err(Reply::NotLive)]);
+        for phase in [MatchPhase::Live, MatchPhase::PostGame, MatchPhase::BetweenRounds] {
+            assert_eq!(ask_in("round_skip", &people, at(phase)), vec![Ok(Deed::Round(RoundControl::Skip))], "{phase:?}");
+        }
+        assert_eq!(ask_in("round_skip", &people, at(MatchPhase::PreGame)), vec![Err(Reply::NothingToSkip)]);
+        assert_eq!(ask_in("round_end", &people, Circumstances::default()), vec![Err(Reply::NotPlaying)]);
+    }
+
+    /// Fails if a map command is taken where there is no rotation, or `pack:name` is split into
+    /// an argument.
+    #[test]
+    fn map_commands_go_to_the_rotation() {
+        let mut world = World::new();
+        let (people, _) = people(&mut world);
+        let dedicated = Circumstances { phase: None, rotation: true };
+        assert_eq!(
+            ask_in("map_allow add default:arena", &people, dedicated),
+            vec![Ok(Deed::Rotation(RotationEdit::List { list: MapList::Allow, add: true, map: "default:arena".into() }))],
+        );
+        assert_eq!(
+            ask_in("map_deny remove cloister", &people, dedicated),
+            vec![Ok(Deed::Rotation(RotationEdit::List { list: MapList::Deny, add: false, map: "cloister".into() }))],
+        );
+        assert_eq!(ask_in("map_next waterworks", &people, dedicated), vec![Ok(Deed::Rotation(RotationEdit::Next { map: "waterworks".into() }))]);
+        assert_eq!(ask_in("map_next waterworks", &people, Circumstances::default()), vec![Err(Reply::NoRotation)]);
+    }
+
     /// Fails if a setting command does not change the resources the Server tab edits, or is not
     /// passed on to be sent to the host's window.
     #[test]
@@ -967,6 +1186,10 @@ mod tests {
             Reply::Invalid(ParseError::TooManyValues { command: "kick".into(), most: 1 }),
             Reply::Set(Setting::BotSkill(BotSkill::Varied)),
             Reply::Set(Setting::ServerName("Canyon".into())),
+            Reply::Set(Setting::TimeLimit(Some(90.5))),
+            Reply::Set(Setting::FragLimit(None)),
+            Reply::Listed { list: MapList::Deny, map: "default:arena".into(), order: vec!["cloister".into()] },
+            Reply::RoundSkipped,
             Reply::Kicked { name: "Ada".into() },
             Reply::Opped { name: "Ada".into(), level: 2 },
             Reply::NotSaved { error: "disk full".into() },

@@ -2,9 +2,10 @@
 //!
 //! Spaces part the line into words, except inside double quotes, where `\"` and `\\` stand for a
 //! quote and a backslash. The first word is the command. A later word is `name:value` when what
-//! comes before its first colon is an argument name and no quote came before that colon; any
-//! other word is a bare value. Bare values go, in order, to the positional arguments that were
-//! not given by name.
+//! comes before its first colon is the name of one of the command's arguments and no quote came
+//! before that colon; any other word is a bare value, colon and all, so `default:arena` reaches a
+//! command with no argument called `default` whole. Bare values go, in order, to the positional
+//! arguments that were not given by name.
 //!
 //! A value that starts with `[` is a list, `[a, b, c]`: its items are parted by commas, spaces
 //! around them are dropped, and an item with a space, a comma or a bracket in it is quoted. Only
@@ -34,6 +35,7 @@ pub enum Value {
     /// One for a single value, any number for a list.
     Players(Vec<PlayerArg>),
     Choice(&'static str),
+    Seconds(f64),
 }
 
 /// Owned strings throughout, since the authority sends one back when it reads a line differently
@@ -125,6 +127,36 @@ impl Invocation {
             other => panic!("{name} is {other:?}, not a choice"),
         }
     }
+
+    pub fn seconds(&self, name: &str) -> f64 {
+        match self.value(name) {
+            Value::Seconds(value) => *value,
+            other => panic!("{name} is {other:?}, not a time"),
+        }
+    }
+}
+
+/// `4s`, `3m44s`, `1h`, `2h40s`: hours, minutes and seconds, each at most once and in that order,
+/// at least one of them, matched without regard to case. Only the seconds may have a fraction.
+pub fn seconds_of(text: &str) -> Option<f64> {
+    const UNITS: [(char, f64); 3] = [('h', 3600.0), ('m', 60.0), ('s', 1.0)];
+    let (mut total, mut number, mut next_unit) = (0.0, String::new(), 0);
+    for c in text.chars().map(|c| c.to_ascii_lowercase()) {
+        if c.is_ascii_digit() || c == '.' {
+            number.push(c);
+            continue;
+        }
+        let place = UNITS.iter().position(|(unit, _)| *unit == c)?;
+        let fraction_allowed = UNITS[place].0 == 's';
+        if place < next_unit || number.is_empty() || (number.contains('.') && !fraction_allowed) {
+            return None;
+        }
+        let amount: f64 = number.parse().ok()?;
+        total += amount * UNITS[place].1;
+        number.clear();
+        next_unit = place + 1;
+    }
+    (number.is_empty() && next_unit > 0 && total.is_finite()).then_some(total)
 }
 
 /// Letters and digits, starting with a letter, which leaves brackets and braces free for values.
@@ -267,10 +299,11 @@ pub(super) fn value(arg: &Arg, raw: &Raw) -> Result<Value, ParseError> {
         ArgType::Float => text.parse().ok().filter(|number: &f64| number.is_finite()).map(Value::Float).ok_or_else(refused),
         ArgType::Text => Ok(Value::Text(text.to_owned())),
         ArgType::Bool => match text.to_ascii_lowercase().as_str() {
-            "true" | "on" | "yes" | "1" => Ok(Value::Bool(true)),
-            "false" | "off" | "no" | "0" => Ok(Value::Bool(false)),
+            "true" | "on" | "yes" | "enabled" | "1" => Ok(Value::Bool(true)),
+            "false" | "off" | "no" | "disabled" | "0" => Ok(Value::Bool(false)),
             _ => Err(refused()),
         },
+        ArgType::Time => seconds_of(text).map(Value::Seconds).ok_or_else(refused),
         ArgType::Player => player(text).map(|one| Value::Players(vec![one])),
         ArgType::Choice(choices) => {
             choices.iter().find(|choice| choice.eq_ignore_ascii_case(text)).map(|choice| Value::Choice(choice)).ok_or_else(refused)
@@ -294,13 +327,21 @@ pub fn parse_with(commands: &'static [Command], line: &str) -> Result<Option<Inv
 
     let mut given: Vec<Option<Raw>> = vec![None; command.args.len()];
     let mut bare = Vec::new();
+    // The first word read as a bare value for want of an argument of its name, blamed if the
+    // bare values overflow, since it was more likely a misspelled name.
+    let mut not_an_arg = None;
     for word in words {
         let Some(name) = word.name else {
             bare.push(word.value);
             continue;
         };
         let Some(index) = command.args.iter().position(|arg| arg.name == name) else {
-            return Err(ParseError::UnknownArg { command: command.name.to_owned(), arg: name });
+            let Raw::One(text) = word.value else {
+                return Err(ParseError::UnknownArg { command: command.name.to_owned(), arg: name });
+            };
+            bare.push(Raw::One(format!("{name}:{text}")));
+            not_an_arg.get_or_insert(name);
+            continue;
         };
         if given[index].replace(word.value).is_some() {
             return Err(ParseError::Repeated { arg: name });
@@ -308,7 +349,10 @@ pub fn parse_with(commands: &'static [Command], line: &str) -> Result<Option<Inv
     }
     let unnamed: Vec<usize> = (0..command.args.len()).filter(|&index| command.args[index].positional && given[index].is_none()).collect();
     if bare.len() > unnamed.len() {
-        return Err(ParseError::TooManyValues { command: command.name.to_owned(), most: unnamed.len() });
+        return Err(match not_an_arg {
+            Some(arg) => ParseError::UnknownArg { command: command.name.to_owned(), arg },
+            None => ParseError::TooManyValues { command: command.name.to_owned(), most: unnamed.len() },
+        });
     }
     for (index, text) in unnamed.into_iter().zip(bare) {
         given[index] = Some(text);
@@ -451,6 +495,46 @@ mod tests {
         ] {
             assert_eq!(read(line), Err(error), "{line}");
         }
+    }
+
+    /// Fails if a word whose prefix names no argument is split at its colon, or a misspelled
+    /// name past the last positional is not blamed on that name.
+    #[test]
+    fn a_colon_after_no_arguments_name_stays_in_the_value() {
+        assert_eq!(abcd("mycommand default:arena b c:pack:x d"), ["default:arena", "b", "pack:x", "d"].map(str::to_owned));
+        assert_eq!(abcd("mycommand a b e:1 d"), ["a", "b", "e:1", "d"].map(str::to_owned));
+        assert_eq!(read("mycommand e:[1, 2] b c d"), Err(ParseError::UnknownArg { command: "mycommand".into(), arg: "e".into() }));
+    }
+
+    #[test]
+    fn a_time_is_hours_minutes_and_seconds_in_order() {
+        for (text, seconds) in [
+            ("4s", 4.0),
+            ("3m44s", 224.0),
+            ("2m", 120.0),
+            ("1h", 3600.0),
+            ("1h2m", 3720.0),
+            ("4h3m33s", 14613.0),
+            ("2h40s", 7240.0),
+            ("0s", 0.0),
+            ("1.5s", 1.5),
+            ("90S", 90.0),
+            ("1H30M", 5400.0),
+        ] {
+            assert_eq!(seconds_of(text), Some(seconds), "{text}");
+        }
+        for text in ["", "4", "s", "1m1h", "1s1s", "1h 2m", "1.5m", "1..2s", "-1s", "2d", "1m2"] {
+            assert_eq!(seconds_of(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_bool_takes_on_off_and_the_other_spellings() {
+        let arg = positional("enabled", ArgType::Bool);
+        for (text, on) in [("on", true), ("Yes", true), ("enabled", true), ("TRUE", true), ("1", true), ("off", false), ("no", false), ("Disabled", false), ("false", false), ("0", false)] {
+            assert_eq!(value(&arg, &Raw::One(text.into())), Ok(Value::Bool(on)), "{text}");
+        }
+        assert!(value(&arg, &Raw::One("maybe".into())).is_err());
     }
 
     #[test]
