@@ -219,14 +219,26 @@ fn search_while_open(browser: Res<ServerBrowser>, list: Option<ResMut<ServerList
     }
 }
 
-fn browser_window(mut contexts: EguiContexts, mut browser: ResMut<ServerBrowser>, list: Option<Res<ServerList>>, mut requests: MessageWriter<NetRequest>) {
+fn browser_window(
+    mut contexts: EguiContexts,
+    mut browser: ResMut<ServerBrowser>,
+    list: Option<Res<ServerList>>,
+    mut known: Option<ResMut<crate::common::auth::join::KnownAuth>>,
+    mut requests: MessageWriter<NetRequest>,
+) {
     if !browser.open {
         return;
     }
     let Ok(ctx) = contexts.ctx_mut() else { return };
     let servers = list.as_deref().map_or(&[][..], |list| &list.servers);
     if let Some(address) = show_the_window(ctx, &mut browser, servers).join {
-        requests.write(NetRequest::Join { host: address.ip().to_string(), port: address.port() });
+        let host = address.ip().to_string();
+        // So the netcode id carries the account's hash, for a ban to refuse it before it connects.
+        if let (Some(known), Some(server)) = (known.as_deref_mut(), servers.iter().find(|server| server.address == address)) {
+            let auth = server.reply.auth.as_deref().and_then(|auth| auth_token::AuthUrl::parse(auth).ok());
+            known.remember(&host, address.port(), auth);
+        }
+        requests.write(NetRequest::Join { host, port: address.port() });
         browser.open = false;
     }
 }

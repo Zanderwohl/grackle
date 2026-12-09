@@ -2780,6 +2780,9 @@ deopped = "{ name } is no longer an operator."
 banned = "Banned { name }."
 unbanned = "Lifted every ban on { name }."
 not_saved = "Nothing changed, because the list could not be saved: { error }"
+looking_up = "Asking { url } for the account named { name }."
+no_such_account = "{ url } has no account named { name }."
+lookup_failed = "Could not look up { name }: { error }"
 
 
 [console.replies.set]

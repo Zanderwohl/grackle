@@ -3,9 +3,10 @@
 //! as a lost link.
 //!
 //! A client whose name starts with `@` is kicked as its settings arrive: the console reads a
-//! value starting with `@` as `@me` or `@all` ([`crate::common::console`]). A client whose name
-//! is banned ([`crate::common::live_config`]) is dropped then without being told why; netcode
-//! normally refuses it before that, by the name hash in its id.
+//! value starting with `@` as `@me` or `@all` ([`crate::common::console`]). A banned client
+//! ([`crate::common::live_config`]) is kicked with the ban's reason as its settings arrive, or on an
+//! auth server as its account is verified, before it is admitted; netcode normally refuses it before
+//! that, by the hash in its id.
 
 use bevy::prelude::*;
 use lightyear::connection::client::DisconnectedReason;
@@ -13,7 +14,9 @@ use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::auth::join::{ServerAuth, Verified};
 use crate::common::channels::ControlChannel;
+use crate::common::live_config::{LiveConfig, WarnOnce, Who};
 use crate::common::net::NetSystems;
 use crate::common::net_transport::{LinkLoss, LinkLost, NetLink, NetStatus, ToEveryLink};
 use crate::common::player_settings::ClientSettings;
@@ -74,7 +77,10 @@ impl Plugin for KickPlugin {
         crate::common::channels::ensure(app);
         app.add_message::<Kick>();
         app.register_message::<KickReason>().add_direction(NetworkDirection::ServerToClient);
-        app.add_systems(Update, (refuse_reserved_names, refuse_banned_names, tell_the_kicked, drop_the_kicked).chain().in_set(NetSystems::Authority));
+        app.add_systems(
+            Update,
+            (refuse_reserved_names, refuse_the_banned, refresh_listed_names, tell_the_kicked, drop_the_kicked).chain().in_set(NetSystems::Authority),
+        );
     }
 }
 
@@ -97,26 +103,59 @@ fn refuse_reserved_names(
 }
 
 /// Reads the bans as a client's settings arrive, which is as it connects or renames itself.
-fn refuse_banned_names(
-    mut commands: Commands,
-    named: Query<(Entity, &ClientSettings), (Changed<ClientSettings>, Without<Leaving>)>,
+/// Who a link is to the lists: its verified account on a server whose auth is active (`None`
+/// until its ticket checks out), else its settings name.
+pub fn who_is(auth: Option<&ServerAuth>, settings: Option<&ClientSettings>, verified: Option<&Verified>) -> Option<Who> {
+    match auth.and_then(|auth| auth.config.url()) {
+        Some(issuer) => verified.filter(|verified| verified.issuer == issuer.as_str()).map(|verified| Who::Account {
+            issuer: verified.issuer.clone(),
+            id: verified.account.clone(),
+            name: verified.name.clone(),
+        }),
+        None => settings.map(|settings| Who::Name(settings.0.name.clone())).filter(|who| !who.name().trim().is_empty()),
+    }
+}
+
+type Arrived = (Or<(Changed<ClientSettings>, Added<Verified>)>, Without<Leaving>);
+
+#[allow(clippy::type_complexity)]
+fn refuse_the_banned(
+    arrived: Query<(Entity, Option<&ClientSettings>, Option<&Verified>), Arrived>,
     #[cfg(not(target_arch = "wasm32"))] host: Query<(), With<crate::server::HostLink>>,
-    live: Option<Res<crate::common::live_config::LiveConfig>>,
-    mut warned: Local<crate::common::live_config::WarnOnce>,
+    live: Option<Res<LiveConfig>>,
+    auth: Option<Res<ServerAuth>>,
+    mut warned: Local<WarnOnce>,
+    mut kicks: MessageWriter<Kick>,
 ) {
     let Some(live) = live else { return };
-    #[cfg(not(target_arch = "wasm32"))]
-    let named = named.iter().filter(|(link, _)| !host.contains(*link));
-    #[cfg(target_arch = "wasm32")]
-    let named = named.iter();
     let mut bans = None;
-    for (link, settings) in named {
+    for (link, settings, verified) in &arrived {
+        #[cfg(not(target_arch = "wasm32"))]
+        if host.contains(link) {
+            continue;
+        }
+        let Some(who) = who_is(auth.as_deref(), settings, verified) else { continue };
         let Some(bans) = bans.get_or_insert_with(|| warned.read(live.bans(), "Letting clients stay without checking the bans")) else {
             return;
         };
-        if bans.ban_of(&settings.0.name, crate::common::live_config::now()).is_some() {
-            info!("Dropping a client named {:?}, which is banned", settings.0.name);
-            commands.entity(link).try_insert(Disconnected { reason: DisconnectedReason::UserRequested(None) }).try_despawn();
+        if let Some(ban) = bans.ban_of(&who, crate::common::live_config::now()) {
+            info!("Kicking {:?}, who is banned", who.name());
+            kicks.write(Kick { link, reason: KickReason::Banned { reason: ban.reason.clone() } });
+        }
+    }
+}
+
+/// An account that connects under a new name has it written into its entries.
+fn refresh_listed_names(
+    verified: Query<&Verified, Added<Verified>>,
+    live: Option<Res<LiveConfig>>,
+    auth: Option<Res<ServerAuth>>,
+    mut warned: Local<WarnOnce>,
+) {
+    let Some(live) = live else { return };
+    for verified in &verified {
+        if let Some(who) = who_is(auth.as_deref(), None, Some(verified)) {
+            warned.read(live.refresh_name(&who), "Could not write a renamed account into the lists");
         }
     }
 }
@@ -186,23 +225,57 @@ mod tests {
         assert_eq!(typed, "Ada@home");
     }
 
-    /// Fails if a client whose settings name is banned keeps its link, or one who is not loses it.
+    fn kicked(world: &mut World) -> Vec<Kick> {
+        world.resource_mut::<Messages<Kick>>().drain().collect()
+    }
+
+    /// Fails if a client whose settings name is banned is not kicked with the ban's reason, or one
+    /// who is not is kicked.
     #[test]
-    fn a_banned_name_loses_its_link_as_its_settings_arrive() {
-        use crate::common::live_config::{Ban, LiveConfig, Until};
+    fn a_banned_name_is_kicked_as_its_settings_arrive() {
+        use crate::common::live_config::{Ban, Until};
         use crate::common::player_settings::PlayerSettings;
         use bevy::ecs::system::RunSystemOnce;
         let live = LiveConfig { dir: std::env::temp_dir().join(format!("grackle_kick_ban_{}", std::process::id())) };
         let _ = std::fs::remove_dir_all(&live.dir);
-        live.add_ban("Mallory", &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        live.add_ban(&Who::Name("Mallory".into()), &Ban { reason: "Spawn camping".into(), until: Until::Forever, by_level: None }).unwrap();
         let mut world = World::new();
         world.insert_resource(live.clone());
+        world.init_resource::<Messages<Kick>>();
         let named = |name: &str| ClientSettings(PlayerSettings { name: name.into(), ..default() });
         let mallory = world.spawn(named(" mallory")).id();
-        let ada = world.spawn(named("Ada")).id();
-        world.run_system_once(refuse_banned_names).unwrap();
-        assert!(world.get_entity(mallory).is_err(), "the banned client kept its link");
-        assert!(world.get_entity(ada).is_ok());
+        world.spawn(named("Ada"));
+        world.run_system_once(refuse_the_banned).unwrap();
+        assert_eq!(kicked(&mut world), [Kick { link: mallory, reason: KickReason::Banned { reason: "Spawn camping".into() } }]);
+        let _ = std::fs::remove_dir_all(&live.dir);
+    }
+
+    /// Fails if a banned account is let stay on an auth server, a settings name is believed there,
+    /// or a renamed account's entry keeps its old name.
+    #[test]
+    fn on_an_auth_server_a_banned_account_is_kicked_as_it_is_verified() {
+        use crate::common::live_config::{Ban, Until};
+        use crate::common::player_settings::PlayerSettings;
+        use bevy::ecs::system::RunSystemOnce;
+        let live = LiveConfig { dir: std::env::temp_dir().join(format!("grackle_kick_account_{}", std::process::id())) };
+        let _ = std::fs::remove_dir_all(&live.dir);
+        let issuer = "https://accounts.example";
+        let mallory = Who::Account { issuer: issuer.into(), id: "id-m".into(), name: "Mallory".into() };
+        live.add_ban(&mallory, &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        live.add_ban(&Who::Name("Eve".into()), &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        let mut world = World::new();
+        world.insert_resource(live.clone());
+        world.insert_resource(ServerAuth::new(auth_token::AuthConfig::Active { url: auth_token::AuthUrl::parse(issuer).unwrap() }));
+        world.init_resource::<Messages<Kick>>();
+        let verified = |id: &str, name: &str| Verified { issuer: issuer.into(), account: id.into(), name: name.into() };
+        let banned = world.spawn(verified("id-m", "Mallory M")).id();
+        world.spawn((verified("id-e", "Eve"), ClientSettings(PlayerSettings { name: "Eve".into(), ..default() })));
+        world.spawn(ClientSettings(PlayerSettings { name: "Mallory".into(), ..default() }));
+        world.run_system_once(refuse_the_banned).unwrap();
+        assert_eq!(kicked(&mut world), [Kick { link: banned, reason: KickReason::Banned { reason: String::new() } }]);
+        world.run_system_once(refresh_listed_names).unwrap();
+        let bans = std::fs::read_to_string(live.bans_path()).unwrap();
+        assert!(bans.contains("name = \"Mallory M\""), "{bans}");
         let _ = std::fs::remove_dir_all(&live.dir);
     }
 

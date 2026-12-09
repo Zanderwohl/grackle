@@ -2086,9 +2086,13 @@ kick).
   a client by its link entity, so it hears no more from a kicked one and frees the slot at its
   3 s timeout.
 - **`op user level`**, **`deop user`**, **`ban user reason`** and **`unban user`**, host only: edit
-  the operator and ban lists. `user` is `Text`, not `Player`, since the user need not be connected;
-  a connected person whose settings name it is lends their spelling. **The lists know people by
-  their settings name**, never the scoreboard's, which deals a blank name one from the bot pool.
+  the operator and ban lists. `user` is `Text`, not `Player`, since the user need not be connected.
+  **The lists know people by their account on a server whose auth is active, else by their
+  settings name** (`live_config::Who`, `kick::who_is`), never the scoreboard's, which deals a blank
+  name one from the bot pool. A typed name is, in order, a connected person's, an entry's in either
+  list (on an auth server, one from its service), else on an auth server the service's public
+  lookup (`GET {url}/api/users?name=`): the line is answered `Reply::LookingUp` and decided again
+  when the service replies (`Lookup`). A reply names an account with its id.
   Nobody may give a level at or above their own, nor `deop` or `ban` somebody at or above it (the
   host is `HOST_LEVEL`, 0, above level 1). `ban` is forever, records the sender's level as
   `by_level`, and kicks every connected client of that name with `KickReason::Banned`, whose reason
@@ -2109,14 +2113,20 @@ is written at once**, through `toml_edit` so comments and unknown keys survive, 
 file beside it named for the process and write, renamed into place, before the command is
 answered; a file that does not read as its structs is refused rather than written over. A file
 that will not read is warned about once until it reads again (`WarnOnce`). The server writes each file
-as its commented example at startup if it is missing. Each is a `[[users]]` list keyed by `name`
-(matched without regard to case), with a `uuid` that is not read until there are accounts; an
-operator has a `level` (1 highest, 3 lowest) and a banned user `bans`, each a `reason` and an
-`until` (Unix seconds or `"forever"`). **A banned name is refused before it connects**: a client's
-netcode id is its name's hash (`name_hash`, the top 32 bits) over random bits (`client_id_for`),
-and `BanGate`, Lightyear's connection request hook on the server's `NetcodeServer`, reads the bans
-and refuses a hash in force with no reason given. `refuse_banned_names` drops a client whose
-settings name is banned, in case its id did not say so.
+as its commented example at startup if it is missing. Each is a `[[users]]` list of `name`,
+`issuer` and `id`: on a server whose auth is active an entry matches by `issuer` and `id` alone,
+and one without an `issuer` matches nobody; on any other server every entry matches by `name`
+(without regard to case). Writing an account's entry fills in all three, and an account that
+connects under a new name has it written into its entries (`refresh_listed_names`). An operator
+has a `level` (1 highest, 3 lowest) and a banned user `bans`, each a `reason` and an `until` (Unix
+seconds or `"forever"`). **A banned user is refused before they connect**: a client's netcode id
+is a hash (`name_hash`, the top 32 bits) over random bits (`client_id_for`), of its account id
+where it knows the server's service and has an account there (`join::NetcodeKey`, from
+`KnownAuth`, which the server browser and every hello fill in), else of its name; `BanGate`,
+Lightyear's connection request hook on the server's `NetcodeServer`, refuses a hash in force with
+no reason given, hashing ids on an auth server and names elsewhere. The id is the client's claim,
+so `refuse_the_banned` checks again, with the ban's reason, as a client's settings arrive or on an
+auth server as its account is verified, before it is admitted.
 
 **No name starts with `@`.** The server kicks a client whose settings name does
 (`refuse_reserved_names`, `KickReason::ReservedName`), the Settings window and onboarding strip it

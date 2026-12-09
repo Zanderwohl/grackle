@@ -20,7 +20,7 @@ use crate::common::channels::ControlChannel;
 use crate::common::console::{self, CommandId, Invocation, ParseError, Permission, PlayerArg, KILL_BY_EXPLODING};
 use crate::common::damage::{DamageSource, PlayerId};
 use crate::common::kick::{Kick, KickReason, Leaving};
-use crate::common::live_config::{self, Ban, BansFile, LiveConfig, OperatorsFile, Until, WarnOnce, HOST_LEVEL};
+use crate::common::live_config::{self, Ban, BansFile, LiveConfig, OperatorsFile, Until, WarnOnce, Who, HOST_LEVEL};
 use crate::common::net::NetSystems;
 use crate::common::player_settings::{ClientSettings, PlayerSettings};
 use crate::common::round_settings::{BotSkill, RoundSettings, ServerListing, Setting};
@@ -99,6 +99,11 @@ pub enum Reply {
     Unbanned { name: String },
     /// The list could not be read or written, so nothing changed.
     NotSaved { error: String },
+    /// Nobody connected or listed has the name, so the server's auth service is asked; the line is
+    /// answered again when it replies.
+    LookingUp { name: String, url: String },
+    NoSuchAccount { name: String, url: String },
+    LookupFailed { name: String, error: String },
 }
 
 /// A [`Reply`] on the machine that made or received it. `to` is the client it is owed to;
@@ -120,6 +125,7 @@ impl Reply {
                 | Reply::Deopped { .. }
                 | Reply::Banned { .. }
                 | Reply::Unbanned { .. }
+                | Reply::LookingUp { .. }
         )
     }
 
@@ -148,6 +154,9 @@ impl Reply {
             Reply::Banned { name } => get!("console.replies.banned", "name", name),
             Reply::Unbanned { name } => get!("console.replies.unbanned", "name", name),
             Reply::NotSaved { error } => get!("console.replies.not_saved", "error", error),
+            Reply::LookingUp { name, url } => get!("console.replies.looking_up", "name", name, "url", url),
+            Reply::NoSuchAccount { name, url } => get!("console.replies.no_such_account", "name", name, "url", url),
+            Reply::LookupFailed { name, error } => get!("console.replies.lookup_failed", "name", name, "error", error),
         }
     }
 }
@@ -178,9 +187,9 @@ struct Person {
     id: Option<PlayerId>,
     /// Empty is unnamed, whom only `@me` reaches.
     name: String,
-    /// Their settings name, which the lists and the ban check use; a blank one is dealt a
-    /// scoreboard name in `name`, never here. Empty for a bot.
-    account: String,
+    /// Who they are to the lists ([`crate::common::kick::who_is`]): never a scoreboard name dealt
+    /// for a blank one. `None` for a bot, and on an auth server for somebody not yet verified.
+    who: Option<Who>,
     /// Their link entity on the server; `None` for the player at this machine and for a bot.
     link: Option<Entity>,
     /// At this machine.
@@ -217,37 +226,68 @@ enum Deed {
     Kill { id: PlayerId, explode: bool, source: DamageSource, name: String, quiet: bool },
     Set(Setting),
     Kick { link: Entity, name: String },
-    Op { name: String, level: u8 },
-    Deop { name: String },
-    /// `links`: every connected client of that name, to kick.
-    Ban { name: String, reason: String, by_level: u8, links: Vec<Entity> },
-    Unban { name: String },
+    Op { who: Who, level: u8 },
+    Deop { who: Who },
+    /// `links`: every connected client who it is, to kick.
+    Ban { who: Who, reason: String, by_level: u8, links: Vec<Entity> },
+    Unban { who: Who },
+    /// Asks the server's auth service for the account with this name.
+    LookUp { name: String },
 }
 
-/// The name as a connected person's settings spell it, else as typed, and every person whose
-/// settings name it is.
-fn named(people: &[Person], typed: &str) -> Result<(String, Vec<usize>), Reply> {
+/// How a reply names somebody on the lists: an account with its id too, so an operator can see
+/// which account it was.
+fn shown(who: &Who) -> String {
+    match who {
+        Who::Name(name) => name.trim().to_owned(),
+        Who::Account { id, name, .. } => format!("{} ({id})", name.trim()),
+    }
+}
+
+/// Who a typed name is, and every connected person it is.
+enum Named {
+    Found { who: Who, matching: Vec<usize> },
+    /// On an auth server, nobody connected or listed has the name.
+    LookUp(String),
+}
+
+/// In order: a connected person of that name, an entry in either list (on an auth server, one
+/// from its service), the account the service answered for this line, else a lookup there. On a
+/// server without auth, the name as typed.
+fn named(people: &[Person], typed: &str, lists: &Lists) -> Result<Named, Reply> {
     let typed = typed.trim();
     if typed.is_empty() {
         return Err(Reply::NoName);
     }
     let matching: Vec<usize> = (0..people.len())
-        .filter(|&person| !people[person].account.trim().is_empty() && live_config::same_name(&people[person].account, typed))
+        .filter(|&person| people[person].who.as_ref().is_some_and(|who| live_config::same_name(who.name(), typed)))
         .collect();
-    let name = matching.first().map_or_else(|| typed.to_owned(), |&person| people[person].account.trim().to_owned());
-    Ok((name, matching))
+    if let Some(who) = matching.first().and_then(|&person| people[person].who.clone()) {
+        return Ok(Named::Found { who, matching });
+    }
+    let Some(issuer) = lists.issuer.as_deref() else {
+        return Ok(Named::Found { who: Who::Name(typed.to_owned()), matching });
+    };
+    let listed = lists.operators.account_named(typed, issuer).or_else(|| lists.bans.account_named(typed, issuer));
+    match listed.or_else(|| lists.looked_up.clone()) {
+        Some(who) => Ok(Named::Found { who, matching }),
+        None => Ok(Named::LookUp(typed.to_owned())),
+    }
 }
 
-/// By their settings name: a blank one, dealt a scoreboard name, is nobody's.
 fn operator_level(person: &Person, lists: Option<&Lists>) -> Option<u8> {
-    lists?.operators.level_of(&person.account).filter(|_| !person.account.trim().is_empty())
+    lists?.operators.level_of(person.who.as_ref()?)
 }
 
-/// The operator and ban lists as read for one frame's lines.
+/// The operator and ban lists as read for one frame's lines, and what they are matched by.
 #[derive(Default)]
 struct Lists {
     operators: OperatorsFile,
     bans: BansFile,
+    /// The server's auth service when it is active, so the lists are by account.
+    issuer: Option<String>,
+    /// The account the service answered for the line being decided.
+    looked_up: Option<Who>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -353,37 +393,37 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Opt
         }
         CommandId::Op | CommandId::Deop | CommandId::Ban | CommandId::Unban => {
             let Some(lists) = lists else { return vec![Err(Reply::NoLiveConfig)] };
-            let operators = &lists.operators;
-            let (name, matching) = match named(people, invocation.text("user")) {
-                Ok(found) => found,
+            let (who, matching) = match named(people, invocation.text("user"), lists) {
+                Ok(Named::Found { who, matching }) => (who, matching),
+                Ok(Named::LookUp(name)) => return vec![Ok(Deed::LookUp { name })],
                 Err(refusal) => return vec![Err(refusal)],
             };
             let theirs = match matching.iter().any(|&person| people[person].host) {
                 true => Some(HOST_LEVEL),
-                false => operators.level_of(&name),
+                false => lists.operators.level_of(&who),
             };
             let outranked = !sender.outranks(theirs) && command.id != CommandId::Unban;
             vec![match command.id {
-                _ if outranked => Err(Reply::Outranks { name }),
+                _ if outranked => Err(Reply::Outranks { name: shown(&who) }),
                 CommandId::Op => {
                     let level: u8 = invocation.choice("level").parse().expect("an operator level that is no number");
                     match sender.outranks(Some(level)) {
-                        true => Ok(Deed::Op { name, level }),
+                        true => Ok(Deed::Op { who, level }),
                         false => Err(Reply::LevelTooHigh { level }),
                     }
                 }
-                CommandId::Deop if theirs.is_none() => Err(Reply::NotAnOperator { name }),
-                CommandId::Deop => Ok(Deed::Deop { name }),
+                CommandId::Deop if theirs.is_none() => Err(Reply::NotAnOperator { name: shown(&who) }),
+                CommandId::Deop => Ok(Deed::Deop { who }),
                 CommandId::Ban => {
                     let links = matching.iter().filter_map(|&person| people[person].link).collect();
                     let by_level = sender.level.expect("a host command from somebody with no level");
-                    Ok(Deed::Ban { name, reason: invocation.text("reason").trim().to_owned(), by_level, links })
+                    Ok(Deed::Ban { who, reason: invocation.text("reason").trim().to_owned(), by_level, links })
                 }
                 // Lifted only by the level that set the ban, or a higher one.
-                _ => match lists.bans.lift_level(&name) {
-                    None => Err(Reply::NotBanned { name }),
-                    Some(needed) if sender.level.is_some_and(|ours| ours <= needed) => Ok(Deed::Unban { name }),
-                    Some(_) => Err(Reply::Outranks { name }),
+                _ => match lists.bans.lift_level(&who) {
+                    None => Err(Reply::NotBanned { name: shown(&who) }),
+                    Some(needed) if sender.level.is_some_and(|ours| ours <= needed) => Ok(Deed::Unban { who }),
+                    Some(_) => Err(Reply::Outranks { name: shown(&who) }),
                 },
             }]
         }
@@ -398,8 +438,14 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Opt
 struct People<'w, 's> {
     us: Option<Res<'w, OurIdentity>>,
     our_settings: Option<Res<'w, PlayerSettings>>,
-    links: Query<'w, 's, (Entity, Option<&'static Identity>, Option<&'static ClientSettings>), (With<ClientOf>, With<crate::common::auth::join::Admitted>, Without<Leaving>)>,
+    links: Query<
+        'w,
+        's,
+        (Entity, Option<&'static Identity>, Option<&'static ClientSettings>, Option<&'static crate::common::auth::join::Verified>),
+        (With<ClientOf>, With<crate::common::auth::join::Admitted>, Without<Leaving>),
+    >,
     standings: Query<'w, 's, &'static Standing>,
+    auth: Option<Res<'w, crate::common::auth::join::ServerAuth>>,
     #[cfg(not(target_arch = "wasm32"))]
     hosts: Query<'w, 's, (), With<crate::server::HostLink>>,
 }
@@ -419,20 +465,22 @@ impl People<'_, '_> {
     fn everyone(&self) -> Vec<Person> {
         let standing_name = |id: PlayerId| self.standings.iter().find(|standing| standing.id == id).map(|standing| standing.name.clone());
         let mut people = Vec::new();
+        let auth = self.auth.as_deref();
         if let Some(us) = self.us.as_deref() {
             let name = standing_name(us.0.id).unwrap_or_else(|| self.our_settings.as_deref().map(|settings| settings.name.clone()).unwrap_or_default());
-            let account = self.our_settings.as_deref().map(|settings| settings.name.clone()).unwrap_or_default();
-            people.push(Person { id: Some(us.0.id), name, account, link: None, local: true, host: true });
+            let settings = self.our_settings.as_deref().map(|settings| ClientSettings(settings.clone()));
+            let who = crate::common::kick::who_is(auth, settings.as_ref(), None);
+            people.push(Person { id: Some(us.0.id), name, who, link: None, local: true, host: true });
         }
-        for (link, who, settings) in &self.links {
-            let id = who.map(|who| who.id);
+        for (link, identity, settings, verified) in &self.links {
+            let id = identity.map(|identity| identity.id);
             let name = id.and_then(standing_name).unwrap_or_else(|| settings.map(|settings| settings.0.name.clone()).unwrap_or_default());
-            let account = settings.map(|settings| settings.0.name.clone()).unwrap_or_default();
-            people.push(Person { id, name, account, link: Some(link), local: false, host: self.is_host_link(link) });
+            let who = crate::common::kick::who_is(auth, settings, verified);
+            people.push(Person { id, name, who, link: Some(link), local: false, host: self.is_host_link(link) });
         }
         for standing in &self.standings {
             if !people.iter().any(|person| person.id == Some(standing.id)) {
-                people.push(Person { id: Some(standing.id), name: standing.name.clone(), account: String::new(), link: None, local: false, host: false });
+                people.push(Person { id: Some(standing.id), name: standing.name.clone(), who: None, link: None, local: false, host: false });
             }
         }
         people
@@ -453,16 +501,34 @@ fn run_commands(
     mut answers: MessageWriter<Answer>,
     time: Res<Time<Real>>,
     mut recent: Local<HashMap<Entity, Recent>>,
-    mut warned: Local<(WarnOnce, WarnOnce)>,
+    (mut warned, mut lookups): (Local<(WarnOnce, WarnOnce)>, Local<Vec<Lookup>>),
 ) {
-    let mut lines: Vec<(Option<(Entity, PeerId)>, String)> = ours.read().map(|line| (None, line.0.clone())).collect();
+    let mut lines: Vec<(Option<(Entity, PeerId)>, String, Option<Who>)> = ours.read().map(|line| (None, line.0.clone(), None)).collect();
+    lookups.retain(|lookup| {
+        let to = lookup.from.map(|(_, peer)| peer);
+        let (name, url) = (lookup.name.clone(), lookup.url.to_string());
+        match lookup.answer.try_recv() {
+            Err(crossbeam_channel::TryRecvError::Empty) => return true,
+            Ok(Ok(Some(who))) => lines.push((lookup.from, lookup.line.clone(), Some(who))),
+            Ok(Ok(None)) => {
+                answers.write(Answer { to, reply: Reply::NoSuchAccount { name, url } });
+            }
+            Ok(Err(error)) => {
+                answers.write(Answer { to, reply: Reply::LookupFailed { name, error } });
+            }
+            Err(crossbeam_channel::TryRecvError::Disconnected) => {
+                answers.write(Answer { to, reply: Reply::LookupFailed { name, error: url } });
+            }
+        }
+        false
+    });
     let now = time.elapsed_secs();
     recent.retain(|link, _| receivers.contains(*link));
     for (link, mut receiver, remote) in &mut receivers {
         for line in receiver.receive().take(LINES_PER_FRAME) {
             let recent = recent.entry(link).or_default();
             if recent.may_send(now) {
-                lines.push((Some((link, remote.0)), line.0));
+                lines.push((Some((link, remote.0)), line.0, None));
             } else if !std::mem::replace(&mut recent.told, true) {
                 answers.write(Answer { to: Some(remote.0), reply: Reply::TooFast });
             }
@@ -474,11 +540,17 @@ fn run_commands(
     let everyone = people.everyone();
     // Read once a frame that has lines, so an edit made by hand counts from the next line.
     let (warned_operators, warned_bans) = &mut *warned;
-    let lists = live.as_deref().map(|live| Lists {
+    let service = people.auth.as_deref().and_then(|auth| auth.config.url()).cloned();
+    let mut lists = live.as_deref().map(|live| Lists {
         operators: warned_operators.read(live.operators(), "Reading nobody as an operator").unwrap_or_default(),
         bans: warned_bans.read(live.bans(), "Reading nobody as banned").unwrap_or_default(),
+        issuer: service.as_ref().map(ToString::to_string),
+        looked_up: None,
     });
-    for (from, line) in lines {
+    for (from, line, looked_up) in lines {
+        if let Some(lists) = lists.as_mut() {
+            lists.looked_up = looked_up;
+        }
         let line: String = line.chars().take(LINE_LIMIT).collect();
         let person = match from {
             None => everyone.iter().position(|person| person.local),
@@ -530,6 +602,13 @@ fn run_commands(
                     kicks.write(Kick { link, reason: KickReason::ByHost });
                     said.push(Reply::Kicked { name });
                 }
+                Ok(Deed::LookUp { name }) => match &service {
+                    Some(url) => {
+                        lookups.push(Lookup { from, line: line.clone(), name: name.clone(), url: url.clone(), answer: look_up(url, &name) });
+                        said.push(Reply::LookingUp { name, url: url.to_string() });
+                    }
+                    None => said.push(Reply::NoLiveConfig),
+                },
                 Ok(deed @ (Deed::Op { .. } | Deed::Deop { .. } | Deed::Ban { .. } | Deed::Unban { .. })) => {
                     let Some(live) = live.as_deref() else {
                         said.push(Reply::NoLiveConfig);
@@ -551,28 +630,62 @@ fn run_commands(
     }
 }
 
+/// A line waiting on the auth service's answer for a name it gives.
+struct Lookup {
+    from: Option<(Entity, PeerId)>,
+    line: String,
+    name: String,
+    url: auth_token::AuthUrl,
+    /// `Ok(None)`: the service has no account of that name.
+    answer: crossbeam_channel::Receiver<Result<Option<Who>, String>>,
+}
+
+/// `GET {url}/api/users?name=`, the service's public lookup.
+fn look_up(url: &auth_token::AuthUrl, name: &str) -> crossbeam_channel::Receiver<Result<Option<Who>, String>> {
+    #[derive(Deserialize)]
+    struct Found {
+        id: String,
+        name: String,
+    }
+    let (sender, answer) = crossbeam_channel::bounded(1);
+    let query: String = url::form_urlencoded::byte_serialize(name.as_bytes()).collect();
+    let request = ehttp::Request::get(url.join(&format!("/api/users?name={query}"))).with_timeout(Some(std::time::Duration::from_secs(10)));
+    let issuer = url.to_string();
+    ehttp::fetch(request, move |result| {
+        let found = result.and_then(|response| match response.status {
+            200 => serde_json::from_slice::<Found>(&response.bytes)
+                .map(|found| Some(Who::Account { issuer, id: found.id, name: found.name }))
+                .map_err(|error| error.to_string()),
+            404 => Ok(None),
+            status => Err(format!("HTTP {status}")),
+        });
+        let _ = sender.send(found);
+    });
+    answer
+}
+
 /// Written to the file before it answers, so a reply means the change is on disk.
 fn change_the_lists(live: &LiveConfig, deed: Deed, kicks: &mut MessageWriter<Kick>) -> Reply {
     let saved = |result: Result<Reply, String>| result.unwrap_or_else(|error| Reply::NotSaved { error });
     match deed {
-        Deed::Op { name, level } => saved(live.set_operator(&name, level).map(|()| Reply::Opped { name, level })),
-        Deed::Deop { name } => saved(live.remove_operator(&name).map(|had| match had {
-            true => Reply::Deopped { name },
-            false => Reply::NotAnOperator { name },
+        Deed::Op { who, level } => saved(live.set_operator(&who, level).map(|()| Reply::Opped { name: shown(&who), level })),
+        Deed::Deop { who } => saved(live.remove_operator(&who).map(|had| match had {
+            true => Reply::Deopped { name: shown(&who) },
+            false => Reply::NotAnOperator { name: shown(&who) },
         })),
-        Deed::Ban { name, reason, by_level, links } => {
-            let written = live.add_ban(&name, &Ban { reason: reason.clone(), until: Until::Forever, by_level: Some(by_level) });
+        Deed::Ban { who, reason, by_level, links } => {
+            let written = live.add_ban(&who, &Ban { reason: reason.clone(), until: Until::Forever, by_level: Some(by_level) });
             // The kick does not wait on the disk.
             for link in links {
                 kicks.write(Kick { link, reason: KickReason::Banned { reason: reason.clone() } });
             }
-            saved(written.map(|()| Reply::Banned { name }))
+            saved(written.map(|()| Reply::Banned { name: shown(&who) }))
         }
-        Deed::Unban { name } => saved(live.remove_bans(&name).map(|had| match had {
-            true => Reply::Unbanned { name },
-            false => Reply::NotBanned { name },
+        Deed::Unban { who } => saved(live.remove_bans(&who).map(|had| match had {
+            true => Reply::Unbanned { name: shown(&who) },
+            false => Reply::NotBanned { name: shown(&who) },
         })),
-        Deed::Kill { .. } | Deed::Set(_) | Deed::Kick { .. } => unreachable!("not a change to the lists"),
+        Deed::Kill { .. } | Deed::Set(_) | Deed::Kick { .. } | Deed::LookUp { .. } => unreachable!("not a change to the lists"),
     }
 }
 
@@ -688,7 +801,7 @@ mod tests {
     use super::*;
 
     fn person(id: u64, name: &str) -> Person {
-        Person { id: Some(PlayerId(id)), name: name.to_owned(), account: name.to_owned(), link: None, local: false, host: false }
+        Person { id: Some(PlayerId(id)), name: name.to_owned(), who: Some(Who::Name(name.to_owned())), link: None, local: false, host: false }
     }
 
     /// The host at this machine, a client, a second client with the first's name in another
@@ -714,7 +827,7 @@ mod tests {
     }
 
     fn ask_with(line: &str, sender: Sender, people: &[Person], operators: &OperatorsFile) -> Vec<Result<Deed, Reply>> {
-        ask_lists(line, sender, people, &Lists { operators: operators.clone(), bans: BansFile::default() })
+        ask_lists(line, sender, people, &Lists { operators: operators.clone(), ..default() })
     }
 
     fn ask_lists(line: &str, sender: Sender, people: &[Person], lists: &Lists) -> Vec<Result<Deed, Reply>> {
@@ -725,7 +838,8 @@ mod tests {
         BansFile {
             users: vec![live_config::BannedUser {
                 name: name.into(),
-                uuid: String::new(),
+                issuer: None,
+                id: String::new(),
                 bans: vec![Ban { reason: String::new(), until: Until::Forever, by_level }],
             }],
         }
@@ -733,7 +847,7 @@ mod tests {
 
     fn operators(levels: &[(&str, u8)]) -> OperatorsFile {
         OperatorsFile {
-            users: levels.iter().map(|(name, level)| live_config::Operator { name: (*name).into(), uuid: String::new(), level: *level }).collect(),
+            users: levels.iter().map(|(name, level)| live_config::Operator { name: (*name).into(), issuer: None, id: String::new(), level: *level }).collect(),
         }
     }
 
@@ -837,11 +951,11 @@ mod tests {
         let (people, link) = people(&mut world);
         let ops = operators(&[("Ada Lovelace", 2), ("Grace", 1), ("Linus", 3)]);
         let ada = Sender { person: Some(1), level: Some(2) };
-        assert_eq!(ask_with("op Grace 1", HOST, &people, &ops), vec![Ok(Deed::Op { name: "Grace".into(), level: 1 })]);
-        assert_eq!(ask_with("op Newcomer 3", ada, &people, &ops), vec![Ok(Deed::Op { name: "Newcomer".into(), level: 3 })]);
+        assert_eq!(ask_with("op Grace 1", HOST, &people, &ops), vec![Ok(Deed::Op { who: Who::Name("Grace".into()), level: 1 })]);
+        assert_eq!(ask_with("op Newcomer 3", ada, &people, &ops), vec![Ok(Deed::Op { who: Who::Name("Newcomer".into()), level: 3 })]);
         assert_eq!(ask_with("op Newcomer 2", ada, &people, &ops), vec![Err(Reply::LevelTooHigh { level: 2 })]);
         assert_eq!(ask_with("op linus 1", ada, &people, &ops), vec![Err(Reply::LevelTooHigh { level: 1 })]);
-        assert_eq!(ask_with("deop Linus", ada, &people, &ops), vec![Ok(Deed::Deop { name: "Linus".into() })]);
+        assert_eq!(ask_with("deop Linus", ada, &people, &ops), vec![Ok(Deed::Deop { who: Who::Name("Linus".into()) })]);
         assert_eq!(ask_with("deop Grace", ada, &people, &ops), vec![Err(Reply::Outranks { name: "Grace".into() })]);
         assert_eq!(ask_with(r#"deop "Ada Lovelace""#, ada, &people, &ops), vec![Err(Reply::Outranks { name: "Ada Lovelace".into() })]);
         assert_eq!(ask_with("deop Nobody", ada, &people, &ops), vec![Err(Reply::NotAnOperator { name: "Nobody".into() })]);
@@ -849,14 +963,14 @@ mod tests {
         assert_eq!(ask_with("ban Host", ada, &people, &ops), vec![Err(Reply::Outranks { name: "Host".into() })]);
         assert_eq!(
             ask_with(r#"ban "ada lovelace" "Too good""#, HOST, &people, &ops),
-            vec![Ok(Deed::Ban { name: "Ada Lovelace".into(), reason: "Too good".into(), by_level: HOST_LEVEL, links: vec![link] })],
+            vec![Ok(Deed::Ban { who: Who::Name("Ada Lovelace".into()), reason: "Too good".into(), by_level: HOST_LEVEL, links: vec![link] })],
         );
-        let lists = |bans| Lists { operators: OperatorsFile::default(), bans };
+        let lists = |bans| Lists { bans, ..default() };
         let three = Sender { person: Some(1), level: Some(3) };
-        assert_eq!(ask_lists("unban Grace", three, &people, &lists(banned("grace", Some(3)))), vec![Ok(Deed::Unban { name: "Grace".into() })]);
+        assert_eq!(ask_lists("unban Grace", three, &people, &lists(banned("grace", Some(3)))), vec![Ok(Deed::Unban { who: Who::Name("Grace".into()) })]);
         assert_eq!(ask_lists("unban Grace", three, &people, &lists(banned("grace", Some(HOST_LEVEL)))), vec![Err(Reply::Outranks { name: "Grace".into() })]);
         assert_eq!(ask_lists("unban Grace", three, &people, &lists(banned("grace", None))), vec![Err(Reply::Outranks { name: "Grace".into() })]);
-        assert_eq!(ask_lists("unban Grace", HOST, &people, &lists(banned("grace", None))), vec![Ok(Deed::Unban { name: "Grace".into() })]);
+        assert_eq!(ask_lists("unban Grace", HOST, &people, &lists(banned("grace", None))), vec![Ok(Deed::Unban { who: Who::Name("Grace".into()) })]);
         assert_eq!(ask_lists("unban Grace", HOST, &people, &lists(BansFile::default())), vec![Err(Reply::NotBanned { name: "Grace".into() })]);
         assert_eq!(ask_with("ban \"\"", HOST, &people, &ops), vec![Err(Reply::NoName)]);
         assert_eq!(decide(&console::parse("ban Ada").unwrap().unwrap(), HOST, &people, None), vec![Err(Reply::NoLiveConfig)]);
@@ -870,16 +984,92 @@ mod tests {
         let link = world.spawn_empty().id();
         let people = vec![
             Person { local: true, host: true, ..person(1, "Host") },
-            Person { link: Some(link), account: String::new(), ..person(2, "Grackle") },
+            Person { link: Some(link), who: None, ..person(2, "Grackle") },
         ];
-        let lists = Lists { operators: operators(&[("Grackle", 1)]), bans: BansFile::default() };
+        let lists = Lists { operators: operators(&[("Grackle", 1)]), ..default() };
         assert_eq!(operator_level(&people[1], Some(&lists)), None, "a dealt name lent an operator's level");
-        assert_eq!(operator_level(&Person { account: "grackle".into(), ..people[1].clone() }, Some(&lists)), Some(1));
+        assert_eq!(operator_level(&Person { who: Some(Who::Name("grackle".into())), ..people[1].clone() }, Some(&lists)), Some(1));
         assert_eq!(
             ask("ban Grackle", HOST, &people),
-            vec![Ok(Deed::Ban { name: "Grackle".into(), reason: String::new(), by_level: HOST_LEVEL, links: vec![] })],
+            vec![Ok(Deed::Ban { who: Who::Name("Grackle".into()), reason: String::new(), by_level: HOST_LEVEL, links: vec![] })],
             "the blank-named client was kicked under a name it does not connect with",
         );
+    }
+
+    /// Fails if, on an auth server, a typed name is believed as a name, a listed or connected
+    /// account is not found by its name, or a name nobody has is not looked up at the service.
+    #[test]
+    fn on_an_auth_server_a_name_is_an_account() {
+        let mut world = World::new();
+        let link = world.spawn_empty().id();
+        let issuer = "https://accounts.example";
+        let account = |id: &str, name: &str| Who::Account { issuer: issuer.into(), id: id.into(), name: name.into() };
+        let people = vec![
+            Person { local: true, host: true, who: None, ..person(1, "Host") },
+            Person { link: Some(link), who: Some(account("id-ada", "Ada")), ..person(2, "Ada") },
+        ];
+        let grace = live_config::Operator { name: "Grace".into(), issuer: Some(issuer.into()), id: "id-grace".into(), level: 3 };
+        let by_name = live_config::Operator { name: "Linus".into(), issuer: None, id: String::new(), level: 3 };
+        let lists = Lists { operators: OperatorsFile { users: vec![grace, by_name] }, issuer: Some(issuer.into()), ..default() };
+        assert_eq!(ask_lists("ban ada", HOST, &people, &lists), vec![Ok(Deed::Ban { who: account("id-ada", "Ada"), reason: String::new(), by_level: HOST_LEVEL, links: vec![link] })]);
+        assert_eq!(ask_lists("deop grace", HOST, &people, &lists), vec![Ok(Deed::Deop { who: account("id-grace", "Grace") })]);
+        assert_eq!(ask_lists("deop Linus", HOST, &people, &lists), vec![Ok(Deed::LookUp { name: "Linus".into() })], "a name-only entry was believed");
+        let found = Lists { looked_up: Some(account("id-linus", "Linus")), ..lists };
+        assert_eq!(ask_lists("op Linus 2", HOST, &people, &found), vec![Ok(Deed::Op { who: account("id-linus", "Linus"), level: 2 })]);
+        assert_eq!(shown(&account("id-linus", "Linus")), "Linus (id-linus)");
+    }
+
+    /// A service on loopback that answers `/api/users?name=Linus` with an account and any other
+    /// name with a 404.
+    fn fake_lookup_service() -> auth_token::AuthUrl {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buffer = [0u8; 2048];
+                let read = stream.read(&mut buffer).unwrap_or(0);
+                let request = String::from_utf8_lossy(&buffer[..read]);
+                let (status, body) = match request.starts_with("GET /api/users?name=Linus ") {
+                    true => ("200 OK", r#"{"id":"id-linus","name":"Linus"}"#),
+                    false => ("404 Not Found", r#"{"error":"no_such_user"}"#),
+                };
+                let _ = write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        auth_token::AuthUrl::parse(&format!("http://127.0.0.1:{port}")).unwrap()
+    }
+
+    /// Fails if a name nobody connected or listed has is not looked up at the server's service,
+    /// the line is not answered again with the account once it replies, or a name the service
+    /// lacks is not said to be unknown.
+    #[test]
+    fn a_name_is_looked_up_at_the_auth_service() {
+        let dir = std::env::temp_dir().join(format!("grackle_console_lookup_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let url = fake_lookup_service();
+        let mut app = App::new();
+        app.add_plugins(ConsolePlugin);
+        app.insert_resource(OurIdentity(Identity { id: PlayerId(1), seat: default(), color: 0, class: None }));
+        app.insert_resource(LiveConfig { dir: dir.clone() });
+        app.insert_resource(crate::common::auth::join::ServerAuth::new(auth_token::AuthConfig::Active { url: url.clone() }));
+        app.world_mut().write_message(ConsoleLine("ban Linus".into()));
+        app.world_mut().write_message(ConsoleLine("ban Nobody".into()));
+        let mut said = Vec::new();
+        let start = std::time::Instant::now();
+        while said.len() < 4 && start.elapsed().as_secs() < 10 {
+            app.update();
+            said.extend(app.world_mut().resource_mut::<Messages<Answer>>().drain().map(|answer| answer.reply));
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let url = url.to_string();
+        assert_eq!(said[..2], [Reply::LookingUp { name: "Linus".into(), url: url.clone() }, Reply::LookingUp { name: "Nobody".into(), url: url.clone() }]);
+        assert!(said.contains(&Reply::Banned { name: "Linus (id-linus)".into() }), "{said:?}");
+        assert!(said.contains(&Reply::NoSuchAccount { name: "Nobody".into(), url: url.clone() }), "{said:?}");
+        let linus = Who::Account { issuer: url, id: "id-linus".into(), name: "Linus".into() };
+        assert!(LiveConfig { dir: dir.clone() }.bans().unwrap().ban_of(&linus, live_config::now()).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Fails if a ban is not on disk before its reply, or does not kick who it names.
@@ -898,8 +1088,8 @@ mod tests {
         let said: Vec<Reply> = app.world_mut().resource_mut::<Messages<Answer>>().drain().map(|answer| answer.reply).collect();
         assert_eq!(said, vec![Reply::Banned { name: "Mallory".into() }, Reply::Opped { name: "Ada".into(), level: 1 }]);
         let live = LiveConfig { dir: dir.clone() };
-        assert_eq!(live.bans().unwrap().ban_of("mallory", live_config::now()).map(|ban| ban.reason.clone()), Some("Spawn camping".into()));
-        assert_eq!(live.operators().unwrap().level_of("ada"), Some(1));
+        assert_eq!(live.bans().unwrap().ban_of(&Who::Name("mallory".into()), live_config::now()).map(|ban| ban.reason.clone()), Some("Spawn camping".into()));
+        assert_eq!(live.operators().unwrap().level_of(&Who::Name("ada".into())), Some(1));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

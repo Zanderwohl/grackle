@@ -421,7 +421,7 @@ fn open_link_for_role(
         Option<Res<crate::server::HostIo>>,
     ),
     nobody_here: Option<Res<crate::game::respawn::NobodyHere>>,
-    (player, live): (Option<Res<crate::common::player_settings::PlayerSettings>>, Option<Res<crate::common::live_config::LiveConfig>>),
+    (netcode_key, live, auth): (crate::common::auth::join::NetcodeKey, Option<Res<crate::common::live_config::LiveConfig>>, Option<Res<crate::common::auth::join::ServerAuth>>),
     mut lost: MessageWriter<LinkLost>,
 ) {
     if !closing.is_empty() {
@@ -466,7 +466,8 @@ fn open_link_for_role(
                         server_addr_check: false,
                         // An `Arc` because Lightyear's hook takes one.
                         connection_request_handler: live.as_deref().map(|live| {
-                            std::sync::Arc::new(crate::common::live_config::BanGate::new(live.clone()))
+                            let issuer = auth.as_deref().and_then(|auth| auth.config.url()).map(ToString::to_string);
+                            std::sync::Arc::new(crate::common::live_config::BanGate::new(live.clone(), issuer))
                                 as std::sync::Arc<dyn lightyear::connection::shared::ConnectionRequestHandler>
                         }),
                         ..default()
@@ -551,8 +552,9 @@ fn open_link_for_role(
                     return;
                 }
             };
-            // Carries the name's hash, so a server can refuse a banned name before it connects.
-            let client_id = crate::common::live_config::client_id_for(player.as_deref().map_or("", |player| player.name.as_str()));
+            // Carries the hash of the name or account id, so a server can refuse a banned user
+            // before it connects.
+            let client_id = crate::common::live_config::client_id_for(&netcode_key.for_server(host, *port));
             let netcode = match NetcodeClient::new(
                 Authentication::Manual {
                     server_addr: address,

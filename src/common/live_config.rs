@@ -3,8 +3,10 @@
 //! these are read again whenever they are asked about (a console command, a connection) and
 //! written as soon as a command changes them, so an operator can edit them while the server runs.
 //!
-//! A user is named by `name` for now, matched without regard to case or surrounding spaces;
-//! `uuid` is kept for when accounts exist, and is not read yet.
+//! On a server whose auth is active a user is their account, `issuer` and `id`, and an entry with
+//! no `issuer` matches nobody, since a name alone proves nothing there; on any other server a user
+//! is their `name`, matched without regard to case or surrounding spaces ([`Who`]). `name` is kept
+//! up to date with the account's name, for people reading the file.
 
 use std::path::{Path, PathBuf};
 
@@ -26,11 +28,15 @@ const OPERATORS_TEMPLATE: &str = "\
 #
 # Level 1 is the highest and 3 the lowest. An operator may give or take only levels below their
 # own, so the first level 1 operator is written here by hand. Every operator may use every host
-# command. `uuid` is not read yet.
+# command.
+#
+# On a server whose players sign in, a user is their account at `issuer`, and an entry without one
+# matches nobody; `op Ada` in the console fills both in. On any other server a user is their `name`.
 #
 # [[users]]
 # name = \"Ada\"
-# uuid = \"\"
+# issuer = \"https://accounts.example\"
+# id = \"0193b3f2-6c1e-7d4a-9b1f-2a6e8c0d4f17\"
 # level = 1
 ";
 
@@ -40,11 +46,16 @@ const BANS_TEMPLATE: &str = "\
 #
 # `until` is a Unix time in seconds, or \"forever\". A ban that has run out is kept and ignored.
 # `by_level` is the operator level that set it (0 is the host); `unban` needs that level or a
-# higher one, and a ban without it needs level 1. `uuid` is not read yet.
+# higher one, and a ban without it needs level 1.
+#
+# On a server whose players sign in, a user is their account at `issuer`, and an entry without one
+# matches nobody; `ban Mallory` in the console fills both in. On any other server a user is their
+# `name`.
 #
 # [[users]]
 # name = \"Mallory\"
-# uuid = \"\"
+# issuer = \"https://accounts.example\"
+# id = \"0193b3f2-0000-7d4a-9b1f-2a6e8c0d4f17\"
 # bans = [
 #     { reason = \"Spawn camping\", until = 1798761600 },
 #     { reason = \"Cheating\", until = \"forever\", by_level = 2 },
@@ -72,7 +83,9 @@ pub struct OperatorsFile {
 pub struct Operator {
     pub name: String,
     #[serde(default)]
-    pub uuid: String,
+    pub issuer: Option<String>,
+    #[serde(default)]
+    pub id: String,
     /// 1 to [`LOWEST_LEVEL`]; any other value is no operator at all.
     pub level: u8,
 }
@@ -87,9 +100,55 @@ pub struct BansFile {
 pub struct BannedUser {
     pub name: String,
     #[serde(default)]
-    pub uuid: String,
+    pub issuer: Option<String>,
+    #[serde(default)]
+    pub id: String,
     #[serde(default)]
     pub bans: Vec<Ban>,
+}
+
+/// Who somebody is to this server's lists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Who {
+    /// On a server whose auth is inactive.
+    Name(String),
+    /// On a server whose auth is active; `name` is the account's current name.
+    Account { issuer: String, id: String, name: String },
+}
+
+impl Who {
+    pub fn name(&self) -> &str {
+        match self {
+            Who::Name(name) | Who::Account { name, .. } => name,
+        }
+    }
+
+    fn is(&self, name: &str, issuer: Option<&str>, id: &str) -> bool {
+        match self {
+            Who::Name(ours) => same_name(ours, name),
+            Who::Account { issuer: ours, id: our_id, .. } => issuer == Some(ours.as_str()) && id == our_id,
+        }
+    }
+
+    /// The key that [`client_id_for`] hashes for them.
+    pub fn netcode_key(&self) -> &str {
+        match self {
+            Who::Name(name) => name,
+            Who::Account { id, .. } => id,
+        }
+    }
+}
+
+impl Operator {
+    fn is(&self, who: &Who) -> bool {
+        who.is(&self.name, self.issuer.as_deref(), &self.id)
+    }
+}
+
+impl BannedUser {
+    fn is(&self, who: &Who) -> bool {
+        who.is(&self.name, self.issuer.as_deref(), &self.id)
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -152,36 +211,48 @@ pub fn now() -> i64 {
 }
 
 impl OperatorsFile {
-    /// The highest level (smallest number) among entries with this name.
-    pub fn level_of(&self, name: &str) -> Option<u8> {
-        self.users
-            .iter()
-            .filter(|user| same_name(&user.name, name) && (1..=LOWEST_LEVEL).contains(&user.level))
-            .map(|user| user.level)
-            .min()
+    /// The highest level (smallest number) among their entries.
+    pub fn level_of(&self, who: &Who) -> Option<u8> {
+        self.users.iter().filter(|user| user.is(who) && (1..=LOWEST_LEVEL).contains(&user.level)).map(|user| user.level).min()
+    }
+
+    /// The account an entry under `name` from `issuer` is for, so the console can name somebody
+    /// who is not connected.
+    pub fn account_named(&self, name: &str, issuer: &str) -> Option<Who> {
+        account_named(self.users.iter().map(|user| (&user.name, user.issuer.as_deref(), &user.id)), name, issuer)
     }
 }
 
 impl BansFile {
-    pub fn ban_of(&self, name: &str, now: i64) -> Option<&Ban> {
-        self.users.iter().filter(|user| same_name(&user.name, name)).flat_map(|user| &user.bans).find(|ban| ban.holds_at(now))
+    pub fn ban_of(&self, who: &Who, now: i64) -> Option<&Ban> {
+        self.users.iter().filter(|user| user.is(who)).flat_map(|user| &user.bans).find(|ban| ban.holds_at(now))
     }
 
-    /// The level `unban` needs to lift every ban on `name`, in force or not: the highest of the
+    /// The level `unban` needs to lift every ban on them, in force or not: the highest of the
     /// levels that set them. `None` if they have none.
-    pub fn lift_level(&self, name: &str) -> Option<u8> {
-        self.users
-            .iter()
-            .filter(|user| same_name(&user.name, name))
-            .flat_map(|user| &user.bans)
-            .map(|ban| ban.by_level.unwrap_or(HAND_WRITTEN_BAN_LEVEL))
-            .min()
+    pub fn lift_level(&self, who: &Who) -> Option<u8> {
+        self.users.iter().filter(|user| user.is(who)).flat_map(|user| &user.bans).map(|ban| ban.by_level.unwrap_or(HAND_WRITTEN_BAN_LEVEL)).min()
     }
 
-    /// The netcode name hashes ([`name_hash`]) of every user with a ban in force.
-    fn banned_hashes(&self, now: i64) -> Vec<u32> {
-        self.users.iter().filter(|user| user.bans.iter().any(|ban| ban.holds_at(now))).map(|user| name_hash(&user.name)).collect()
+    pub fn account_named(&self, name: &str, issuer: &str) -> Option<Who> {
+        account_named(self.users.iter().map(|user| (&user.name, user.issuer.as_deref(), &user.id)), name, issuer)
     }
+
+    /// The netcode hashes ([`name_hash`]) of every user with a ban in force: of their account id
+    /// when `issuer` is the server's auth service, else of their name.
+    fn banned_hashes(&self, issuer: Option<&str>, now: i64) -> Vec<u32> {
+        let banned = self.users.iter().filter(|user| user.bans.iter().any(|ban| ban.holds_at(now)));
+        match issuer {
+            Some(issuer) => banned.filter(|user| user.issuer.as_deref() == Some(issuer) && !user.id.is_empty()).map(|user| name_hash(&user.id)).collect(),
+            None => banned.map(|user| name_hash(&user.name)).collect(),
+        }
+    }
+}
+
+fn account_named<'a>(mut entries: impl Iterator<Item = (&'a String, Option<&'a str>, &'a String)>, name: &str, issuer: &str) -> Option<Who> {
+    entries
+        .find(|(entry, from, id)| same_name(entry, name) && *from == Some(issuer) && !id.is_empty())
+        .map(|(name, _, id)| Who::Account { issuer: issuer.to_owned(), id: id.clone(), name: name.trim().to_owned() })
 }
 
 /// A missing file is an empty list; one that will not read is an error, so it is never written over.
@@ -221,20 +292,20 @@ impl LiveConfig {
         Ok(())
     }
 
-    pub fn set_operator(&self, name: &str, level: u8) -> Result<(), String> {
+    pub fn set_operator(&self, who: &Who, level: u8) -> Result<(), String> {
         edit::<OperatorsFile, _>(&self.operators_path(), OPERATORS_TEMPLATE, |users| {
-            entry(users, name)["level"] = toml_edit::value(i64::from(level));
+            entry(users, who)["level"] = toml_edit::value(i64::from(level));
         })
     }
 
-    /// Whether `name` was an operator.
-    pub fn remove_operator(&self, name: &str) -> Result<bool, String> {
-        edit::<OperatorsFile, _>(&self.operators_path(), OPERATORS_TEMPLATE, |users| take(users, name, "level"))
+    /// Whether they were an operator.
+    pub fn remove_operator(&self, who: &Who) -> Result<bool, String> {
+        edit::<OperatorsFile, _>(&self.operators_path(), OPERATORS_TEMPLATE, |users| take(users, who, "level"))
     }
 
-    pub fn add_ban(&self, name: &str, ban: &Ban) -> Result<(), String> {
+    pub fn add_ban(&self, who: &Who, ban: &Ban) -> Result<(), String> {
         edit::<BansFile, _>(&self.bans_path(), BANS_TEMPLATE, |users| {
-            let user = entry(users, name);
+            let user = entry(users, who);
             let mut written = toml_edit::InlineTable::new();
             written.insert("reason", ban.reason.as_str().into());
             written.insert(
@@ -260,35 +331,66 @@ impl LiveConfig {
         })
     }
 
-    /// Whether `name` had any ban, in force or not.
-    pub fn remove_bans(&self, name: &str) -> Result<bool, String> {
-        edit::<BansFile, _>(&self.bans_path(), BANS_TEMPLATE, |users| take(users, name, "bans"))
+    /// Whether they had any ban, in force or not.
+    pub fn remove_bans(&self, who: &Who) -> Result<bool, String> {
+        edit::<BansFile, _>(&self.bans_path(), BANS_TEMPLATE, |users| take(users, who, "bans"))
+    }
+
+    /// Writes an account's current name into its entries in both lists, where they spell it
+    /// otherwise. Reads first, so a connection writes nothing when nothing changed.
+    pub fn refresh_name(&self, who: &Who) -> Result<(), String> {
+        let Who::Account { name, .. } = who else { return Ok(()) };
+        if self.operators()?.users.iter().any(|user| user.is(who) && user.name.trim() != name) {
+            edit::<OperatorsFile, _>(&self.operators_path(), OPERATORS_TEMPLATE, |users| rename(users, who))?;
+        }
+        if self.bans()?.users.iter().any(|user| user.is(who) && user.name.trim() != name) {
+            edit::<BansFile, _>(&self.bans_path(), BANS_TEMPLATE, |users| rename(users, who))?;
+        }
+        Ok(())
     }
 }
 
-/// The first table naming `name`, made at the end if there is none.
-fn entry<'a>(users: &'a mut toml_edit::ArrayOfTables, name: &str) -> &'a mut toml_edit::Table {
-    let found = users.iter().position(|user| user.get("name").and_then(|item| item.as_str()).is_some_and(|named| same_name(named, name)));
+fn table_is(user: &toml_edit::Table, who: &Who) -> bool {
+    let text = |key: &str| user.get(key).and_then(|item| item.as_str());
+    who.is(text("name").unwrap_or_default(), text("issuer"), text("id").unwrap_or_default())
+}
+
+/// The first table for them, made at the end if there is none. An account's table takes its
+/// current name.
+fn entry<'a>(users: &'a mut toml_edit::ArrayOfTables, who: &Who) -> &'a mut toml_edit::Table {
+    let found = users.iter().position(|user| table_is(user, who));
     let index = found.unwrap_or_else(|| {
         let mut user = toml_edit::Table::new();
-        user["name"] = toml_edit::value(name.trim());
-        user["uuid"] = toml_edit::value("");
+        user["name"] = toml_edit::value(who.name().trim());
+        if let Who::Account { issuer, id, .. } = who {
+            user["issuer"] = toml_edit::value(issuer.as_str());
+            user["id"] = toml_edit::value(id.as_str());
+        }
         users.push(user);
         users.len() - 1
     });
-    users.get_mut(index).expect("an entry just found or made")
+    let user = users.get_mut(index).expect("an entry just found or made");
+    if matches!(who, Who::Account { .. }) && user.get("name").and_then(|item| item.as_str()) != Some(who.name().trim()) {
+        user["name"] = toml_edit::value(who.name().trim());
+    }
+    user
 }
 
-/// Removes `key` from every table naming `name`, and each table left with only a name and uuid.
-fn take(users: &mut toml_edit::ArrayOfTables, name: &str, key: &str) -> bool {
+fn rename(users: &mut toml_edit::ArrayOfTables, who: &Who) {
+    for user in users.iter_mut().filter(|user| table_is(user, who)) {
+        user["name"] = toml_edit::value(who.name().trim());
+    }
+}
+
+/// Removes `key` from every table for them, and each table left with nothing but who it is for.
+fn take(users: &mut toml_edit::ArrayOfTables, who: &Who, key: &str) -> bool {
     let mut had = false;
     let mut index = 0;
     while index < users.len() {
         let user = users.get_mut(index).expect("in range");
-        let named = user.get("name").and_then(|item| item.as_str()).is_some_and(|named| same_name(named, name));
-        if named && user.remove(key).is_some() {
+        if table_is(user, who) && user.remove(key).is_some() {
             had = true;
-            if user.iter().all(|(key, _)| key == "name" || key == "uuid") {
+            if user.iter().all(|(key, _)| matches!(key, "name" | "issuer" | "id")) {
                 users.remove(index);
                 continue;
             }
@@ -442,19 +544,22 @@ pub fn name_hash(name: &str) -> u32 {
     (crate::common::stable_hash::of_text(&normal(name)) >> 32) as u32
 }
 
-/// A netcode client id for somebody named `name`: their [`name_hash`] over random bits, so two
-/// clients of one name still differ.
-pub fn client_id_for(name: &str) -> u64 {
-    (u64::from(name_hash(name)) << 32) | u64::from(rand::random::<u32>())
+/// A netcode client id: the [`name_hash`] of a name, or of an account id on a server whose auth
+/// is active ([`Who::netcode_key`]), over random bits, so two clients of one name still differ.
+/// The client mints it, so it is a claim: the ticket check is what binds an account.
+pub fn client_id_for(key: &str) -> u64 {
+    (u64::from(name_hash(key)) << 32) | u64::from(rand::random::<u32>())
 }
 
-/// Refuses a connection request whose id carries a banned name's hash. Reads the bans file's
+/// Refuses a connection request whose id carries a banned user's hash. Reads the bans file's
 /// modified time and size on each request and parses it only when they change, since requests
 /// arrive as fast as anybody sends them, on the server's tick.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug)]
 pub struct BanGate {
     live: LiveConfig,
+    /// The server's auth service, when active: bans are then by account id.
+    issuer: Option<String>,
     /// In a `Mutex` because Lightyear's hook takes `&self`.
     seen: std::sync::Mutex<GateSeen>,
 }
@@ -470,8 +575,8 @@ struct GateSeen {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl BanGate {
-    pub fn new(live: LiveConfig) -> Self {
-        BanGate { live, seen: default() }
+    pub fn new(live: LiveConfig, issuer: Option<String>) -> Self {
+        BanGate { live, issuer, seen: default() }
     }
 }
 
@@ -488,8 +593,8 @@ impl lightyear::connection::shared::ConnectionRequestHandler for BanGate {
             seen.bans = read.unwrap_or_default();
         }
         let hash = (id >> 32) as u32;
-        if seen.bans.banned_hashes(now()).contains(&hash) {
-            info!("Refused a connection from a banned name");
+        if seen.bans.banned_hashes(self.issuer.as_deref(), now()).contains(&hash) {
+            info!("Refused a connection from a banned user");
             return Some(lightyear::connection::shared::DeniedReason::Banned);
         }
         None
@@ -499,6 +604,14 @@ impl lightyear::connection::shared::ConnectionRequestHandler for BanGate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn named(name: &str) -> Who {
+        Who::Name(name.into())
+    }
+
+    fn account(id: &str, name: &str) -> Who {
+        Who::Account { issuer: "https://accounts.example".into(), id: id.into(), name: name.into() }
+    }
 
     fn live(test: &str) -> LiveConfig {
         let dir = std::env::temp_dir().join(format!("grackle_live_config_{test}_{}", std::process::id()));
@@ -514,34 +627,34 @@ mod tests {
             lines.skip_while(|line| !line.starts_with("[[")).collect::<Vec<_>>().join("\n")
         }
         let operators: OperatorsFile = toml::from_str(&example(OPERATORS_TEMPLATE)).unwrap();
-        assert_eq!(operators.level_of("ada"), Some(1));
+        assert_eq!(operators.level_of(&named("ada")), Some(1));
         let bans: BansFile = toml::from_str(&example(BANS_TEMPLATE)).unwrap();
         assert_eq!(bans.users[0].bans[1].until, Until::Forever);
-        assert_eq!(bans.lift_level("mallory"), Some(1), "a hand-written ban needs level 1");
-        assert_eq!(bans.ban_of("MALLORY", 0).map(|ban| ban.reason.as_str()), Some("Spawn camping"));
-        assert_eq!(bans.ban_of("mallory", 1_798_761_600).map(|ban| ban.reason.as_str()), Some("Cheating"));
+        assert_eq!(bans.lift_level(&named("mallory")), Some(1), "a hand-written ban needs level 1");
+        assert_eq!(bans.ban_of(&named("MALLORY"), 0).map(|ban| ban.reason.as_str()), Some("Spawn camping"));
+        assert_eq!(bans.ban_of(&named("mallory"), 1_798_761_600).map(|ban| ban.reason.as_str()), Some("Cheating"));
     }
 
     #[test]
     fn op_and_deop_edit_the_file_in_place() {
         let live = live("ops");
         live.create_missing().unwrap();
-        live.set_operator("Ada", 2).unwrap();
-        live.set_operator(" ada ", 1).unwrap();
-        live.set_operator("Grace", 3).unwrap();
+        live.set_operator(&named("Ada"), 2).unwrap();
+        live.set_operator(&named(" ada "), 1).unwrap();
+        live.set_operator(&named("Grace"), 3).unwrap();
         let operators = live.operators().unwrap();
         assert_eq!(operators.users.len(), 2, "{operators:?}");
-        assert_eq!((operators.level_of("ADA"), operators.level_of("grace")), (Some(1), Some(3)));
-        assert!(live.remove_operator("grace").unwrap());
-        assert!(!live.remove_operator("grace").unwrap());
+        assert_eq!((operators.level_of(&named("ADA")), operators.level_of(&named("grace"))), (Some(1), Some(3)));
+        assert!(live.remove_operator(&named("grace")).unwrap());
+        assert!(!live.remove_operator(&named("grace")).unwrap());
         let text = std::fs::read_to_string(live.operators_path()).unwrap();
         assert!(text.starts_with("# This server's operators."), "the comments were lost:\n{text}");
         assert!(!text.contains("Grace"), "{text}");
-        assert!(live.remove_operator("Ada").unwrap());
+        assert!(live.remove_operator(&named("Ada")).unwrap());
         let text = std::fs::read_to_string(live.operators_path()).unwrap();
         assert!(text.starts_with("# This server's operators.") && !text.contains("level = 1\n[["), "the comments were lost:\n{text}");
         assert_eq!(live.operators().unwrap(), OperatorsFile::default());
-        live.set_operator("Ada", 2).unwrap();
+        live.set_operator(&named("Ada"), 2).unwrap();
         let text = std::fs::read_to_string(live.operators_path()).unwrap();
         assert!(text.starts_with("# This server's operators."), "the comments were lost:\n{text}");
         let _ = std::fs::remove_dir_all(&live.dir);
@@ -550,15 +663,15 @@ mod tests {
     #[test]
     fn a_ban_holds_until_it_runs_out_or_is_lifted() {
         let live = live("bans");
-        live.add_ban("Mallory", &Ban { reason: "rude".into(), until: Until::At(100), by_level: Some(3) }).unwrap();
-        live.add_ban("mallory", &Ban { reason: "worse".into(), until: Until::Forever, by_level: Some(2) }).unwrap();
-        assert_eq!(live.bans().unwrap().lift_level("MALLORY"), Some(2));
+        live.add_ban(&named("Mallory"), &Ban { reason: "rude".into(), until: Until::At(100), by_level: Some(3) }).unwrap();
+        live.add_ban(&named("mallory"), &Ban { reason: "worse".into(), until: Until::Forever, by_level: Some(2) }).unwrap();
+        assert_eq!(live.bans().unwrap().lift_level(&named("MALLORY")), Some(2));
         let bans = live.bans().unwrap();
         assert_eq!(bans.users.len(), 1);
-        assert_eq!(bans.ban_of("Mallory", 50).unwrap().reason, "rude");
-        assert_eq!(bans.ban_of("Mallory", 150).unwrap().reason, "worse");
-        assert!(bans.banned_hashes(150).contains(&name_hash(" MALLORY")));
-        assert!(live.remove_bans("MALLORY").unwrap());
+        assert_eq!(bans.ban_of(&named("Mallory"), 50).unwrap().reason, "rude");
+        assert_eq!(bans.ban_of(&named("Mallory"), 150).unwrap().reason, "worse");
+        assert!(bans.banned_hashes(None, 150).contains(&name_hash(" MALLORY")));
+        assert!(live.remove_bans(&named("MALLORY")).unwrap());
         assert_eq!(live.bans().unwrap(), BansFile::default());
         let _ = std::fs::remove_dir_all(&live.dir);
     }
@@ -568,7 +681,7 @@ mod tests {
         let live = live("broken");
         std::fs::create_dir_all(&live.dir).unwrap();
         std::fs::write(live.operators_path(), "users = \"nope\"").unwrap();
-        assert!(live.set_operator("Ada", 1).is_err());
+        assert!(live.set_operator(&named("Ada"), 1).is_err());
         assert_eq!(std::fs::read_to_string(live.operators_path()).unwrap(), "users = \"nope\"");
         let _ = std::fs::remove_dir_all(&live.dir);
     }
@@ -579,9 +692,9 @@ mod tests {
         let live = live("inline");
         std::fs::create_dir_all(&live.dir).unwrap();
         std::fs::write(live.operators_path(), "users = [{ name = \"Ada\", level = 1 }]\n").unwrap();
-        live.set_operator("Bob", 2).unwrap();
+        live.set_operator(&named("Bob"), 2).unwrap();
         let operators = live.operators().unwrap();
-        assert_eq!((operators.level_of("ada"), operators.level_of("bob")), (Some(1), Some(2)));
+        assert_eq!((operators.level_of(&named("ada")), operators.level_of(&named("bob"))), (Some(1), Some(2)));
         let _ = std::fs::remove_dir_all(&live.dir);
     }
 
@@ -595,7 +708,7 @@ mod tests {
         std::fs::write(&lock, "").unwrap();
         let old = std::time::SystemTime::now() - LOCK_STALE * 2;
         std::fs::File::options().write(true).open(&lock).unwrap().set_modified(old).unwrap();
-        live.add_ban("Mallory", &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        live.add_ban(&named("Mallory"), &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
         let left: Vec<_> = std::fs::read_dir(&live.dir).unwrap().map(|entry| entry.unwrap().file_name()).collect();
         assert_eq!(left, vec![std::ffi::OsString::from(BANS_FILE)]);
         let _ = std::fs::remove_dir_all(&live.dir);
@@ -608,11 +721,52 @@ mod tests {
         use lightyear::connection::shared::ConnectionRequestHandler;
         use lightyear::prelude::PeerId;
         let live = live("gate");
-        let gate = BanGate::new(live.clone());
+        let gate = BanGate::new(live.clone(), None);
         assert!(gate.handle_request(PeerId::Netcode(client_id_for("Mallory"))).is_none());
-        live.add_ban("mallory", &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        live.add_ban(&named("mallory"), &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
         assert!(gate.handle_request(PeerId::Netcode(client_id_for(" MALLORY"))).is_some());
         assert!(gate.handle_request(PeerId::Netcode(client_id_for("Ada"))).is_none());
+        let _ = std::fs::remove_dir_all(&live.dir);
+    }
+
+    /// Fails if an account is matched by its name, an entry without an issuer matches an account,
+    /// or an edit does not write the account's issuer, id and current name.
+    #[test]
+    fn on_an_auth_server_the_lists_know_accounts() {
+        let live = live("accounts");
+        let ada = account("id-ada", "Ada");
+        live.set_operator(&named("Ada"), 1).unwrap();
+        assert_eq!(live.operators().unwrap().level_of(&ada), None, "a name-only entry matched an account");
+        live.set_operator(&ada, 2).unwrap();
+        let impostor = account("id-other", "Ada");
+        let operators = live.operators().unwrap();
+        assert_eq!((operators.level_of(&ada), operators.level_of(&impostor)), (Some(2), None));
+        assert_eq!(operators.level_of(&named("ada")), Some(1), "an inactive server matches every entry by name");
+        assert_eq!(operators.account_named("ADA", "https://accounts.example"), Some(ada.clone()));
+
+        let renamed = account("id-ada", "Ada Lovelace");
+        live.refresh_name(&renamed).unwrap();
+        let text = std::fs::read_to_string(live.operators_path()).unwrap();
+        assert!(text.contains("name = \"Ada Lovelace\"") && text.contains("id = \"id-ada\""), "{text}");
+        assert_eq!(live.operators().unwrap().level_of(&renamed), Some(2));
+        assert!(live.remove_operator(&renamed).unwrap());
+        assert_eq!(live.operators().unwrap().level_of(&renamed), None);
+        let _ = std::fs::remove_dir_all(&live.dir);
+    }
+
+    /// Fails if the gate on an auth server does not refuse a banned account's id, or refuses a
+    /// name that is banned only on servers without auth.
+    #[test]
+    fn the_gate_on_an_auth_server_refuses_a_banned_accounts_id() {
+        use lightyear::connection::shared::ConnectionRequestHandler;
+        use lightyear::prelude::PeerId;
+        let live = live("gate_accounts");
+        let gate = BanGate::new(live.clone(), Some("https://accounts.example".into()));
+        live.add_ban(&account("id-mallory", "Mallory"), &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        live.add_ban(&named("Eve"), &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        assert!(gate.handle_request(PeerId::Netcode(client_id_for("id-mallory"))).is_some());
+        assert!(gate.handle_request(PeerId::Netcode(client_id_for("Mallory"))).is_none());
+        assert!(gate.handle_request(PeerId::Netcode(client_id_for("Eve"))).is_none());
         let _ = std::fs::remove_dir_all(&live.dir);
     }
 

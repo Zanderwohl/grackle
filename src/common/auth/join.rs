@@ -9,9 +9,11 @@
 //! replicon has checked its protocol, a round trip later, so nothing sent on admission can arrive
 //! before replication does.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use auth_token::{check_ticket, server_audience, AuthConfig, AuthUrl, Jwks, KeyCache, Signer, TicketError};
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use crossbeam_channel::{Receiver, Sender};
 use lightyear::prelude::server::ClientOf;
@@ -95,7 +97,7 @@ impl Plugin for JoinPlugin {
         app.register_message::<AuthHello>().add_direction(NetworkDirection::ClientToServer);
         app.register_message::<ServerHello>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<Ticket>().add_direction(NetworkDirection::ClientToServer);
-        app.init_resource::<ClientJoin>().add_message::<NeedsAccount>().add_message::<TicketFetched>();
+        app.init_resource::<ClientJoin>().init_resource::<KnownAuth>().add_message::<NeedsAccount>().add_message::<TicketFetched>();
         // The server app inserts its own first; elsewhere, as in tests, auth is inactive.
         if !app.world().contains_resource::<ServerAuth>() {
             app.insert_resource(ServerAuth::new(AuthConfig::Inactive));
@@ -308,6 +310,36 @@ fn again(role: &crate::common::net::NetRole) -> Option<crate::common::net::NetRe
     }
 }
 
+/// Each server's auth service, by `host:port` as joined, from the server browser or the server's
+/// hello; `None` is inactive.
+#[derive(Resource, Default)]
+pub struct KnownAuth(HashMap<String, Option<AuthUrl>>);
+
+impl KnownAuth {
+    pub fn remember(&mut self, host: &str, port: u16, auth: Option<AuthUrl>) {
+        self.0.insert(format!("{host}:{port}"), auth);
+    }
+}
+
+/// What a client's netcode id hashes for a server: its account id where the server's service is
+/// known and it has an account there, else its name.
+#[derive(SystemParam)]
+pub struct NetcodeKey<'w> {
+    known: Option<Res<'w, KnownAuth>>,
+    accounts: Option<Res<'w, super::accounts::Accounts>>,
+    player: Option<Res<'w, crate::common::player_settings::PlayerSettings>>,
+}
+
+impl NetcodeKey<'_> {
+    pub fn for_server(&self, host: &str, port: u16) -> String {
+        let service = self.known.as_deref().and_then(|known| known.0.get(&format!("{host}:{port}"))).cloned().flatten();
+        match service.and_then(|url| self.accounts.as_deref()?.at(&url).map(|account| account.id.clone())) {
+            Some(id) => id,
+            None => self.player.as_deref().map(|player| player.name.clone()).unwrap_or_default(),
+        }
+    }
+}
+
 /// A ticket fetched for the server being joined, from [`super::calls::AuthCalls::ticket`].
 #[derive(Message, Clone, Debug)]
 pub struct TicketFetched {
@@ -337,6 +369,7 @@ fn hear_hello(
     accounts: Option<Res<super::accounts::Accounts>>,
     calls: Option<Res<super::calls::AuthCalls>>,
     role: Res<crate::common::net::NetRole>,
+    mut known: ResMut<KnownAuth>,
     mut requests: MessageWriter<crate::common::net::NetRequest>,
     mut needs: MessageWriter<NeedsAccount>,
     mut lost: MessageWriter<crate::common::net_transport::LinkLost>,
@@ -352,7 +385,13 @@ fn hear_hello(
         warn!("The server's hello was not signed by the key it named; leaving");
         return leave(&mut requests, &mut lost, crate::get!("net.lost.bad_server_key"));
     }
+    let remember = |known: &mut KnownAuth, url: Option<AuthUrl>| {
+        if let crate::common::net::NetRole::Client { host, port } = &*role {
+            known.remember(host, *port, url);
+        }
+    };
     let Some(auth) = hello.auth else {
+        remember(&mut known, None);
         join.phase = JoinPhase::Sent;
         return;
     };
@@ -360,6 +399,7 @@ fn hear_hello(
         warn!("The server named an auth service that is not a service's URL: {auth:?}");
         return leave(&mut requests, &mut lost, crate::get!("net.lost.bad_server_key"));
     };
+    remember(&mut known, Some(url.clone()));
     match (accounts.as_deref().and_then(|accounts| accounts.at(&url)), calls) {
         (Some(account), Some(calls)) if !calls.is_offline() => {
             info!("Fetching a join ticket from {url}");
@@ -417,6 +457,27 @@ fn send_tickets(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fails if a client's netcode id is not keyed by its account at a server whose service it
+    /// knows, or by its name at any other.
+    #[test]
+    fn the_netcode_key_is_the_account_where_the_service_is_known() {
+        use bevy::ecs::system::RunSystemOnce;
+        let url = AuthUrl::parse("https://accounts.example").unwrap();
+        let mut accounts = super::super::accounts::Accounts::default();
+        accounts.put(super::super::accounts::Account { url: url.clone(), token: "t".into(), id: "id-ada".into(), name: "Ada".into() });
+        let mut known = KnownAuth::default();
+        known.remember("10.0.0.2", 27100, Some(url));
+        known.remember("10.0.0.3", 27100, None);
+        let mut world = World::new();
+        world.insert_resource(accounts);
+        world.insert_resource(known);
+        world.insert_resource(crate::common::player_settings::PlayerSettings { name: "Bob".into(), ..default() });
+        let keys = world
+            .run_system_once(|key: NetcodeKey| [key.for_server("10.0.0.2", 27100), key.for_server("10.0.0.3", 27100), key.for_server("10.0.0.4", 27100)])
+            .unwrap();
+        assert_eq!(keys, ["id-ada", "Bob", "Bob"]);
+    }
 
     #[test]
     fn a_tickets_key_id_is_read_without_checking() {

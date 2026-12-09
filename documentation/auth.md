@@ -1,9 +1,9 @@
 # Auth service
 
-> **Status: steps 1 to 5 of the build order are built**: `crates/auth_token`, `services/auth`
-> with sign-in, names, codes, sessions, tickets, keys and the account page, the game client and
-> the game server's join (`src/common/auth/`). Operators and bans by account, the netcode id from
-> the account, and deployment are not. This is the "Accounts" process from
+> **Status: steps 1 to 6 of the build order are built**: `crates/auth_token`, `services/auth`
+> with sign-in, names, codes, sessions, tickets, keys and the account page, the game client, the
+> game server's join (`src/common/auth/`), and operators, bans and the netcode id by account
+> (`src/common/live_config.rs`, `src/game/console.rs`). Deployment is not. This is the "Accounts" process from
 > [sketch.md](sketch.md). Open questions are at the end.
 
 The auth service tells a game server who a player is. It signs players in through Google or Steam,
@@ -473,9 +473,10 @@ Client                                 Game server (auth = A)              Auth 
 
 ### The netcode client id
 
-**Not built yet; it belongs with step 6.** A client joining by address does not know the server's
-auth before it connects, so it can put an account's hash in its id only for a server the browser
-found, whose reply names its service.
+A client joining by address does not know the server's auth before it connects, so it puts an
+account's hash in its id only for a server whose service it knows: one the browser found, whose
+reply names its service, or one whose hello it has heard before (`KnownAuth`, keyed by
+`host:port`).
 
 Today the top 32 bits of a client's netcode id are a hash of its name, so `BanGate` can refuse a
 banned name before netcode connects. On an auth server the client puts a hash of its account id
@@ -512,6 +513,15 @@ and refreshes it again whenever that account connects.
 
 There is no migration code. The shipped files have no users in them, so the change is to the
 templates, the structs and the tests.
+
+**As built:** `live_config::Who` is somebody to the lists, `Name` or `Account { issuer, id, name }`,
+and `kick::who_is` gives a link's: its `Verified` account on an auth server (none before its
+ticket checks out), else its settings name. A ban is checked as settings arrive or as the account
+is verified, before admission, and kicks with the ban's reason. The console's lookup answers
+"Asking {url} for the account named {name}." at once and decides the line again when the service
+replies, so the sender's level is read again then; a name the service lacks is answered "{url} has
+no account named {name}." The `name` field of an account's entries is rewritten when it connects
+under another name (`refresh_listed_names`), reading first so an unchanged name writes nothing.
 
 ## The client
 
