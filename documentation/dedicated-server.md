@@ -63,7 +63,7 @@ slot for its host.
 A map is named by its blueprint's file name without `.gmb`, looked for in every pack's
 `blueprints/`, a later pack's file replacing an earlier pack's of the same name. `pack:name`
 names one pack's file (`default:arena`), and a deny entry written that way leaves out only that
-pack's copy, so in `not_denied` mode the next pack down's copy plays instead.
+pack's copy, so the next pack down's copy plays instead.
 
 - `rotation_mode = "allowed"` plays `maps.allow`, in its order.
 - `rotation_mode = "not_denied"` plays every blueprint in every pack, in name order. That includes

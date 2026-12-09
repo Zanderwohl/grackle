@@ -41,8 +41,9 @@ pub enum RoundControl {
     Start,
     /// The live round ends as a limit would end it, into the post-game.
     End,
-    /// The live round or the post-game ends, and the time between rounds with it, so the next
-    /// map is opened and the next pre-game starts. Between rounds, only the wait ends.
+    /// The live round ends, and the post-game and the time between rounds last no time, so the
+    /// winners are named, the next map is opened and the next pre-game starts. Between rounds,
+    /// only the wait ends.
     Skip,
 }
 
@@ -62,8 +63,10 @@ struct Cycle {
     bot_only: bool,
     post_elapsed: f32,
     losers_gone_for: f32,
-    /// The time between rounds about to start lasts no time ([`RoundControl::Skip`]).
+    /// The post-game and the time between rounds last no time ([`RoundControl::Skip`]).
     skip_the_wait: bool,
+    /// Started by [`RoundControl::Start`], so nobody coming or going restarts it.
+    forced: bool,
 }
 
 /// Whether a player is owed a body in `phase`; with no cycle, always.
@@ -239,6 +242,7 @@ fn obey_round_controls(
         match (control, *phase.get()) {
             (RoundControl::Start, MatchPhase::PreGame) => {
                 cycle.bot_only = people_playing(us.as_deref(), &links) == 0;
+                cycle.forced = true;
                 info!("The match is live early, by a console command");
                 next.set(MatchPhase::Live);
             }
@@ -249,8 +253,10 @@ fn obey_round_controls(
                 }
                 let skip = *control == RoundControl::Skip;
                 cycle.skip_the_wait = skip;
-                info!("The round ends early, by a console command{}", if skip { ", with no post-game" } else { "" });
-                next.set(if skip { MatchPhase::BetweenRounds } else { MatchPhase::PostGame });
+                info!("The round ends early, by a console command{}", if skip { ", skipping to the next" } else { "" });
+                // Through the post-game either way, so the winners are picked and the match counts
+                // as completed.
+                next.set(MatchPhase::PostGame);
             }
             (RoundControl::Skip, MatchPhase::PostGame) => {
                 cycle.skip_the_wait = true;
@@ -279,7 +285,9 @@ fn watch_who_is_playing(
         return;
     }
     let people = people_playing(us.as_deref(), &links);
-    let restart = if cycle.bot_only && people > 0 {
+    let restart = if cycle.forced {
+        false
+    } else if cycle.bot_only && people > 0 {
         info!("A person joined a match of bots only; starting a new match");
         true
     } else if phase == MatchPhase::Live && !cycle.bot_only && people == 0 && !bots_may_play_alone(&settings, &bots) {
@@ -349,7 +357,7 @@ fn end_the_post_game(
     cycle.post_elapsed += dt;
     let a_loser_stands = bodies.iter().any(|(id, health)| !winners.0.contains(id) && health.health() > 0);
     cycle.losers_gone_for = if a_loser_stands { 0.0 } else { cycle.losers_gone_for + dt };
-    let done = cycle.losers_gone_for >= LAST_FRAG_GRACE || cycle.post_elapsed >= settings.post_game_length;
+    let done = cycle.skip_the_wait || cycle.losers_gone_for >= LAST_FRAG_GRACE || cycle.post_elapsed >= settings.post_game_length;
     if done && matches!(*next, NextState::Unchanged) {
         next.set(MatchPhase::BetweenRounds);
     }
@@ -614,11 +622,13 @@ mod tests {
         assert_eq!(phase(&app), MatchPhase::PreGame, "an end in the pre-game did something");
         control(&mut app, RoundControl::Start);
         assert_eq!(phase(&app), MatchPhase::Live, "the round did not start with nobody playing");
+        person(&mut app, Seat::Playing(None));
+        run(&mut app, 0.3);
+        assert_eq!(phase(&app), MatchPhase::Live, "a person joining restarted a match started by hand");
         control(&mut app, RoundControl::Skip);
         run(&mut app, 0.3);
         assert_eq!(phase(&app), MatchPhase::PreGame);
 
-        person(&mut app, Seat::Playing(None));
         control(&mut app, RoundControl::Start);
         assert_eq!(phase(&app), MatchPhase::Live);
         app.world_mut().spawn(standing(1, None, 2));

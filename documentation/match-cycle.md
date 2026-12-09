@@ -89,11 +89,11 @@ The host or an operator can move the cycle on from the developer console. Each w
 `RoundControl`, which `obey_round_controls` acts on:
 
 - `round_start`, in the pre-game: the match goes live now, with or without a person playing and
-  whatever `HoldThePreGame` says.
+  whatever `HoldThePreGame` says. Nobody joining or leaving restarts it.
 - `round_end`, while live: the round ends as a limit would, into the post-game.
-- `round_skip`, while live or in the post-game: the round ends with no post-game, and the time
-  between rounds lasts no time, so a dedicated server opens its next map and the next pre-game
-  starts. Between rounds it ends the wait.
+- `round_skip`, while live: the round ends, and the post-game and the time between rounds last no
+  time, so the winners are named, a dedicated server opens its next map and the next pre-game
+  starts. In the post-game or between rounds it ends what is left of them.
 
 `round_end` and `round_skip` count the round as finished, as a limit does.
 

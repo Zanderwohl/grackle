@@ -58,6 +58,9 @@ pub enum ArgType {
     Bool,
     /// `1h2m3s`, read into seconds ([`parse::seconds_of`]).
     Time,
+    /// `name` or `pack:name`, read as text. A command with a positional one takes a word whose
+    /// colon follows no argument's name as a bare value ([`parse`]).
+    Map,
     /// A player's name, `@me`, `@all`, or a list of those.
     Player,
     /// One of these, matched without regard to case.
@@ -72,6 +75,7 @@ impl ArgType {
             ArgType::Text => get!("console.types.text"),
             ArgType::Bool => "on|off".to_owned(),
             ArgType::Time => get!("console.types.time"),
+            ArgType::Map => get!("console.types.map"),
             ArgType::Player => get!("console.types.player"),
             ArgType::Choice(choices) => choices.join("|"),
         }
@@ -311,21 +315,21 @@ pub static COMMANDS: &[Command] = &[
         name: "map_allow",
         abbreviations: &[],
         permission: Permission::Host,
-        args: &[Arg::positional("action", ArgType::Choice(&[LIST_ADD, LIST_REMOVE])), Arg::positional("map", ArgType::Text)],
+        args: &[Arg::positional("action", ArgType::Choice(&[LIST_ADD, LIST_REMOVE])), Arg::positional("map", ArgType::Map)],
     },
     Command {
         id: CommandId::MapDeny,
         name: "map_deny",
         abbreviations: &[],
         permission: Permission::Host,
-        args: &[Arg::positional("action", ArgType::Choice(&[LIST_ADD, LIST_REMOVE])), Arg::positional("map", ArgType::Text)],
+        args: &[Arg::positional("action", ArgType::Choice(&[LIST_ADD, LIST_REMOVE])), Arg::positional("map", ArgType::Map)],
     },
     Command {
         id: CommandId::MapNext,
         name: "map_next",
         abbreviations: &[],
         permission: Permission::Host,
-        args: &[Arg::positional("map", ArgType::Text)],
+        args: &[Arg::positional("map", ArgType::Map)],
     },
     Command {
         id: CommandId::Kick,
@@ -367,9 +371,10 @@ pub static COMMANDS: &[Command] = &[
 
 /// A time as [`seconds_of`] reads it: `1h2m3s`, leaving out a unit that is zero, `0s` for none.
 pub fn time_text(seconds: f64) -> String {
-    let whole = seconds.floor();
-    let fraction = seconds - whole;
-    let whole = whole as u64;
+    // To the millisecond, which is finer than any of these settings is felt; rounded before it is
+    // split, so 59.9996 s is 1m and not 60s.
+    let millis = (seconds * 1000.0).round() as u64;
+    let (whole, fraction) = (millis / 1000, (millis % 1000) as f64 / 1000.0);
     let (hours, minutes, secs) = (whole / 3600, whole / 60 % 60, whole % 60);
     let mut text = String::new();
     if hours > 0 {
@@ -378,8 +383,6 @@ pub fn time_text(seconds: f64) -> String {
     if minutes > 0 {
         text.push_str(&format!("{minutes}m"));
     }
-    // To the millisecond, which is finer than any of these settings is felt.
-    let fraction = (fraction * 1000.0).round() / 1000.0;
     if secs > 0 || fraction > 0.0 || text.is_empty() {
         let secs = secs as f64 + fraction;
         text.push_str(&format!("{secs}s"));
@@ -464,6 +467,8 @@ mod tests {
             assert_eq!(time_text(seconds), text);
             assert_eq!(seconds_of(text), Some(seconds), "{text} does not read back");
         }
+        assert_eq!(time_text(59.9996), "1m");
+        assert_eq!(time_text(119.9997), "2m");
     }
 
     #[test]

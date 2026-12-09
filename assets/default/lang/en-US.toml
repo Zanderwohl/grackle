@@ -2695,6 +2695,7 @@ float = "number"
 text = "text"
 player = "player"
 time = "time, as 1h2m3s"
+map = "map, as name or pack:name"
 frags = "a whole number, 0 or more"
 
 [console.help]
@@ -2885,7 +2886,7 @@ time = "The wait."
 
 [console.commands.round_start]
 summary = "Starts the round now."
-description = "Ends the pre-game's countdown at once and starts the round, even with nobody playing. Host and operators only."
+description = "Ends the pre-game's countdown at once and starts the round, even with nobody playing. The round is not restarted when people join or leave. Host and operators only."
 
 [console.commands.round_end]
 summary = "Ends the round now."
@@ -2893,7 +2894,7 @@ description = "Ends the live round as a limit would, and goes on to the post-gam
 
 [console.commands.round_skip]
 summary = "Skips to the next round."
-description = "Ends the live round or the post-game with no post-game and no time between rounds, and starts the next pre-game. On a dedicated server, the next map opens. Host and operators only."
+description = "Ends the live round, names the winners, and starts the next pre-game with no post-game and no time between rounds. In the post-game or between rounds, skips what is left of them. On a dedicated server, the next map opens. Host and operators only."
 
 [console.commands.map_allow]
 summary = "Adds a map to the rotation's allow list, or removes it."

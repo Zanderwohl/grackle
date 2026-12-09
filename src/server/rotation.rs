@@ -110,9 +110,16 @@ impl Rotation {
                     (true, None) if id.find(available).is_none() => return Reply::NoSuchMap { map: shown },
                     (true, None) => {
                         this.push(shown.clone());
-                        if let Some(there) = place(other) {
-                            other.remove(there);
-                        }
+                        let map = id.find(available).expect("a map found above").clone();
+                        // A deny entry that names the map blocks it, so it goes; an allow entry
+                        // goes only if it plays this very file, since deny outranks it anyway.
+                        other.retain(|entry| {
+                            let Some(entry) = MapId::parse(entry) else { return true };
+                            !match list {
+                                MapList::Allow => entry.names(&map),
+                                MapList::Deny => entry.find(available).is_some_and(|found| found.path == map.path),
+                            }
+                        });
                     }
                     (false, None) => return Reply::NotListed { list: *list, map: shown },
                     (false, Some(here)) => {
@@ -295,6 +302,10 @@ mod tests {
         assert_eq!(rotation.edit(&list(MapList::Deny, false, "a"), &maps), Reply::NotListed { list: MapList::Deny, map: "a".into() });
         assert_eq!(rotation.edit(&list(MapList::Allow, false, "a"), &maps), Reply::Unlisted { list: MapList::Allow, map: "a".into(), order: vec!["c".into(), "b".into()] });
         assert_eq!(rotation.edit(&list(MapList::Allow, true, "../a"), &maps), Reply::BadMapName { map: "../a".into() });
+
+        rotation.lists.deny.push("c".into());
+        rotation.edit(&list(MapList::Allow, true, "default:c"), &maps);
+        assert!(rotation.lists.deny.is_empty(), "a bare deny entry kept blocking a pack's copy that was allowed");
     }
 
     /// Fails if `map_next` cannot name a denied map, or playing a map outside the rotation loses

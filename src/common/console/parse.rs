@@ -3,9 +3,10 @@
 //! Spaces part the line into words, except inside double quotes, where `\"` and `\\` stand for a
 //! quote and a backslash. The first word is the command. A later word is `name:value` when what
 //! comes before its first colon is the name of one of the command's arguments and no quote came
-//! before that colon; any other word is a bare value, colon and all, so `default:arena` reaches a
-//! command with no argument called `default` whole. Bare values go, in order, to the positional
-//! arguments that were not given by name.
+//! before that colon. Any other word with a colon is refused as naming an unknown argument, except
+//! by a command with a positional [`ArgType::Map`], which takes it as a bare value, colon and all,
+//! so `default:arena` reaches it whole. Bare values go, in order, to the positional arguments that
+//! were not given by name.
 //!
 //! A value that starts with `[` is a list, `[a, b, c]`: its items are parted by commas, spaces
 //! around them are dropped, and an item with a space, a comma or a bracket in it is quoted. Only
@@ -156,7 +157,8 @@ pub fn seconds_of(text: &str) -> Option<f64> {
         number.clear();
         next_unit = place + 1;
     }
-    (number.is_empty() && next_unit > 0 && total.is_finite()).then_some(total)
+    // Stored as f32 seconds, so a total past f32's range would be infinite.
+    (number.is_empty() && next_unit > 0 && (total as f32).is_finite()).then_some(total)
 }
 
 /// Letters and digits, starting with a letter, which leaves brackets and braces free for values.
@@ -297,7 +299,7 @@ pub(super) fn value(arg: &Arg, raw: &Raw) -> Result<Value, ParseError> {
     match arg.kind {
         ArgType::Int => text.parse().map(Value::Int).map_err(|_| refused()),
         ArgType::Float => text.parse().ok().filter(|number: &f64| number.is_finite()).map(Value::Float).ok_or_else(refused),
-        ArgType::Text => Ok(Value::Text(text.to_owned())),
+        ArgType::Text | ArgType::Map => Ok(Value::Text(text.to_owned())),
         ArgType::Bool => match text.to_ascii_lowercase().as_str() {
             "true" | "on" | "yes" | "enabled" | "1" => Ok(Value::Bool(true)),
             "false" | "off" | "no" | "disabled" | "0" => Ok(Value::Bool(false)),
@@ -327,8 +329,8 @@ pub fn parse_with(commands: &'static [Command], line: &str) -> Result<Option<Inv
 
     let mut given: Vec<Option<Raw>> = vec![None; command.args.len()];
     let mut bare = Vec::new();
-    // The first word read as a bare value for want of an argument of its name, blamed if the
-    // bare values overflow, since it was more likely a misspelled name.
+    // The last word read as a bare value for want of an argument of its name, blamed if the
+    // bare values overflow, since the overflow is more likely a misspelled name than the map.
     let mut not_an_arg = None;
     for word in words {
         let Some(name) = word.name else {
@@ -336,11 +338,12 @@ pub fn parse_with(commands: &'static [Command], line: &str) -> Result<Option<Inv
             continue;
         };
         let Some(index) = command.args.iter().position(|arg| arg.name == name) else {
-            let Raw::One(text) = word.value else {
+            let takes_a_map = command.args.iter().any(|arg| arg.positional && arg.kind == ArgType::Map);
+            let (Raw::One(text), true) = (word.value, takes_a_map) else {
                 return Err(ParseError::UnknownArg { command: command.name.to_owned(), arg: name });
             };
             bare.push(Raw::One(format!("{name}:{text}")));
-            not_an_arg.get_or_insert(name);
+            not_an_arg = Some(name);
             continue;
         };
         if given[index].replace(word.value).is_some() {
@@ -391,6 +394,13 @@ mod tests {
                 positional("c", ArgType::Text),
                 positional("d", ArgType::Text),
             ],
+        },
+        Command {
+            id: CommandId::Help,
+            name: "mapped",
+            abbreviations: &[],
+            permission: Permission::Everyone,
+            args: &[positional("action", ArgType::Text), positional("map", ArgType::Map)],
         },
         Command {
             id: CommandId::Help,
@@ -500,10 +510,13 @@ mod tests {
     /// Fails if a word whose prefix names no argument is split at its colon, or a misspelled
     /// name past the last positional is not blamed on that name.
     #[test]
-    fn a_colon_after_no_arguments_name_stays_in_the_value() {
-        assert_eq!(abcd("mycommand default:arena b c:pack:x d"), ["default:arena", "b", "pack:x", "d"].map(str::to_owned));
-        assert_eq!(abcd("mycommand a b e:1 d"), ["a", "b", "e:1", "d"].map(str::to_owned));
-        assert_eq!(read("mycommand e:[1, 2] b c d"), Err(ParseError::UnknownArg { command: "mycommand".into(), arg: "e".into() }));
+    fn a_colon_after_no_arguments_name_stays_in_a_map() {
+        let mapped = |line: &str| read(line).map(|read| (read.text("action").to_owned(), read.text("map").to_owned()));
+        assert_eq!(mapped("mapped add default:arena"), Ok(("add".into(), "default:arena".into())));
+        assert_eq!(mapped("mapped map:default:arena add"), Ok(("add".into(), "default:arena".into())));
+        assert_eq!(read("mapped add default:arena extra:1"), Err(ParseError::UnknownArg { command: "mapped".into(), arg: "extra".into() }));
+        assert_eq!(read("mapped add e:[1, 2]"), Err(ParseError::UnknownArg { command: "mapped".into(), arg: "e".into() }));
+        assert_eq!(read("mycommand a b e:1 d"), Err(ParseError::UnknownArg { command: "mycommand".into(), arg: "e".into() }), "a command with no map took a misspelled name as a value");
     }
 
     #[test]
@@ -523,7 +536,7 @@ mod tests {
         ] {
             assert_eq!(seconds_of(text), Some(seconds), "{text}");
         }
-        for text in ["", "4", "s", "1m1h", "1s1s", "1h 2m", "1.5m", "1..2s", "-1s", "2d", "1m2"] {
+        for text in ["", "4", "s", "1m1h", "1s1s", "1h 2m", "1.5m", "1..2s", "-1s", "2d", "1m2", "1000000000000000000000000000000000000h"] {
             assert_eq!(seconds_of(text), None, "{text}");
         }
     }

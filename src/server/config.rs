@@ -380,9 +380,11 @@ pub fn rotation(maps: &Maps, available: &[RotationMap]) -> (Vec<RotationMap>, Ve
                     problems.push(format!("maps.allow: {entry:?} is not a map's name; left out of the rotation"));
                     continue;
                 };
-                match id.find(available) {
-                    Some(map) if denied(map) || order.iter().any(|played| played.path == map.path) => {}
+                // The highest pack's copy that is not denied, as in `NotDenied`.
+                match available.iter().rev().find(|map| id.names(map) && !denied(map)) {
+                    Some(map) if order.iter().any(|played| played.path == map.path) => {}
                     Some(map) => order.push(map.clone()),
+                    None if id.find(available).is_some() => {}
                     None => problems.push(format!("maps.allow: no pack has {BLUEPRINTS_DIR}/{}.{BLUEPRINT_EXTENSION}; left out of the rotation", id)),
                 }
             }
@@ -540,6 +542,8 @@ mod tests {
         let deny_user = Maps { deny: vec!["user:arena".into()], rotation_mode: RotationMode::NotDenied, ..default() };
         assert_eq!(paths(&deny_user), [available[0].path.clone(), available[1].path.clone()], "denying the user pack's arena kept the default pack's out too");
         assert_eq!(paths(&Maps { deny: vec!["default:arena".into()], ..both }), [available[2].path.clone()]);
+        let allow_bare = Maps { allow: vec!["arena".into()], deny: vec!["user:arena".into()], ..default() };
+        assert_eq!(paths(&allow_bare), [available[0].path.clone()], "allowed mode did not fall back to the default pack's arena");
     }
 
     #[test]

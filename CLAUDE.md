@@ -2032,7 +2032,7 @@ menu's `Blocker` is up while the console is open.
 
 **A command is a row in `COMMANDS`** ([`src/common/console/mod.rs`](src/common/console/mod.rs)): a
 `CommandId`, a name, abbreviations, a `Permission` (`Everyone` or `Host`) and its `Arg`s, each a
-name, an `ArgType` (`Int`, `Float`, `Text`, `Bool`, `Time`, `Player`, or `Choice` of a fixed list), whether it is
+name, an `ArgType` (`Int`, `Float`, `Text`, `Bool`, `Time`, `Map`, `Player`, or `Choice` of a fixed list), whether it is
 positional, and a default written as it would be typed (none means required). Its summary,
 description and each argument's description are lang strings under `console.commands.{name}`;
 `every_command_is_described_and_readable` fails for a missing one. `help` prints `table`, and
@@ -2043,9 +2043,11 @@ fixed-pitch font.
 except inside double quotes, where `\"` and `\\` are a quote and a backslash. The first word is
 the command. A later word is `name:value` when what comes before its first colon is the name of
 one of the command's arguments (ASCII letters and digits, starting with a letter) and no quote came
-before that colon; any other word is a bare value, colon and all, so `default:arena` reaches a map
-argument whole. Bare values go, in order, to the positional arguments not given by name; when there
-are more than they take and one was a word with a colon, it is refused as an unknown argument. A keyword argument is given only by name, and each
+before that colon. Any other word with a colon is refused as naming an unknown argument, except by
+a command with a positional `Map` argument, which takes it as a bare value, colon and all, so
+`default:arena` reaches it whole; there, when the bare values are more than the positionals take
+and one was a word with a colon, it is refused as an unknown argument. Other words are bare
+values, which go, in order, to the positional arguments not given by name. A keyword argument is given only by name, and each
 argument at most once. A value that starts with `[` is a list, `[a, b, c]`: items are parted by
 commas, and an item with a space, a comma or a bracket in it is quoted. Only a `Player` argument
 takes a list, and it always may: its value is a `Vec<PlayerArg>`, one long for a single name.
@@ -2087,16 +2089,18 @@ kick).
   writes nothing.
 - **`round_start`**, **`round_end`** and **`round_skip`**, host only: write a `RoundControl`,
   which `match_cycle::obey_round_controls` acts on. Start ends the pre-game at once, without
-  waiting for a person or `HoldThePreGame`. End goes from a live round to the post-game, as a limit
-  does. Skip goes from a live round or the post-game to the time between rounds with its wait set
-  to nothing (`Cycle::skip_the_wait`), so a dedicated server opens its next map and the next
-  pre-game starts; between rounds it ends the wait. Each is refused in a phase it does not apply
+  waiting for a person or `HoldThePreGame`, and nobody coming or going restarts that match
+  (`Cycle::forced`). End goes from a live round to the post-game, as a limit does. Skip does too,
+  with the post-game and the time between rounds lasting no time (`Cycle::skip_the_wait`), so the
+  winners are named and the match counts as completed, a dedicated server opens its next map and
+  the next pre-game starts; in the post-game or between rounds it ends what is left. Each is refused in a phase it does not apply
   to, and outside Play. End and skip count the round as finished (`RoundHistory::run_out`).
 - **`map_allow add|remove map`**, **`map_deny add|remove map`** and **`map_next map`**, host
   only: a dedicated server's rotation, refused elsewhere (`Reply::NoRotation`). `decide` passes a
   `RotationRequest` on, and `rotation::answer_rotation_requests` edits `Rotation` and replies. A
-  map is `name`, for the highest pack with one, or `pack:name` (`config::MapId`). Adding a map to
-  one list takes it off the other, and the reply lists the rotation as it now stands. `map_next`
+  map is `name`, for the highest pack with one that is not denied, or `pack:name`
+  (`config::MapId`). Adding a map to the allow list takes off every deny entry naming it; adding
+  one to the deny list takes off the allow entries that play that file, and the reply lists the rotation as it now stands. `map_next`
   may name any map, denied or not; it is opened at the next change of map, and the rotation goes
   on after the map before it. Nothing is written to the config file.
 - **`kick user`**, host only: writes a `Kick` ([`src/common/kick.rs`](src/common/kick.rs)). The
