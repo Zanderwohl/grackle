@@ -1,0 +1,3 @@
+# The auth service this game signs in to first, and a server hosted from it accepts.
+# "inactive" plays without accounts. Override in assets/user/auth.toml, or with --auth.
+mode = "inactive"

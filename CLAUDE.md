@@ -536,9 +536,11 @@ downloading by bytes to 80%, building by weighted steps to 100% (`joining::progr
 naming the phase and file, and Disconnect, which leaves as the pause menu's does and drops
 everything held for the server. **`Onboarding`** ([`src/onboarding.rs`](src/onboarding.rs)) is never in the
 menu: it is where startup goes (`AfterStartup`, inserted by `OnboardingPlugin` with `Starting`) when the saved player name is
-blank and the command line names nothing to open or play (`EditorParams::chooses_where_to_start`:
+blank, or the home auth service (`auth.toml`, `--auth`, `--offline`; [documentation/auth.md](documentation/auth.md)) is active with no account
+there, and the command line names nothing to open or play (`EditorParams::chooses_where_to_start`:
 any mode flag (`--editor` among them), `--map`, `--serve`, `--connect`, `--server-config`, `--server-profile`, `--spectate`, `--rounds` or
-`--class`; not `--lang`, `--game` or `--profile`). It asks for a name and a field of
+`--class`; not `--lang`, `--game`, `--profile`, `--auth` or `--offline`). Without an account it signs in through the browser, or
+**Continue Without an Account** goes on to the name. Otherwise it asks for a name and a field of
 view (45°–110°, default 80°), and Continue writes those two fields to `PlayerSettings`, leaving the rest as the Settings window left them, requests File → Demo
 Maps → Demo Scene and enters the main menu. A bare launch by a named player starts up into the main menu.
 Any start flag skips onboarding and the main menu, unnamed player or not, and starts in the map

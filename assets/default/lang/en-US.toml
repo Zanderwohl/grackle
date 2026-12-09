@@ -1249,6 +1249,42 @@ title = "GRACKLE"
 name = "Name"
 field_of_view = "Field of view"
 continue = "Continue"
+without_account = "Continue Without an Account"
+
+# Signing in at an auth service, on the first screen and on Settings → Accounts.
+[auth]
+open_browser_again = "Open Browser Again"
+try_again = "Try Again"
+cancel = "Cancel"
+
+[auth.status]
+browser = "Signing in at { url } in the browser"
+finishing = "Finishing the sign-in at { url }"
+no_browser = "Could not open the browser. Open this address in one:"
+no_listener = "Could not wait for the sign-in: { reason }"
+refused = "The sign-in has expired."
+offline = "Offline for this run"
+unreachable = "Could not reach { url }: { reason }"
+
+[auth.page]
+home = "Home service"
+save = "Save"
+not_saved = "Could not save: { reason }"
+from_flag = "Set by --auth for this run"
+from_pack = "From the { pack } pack"
+from_nothing = "No pack sets one"
+offline = "Offline for this run (--offline)"
+accounts = "Accounts"
+none = "No accounts"
+account_page = "Account Page"
+remove = "Remove…"
+add = "Add Account"
+sign_in = "Sign In"
+
+[auth.remove]
+heading = "Remove Account"
+body = "Remove the account { name } at { url } from this game? You can sign in to it again later."
+confirm = "Remove"
 
 # The first screen of a bare launch, while it loads.
 [startup]
@@ -2346,6 +2382,7 @@ revert = "Revert"
 
 [settings.page]
 general = "General"
+accounts = "Accounts"
 graphics = "Graphics"
 shortcuts = "Keybinds"
 fonts = "Fonts"

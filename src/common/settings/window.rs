@@ -22,6 +22,11 @@ use crate::common::player_settings::{self, PlayerSettings, NAME_LIMIT};
 use crate::common::icons;
 use crate::common::keybind::sheet::Sheet;
 use crate::common::keybind::{self, Action, Actions, Held, Keymap, Quiet, ResolveActions};
+use crate::common::auth::accounts::Accounts;
+use crate::common::auth::calls::AuthCalls;
+use crate::common::auth::home::HomeService;
+use crate::common::auth::page::{AccountsPage, AccountsView};
+use crate::common::auth::sign_in::SignIn;
 use crate::common::lang::{self, Language};
 use crate::get;
 
@@ -46,6 +51,7 @@ const SAMPLE_SIZE: f32 = 28.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Page {
     General,
+    Accounts,
     Graphics,
     Sound,
     Shortcuts,
@@ -55,11 +61,12 @@ enum Page {
 }
 
 impl Page {
-    const ALL: [Page; 7] = [Page::General, Page::Graphics, Page::Sound, Page::Shortcuts, Page::Fonts, Page::Developer, Page::Attribution];
+    const ALL: [Page; 8] = [Page::General, Page::Accounts, Page::Graphics, Page::Sound, Page::Shortcuts, Page::Fonts, Page::Developer, Page::Attribution];
 
     fn name(self) -> String {
         match self {
             Page::General => get!("settings.page.general"),
+            Page::Accounts => get!("settings.page.accounts"),
             Page::Graphics => get!("settings.page.graphics"),
             Page::Sound => get!("settings.page.sound"),
             Page::Shortcuts => get!("settings.page.shortcuts"),
@@ -96,6 +103,7 @@ pub struct SettingsWindow {
     escaped: bool,
     /// A text field had the keyboard last frame, so an Escape now only takes its focus.
     typing: bool,
+    accounts: AccountsPage,
 }
 
 /// What the drafts are copies of; written only by Apply.
@@ -103,6 +111,8 @@ pub struct InForce<'a> {
     pub settings: &'a mut Settings,
     pub keymap: &'a mut Keymap,
     pub player: Option<&'a mut PlayerSettings>,
+    /// `None` where the app has no `AuthPlugin`, and the Accounts page is empty.
+    pub auth: Option<AccountsView<'a>>,
 }
 
 impl Default for SettingsWindow {
@@ -123,6 +133,7 @@ impl Default for SettingsWindow {
             player_applied: false,
             escaped: false,
             typing: false,
+            accounts: AccountsPage::default(),
         }
     }
 }
@@ -147,6 +158,12 @@ impl SettingsWindow {
         self.problem = None;
         self.languages = lang::available_languages(&lang::default_packs());
         self.icons = icon_names();
+        if let Some(auth) = &now.auth {
+            self.accounts.reset(auth.home);
+            for account in &auth.accounts.accounts {
+                auth.calls.me(account);
+            }
+        }
         self.open = true;
     }
 
@@ -159,7 +176,7 @@ impl SettingsWindow {
     /// because the host's own name is shown as it stands.
     fn apply(&mut self, now: &mut InForce) {
         self.problem = None;
-        let InForce { settings, keymap, player } = now;
+        let InForce { settings, keymap, player, .. } = now;
         if let (Some(draft), Some(player)) = (&mut self.player_draft, player) {
             *draft = draft.clone().cleaned();
             if *draft != **player {
@@ -206,9 +223,10 @@ impl SettingsWindow {
     }
 
     fn escape(&mut self, now: &InForce) {
-        match self.asking {
-            true => self.asking = false,
-            false => self.close(now),
+        match (self.asking, self.accounts.is_asking()) {
+            (true, _) => self.asking = false,
+            (false, true) => self.accounts.stop_asking(),
+            (false, false) => self.close(now),
         }
     }
 
@@ -267,7 +285,7 @@ impl SettingsWindow {
                             });
                         });
                     });
-                self.contents(ui, held, packs);
+                self.contents(ui, held, packs, now.auth.as_mut());
             });
         close_requested
     }
@@ -321,7 +339,7 @@ impl SettingsWindow {
                             });
                         });
                     });
-                self.contents(ui, held, packs);
+                self.contents(ui, held, packs, now.auth.as_mut());
             });
     }
 
@@ -350,7 +368,7 @@ impl SettingsWindow {
     }
 
     /// The page list and the page, without the buttons that close them.
-    fn contents(&mut self, ui: &mut Ui, held: Held, packs: Credited) {
+    fn contents(&mut self, ui: &mut Ui, held: Held, packs: Credited, auth: Option<&mut AccountsView>) {
         egui::Panel::left("settings_pages")
             .resizable(false)
             .exact_size(ui.available_width() / 3.0)
@@ -377,6 +395,12 @@ impl SettingsWindow {
                 egui::ScrollArea::vertical().id_salt(self.page).auto_shrink(false).show(ui, |ui| {
                     match self.page {
                         Page::General => self.general(ui),
+                        Page::Accounts => match auth {
+                            Some(auth) => self.accounts.show(ui, auth),
+                            None => {
+                                ui.weak(get!("auth.page.none"));
+                            }
+                        },
                         Page::Graphics => self.graphics(ui),
                         Page::Sound => self.sound(ui),
                         Page::Shortcuts => self.sheet.show(ui, &mut self.keys_draft, held),
@@ -555,6 +579,41 @@ impl SettingsWindow {
     }
 }
 
+#[derive(bevy::ecs::system::SystemParam)]
+struct AuthResources<'w> {
+    home: Option<ResMut<'w, HomeService>>,
+    accounts: Option<ResMut<'w, Accounts>>,
+    sign_in: Option<ResMut<'w, SignIn>>,
+    calls: Option<Res<'w, AuthCalls>>,
+}
+
+impl AuthResources<'_> {
+    /// Without change detection, so drawing the page saves nothing; [`AuthResources::mark`] marks
+    /// what an action changed.
+    fn view(&mut self) -> Option<AccountsView<'_>> {
+        Some(AccountsView {
+            home: self.home.as_mut()?.bypass_change_detection(),
+            accounts: self.accounts.as_mut()?.bypass_change_detection(),
+            sign_in: self.sign_in.as_mut()?.as_mut(),
+            calls: self.calls.as_deref()?,
+        })
+    }
+
+    fn snapshot(&self) -> Option<(Accounts, HomeService)> {
+        Some((self.accounts.as_deref()?.clone(), self.home.as_deref()?.clone()))
+    }
+
+    fn mark(&mut self, before: Option<(Accounts, HomeService)>) {
+        let Some((accounts, home)) = before else { return };
+        if let Some(now) = self.accounts.as_mut().filter(|now| ***now != accounts) {
+            now.set_changed();
+        }
+        if let Some(now) = self.home.as_mut().filter(|now| ***now != home) {
+            now.set_changed();
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Credited<'a> {
     music: &'a MusicLibrary,
@@ -705,6 +764,7 @@ fn draw_settings(
     requested: Option<Res<OpenSettings>>,
     mode: Option<Res<State<AppMode>>>,
     (music, pack_fonts): (Res<MusicLibrary>, Res<PackFonts>),
+    mut auth: AuthResources,
     (mut published, mut last_mode): (Local<bool>, Local<Option<AppMode>>),
 ) {
     let Ok(ctx) = contexts.ctx_mut() else {
@@ -723,11 +783,13 @@ fn draw_settings(
         window.dismiss();
     }
     *last_mode = current;
+    let auth_before = auth.snapshot();
     // Written through only by Apply, so drawing is not an edit.
     let mut now = InForce {
         settings: settings.bypass_change_detection(),
         keymap: keymap.bypass_change_detection(),
         player: player.as_mut().map(|player| player.bypass_change_detection()),
+        auth: auth.view(),
     };
     if take_request(ctx) || requested.is_some() {
         commands.remove_resource::<OpenSettings>();
@@ -739,6 +801,7 @@ fn draw_settings(
     if window.is_open() {
         let packs = Credited { music: &music, fonts: &pack_fonts };
         window.show(ctx, &mut now, Held::of(&keys), packs, shown_full_screen(current));
+        auth.mark(auth_before);
         if std::mem::take(&mut window.keys_applied) {
             keymap.set_changed();
         }
@@ -782,7 +845,7 @@ mod tests {
         let mut output = ctx.run_ui(input, |ui| {
             let ctx = ui.ctx().clone();
             let (music, fonts) = (MusicLibrary::default(), PackFonts::default());
-            let mut now = InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player) };
+            let mut now = InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player), auth: None };
             window.show(&ctx, &mut now, Held::default(), Credited { music: &music, fonts: &fonts }, full_screen);
             let layer = match full_screen {
                 true => page_layer(),
@@ -812,7 +875,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut window = SettingsWindow::default();
         let (mut settings, mut keymap, mut player) = (Settings::default(), Keymap::default(), PlayerSettings::default());
-        window.open(&ctx, &InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player) });
+        window.open(&ctx, &InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player), auth: None });
 
         for (page, mine, other) in [
             (Page::General, get!("settings.general.language"), get!("settings.developer.icons")),
@@ -853,7 +916,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut window = SettingsWindow::default();
         let (mut settings, mut keymap, mut player) = (Settings::default(), Keymap::default(), PlayerSettings::default());
-        window.open(&ctx, &InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player) });
+        window.open(&ctx, &InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player), auth: None });
         for _ in 0..3 {
             frame_as(&ctx, &mut window, true);
         }
@@ -869,7 +932,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut window = SettingsWindow::default();
         let (mut settings, mut keymap, mut player) = (Settings::default(), Keymap::default(), PlayerSettings::default());
-        window.open(&ctx, &InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player) });
+        window.open(&ctx, &InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player), auth: None });
         let mut texts = Vec::new();
         for _ in 0..5 {
             texts = frame_as(&ctx, &mut window, true);
@@ -909,7 +972,7 @@ mod tests {
         let ctx = egui::Context::default();
         let (mut settings, mut keymap, mut player) = (Settings::default(), Keymap::default(), PlayerSettings::default());
         let mut window = SettingsWindow::default();
-        let mut now = InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player) };
+        let mut now = InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player), auth: None };
         window.open(&ctx, &now);
         window.player_draft.as_mut().unwrap().name = "Ada".into();
         window.revert(&now);
@@ -927,7 +990,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut window = SettingsWindow::default();
         let (mut settings, mut keymap, mut player) = (Settings::default(), Keymap::default(), PlayerSettings::default());
-        window.open(&ctx, &InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player) });
+        window.open(&ctx, &InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player), auth: None });
         window.page = Page::Shortcuts;
         let mut texts = Vec::new();
         for _ in 0..5 {
@@ -946,7 +1009,7 @@ mod tests {
         let ctx = egui::Context::default();
         let (mut settings, mut keymap, mut player) = (Settings::default(), Keymap::default(), PlayerSettings::default());
         let mut window = SettingsWindow::default();
-        let mut now = InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player) };
+        let mut now = InForce { settings: &mut settings, keymap: &mut keymap, player: Some(&mut player), auth: None };
         window.open(&ctx, &now);
         let draft = window.player_draft.as_mut().unwrap();
         draft.name = "Ada".into();
@@ -1013,7 +1076,7 @@ mod tests {
     fn escape_closes_asks_or_drops_the_question() {
         let (mut settings, mut keymap) = (Settings::default(), Keymap::default());
         let mut window = SettingsWindow { open: true, draft: settings.clone(), keys_draft: keymap.clone(), ..default() };
-        let now = InForce { settings: &mut settings, keymap: &mut keymap, player: None };
+        let now = InForce { settings: &mut settings, keymap: &mut keymap, player: None, auth: None };
         window.escape(&now);
         assert!(!window.open, "a window with nothing to apply stayed open");
 

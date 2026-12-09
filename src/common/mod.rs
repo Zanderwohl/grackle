@@ -1,5 +1,6 @@
 pub mod app_mode;
 pub mod assets;
+pub mod auth;
 pub mod cache_path;
 pub mod write_dir;
 pub mod host_commands;

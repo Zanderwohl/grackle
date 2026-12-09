@@ -1,8 +1,8 @@
 # Auth service
 
-> **Status: steps 1 to 3 of the build order are built**: `crates/auth_token`, and `services/auth`
-> with sign-in, names, codes, sessions, tickets, keys and the account page. The client, the server
-> parts and deployment are not. This is the "Accounts" process from
+> **Status: steps 1 to 4 of the build order are built**: `crates/auth_token`, `services/auth`
+> with sign-in, names, codes, sessions, tickets, keys and the account page, and the game client
+> (`src/common/auth/`). The server parts and deployment are not. This is the "Accounts" process from
 > [sketch.md](sketch.md). Open questions are at the end.
 
 The auth service tells a game server who a player is. It signs players in through Google or Steam,
@@ -93,6 +93,11 @@ pack. It is not a manifest root either.
 ### Overrides
 
 - The game: `--auth inactive` or `--auth https://…` for one run, as `--lang` overrides the language.
+- The game: `--offline` (not with `--auth`) calls no auth service for the run: no refresh, no
+  sign-in, no revoke, and the home service is inactive. The account list is read and left as it is.
+  The player plays under the home service's account's name (the service the packs name), else the
+  first account's; with no account, a blank saved name goes to the name screen. The name is put in
+  the player settings before the first frame, so it is saved only if a later change saves them.
 - The dedicated server: a row `auth` in `KEYS` (`--auth`, `GRACKLE_AUTH`, `auth = "…"` in
   `server-config.toml`), above the pack file. The value is `inactive` or a URL.
 - Settings → **Accounts** shows the home service and where it came from. Changing it writes
@@ -504,7 +509,8 @@ templates, the structs and the tests.
   - **Continue Without an Account** goes to today's name screen. That player can play solo, join
     servers whose auth is inactive, and add accounts later.
 - **Settings → Accounts** (a new page):
-  - **Home service:** the URL field described under Config, or Inactive.
+  - **Home service:** a field holding the URL or `inactive`, with **Save**, and where it came from.
+    Grayed out under `--auth` or `--offline`.
   - **A row per account**, in the order added: the service's URL, the account's name, and two
     buttons. **Account Page** opens that service's account page signed in, for renaming, providers
     and deletion. **Remove…** asks in a modal window, "Remove the account Ada at
@@ -514,11 +520,18 @@ templates, the structs and the tests.
     account page.
   - **Add Account…**: a URL field, prefilled with the home service, and **Sign In**, which runs the
     sign-in flow against it and appends the account.
+  - Everything on the page acts at once, not on Apply.
   - The app has no signal when the account page changes a name, so it calls `/api/me` for every
-    account whenever this page opens and whenever the game regains focus.
+    account whenever the Settings window opens and whenever the game regains focus.
 - **HTTP from the game:** `ehttp`, which runs on threads natively and on `fetch` in a browser, with
   answers read back through a channel in a Bevy system. It does not pull tokio into the game.
-- **Opening the browser:** the `open` crate on native.
+- **Opening the browser:** `webbrowser`, already in the tree. When it fails, the sign-in shows the
+  address to copy.
+- **Code:** `src/common/auth/`: `home.rs` (the home service), `accounts.rs` (the list),
+  `calls.rs` (the HTTP calls), `sign_in.rs` (PKCE, the loopback listener), `page.rs` (Settings →
+  Accounts), and `AuthPlugin` in `mod.rs`, added before `OnboardingPlugin`.
+  `against_a_running_service` (ignored) signs in with Playtest against a running service, `curl`
+  standing in for the browser.
 
 ## The service
 

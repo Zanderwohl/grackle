@@ -111,6 +111,12 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 # Writes screenshots into a file opened with `create_new`; already in the tree under Bevy.
 image = { version = "0.25", default-features = false, features = ["png"] }
 bevy_hanabi = { version = "0.20", default-features = false, features = ["3d"] }
+auth_token = { version = "0.1.0", path = "crates/auth_token" }
+ehttp = "0.8"
+sha2 = "0.10"
+base64 = "0.22"
+webbrowser = "1.0"
+url = "2.5"
 
 # Not used from Rust: a direct dependency only so feature unification turns on
 # `wasm_js` for the copies bevy_egui, bevy_platform and rand_core pull in.

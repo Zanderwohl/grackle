@@ -22,6 +22,10 @@ pub struct EditorParams {
     pub start_translating: bool,
     /// `--profile N`, 1–9; `None` is the usual player.
     pub profile: Option<u8>,
+    /// `--auth`: the home service for this run, over the packs' `auth.toml`.
+    pub auth: Option<auth_token::AuthConfig>,
+    /// `--offline`: no auth service is called this run, and the home service is inactive.
+    pub offline: bool,
     /// `--map PATH`: the blueprint opened in place of the new-map template.
     pub map: Option<PathBuf>,
     /// `--server-config PATH`. Read by [`crate::common::round_settings::ServerConfig::resolve`], which falls back past a bad one.
@@ -163,6 +167,19 @@ impl EditorParams {
                     .help("Play as profile N, 1-9, with its own name and settings.")
             )
             .arg(
+                Arg::new("auth")
+                    .long("auth")
+                    .value_name("URL|inactive")
+                    .help("The auth service to sign in to for this run, or inactive to play without accounts.")
+            )
+            .arg(
+                Arg::new("offline")
+                    .long("offline")
+                    .action(ArgAction::SetTrue)
+                    .conflicts_with("auth")
+                    .help("Play without accounts this run: call no auth service and keep the saved accounts as they are.")
+            )
+            .arg(
                 Arg::new("map")
                     .long("map")
                     .short('m')
@@ -245,6 +262,11 @@ impl EditorParams {
             crate::editor::save::load(path).map_err(|error| format!("--map {}: {error}", path.display()))?;
         }
 
+        let auth = match matches.get_one::<String>("auth") {
+            Some(text) => Some(auth_token::AuthConfig::from_arg(text).map_err(|error| format!("--auth: {error}"))?),
+            None => None,
+        };
+
         let class = match matches.get_one::<String>("class") {
             // Declared: the command line is read before the packs' classes are.
             Some(key) => Some(crate::common::class::Class::declare(key).ok_or_else(|| format!("--class: {key:?} cannot name a class"))?),
@@ -265,6 +287,8 @@ impl EditorParams {
             start_arming: matches.get_flag("weapon"),
             start_translating: matches.get_flag("lang-editor"),
             profile: matches.get_one::<u8>("profile").copied(),
+            auth,
+            offline: matches.get_flag("offline"),
             map,
             server_config: matches.get_one::<PathBuf>("server_config").cloned(),
             server_profile: matches.get_one::<String>("server_profile").cloned(),
@@ -318,6 +342,17 @@ mod tests {
         let mut argv = vec!["grackle"];
         argv.extend_from_slice(args);
         EditorParams::from(argv)
+    }
+
+    #[test]
+    fn offline_conflicts_with_auth_and_does_not_choose_where_to_start() {
+        let offline = parse(&["--offline"]).unwrap();
+        assert!(offline.offline && offline.auth.is_none());
+        assert!(!offline.chooses_where_to_start());
+        assert!(!parse(&[]).unwrap().offline);
+        assert!(parse(&["--offline", "--auth", "inactive"]).is_err());
+        assert_eq!(parse(&["--auth", "inactive"]).unwrap().auth, Some(auth_token::AuthConfig::Inactive));
+        assert!(parse(&["--auth", "http://example.com"]).is_err(), "http is for loopback only");
     }
 
     #[test]
