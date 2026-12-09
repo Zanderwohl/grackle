@@ -89,9 +89,7 @@ pub enum Reply {
     Kicked { name: String },
     /// A solo game keeps no operators or bans.
     NoLiveConfig,
-    /// A user's name was blank.
     NoName,
-    /// Only levels below the sender's own may be given.
     LevelTooHigh { level: u8 },
     /// The user is an operator at the sender's level or above, or is the host.
     Outranks { name: String },
@@ -101,7 +99,7 @@ pub enum Reply {
     Deopped { name: String },
     Banned { name: String },
     Unbanned { name: String },
-    /// The list could not be read or written; the change did not happen.
+    /// The list could not be read or written, so nothing changed.
     NotSaved { error: String },
 }
 
@@ -163,9 +161,8 @@ struct Person {
     id: Option<PlayerId>,
     /// Empty is unnamed, whom only `@me` reaches.
     name: String,
-    /// The name in their settings, which the operator and ban lists know them by and a
-    /// connection is checked against; a blank one is dealt a scoreboard name, never this. Empty
-    /// for a bot.
+    /// Their settings name, which the lists and the ban check use; a blank one is dealt a
+    /// scoreboard name in `name`, never here. Empty for a bot.
     account: String,
     /// Their link entity on the server; `None` for the player at this machine and for a bot.
     link: Option<Entity>,
@@ -205,8 +202,7 @@ enum Deed {
     Kick { link: Entity, name: String },
     Op { name: String, level: u8 },
     Deop { name: String },
-    /// `links` are every connected client of that name, who are kicked. `by_level` is the
-    /// sender's.
+    /// `links`: every connected client of that name, to kick.
     Ban { name: String, reason: String, by_level: u8, links: Vec<Entity> },
     Unban { name: String },
 }
@@ -534,7 +530,7 @@ fn change_the_lists(live: &LiveConfig, deed: Deed, kicks: &mut MessageWriter<Kic
         })),
         Deed::Ban { name, reason, by_level, links } => {
             let written = live.add_ban(&name, &Ban { reason: reason.clone(), until: Until::Forever, by_level: Some(by_level) });
-            // Kicked even if the list could not be written: they asked for them gone now.
+            // The kick does not wait on the disk.
             for link in links {
                 kicks.write(Kick { link, reason: KickReason::Banned { reason: reason.clone() } });
             }

@@ -152,7 +152,7 @@ pub fn now() -> i64 {
 }
 
 impl OperatorsFile {
-    /// The highest level any entry with this name holds.
+    /// The highest level (smallest number) among entries with this name.
     pub fn level_of(&self, name: &str) -> Option<u8> {
         self.users
             .iter()
@@ -221,7 +221,6 @@ impl LiveConfig {
         Ok(())
     }
 
-    /// Adds `name` at `level`, or moves them to it.
     pub fn set_operator(&self, name: &str, level: u8) -> Result<(), String> {
         edit::<OperatorsFile, _>(&self.operators_path(), OPERATORS_TEMPLATE, |users| {
             entry(users, name)["level"] = toml_edit::value(i64::from(level));
@@ -261,7 +260,7 @@ impl LiveConfig {
         })
     }
 
-    /// Whether `name` had any ban, in force or not. Every one of theirs is taken out.
+    /// Whether `name` had any ban, in force or not.
     pub fn remove_bans(&self, name: &str) -> Result<bool, String> {
         edit::<BansFile, _>(&self.bans_path(), BANS_TEMPLATE, |users| take(users, name, "bans"))
     }
@@ -299,8 +298,8 @@ fn take(users: &mut toml_edit::ArrayOfTables, name: &str, key: &str) -> bool {
     had
 }
 
-/// Edits `users` in place, so comments and keys this does not know survive, and writes the file
-/// at once. Refuses a file that does not read as `F`, rather than writing over what somebody typed.
+/// Edits `users` in place, keeping comments and unknown keys, and writes at once. Refuses a file
+/// that does not read as `F`.
 fn edit<F, T>(path: &Path, template: &str, change: impl FnOnce(&mut toml_edit::ArrayOfTables) -> T) -> Result<T, String>
 where
     F: for<'de> Deserialize<'de>,
@@ -319,7 +318,7 @@ where
     let mut doc: toml_edit::DocumentMut = text.parse().map_err(|error| format!("{}: {error}", path.display()))?;
     match doc.get("users") {
         None => doc["users"] = toml_edit::Item::ArrayOfTables(toml_edit::ArrayOfTables::new()),
-        // `users = [{ ... }]`, written by hand, which reads the same.
+        // `users = [{ ... }]` reads the same.
         Some(toml_edit::Item::Value(toml_edit::Value::Array(inline))) => {
             let mut tables = toml_edit::ArrayOfTables::new();
             for user in inline.iter() {
@@ -332,8 +331,8 @@ where
         }
         Some(_) => {}
     }
-    // The header comments belong to the first table, or trail the document while there is none;
-    // carried across by hand so a table added or removed first keeps them on top.
+    // The header comments sit on the first table, or trail the document when there is none.
+    // Moved by hand so they stay on top when the first table is added or removed.
     let trailing = doc.trailing().as_str().unwrap_or_default().to_owned();
     let Some(users) = doc["users"].as_array_of_tables_mut() else {
         return Err(format!("{}: users must be a list of [[users]] tables", path.display()));
@@ -387,7 +386,7 @@ impl Lock {
                 Err(error) => return Err(format!("{}: {error}", lock.display())),
             }
         }
-        Err(format!("{} is held by another server", lock.display()))
+        Err(format!("{} is locked by another server", lock.display()))
     }
 }
 
@@ -449,10 +448,9 @@ pub fn client_id_for(name: &str) -> u64 {
     (u64::from(name_hash(name)) << 32) | u64::from(rand::random::<u32>())
 }
 
-/// Refuses a connection request whose id carries a banned name's hash. Looks at the bans file
-/// on each request, so a ban written by hand holds from the next attempt, but parses it again
-/// only when its modified time or size has changed: requests can come as fast as anybody sends
-/// them, on the server's tick.
+/// Refuses a connection request whose id carries a banned name's hash. Reads the bans file's
+/// modified time and size on each request and parses it only when they change, since requests
+/// arrive as fast as anybody sends them, on the server's tick.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug)]
 pub struct BanGate {
@@ -464,7 +462,7 @@ pub struct BanGate {
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, Default)]
 struct GateSeen {
-    /// The file's modified time and size when `bans` was read; `None` for a missing file.
+    /// The modified time and size `bans` was read at (inner `None`: no file); `None` before the first read.
     stamp: Option<Option<(std::time::SystemTime, u64)>>,
     bans: BansFile,
     warned: WarnOnce,

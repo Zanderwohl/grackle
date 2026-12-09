@@ -141,7 +141,6 @@ impl Command {
 
 /// The skills, as [`crate::common::round_settings::BotSkill::key`] words them.
 const BOT_LEVELS: &[&str] = &["easy", "normal", "hard", "varied"];
-/// Operator levels, highest first, as `op` takes them.
 const OPERATOR_LEVELS: &[&str] = &["1", "2", "3"];
 pub const KILL_BY_DAMAGE: &str = "damage";
 pub const KILL_BY_EXPLODING: &str = "explode";
