@@ -137,6 +137,16 @@ pub enum BotSkill {
 impl BotSkill {
     pub const ALL: [BotSkill; 4] = [BotSkill::Easy, BotSkill::Normal, BotSkill::Hard, BotSkill::Varied];
 
+    /// As the developer console's `bot_level` takes it.
+    pub fn key(self) -> &'static str {
+        match self {
+            BotSkill::Easy => "easy",
+            BotSkill::Normal => "normal",
+            BotSkill::Hard => "hard",
+            BotSkill::Varied => "varied",
+        }
+    }
+
     pub fn name(self) -> String {
         match self {
             BotSkill::Easy => crate::get!("editor.round.skill.easy"),
@@ -160,6 +170,11 @@ impl BotSkill {
         at(low)..at(high)
     }
 }
+
+/// The skill a bot seat with no mind yet rolls one at, in place of [`RoundSettings::bot_skill`]:
+/// what the console's `bot_level` last asked for. Forgotten when the Server tab's skill changes.
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BotLevel(pub Option<BotSkill>);
 
 /// Which end of a trait's range plays well.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

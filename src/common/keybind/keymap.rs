@@ -115,6 +115,7 @@ fn defaults(action: Action) -> Vec<Chord> {
         Action::Choice9 => vec![key(K::Digit9)],
         Action::Choice0 => vec![key(K::Digit0)],
         Action::SkipIntro => vec![Chord::mouse(MouseButton::Left), Chord::mouse(MouseButton::Right)],
+        Action::Console => vec![],
         Action::Humiliate => vec![],
         Action::Suicide => vec![key(K::KeyO)],
         Action::Explode => vec![key(K::KeyP)],

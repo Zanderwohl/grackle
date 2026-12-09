@@ -1,0 +1,555 @@
+//! What the developer console's commands do. The authority answers every line: a client sends
+//! what was typed as a [`ConsoleLine`], the server reads it again with
+//! [`crate::common::console::parse`], checks who sent it, acts, and sends a [`Reply`] back to
+//! that sender alone. `help` never gets here: [`crate::game::console_window`] answers it itself.
+//!
+//! The host is the player at a solo game, or the window a server is hosted from
+//! (`crate::server::HostLink`). A dedicated server has none.
+
+use bevy::ecs::system::SystemParam;
+use bevy::prelude::*;
+use lightyear::prelude::client::Client;
+use lightyear::prelude::server::ClientOf;
+use lightyear::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::common::channels::ControlChannel;
+use crate::common::console::{self, CommandId, Invocation, ParseError, Permission, PlayerArg, KILL_BY_EXPLODING};
+use crate::common::damage::{DamageSource, PlayerId};
+use crate::common::kick::{Kick, KickReason, Leaving};
+use crate::common::net::NetSystems;
+use crate::common::player_settings::{ClientSettings, PlayerSettings};
+use crate::common::round_settings::{BotLevel, BotSkill};
+use crate::game::bot::BotSeat;
+use crate::game::bot_sense::BotMind;
+use crate::game::death::{Condemned, Dying};
+use crate::game::player::Player;
+use crate::game::respawn::{Identity, OurIdentity};
+use crate::game::score::Standing;
+use crate::get;
+
+/// Characters; the rest of a longer line is cut off by the server.
+pub const LINE_LIMIT: usize = 200;
+/// From one client in one frame; the rest are dropped.
+const LINES_PER_FRAME: usize = 8;
+
+/// What this machine's player typed. The authority answers its own; a client's goes over the
+/// wire.
+#[derive(Message, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ConsoleLine(pub String);
+
+/// The answer to one line, worded by the machine that shows it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum Reply {
+    /// The server read the line differently from the client that sent it.
+    Invalid(ParseError),
+    HostOnly { command: String },
+    /// `@me` from somebody the server has no player for.
+    Nobody,
+    /// A list or `@all` that the command applies to none of.
+    NoPlayers,
+    NoSuchPlayer { name: String },
+    SeveralPlayers { name: String },
+    NotAlive { name: String },
+    Killed { name: String },
+    BotLevel { level: BotSkill },
+    /// A bot, or the host.
+    NotAClient { name: String },
+    Kicked { name: String },
+}
+
+/// A [`Reply`] on the machine that made or received it. `to` is the client it is owed to;
+/// `None` is this machine's own player, which the console window logs.
+#[derive(Message, Clone, Debug, PartialEq, Eq)]
+pub struct Answer {
+    pub to: Option<PeerId>,
+    pub reply: Reply,
+}
+
+impl Reply {
+    pub fn is_refusal(&self) -> bool {
+        !matches!(self, Reply::Killed { .. } | Reply::BotLevel { .. } | Reply::Kicked { .. })
+    }
+
+    pub fn words(&self) -> String {
+        match self {
+            Reply::Invalid(error) => error.words(),
+            Reply::HostOnly { command } => get!("console.replies.host_only", "command", command),
+            Reply::Nobody => get!("console.replies.nobody"),
+            Reply::NoPlayers => get!("console.replies.no_players"),
+            Reply::NoSuchPlayer { name } => get!("console.replies.no_such_player", "name", name),
+            Reply::SeveralPlayers { name } => get!("console.replies.several_players", "name", name),
+            Reply::NotAlive { name } => get!("console.replies.not_alive", "name", name),
+            Reply::Killed { name } => get!("console.replies.killed", "name", name),
+            Reply::BotLevel { level } => get!("console.replies.bot_level", "level", level.name()),
+            Reply::NotAClient { name } => get!("console.replies.not_a_client", "name", name),
+            Reply::Kicked { name } => get!("console.replies.kicked", "name", name),
+        }
+    }
+}
+
+/// Somebody a command can name: a person, here or connected, or a bot.
+#[derive(Clone, Debug, PartialEq)]
+struct Person {
+    /// `None` for a client the server has not given an identity yet.
+    id: Option<PlayerId>,
+    /// Empty is unnamed, whom only `@me` reaches.
+    name: String,
+    /// Their link entity on the server; `None` for the player at this machine and for a bot.
+    link: Option<Entity>,
+    /// At this machine.
+    local: bool,
+    host: bool,
+}
+
+/// Who sent a line: an index into the people, and whether they are the host.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Sender {
+    person: Option<usize>,
+    host: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Deed {
+    /// `quiet` says nothing if they turn out to have no living body.
+    Kill { id: PlayerId, explode: bool, source: DamageSource, name: String, quiet: bool },
+    BotLevel(BotSkill),
+    Kick { link: Entity, name: String },
+}
+
+/// One of the people a player argument came to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Target {
+    person: usize,
+    /// Named, or `@me`. One that only `@all` brought in is passed over without a word where the
+    /// command does not apply to them.
+    explicit: bool,
+}
+
+/// Everybody `who` names, each once, in the order first named, and a refusal for each name that
+/// names nobody or several people.
+fn targets(people: &[Person], sender: Sender, who: &[PlayerArg]) -> (Vec<Target>, Vec<Reply>) {
+    let (mut found, mut refused): (Vec<Target>, Vec<Reply>) = default();
+    let mut add = |found: &mut Vec<Target>, person: usize, explicit: bool| match found.iter_mut().find(|target| target.person == person) {
+        Some(target) => target.explicit |= explicit,
+        None => found.push(Target { person, explicit }),
+    };
+    for arg in who {
+        match arg {
+            PlayerArg::Me => match sender.person {
+                Some(person) => add(&mut found, person, true),
+                None => refused.push(Reply::Nobody),
+            },
+            PlayerArg::All => (0..people.len()).for_each(|person| add(&mut found, person, false)),
+            PlayerArg::Named(name) => {
+                let wanted = name.to_lowercase();
+                let mut matching = (0..people.len()).filter(|&person| !people[person].name.is_empty() && people[person].name.to_lowercase() == wanted);
+                match (matching.next(), matching.next()) {
+                    (None, _) => refused.push(Reply::NoSuchPlayer { name: name.clone() }),
+                    (Some(only), None) => add(&mut found, only, true),
+                    (Some(_), Some(_)) => refused.push(Reply::SeveralPlayers { name: name.clone() }),
+                }
+            }
+        }
+    }
+    (found, refused)
+}
+
+/// What a line asks for and what it is refused, an entry per player it names. Matched without a
+/// catch-all arm, so a new command is a compile error here until it is answered.
+fn decide(invocation: &Invocation, sender: Sender, people: &[Person]) -> Vec<Result<Deed, Reply>> {
+    let command = invocation.command;
+    let host_only = || Reply::HostOnly { command: command.name.to_owned() };
+    if command.permission == Permission::Host && !sender.host {
+        return vec![Err(host_only())];
+    }
+    let mut outcome: Vec<Result<Deed, Reply>> = match command.id {
+        // Answered where it is typed.
+        CommandId::Help => vec![Err(Reply::Invalid(ParseError::UnknownCommand { name: command.name.to_owned() }))],
+        CommandId::Kill => {
+            let (found, refused) = targets(people, sender, invocation.players("user"));
+            let explode = invocation.choice("method") == KILL_BY_EXPLODING;
+            let mut outcome: Vec<_> = refused.into_iter().map(Err).collect();
+            for target in found {
+                let person = &people[target.person];
+                let own = sender.person == Some(target.person);
+                if !own && !sender.host {
+                    // Said once, however many others were named.
+                    if !outcome.contains(&Err(host_only())) {
+                        outcome.push(Err(host_only()));
+                    }
+                    continue;
+                }
+                match person.id {
+                    // Their own doing costs them a frag, as the suicide key does; the host's does not.
+                    Some(id) => {
+                        let source = match own {
+                            true => DamageSource::Player(id),
+                            false => DamageSource::World,
+                        };
+                        outcome.push(Ok(Deed::Kill { id, explode, source, name: person.name.clone(), quiet: !target.explicit }));
+                    }
+                    None if target.explicit => outcome.push(Err(Reply::NotAlive { name: person.name.clone() })),
+                    None => {}
+                }
+            }
+            outcome
+        }
+        CommandId::BotLevel => {
+            let key = invocation.choice("level");
+            let level = BotSkill::ALL.into_iter().find(|skill| skill.key() == key).expect("a bot level that is no skill");
+            vec![Ok(Deed::BotLevel(level))]
+        }
+        CommandId::Kick => {
+            let (found, refused) = targets(people, sender, invocation.players("user"));
+            let mut outcome: Vec<_> = refused.into_iter().map(Err).collect();
+            for target in found {
+                let person = &people[target.person];
+                match person.link {
+                    Some(link) if !person.host => outcome.push(Ok(Deed::Kick { link, name: person.name.clone() })),
+                    _ if target.explicit => outcome.push(Err(Reply::NotAClient { name: person.name.clone() })),
+                    _ => {}
+                }
+            }
+            outcome
+        }
+    };
+    if outcome.is_empty() {
+        outcome.push(Err(Reply::NoPlayers));
+    }
+    outcome
+}
+
+#[derive(SystemParam)]
+struct People<'w, 's> {
+    us: Option<Res<'w, OurIdentity>>,
+    our_settings: Option<Res<'w, PlayerSettings>>,
+    links: Query<'w, 's, (Entity, Option<&'static Identity>, Option<&'static ClientSettings>), (With<ClientOf>, With<Connected>, Without<Leaving>)>,
+    standings: Query<'w, 's, &'static Standing>,
+    #[cfg(not(target_arch = "wasm32"))]
+    hosts: Query<'w, 's, (), With<crate::server::HostLink>>,
+}
+
+impl People<'_, '_> {
+    fn is_host_link(&self, link: Entity) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.hosts.contains(link);
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = link;
+            false
+        }
+    }
+
+    /// A standing's name where they have one, since a blank name is dealt one there.
+    fn everyone(&self) -> Vec<Person> {
+        let standing_name = |id: PlayerId| self.standings.iter().find(|standing| standing.id == id).map(|standing| standing.name.clone());
+        let mut people = Vec::new();
+        if let Some(us) = self.us.as_deref() {
+            let name = standing_name(us.0.id).unwrap_or_else(|| self.our_settings.as_deref().map(|settings| settings.name.clone()).unwrap_or_default());
+            people.push(Person { id: Some(us.0.id), name, link: None, local: true, host: true });
+        }
+        for (link, who, settings) in &self.links {
+            let id = who.map(|who| who.id);
+            let name = id.and_then(standing_name).unwrap_or_else(|| settings.map(|settings| settings.0.name.clone()).unwrap_or_default());
+            people.push(Person { id, name, link: Some(link), local: false, host: self.is_host_link(link) });
+        }
+        for standing in &self.standings {
+            if !people.iter().any(|person| person.id == Some(standing.id)) {
+                people.push(Person { id: Some(standing.id), name: standing.name.clone(), link: None, local: false, host: false });
+            }
+        }
+        people
+    }
+}
+
+/// Lines from somebody the server has no link or player for are dropped.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn run_commands(
+    mut commands: Commands,
+    mut ours: MessageReader<ConsoleLine>,
+    mut receivers: Query<(Entity, &mut MessageReceiver<ConsoleLine>, &RemoteId), (With<ClientOf>, Without<Leaving>)>,
+    people: People,
+    bodies: Query<(Entity, &PlayerId), (With<Player>, Without<Dying>)>,
+    seats: Query<Entity, With<BotSeat>>,
+    mut level: ResMut<BotLevel>,
+    mut kicks: MessageWriter<Kick>,
+    mut answers: MessageWriter<Answer>,
+) {
+    let mut lines: Vec<(Option<(Entity, PeerId)>, String)> = ours.read().map(|line| (None, line.0.clone())).collect();
+    for (link, mut receiver, remote) in &mut receivers {
+        lines.extend(receiver.receive().take(LINES_PER_FRAME).map(|line| (Some((link, remote.0)), line.0)));
+    }
+    if lines.is_empty() {
+        return;
+    }
+    let everyone = people.everyone();
+    for (from, line) in lines {
+        let line: String = line.chars().take(LINE_LIMIT).collect();
+        let person = match from {
+            None => everyone.iter().position(|person| person.local),
+            Some((link, _)) => everyone.iter().position(|person| person.link == Some(link)),
+        };
+        let who = Sender { person, host: from.is_none() || person.is_some_and(|index| everyone[index].host) };
+        let outcome = match console::parse(&line) {
+            Ok(None) => continue,
+            Err(error) => vec![Err(Reply::Invalid(error))],
+            Ok(Some(invocation)) => decide(&invocation, who, &everyone),
+        };
+        let mut said = Vec::new();
+        for deed in outcome {
+            match deed {
+                Err(refusal) => said.push(refusal),
+                Ok(Deed::Kill { id, explode, source, name, quiet }) => match bodies.iter().find(|(_, body)| **body == id) {
+                    Some((body, _)) => {
+                        commands.entity(body).try_insert(Condemned { explode, source });
+                        said.push(Reply::Killed { name });
+                    }
+                    None if quiet => {}
+                    None => said.push(Reply::NotAlive { name }),
+                },
+                Ok(Deed::BotLevel(skill)) => {
+                    level.0 = Some(skill);
+                    // On the seat alone: a standing body keeps the mind it has until its next life.
+                    for seat in &seats {
+                        commands.entity(seat).insert(BotMind::temperament(skill));
+                    }
+                    said.push(Reply::BotLevel { level: skill });
+                }
+                Ok(Deed::Kick { link, name }) => {
+                    kicks.write(Kick { link, reason: KickReason::ByHost });
+                    said.push(Reply::Kicked { name });
+                }
+            }
+        }
+        if said.is_empty() {
+            said.push(Reply::NoPlayers);
+        }
+        info!("Console line {line:?} from {}: {said:?}", person.map_or("nobody known", |index| everyone[index].name.as_str()));
+        answers.write_batch(said.into_iter().map(|reply| Answer { to: from.map(|(_, peer)| peer), reply }));
+    }
+}
+
+pub struct ConsolePlugin;
+
+impl Plugin for ConsolePlugin {
+    fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        app.add_message::<ConsoleLine>()
+            .add_message::<Answer>()
+            .add_message::<Kick>()
+            .init_resource::<BotLevel>()
+            .add_systems(Update, run_commands.in_set(NetSystems::Authority));
+    }
+}
+
+/// The wire half, beside the transport's other plugins.
+pub struct ConsoleSyncPlugin;
+
+impl Plugin for ConsoleSyncPlugin {
+    fn build(&self, app: &mut App) {
+        crate::common::net::ensure_sets(app);
+        crate::common::channels::ensure(app);
+        app.add_message::<ConsoleLine>().add_message::<Answer>();
+        app.register_message::<ConsoleLine>().add_direction(NetworkDirection::ClientToServer);
+        app.register_message::<Reply>().add_direction(NetworkDirection::ServerToClient);
+        app.add_systems(Update, (send_our_lines.in_set(NetSystems::Client), send_the_answers.after(run_commands).in_set(NetSystems::Authority)));
+        app.add_systems(PreUpdate, receive_replies.after(MessageSystems::Receive).in_set(NetSystems::Client));
+    }
+}
+
+fn send_our_lines(mut ours: MessageReader<ConsoleLine>, mut clients: Query<&mut MessageSender<ConsoleLine>, (With<Client>, With<Connected>)>) {
+    let typed: Vec<ConsoleLine> = ours.read().cloned().collect();
+    for mut sender in &mut clients {
+        for line in &typed {
+            sender.send::<ControlChannel>(line.clone());
+        }
+    }
+}
+
+/// Each to the client that asked, and nobody else.
+fn send_the_answers(
+    mut answers: MessageReader<Answer>,
+    server: Option<Single<&Endpoint, With<Server>>>,
+    mut sender: crate::common::net_transport::ToClients,
+) {
+    let Some(server) = server else {
+        answers.clear();
+        return;
+    };
+    for answer in answers.read() {
+        let Some(peer) = answer.to else { continue };
+        if let Err(e) = sender.send::<_, ControlChannel>(&answer.reply, &server, &NetworkTarget::Single(peer)) {
+            warn!("Could not answer a console line: {e}");
+        }
+    }
+}
+
+fn receive_replies(mut receivers: Query<&mut MessageReceiver<Reply>>, mut answers: MessageWriter<Answer>) {
+    for mut receiver in &mut receivers {
+        for reply in receiver.receive() {
+            answers.write(Answer { to: None, reply });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn person(id: u64, name: &str) -> Person {
+        Person { id: Some(PlayerId(id)), name: name.to_owned(), link: None, local: false, host: false }
+    }
+
+    /// The host at this machine, a client, a second client with the first's name in another
+    /// case, and a bot.
+    fn people(world: &mut World) -> (Vec<Person>, Entity) {
+        let link = world.spawn_empty().id();
+        let other = world.spawn_empty().id();
+        let people = vec![
+            Person { local: true, host: true, ..person(1, "Host") },
+            Person { link: Some(link), ..person(2, "Ada Lovelace") },
+            Person { link: Some(other), ..person(3, "Twin") },
+            Person { link: Some(other), ..person(4, "twin") },
+            person(5, "Bot"),
+        ];
+        (people, link)
+    }
+
+    const HOST: Sender = Sender { person: Some(0), host: true };
+    const ADA: Sender = Sender { person: Some(1), host: false };
+
+    fn ask(line: &str, sender: Sender, people: &[Person]) -> Vec<Result<Deed, Reply>> {
+        decide(&console::parse(line).unwrap().unwrap(), sender, people)
+    }
+
+    fn kill(id: u64, name: &str, source: DamageSource) -> Result<Deed, Reply> {
+        Ok(Deed::Kill { id: PlayerId(id), explode: false, source, name: name.into(), quiet: false })
+    }
+
+    /// Fails if a client can kill anybody else, cannot kill itself by `@me` or by its own name,
+    /// or the host's kill of somebody else is credited to its victim.
+    #[test]
+    fn anybody_kills_themself_and_only_the_host_kills_others() {
+        let mut world = World::new();
+        let (people, _) = people(&mut world);
+        let own = |explode| vec![Ok(Deed::Kill { id: PlayerId(2), explode, source: DamageSource::Player(PlayerId(2)), name: "Ada Lovelace".into(), quiet: false })];
+        let host_only = || Err(Reply::HostOnly { command: "kill".into() });
+        assert_eq!(ask("kill @me", ADA, &people), own(false));
+        assert_eq!(ask(r#"kill "ada lovelace" method:explode"#, ADA, &people), own(true));
+        assert_eq!(ask("kill Host", ADA, &people), vec![host_only()]);
+        assert_eq!(ask("kill Bot", ADA, &people), vec![host_only()]);
+        assert_eq!(
+            ask("kill method:explode user:bot", HOST, &people),
+            vec![Ok(Deed::Kill { id: PlayerId(5), explode: true, source: DamageSource::World, name: "Bot".into(), quiet: false })],
+        );
+        assert_eq!(ask("kill Grace", HOST, &people), vec![Err(Reply::NoSuchPlayer { name: "Grace".into() })]);
+        assert_eq!(ask("kill Twin", HOST, &people), vec![Err(Reply::SeveralPlayers { name: "Twin".into() })]);
+        assert_eq!(ask("kill @me", Sender { person: None, host: false }, &people), vec![Err(Reply::Nobody)]);
+    }
+
+    /// Fails if a list loses an entry, names somebody twice, lets a client kill through it, or
+    /// `@all` leaves somebody out.
+    #[test]
+    fn a_list_and_everybody_are_answered_player_by_player() {
+        let mut world = World::new();
+        let (people, link) = people(&mut world);
+        assert_eq!(
+            ask(r#"kill [bot, Grace, @me, "Ada Lovelace", BOT]"#, HOST, &people),
+            vec![
+                Err(Reply::NoSuchPlayer { name: "Grace".into() }),
+                kill(5, "Bot", DamageSource::World),
+                kill(1, "Host", DamageSource::Player(PlayerId(1))),
+                kill(2, "Ada Lovelace", DamageSource::World),
+            ],
+        );
+        assert_eq!(
+            ask("kill [@me, Host, Bot]", ADA, &people),
+            vec![kill(2, "Ada Lovelace", DamageSource::Player(PlayerId(2))), Err(Reply::HostOnly { command: "kill".into() })],
+            "a client's list kills only itself, and is refused once",
+        );
+        let everybody = ask("kill @all", HOST, &people);
+        assert_eq!(everybody.len(), people.len());
+        assert!(everybody.iter().all(|deed| matches!(deed, Ok(Deed::Kill { quiet: true, .. }))), "{everybody:?}");
+        assert!(matches!(ask("kill [@all, Bot]", HOST, &people).last(), Some(Ok(Deed::Kill { quiet: false, .. }))), "naming them too is not quiet");
+
+        let kicked = ask("kick @all", HOST, &people);
+        assert_eq!(kicked.len(), 3, "the host and the bot are passed over: {kicked:?}");
+        assert_eq!(kicked[0], Ok(Deed::Kick { link, name: "Ada Lovelace".into() }));
+        assert_eq!(ask("kick []", HOST, &people), vec![Err(Reply::NoPlayers)]);
+        assert_eq!(ask("kick @all", HOST, &people[..1]), vec![Err(Reply::NoPlayers)]);
+    }
+
+    #[test]
+    fn only_the_host_kicks_and_only_a_client_is_kicked() {
+        let mut world = World::new();
+        let (people, link) = people(&mut world);
+        assert_eq!(ask(r#"kick "Ada Lovelace""#, HOST, &people), vec![Ok(Deed::Kick { link, name: "Ada Lovelace".into() })]);
+        assert_eq!(ask("kick Host", ADA, &people), vec![Err(Reply::HostOnly { command: "kick".into() })]);
+        assert_eq!(ask("kick @me", HOST, &people), vec![Err(Reply::NotAClient { name: "Host".into() })]);
+        assert_eq!(ask("kick Bot", HOST, &people), vec![Err(Reply::NotAClient { name: "Bot".into() })]);
+
+        // A hosted server's host is a link of its own, and is not kicked through it.
+        let hosting = vec![Person { link: Some(link), host: true, ..person(1, "Host") }];
+        assert_eq!(ask("kick Host", Sender { person: Some(0), host: true }, &hosting), vec![Err(Reply::NotAClient { name: "Host".into() })]);
+    }
+
+    #[test]
+    fn only_the_host_sets_the_bot_level() {
+        let mut world = World::new();
+        let (people, _) = people(&mut world);
+        assert_eq!(ask("bot_level hard", HOST, &people), vec![Ok(Deed::BotLevel(BotSkill::Hard))]);
+        assert_eq!(ask("bl level:Varied", HOST, &people), vec![Ok(Deed::BotLevel(BotSkill::Varied))]);
+        assert_eq!(ask("bot_level easy", ADA, &people), vec![Err(Reply::HostOnly { command: "bot_level".into() })]);
+    }
+
+    /// Fails if `bot_level` changes a standing bot's mind, leaves a seat's as it was, or is not
+    /// what the next seat rolls at.
+    #[test]
+    fn a_bot_level_reaches_seats_and_not_standing_bodies() {
+        let mut app = App::new();
+        app.add_plugins(ConsolePlugin);
+        app.insert_resource(OurIdentity(Identity { id: PlayerId(1), seat: default(), color: 0, class: None }));
+        let before = BotMind::default();
+        let seat = app.world_mut().spawn((BotSeat, before)).id();
+        let body = app.world_mut().spawn(before).id();
+        app.world_mut().write_message(ConsoleLine("bot_level hard".into()));
+        app.update();
+
+        assert_eq!(app.world().resource::<BotLevel>().0, Some(BotSkill::Hard));
+        assert_eq!(app.world().get::<BotMind>(body), Some(&before), "a standing body's mind changed");
+        assert_ne!(app.world().get::<BotMind>(seat), Some(&before), "the seat kept its old mind");
+        let said: Vec<Answer> = app.world_mut().resource_mut::<Messages<Answer>>().drain().collect();
+        assert_eq!(said, vec![Answer { to: None, reply: Reply::BotLevel { level: BotSkill::Hard } }]);
+    }
+
+    /// Fails if `kill` does not mark the sender's own body, or marks somebody else's.
+    #[test]
+    fn a_kill_condemns_the_body_it_names() {
+        let mut app = App::new();
+        app.add_plugins(ConsolePlugin);
+        app.insert_resource(OurIdentity(Identity { id: PlayerId(1), seat: default(), color: 0, class: None }));
+        let ours = app.world_mut().spawn((Player::default(), PlayerId(1))).id();
+        let theirs = app.world_mut().spawn((Player::default(), PlayerId(2))).id();
+        app.world_mut().write_message(ConsoleLine("kill @me method:explode".into()));
+        app.update();
+
+        assert_eq!(app.world().get::<Condemned>(ours), Some(&Condemned { explode: true, source: DamageSource::Player(PlayerId(1)) }));
+        assert_eq!(app.world().get::<Condemned>(theirs), None);
+    }
+
+    /// Lightyear encodes with postcard, which cannot read an internally tagged enum back.
+    #[test]
+    fn a_reply_survives_the_wire_encoding() {
+        for reply in [
+            Reply::Invalid(ParseError::BadValue { arg: "level".into(), kind: "easy|hard".into(), value: "x".into() }),
+            Reply::Invalid(ParseError::TooManyValues { command: "kick".into(), most: 1 }),
+            Reply::BotLevel { level: BotSkill::Varied },
+            Reply::Kicked { name: "Ada".into() },
+            Reply::Nobody,
+        ] {
+            let bytes = postcard::to_allocvec(&reply).unwrap();
+            assert_eq!(postcard::from_bytes::<Reply>(&bytes).unwrap(), reply);
+        }
+    }
+}

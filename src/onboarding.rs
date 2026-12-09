@@ -102,6 +102,7 @@ fn screen(
             let name = ui.add(
                 egui::TextEdit::singleline(&mut draft.name).char_limit(NAME_LIMIT).desired_width(WIDTH),
             );
+            crate::common::kick::strip_reserved_start(&mut draft.name);
             let named = !is_blank(&draft.name);
             go |= named && name.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
             ui.add_space(16.0);

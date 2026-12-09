@@ -23,12 +23,26 @@ const EXPLODES_AS: crate::common::weapon::WeaponId = crate::common::weapon::Weap
 /// The weapon the ignite key's afterburn is recorded as.
 const IGNITES_AS: crate::common::weapon::WeaponId = crate::common::weapon::WeaponId::of("flamethrower");
 
-/// Credited to yourself, which the team rule always lets through.
+/// On a body the console's `kill` named ([`crate::game::console`]): killed on the next tick by a
+/// [`Kill`] credited to `source`, blown apart as the explode key does if `explode`.
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
+pub struct Condemned {
+    pub explode: bool,
+    pub source: DamageSource,
+}
+
+/// Credited to yourself, which the team rule always lets through. A [`Condemned`] body takes a
+/// [`Kill`] instead, which the mode's self-damage scaling cannot shrink.
 pub fn suicide(
-    bodies: Query<(Entity, &Inputs, &PlayerId, &GlobalTransform), Without<Dying>>,
+    bodies: Query<(Entity, &Inputs, &PlayerId, &GlobalTransform, Option<&Condemned>), Without<Dying>>,
     mut damage: MessageWriter<Damage>,
+    mut kills: MessageWriter<Kill>,
 ) {
-    for (body, input, id, placed) in &bodies {
+    for (body, input, id, placed, condemned) in &bodies {
+        if let Some(condemned) = condemned.filter(|condemned| !condemned.explode) {
+            kills.write(Kill { target: body, source: condemned.source, point: placed.translation(), how: How::Kill });
+            continue;
+        }
         if input.suicide {
             damage.write(Damage {
                 target: body,
@@ -92,7 +106,7 @@ pub fn explode_yourself(
     mut commands: Commands,
     catalog: Option<Res<crate::common::weapon::WeaponCatalog>>,
     bodies: Query<
-        (Entity, &Inputs, &PlayerId, &GlobalTransform, Option<(&Skeleton, &Pose)>, Option<&SkeletonRoot>),
+        (Entity, &Inputs, &PlayerId, &GlobalTransform, Option<(&Skeleton, &Pose)>, Option<&SkeletonRoot>, Option<&Condemned>),
         Without<Dying>,
     >,
     mut kills: MessageWriter<Kill>,
@@ -102,11 +116,12 @@ pub fn explode_yourself(
         crate::common::weapon::WeaponAction::Projectile(spec) => Some(*spec),
         _ => None,
     });
-    for (body, input, id, placed, rig, offset) in &bodies {
-        if !input.explode {
-            continue;
-        }
-        let source = DamageSource::Player(*id);
+    for (body, input, id, placed, rig, offset, condemned) in &bodies {
+        let source = match condemned.filter(|condemned| condemned.explode) {
+            Some(condemned) => condemned.source,
+            None if input.explode => DamageSource::Player(*id),
+            None => continue,
+        };
         let at = rig
             .and_then(|(skeleton, pose)| crate::game::ragdoll::torso_center(skeleton, pose, &skeleton_root(placed, offset)))
             .unwrap_or(placed.translation());
@@ -387,6 +402,7 @@ mod tests {
     fn suicide_is_enough_damage_at_yourself() {
         let mut world = a_world();
         world.init_resource::<Messages<Damage>>();
+        world.init_resource::<Messages<Kill>>();
         let us = world
             .spawn((
                 lightyear::prelude::input::native::ActionState(crate::game::player::PlayerInput { suicide: true, ..default() }),
@@ -460,11 +476,29 @@ mod tests {
         assert_eq!(blasts[0].spare, Some(us), "the blast would hurt the body it tears apart");
     }
 
+    /// Fails if the console's kill is dealt as damage, which a mode's self-damage scaling could
+    /// shrink, or is credited to somebody other than its source.
+    #[test]
+    fn a_condemned_body_is_killed_outright_by_its_source() {
+        let mut world = a_world();
+        world.init_resource::<Messages<Damage>>();
+        world.init_resource::<Messages<Kill>>();
+        let body = world.spawn((Inputs::default(), PlayerId(3), GlobalTransform::default(), Condemned { explode: false, source: DamageSource::World })).id();
+        world.spawn((Inputs::default(), PlayerId(4), GlobalTransform::default()));
+
+        world.run_system_once(suicide).unwrap();
+
+        assert!(world.resource::<Messages<Damage>>().is_empty());
+        let kills: Vec<Kill> = world.resource_mut::<Messages<Kill>>().drain().collect();
+        assert_eq!(kills, vec![Kill { target: body, source: DamageSource::World, point: Vec3::ZERO, how: How::Kill }]);
+    }
+
     /// A body in its dying tick is not killed a second time.
     #[test]
     fn a_dying_body_cannot_suicide_again() {
         let mut world = a_world();
         world.init_resource::<Messages<Damage>>();
+        world.init_resource::<Messages<Kill>>();
         world.spawn((
             lightyear::prelude::input::native::ActionState(crate::game::player::PlayerInput { suicide: true, ..default() }),
             PlayerId(3),

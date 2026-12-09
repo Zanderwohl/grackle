@@ -2013,6 +2013,62 @@ The plan and what is left is
   open map's pickups (`FeatureTrait::weapon_named`); blueprints on disk are not
   read.
 
+## The developer console
+
+An egui window in every mode ([`src/game/console_window.rs`](src/game/console_window.rs)): the log
+of what was typed and answered, a text field and a Send button. `Action::Console` opens and closes
+it and has no default binding. `Enter` sends, `Escape` closes, and the up and down arrows bring
+back lines sent before. In Play it frees the mouse (`MouseHeld::console`).
+
+**A command is a row in `COMMANDS`** ([`src/common/console/mod.rs`](src/common/console/mod.rs)): a
+`CommandId`, a name, abbreviations, a `Permission` (`Everyone` or `Host`) and its `Arg`s, each a
+name, an `ArgType` (`Int`, `Float`, `Text`, `Player`, or `Choice` of a fixed list), whether it is
+positional, and a default written as it would be typed (none means required). Its summary,
+description and each argument's description are lang strings under `console.commands.{name}`;
+`every_command_is_described_and_readable` fails for a missing one. `help` prints `table`, and
+`help {command}` prints `Command::help`; both pad columns with spaces, so the log is drawn in a
+fixed-pitch font.
+
+**How a line is read** ([`parse.rs`](src/common/console/parse.rs)): spaces part it into words,
+except inside double quotes, where `\"` and `\\` are a quote and a backslash. The first word is
+the command. A later word is `name:value` when what comes before its first colon is an argument
+name (ASCII letters and digits, starting with a letter) and no quote came before that colon; any
+other word is a bare value, so a value with a colon in it is quoted. Bare values go, in order, to
+the positional arguments not given by name. A keyword argument is given only by name, and each
+argument at most once. A value that starts with `[` is a list, `[a, b, c]`: items are parted by
+commas, and an item with a space, a comma or a bracket in it is quoted. Only a `Player` argument
+takes a list, and it always may: its value is a `Vec<PlayerArg>`, one long for a single name.
+`@me` is whoever typed the line and `@all` every player; any other value starting with `@` is
+refused.
+
+**The authority answers every line but `help`** ([`src/game/console.rs`](src/game/console.rs)).
+The window parses first, so a mistyped line is refused in its own language with no round trip,
+then sends the text as a `ConsoleLine` on `ControlChannel`. The server parses it again, and
+`decide`, which matches `CommandId` with no catch-all arm, turns it into a `Deed` or a refusal.
+The answer is a `Reply`, an enum worded by the machine that shows it, sent to the sender alone
+(`Answer::to`). **The host** is the player at a solo game or the `HostLink` of a hosted server;
+a dedicated server has none. A player is named by their `Standing`'s name, else their settings'
+name, matched without regard to case; two people with one name are refused as ambiguous, and
+somebody unnamed is reached only by `@me` or `@all`. A command with several players is answered
+player by player, each named once (`targets`), with a `Reply` each. Somebody only `@all` brought
+in is passed over without a reply where the command does not apply to them (a dead body, a bot to
+kick).
+
+- **`kill user method:damage|explode`**: anybody may name themself, the host anybody. It marks the
+  body `Condemned`, and `suicide` or `explode_yourself` answers that on the next tick with a
+  `Kill`, credited to the player for their own and to the map for the host's.
+- **`bot_level level`** (`bl`), host only: sets `BotLevel`, the skill a seat with no mind rolls
+  at in place of `RoundSettings::bot_skill`, and rolls every seat's mind again. Bodies are not
+  touched, so a living bot keeps its mind until its next life. A change to the Server tab's skill
+  forgets it (`reroll_for_the_skill`); the Server tab does not show it.
+- **`kick user`**, host only: writes a `Kick` ([`src/common/kick.rs`](src/common/kick.rs)). The
+  client is sent a `KickReason` and its link is despawned 0.3 s later; the client reports it as a
+  lost link. Netcode keeps its own record of the client until that times out.
+
+**No name starts with `@`.** The server kicks a client whose settings name does
+(`refuse_reserved_names`, `KickReason::ReservedName`), and the Settings window and onboarding
+strip it as it is typed.
+
 ## Credits
 
 [`src/common/attribution.rs`](src/common/attribution.rs) lists a pack's files

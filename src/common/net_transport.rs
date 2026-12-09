@@ -150,6 +150,8 @@ impl Plugin for NetTransportPlugin {
             .add_plugins(crate::common::postcard_sync::PostcardSyncPlugin)
             .add_plugins(crate::game::soundtrack::SoundtrackSyncPlugin)
             .add_plugins(crate::game::chat::ChatSyncPlugin)
+            .add_plugins(crate::common::kick::KickPlugin)
+            .add_plugins(crate::game::console::ConsoleSyncPlugin)
             .add_plugins(crate::common::host_commands::HostCommandsPlugin)
             .add_plugins(crate::common::net_stats::NetStatsPlugin)
             // Prediction is gated on this resource existing, so it stays: a
@@ -181,6 +183,7 @@ impl Plugin for NetTransportPlugin {
                     #[cfg(not(target_arch = "wasm32"))]
                     hand_the_match_to_our_server.run_if(resource_changed::<NetRole>),
                     hear_the_server_close,
+                    crate::common::kick::hear_a_kick,
                     report_status,
                     drop_a_failed_link,
                 )

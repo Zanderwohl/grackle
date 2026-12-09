@@ -198,6 +198,7 @@ actions! {
     Choice0 => "choice_0", Menu, false, false;
     SkipIntro => "skip_intro", Menu, false, false;
 
+    Console => "console", Everywhere, false, true;
     PerfOverlay => "perf_overlay", Everywhere, false, true;
     ShowHitboxes => "show_hitboxes", Everywhere, false, true;
     ShowBones => "show_bones", Everywhere, false, true;

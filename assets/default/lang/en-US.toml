@@ -976,6 +976,8 @@ closed_because = "Server Closed: { reason }"
 network = "Network error: { reason }"
 ended = "The connection ended."
 server_stopped = "The server this window was hosting stopped."
+kicked = "The host kicked you."
+reserved_name = "The server refuses names that start with @."
 cannot_listen = "Could not listen on port { port }: { reason }"
 no_token = "The connection could not be set up."
 unresolved = "Could not find { host }: { reason }"
@@ -2569,6 +2571,7 @@ behead = "Headshot self"
 nav_overlay = "Nav overlay"
 bot_routes = "Bot routes and senses"
 safe_zone = "Safe zone outlines"
+console = "Developer console"
 next_filter = "Next filter"
 previous_filter = "Previous filter"
 
@@ -2668,3 +2671,71 @@ tips = [
 
 [dedicated]
 default_name = "Grackle Server"
+
+[console]
+title = "Console"
+send = "Send"
+# A line as it was typed, in the log above its answer.
+typed = "> { line }"
+
+[console.types]
+int = "integer"
+float = "number"
+text = "text"
+player = "player"
+
+[console.help]
+usage = "Usage: { usage }"
+with_default = "{ description } Default: { default }."
+
+[console.errors]
+unclosed_quote = "A quote is not closed."
+unclosed_list = "A list is not closed."
+bad_list = "A list is items parted by commas inside brackets. An item with a space, a comma or a bracket in it is quoted."
+unknown_command = "No command is called { name }."
+unknown_arg = "{ command } has no argument called { arg }."
+repeated = "{ arg } is given twice."
+too_many_values = "{ command } takes { most } values without a name."
+missing = "{ arg } is missing."
+bad_value = "{ arg } is { kind }, and { value } is not."
+
+[console.replies]
+host_only = "Only the host can do that with { command }."
+nobody = "The server has no player for you."
+no_players = "That applies to none of those players."
+no_such_player = "Nobody is called { name }."
+several_players = "Several players are called { name }."
+not_alive = "{ name } is not alive."
+killed = "Killed { name }."
+bot_level = "Bots now spawn at { level }."
+not_a_client = "{ name } is not a connected client."
+kicked = "Kicked { name }."
+
+[console.commands.help]
+summary = "Lists the commands, or describes one."
+description = "With no command, lists every command with its abbreviations and summary. With a command's name or abbreviation, shows its usage and arguments. A player argument takes a name, @me, @all, or a list such as [Ada, \"Grace Hopper\", @me]."
+
+[console.commands.help.args]
+command = "The command to describe."
+
+[console.commands.kill]
+summary = "Kills players."
+description = "Kills each named player who is alive. Anybody can kill themself, by @me or by their own name, which costs a frag as the suicide key does. Only the host can kill somebody else, and that kill is credited to the map."
+
+[console.commands.kill.args]
+user = "The player or players to kill."
+method = "damage leaves a whole corpse. explode blows the body apart and hurts whoever is near."
+
+[console.commands.bot_level]
+summary = "Sets the skill bots spawn with."
+description = "Sets the skill each bot's next body spawns with. A bot that is alive keeps its skill until it dies. Changing the bot skill on the Server tab replaces this level. Host only."
+
+[console.commands.bot_level.args]
+level = "The skill."
+
+[console.commands.kick]
+summary = "Disconnects clients."
+description = "Disconnects each named client and tells them the host kicked them. With @all, the host and bots are passed over. Host only."
+
+[console.commands.kick.args]
+user = "The client or clients to disconnect."

@@ -27,6 +27,8 @@ pub mod body_mesh;
 pub mod career;
 pub mod chat;
 pub mod chat_window;
+pub mod console;
+pub mod console_window;
 pub mod bot;
 pub mod path_walker;
 pub mod match_cycle;
@@ -152,6 +154,7 @@ impl Plugin for GamePlugin {
             .add_plugins((crate::game::plate::PlatePlugin, crate::game::plate_bar::PlateBarPlugin, crate::game::plate_button::PlateButtonPlugin, crate::game::kill_feed::KillFeedPlugin, crate::game::taunt_menu::TauntMenuPlugin, crate::game::voice_menu::VoiceMenuPlugin))
             .add_plugins(crate::game::trigger::TriggerPlugin)
             .add_plugins(crate::game::chat::ChatPlugin)
+            .add_plugins(crate::game::console::ConsolePlugin)
             .init_state::<AppMode>()
             .init_resource::<StartInPlay>()
 

@@ -151,10 +151,10 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
     rules: Res<GameRules>,
     (catalog, outfits): (Res<WeaponCatalog>, Outfits),
     timers: Option<Res<RespawnTimers>>,
-    (seats, driven, round, mut taken, phase, winners, standing, (we_pick, links_picking)): (
+    (seats, driven, (round, level), mut taken, phase, winners, standing, (we_pick, links_picking)): (
         Query<(Entity, Option<&RouteCosts>, Option<&BotMind>), With<BotSeat>>,
         Query<&BotOf, With<Player>>,
-        Option<Res<RoundSettings>>,
+        (Option<Res<RoundSettings>>, Option<Res<crate::common::round_settings::BotLevel>>),
         Local<bevy::ecs::entity::EntityHashSet>,
         Option<Res<State<MatchPhase>>>,
         Option<Res<Winners>>,
@@ -276,7 +276,8 @@ pub(crate) fn give_bodies_to_whoever_needs_one(
             rolled
         });
         let mind = mind.copied().unwrap_or_else(|| {
-            let rolled = BotMind::temperament(round.as_deref().map(|round| round.bot_skill).unwrap_or_default());
+            let asked = level.as_deref().and_then(|level| level.0);
+            let rolled = BotMind::temperament(asked.or(round.as_deref().map(|round| round.bot_skill)).unwrap_or_default());
             commands.entity(seat).insert(rolled);
             rolled
         });

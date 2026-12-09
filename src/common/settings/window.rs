@@ -415,6 +415,7 @@ impl SettingsWindow {
         egui::Grid::new("settings_player").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
             ui.label(get!("settings.general.name"));
             ui.add(egui::TextEdit::singleline(&mut player.name).char_limit(NAME_LIMIT));
+            crate::common::kick::strip_reserved_start(&mut player.name);
             ui.end_row();
 
             ui.label(get!("settings.general.field_of_view"));

@@ -34,11 +34,13 @@ pub struct MouseHeld {
     pub settings: bool,
     /// Written only by [`crate::game::chat_window`].
     pub chat: bool,
+    /// Written only by [`crate::game::console_window`].
+    pub console: bool,
 }
 
 impl MouseHeld {
     pub fn any(&self) -> bool {
-        self.pause || self.team_picker || self.class_picker || self.settings || self.chat
+        self.pause || self.team_picker || self.class_picker || self.settings || self.chat || self.console
     }
 }
 
