@@ -14,6 +14,9 @@ use crate::names;
 
 pub const APP_SESSION_SECONDS: i64 = 90 * 24 * 60 * 60;
 pub const CODE_SECONDS: i64 = 60;
+/// The account page's sign-in; not extended by use.
+pub const WEB_SESSION_SECONDS: i64 = 60 * 60;
+pub const RENAME_SECONDS: i64 = 5 * 60;
 /// A signing key is replaced after this long.
 pub const KEY_SECONDS: i64 = 90 * 24 * 60 * 60;
 /// A replaced key is published this long after, far past the last ticket it signed.
@@ -64,6 +67,20 @@ pub enum Provider {
 }
 
 impl Provider {
+    pub const ALL: [Provider; 3] = [Provider::Google, Provider::Steam, Provider::Playtest];
+
+    pub fn from_key(key: &str) -> Option<Provider> {
+        Provider::ALL.into_iter().find(|provider| provider.key() == key)
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Provider::Google => "Google",
+            Provider::Steam => "Steam",
+            Provider::Playtest => "Playtest",
+        }
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             Provider::Google => "google",
@@ -278,4 +295,312 @@ pub async fn sweep(db: &SqlitePool) -> sqlx::Result<()> {
     sqlx::query("DELETE FROM auth_codes WHERE expires_at <= ?").bind(now).execute(db).await?;
     sqlx::query("DELETE FROM sessions WHERE expires_at <= ?").bind(now).execute(db).await?;
     Ok(())
+}
+
+pub async fn issue_web_code(db: &SqlitePool, account_id: &str) -> sqlx::Result<String> {
+    let code = secret();
+    sqlx::query("INSERT INTO auth_codes (code_hash, account_id, purpose, expires_at) VALUES (?, ?, 'web', ?)")
+        .bind(hash(&code))
+        .bind(account_id)
+        .bind(now() + CODE_SECONDS)
+        .execute(db)
+        .await?;
+    Ok(code)
+}
+
+pub async fn redeem_web_code(db: &SqlitePool, code: &str) -> sqlx::Result<Option<String>> {
+    let row: Option<(String, i64)> =
+        sqlx::query_as("DELETE FROM auth_codes WHERE code_hash = ? AND purpose = 'web' RETURNING account_id, expires_at")
+            .bind(hash(code))
+            .fetch_optional(db)
+            .await?;
+    Ok(row.and_then(|(account, expires_at)| (expires_at > now()).then_some(account)))
+}
+
+pub async fn create_web_session(db: &SqlitePool, account_id: &str) -> sqlx::Result<String> {
+    let token = secret();
+    let now = now();
+    sqlx::query(
+        "INSERT INTO sessions (token_hash, account_id, kind, created_at, last_used, expires_at, label) VALUES (?, ?, 'web', ?, ?, ?, 'Account page')",
+    )
+    .bind(hash(&token))
+    .bind(account_id)
+    .bind(now)
+    .bind(now)
+    .bind(now + WEB_SESSION_SECONDS)
+    .execute(db)
+    .await?;
+    Ok(token)
+}
+
+pub async fn web_session_account(db: &SqlitePool, token: &str) -> sqlx::Result<Option<Account>> {
+    sqlx::query_as(
+        "SELECT accounts.id, accounts.name FROM sessions JOIN accounts ON accounts.id = sessions.account_id
+         WHERE sessions.token_hash = ? AND sessions.kind = 'web' AND sessions.expires_at > ?",
+    )
+    .bind(hash(token))
+    .bind(now())
+    .fetch_optional(db)
+    .await
+}
+
+/// When the account may next be renamed; None if it may be now.
+pub async fn next_rename(db: &SqlitePool, account_id: &str) -> sqlx::Result<Option<i64>> {
+    let renamed: Option<(Option<i64>,)> = sqlx::query_as("SELECT renamed_at FROM accounts WHERE id = ?").bind(account_id).fetch_optional(db).await?;
+    let next = renamed.and_then(|(at,)| at).map(|at| at + RENAME_SECONDS);
+    Ok(next.filter(|next| *next > now()))
+}
+
+/// Whether an account other than this one has the name.
+pub async fn name_taken_by_another(db: &SqlitePool, name: &str, account_id: &str) -> sqlx::Result<bool> {
+    let row: Option<(i64,)> = sqlx::query_as("SELECT 1 FROM accounts WHERE name_key = ? AND id != ?")
+        .bind(names::key(name))
+        .bind(account_id)
+        .fetch_optional(db)
+        .await?;
+    Ok(row.is_some())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Renamed {
+    Done,
+    /// The name is the one it has; nothing changes and the cooldown does not start.
+    Unchanged,
+    TooSoon { until: i64 },
+    NameTaken,
+}
+
+/// The caller checks the name against [`names::check`] first.
+pub async fn rename(db: &SqlitePool, account_id: &str, name: &str) -> sqlx::Result<Renamed> {
+    let now = now();
+    let mut tx = db.begin().await?;
+    let Some((old, renamed_at)): Option<(String, Option<i64>)> =
+        sqlx::query_as("SELECT name, renamed_at FROM accounts WHERE id = ?").bind(account_id).fetch_optional(&mut *tx).await?
+    else {
+        return Ok(Renamed::NameTaken);
+    };
+    if old == name {
+        return Ok(Renamed::Unchanged);
+    }
+    if let Some(until) = renamed_at.map(|at| at + RENAME_SECONDS).filter(|until| *until > now) {
+        return Ok(Renamed::TooSoon { until });
+    }
+    let updated = sqlx::query("UPDATE accounts SET name = ?, name_key = ?, renamed_at = ? WHERE id = ?")
+        .bind(name)
+        .bind(names::key(name))
+        .bind(now)
+        .bind(account_id)
+        .execute(&mut *tx)
+        .await;
+    match updated {
+        Err(sqlx::Error::Database(error)) if error.is_unique_violation() => return Ok(Renamed::NameTaken),
+        other => other?,
+    };
+    sqlx::query("INSERT INTO name_history (account_id, name, until) VALUES (?, ?, ?)").bind(account_id).bind(&old).bind(now).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Renamed::Done)
+}
+
+/// The providers linked to an account, in [`Provider::ALL`]'s order.
+pub async fn identities(db: &SqlitePool, account_id: &str) -> sqlx::Result<Vec<Provider>> {
+    let rows: Vec<(String,)> = sqlx::query_as("SELECT provider FROM identities WHERE account_id = ?").bind(account_id).fetch_all(db).await?;
+    let linked: Vec<Provider> = rows.iter().filter_map(|(key,)| Provider::from_key(key)).collect();
+    Ok(Provider::ALL.into_iter().filter(|provider| linked.contains(provider)).collect())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Linked {
+    Added,
+    Already,
+    /// The identity belongs to another account. Which one is not said.
+    Elsewhere,
+    /// The account has another identity of this provider.
+    ProviderTaken,
+}
+
+pub async fn link_identity(db: &SqlitePool, account_id: &str, provider: Provider, subject: &str) -> sqlx::Result<Linked> {
+    let mut tx = db.begin().await?;
+    let owner: Option<(String,)> = sqlx::query_as("SELECT account_id FROM identities WHERE provider = ? AND subject = ?")
+        .bind(provider.key())
+        .bind(subject)
+        .fetch_optional(&mut *tx)
+        .await?;
+    match owner {
+        Some((owner,)) if owner == account_id => return Ok(Linked::Already),
+        Some(_) => return Ok(Linked::Elsewhere),
+        None => {}
+    }
+    let inserted = sqlx::query("INSERT INTO identities (provider, subject, account_id, linked_at) VALUES (?, ?, ?, ?)")
+        .bind(provider.key())
+        .bind(subject)
+        .bind(account_id)
+        .bind(now())
+        .execute(&mut *tx)
+        .await;
+    match inserted {
+        // Both unique constraints land here; the first was ruled out above, in this transaction.
+        Err(sqlx::Error::Database(error)) if error.is_unique_violation() => return Ok(Linked::ProviderTaken),
+        other => other?,
+    };
+    tx.commit().await?;
+    Ok(Linked::Added)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Removed {
+    Done,
+    /// An account with no provider could never be signed in to.
+    LastOne,
+    NotLinked,
+}
+
+pub async fn remove_identity(db: &SqlitePool, account_id: &str, provider: Provider) -> sqlx::Result<Removed> {
+    let mut tx = db.begin().await?;
+    let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM identities WHERE account_id = ?").bind(account_id).fetch_one(&mut *tx).await?;
+    let linked: Option<(i64,)> = sqlx::query_as("SELECT 1 FROM identities WHERE account_id = ? AND provider = ?")
+        .bind(account_id)
+        .bind(provider.key())
+        .fetch_optional(&mut *tx)
+        .await?;
+    if linked.is_none() {
+        return Ok(Removed::NotLinked);
+    }
+    if count <= 1 {
+        return Ok(Removed::LastOne);
+    }
+    sqlx::query("DELETE FROM identities WHERE account_id = ? AND provider = ?").bind(account_id).bind(provider.key()).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Removed::Done)
+}
+
+pub struct AppSession {
+    /// Hex of the token's hash, so a page can name a session without holding its token.
+    pub id: String,
+    pub label: String,
+    pub last_used: i64,
+}
+
+pub async fn app_sessions(db: &SqlitePool, account_id: &str) -> sqlx::Result<Vec<AppSession>> {
+    let rows: Vec<(Vec<u8>, String, i64)> = sqlx::query_as(
+        "SELECT token_hash, label, last_used FROM sessions WHERE account_id = ? AND kind = 'app' AND expires_at > ? ORDER BY last_used DESC",
+    )
+    .bind(account_id)
+    .bind(now())
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(|(hash, label, last_used)| AppSession { id: hex(&hash), label, last_used }).collect())
+}
+
+pub async fn revoke_app_session(db: &SqlitePool, account_id: &str, id: &str) -> sqlx::Result<bool> {
+    let Some(hash) = unhex(id) else { return Ok(false) };
+    let deleted = sqlx::query("DELETE FROM sessions WHERE token_hash = ? AND account_id = ? AND kind = 'app'")
+        .bind(hash)
+        .bind(account_id)
+        .execute(db)
+        .await?;
+    Ok(deleted.rows_affected() > 0)
+}
+
+pub async fn revoke_app_sessions(db: &SqlitePool, account_id: &str) -> sqlx::Result<u64> {
+    Ok(sqlx::query("DELETE FROM sessions WHERE account_id = ? AND kind = 'app'").bind(account_id).execute(db).await?.rows_affected())
+}
+
+/// Cascades to identities, sessions, codes and name history.
+pub async fn delete_account(db: &SqlitePool, account_id: &str) -> sqlx::Result<bool> {
+    Ok(sqlx::query("DELETE FROM accounts WHERE id = ?").bind(account_id).execute(db).await?.rows_affected() > 0)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn unhex(text: &str) -> Option<Vec<u8>> {
+    if !text.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..text.len()).step_by(2).map(|at| u8::from_str_radix(text.get(at..at + 2)?, 16).ok()).collect()
+}
+
+#[cfg(test)]
+mod account_tests {
+    use super::*;
+
+    async fn ada() -> (SqlitePool, String) {
+        let db = open_in_memory().await.unwrap();
+        let Created::Account(account) = create_account(&db, Provider::Steam, "1", "Ada").await.unwrap() else { panic!() };
+        (db, account.id)
+    }
+
+    #[tokio::test]
+    async fn a_rename_starts_the_cooldown_and_frees_the_old_name() {
+        let (db, id) = ada().await;
+        assert_eq!(rename(&db, &id, "Ada").await.unwrap(), Renamed::Unchanged);
+        assert_eq!(next_rename(&db, &id).await.unwrap(), None);
+        assert_eq!(rename(&db, &id, "Grace").await.unwrap(), Renamed::Done);
+        assert!(!name_taken(&db, "ada").await.unwrap());
+        assert!(matches!(rename(&db, &id, "Ada").await.unwrap(), Renamed::TooSoon { .. }));
+        assert!(next_rename(&db, &id).await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn a_rename_onto_another_accounts_name_is_refused() {
+        let (db, id) = ada().await;
+        create_account(&db, Provider::Steam, "2", "Grace").await.unwrap();
+        assert_eq!(rename(&db, &id, "GRACE").await.unwrap(), Renamed::NameTaken);
+        assert!(!name_taken_by_another(&db, "ADA", &id).await.unwrap(), "its own name in another case is free to it");
+    }
+
+    #[tokio::test]
+    async fn linking_and_removing_keep_one_provider_at_least() {
+        let (db, id) = ada().await;
+        assert_eq!(remove_identity(&db, &id, Provider::Steam).await.unwrap(), Removed::LastOne);
+        assert_eq!(link_identity(&db, &id, Provider::Google, "g").await.unwrap(), Linked::Added);
+        assert_eq!(link_identity(&db, &id, Provider::Google, "g").await.unwrap(), Linked::Already);
+        assert_eq!(link_identity(&db, &id, Provider::Google, "another").await.unwrap(), Linked::ProviderTaken);
+        create_account(&db, Provider::Playtest, "grace", "grace").await.unwrap();
+        assert_eq!(link_identity(&db, &id, Provider::Playtest, "grace").await.unwrap(), Linked::Elsewhere);
+        assert_eq!(identities(&db, &id).await.unwrap(), vec![Provider::Google, Provider::Steam]);
+        assert_eq!(remove_identity(&db, &id, Provider::Steam).await.unwrap(), Removed::Done);
+        assert_eq!(remove_identity(&db, &id, Provider::Steam).await.unwrap(), Removed::NotLinked);
+    }
+
+    #[tokio::test]
+    async fn sessions_are_listed_and_revoked_by_their_hash() {
+        let (db, id) = ada().await;
+        let token = create_app_session(&db, &id, "Laptop").await.unwrap();
+        create_app_session(&db, &id, "Desktop").await.unwrap();
+        let listed = app_sessions(&db, &id).await.unwrap();
+        assert_eq!(listed.len(), 2);
+        let laptop = listed.iter().find(|session| session.label == "Laptop").unwrap();
+        assert!(!revoke_app_session(&db, "someone-else", &laptop.id).await.unwrap());
+        assert!(revoke_app_session(&db, &id, &laptop.id).await.unwrap());
+        assert!(app_session_account(&db, &token).await.unwrap().is_none());
+        assert_eq!(revoke_app_sessions(&db, &id).await.unwrap(), 1);
+        assert!(!revoke_app_session(&db, &id, "zz").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn deleting_an_account_takes_everything_with_it() {
+        let (db, id) = ada().await;
+        let token = create_app_session(&db, &id, "Laptop").await.unwrap();
+        let code = issue_web_code(&db, &id).await.unwrap();
+        assert!(delete_account(&db, &id).await.unwrap());
+        assert!(app_session_account(&db, &token).await.unwrap().is_none());
+        assert!(redeem_web_code(&db, &code).await.unwrap().is_none());
+        assert!(account_for_identity(&db, Provider::Steam, "1").await.unwrap().is_none());
+        assert!(!name_taken(&db, "Ada").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_web_code_is_good_once_and_only_as_a_web_code() {
+        let (db, id) = ada().await;
+        let code = issue_web_code(&db, &id).await.unwrap();
+        assert_eq!(redeem_app_code(&db, &code, "anything").await.unwrap(), None);
+        let code = issue_web_code(&db, &id).await.unwrap();
+        assert_eq!(redeem_web_code(&db, &code).await.unwrap(), Some(id.clone()));
+        assert_eq!(redeem_web_code(&db, &code).await.unwrap(), None);
+        let session = create_web_session(&db, &id).await.unwrap();
+        assert_eq!(web_session_account(&db, &session).await.unwrap().map(|account| account.id), Some(id));
+        assert!(app_session_account(&db, &session).await.unwrap().is_none(), "a web session is no app session");
+    }
 }

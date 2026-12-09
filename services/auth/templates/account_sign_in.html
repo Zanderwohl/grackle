@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block main %}
+<p class="service">{{ service }}</p>
+<h1>Sign in to your account</h1>
+<div class="choices">
+{% if google %}<a class="button" href="/login/google?intent=account">Continue with Google</a>{% endif %}
+{% if steam %}<a class="button" href="/login/steam?intent=account">Continue with Steam</a>{% endif %}
+{% if playtest %}<a class="button" href="/login/playtest?intent=account">Playtest</a>{% endif %}
+</div>
+{% endblock %}

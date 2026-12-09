@@ -147,3 +147,93 @@ input[type="text"] {
     color: var(--problem);
   }
 }
+
+h2 {
+  font-size: 1rem;
+  margin: 0 0 0.75rem;
+}
+
+section {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+// Kept away from the other buttons, so it is not pressed on the way to them.
+section.apart {
+  margin-top: 2rem;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+.notice {
+  &.ok {
+    color: var(--ok);
+  }
+
+  &.problem {
+    color: var(--problem);
+  }
+}
+
+.rows {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0;
+  }
+
+  form {
+    flex: none;
+  }
+}
+
+.button {
+  &.small {
+    display: inline-block;
+    width: auto;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.875rem;
+  }
+
+  &.danger {
+    border-color: var(--problem);
+    color: var(--problem);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+
+    &:hover {
+      background: var(--page);
+    }
+  }
+}
+
+dialog {
+  max-width: 24rem;
+  padding: 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--text);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 50%);
+  }
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}

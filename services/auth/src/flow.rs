@@ -1,5 +1,5 @@
-//! The flow cookie: what one sign-in carries from the game's request to the redirect back to it.
-//! Encrypted and signed (axum-extra's private jar), so its contents are the service's word.
+//! The flow cookie: what one sign-in carries from its start to its end, through a provider round
+//! trip. Encrypted and signed (axum-extra's private jar), so its contents are the service's word.
 
 use axum_extra::extract::cookie::{Cookie, PrivateCookieJar, SameSite};
 use serde::{Deserialize, Serialize};
@@ -9,14 +9,26 @@ use crate::store::{now, secret, Provider};
 const COOKIE: &str = "grackle_flow";
 pub const FLOW_SECONDS: i64 = 15 * 60;
 
+/// What the sign-in is for.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum Intent {
+    /// From the game: ends at its loopback listener with a code.
+    Game {
+        port: u16,
+        /// Returned to the game untouched.
+        state: String,
+        /// PKCE, S256.
+        challenge: String,
+    },
+    /// Signing in to the account page directly. Makes no account.
+    Account,
+    /// Adding a provider to a signed-in account.
+    Link { account_id: String },
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Flow {
-    /// The game's loopback port.
-    pub port: u16,
-    /// The game's `state`, returned to it untouched.
-    pub state: String,
-    /// The game's PKCE challenge, S256.
-    pub challenge: String,
+    pub intent: Intent,
     /// Every form posted during the flow carries this.
     pub csrf: String,
     pub started: i64,
@@ -55,15 +67,11 @@ impl Flow {
         let plain = |text: &str| text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
         let state = state.filter(|state| (16..=128).contains(&state.len()) && plain(state)).ok_or(StartProblem::State)?;
         let challenge = challenge.filter(|challenge| challenge.len() == 43 && plain(challenge)).ok_or(StartProblem::Challenge)?;
-        Ok(Flow {
-            port,
-            state: state.to_string(),
-            challenge: challenge.to_string(),
-            csrf: secret(),
-            started: now(),
-            pending: None,
-            identity: None,
-        })
+        Ok(Flow::new(Intent::Game { port, state: state.to_string(), challenge: challenge.to_string() }))
+    }
+
+    pub fn new(intent: Intent) -> Flow {
+        Flow { intent, csrf: secret(), started: now(), pending: None, identity: None }
     }
 
     pub fn read(jar: &PrivateCookieJar) -> Option<Flow> {
@@ -86,11 +94,16 @@ impl Flow {
         jar.remove(Cookie::build(COOKIE).path("/"))
     }
 
-    /// Where the browser goes with the code: the game's own listener.
-    pub fn redirect_to_game(&self, code: &str) -> String {
-        let mut url = url::Url::parse(&format!("http://127.0.0.1:{}/callback", self.port)).expect("a loopback URL parses");
-        url.query_pairs_mut().append_pair("code", code).append_pair("state", &self.state);
-        url.into()
+    /// Where the browser goes with the code: the game's own listener. None unless from the game.
+    pub fn redirect_to_game(&self, code: &str) -> Option<String> {
+        let Intent::Game { port, state, .. } = &self.intent else { return None };
+        let mut url = url::Url::parse(&format!("http://127.0.0.1:{port}/callback")).expect("a loopback URL parses");
+        url.query_pairs_mut().append_pair("code", code).append_pair("state", state);
+        Some(url.into())
+    }
+
+    pub fn is_for_the_game(&self) -> bool {
+        matches!(self.intent, Intent::Game { .. })
     }
 }
 
@@ -114,6 +127,7 @@ mod tests {
     #[test]
     fn the_redirect_goes_only_to_loopback() {
         let flow = Flow::start(Some(50_000), Some(STATE), Some(CHALLENGE)).unwrap();
-        assert_eq!(flow.redirect_to_game("c0de"), format!("http://127.0.0.1:50000/callback?code=c0de&state={STATE}"));
+        assert_eq!(flow.redirect_to_game("c0de"), Some(format!("http://127.0.0.1:50000/callback?code=c0de&state={STATE}")));
+        assert_eq!(Flow::new(Intent::Account).redirect_to_game("c0de"), None);
     }
 }

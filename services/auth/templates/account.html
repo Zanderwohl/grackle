@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block head %}<script src="{{ layout.htmx }}" defer></script>{% endblock %}
+{% block main %}
+<p class="service">{{ service }}</p>
+<h1>{{ name }}</h1>
+{% if let Some(notice) = notice %}<p class="notice {% if notice.ok %}ok{% else %}problem{% endif %}" role="status">{{ notice.text }}</p>{% endif %}
+
+<section>
+<h2>Name</h2>
+<form method="post" action="/account/name">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="text" id="name" name="name" aria-label="Name" value="{{ name_field }}" required minlength="3" maxlength="24"
+  autocomplete="off" spellcheck="false"
+  hx-get="/account/name/check" hx-trigger="input changed delay:250ms" hx-target="#name-status">
+<p class="status" id="name-status" aria-live="polite">{% let status = name_status %}{% include "name_status.html" %}</p>
+{% if let Some(at) = next_rename %}<p class="quiet">Next rename at {{ at }}</p>{% endif %}
+<button class="button" type="submit"{% if next_rename.is_some() %} disabled{% endif %}>Save</button>
+</form>
+</section>
+
+<section>
+<h2>Sign-in methods</h2>
+<ul class="rows">
+{% for method in methods %}
+<li>
+<span>{{ method.title }}</span>
+{% if method.linked %}
+<form method="post" action="/account/identities/{{ method.key }}/remove">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="button small" type="submit"{% if !method.can_remove %} disabled{% endif %}>Remove</button>
+</form>
+{% else if method.can_add %}
+<a class="button small" href="/login/{{ method.key }}?intent=link">Add</a>
+{% endif %}
+</li>
+{% endfor %}
+</ul>
+</section>
+
+<section>
+<h2>Games signed in</h2>
+{% if sessions.is_empty() %}
+<p class="quiet">None</p>
+{% else %}
+<ul class="rows">
+{% for session in sessions %}
+<li>
+<span>{{ session.label }}<br><span class="quiet">Last used {{ session.last_used }}</span></span>
+<form method="post" action="/account/sessions/{{ session.id }}/revoke">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="button small" type="submit">Sign Out</button>
+</form>
+</li>
+{% endfor %}
+</ul>
+<form method="post" action="/account/sessions/revoke-all">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="button" type="submit">Sign Out Everywhere</button>
+</form>
+{% endif %}
+</section>
+
+<section>
+<form method="post" action="/account/sign-out">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="button" type="submit">Sign Out of This Page</button>
+</form>
+</section>
+
+<section class="apart">
+<button class="button danger" type="button" commandfor="delete-dialog" command="show-modal">Delete Account</button>
+</section>
+
+<dialog id="delete-dialog" aria-labelledby="delete-heading"{% if confirm_delete %} open{% endif %}>
+<form method="post" action="/account/delete">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<h2 id="delete-heading">Delete your account?</h2>
+<p>This removes your name, your sign-in methods and every session. It cannot be undone.</p>
+<label for="delete-name">Type your name to confirm</label>
+<input type="text" id="delete-name" name="name" autocomplete="off" spellcheck="false"
+  hx-get="/account/delete/check" hx-trigger="load, input changed delay:150ms" hx-target="#delete-button">
+<p class="status">{% if !delete_problem.is_empty() %}<span class="problem">{{ delete_problem }}</span>{% endif %}</p>
+<div class="buttons">
+<span id="delete-button">{% let enabled = true %}{% include "delete_button.html" %}</span>
+<a class="button" href="/account">Cancel</a>
+</div>
+</form>
+</dialog>
+{% endblock %}

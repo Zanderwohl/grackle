@@ -139,6 +139,27 @@ pub async fn tickets(State(app): State<AppState>, headers: HeaderMap, Json(reque
     Json(TicketAnswer { ticket: sign_ticket(&claims, &kid, &key), expires_at: claims.exp }).into_response()
 }
 
+#[derive(Serialize)]
+pub struct WebCodeAnswer {
+    code: String,
+    url: String,
+}
+
+/// A one-use code that opens the account page signed in, so the game can open it in a browser.
+pub async fn web_code(State(app): State<AppState>, headers: HeaderMap) -> Response {
+    let account = match signed_in(&app, &headers).await {
+        Ok(account) => account,
+        Err(refused) => return refused.into_response(),
+    };
+    match store::issue_web_code(&app.db, &account.id).await {
+        Ok(code) => {
+            let url = format!("{}?code={code}", app.config.public_url.join("/account/enter"));
+            Json(WebCodeAnswer { code, url }).into_response()
+        }
+        Err(error_found) => database(error_found),
+    }
+}
+
 pub async fn revoke(State(app): State<AppState>, headers: HeaderMap) -> Response {
     let Some(token) = bearer(&headers) else { return error(StatusCode::UNAUTHORIZED, "no_session") };
     match store::revoke_session(&app.db, token).await {

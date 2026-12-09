@@ -1,7 +1,7 @@
 # Auth service
 
-> **Status: steps 1 and 2 of the build order are built**: `crates/auth_token`, and `services/auth`
-> with sign-in, names, codes, sessions, tickets and keys. The account page, the client, the server
+> **Status: steps 1 to 3 of the build order are built**: `crates/auth_token`, and `services/auth`
+> with sign-in, names, codes, sessions, tickets, keys and the account page. The client, the server
 > parts and deployment are not. This is the "Accounts" process from
 > [sketch.md](sketch.md). Open questions are at the end.
 
@@ -336,7 +336,8 @@ If the home service is active and the list has no account there, startup goes to
 ### The account page
 
 `/account` is where a player renames, links a second provider, sees their sessions and deletes the
-account. It needs a web session: a `web` row in `sessions`, kept in a cookie for an hour.
+account. It needs a web session: a `web` row in `sessions`, kept in an encrypted cookie for an hour
+and not extended by use. The cookie also carries the CSRF token every form on the page posts.
 
 **Getting there.** Two ways:
 
@@ -345,19 +346,25 @@ account. It needs a web session: a `web` row in `sessions`, kept in a cookie for
   `/api/web-code`, which answers a one-use `web` auth code (60 s), and opens
   `{url}/account/enter?code={code}` in the browser. The service swaps the code for the cookie and
   redirects to `/account`. The player does not sign in again.
-- Directly: `/account` with no cookie shows the provider buttons. Signing in there with a linked
-  provider sets the cookie. A provider identity with no account is told so and sent to the game.
+- Directly: `/account` with no cookie shows the enabled provider buttons, each starting a flow with
+  `intent=account`. Signing in there with a linked provider sets the cookie. A provider identity
+  with no account is told so and sent to the game; this sign-in never makes an account.
 
 **What it shows:**
 
 - **Name:** the name field with the same live check as onboarding, and **Save**. Within 5 minutes of
   the last rename, Save is grayed out and the page shows when it opens again.
-- **Sign-in methods:** one row per provider: Google, then Steam. A linked provider shows **Remove**,
-  grayed out when it is the only one, since an account with no provider could never be signed in to.
-  An unlinked provider shows **Add**.
-- **Sessions:** each `app` session's label and when it was last used, each with **Sign Out**, and
-  **Sign Out Everywhere**.
+- **Sign-in methods:** one row per provider: Google, Steam, then Playtest. A linked provider shows
+  **Remove**, grayed out when it is the only one, since an account with no provider could never be
+  signed in to. An unlinked provider that is enabled shows **Add**. Playtest is never added: it is
+  only ever an account's first sign-in, so its row appears only when linked.
+- **Games signed in:** each `app` session's label and when it was last used, each with **Sign Out**,
+  and **Sign Out Everywhere**, which leaves the page's own web session.
+- **Sign Out of This Page**, which ends the web session.
 - **Delete Account**, at the bottom, apart from the rest.
+
+A notice after an action is chosen by a key in the URL (`?notice=added&provider=steam`) from a fixed
+list, so no text from the URL reaches the page.
 
 **Adding a provider.** **Add Steam** goes to `/login/steam?intent=link`, the flow cookie recording the
 intent and the account. Back at the callback:
@@ -372,9 +379,8 @@ The `UNIQUE (account_id, provider)` constraint allows one Google and one Steam p
 **Deleting the account.** **Delete Account** opens a modal: a real `<dialog>` element, opened with
 `showModal()`, so the rest of the page is inert behind it and Escape closes it. The button opens it
 with the Invoker Commands API (`commandfor="delete-dialog" command="show-modal"`), so no script of
-ours runs. The button is also a link to `/account?confirm=delete`, which the server renders with the
-dialog already open; that covers a browser without invoker commands, or with JavaScript off. The
-dialog says:
+ours runs. `/account?confirm=delete` renders the page with the dialog already open (not modal), as a
+failed delete does. The dialog says:
 
 > Delete your account? This removes your name, your sign-in methods and every session. It cannot
 > be undone.
@@ -383,8 +389,10 @@ dialog says:
 >
 > **Delete Account** **Cancel**
 
-**Delete Account** stays disabled until the typed name equals the account's name (htmx checks it as
-it is typed, and the server checks again). It posts to `/account/delete` with the CSRF token. The
+**Delete Account** stays disabled until the typed name equals the account's name: htmx checks it
+when the page loads and as it is typed, and the server checks again. The button is rendered
+enabled, and htmx's first check disables it, so with JavaScript off it works and only the server
+checks. It posts to `/account/delete` with the CSRF token. The
 service deletes the account row, which cascades to its identities, sessions, codes and name history,
 clears the cookie and shows a page saying the account is gone. What follows:
 
@@ -531,13 +539,15 @@ templates, the structs and the tests.
 | `GET /account/enter?code=` | Swaps a one-use `web` code for the account page's cookie |
 | `GET /account/name/check?name=` | htmx fragment, as onboarding's, but the account's own name counts as available |
 | `POST /account/name` | Renames, if 5 minutes have passed since the last rename |
-| `GET /login/{provider}?intent=link` | Adds a provider to the signed-in account |
+| `GET /login/{provider}?intent=account` | Signs in to the account page; makes no account |
+| `GET /login/{provider}?intent=link` | Adds a provider to the signed-in account (not Playtest) |
 | `POST /account/identities/{provider}/remove` | Removes a provider, if another remains |
 | `POST /account/sessions/{id}/revoke`, `POST /account/sessions/revoke-all` | Signs sessions out |
+| `POST /account/sign-out` | Ends the page's web session |
 | `GET /account/delete/check?name=` | htmx fragment: enables the dialog's Delete button when the name matches |
 | `POST /account/delete` | Deletes the account |
 | `POST /api/token` | Auth code + PKCE verifier → session token |
-| `POST /api/web-code` | Session token → one-use code for `/account/enter` |
+| `POST /api/web-code` | Session token → `{ code, url }`, a one-use code and the `/account/enter` URL to open |
 | `GET /api/me` | The session's account |
 | `POST /api/tickets` | `{ aud }` → join ticket; rate limited per session |
 | `POST /api/sessions/revoke` | Revokes the calling session |
@@ -563,14 +573,16 @@ services/auth/
   src/lib.rs                  # AppState, the router, security headers
   src/config.rs               # settings: flag, else environment variable, else .env
   src/store.rs                # every table: accounts, identities, codes, sessions, signing keys
-  src/flow.rs                 # the flow cookie
+  src/flow.rs                 # the flow cookie and its intent: the game, the account page, or linking
   src/names.rs                # rules and the name key, shared by the check and the insert
   src/providers/{google,steam}.rs
-  src/pages.rs, src/api.rs, src/assets.rs
+  src/pages.rs                # sign-in: the provider page, provider callbacks, Playtest, the name page
+  src/account.rs              # the account page and its cookie
+  src/api.rs, src/assets.rs
   templates/*.html            # askama
   styles/main.scss
   static/htmx-4.0.2.min.js    # vendored; version, source and SHA-256 in static/VENDORED.md
-  tests/flow.rs               # the whole sign-in through the router
+  tests/flow.rs, account.rs   # sign-in and the account page through the router
   deploy/                     # Dockerfile, compose.yaml, auth.env.example
 ```
 

@@ -2,6 +2,7 @@
 //! issues the join tickets game servers check. Designed in
 //! [documentation/auth.md](../../../documentation/auth.md).
 
+pub mod account;
 pub mod api;
 pub mod assets;
 pub mod config;
@@ -67,6 +68,17 @@ pub fn router(app: AppState) -> Router {
         .route("/callback/steam", get(pages::callback_steam))
         .route("/login/playtest", get(pages::playtest_page).post(pages::playtest_submit))
         .route("/login/playtest/check", get(pages::playtest_check))
+        .route("/account", get(account::page))
+        .route("/account/enter", get(account::enter_with_code))
+        .route("/account/name", post(account::rename))
+        .route("/account/name/check", get(account::name_check))
+        .route("/account/identities/{provider}/remove", post(account::remove_identity))
+        .route("/account/sessions/{id}/revoke", post(account::revoke_session))
+        .route("/account/sessions/revoke-all", post(account::revoke_all_sessions))
+        .route("/account/sign-out", post(account::sign_out))
+        .route("/account/delete", post(account::delete))
+        .route("/account/delete/check", get(account::delete_check))
+        .route("/api/web-code", post(api::web_code))
         .route("/api/token", post(api::token))
         .route("/api/me", get(api::me))
         .route("/api/tickets", post(api::tickets))
