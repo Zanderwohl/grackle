@@ -41,7 +41,7 @@ pub enum ArgType {
     Int,
     Float,
     Text,
-    /// `true` or `false`, and `on`, `off`, `yes`, `no`, `1` and `0`.
+    /// `on` or `off`, and `true`, `false`, `yes`, `no`, `1` and `0`.
     Bool,
     /// A player's name, `@me`, `@all`, or a list of those.
     Player,
@@ -55,7 +55,7 @@ impl ArgType {
             ArgType::Int => get!("console.types.int"),
             ArgType::Float => get!("console.types.float"),
             ArgType::Text => get!("console.types.text"),
-            ArgType::Bool => "true|false".to_owned(),
+            ArgType::Bool => "on|off".to_owned(),
             ArgType::Player => get!("console.types.player"),
             ArgType::Choice(choices) => choices.join("|"),
         }

@@ -2072,8 +2072,8 @@ kick).
 - **`bots_enabled enabled`**, **`bot_skill skill`** (`bs`), **`bot_fill enabled`**,
   **`bot_only_matches enabled`**, **`server_name name`** and **`server_motd motd`**, host only:
   set the Server tab's setting of the same name in `server.toml` (a `Setting`, applied to
-  `RoundSettings` or `ServerListing`). An `enabled` is `ArgType::Bool`: `true`, `false`, `on`,
-  `off`, `yes`, `no`, `1` or `0`. A skill change rolls every bot's mind again
+  `RoundSettings` or `ServerListing`). An `enabled` is `ArgType::Bool`: `on`, `off`, `true`,
+  `false`, `yes`, `no`, `1` or `0`. A skill change rolls every bot's mind again
   (`reroll_for_the_skill`). A hosted server sends the change to its host's window as a
   `SettingChanged`, which the window applies, so the Server tab shows it and its file is written as
   for an edit there; a solo game's own change is written the same way, and a dedicated server
