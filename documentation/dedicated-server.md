@@ -106,7 +106,8 @@ The operator and ban lists ([`src/common/live_config.rs`](../src/common/live_con
 the one thing a running server writes that is about people, not the map: `op`, `deop`, `ban` and
 `unban` change them at once, and the server reads them on each connection and console line, so
 they can also be edited by hand while it runs. `live_dir` may be shared by several servers, so a
-ban on one holds on all.
+ban on one holds on all; each edit takes a lock file beside the list, and a lock older than ten
+seconds is taken to be a stopped server's.
 
 The log's own pruning runs at startup, which a server that stays up never reaches again, and
 nothing else deletes round files. The dedicated server deletes log files older than `log_days` and

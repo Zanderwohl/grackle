@@ -20,7 +20,7 @@ use crate::common::channels::ControlChannel;
 use crate::common::console::{self, CommandId, Invocation, ParseError, Permission, PlayerArg, KILL_BY_EXPLODING};
 use crate::common::damage::{DamageSource, PlayerId};
 use crate::common::kick::{Kick, KickReason, Leaving};
-use crate::common::live_config::{self, Ban, LiveConfig, OperatorsFile, Until, HOST_LEVEL};
+use crate::common::live_config::{self, Ban, BansFile, LiveConfig, OperatorsFile, Until, WarnOnce, HOST_LEVEL};
 use crate::common::net::NetSystems;
 use crate::common::player_settings::{ClientSettings, PlayerSettings};
 use crate::common::round_settings::{BotLevel, BotSkill};
@@ -163,6 +163,10 @@ struct Person {
     id: Option<PlayerId>,
     /// Empty is unnamed, whom only `@me` reaches.
     name: String,
+    /// The name in their settings, which the operator and ban lists know them by and a
+    /// connection is checked against; a blank one is dealt a scoreboard name, never this. Empty
+    /// for a bot.
+    account: String,
     /// Their link entity on the server; `None` for the player at this machine and for a bot.
     link: Option<Entity>,
     /// At this machine.
@@ -201,20 +205,36 @@ enum Deed {
     Kick { link: Entity, name: String },
     Op { name: String, level: u8 },
     Deop { name: String },
-    /// `links` are every connected client of that name, who are kicked.
-    Ban { name: String, reason: String, links: Vec<Entity> },
+    /// `links` are every connected client of that name, who are kicked. `by_level` is the
+    /// sender's.
+    Ban { name: String, reason: String, by_level: u8, links: Vec<Entity> },
     Unban { name: String },
 }
 
-/// The name as a connected person spells it, else as typed, and every person of that name.
+/// The name as a connected person's settings spell it, else as typed, and every person whose
+/// settings name it is.
 fn named(people: &[Person], typed: &str) -> Result<(String, Vec<usize>), Reply> {
     let typed = typed.trim();
     if typed.is_empty() {
         return Err(Reply::NoName);
     }
-    let matching: Vec<usize> = (0..people.len()).filter(|&person| live_config::same_name(&people[person].name, typed)).collect();
-    let name = matching.first().map_or_else(|| typed.to_owned(), |&person| people[person].name.clone());
+    let matching: Vec<usize> = (0..people.len())
+        .filter(|&person| !people[person].account.trim().is_empty() && live_config::same_name(&people[person].account, typed))
+        .collect();
+    let name = matching.first().map_or_else(|| typed.to_owned(), |&person| people[person].account.trim().to_owned());
     Ok((name, matching))
+}
+
+/// By their settings name: a blank one, dealt a scoreboard name, is nobody's.
+fn operator_level(person: &Person, lists: Option<&Lists>) -> Option<u8> {
+    lists?.operators.level_of(&person.account).filter(|_| !person.account.trim().is_empty())
+}
+
+/// The operator and ban lists as read for one frame's lines.
+#[derive(Default)]
+struct Lists {
+    operators: OperatorsFile,
+    bans: BansFile,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -256,8 +276,8 @@ fn targets(people: &[Person], sender: Sender, who: &[PlayerArg]) -> (Vec<Target>
 
 /// What a line asks for and what it is refused, an entry per player it names. Matched without a
 /// catch-all arm, so a new command is a compile error here until it is answered.
-/// `operators` is `None` where no lists are kept.
-fn decide(invocation: &Invocation, sender: Sender, people: &[Person], operators: Option<&OperatorsFile>) -> Vec<Result<Deed, Reply>> {
+/// `lists` is `None` where no lists are kept.
+fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Option<&Lists>) -> Vec<Result<Deed, Reply>> {
     let command = invocation.command;
     let host_only = || Reply::HostOnly { command: command.name.to_owned() };
     if command.permission == Permission::Host && !sender.commands() {
@@ -314,7 +334,8 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], operators:
             outcome
         }
         CommandId::Op | CommandId::Deop | CommandId::Ban | CommandId::Unban => {
-            let Some(operators) = operators else { return vec![Err(Reply::NoLiveConfig)] };
+            let Some(lists) = lists else { return vec![Err(Reply::NoLiveConfig)] };
+            let operators = &lists.operators;
             let (name, matching) = match named(people, invocation.text("user")) {
                 Ok(found) => found,
                 Err(refusal) => return vec![Err(refusal)],
@@ -337,9 +358,15 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], operators:
                 CommandId::Deop => Ok(Deed::Deop { name }),
                 CommandId::Ban => {
                     let links = matching.iter().filter_map(|&person| people[person].link).collect();
-                    Ok(Deed::Ban { name, reason: invocation.text("reason").trim().to_owned(), links })
+                    let by_level = sender.level.expect("a host command from somebody with no level");
+                    Ok(Deed::Ban { name, reason: invocation.text("reason").trim().to_owned(), by_level, links })
                 }
-                _ => Ok(Deed::Unban { name }),
+                // Lifted only by the level that set the ban, or a higher one.
+                _ => match lists.bans.lift_level(&name) {
+                    None => Err(Reply::NotBanned { name }),
+                    Some(needed) if sender.level.is_some_and(|ours| ours <= needed) => Ok(Deed::Unban { name }),
+                    Some(_) => Err(Reply::Outranks { name }),
+                },
             }]
         }
     };
@@ -376,16 +403,18 @@ impl People<'_, '_> {
         let mut people = Vec::new();
         if let Some(us) = self.us.as_deref() {
             let name = standing_name(us.0.id).unwrap_or_else(|| self.our_settings.as_deref().map(|settings| settings.name.clone()).unwrap_or_default());
-            people.push(Person { id: Some(us.0.id), name, link: None, local: true, host: true });
+            let account = self.our_settings.as_deref().map(|settings| settings.name.clone()).unwrap_or_default();
+            people.push(Person { id: Some(us.0.id), name, account, link: None, local: true, host: true });
         }
         for (link, who, settings) in &self.links {
             let id = who.map(|who| who.id);
             let name = id.and_then(standing_name).unwrap_or_else(|| settings.map(|settings| settings.0.name.clone()).unwrap_or_default());
-            people.push(Person { id, name, link: Some(link), local: false, host: self.is_host_link(link) });
+            let account = settings.map(|settings| settings.0.name.clone()).unwrap_or_default();
+            people.push(Person { id, name, account, link: Some(link), local: false, host: self.is_host_link(link) });
         }
         for standing in &self.standings {
             if !people.iter().any(|person| person.id == Some(standing.id)) {
-                people.push(Person { id: Some(standing.id), name: standing.name.clone(), link: None, local: false, host: false });
+                people.push(Person { id: Some(standing.id), name: standing.name.clone(), account: String::new(), link: None, local: false, host: false });
             }
         }
         people
@@ -407,6 +436,7 @@ fn run_commands(
     mut answers: MessageWriter<Answer>,
     time: Res<Time<Real>>,
     mut recent: Local<HashMap<Entity, Recent>>,
+    mut warned: Local<(WarnOnce, WarnOnce)>,
 ) {
     let mut lines: Vec<(Option<(Entity, PeerId)>, String)> = ours.read().map(|line| (None, line.0.clone())).collect();
     let now = time.elapsed_secs();
@@ -426,11 +456,10 @@ fn run_commands(
     }
     let everyone = people.everyone();
     // Read once a frame that has lines, so an edit made by hand counts from the next line.
-    let operators = live.as_deref().map(|live| {
-        live.operators().unwrap_or_else(|error| {
-            warn!("Reading nobody as an operator: {error}");
-            OperatorsFile::default()
-        })
+    let (warned_operators, warned_bans) = &mut *warned;
+    let lists = live.as_deref().map(|live| Lists {
+        operators: warned_operators.read(live.operators(), "Reading nobody as an operator").unwrap_or_default(),
+        bans: warned_bans.read(live.bans(), "Reading nobody as banned").unwrap_or_default(),
     });
     for (from, line) in lines {
         let line: String = line.chars().take(LINE_LIMIT).collect();
@@ -441,13 +470,13 @@ fn run_commands(
         let host = from.is_none() || person.is_some_and(|index| everyone[index].host);
         let sender_level = match host {
             true => Some(HOST_LEVEL),
-            false => person.and_then(|index| operators.as_ref()?.level_of(&everyone[index].name)),
+            false => person.and_then(|index| operator_level(&everyone[index], lists.as_ref())),
         };
         let who = Sender { person, level: sender_level };
         let outcome = match console::parse(&line) {
             Ok(None) => continue,
             Err(error) => vec![Err(Reply::Invalid(error))],
-            Ok(Some(invocation)) => decide(&invocation, who, &everyone, operators.as_ref()),
+            Ok(Some(invocation)) => decide(&invocation, who, &everyone, lists.as_ref()),
         };
         let mut said = Vec::new();
         for deed in outcome {
@@ -503,8 +532,8 @@ fn change_the_lists(live: &LiveConfig, deed: Deed, kicks: &mut MessageWriter<Kic
             true => Reply::Deopped { name },
             false => Reply::NotAnOperator { name },
         })),
-        Deed::Ban { name, reason, links } => {
-            let written = live.add_ban(&name, &Ban { reason: reason.clone(), until: Until::Forever });
+        Deed::Ban { name, reason, by_level, links } => {
+            let written = live.add_ban(&name, &Ban { reason: reason.clone(), until: Until::Forever, by_level: Some(by_level) });
             // Kicked even if the list could not be written: they asked for them gone now.
             for link in links {
                 kicks.write(Kick { link, reason: KickReason::Banned { reason: reason.clone() } });
@@ -587,7 +616,7 @@ mod tests {
     use super::*;
 
     fn person(id: u64, name: &str) -> Person {
-        Person { id: Some(PlayerId(id)), name: name.to_owned(), link: None, local: false, host: false }
+        Person { id: Some(PlayerId(id)), name: name.to_owned(), account: name.to_owned(), link: None, local: false, host: false }
     }
 
     /// The host at this machine, a client, a second client with the first's name in another
@@ -613,7 +642,21 @@ mod tests {
     }
 
     fn ask_with(line: &str, sender: Sender, people: &[Person], operators: &OperatorsFile) -> Vec<Result<Deed, Reply>> {
-        decide(&console::parse(line).unwrap().unwrap(), sender, people, Some(operators))
+        ask_lists(line, sender, people, &Lists { operators: operators.clone(), bans: BansFile::default() })
+    }
+
+    fn ask_lists(line: &str, sender: Sender, people: &[Person], lists: &Lists) -> Vec<Result<Deed, Reply>> {
+        decide(&console::parse(line).unwrap().unwrap(), sender, people, Some(lists))
+    }
+
+    fn banned(name: &str, by_level: Option<u8>) -> BansFile {
+        BansFile {
+            users: vec![live_config::BannedUser {
+                name: name.into(),
+                uuid: String::new(),
+                bans: vec![Ban { reason: String::new(), until: Until::Forever, by_level }],
+            }],
+        }
     }
 
     fn operators(levels: &[(&str, u8)]) -> OperatorsFile {
@@ -734,11 +777,37 @@ mod tests {
         assert_eq!(ask_with("ban Host", ada, &people, &ops), vec![Err(Reply::Outranks { name: "Host".into() })]);
         assert_eq!(
             ask_with(r#"ban "ada lovelace" "Too good""#, HOST, &people, &ops),
-            vec![Ok(Deed::Ban { name: "Ada Lovelace".into(), reason: "Too good".into(), links: vec![link] })],
+            vec![Ok(Deed::Ban { name: "Ada Lovelace".into(), reason: "Too good".into(), by_level: HOST_LEVEL, links: vec![link] })],
         );
-        assert_eq!(ask_with("unban Grace", Sender { person: Some(1), level: Some(3) }, &people, &ops), vec![Ok(Deed::Unban { name: "Grace".into() })]);
+        let lists = |bans| Lists { operators: OperatorsFile::default(), bans };
+        let three = Sender { person: Some(1), level: Some(3) };
+        assert_eq!(ask_lists("unban Grace", three, &people, &lists(banned("grace", Some(3)))), vec![Ok(Deed::Unban { name: "Grace".into() })]);
+        assert_eq!(ask_lists("unban Grace", three, &people, &lists(banned("grace", Some(HOST_LEVEL)))), vec![Err(Reply::Outranks { name: "Grace".into() })]);
+        assert_eq!(ask_lists("unban Grace", three, &people, &lists(banned("grace", None))), vec![Err(Reply::Outranks { name: "Grace".into() })]);
+        assert_eq!(ask_lists("unban Grace", HOST, &people, &lists(banned("grace", None))), vec![Ok(Deed::Unban { name: "Grace".into() })]);
+        assert_eq!(ask_lists("unban Grace", HOST, &people, &lists(BansFile::default())), vec![Err(Reply::NotBanned { name: "Grace".into() })]);
         assert_eq!(ask_with("ban \"\"", HOST, &people, &ops), vec![Err(Reply::NoName)]);
         assert_eq!(decide(&console::parse("ban Ada").unwrap().unwrap(), HOST, &people, None), vec![Err(Reply::NoLiveConfig)]);
+    }
+
+    /// Fails if a blank-named client's dealt scoreboard name lends them an operator's level or
+    /// is what a ban of them writes.
+    #[test]
+    fn the_lists_know_people_by_their_settings_name() {
+        let mut world = World::new();
+        let link = world.spawn_empty().id();
+        let people = vec![
+            Person { local: true, host: true, ..person(1, "Host") },
+            Person { link: Some(link), account: String::new(), ..person(2, "Grackle") },
+        ];
+        let lists = Lists { operators: operators(&[("Grackle", 1)]), bans: BansFile::default() };
+        assert_eq!(operator_level(&people[1], Some(&lists)), None, "a dealt name lent an operator's level");
+        assert_eq!(operator_level(&Person { account: "grackle".into(), ..people[1].clone() }, Some(&lists)), Some(1));
+        assert_eq!(
+            ask("ban Grackle", HOST, &people),
+            vec![Ok(Deed::Ban { name: "Grackle".into(), reason: String::new(), by_level: HOST_LEVEL, links: vec![] })],
+            "the blank-named client was kicked under a name it does not connect with",
+        );
     }
 
     /// Fails if a ban is not on disk before its reply, or does not kick who it names.

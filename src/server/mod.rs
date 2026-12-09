@@ -165,6 +165,7 @@ pub struct GatherSetup<'w> {
     rounds: Option<Res<'w, crate::game::rounds::QuitAfterRounds>>,
     play_as: Option<Res<'w, crate::common::game_rules::PlayAs>>,
     record: Option<Res<'w, crate::game::telemetry::RecordRounds>>,
+    keep_lists: Option<Res<'w, crate::common::live_config::KeepLiveLists>>,
 }
 
 impl GatherSetup<'_> {
@@ -191,7 +192,7 @@ impl GatherSetup<'_> {
             rounds: self.rounds.as_deref().and_then(|rounds| rounds.0),
             play_as: self.play_as.as_deref().and_then(|play_as| play_as.0),
             record_rounds: self.record.is_some(),
-            live_dir: Some(crate::common::write_dir::root().to_path_buf()),
+            live_dir: self.keep_lists.is_some().then(|| crate::common::write_dir::root().to_path_buf()),
         })
     }
 }

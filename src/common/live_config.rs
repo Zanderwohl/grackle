@@ -39,16 +39,22 @@ const BANS_TEMPLATE: &str = "\
 # they are used. A banned user is refused before they connect.
 #
 # `until` is a Unix time in seconds, or \"forever\". A ban that has run out is kept and ignored.
-# `uuid` is not read yet.
+# `by_level` is the operator level that set it (0 is the host); `unban` needs that level or a
+# higher one, and a ban without it needs level 1. `uuid` is not read yet.
 #
 # [[users]]
 # name = \"Mallory\"
 # uuid = \"\"
 # bans = [
 #     { reason = \"Spawn camping\", until = 1798761600 },
-#     { reason = \"Cheating\", until = \"forever\" },
+#     { reason = \"Cheating\", until = \"forever\", by_level = 2 },
 # ]
 ";
+
+/// Inserted by the app binary, so a server it hosts keeps lists in the write folder; tests that
+/// host insert none and write nothing.
+#[derive(Resource, Default)]
+pub struct KeepLiveLists;
 
 /// Where the lists live. Present on a server (hosted or dedicated); absent in a solo game.
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
@@ -56,13 +62,13 @@ pub struct LiveConfig {
     pub dir: PathBuf,
 }
 
-#[derive(Deserialize, Debug, Default, PartialEq)]
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct OperatorsFile {
     pub users: Vec<Operator>,
 }
 
-#[derive(Deserialize, Debug, PartialEq)]
+#[derive(Deserialize, Clone, Debug, PartialEq)]
 pub struct Operator {
     pub name: String,
     #[serde(default)]
@@ -91,7 +97,13 @@ pub struct Ban {
     #[serde(default)]
     pub reason: String,
     pub until: Until,
+    /// The level of whoever set it ([`HOST_LEVEL`] for the host); `None` is written by hand.
+    #[serde(default)]
+    pub by_level: Option<u8>,
 }
+
+/// The level a ban written by hand needs to be lifted.
+const HAND_WRITTEN_BAN_LEVEL: u8 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Until {
@@ -153,6 +165,17 @@ impl OperatorsFile {
 impl BansFile {
     pub fn ban_of(&self, name: &str, now: i64) -> Option<&Ban> {
         self.users.iter().filter(|user| same_name(&user.name, name)).flat_map(|user| &user.bans).find(|ban| ban.holds_at(now))
+    }
+
+    /// The level `unban` needs to lift every ban on `name`, in force or not: the highest of the
+    /// levels that set them. `None` if they have none.
+    pub fn lift_level(&self, name: &str) -> Option<u8> {
+        self.users
+            .iter()
+            .filter(|user| same_name(&user.name, name))
+            .flat_map(|user| &user.bans)
+            .map(|ban| ban.by_level.unwrap_or(HAND_WRITTEN_BAN_LEVEL))
+            .min()
     }
 
     /// The netcode name hashes ([`name_hash`]) of every user with a ban in force.
@@ -222,6 +245,9 @@ impl LiveConfig {
                     Until::At(time) => time.into(),
                 },
             );
+            if let Some(level) = ban.by_level {
+                written.insert("by_level", i64::from(level).into());
+            }
             match user.get_mut("bans") {
                 // Written by hand as `[[users.bans]]`.
                 Some(toml_edit::Item::ArrayOfTables(bans)) => bans.push(written.into_table()),
@@ -279,6 +305,11 @@ fn edit<F, T>(path: &Path, template: &str, change: impl FnOnce(&mut toml_edit::A
 where
     F: for<'de> Deserialize<'de>,
 {
+    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
+    }
+    // Several servers may share the folder; the lock spans the read as well as the write.
+    let _lock = Lock::take(path)?;
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => template.to_owned(),
@@ -286,9 +317,20 @@ where
     };
     toml::from_str::<F>(&text).map_err(|error| format!("{}: {error}", path.display()))?;
     let mut doc: toml_edit::DocumentMut = text.parse().map_err(|error| format!("{}: {error}", path.display()))?;
-    let empty_inline = doc.get("users").and_then(|item| item.as_array()).is_some_and(|array| array.is_empty());
-    if doc.get("users").is_none() || empty_inline {
-        doc["users"] = toml_edit::Item::ArrayOfTables(toml_edit::ArrayOfTables::new());
+    match doc.get("users") {
+        None => doc["users"] = toml_edit::Item::ArrayOfTables(toml_edit::ArrayOfTables::new()),
+        // `users = [{ ... }]`, written by hand, which reads the same.
+        Some(toml_edit::Item::Value(toml_edit::Value::Array(inline))) => {
+            let mut tables = toml_edit::ArrayOfTables::new();
+            for user in inline.iter() {
+                let Some(user) = user.as_inline_table() else {
+                    return Err(format!("{}: users must be a list of tables", path.display()));
+                };
+                tables.push(user.clone().into_table());
+            }
+            doc["users"] = toml_edit::Item::ArrayOfTables(tables);
+        }
+        Some(_) => {}
     }
     // The header comments belong to the first table, or trail the document while there is none;
     // carried across by hand so a table added or removed first keeps them on top.
@@ -316,15 +358,82 @@ where
     Ok(result)
 }
 
-/// Through a file beside it, so a crash never leaves half a list.
-fn write(path: &Path, text: &str) -> Result<(), String> {
-    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
+/// How long [`Lock::take`] waits for another server, in tries of [`LOCK_WAIT`].
+const LOCK_TRIES: u32 = 50;
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(10);
+/// A lock this old was left by a server that stopped while holding it.
+const LOCK_STALE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// `{file}.lock` beside a list while one server edits it, removed when dropped.
+struct Lock(PathBuf);
+
+impl Lock {
+    fn take(path: &Path) -> Result<Lock, String> {
+        let lock = path.with_extension("toml.lock");
+        for _ in 0..LOCK_TRIES {
+            match std::fs::OpenOptions::new().write(true).create_new(true).open(&lock) {
+                Ok(_) => return Ok(Lock(lock)),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let stale = std::fs::metadata(&lock)
+                        .and_then(|meta| meta.modified())
+                        .is_ok_and(|made| made.elapsed().is_ok_and(|age| age > LOCK_STALE));
+                    match stale {
+                        true => {
+                            let _ = std::fs::remove_file(&lock);
+                        }
+                        false => std::thread::sleep(LOCK_WAIT),
+                    }
+                }
+                Err(error) => return Err(format!("{}: {error}", lock.display())),
+            }
+        }
+        Err(format!("{} is held by another server", lock.display()))
     }
-    let beside = path.with_extension("toml.new");
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Through a file beside it, named for this process and write, so a crash never leaves half a
+/// list and two writers never share one.
+fn write(path: &Path, text: &str) -> Result<(), String> {
+    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let write = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut beside = path.as_os_str().to_owned();
+    beside.push(format!(".{}.{write}.new", std::process::id()));
+    let beside = PathBuf::from(beside);
     std::fs::write(&beside, text)
         .and_then(|()| std::fs::rename(&beside, path))
-        .map_err(|error| format!("{}: {error}", path.display()))
+        .map_err(|error| {
+            let _ = std::fs::remove_file(&beside);
+            format!("{}: {error}", path.display())
+        })
+}
+
+/// Warns the first time a list will not read, and not again until it has read once more.
+#[derive(Default, Debug)]
+pub struct WarnOnce(bool);
+
+impl WarnOnce {
+    pub fn read<T>(&mut self, result: Result<T, String>, instead: &str) -> Option<T> {
+        match result {
+            Ok(value) => {
+                if std::mem::take(&mut self.0) {
+                    info!("The list reads again");
+                }
+                Some(value)
+            }
+            Err(error) => {
+                if !std::mem::replace(&mut self.0, true) {
+                    warn!("{instead}: {error}");
+                }
+                None
+            }
+        }
+    }
 }
 
 /// The top half of a client's netcode id, so a banned name can be refused before netcode lets it
@@ -340,27 +449,48 @@ pub fn client_id_for(name: &str) -> u64 {
     (u64::from(name_hash(name)) << 32) | u64::from(rand::random::<u32>())
 }
 
-/// Refuses a connection request whose id carries a banned name's hash. Reads the bans file on
-/// each request, so a ban written by hand holds from the next attempt.
+/// Refuses a connection request whose id carries a banned name's hash. Looks at the bans file
+/// on each request, so a ban written by hand holds from the next attempt, but parses it again
+/// only when its modified time or size has changed: requests can come as fast as anybody sends
+/// them, on the server's tick.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug)]
 pub struct BanGate {
-    pub live: LiveConfig,
+    live: LiveConfig,
+    /// In a `Mutex` because Lightyear's hook takes `&self`.
+    seen: std::sync::Mutex<GateSeen>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Default)]
+struct GateSeen {
+    /// The file's modified time and size when `bans` was read; `None` for a missing file.
+    stamp: Option<Option<(std::time::SystemTime, u64)>>,
+    bans: BansFile,
+    warned: WarnOnce,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl BanGate {
+    pub fn new(live: LiveConfig) -> Self {
+        BanGate { live, seen: default() }
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl lightyear::connection::shared::ConnectionRequestHandler for BanGate {
     fn handle_request(&self, client_id: lightyear::prelude::PeerId) -> Option<lightyear::connection::shared::DeniedReason> {
         let lightyear::prelude::PeerId::Netcode(id) = client_id else { return None };
-        let bans = match self.live.bans() {
-            Ok(bans) => bans,
-            Err(error) => {
-                warn!("Letting a client in without checking the bans: {error}");
-                return None;
-            }
-        };
+        let mut seen = self.seen.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let stamp = std::fs::metadata(self.live.bans_path()).ok().and_then(|meta| Some((meta.modified().ok()?, meta.len())));
+        if seen.stamp != Some(stamp) {
+            let read = seen.warned.read(self.live.bans(), "Letting clients in without checking the bans");
+            // A file that will not read is tried again on the next request.
+            seen.stamp = read.is_some().then_some(stamp);
+            seen.bans = read.unwrap_or_default();
+        }
         let hash = (id >> 32) as u32;
-        if bans.banned_hashes(now()).contains(&hash) {
+        if seen.bans.banned_hashes(now()).contains(&hash) {
             info!("Refused a connection from a banned name");
             return Some(lightyear::connection::shared::DeniedReason::Banned);
         }
@@ -389,6 +519,7 @@ mod tests {
         assert_eq!(operators.level_of("ada"), Some(1));
         let bans: BansFile = toml::from_str(&example(BANS_TEMPLATE)).unwrap();
         assert_eq!(bans.users[0].bans[1].until, Until::Forever);
+        assert_eq!(bans.lift_level("mallory"), Some(1), "a hand-written ban needs level 1");
         assert_eq!(bans.ban_of("MALLORY", 0).map(|ban| ban.reason.as_str()), Some("Spawn camping"));
         assert_eq!(bans.ban_of("mallory", 1_798_761_600).map(|ban| ban.reason.as_str()), Some("Cheating"));
     }
@@ -421,8 +552,9 @@ mod tests {
     #[test]
     fn a_ban_holds_until_it_runs_out_or_is_lifted() {
         let live = live("bans");
-        live.add_ban("Mallory", &Ban { reason: "rude".into(), until: Until::At(100) }).unwrap();
-        live.add_ban("mallory", &Ban { reason: "worse".into(), until: Until::Forever }).unwrap();
+        live.add_ban("Mallory", &Ban { reason: "rude".into(), until: Until::At(100), by_level: Some(3) }).unwrap();
+        live.add_ban("mallory", &Ban { reason: "worse".into(), until: Until::Forever, by_level: Some(2) }).unwrap();
+        assert_eq!(live.bans().unwrap().lift_level("MALLORY"), Some(2));
         let bans = live.bans().unwrap();
         assert_eq!(bans.users.len(), 1);
         assert_eq!(bans.ban_of("Mallory", 50).unwrap().reason, "rude");
@@ -440,6 +572,49 @@ mod tests {
         std::fs::write(live.operators_path(), "users = \"nope\"").unwrap();
         assert!(live.set_operator("Ada", 1).is_err());
         assert_eq!(std::fs::read_to_string(live.operators_path()).unwrap(), "users = \"nope\"");
+        let _ = std::fs::remove_dir_all(&live.dir);
+    }
+
+    /// Fails if a list written by hand as an inline array cannot be edited.
+    #[test]
+    fn an_inline_list_is_edited_as_tables() {
+        let live = live("inline");
+        std::fs::create_dir_all(&live.dir).unwrap();
+        std::fs::write(live.operators_path(), "users = [{ name = \"Ada\", level = 1 }]\n").unwrap();
+        live.set_operator("Bob", 2).unwrap();
+        let operators = live.operators().unwrap();
+        assert_eq!((operators.level_of("ada"), operators.level_of("bob")), (Some(1), Some(2)));
+        let _ = std::fs::remove_dir_all(&live.dir);
+    }
+
+    /// Fails if an edit leaves its lock or a temporary file behind, or waits forever on a lock a
+    /// stopped server left.
+    #[test]
+    fn an_edit_cleans_up_and_steps_past_a_stale_lock() {
+        let live = live("lock");
+        std::fs::create_dir_all(&live.dir).unwrap();
+        let lock = live.bans_path().with_extension("toml.lock");
+        std::fs::write(&lock, "").unwrap();
+        let old = std::time::SystemTime::now() - LOCK_STALE * 2;
+        std::fs::File::options().write(true).open(&lock).unwrap().set_modified(old).unwrap();
+        live.add_ban("Mallory", &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        let left: Vec<_> = std::fs::read_dir(&live.dir).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+        assert_eq!(left, vec![std::ffi::OsString::from(BANS_FILE)]);
+        let _ = std::fs::remove_dir_all(&live.dir);
+    }
+
+    /// Fails if the gate lets a banned name's id in, refuses anybody else's, or misses a ban
+    /// written after it first read the file.
+    #[test]
+    fn the_gate_refuses_a_banned_names_id() {
+        use lightyear::connection::shared::ConnectionRequestHandler;
+        use lightyear::prelude::PeerId;
+        let live = live("gate");
+        let gate = BanGate::new(live.clone());
+        assert!(gate.handle_request(PeerId::Netcode(client_id_for("Mallory"))).is_none());
+        live.add_ban("mallory", &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        assert!(gate.handle_request(PeerId::Netcode(client_id_for(" MALLORY"))).is_some());
+        assert!(gate.handle_request(PeerId::Netcode(client_id_for("Ada"))).is_none());
         let _ = std::fs::remove_dir_all(&live.dir);
     }
 

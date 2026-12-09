@@ -2074,22 +2074,28 @@ kick).
   3 s timeout.
 - **`op user level`**, **`deop user`**, **`ban user reason`** and **`unban user`**, host only: edit
   the operator and ban lists. `user` is `Text`, not `Player`, since the user need not be connected;
-  a connected person of that name lends their spelling. Nobody may give a level at or above their
-  own, nor `deop` or `ban` somebody at or above it (the host is `HOST_LEVEL`, 0, above level 1).
-  `ban` is forever and kicks every connected client of that name with `KickReason::Banned`, whose
-  reason the client shows; `unban` lifts every ban. A solo game has no lists, and answers
-  `Reply::NoLiveConfig`.
+  a connected person whose settings name it is lends their spelling. **The lists know people by
+  their settings name**, never the scoreboard's, which deals a blank name one from the bot pool.
+  Nobody may give a level at or above their own, nor `deop` or `ban` somebody at or above it (the
+  host is `HOST_LEVEL`, 0, above level 1). `ban` is forever, records the sender's level as
+  `by_level`, and kicks every connected client of that name with `KickReason::Banned`, whose reason
+  the client shows; `unban` lifts every ban, and needs the highest `by_level` among them (level 1
+  for a ban written without one). A solo game has no lists, and answers `Reply::NoLiveConfig`.
 
 ### Operators and bans
 
 [`src/common/live_config.rs`](src/common/live_config.rs): `server-operators.toml` and
 `server-bans.toml` in the `LiveConfig` folder, which a server has and a solo game does not: the
-write folder on a hosted server, `live_dir` (else the write folder) on a dedicated one. Kept apart
+write folder on a server the app binary hosts (`KeepLiveLists`, so a test that hosts writes
+nothing), `live_dir` (else the write folder) on a dedicated one. Kept apart
 from the server's settings because these are read while the server runs: the operators once a
-frame in which console lines arrive, the bans on each connection request and as a client's
-settings arrive. **A change is written at once**, through `toml_edit` so comments and unknown keys
-survive and through a file beside it renamed into place, before the command is answered; a file
-that does not read as its structs is refused rather than written over. The server writes each file
+frame in which console lines arrive, the bans as a client's settings arrive and on each
+connection request (parsed again only when the file's modified time or size changes). **A change
+is written at once**, through `toml_edit` so comments and unknown keys survive, under a
+`{file}.lock` that spans the read and the write, since servers may share the folder, and through a
+file beside it named for the process and write, renamed into place, before the command is
+answered; a file that does not read as its structs is refused rather than written over. A file
+that will not read is warned about once until it reads again (`WarnOnce`). The server writes each file
 as its commented example at startup if it is missing. Each is a `[[users]]` list keyed by `name`
 (matched without regard to case), with a `uuid` that is not read until there are accounts; an
 operator has a `level` (1 highest, 3 lowest) and a banned user `bans`, each a `reason` and an

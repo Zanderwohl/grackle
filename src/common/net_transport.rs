@@ -458,9 +458,9 @@ fn open_link_for_role(
                         // token, so it would ignore a client that joined by the LAN address. With
                         // `DEV_PRIVATE_KEY` in the binary the check proves nothing.
                         server_addr_check: false,
-                        // An `Arc` because Lightyear's hook takes one; it holds only the folder.
+                        // An `Arc` because Lightyear's hook takes one.
                         connection_request_handler: live.as_deref().map(|live| {
-                            std::sync::Arc::new(crate::common::live_config::BanGate { live: live.clone() })
+                            std::sync::Arc::new(crate::common::live_config::BanGate::new(live.clone()))
                                 as std::sync::Arc<dyn lightyear::connection::shared::ConnectionRequestHandler>
                         }),
                         ..default()

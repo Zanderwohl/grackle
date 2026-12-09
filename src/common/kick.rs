@@ -99,6 +99,7 @@ fn refuse_banned_names(
     named: Query<(Entity, &ClientSettings), (Changed<ClientSettings>, Without<Leaving>)>,
     #[cfg(not(target_arch = "wasm32"))] host: Query<(), With<crate::server::HostLink>>,
     live: Option<Res<crate::common::live_config::LiveConfig>>,
+    mut warned: Local<crate::common::live_config::WarnOnce>,
 ) {
     let Some(live) = live else { return };
     #[cfg(not(target_arch = "wasm32"))]
@@ -107,12 +108,8 @@ fn refuse_banned_names(
     let named = named.iter();
     let mut bans = None;
     for (link, settings) in named {
-        let bans = match bans.get_or_insert_with(|| live.bans()) {
-            Ok(bans) => bans,
-            Err(error) => {
-                warn!("Letting a client stay without checking the bans: {error}");
-                return;
-            }
+        let Some(bans) = bans.get_or_insert_with(|| warned.read(live.bans(), "Letting clients stay without checking the bans")) else {
+            return;
         };
         if bans.ban_of(&settings.0.name, crate::common::live_config::now()).is_some() {
             info!("Dropping a client named {:?}, which is banned", settings.0.name);
@@ -184,6 +181,26 @@ mod tests {
         let mut typed = " @@Ada@home".to_owned();
         strip_reserved_start(&mut typed);
         assert_eq!(typed, "Ada@home");
+    }
+
+    /// Fails if a client whose settings name is banned keeps its link, or one who is not loses it.
+    #[test]
+    fn a_banned_name_loses_its_link_as_its_settings_arrive() {
+        use crate::common::live_config::{Ban, LiveConfig, Until};
+        use crate::common::player_settings::PlayerSettings;
+        use bevy::ecs::system::RunSystemOnce;
+        let live = LiveConfig { dir: std::env::temp_dir().join(format!("grackle_kick_ban_{}", std::process::id())) };
+        let _ = std::fs::remove_dir_all(&live.dir);
+        live.add_ban("Mallory", &Ban { reason: String::new(), until: Until::Forever, by_level: None }).unwrap();
+        let mut world = World::new();
+        world.insert_resource(live.clone());
+        let named = |name: &str| ClientSettings(PlayerSettings { name: name.into(), ..default() });
+        let mallory = world.spawn(named(" mallory")).id();
+        let ada = world.spawn(named("Ada")).id();
+        world.run_system_once(refuse_banned_names).unwrap();
+        assert!(world.get_entity(mallory).is_err(), "the banned client kept its link");
+        assert!(world.get_entity(ada).is_ok());
+        let _ = std::fs::remove_dir_all(&live.dir);
     }
 
     /// Lightyear encodes with postcard, which cannot read an internally tagged enum back.
