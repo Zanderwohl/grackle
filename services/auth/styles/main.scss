@@ -1,0 +1,149 @@
+// Neutrals, with the map editor's wall orange as the one accent: links, focus and the "available"
+// mark. The primary button is the text color, so the accent stays rare.
+
+$light: (
+  page: #ffffff,
+  text: #1b1b1b,
+  quiet: #5c5c5c,
+  rule: #d9d9d9,
+  field: #ffffff,
+  accent: #c2410c,
+  ok: #1d7a3a,
+  problem: #b3261e,
+);
+
+$dark: (
+  page: #161616,
+  text: #ececec,
+  quiet: #a3a3a3,
+  rule: #3a3a3a,
+  field: #1f1f1f,
+  accent: #f08a4b,
+  ok: #5cc27e,
+  problem: #f2867e,
+);
+
+@mixin colors($scheme) {
+  @each $name, $value in $scheme {
+    --#{$name}: #{$value};
+  }
+}
+
+:root {
+  @include colors($light);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    @include colors($dark);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main {
+  max-width: 24rem;
+  margin: 12vh auto 4rem;
+  padding: 0 1.25rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  margin: 0 0 1.5rem;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.service {
+  color: var(--quiet);
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+
+.choices {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.button {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--text);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--rule);
+  }
+
+  &.primary {
+    background: var(--text);
+    color: var(--page);
+
+    &:hover {
+      opacity: 0.85;
+    }
+  }
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+input[type="text"] {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+}
+
+.status {
+  min-height: 1.5rem;
+  margin: 0.35rem 0 1.25rem;
+  font-size: 0.875rem;
+
+  .ok {
+    color: var(--ok);
+  }
+
+  .problem {
+    color: var(--problem);
+  }
+}

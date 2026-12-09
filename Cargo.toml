@@ -7,7 +7,7 @@ default-run = "grackle"
 # Services and the crates they share with the game. `cargo test` here tests the game only; add
 # `--workspace` or `-p` for the rest.
 [workspace]
-members = ["crates/auth_token"]
+members = ["crates/auth_token", "services/auth"]
 
 # Half of a cold build of this crate was writing full debug info: file and line survive for
 # backtraces, local variables in a debugger do not.

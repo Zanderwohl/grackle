@@ -1,7 +1,8 @@
 # Auth service
 
-> **Status: step 1 of the build order is built** (`crates/auth_token`). The service, the client
-> and the server parts are not. This is the "Accounts" process from
+> **Status: steps 1 and 2 of the build order are built**: `crates/auth_token`, and `services/auth`
+> with sign-in, names, codes, sessions, tickets and keys. The account page, the client, the server
+> parts and deployment are not. This is the "Accounts" process from
 > [sketch.md](sketch.md). Open questions are at the end.
 
 The auth service tells a game server who a player is. It signs players in through Google or Steam,
@@ -549,25 +550,24 @@ then runs on submit.
 ### Code layout
 
 ```
-Cargo.toml                    # becomes a workspace; the game stays the root package
-crates/auth_token/            # claims, AuthUrl, ticket verification, JWKS cache; no tokio, no bevy
+Cargo.toml                    # a workspace; the game stays the root package
+crates/auth_token/            # claims, AuthUrl, ticket signing and checking, JWKS cache; no tokio, no bevy
 services/auth/
-  Cargo.toml                  # axum, tokio, sqlx (sqlite), askama, tower-http, openidconnect
+  Cargo.toml                  # axum, axum-extra (private cookies), tokio, sqlx (sqlite), askama, reqwest (rustls)
   build.rs                    # grass compiles styles/main.scss into OUT_DIR
   migrations/                 # sqlx migrations (the service's own database, not a game format)
-  src/main.rs                 # config, router, startup
-  src/config.rs               # env + file: public URL, Google client, Steam realm, DB path, cookie key
-  src/db.rs
+  src/main.rs                 # startup, hourly key rotation and expiry sweep, graceful shutdown
+  src/lib.rs                  # AppState, the router, security headers
+  src/config.rs               # GRACKLE_AUTH_* environment variables
+  src/store.rs                # every table: accounts, identities, codes, sessions, signing keys
+  src/flow.rs                 # the flow cookie
+  src/names.rs                # rules and the name key, shared by the check and the insert
   src/providers/{google,steam}.rs
-  src/flow.rs                 # flow cookie, auth codes, PKCE
-  src/names.rs                # rules and normalization, shared with the check and the insert
-  src/tokens.rs               # sessions, tickets, signing-key rotation
-  src/pages.rs, src/api.rs
+  src/pages.rs, src/api.rs, src/assets.rs
   templates/*.html            # askama
   styles/main.scss
-  static/htmx-4.x.min.js      # vendored, with its version and SHA-256 in static/VENDORED.md
-  deploy/Dockerfile
-  deploy/compose.yaml
+  static/htmx-4.0.2.min.js    # vendored; version, source and SHA-256 in static/VENDORED.md
+  tests/flow.rs               # the whole sign-in through the router, with the dev provider
 ```
 
 The game depends on `crates/auth_token` for the claim types and for ticket checking, and the service
@@ -591,12 +591,21 @@ small pages.
 
 ### Security details
 
-- Cookies: `Secure`, `HttpOnly`, `SameSite=Lax`, signed and encrypted with a key from the
-  environment (`tower-cookies` private jar, or `axum-extra`'s `PrivateCookieJar`).
+- Cookies: `HttpOnly`, `SameSite=Lax`, `Secure` over https, signed and encrypted with
+  `axum-extra`'s `PrivateCookieJar` under `GRACKLE_AUTH_COOKIE_KEY`.
+- Headers on every answer: a CSP of `default-src 'self'` whose `form-action` also allows
+  `http://127.0.0.1:*` (the name form's redirect to the game), `Referrer-Policy: no-referrer`, since
+  codes travel in URLs, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store` except on
+  the hashed assets.
+- Google's ID token is taken straight from Google's token endpoint over TLS, so its signature is not
+  checked (OpenID Connect Core 3.1.3.7 allows this); its issuer, audience, expiry and nonce are.
+- The live name check answers only inside a sign-in (a flow cookie with an identity), so it is not a
+  public directory of names.
 - CSRF: every POST from a page carries a token from the flow or account cookie. `SameSite=Lax`
   covers most of it, and the token covers the rest.
 - Rate limits (`tower_governor`): the name check, `/api/tickets`, `/api/token`, and the provider
-  callbacks, per IP and per session.
+  callbacks, per IP and per session. **Not built yet**; they belong with deployment, since behind a
+  proxy the client's address comes from a forwarded header.
 - Signing keys rotate every 90 days. A retired key stays in the JWKS for a day after rotation, far
   longer than a ticket lives.
 - Logs never contain tokens, codes or provider ids in full.
@@ -613,6 +622,26 @@ and forwards to it.
 I could not reach Rocinante from this session, so I have not seen how lightcone is put behind its
 proxy. The compose file should copy whatever lightcone does (Caddy, Traefik labels, or nginx) rather
 than bring a second proxy.
+
+### Running it locally
+
+```bash
+GRACKLE_AUTH_PUBLIC_URL=http://127.0.0.1:8080 GRACKLE_AUTH_DEV_LOGIN=1 cargo run -p grackle_auth
+```
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `GRACKLE_AUTH_PUBLIC_URL` | required | Where browsers reach the service; tickets' issuer |
+| `GRACKLE_AUTH_LISTEN` | `127.0.0.1:8080` | The address to bind |
+| `GRACKLE_AUTH_DATABASE` | `auth.sqlite3` | The SQLite file, made if missing |
+| `GRACKLE_AUTH_COOKIE_KEY` | random per start | Base64 of at least 64 bytes; without it a restart ends sign-ins under way |
+| `GRACKLE_AUTH_GOOGLE_CLIENT_ID`, `_SECRET` | unset | Both or neither; Google is offered only with them |
+| `GRACKLE_AUTH_STEAM` | `on` | Offer Steam |
+| `GRACKLE_AUTH_DEV_LOGIN` | `off` | A "test user" sign-in taking any typed identity; refused unless the public URL is loopback |
+| `GRACKLE_AUTH_RESERVED_NAMES` | none | Comma-separated names nobody may take, besides the built-in list |
+
+The dev sign-in is what `tests/flow.rs` drives, and what lets the game's side be built and tested
+before Google is registered.
 
 What you set up outside the repo:
 

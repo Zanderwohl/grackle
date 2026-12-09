@@ -1,0 +1,37 @@
+//! The stylesheet and htmx, embedded and served under names that change with their contents, so
+//! they can be cached forever.
+
+use std::sync::LazyLock;
+
+use axum::http::header;
+use axum::response::IntoResponse;
+use sha2::{Digest, Sha256};
+
+const CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/main.css"));
+const HTMX: &str = include_str!("../static/htmx-4.0.2.min.js");
+/// Already versioned, so it needs no hash.
+const HTMX_FILE: &str = "htmx-4.0.2.min.js";
+
+static CSS_PATH: LazyLock<String> = LazyLock::new(|| {
+    let hash = Sha256::digest(CSS.as_bytes());
+    let short: String = hash[..6].iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("/static/main.{short}.css")
+});
+
+pub fn css_path() -> &'static str {
+    &CSS_PATH
+}
+
+pub fn htmx_path() -> String {
+    format!("/static/{HTMX_FILE}")
+}
+
+const FOREVER: &str = "public, max-age=31536000, immutable";
+
+pub async fn css() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/css; charset=utf-8"), (header::CACHE_CONTROL, FOREVER)], CSS)
+}
+
+pub async fn htmx() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, FOREVER)], HTMX)
+}

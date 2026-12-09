@@ -1,0 +1,39 @@
+[package]
+name = "grackle_auth"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "grackle_auth"
+path = "src/main.rs"
+
+[lib]
+doctest = false
+
+[dependencies]
+askama = "0.16.1"
+auth_token = { version = "0.1.0", path = "../../crates/auth_token" }
+axum = "0.8.9"
+axum-extra = { version = "0.12.6", features = ["cookie-private", "typed-header"] }
+base64 = "0.22"
+rand = "0.9"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "form", "rustls"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.10"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+time = "0.3.55"
+tokio = { version = "1.54.1", features = ["full"] }
+tower-http = { version = "0.7.1", features = ["trace", "set-header"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+url = "2.5"
+uuid = { version = "1.29.3", features = ["v7"] }
+
+[build-dependencies]
+grass = "0.13.4"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
