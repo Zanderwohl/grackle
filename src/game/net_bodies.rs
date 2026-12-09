@@ -139,7 +139,7 @@ fn spawn_body_for(
 /// one, is owed none at all.
 pub(crate) fn give_bodies_to_whoever_needs_one(
     mut commands: Commands,
-    links: Query<(Entity, &RemoteId), (With<ClientOf>, With<Connected>)>,
+    links: Query<(Entity, &RemoteId), (With<ClientOf>, With<crate::common::auth::join::Admitted>)>,
     identities: Query<&Identity>,
     owners: Query<&ControlledBy, With<Player>>,
     ours: Query<(), (With<Player>, With<LocalPlayer>)>,
@@ -476,7 +476,7 @@ mod tests {
         use crate::game::loadout_choice::{ChosenLoadouts, ClientLoadouts};
         let who = Identity { id: PlayerId(7), seat: Seat::Playing(None), color: 0, class: None };
         world
-            .spawn((ClientOf, Connected, RemoteId(PeerId::Netcode(7)), who, ClientLoadouts(ChosenLoadouts(vec![("mercenary".into(), chosen)]))))
+            .spawn((ClientOf, Connected, crate::common::auth::join::Admitted, RemoteId(PeerId::Netcode(7)), who, ClientLoadouts(ChosenLoadouts(vec![("mercenary".into(), chosen)]))))
             .id()
     }
 

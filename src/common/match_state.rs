@@ -107,7 +107,7 @@ fn announce_mode_change(
 
 fn tell_new_clients(
     mode: Res<State<AppMode>>,
-    joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
+    joined: Query<Entity, (With<ClientOf>, Added<crate::common::auth::join::Admitted>)>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     for client in &joined {

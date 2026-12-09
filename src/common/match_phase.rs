@@ -135,7 +135,7 @@ fn tell_new_clients_the_phase(
     phase: Option<Res<State<MatchPhase>>>,
     number: Res<MatchNumber>,
     winners: Option<Res<crate::game::match_cycle::Winners>>,
-    joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
+    joined: Query<Entity, (With<ClientOf>, Added<crate::common::auth::join::Admitted>)>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     let Some(now) = statement(&phase, &number, winners.as_deref()) else { return Ok(()) };
@@ -159,7 +159,7 @@ fn send_the_countdown(
     phase: Option<Res<State<MatchPhase>>>,
     countdown: Res<Countdown>,
     server: Option<Single<&Endpoint, With<Server>>>,
-    joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
+    joined: Query<Entity, (With<ClientOf>, Added<crate::common::auth::join::Admitted>)>,
     mut last: Local<Option<((MatchPhase, Option<i32>), f32)>>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {

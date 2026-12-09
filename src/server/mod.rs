@@ -131,6 +131,8 @@ pub struct ServerSetup {
     pub record_rounds: bool,
     /// Where the operators and bans are kept ([`crate::common::live_config`]); `None` keeps none.
     pub live_dir: Option<std::path::PathBuf>,
+    /// Which join tickets it accepts.
+    pub auth: auth_token::AuthConfig,
 }
 
 impl ServerSetup {
@@ -147,6 +149,7 @@ impl ServerSetup {
             play_as: None,
             record_rounds: false,
             live_dir: None,
+            auth: auth_token::AuthConfig::Inactive,
         }
     }
 }
@@ -166,6 +169,7 @@ pub struct GatherSetup<'w> {
     play_as: Option<Res<'w, crate::common::game_rules::PlayAs>>,
     record: Option<Res<'w, crate::game::telemetry::RecordRounds>>,
     keep_lists: Option<Res<'w, crate::common::live_config::KeepLiveLists>>,
+    home: Option<Res<'w, crate::common::auth::home::HomeService>>,
 }
 
 impl GatherSetup<'_> {
@@ -193,6 +197,8 @@ impl GatherSetup<'_> {
             play_as: self.play_as.as_deref().and_then(|play_as| play_as.0),
             record_rounds: self.record.is_some(),
             live_dir: self.keep_lists.is_some().then(|| crate::common::write_dir::root().to_path_buf()),
+            // The window's home service, which is inactive under `--offline`.
+            auth: self.home.as_deref().map_or(auth_token::AuthConfig::Inactive, |home| home.config.clone()),
         })
     }
 }

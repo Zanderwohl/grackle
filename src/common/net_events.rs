@@ -132,10 +132,21 @@ impl<E: Relayed> Held<E> {
     }
 
     /// Takes, in arrival order, every event replication has caught up with or that has waited
-    /// [`HOLD_LIMIT`], mapping what was not mapped on arrival, and leaves the rest.
+    /// [`HOLD_LIMIT`], mapping what was not mapped on arrival, and leaves the rest. One naming an
+    /// entity this machine still does not know waits for the limit: a mutation applied for a later
+    /// tick does not mean an entity spawned a tick after the event has arrived.
     fn take_due<'a>(&'a mut self, applied: Option<Tick>, now: f32, known: &'a EntityHashMap<Entity>) -> impl Iterator<Item = E> + 'a {
+        let all_known = move |waiting: &Waiting<E>| {
+            waiting.mapped || {
+                let mut entities = ServerEntities { earlier: &waiting.found, ..ServerEntities::new(known) };
+                waiting.stamped.event.clone().map(&mut entities);
+                !entities.missed
+            }
+        };
         self.0
-            .extract_if(.., move |waiting| applied.is_some_and(|applied| applied >= waiting.stamped.tick) || now - waiting.arrived >= HOLD_LIMIT)
+            .extract_if(.., move |waiting| {
+                (applied.is_some_and(|applied| applied >= waiting.stamped.tick) && all_known(waiting)) || now - waiting.arrived >= HOLD_LIMIT
+            })
             .map(move |waiting| {
                 let mut event = waiting.stamped.event;
                 if !waiting.mapped {

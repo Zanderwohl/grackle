@@ -138,7 +138,7 @@ pub fn closing_in(frags: i32, limit: u32) -> bool {
 #[derive(bevy::ecs::system::SystemParam)]
 struct People<'w, 's> {
     us: Option<Res<'w, OurIdentity>>,
-    links: Query<'w, 's, &'static Identity, (With<ClientOf>, With<Connected>)>,
+    links: Query<'w, 's, &'static Identity, (With<ClientOf>, With<crate::common::auth::join::Admitted>)>,
 }
 
 impl People<'_, '_> {

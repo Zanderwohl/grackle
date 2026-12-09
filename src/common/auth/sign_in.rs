@@ -18,6 +18,8 @@ pub enum Purpose {
     Onboarding,
     /// Settings → Accounts → Add Account…
     Add,
+    /// A server's service, asked for on joining it.
+    ForServer,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,7 +48,8 @@ pub struct Attempt {
     pub browser_url: String,
     pub browser_failed: bool,
     verifier: String,
-    codes: Receiver<String>,
+    /// The code, or why the listener stopped.
+    codes: Receiver<Result<String, String>>,
     /// Dropped with the attempt, which stops the listener's thread.
     _stop: Sender<()>,
 }
@@ -129,7 +132,13 @@ impl SignIn {
     /// Takes a code the browser brought back, once, and the PKCE verifier it was bound to.
     pub(super) fn take_code(&mut self) -> Option<(AuthUrl, String, String)> {
         let attempt = self.attempt.as_mut().filter(|attempt| attempt.phase == Phase::Browser)?;
-        let code = attempt.codes.try_recv().ok()?;
+        let code = match attempt.codes.try_recv().ok()? {
+            Ok(code) => code,
+            Err(error) => {
+                attempt.phase = Phase::Failed(Problem::Listener(error));
+                return None;
+            }
+        };
         attempt.phase = Phase::Finishing;
         Some((attempt.service.clone(), code, attempt.verifier.clone()))
     }
@@ -171,7 +180,7 @@ mod listener {
 
     /// Binds a port on 127.0.0.1 and answers on a thread until the browser brings back `state`
     /// with a code, or `stop` is dropped.
-    pub fn start(state: String, done: String, found: Sender<String>, stop: Receiver<()>) -> Result<u16, String> {
+    pub fn start(state: String, done: String, found: Sender<Result<String, String>>, stop: Receiver<()>) -> Result<u16, String> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|error| error.to_string())?;
         listener.set_nonblocking(true).map_err(|error| error.to_string())?;
         let port = listener.local_addr().map_err(|error| error.to_string())?.port();
@@ -182,7 +191,7 @@ mod listener {
         Ok(port)
     }
 
-    fn listen(listener: TcpListener, state: &str, done: &str, found: &Sender<String>, stop: &Receiver<()>) {
+    fn listen(listener: TcpListener, state: &str, done: &str, found: &Sender<Result<String, String>>, stop: &Receiver<()>) {
         loop {
             if !matches!(stop.try_recv(), Err(TryRecvError::Empty)) {
                 return;
@@ -190,12 +199,17 @@ mod listener {
             match listener.accept() {
                 Ok((stream, _)) => {
                     if let Some(code) = answer(stream, state, done) {
-                        let _ = found.send(code);
+                        let _ = found.send(Ok(code));
                         return;
                     }
                 }
                 Err(error) if error.kind() == ErrorKind::WouldBlock => std::thread::sleep(POLL),
-                Err(_) => return,
+                // A browser dropping a connection it opened ahead of time.
+                Err(error) if matches!(error.kind(), ErrorKind::ConnectionAborted | ErrorKind::ConnectionReset | ErrorKind::Interrupted) => {}
+                Err(error) => {
+                    let _ = found.send(Err(error.to_string()));
+                    return;
+                }
             }
         }
     }
@@ -263,7 +277,7 @@ mod listener {
             let mut reply = String::new();
             browser.read_to_string(&mut reply).unwrap();
             assert!(reply.contains("Location: https://accounts.example/onboarding/done"), "{reply}");
-            assert_eq!(codes.recv_timeout(Duration::from_secs(2)).unwrap(), "abc");
+            assert_eq!(codes.recv_timeout(Duration::from_secs(2)).unwrap(), Ok("abc".to_string()));
         }
 
         #[test]
@@ -282,7 +296,7 @@ mod listener {
 mod listener {
     use crossbeam_channel::{Receiver, Sender};
 
-    pub fn start(_state: String, _done: String, _found: Sender<String>, _stop: Receiver<()>) -> Result<u16, String> {
+    pub fn start(_state: String, _done: String, _found: Sender<Result<String, String>>, _stop: Receiver<()>) -> Result<u16, String> {
         Err("a browser tab cannot listen for the sign-in".to_string())
     }
 }
@@ -321,7 +335,7 @@ mod tests {
         let name = format!("client_{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() % 1_000_000_000);
         let done = curl(&["-L", "-o", "/dev/null", "-w", "%{url_effective}", "--data-urlencode", &format!("csrf={csrf}"), "--data-urlencode", &format!("name={name}"), &service.join("/login/playtest")]);
         assert_eq!(done, service.join("/onboarding/done"), "the listener sends the browser on to the done page");
-        let code = codes.recv_timeout(Duration::from_secs(5)).expect("the listener hands over a code");
+        let code = codes.recv_timeout(Duration::from_secs(5)).expect("the listener hands over a code").expect("the listener failed");
         let _ = std::fs::remove_file(&jar);
 
         let calls = AuthCalls::new(false);

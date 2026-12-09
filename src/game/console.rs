@@ -398,7 +398,7 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Opt
 struct People<'w, 's> {
     us: Option<Res<'w, OurIdentity>>,
     our_settings: Option<Res<'w, PlayerSettings>>,
-    links: Query<'w, 's, (Entity, Option<&'static Identity>, Option<&'static ClientSettings>), (With<ClientOf>, With<Connected>, Without<Leaving>)>,
+    links: Query<'w, 's, (Entity, Option<&'static Identity>, Option<&'static ClientSettings>), (With<ClientOf>, With<crate::common::auth::join::Admitted>, Without<Leaving>)>,
     standings: Query<'w, 's, &'static Standing>,
     #[cfg(not(target_arch = "wasm32"))]
     hosts: Query<'w, 's, (), With<crate::server::HostLink>>,
@@ -444,7 +444,7 @@ impl People<'_, '_> {
 fn run_commands(
     mut commands: Commands,
     mut ours: MessageReader<ConsoleLine>,
-    mut receivers: Query<(Entity, &mut MessageReceiver<ConsoleLine>, &RemoteId), (With<ClientOf>, Without<Leaving>)>,
+    mut receivers: Query<(Entity, &mut MessageReceiver<ConsoleLine>, &RemoteId), (With<ClientOf>, With<crate::common::auth::join::Admitted>, Without<Leaving>)>,
     people: People,
     bodies: Query<(Entity, &PlayerId), (With<Player>, Without<Dying>)>,
     (mut settings, mut listing, mut changed): (Option<ResMut<RoundSettings>>, Option<ResMut<ServerListing>>, MessageWriter<SettingChanged>),

@@ -78,6 +78,7 @@ pub fn run() {
         play_as,
         record_rounds: config.record_rounds,
         live_dir: Some(config.live_dir.clone().unwrap_or_else(|| crate::common::write_dir::root().to_path_buf())),
+        auth: config.auth.clone().unwrap_or_else(|| crate::common::auth::home::HomeService::load(None, false, &crate::common::assets::default_packs()).config),
     };
 
     crate::common::log_file::note_startup_level(config.log_level);

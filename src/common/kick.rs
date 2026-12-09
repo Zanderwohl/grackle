@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::channels::ControlChannel;
 use crate::common::net::NetSystems;
-use crate::common::net_transport::{LinkLoss, LinkLost, NetLink, NetStatus, ToClients};
+use crate::common::net_transport::{LinkLoss, LinkLost, NetLink, NetStatus, ToEveryLink};
 use crate::common::player_settings::ClientSettings;
 
 /// Netcode's disconnect would reach the client before a message still on its way.
@@ -40,6 +40,8 @@ pub enum KickReason {
     ReservedName,
     /// Banned while connected; empty is no reason given.
     Banned { reason: String },
+    /// No join ticket the server accepts arrived in time.
+    AuthFailed,
 }
 
 impl KickReason {
@@ -49,6 +51,7 @@ impl KickReason {
             KickReason::ReservedName => crate::get!("net.lost.reserved_name"),
             KickReason::Banned { reason } if reason.trim().is_empty() => crate::get!("net.lost.banned"),
             KickReason::Banned { reason } => crate::get!("net.lost.banned_because", "reason", reason),
+            KickReason::AuthFailed => crate::get!("net.lost.auth_failed"),
         }
     }
 }
@@ -123,7 +126,7 @@ fn tell_the_kicked(
     mut kicks: MessageReader<Kick>,
     server: Option<Single<&Endpoint, With<Server>>>,
     links: Query<&RemoteId, (With<ClientOf>, Without<Leaving>)>,
-    mut sender: ToClients,
+    mut sender: ToEveryLink,
 ) {
     let Some(server) = server else {
         kicks.clear();

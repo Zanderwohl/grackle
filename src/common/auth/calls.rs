@@ -34,6 +34,8 @@ pub enum Answer {
     /// `token` says which session was asked about, since the account may be signed in again meanwhile.
     Me { url: AuthUrl, token: String, result: Result<AccountInfo, CallError> },
     WebCode { url: AuthUrl, result: Result<String, CallError> },
+    /// A join ticket for the server whose audience was asked for.
+    Ticket { url: AuthUrl, result: Result<String, CallError> },
 }
 
 #[derive(Resource)]
@@ -125,6 +127,19 @@ impl AuthCalls {
             if let Err(error) = result {
                 info!("Could not tell {url} to end a session: {error:?}");
             }
+        });
+    }
+
+    /// A join ticket for one server: `audience` is [`auth_token::server_audience`] of its key.
+    pub fn ticket(&self, account: &Account, audience: &str) {
+        #[derive(Deserialize)]
+        struct TicketAnswer {
+            ticket: String,
+        }
+        let request = json_request(account.url.join("/api/tickets"), Some(&account.token), json!({ "aud": audience }));
+        let (sender, url) = (self.sender.clone(), account.url.clone());
+        self.send(request, move |result| {
+            let _ = sender.send(Answer::Ticket { url, result: read::<TicketAnswer>(result).map(|answer| answer.ticket) });
         });
     }
 

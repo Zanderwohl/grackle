@@ -1,8 +1,9 @@
 # Auth service
 
-> **Status: steps 1 to 4 of the build order are built**: `crates/auth_token`, `services/auth`
-> with sign-in, names, codes, sessions, tickets, keys and the account page, and the game client
-> (`src/common/auth/`). The server parts and deployment are not. This is the "Accounts" process from
+> **Status: steps 1 to 5 of the build order are built**: `crates/auth_token`, `services/auth`
+> with sign-in, names, codes, sessions, tickets, keys and the account page, the game client and
+> the game server's join (`src/common/auth/`). Operators and bans by account, the netcode id from
+> the account, and deployment are not. This is the "Accounts" process from
 > [sketch.md](sketch.md). Open questions are at the end.
 
 The auth service tells a game server who a player is. It signs players in through Google or Steam,
@@ -439,12 +440,42 @@ Client                                 Game server (auth = A)              Auth 
 - The joining screen gains a phase, "Signing in", between connecting and comparing files.
 - The host's own window is a client too, and joins the same way. Its ticket's `aud` is its server's
   key. Treating `HostLink` as trusted would also work, but one path is easier to keep correct.
+  A host with no account at its home service is asked to add one when its window first joins:
+  leaving closes the server, and Add hosts it again on the same port.
+- **As built** (`src/common/auth/join.rs`, `server_key.rs`, `add_service.rs`):
+  - `ToClients` sends only to `Admitted` links; `ToEveryLink` carries the hello, kicks and
+    `ServerClosing`. A link whose ticket checks out is given its `ReplicationSender` and is
+    admitted once replicon authorizes it; every on-join system keys on `Added<Admitted>`. The
+    host's link has no admission limit, as it has no netcode timeout. Chat, voice, console lines and spray pictures from an unadmitted link
+    wait until it is admitted.
+  - The hello's signature covers `grackle-server-hello:`, the nonce and the key.
+  - The server fetches its service's JWKS through `KeyCache`'s limits, and keeps a ticket naming
+    an unknown `kid` until a fetch brings it or the 10 s run out.
+  - The verified name is written over the link's `ClientSettings` name, which the scoreboard,
+    chat and console read, and is put in place of the client's own as each new copy of its
+    settings is stored.
+  - A server's auth: the hosted server takes the window's home service (inactive under
+    `--offline`); the dedicated server takes `auth` (`--auth`, `GRACKLE_AUTH`, `auth = "…"`),
+    else the packs' `auth.toml`. A server stood up any other way (tests) is inactive.
+  - The key is `server-key.toml` in the live config folder, written `0600`; a server with no
+    folder, or one whose file will not read, signs with a key made for the run.
+  - The joining screen shows "Signing in at {url}" while the ticket is fetched.
+  - LAN discovery's `Reply` gains `auth` (ASCII, at most 96 characters, else sent as none) and
+    `server_key`; `DISCOVERY_VERSION` is 2, and the build field is capped at 16 characters so the
+    widest reply stays under 1200 bytes. The server browser's **Accounts** column shows the
+    service's host, or None.
+  - Tests in `net_transport.rs` join servers with auth active against a fake service on loopback:
+    a good ticket, a slow one (4 s), no account there, and a ticket for another server.
 - **The verified identity is a component on the link entity**, `Verified { issuer, account, name }`,
   next to `Identity`. The scoreboard name, the chat name and the console's name matching read it
   before `PlayerSettings.name`. A client cannot rename itself on an auth server; it renames on the
   account page and rejoins.
 
 ### The netcode client id
+
+**Not built yet; it belongs with step 6.** A client joining by address does not know the server's
+auth before it connects, so it can put an account's hash in its id only for a server the browser
+found, whose reply names its service.
 
 Today the top 32 bits of a client's netcode id are a hash of its name, so `BanGate` can refuse a
 banned name before netcode connects. On an auth server the client puts a hash of its account id

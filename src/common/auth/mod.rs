@@ -2,9 +2,12 @@
 //! the home service, the accounts signed in to, and signing in through the browser.
 
 pub mod accounts;
+pub mod add_service;
 pub mod calls;
 pub mod home;
+pub mod join;
 pub mod page;
+pub mod server_key;
 pub mod sign_in;
 
 use auth_token::AuthConfig;
@@ -79,6 +82,7 @@ fn read_answers(
     mut sign_in: ResMut<SignIn>,
     mut signed_in: MessageWriter<SignedIn>,
     mut player: Option<ResMut<PlayerSettings>>,
+    mut tickets: MessageWriter<join::TicketFetched>,
 ) {
     for answer in calls.drain() {
         match answer {
@@ -111,6 +115,9 @@ fn read_answers(
                     }
                     Err(error) => debug!("Could not refresh the account at {url}: {error:?}"),
                 }
+            }
+            Answer::Ticket { url, result } => {
+                tickets.write(join::TicketFetched { url, result });
             }
             Answer::WebCode { url, result } => match result {
                 Ok(page) => {

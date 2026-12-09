@@ -74,6 +74,7 @@ pub const KEYS: &[Key] = &[
     key("port", Kind::Int, "UDP port to listen on."),
     key("map", Kind::Text, "The first map: a blueprint's name in any pack, or a path to one. Without it, the first map of the rotation."),
     key("write_dir", Kind::Text, "Folder for cache/, logs/ and downloads/. Without it, the working directory."),
+    key("auth", Kind::Text, "The auth service whose join tickets the server accepts, by its URL, or inactive to believe players' names. Without it, the packs' auth.toml."),
     key("live_dir", Kind::Text, "Folder for server-operators.toml and server-bans.toml, which the server writes to while it runs. Without it, write_dir."),
     key("rounds", Kind::Int, "Quit once this many rounds have ended."),
     key("class", Kind::Text, "Everybody plays as this class, by its key."),
@@ -102,7 +103,7 @@ pub const KEYS: &[Key] = &[
 ];
 
 /// The top-level keys that are the dedicated server's own; every other key is [`ServerConfig`]'s.
-const OWN: [&str; 11] = ["port", "map", "write_dir", "live_dir", "rounds", "class", "log_level", "log_days", "record_rounds", "round_days", "maps"];
+const OWN: [&str; 12] = ["port", "map", "write_dir", "auth", "live_dir", "rounds", "class", "log_level", "log_days", "record_rounds", "round_days", "maps"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -128,6 +129,7 @@ struct Own {
     port: u16,
     map: Option<String>,
     write_dir: Option<PathBuf>,
+    auth: Option<String>,
     live_dir: Option<PathBuf>,
     rounds: Option<u32>,
     class: Option<String>,
@@ -144,6 +146,7 @@ impl Default for Own {
             port: DEFAULT_PORT,
             map: None,
             write_dir: None,
+            auth: None,
             live_dir: None,
             rounds: None,
             class: None,
@@ -163,6 +166,8 @@ pub struct DedicatedConfig {
     pub port: u16,
     pub map: Option<String>,
     pub write_dir: Option<PathBuf>,
+    /// `None` leaves it to the packs' `auth.toml`.
+    pub auth: Option<auth_token::AuthConfig>,
     pub live_dir: Option<PathBuf>,
     pub rounds: Option<u32>,
     pub class: Option<String>,
@@ -196,12 +201,17 @@ impl DedicatedConfig {
                 return Err(format!("maps: {name:?} is not a map's name; a map is named by its file's name without .{BLUEPRINT_EXTENSION}"));
             }
         }
+        let auth = match own.auth.as_deref().map(str::trim).filter(|auth| !auth.is_empty()) {
+            Some(text) => Some(auth_token::AuthConfig::from_arg(text).map_err(|error| format!("auth: {error}"))?),
+            None => None,
+        };
         let rest = toml::to_string(&table).map_err(|error| error.to_string())?;
         let server = ServerConfig::parse(&rest)?;
         Ok(DedicatedConfig {
             port: own.port,
             map: own.map.filter(|map| !map.trim().is_empty()),
             write_dir: own.write_dir.filter(|dir| !dir.as_os_str().is_empty()),
+            auth,
             live_dir: own.live_dir.filter(|dir| !dir.as_os_str().is_empty()),
             rounds: own.rounds,
             class: own.class.filter(|class| !class.trim().is_empty()),
@@ -413,6 +423,9 @@ mod tests {
         assert!(DedicatedConfig::from_table(table("slotz = 4")).is_err());
         assert!(DedicatedConfig::from_table(table("slots = 99")).is_err());
         assert!(DedicatedConfig::from_table(table("port = 0")).is_err());
+        assert!(DedicatedConfig::from_table(table("auth = \"http://example.com\"")).is_err(), "http is for loopback only");
+        assert_eq!(DedicatedConfig::from_table(table("auth = \"inactive\"")).unwrap().auth, Some(auth_token::AuthConfig::Inactive));
+        assert_eq!(DedicatedConfig::from_table(table("auth = \"\"")).unwrap().auth, None);
         assert!(DedicatedConfig::from_table(table("[maps]\nrotation_mode = \"vote\"")).is_err());
         assert!(DedicatedConfig::from_table(table("[maps]\nallow = [\"../arena\"]")).is_err());
     }
@@ -430,6 +443,7 @@ mod tests {
                     "bot_skill" => "hard",
                     "log_level" => "warn",
                     "maps.rotation_mode" => "allowed",
+                    "auth" => "inactive",
                     _ => "text",
                 },
             };

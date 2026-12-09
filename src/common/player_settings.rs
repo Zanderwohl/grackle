@@ -246,11 +246,16 @@ fn send_our_settings(
 /// Cleaned again here: a client is not trusted to have done it.
 fn take_client_settings(
     mut commands: Commands,
-    mut links: Query<(Entity, &mut MessageReceiver<PlayerSettings>), With<ClientOf>>,
+    mut links: Query<(Entity, &mut MessageReceiver<PlayerSettings>, Option<&crate::common::auth::join::Verified>), With<ClientOf>>,
 ) {
-    for (link, mut receiver) in &mut links {
+    for (link, mut receiver, verified) in &mut links {
         if let Some(latest) = receiver.receive().last() {
-            commands.entity(link).insert(ClientSettings(latest.cleaned()));
+            let mut settings = latest.cleaned();
+            // An account's name, not the one the client sends, from the first frame anything reads it.
+            if let Some(verified) = verified {
+                settings.name = verified.name.clone();
+            }
+            commands.entity(link).insert(ClientSettings(settings));
         }
     }
 }

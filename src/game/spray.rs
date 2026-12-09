@@ -269,7 +269,7 @@ fn take_client_pictures(
     mut art: ResMut<SprayArt>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut links: Query<(Entity, &mut MessageReceiver<SprayPicture>, Option<&SprayOwner>), With<ClientOf>>,
+    mut links: Query<(Entity, &mut MessageReceiver<SprayPicture>, Option<&SprayOwner>), (With<ClientOf>, With<crate::common::auth::join::Admitted>)>,
 ) {
     for (link, mut receiver, owner) in &mut links {
         let Some(latest) = receiver.receive().last() else { continue };
@@ -307,7 +307,7 @@ fn forget_pictures_on_a_new_role(mut art: ResMut<SprayArt>, mut spray: ResMut<Ou
 fn send_pictures(
     mut art: ResMut<SprayArt>,
     server: Option<Single<&Endpoint, With<Server>>>,
-    joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
+    joined: Query<Entity, (With<ClientOf>, Added<crate::common::auth::join::Admitted>)>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     let changed = std::mem::take(&mut art.to_send);

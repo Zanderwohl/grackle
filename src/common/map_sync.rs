@@ -147,7 +147,7 @@ fn send_map_to_new_clients(
     timeline: Res<FeatureTimeline>,
     metadata: Res<MapMetadata>,
     file: Option<Res<CurrentFilePath>>,
-    joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
+    joined: Query<Entity, (With<ClientOf>, Added<crate::common::auth::join::Admitted>)>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     if joined.is_empty() {

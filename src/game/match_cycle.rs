@@ -3,7 +3,6 @@
 
 use bevy::prelude::*;
 use lightyear::prelude::server::ClientOf;
-use lightyear::prelude::*;
 
 use crate::common::app_mode::AppMode;
 use crate::common::damage::{Damageable, PlayerId};
@@ -81,7 +80,7 @@ fn bots_may_play_alone(settings: &RoundSettings, bots: &Query<(), With<BotSeat>>
 }
 
 /// Humans whose seat is [`Seat::Playing`]: choosing or spectating does not count, nor do bots.
-pub fn people_playing(us: Option<&OurIdentity>, links: &Query<&Identity, (With<ClientOf>, With<Connected>)>) -> usize {
+pub fn people_playing(us: Option<&OurIdentity>, links: &Query<&Identity, (With<ClientOf>, With<crate::common::auth::join::Admitted>)>) -> usize {
     let playing = |who: &Identity| who.seat.is_playing();
     us.map(|us| &us.0).into_iter().chain(links.iter()).filter(|who| playing(who)).count()
 }
@@ -180,7 +179,7 @@ fn run_the_countdown(
     time: Res<Time>,
     settings: Res<RoundSettings>,
     us: Option<Res<OurIdentity>>,
-    links: Query<&Identity, (With<ClientOf>, With<Connected>)>,
+    links: Query<&Identity, (With<ClientOf>, With<crate::common::auth::join::Admitted>)>,
     bots: Query<(), With<BotSeat>>,
     hold: Res<HoldThePreGame>,
     mut cycle: ResMut<Cycle>,
@@ -215,7 +214,7 @@ fn watch_who_is_playing(
     phase: Option<Res<State<MatchPhase>>>,
     settings: Res<RoundSettings>,
     us: Option<Res<OurIdentity>>,
-    links: Query<&Identity, (With<ClientOf>, With<Connected>)>,
+    links: Query<&Identity, (With<ClientOf>, With<crate::common::auth::join::Admitted>)>,
     bots: Query<(), With<BotSeat>>,
     cycle: Res<Cycle>,
     history: Option<ResMut<crate::game::rounds::RoundHistory>>,

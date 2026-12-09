@@ -28,9 +28,14 @@ pub struct NetLink;
 #[derive(Resource, Debug, Clone)]
 pub struct ListenFailed(pub String);
 
-/// Sends to the server's clients that have finished the handshake. A link that has not has no
-/// channels, so a message sent to it is an error in the log every frame.
-pub type ToClients<'w, 's> = ServerMultiMessageSender<'w, 's, With<ClientOf>>;
+/// Sends to the server's clients that have finished the handshake and been admitted
+/// ([`crate::common::auth::join`]). A link that has not finished the handshake has no channels, so
+/// a message sent to it is an error in the log every frame.
+pub type ToClients<'w, 's> = ServerMultiMessageSender<'w, 's, (With<ClientOf>, With<crate::common::auth::join::Admitted>)>;
+
+/// Sends to every client that has finished the handshake, admitted or not: for the server's hello
+/// and a kick, which an unadmitted link must hear.
+pub type ToEveryLink<'w, 's> = ServerMultiMessageSender<'w, 's, With<ClientOf>>;
 
 /// What the link is doing, as against what [`NetRole`] asked for: a role
 /// changes instantly, a connection takes time and may fail.
@@ -151,6 +156,7 @@ impl Plugin for NetTransportPlugin {
             .add_plugins(crate::game::soundtrack::SoundtrackSyncPlugin)
             .add_plugins(crate::game::chat::ChatSyncPlugin)
             .add_plugins(crate::common::kick::KickPlugin)
+            .add_plugins(crate::common::auth::join::JoinPlugin)
             .add_plugins(crate::game::console::ConsoleSyncPlugin)
             .add_plugins(crate::common::host_commands::HostCommandsPlugin)
             .add_plugins(crate::common::net_stats::NetStatsPlugin)
@@ -301,7 +307,8 @@ fn close_the_old_link(
     existing: Query<(Entity, Option<&Endpoint>), With<NetLink>>,
     links_of: Query<&LinkOf, With<ClientOf>>,
     mut status: ResMut<NetStatus>,
-    mut sender: ToClients,
+    // Links still joining are told too.
+    mut sender: ToEveryLink,
     mut pending: ResMut<OpenPending>,
 ) {
     for (link, server) in &existing {
@@ -655,14 +662,12 @@ fn hand_the_match_to_our_server(
     }
 }
 
-/// Every client gets its own `LinkOf` child, and replication is addressed
-/// through it. Without a `ReplicationSender` the handshake completes, nothing
-/// flows, and the client times out.
+/// Every client gets its own `LinkOf` child, and replication is addressed through it. Its
+/// `ReplicationSender` comes once it is admitted ([`crate::common::auth::join`]).
 fn dress_new_client(add: On<Add<LinkOf>>, mut commands: Commands) {
     commands
         .entity(add.entity)
         .insert((
-            ReplicationSender,
             // With the limiter on, so channel priorities take effect. Lightyear gives a transport
             // its channels when `ClientOf` arrives, later than this.
             crate::common::channels::transport(),
@@ -978,6 +983,11 @@ mod tests {
                 && *apps[0].world().resource::<NetStatus>() == NetStatus::Hosting { clients: 1 }
         };
         assert!(run_until(&mut [&mut host, &mut client], 10.0, both), "never connected");
+        let admitted = |apps: &[&mut App]| {
+            let world = apps[0].world();
+            world.try_query_filtered::<(), With<crate::common::auth::join::Admitted>>().is_some_and(|mut query| query.iter(world).next().is_some())
+        };
+        assert!(run_until(&mut [&mut host, &mut client], 3.0, admitted), "connected but never admitted");
         (host, client)
     }
 
@@ -1052,7 +1062,6 @@ mod tests {
         });
         let told = |apps: &[&mut App]| !apps[1].world().resource::<Deaths>().0.is_empty();
         assert!(run_until(&mut [&mut host, &mut client], 3.0, told), "the death never reached the client");
-
         let world = client.world_mut();
         let ours = world.query_filtered::<Entity, With<WorldProp>>().single(world).expect("the body reached the client");
         let deaths = &client.world().resource::<Deaths>().0;
@@ -1322,5 +1331,167 @@ mod tests {
     #[test]
     fn resolving_keeps_the_port() {
         assert_eq!(resolve("127.0.0.1", 27016).unwrap().port(), 27016);
+    }
+
+    /// An auth service on loopback that publishes one key and signs a ticket for whatever audience
+    /// it is asked; `wrong_audience` signs every ticket for another server.
+    fn fake_auth_service(wrong_audience: bool, ticket_delay: std::time::Duration) -> auth_token::AuthUrl {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = auth_token::AuthUrl::parse(&format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port())).unwrap();
+        let issuer = url.to_string();
+        std::thread::spawn(move || {
+            let key = auth_token::SigningKey::from_bytes(&[9; 32]);
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let mut request = Vec::new();
+                let mut buffer = [0u8; 4096];
+                let body = loop {
+                    let Ok(read) = stream.read(&mut buffer) else { break String::new() };
+                    request.extend_from_slice(&buffer[..read]);
+                    let text = String::from_utf8_lossy(&request).to_string();
+                    let Some((head, body)) = text.split_once("\r\n\r\n") else { continue };
+                    let length = head.lines().find_map(|line| line.to_ascii_lowercase().strip_prefix("content-length:").map(|n| n.trim().parse::<usize>().unwrap_or(0))).unwrap_or(0);
+                    if body.len() >= length || read == 0 {
+                        break format!("{head}\n{body}");
+                    }
+                };
+                let answer = if body.starts_with("GET /.well-known/jwks.json") {
+                    serde_json::to_string(&auth_token::Jwks::of(&[("k1", key.verifying_key())])).unwrap()
+                } else if body.starts_with("POST /api/tickets") {
+                    std::thread::sleep(ticket_delay);
+                    let asked: serde_json::Value = serde_json::from_str(body.rsplit('\n').next().unwrap()).unwrap();
+                    let aud = match wrong_audience {
+                        true => auth_token::server_audience(&[1; 32]),
+                        false => asked["aud"].as_str().unwrap().to_string(),
+                    };
+                    let now = crate::common::live_config::now();
+                    let claims = auth_token::TicketClaims { iss: issuer.clone(), sub: "account-1".into(), name: "Ada".into(), aud, iat: now, exp: now + 300, jti: "j".into() };
+                    serde_json::json!({ "ticket": auth_token::sign_ticket(&claims, "k1", &key), "expires_at": now + 300 }).to_string()
+                } else {
+                    String::new()
+                };
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len());
+            }
+        });
+        url
+    }
+
+    /// A server accepting tickets from `url`, and a client with an account there when `signed_in`,
+    /// whose name in its settings is Bob.
+    fn auth_pair(url: &auth_token::AuthUrl, signed_in: bool) -> (App, App) {
+        use crate::common::app_mode::AppMode;
+        use crate::common::auth::calls::{Answer, AuthCalls};
+        use crate::common::auth::join::{NeedsAccount, TicketFetched};
+        let port = free_port();
+        let mut host = networked_app(AppMode::Editor);
+        host.insert_resource(crate::common::auth::join::ServerAuth::new(auth_token::AuthConfig::Active { url: url.clone() }));
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port };
+        let mut client = networked_app(AppMode::Editor);
+        let mut accounts = crate::common::auth::accounts::Accounts::default();
+        if signed_in {
+            accounts.put(crate::common::auth::accounts::Account { url: url.clone(), token: "t".into(), id: "account-1".into(), name: "Ada".into() });
+        }
+        client
+            .insert_resource(accounts)
+            .insert_resource(AuthCalls::new(false))
+            .insert_resource(crate::common::player_settings::PlayerSettings { name: "Bob".into(), ..default() })
+            .init_resource::<Needed>()
+            // What `AuthPlugin`'s answer reader does for tickets, without its files.
+            .add_systems(Update, |calls: Res<AuthCalls>, mut fetched: MessageWriter<TicketFetched>| {
+                for answer in calls.drain() {
+                    if let Answer::Ticket { url, result } = answer {
+                        fetched.write(TicketFetched { url, result });
+                    }
+                }
+            })
+            .add_systems(Last, |mut needs: MessageReader<NeedsAccount>, mut kept: ResMut<Needed>| kept.0.extend(needs.read().cloned()));
+        assert!(run_until(&mut [&mut host], 2.0, |apps| matches!(*apps[0].world().resource::<NetStatus>(), NetStatus::Hosting { .. })));
+        client.world_mut().write_message(NetRequest::Join { host: "127.0.0.1".into(), port });
+        (host, client)
+    }
+
+    #[derive(Resource, Default)]
+    struct Needed(Vec<crate::common::auth::join::NeedsAccount>);
+
+    fn verified(host: &mut App) -> Option<crate::common::auth::join::Verified> {
+        let world = host.world_mut();
+        world.query::<&crate::common::auth::join::Verified>().iter(world).next().cloned()
+    }
+
+    /// Fails if a client with an account at the server's service is not admitted under that
+    /// account's name, or is sent the game before it is.
+    #[test]
+    fn a_ticket_admits_a_client_under_its_accounts_name() {
+        use crate::common::auth::join::Admitted;
+        let url = fake_auth_service(false, std::time::Duration::ZERO);
+        let (mut host, mut client) = auth_pair(&url, true);
+        let connected = |apps: &[&mut App]| *apps[1].world().resource::<NetStatus>() == NetStatus::Connected;
+        assert!(run_until(&mut [&mut host, &mut client], 10.0, connected), "never connected");
+        let world = host.world_mut();
+        let early = world.query_filtered::<Has<ReplicationSender>, With<ClientOf>>().iter(world).collect::<Vec<_>>();
+        if world.query_filtered::<(), (With<ClientOf>, Without<Admitted>)>().iter(world).next().is_some() {
+            assert_eq!(early, [false], "an unadmitted link may be sent the world");
+        }
+        let admitted = |apps: &[&mut App]| {
+            let world = apps[0].world();
+            world.try_query_filtered::<(), (With<ClientOf>, With<Admitted>)>().is_some_and(|mut query| query.iter(world).next().is_some())
+        };
+        assert!(run_until(&mut [&mut host, &mut client], 10.0, admitted), "never admitted; lost: {:?}", lost(&client).iter().map(|l| &l.message).collect::<Vec<_>>());
+        let verified = verified(&mut host).unwrap();
+        assert_eq!((verified.issuer.as_str(), verified.account.as_str(), verified.name.as_str()), (url.as_str(), "account-1", "Ada"));
+        let named = |apps: &[&mut App]| {
+            let world = apps[0].world();
+            world.try_query::<&crate::common::player_settings::ClientSettings>().is_some_and(|mut query| query.iter(world).any(|settings| settings.0.name == "Ada"))
+        };
+        assert!(run_until(&mut [&mut host, &mut client], 3.0, named), "the settings' name stood over the account's");
+        assert_eq!(*client.world().resource::<NetStatus>(), NetStatus::Connected);
+    }
+
+    /// Fails if a link waiting seconds for its ticket, with no `ReplicationSender` yet, is dropped.
+    #[test]
+    fn a_slow_ticket_still_admits_the_client() {
+        use crate::common::auth::join::Admitted;
+        let url = fake_auth_service(false, std::time::Duration::from_secs(4));
+        let (mut host, mut client) = auth_pair(&url, true);
+        let admitted = |apps: &[&mut App]| {
+            let world = apps[0].world();
+            world.try_query_filtered::<(), (With<ClientOf>, With<Admitted>)>().is_some_and(|mut query| query.iter(world).next().is_some())
+        };
+        assert!(run_until(&mut [&mut host, &mut client], 9.0, admitted), "never admitted; lost: {:?}", lost(&client).iter().map(|l| &l.message).collect::<Vec<_>>());
+        run_until(&mut [&mut host, &mut client], 1.0, |_| false);
+        assert_eq!(*client.world().resource::<NetStatus>(), NetStatus::Connected);
+    }
+
+    /// Fails if a client without an account at the server's service stays, or is not asked to add one.
+    #[test]
+    fn a_client_without_an_account_there_leaves_and_asks_to_add_one() {
+        let url = fake_auth_service(false, std::time::Duration::ZERO);
+        let (mut host, mut client) = auth_pair(&url, false);
+        let asked = |apps: &[&mut App]| !apps[1].world().resource::<Needed>().0.is_empty();
+        assert!(run_until(&mut [&mut host, &mut client], 10.0, asked), "never asked to add an account");
+        let needed = &client.world().resource::<Needed>().0;
+        assert_eq!(needed.len(), 1);
+        assert_eq!(needed[0].url, url);
+        let port = match *host.world().resource::<NetRole>() {
+            NetRole::Listen { port } => port,
+            ref other => panic!("the host is {other:?}"),
+        };
+        assert!(matches!(&needed[0].again, Some(NetRequest::Join { host, port: again }) if host == "127.0.0.1" && *again == port), "{:?}", needed[0].again);
+        let solo = |apps: &[&mut App]| *apps[1].world().resource::<NetRole>() == NetRole::Solo;
+        assert!(run_until(&mut [&mut host, &mut client], 3.0, solo), "the client stayed");
+        assert!(lost(&client).is_empty(), "leaving to add an account is not a lost link");
+        assert!(verified(&mut host).is_none());
+    }
+
+    /// Fails if a ticket for another server is accepted, or the client is not told why it is kicked.
+    #[test]
+    fn a_ticket_for_another_server_is_refused() {
+        let url = fake_auth_service(true, std::time::Duration::ZERO);
+        let (mut host, mut client) = auth_pair(&url, true);
+        let kicked = |apps: &[&mut App]| !lost(apps[1]).is_empty();
+        assert!(run_until(&mut [&mut host, &mut client], 10.0, kicked), "the client was never kicked");
+        assert_eq!(lost(&client)[0].message, crate::get!("net.lost.auth_failed"));
+        assert!(verified(&mut host).is_none());
     }
 }

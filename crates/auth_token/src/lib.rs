@@ -18,4 +18,4 @@ pub use ticket::{
 };
 pub use url::{AuthUrl, AuthUrlError};
 
-pub use ed25519_dalek::{SigningKey, VerifyingKey};
+pub use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};

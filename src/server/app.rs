@@ -28,6 +28,19 @@ pub fn authority(app: &mut App, setup: ServerSetup) {
     if setup.record_rounds {
         app.init_resource::<crate::game::telemetry::RecordRounds>();
     }
+    let key = match &setup.live_dir {
+        Some(dir) => crate::common::auth::server_key::ServerKey::in_folder(dir).unwrap_or_else(|error| {
+            // Players can still join; tickets fetched for this run's key stop working when it ends.
+            error!("Could not read or write the server key, so this run makes its own: {error}");
+            crate::common::auth::server_key::ServerKey::fresh()
+        }),
+        None => crate::common::auth::server_key::ServerKey::fresh(),
+    };
+    match setup.auth.url() {
+        Some(url) => info!("Accepting sign-ins from {url}"),
+        None => info!("Auth is inactive: players' names are believed"),
+    }
+    app.insert_resource(key).insert_resource(crate::common::auth::join::ServerAuth::new(setup.auth));
     if let Some(dir) = setup.live_dir {
         app.insert_resource(crate::common::live_config::LiveConfig { dir })
             .add_systems(Startup, create_the_live_files);

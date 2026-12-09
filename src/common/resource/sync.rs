@@ -412,7 +412,7 @@ fn send_the_manifest_to_new_clients(
     served: Res<Served>,
     listing: Option<Res<crate::common::round_settings::ServerListing>>,
     player: Option<Res<crate::common::player_settings::PlayerSettings>>,
-    joined: Query<Entity, (With<ClientOf>, Added<Connected>)>,
+    joined: Query<Entity, (With<ClientOf>, Added<crate::common::auth::join::Admitted>)>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     if joined.is_empty() || served.generation == 0 {

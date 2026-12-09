@@ -15,7 +15,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 
 use bevy::prelude::*;
 use lightyear::prelude::server::ClientOf;
-use lightyear::prelude::Connected;
 use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
@@ -40,13 +39,17 @@ pub const NAME_CHARS: usize = 48;
 pub const MOTD_CHARS: usize = 128;
 pub const MAP_CHARS: usize = 48;
 pub const MODE_CHARS: usize = 16;
-pub const BUILD_CHARS: usize = 32;
+/// `CARGO_PKG_VERSION`, such as `0.10.12-alpha.3`.
+pub const BUILD_CHARS: usize = 16;
+/// An auth service's URL, which is ASCII (an international host is in its ASCII form), so this is
+/// bytes too: `https://` and a host name of 80 characters.
+pub const AUTH_CHARS: usize = 96;
 
 const QUESTION_MAGIC: [u8; 4] = *b"GRKQ";
 const REPLY_MAGIC: [u8; 4] = *b"GRKR";
 /// Bump on any change to [`Question`] or [`Reply`]. Separate from [`NETCODE_PROTOCOL_ID`], which a
 /// reply carries so a client can tell it could not join.
-const DISCOVERY_VERSION: u8 = 1;
+const DISCOVERY_VERSION: u8 = 2;
 /// Larger than any datagram either side sends, so a longer one is truncated and fails to decode.
 const DATAGRAM: usize = 1500;
 /// Nonces whose send time is kept for measuring ping; replies to older queries are dropped.
@@ -79,6 +82,12 @@ pub struct Reply {
     pub people: u16,
     pub slots: u16,
     pub bots_enabled: bool,
+    /// The auth service whose sign-ins the server accepts, as an `AuthUrl`'s text; `None` is
+    /// inactive. A URL past [`AUTH_CHARS`] is sent as `None` rather than cut, since a cut URL is
+    /// another service.
+    pub auth: Option<String>,
+    /// The server's public key, which its join tickets name.
+    pub server_key: [u8; 32],
 }
 
 impl Reply {
@@ -89,6 +98,7 @@ impl Reply {
             && fits(&self.motd, MOTD_CHARS)
             && fits(&self.map, MAP_CHARS)
             && fits(&self.mode, MODE_CHARS)
+            && self.auth.as_deref().is_none_or(|auth| auth.is_ascii() && fits(auth, AUTH_CHARS))
     }
 
     fn capped(mut self) -> Self {
@@ -102,6 +112,9 @@ impl Reply {
             if let Some((cut, _)) = text.char_indices().nth(most) {
                 text.truncate(cut);
             }
+        }
+        if self.auth.as_deref().is_some_and(|auth| !auth.is_ascii() || auth.chars().count() > AUTH_CHARS) {
+            self.auth = None;
         }
         self
     }
@@ -332,7 +345,9 @@ struct Describe<'w, 's> {
     file: Option<Res<'w, CurrentFilePath>>,
     us: Option<Res<'w, OurIdentity>>,
     nobody_here: Option<Res<'w, crate::game::respawn::NobodyHere>>,
-    links: Query<'w, 's, Option<&'static Identity>, (With<ClientOf>, With<Connected>)>,
+    auth: Option<Res<'w, crate::common::auth::join::ServerAuth>>,
+    key: Option<Res<'w, crate::common::auth::server_key::ServerKey>>,
+    links: Query<'w, 's, Option<&'static Identity>, (With<ClientOf>, With<crate::common::auth::join::Admitted>)>,
 }
 
 impl Describe<'_, '_> {
@@ -360,6 +375,8 @@ impl Describe<'_, '_> {
             people: people.min(u16::MAX as usize) as u16,
             slots: round.slots.min(u32::from(u16::MAX)) as u16,
             bots_enabled: round.bots_enabled,
+            auth: self.auth.as_deref().and_then(|auth| auth.config.url()).map(ToString::to_string),
+            server_key: self.key.as_deref().map_or([0; 32], |key| key.public()),
         })
     }
 }
@@ -531,6 +548,8 @@ mod tests {
             people: 2,
             slots: 8,
             bots_enabled: true,
+            auth: Some("https://accounts.example".into()),
+            server_key: [3; 32],
         }
     }
 
@@ -561,6 +580,8 @@ mod tests {
         let long = Reply { name: "é".repeat(NAME_CHARS + 10), motd: "x".repeat(MOTD_CHARS * 2), ..reply(1) };
         let read = decode_reply(&encode_reply(long.clone())).expect("a capped reply did not decode");
         assert_eq!((read.name.chars().count(), read.motd.chars().count()), (NAME_CHARS, MOTD_CHARS));
+        let long_auth = Reply { auth: Some(format!("https://{}.example", "a".repeat(AUTH_CHARS))), ..reply(1) };
+        assert_eq!(decode_reply(&encode_reply(long_auth)).unwrap().auth, None, "a cut URL names another service");
 
         let uncut = encode(REPLY_MAGIC, &long);
         assert_eq!(decode_reply(&uncut), None, "a reply past the caps was trusted");
@@ -571,9 +592,11 @@ mod tests {
             motd: "😀".repeat(MOTD_CHARS),
             map: "😀".repeat(MAP_CHARS),
             mode: "😀".repeat(MODE_CHARS),
+            auth: Some("a".repeat(AUTH_CHARS)),
             ..reply(u64::MAX)
         };
-        assert!(encode_reply(widest).len() <= 1200, "the widest reply does not fit a datagram");
+        let length = encode_reply(widest).len();
+        assert!(length <= 1200, "the widest reply, {length} bytes, does not fit a datagram");
     }
 
     /// Breaks if a reply is timed against the wrong query, a stale nonce is accepted, the same

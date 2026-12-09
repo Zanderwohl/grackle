@@ -71,6 +71,7 @@ fn joining_window(
     joined: Option<Res<JoinedFrom>>,
     timeline: Option<Res<crate::editor::editable::FeatureTimeline>>,
     bakes: Option<Res<crate::tool::bake_job::BakeProgress>>,
+    join: Option<Res<crate::common::auth::join::ClientJoin>>,
     mut requests: MessageWriter<NetRequest>,
     mut next: ResMut<NextState<AppMode>>,
 ) {
@@ -79,7 +80,13 @@ fn joining_window(
         ("", NetRole::Client { host, port }) => format!("{host}:{port}"),
         (name, _) => name.to_owned(),
     };
-    let shown = progress(&fetch, &build, timeline.as_deref(), bakes.as_deref());
+    let mut shown = progress(&fetch, &build, timeline.as_deref(), bakes.as_deref());
+    // Before the server sends its files, a sign-in is what the client waits on.
+    if fetch.phase == crate::common::resource::sync::FetchPhase::Idle
+        && let Some(crate::common::auth::join::JoinPhase::Ticket(url)) = join.as_deref().map(|join| &join.phase)
+    {
+        shown.line = get!("joining.signing_in", "url", url.to_string());
+    }
     let mut disconnect = false;
     egui::Window::new(get!("joining.title", "server", &server))
         .id(egui::Id::new("joining"))

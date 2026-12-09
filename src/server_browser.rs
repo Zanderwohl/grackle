@@ -28,12 +28,13 @@ pub enum SortBy {
     Motd,
     Map,
     Mode,
+    Accounts,
     Players,
     Ping,
 }
 
 impl SortBy {
-    const ALL: [SortBy; 6] = [SortBy::Name, SortBy::Motd, SortBy::Map, SortBy::Mode, SortBy::Players, SortBy::Ping];
+    const ALL: [SortBy; 7] = [SortBy::Name, SortBy::Motd, SortBy::Map, SortBy::Mode, SortBy::Accounts, SortBy::Players, SortBy::Ping];
 
     fn heading(self) -> String {
         match self {
@@ -41,6 +42,7 @@ impl SortBy {
             SortBy::Motd => get!("server_browser.column.motd"),
             SortBy::Map => get!("server_browser.column.map"),
             SortBy::Mode => get!("server_browser.column.mode"),
+            SortBy::Accounts => get!("server_browser.column.accounts"),
             SortBy::Players => get!("server_browser.column.players"),
             SortBy::Ping => get!("server_browser.column.ping"),
         }
@@ -88,8 +90,10 @@ pub struct Row<'a> {
     motd: String,
     map: String,
     mode: String,
-    /// Name, MOTD, map and mode, lowercase.
-    keys: [String; 4],
+    /// The auth service's host, or none.
+    accounts: String,
+    /// Name, MOTD, map, mode and accounts, lowercase.
+    keys: [String; 5],
 }
 
 impl<'a> Row<'a> {
@@ -98,8 +102,9 @@ impl<'a> Row<'a> {
         let name = if reply.name.is_empty() { get!("server_browser.unnamed") } else { reply.name.clone() };
         let map = if reply.map.is_empty() { get!("server_browser.untitled") } else { reply.map.clone() };
         let mode = mode_name(&reply.mode);
-        let keys = [&name, &reply.motd, &map, &mode].map(|text| text.to_lowercase());
-        Row { server, name, motd: reply.motd.clone(), map, mode, keys }
+        let accounts = accounts_name(reply.auth.as_deref());
+        let keys = [&name, &reply.motd, &map, &mode, &accounts].map(|text| text.to_lowercase());
+        Row { server, name, motd: reply.motd.clone(), map, mode, accounts, keys }
     }
 
     fn key(&self, by: SortBy) -> &str {
@@ -107,8 +112,22 @@ impl<'a> Row<'a> {
             SortBy::Motd => &self.keys[1],
             SortBy::Map => &self.keys[2],
             SortBy::Mode => &self.keys[3],
+            SortBy::Accounts => &self.keys[4],
             _ => &self.keys[0],
         }
+    }
+}
+
+/// The host the server's sign-ins come from, with its port where it has one. The whole URL is
+/// shown when joining asks to add an account there.
+fn accounts_name(auth: Option<&str>) -> String {
+    match auth.and_then(|auth| url::Url::parse(auth).ok()) {
+        Some(url) => match (url.host_str(), url.port()) {
+            (Some(host), Some(port)) => format!("{host}:{port}"),
+            (Some(host), None) => host.to_owned(),
+            (None, _) => get!("server_browser.no_accounts"),
+        },
+        None => get!("server_browser.no_accounts"),
     }
 }
 
@@ -288,7 +307,7 @@ impl ColumnWidths {
         let narrow = players_header;
         let wide = mode_header + 2.0 * char_width;
         let least = 6.0 * char_width;
-        let left = available - 2.0 * narrow - 2.0 * wide - 5.0 * gap;
+        let left = available - 2.0 * narrow - 3.0 * wide - 6.0 * gap;
         ColumnWidths { narrow, wide, name: (left / 3.0).max(least), motd: (left * 2.0 / 3.0).max(least), least }
     }
 }
@@ -319,6 +338,7 @@ fn server_table(ui: &mut egui::Ui, browser: &mut ServerBrowser, servers: &[Found
         .max_scroll_height(height)
         .column(Column::initial(widths.name).at_least(widths.least).clip(true))
         .column(Column::initial(widths.motd).at_least(widths.least).clip(true))
+        .column(Column::initial(widths.wide).at_least(widths.least).clip(true))
         .column(Column::initial(widths.wide).at_least(widths.least).clip(true))
         .column(Column::initial(widths.wide).at_least(widths.least).clip(true))
         .column(Column::initial(widths.narrow).at_least(widths.least))
@@ -358,6 +378,7 @@ fn server_table(ui: &mut egui::Ui, browser: &mut ServerBrowser, servers: &[Found
                         row.motd,
                         row.map,
                         row.mode,
+                        row.accounts,
                         format!("{}/{}", reply.people, reply.slots),
                         get!("server_browser.ping_ms", "ms", server.ping_ms.round() as u32),
                     ];
@@ -489,11 +510,20 @@ mod tests {
                 people,
                 slots,
                 bots_enabled: people == 0,
+                auth: None,
+                server_key: [0; 32],
             },
             ping_ms,
             pings: [ping_ms].into(),
             last_seen: 0.0,
         }
+    }
+
+    #[test]
+    fn the_accounts_column_shows_the_services_host() {
+        assert_eq!(accounts_name(Some("https://accounts.example")), "accounts.example");
+        assert_eq!(accounts_name(Some("http://127.0.0.1:8080")), "127.0.0.1:8080");
+        assert_eq!(accounts_name(None), get!("server_browser.no_accounts"));
     }
 
     fn admitted<'a>(filters: &Filters, servers: &'a [FoundServer]) -> Vec<&'a str> {
@@ -568,7 +598,7 @@ mod tests {
     fn name_and_motd_share_what_the_other_columns_leave() {
         let widths = ColumnWidths::split(1000.0, 10.0, 60.0, 90.0, 8.0);
         assert_eq!((widths.narrow, widths.wide, widths.least), (60.0, 106.0, 48.0));
-        let left = 1000.0 - 2.0 * 60.0 - 2.0 * 106.0 - 5.0 * 10.0;
+        let left = 1000.0 - 2.0 * 60.0 - 3.0 * 106.0 - 6.0 * 10.0;
         assert!((widths.name - left / 3.0).abs() < 0.01 && (widths.motd - left * 2.0 / 3.0).abs() < 0.01, "{widths:?}");
         let cramped = ColumnWidths::split(400.0, 10.0, 60.0, 90.0, 8.0);
         assert_eq!((cramped.name, cramped.motd), (48.0, 48.0), "a cramped table started a column under six characters");

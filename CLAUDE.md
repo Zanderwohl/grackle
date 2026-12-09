@@ -4610,8 +4610,10 @@ and `ServerMutateTicks::last_tick`, turned into server ticks by Lightyear's
 arrives**, before the frame's replication is applied, since a killed body is despawned the tick
 after its hit and a client applying both in one frame (any client under 64 fps) no longer knows it
 at release (`a_killing_hit_names_its_body_though_the_despawn_came_in_the_same_frame`). An entity
-not known yet is mapped again at release, so a death naming a body spawned in the same tick finds
-that body (`a_death_names_the_body_spawned_in_its_tick`). Replicon sends
+not known yet is mapped again at release, and an event naming one waits for it up to `HOLD_LIMIT`
+even once replication from its tick is applied, since a mutation for a later tick can be applied
+before the update that spawns it; so a death naming a body spawned in the same tick finds that
+body (`a_death_names_the_body_spawned_in_its_tick`). Replicon sends
 nothing in a frame where nothing replicated changed, so an event held
 `HOLD_LIMIT` (a quarter second) goes through anyway. Replicon's own server
 events would order themselves after replication, but Lightyear 0.31 bridges
@@ -4830,17 +4832,24 @@ children, so the two kinds share one server entity).
 
 Two things about assembling that entity are not optional and fail silently:
 
-- **Every arriving connection needs a `ReplicationSender` on its `LinkOf`
-  child**, which `dress_new_client` does. The server endpoint is one socket;
+- **Every admitted connection needs a `ReplicationSender` on its `LinkOf`
+  child**, which `join.rs` inserts once the link's ticket (or, on an inactive server, its hello)
+  checks out; the link is `Admitted` a round trip later, once replicon has authorized it
+  ([`src/common/auth/join.rs`](src/common/auth/join.rs)), so nothing sent on admission arrives
+  before replication. The server endpoint is one socket;
   the child entity per client is what replication is addressed through, and
-  nothing inserts this for you. Without it the netcode handshake completes,
-  nothing flows, and the client is dropped on the server's three-second
-  timeout — after which the client panics deep inside
-  `lightyear_interpolation` on a negative tick delta. It reads as a Lightyear
-  bug and is a missing component.
+  nothing inserts this for you. A link waiting for its ticket has none and is sent no
+  replication, but its hello and ticket keep it alive (`a_slow_ticket_still_admits_the_client`
+  waits 4 s). An admitted link without one is a link nothing flows to, dropped on the
+  server's three-second timeout, after which the client panics deep inside
+  `lightyear_interpolation` on a negative tick delta.
 - **The client needs `ReplicationReceiver`**, or replication metadata arrives
   with nothing willing to interpret it.
 - **Send to clients with `ToClients`, never a bare `ServerMultiMessageSender`.**
+  `ToClients` sends only to `Admitted` links; `ToEveryLink` reaches unadmitted ones too and
+  carries only the server's hello and kicks. A system reacting to somebody joining keys on
+  `Added<Admitted>`, not `Added<Connected>`, and one counting or seating clients asks
+  `With<Admitted>`.
   Lightyear makes a `LinkOf` for any address that sends a packet, and it has no
   channels until its handshake makes it a `ClientOf`; a message sent to it is
   a `ChannelNotFound` error in the log, every frame. `ToClients` filters on

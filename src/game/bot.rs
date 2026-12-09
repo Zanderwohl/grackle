@@ -14,7 +14,6 @@ use crate::common::class::{Stance, TALLEST_CLASS_EYE_HEIGHT};
 use crate::common::net::NetSystems;
 use crate::common::round_settings::{BotSkill, BotsAtStartup, RoundSettings};
 use lightyear::prelude::server::ClientOf;
-use lightyear::prelude::Connected;
 use crate::common::damage::{through_armor, Armor, Damageable};
 use crate::common::game_rules::GameRules;
 use crate::common::weapon::{Ammo, Equipped, WeaponId};
@@ -732,7 +731,7 @@ pub struct FillsASlot;
 pub(crate) fn fill_empty_slots(
     mut commands: Commands,
     settings: Res<RoundSettings>,
-    clients: Query<Option<&Identity>, (With<ClientOf>, With<Connected>)>,
+    clients: Query<Option<&Identity>, (With<ClientOf>, With<crate::common::auth::join::Admitted>)>,
     seats: Query<(Entity, Has<FillsASlot>, Option<&Identity>), With<BotSeat>>,
     identities: Query<&Identity>,
     us: Option<Res<OurIdentity>>,
@@ -929,7 +928,7 @@ mod tests {
         // Somebody joining takes a filler's place at once, body and all.
         let filler = world.query_filtered::<Entity, With<FillsASlot>>().iter(&world).max().unwrap();
         let body = world.spawn(BotOf(filler)).id();
-        world.spawn((ClientOf, lightyear::prelude::RemoteId(lightyear::prelude::PeerId::Entity(1)), Connected));
+        world.spawn((ClientOf, lightyear::prelude::RemoteId(lightyear::prelude::PeerId::Entity(1)), lightyear::prelude::Connected, crate::common::auth::join::Admitted));
         run(&mut world);
         assert_eq!(count(&mut world), (1, 2), "a filler kept its slot when somebody joined");
         assert!(world.get_entity(body).is_err(), "the filler's body outlived its seat by a frame");
@@ -1187,7 +1186,7 @@ mod tests {
         world.spawn((BotSeat, FillsASlot, on(2, Team::Red)));
         world.spawn((BotSeat, FillsASlot, on(3, Team::Red)));
         let blue = world.spawn((BotSeat, FillsASlot, on(4, Team::Blue))).id();
-        world.spawn((ClientOf, lightyear::prelude::RemoteId(lightyear::prelude::PeerId::Entity(1)), Connected));
+        world.spawn((ClientOf, lightyear::prelude::RemoteId(lightyear::prelude::PeerId::Entity(1)), lightyear::prelude::Connected, crate::common::auth::join::Admitted));
         world.run_system_once(fill_empty_slots).unwrap();
         world.flush();
         let reds = world.query_filtered::<&Identity, With<BotSeat>>().iter(&world).filter(|who| who.team() == Some(Team::Red)).count();
