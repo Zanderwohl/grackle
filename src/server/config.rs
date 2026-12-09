@@ -295,7 +295,6 @@ where
     DedicatedConfig::from_table(table)
 }
 
-/// A blueprint in a pack.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RotationMap {
     /// The pack's folder name.
@@ -330,7 +329,7 @@ impl MapId {
         self.name == map.name && self.pack.as_ref().is_none_or(|pack| *pack == map.pack)
     }
 
-    /// `pack` is `None` for the highest pack with one of that name.
+    /// Without a pack, the highest pack's map of that name.
     pub fn find<'a>(&self, available: &'a [RotationMap]) -> Option<&'a RotationMap> {
         available.iter().rev().find(|map| self.names(map))
     }

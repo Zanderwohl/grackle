@@ -89,8 +89,6 @@ impl Rotation {
         self.maps.iter().map(|map| map.name.clone()).collect()
     }
 
-    /// Adding a map to one list takes it off the other, so `map_allow add` plays a map that was
-    /// denied.
     fn edit(&mut self, edit: &RotationEdit, available: &[RotationMap]) -> Reply {
         let parsed = |map: &str| MapId::parse(map).ok_or_else(|| Reply::BadMapName { map: map.to_owned() });
         match edit {

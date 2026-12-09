@@ -286,7 +286,6 @@ pub static COMMANDS: &[Command] = &[
         permission: Permission::Host,
         args: &[Arg::positional("time", ArgType::Time)],
     },
-    // The match cycle, on the authority.
     Command {
         id: CommandId::RoundStart,
         name: "round_start",
@@ -308,8 +307,6 @@ pub static COMMANDS: &[Command] = &[
         permission: Permission::Host,
         args: &[],
     },
-    // A dedicated server's map rotation. A map is typed `pack:name`, or `name` for the highest
-    // pack's.
     Command {
         id: CommandId::MapAllow,
         name: "map_allow",
@@ -371,8 +368,7 @@ pub static COMMANDS: &[Command] = &[
 
 /// A time as [`seconds_of`] reads it: `1h2m3s`, leaving out a unit that is zero, `0s` for none.
 pub fn time_text(seconds: f64) -> String {
-    // To the millisecond, which is finer than any of these settings is felt; rounded before it is
-    // split, so 59.9996 s is 1m and not 60s.
+    // Rounded to the millisecond before it is split, so 59.9996 s is 1m and not 60s.
     let millis = (seconds * 1000.0).round() as u64;
     let (whole, fraction) = (millis / 1000, (millis % 1000) as f64 / 1000.0);
     let (hours, minutes, secs) = (whole / 3600, whole / 60 % 60, whole % 60);

@@ -41,9 +41,8 @@ pub enum RoundControl {
     Start,
     /// The live round ends as a limit would end it, into the post-game.
     End,
-    /// The live round ends, and the post-game and the time between rounds last no time, so the
-    /// winners are named, the next map is opened and the next pre-game starts. Between rounds,
-    /// only the wait ends.
+    /// The live round ends, and the post-game and the time between rounds last no time. Between
+    /// rounds, only the wait ends.
     Skip,
 }
 
@@ -247,7 +246,6 @@ fn obey_round_controls(
                 next.set(MatchPhase::Live);
             }
             (RoundControl::End | RoundControl::Skip, MatchPhase::Live) => {
-                // Counted as a finished round, as one a limit ends is.
                 if let Some(history) = history.as_mut() {
                     history.run_out();
                 }

@@ -329,8 +329,8 @@ pub fn parse_with(commands: &'static [Command], line: &str) -> Result<Option<Inv
 
     let mut given: Vec<Option<Raw>> = vec![None; command.args.len()];
     let mut bare = Vec::new();
-    // The last word read as a bare value for want of an argument of its name, blamed if the
-    // bare values overflow, since the overflow is more likely a misspelled name than the map.
+    // Blamed if the bare values overflow: the last word with a colon is more likely a misspelled
+    // name than the map.
     let mut not_an_arg = None;
     for word in words {
         let Some(name) = word.name else {
