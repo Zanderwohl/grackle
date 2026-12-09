@@ -4,6 +4,11 @@ version = "0.1.4"
 edition = "2024"
 default-run = "grackle"
 
+# Services and the crates they share with the game. `cargo test` here tests the game only; add
+# `--workspace` or `-p` for the rest.
+[workspace]
+members = ["crates/auth_token"]
+
 # Half of a cold build of this crate was writing full debug info: file and line survive for
 # backtraces, local variables in a debugger do not.
 [profile.dev.package.grackle]

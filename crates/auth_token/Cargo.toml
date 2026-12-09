@@ -1,0 +1,18 @@
+[package]
+name = "auth_token"
+version = "0.1.0"
+edition = "2024"
+description = "What the Grackle auth service, game servers and clients agree on: auth config, URLs, join tickets and signing keys."
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+base64 = "0.22"
+ed25519-dalek = "2"
+serde = { version = "1.0.215", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2"
+toml = "0.8.20"
+url = "2.5"
