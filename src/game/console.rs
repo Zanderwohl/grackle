@@ -1,11 +1,12 @@
 //! What the developer console's commands do. The authority answers every line: a client sends
-//! what was typed as a [`ConsoleLine`], the server reads it again with
-//! [`crate::common::console::parse`], checks who sent it, acts, and sends a [`Reply`] back to
-//! that sender alone. `help` never gets here: [`crate::game::console_window`] answers it itself.
+//! what was typed as a [`ConsoleLine`], and the server parses it again, checks who sent it, acts,
+//! and sends a [`Reply`] to that sender alone. [`crate::game::console_window`] answers `help`
+//! itself.
 //!
 //! The host is the player at a solo game, or the window a server is hosted from
 //! (`crate::server::HostLink`). A dedicated server has none.
 
+use std::collections::{HashMap, VecDeque};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use lightyear::prelude::client::Client;
@@ -32,6 +33,31 @@ use crate::get;
 pub const LINE_LIMIT: usize = 200;
 /// From one client in one frame; the rest are dropped.
 const LINES_PER_FRAME: usize = 8;
+/// A client's lines past [`BURST_LINES`] within these seconds are dropped.
+const BURST_SECONDS: f32 = 5.0;
+const BURST_LINES: usize = 10;
+
+/// When each client's recent lines arrived, oldest first, and whether it has been told that
+/// one was dropped since the last one taken.
+#[derive(Default)]
+struct Recent {
+    at: VecDeque<f32>,
+    told: bool,
+}
+
+impl Recent {
+    fn may_send(&mut self, now: f32) -> bool {
+        while self.at.front().is_some_and(|&at| now - at >= BURST_SECONDS) {
+            self.at.pop_front();
+        }
+        if self.at.len() >= BURST_LINES {
+            return false;
+        }
+        self.at.push_back(now);
+        self.told = false;
+        true
+    }
+}
 
 /// What this machine's player typed. The authority answers its own; a client's goes over the
 /// wire.
@@ -48,6 +74,8 @@ pub enum Reply {
     Nobody,
     /// A list or `@all` that the command applies to none of.
     NoPlayers,
+    /// More lines than [`BURST_LINES`] within [`BURST_SECONDS`]; said once, and the rest dropped.
+    TooFast,
     NoSuchPlayer { name: String },
     SeveralPlayers { name: String },
     NotAlive { name: String },
@@ -77,6 +105,7 @@ impl Reply {
             Reply::HostOnly { command } => get!("console.replies.host_only", "command", command),
             Reply::Nobody => get!("console.replies.nobody"),
             Reply::NoPlayers => get!("console.replies.no_players"),
+            Reply::TooFast => get!("console.replies.too_fast"),
             Reply::NoSuchPlayer { name } => get!("console.replies.no_such_player", "name", name),
             Reply::SeveralPlayers { name } => get!("console.replies.several_players", "name", name),
             Reply::NotAlive { name } => get!("console.replies.not_alive", "name", name),
@@ -102,7 +131,7 @@ struct Person {
     host: bool,
 }
 
-/// Who sent a line: an index into the people, and whether they are the host.
+/// `person` is an index into the people.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Sender {
     person: Option<usize>,
@@ -117,20 +146,19 @@ enum Deed {
     Kick { link: Entity, name: String },
 }
 
-/// One of the people a player argument came to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Target {
     person: usize,
-    /// Named, or `@me`. One that only `@all` brought in is passed over without a word where the
-    /// command does not apply to them.
+    /// By name or `@me`, not only through `@all`. Somebody only `@all` included gets no reply
+    /// where the command does not apply to them.
     explicit: bool,
 }
 
-/// Everybody `who` names, each once, in the order first named, and a refusal for each name that
-/// names nobody or several people.
+/// Each person once, in the order first given, and a refusal for each name that matches nobody
+/// or several people.
 fn targets(people: &[Person], sender: Sender, who: &[PlayerArg]) -> (Vec<Target>, Vec<Reply>) {
     let (mut found, mut refused): (Vec<Target>, Vec<Reply>) = default();
-    let mut add = |found: &mut Vec<Target>, person: usize, explicit: bool| match found.iter_mut().find(|target| target.person == person) {
+    let add = |found: &mut Vec<Target>, person: usize, explicit: bool| match found.iter_mut().find(|target| target.person == person) {
         Some(target) => target.explicit |= explicit,
         None => found.push(Target { person, explicit }),
     };
@@ -275,10 +303,21 @@ fn run_commands(
     mut level: ResMut<BotLevel>,
     mut kicks: MessageWriter<Kick>,
     mut answers: MessageWriter<Answer>,
+    time: Res<Time<Real>>,
+    mut recent: Local<HashMap<Entity, Recent>>,
 ) {
     let mut lines: Vec<(Option<(Entity, PeerId)>, String)> = ours.read().map(|line| (None, line.0.clone())).collect();
+    let now = time.elapsed_secs();
+    recent.retain(|link, _| receivers.contains(*link));
     for (link, mut receiver, remote) in &mut receivers {
-        lines.extend(receiver.receive().take(LINES_PER_FRAME).map(|line| (Some((link, remote.0)), line.0)));
+        for line in receiver.receive().take(LINES_PER_FRAME) {
+            let recent = recent.entry(link).or_default();
+            if recent.may_send(now) {
+                lines.push((Some((link, remote.0)), line.0));
+            } else if !std::mem::replace(&mut recent.told, true) {
+                answers.write(Answer { to: Some(remote.0), reply: Reply::TooFast });
+            }
+        }
     }
     if lines.is_empty() {
         return;
@@ -325,7 +364,11 @@ fn run_commands(
         if said.is_empty() {
             said.push(Reply::NoPlayers);
         }
-        info!("Console line {line:?} from {}: {said:?}", person.map_or("nobody known", |index| everyone[index].name.as_str()));
+        let name = person.map_or("nobody known", |index| everyone[index].name.as_str());
+        match said.iter().all(Reply::is_refusal) {
+            true => debug!("Console line {line:?} from {name} refused: {said:?}"),
+            false => info!("Console line {line:?} from {name}: {said:?}"),
+        }
         answers.write_batch(said.into_iter().map(|reply| Answer { to: from.map(|(_, peer)| peer), reply }));
     }
 }
@@ -339,11 +382,12 @@ impl Plugin for ConsolePlugin {
             .add_message::<Answer>()
             .add_message::<Kick>()
             .init_resource::<BotLevel>()
+            .init_resource::<Time<Real>>()
             .add_systems(Update, run_commands.in_set(NetSystems::Authority));
     }
 }
 
-/// The wire half, beside the transport's other plugins.
+/// Added with the transport's plugins: it sends through Lightyear, which the game's tests lack.
 pub struct ConsoleSyncPlugin;
 
 impl Plugin for ConsoleSyncPlugin {
@@ -367,7 +411,6 @@ fn send_our_lines(mut ours: MessageReader<ConsoleLine>, mut clients: Query<&mut 
     }
 }
 
-/// Each to the client that asked, and nobody else.
 fn send_the_answers(
     mut answers: MessageReader<Answer>,
     server: Option<Single<&Endpoint, With<Server>>>,
@@ -425,6 +468,16 @@ mod tests {
 
     fn kill(id: u64, name: &str, source: DamageSource) -> Result<Deed, Reply> {
         Ok(Deed::Kill { id: PlayerId(id), explode: false, source, name: name.into(), quiet: false })
+    }
+
+    /// Fails if a client may send more than [`BURST_LINES`] lines within [`BURST_SECONDS`], or is
+    /// still refused once they have passed.
+    #[test]
+    fn a_burst_of_lines_is_cut_off_until_it_has_passed() {
+        let mut recent = Recent::default();
+        assert!((0..BURST_LINES).all(|_| recent.may_send(1.0)));
+        assert!(!recent.may_send(1.0 + BURST_SECONDS - 0.1));
+        assert!(recent.may_send(1.0 + BURST_SECONDS));
     }
 
     /// Fails if a client can kill anybody else, cannot kill itself by `@me` or by its own name,

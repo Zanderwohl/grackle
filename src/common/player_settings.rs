@@ -201,7 +201,11 @@ fn load(profile: Profile) -> PlayerSettings {
     #[cfg(not(target_arch = "wasm32"))]
     if let Ok(text) = std::fs::read_to_string(path(profile)) {
         match toml::from_str::<PlayerSettings>(&text) {
-            Ok(settings) => return settings.cleaned(),
+            Ok(settings) => {
+                let mut settings = settings.cleaned();
+                crate::common::kick::strip_reserved_start(&mut settings.name);
+                return settings;
+            }
             Err(e) => warn!("{} will not read, so the defaults stand: {e}", path(profile).display()),
         }
     }

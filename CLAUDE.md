@@ -2017,8 +2017,12 @@ The plan and what is left is
 
 An egui window in every mode ([`src/game/console_window.rs`](src/game/console_window.rs)): the log
 of what was typed and answered, a text field and a Send button. `Action::Console` opens and closes
-it and has no default binding. `Enter` sends, `Escape` closes, and the up and down arrows bring
-back lines sent before. In Play it frees the mouse (`MouseHeld::console`).
+it and has no default binding. `Enter` sends, and the up and down arrows bring back lines sent
+before. `Escape` closes it while its field has the keyboard, and in Play without it too; in an
+editor an `Escape` elsewhere is a tool's. In Play it frees the mouse (`MouseHeld::console`). The
+field's row is an `egui::Panel` laid out before the log, as the server browser's controls are
+(`the_window_keeps_its_height`). A `PlateButton` under any egui area ignores a click, and the main
+menu's `Blocker` is up while the console is open.
 
 **A command is a row in `COMMANDS`** ([`src/common/console/mod.rs`](src/common/console/mod.rs)): a
 `CommandId`, a name, abbreviations, a `Permission` (`Everyone` or `Host`) and its `Arg`s, each a
@@ -2046,7 +2050,8 @@ The window parses first, so a mistyped line is refused in its own language with 
 then sends the text as a `ConsoleLine` on `ControlChannel`. The server parses it again, and
 `decide`, which matches `CommandId` with no catch-all arm, turns it into a `Deed` or a refusal.
 The answer is a `Reply`, an enum worded by the machine that shows it, sent to the sender alone
-(`Answer::to`). **The host** is the player at a solo game or the `HostLink` of a hosted server;
+(`Answer::to`). From each client it takes at most `BURST_LINES` (10) lines in any `BURST_SECONDS`
+(5 s); the rest are dropped, and the client is sent `Reply::TooFast` once. **The host** is the player at a solo game or the `HostLink` of a hosted server;
 a dedicated server has none. A player is named by their `Standing`'s name, else their settings'
 name, matched without regard to case; two people with one name are refused as ambiguous, and
 somebody unnamed is reached only by `@me` or `@all`. A command with several players is answered
@@ -2062,12 +2067,14 @@ kick).
   touched, so a living bot keeps its mind until its next life. A change to the Server tab's skill
   forgets it (`reroll_for_the_skill`); the Server tab does not show it.
 - **`kick user`**, host only: writes a `Kick` ([`src/common/kick.rs`](src/common/kick.rs)). The
-  client is sent a `KickReason` and its link is despawned 0.3 s later; the client reports it as a
-  lost link. Netcode keeps its own record of the client until that times out.
+  client is sent a `KickReason`, and 0.3 s later its link is given `Disconnected`, on which
+  Lightyear despawns its body, and despawned; the client reports it as a lost link. Netcode finds
+  a client by its link entity, so it hears no more from a kicked one and frees the slot at its
+  3 s timeout.
 
 **No name starts with `@`.** The server kicks a client whose settings name does
-(`refuse_reserved_names`, `KickReason::ReservedName`), and the Settings window and onboarding
-strip it as it is typed.
+(`refuse_reserved_names`, `KickReason::ReservedName`), the Settings window and onboarding strip it
+as it is typed, and a saved name loses it as the settings are read.
 
 ## Credits
 

@@ -1,6 +1,6 @@
-//! The developer console's commands: what each is called, what it takes, who may run it, and the
-//! help text made from that. [`parse`] reads a typed line into an [`Invocation`]; what a command
-//! does is [`crate::game::console`]'s, on the authority.
+//! The developer console's commands: each one's name, arguments and permission, and the help
+//! text made from them. [`parse`] reads a typed line into an [`Invocation`];
+//! [`crate::game::console`] acts on it, on the authority.
 //!
 //! A command's summary, description and each argument's description are lang strings, under
 //! `console.commands.{name}`.
@@ -110,7 +110,6 @@ impl Command {
         std::iter::once(self.name.to_owned()).chain(positional).chain(keyword).collect::<Vec<_>>().join(" ")
     }
 
-    /// The help for one command: its title, description, usage, and each argument by name.
     pub fn help(&self) -> String {
         let mut args: Vec<&Arg> = self.args.iter().collect();
         args.sort_by_key(|arg| arg.name);
@@ -179,8 +178,7 @@ pub fn find(commands: &'static [Command], name: &str) -> Option<&'static Command
     commands.iter().find(|command| command.name == name || command.abbreviations.contains(&name))
 }
 
-/// Every command, by name: its name, its abbreviations and its summary, each column starting at
-/// one place all the way down.
+/// Sorted by name.
 pub fn table(commands: &[Command]) -> String {
     let mut sorted: Vec<&Command> = commands.iter().collect();
     sorted.sort_by_key(|command| command.name);
@@ -197,8 +195,7 @@ pub fn table(commands: &[Command]) -> String {
     columns(&rows)
 }
 
-/// Rows of cells, each column but the last padded with spaces to its widest cell, so the console
-/// must draw them in a fixed-pitch font.
+/// Columns are padded with spaces, so the console must draw them in a fixed-pitch font.
 fn columns<const N: usize>(rows: &[[String; N]]) -> String {
     const GAP: usize = 2;
     let width = |column: usize| rows.iter().map(|row| row[column].chars().count()).max().unwrap_or(0);

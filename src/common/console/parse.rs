@@ -15,9 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::{find, Arg, ArgType, Command, COMMANDS};
 use crate::get;
 
-/// The value that stands for whoever typed the line.
 const ME: &str = "@me";
-/// The value that stands for every player.
 const ALL: &str = "@all";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,8 +77,7 @@ pub struct Invocation {
 }
 
 impl Invocation {
-    /// Panics for a name the command does not have, or one of another type: both are mistakes in
-    /// the code that answers the command, not in what was typed.
+    /// Panics for a name the command does not have, or one of another type.
     fn value(&self, name: &str) -> &Value {
         let index = self.command.args.iter().position(|arg| arg.name == name);
         &self.values[index.unwrap_or_else(|| panic!("{} has no argument {name}", self.command.name))]

@@ -1,17 +1,17 @@
-//! The developer console on screen, in egui, in every mode: what was typed and answered above a
-//! text field and a Send button. The console key opens and closes it; it has no default binding.
-//! `Enter` sends, `Escape` closes, and the up and down arrows bring back lines sent before. While
-//! it is open in Play the mouse is free ([`MouseHeld::console`]).
+//! The developer console's egui window, in every mode: a log above a text field and a Send
+//! button. Its key has no default binding. While it is open in Play the mouse is free
+//! ([`MouseHeld::console`]).
 //!
-//! A line is read here first ([`crate::common::console::parse`]), so a mistyped one is refused
-//! without a round trip and `help` is answered on the spot; anything else goes to the authority
-//! as a [`ConsoleLine`], whose [`Answer`] is logged when it comes.
+//! A line is parsed here first ([`crate::common::console::parse`]), so a mistyped one is refused
+//! without a round trip and `help` is answered here; anything else goes to the authority as a
+//! [`ConsoleLine`], whose [`Answer`] is logged when it arrives.
 //!
 //! Added in `launch.rs`, since it draws with egui.
 
 use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts, EguiPrimaryContextPass};
 
+use crate::common::app_mode::AppMode;
 use crate::common::console::{self, CommandId};
 use crate::common::keybind::{Action, Actions};
 use crate::game::console::{Answer, ConsoleLine, LINE_LIMIT};
@@ -22,6 +22,7 @@ const LOG_LIMIT: usize = 500;
 const RECALL_LIMIT: usize = 50;
 const TEXT_SIZE: f32 = 13.0;
 const DEFAULT_SIZE: [f32; 2] = [620.0, 340.0];
+const WINDOW_ID: &str = "developer_console";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
@@ -133,15 +134,22 @@ impl Plugin for ConsoleWindowPlugin {
     }
 }
 
-/// While the field has the keyboard no action fires, so `Escape` reaches only egui, and
-/// [`show_the_console`] answers it.
-fn toggle_the_console(actions: Res<Actions>, mut console: ResMut<ConsoleWindow>, mut taken: ResMut<EscapeTaken>) {
+/// While the field has the keyboard no action fires, so [`show_the_console`] reads that
+/// `Escape` from egui. Without the field's focus `Escape` closes the console only in Play; in an
+/// editor that key belongs to the tools.
+fn toggle_the_console(
+    actions: Res<Actions>,
+    mode: Option<Res<State<AppMode>>>,
+    mut console: ResMut<ConsoleWindow>,
+    mut taken: ResMut<EscapeTaken>,
+) {
+    let playing = mode.is_some_and(|mode| *mode.get() == AppMode::Play);
     if actions.just_pressed(Action::Console) {
         match console.open {
             true => console.close(),
             false => console.open(),
         }
-    } else if console.open && actions.just_pressed(Action::Pause) {
+    } else if console.open && playing && actions.just_pressed(Action::Pause) {
         console.close();
         taken.0 = true;
     }
@@ -163,6 +171,53 @@ fn log_the_replies(mut answers: MessageReader<Answer>, mut console: ResMut<Conso
     }
 }
 
+/// Draws the window. Returns whether the draft was sent, and whether `Escape` was pressed in
+/// the field.
+fn show_the_window(ctx: &egui::Context, console: &mut ConsoleWindow) -> (bool, bool) {
+    let (mut send, mut escaped) = (false, false);
+    let font = egui::FontId::monospace(TEXT_SIZE);
+    egui::Window::new(get!("console.title")).id(egui::Id::new(WINDOW_ID)).collapsible(false).resizable(true).default_size(DEFAULT_SIZE).show(ctx, |ui| {
+        // The field's row is laid out first and the log takes what is left. Contents that ask
+        // for more height than the window has grow it every frame.
+        egui::Panel::bottom("developer_console_field").resizable(false).show_separator_line(false).show(ui, |ui| {
+            ui.add_space(4.0);
+            // A fixed height: a right-to-left layout otherwise takes all the height there is.
+            let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+            ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                send |= ui.button(get!("console.send")).clicked();
+                let field = ui.add(
+                    egui::TextEdit::singleline(&mut console.draft).desired_width(ui.available_width()).char_limit(LINE_LIMIT).font(font.clone()),
+                );
+                send |= field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                // egui takes the focus off a field on `Escape`.
+                escaped = (field.has_focus() || field.lost_focus()) && ui.input(|input| input.key_pressed(egui::Key::Escape));
+                if field.has_focus() {
+                    let (up, down) = ui.input(|input| (input.key_pressed(egui::Key::ArrowUp), input.key_pressed(egui::Key::ArrowDown)));
+                    if up != down {
+                        console.recall(up);
+                    }
+                }
+                if std::mem::take(&mut console.focus_next) || send {
+                    field.request_focus();
+                }
+            });
+        });
+        egui::CentralPanel::default().show(ui, |ui| {
+            egui::ScrollArea::vertical().auto_shrink(false).stick_to_bottom(true).show(ui, |ui| {
+                for line in &console.log {
+                    let color = match line.kind {
+                        Kind::Typed => ui.visuals().weak_text_color(),
+                        Kind::Answer => ui.visuals().text_color(),
+                        Kind::Refusal => ui.visuals().warn_fg_color,
+                    };
+                    ui.label(egui::RichText::new(&line.text).font(font.clone()).color(color));
+                }
+            });
+        });
+    });
+    (send, escaped)
+}
+
 fn show_the_console(mut contexts: EguiContexts, mut console: ResMut<ConsoleWindow>, mut lines: MessageWriter<ConsoleLine>) {
     if !console.open {
         return;
@@ -175,41 +230,11 @@ fn show_the_console(mut contexts: EguiContexts, mut console: ResMut<ConsoleWindo
         }
     };
     let console = &mut *console;
-    let mut send = false;
-    let font = egui::FontId::monospace(TEXT_SIZE);
-    egui::Window::new(get!("console.title")).id(egui::Id::new("developer_console")).collapsible(false).default_size(DEFAULT_SIZE).show(ctx, |ui| {
-        let row = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
-        egui::ScrollArea::vertical().auto_shrink(false).stick_to_bottom(true).max_height((ui.available_height() - row).max(0.0)).show(ui, |ui| {
-            for line in &console.log {
-                let color = match line.kind {
-                    Kind::Typed => ui.visuals().weak_text_color(),
-                    Kind::Answer => ui.visuals().text_color(),
-                    Kind::Refusal => ui.visuals().warn_fg_color,
-                };
-                ui.label(egui::RichText::new(&line.text).font(font.clone()).color(color));
-            }
-        });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            send |= ui.button(get!("console.send")).clicked();
-            let field = ui.add(
-                egui::TextEdit::singleline(&mut console.draft).desired_width(ui.available_width()).char_limit(LINE_LIMIT).font(font.clone()),
-            );
-            send |= field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-            if field.has_focus() {
-                let (up, down) = ui.input(|input| (input.key_pressed(egui::Key::ArrowUp), input.key_pressed(egui::Key::ArrowDown)));
-                if up != down {
-                    console.recall(up);
-                }
-            }
-            if std::mem::take(&mut console.focus_next) || send {
-                field.request_focus();
-            }
-        });
-    });
+    let (send, escaped) = show_the_window(ctx, console);
     if send && let Some(line) = console.submit() {
         lines.write(line);
     }
-    if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+    if escaped {
         console.close();
     }
 }
@@ -242,6 +267,29 @@ mod tests {
         assert_eq!(typed(&mut console, "  kill @me "), Some(ConsoleLine("kill @me".into())));
         assert_eq!(console.log.last(), Some(&Line { kind: Kind::Typed, text: get!("console.typed", "line", "kill @me") }));
         assert!(console.draft.is_empty());
+    }
+
+    /// Fails if the window's contents ask for more height than it has, which grows it every
+    /// frame, with a short log and with one longer than the window.
+    #[test]
+    fn the_window_keeps_its_height() {
+        for lines in [0, 3, 200] {
+            let ctx = egui::Context::default();
+            let mut console = ConsoleWindow { open: true, ..default() };
+            (0..lines).for_each(|n| console.say(Kind::Answer, format!("line {n}")));
+            let input = || egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))), ..default() };
+            let mut heights = Vec::new();
+            for _ in 0..120 {
+                let mut output = ctx.run_ui(input(), |ui| {
+                    show_the_window(ui.ctx(), &mut console);
+                });
+                output.textures_delta.clear();
+                heights.push(ctx.memory(|memory| memory.area_rect(egui::Id::new(WINDOW_ID))).expect("the window was not drawn").height());
+            }
+            let (settled, last) = (heights[10], heights[heights.len() - 1]);
+            assert!((last - settled).abs() < 0.5, "with {lines} lines the window grew from {settled} to {last}");
+            assert!(last < DEFAULT_SIZE[1] + 80.0, "with {lines} lines the window is {last} tall against a default of {}", DEFAULT_SIZE[1]);
+        }
     }
 
     #[test]

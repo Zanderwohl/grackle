@@ -301,8 +301,10 @@ fn show_what_is_over_it(
     mut nodes: Query<(&mut Node, Has<Blocker>), Or<(With<Blocker>, With<QuitRoot>)>>,
     notice: Option<Res<crate::editor::net_menu::LinkNotice>>,
     loadouts: Res<LoadoutScreen>,
+    console: Option<Res<crate::game::console_window::ConsoleWindow>>,
 ) {
     let covered = question.open
+        || console.is_some_and(|console| console.open)
         || loadouts.open
         || dialog.open
         || browser.open

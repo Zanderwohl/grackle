@@ -103,8 +103,9 @@ fn listen_for_the_pointer(mut world: DeferredWorld, context: HookContext) {
                 state.held = true;
             }
         })
-        .observe(move |click: On<PointerClick>, mut commands: Commands| {
-            if click.button == PointerButton::Primary {
+        // egui draws over Bevy UI but does not stop its picking.
+        .observe(move |click: On<PointerClick>, egui: Option<Res<bevy_egui::input::EguiWantsInput>>, mut commands: Commands| {
+            if click.button == PointerButton::Primary && !egui.is_some_and(|egui| egui.is_pointer_over_area()) {
                 commands.trigger(ButtonActivated { entity: button });
             }
         });

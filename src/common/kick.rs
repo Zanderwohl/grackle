@@ -1,12 +1,12 @@
 //! Putting a client off the server. The authority writes a [`Kick`]; the client is told why on
-//! [`ControlChannel`], and its link is dropped [`LEAVING_SECONDS`] later, so the reason arrives
-//! before the connection goes. The client reports it as a lost link and goes back where it
-//! joined from.
+//! [`ControlChannel`], and its link is dropped [`LEAVING_SECONDS`] later. The client reports it
+//! as a lost link.
 //!
-//! A client whose name starts with `@` is kicked as its settings arrive: `@me` and whatever
-//! follows it are the console's ([`crate::common::console`]).
+//! A client whose name starts with `@` is kicked as its settings arrive: the console reads a
+//! value starting with `@` as `@me` or `@all` ([`crate::common::console`]).
 
 use bevy::prelude::*;
+use lightyear::connection::client::DisconnectedReason;
 use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,6 @@ use crate::common::player_settings::ClientSettings;
 /// Netcode's disconnect would reach the client before a message still on its way.
 const LEAVING_SECONDS: f32 = 0.3;
 
-/// What a player's name may not start with.
 pub const RESERVED_NAME_START: char = '@';
 
 pub fn name_is_reserved(name: &str) -> bool {
@@ -55,7 +54,6 @@ pub struct Kick {
     pub reason: KickReason,
 }
 
-/// A link that has been told to go.
 #[derive(Component)]
 pub struct Leaving(Timer);
 
@@ -113,7 +111,9 @@ fn drop_the_kicked(mut commands: Commands, time: Res<Time<Real>>, mut leaving: Q
     for (link, mut leaving) in &mut leaving {
         if leaving.0.tick(time.delta()).is_finished() {
             info!("Dropping a kicked client's link");
-            commands.entity(link).try_despawn();
+            // Lightyear despawns the client's bodies when `Disconnected` is added. Netcode finds
+            // a client by its link entity, so it frees this one's slot at its timeout.
+            commands.entity(link).try_insert(Disconnected { reason: DisconnectedReason::UserRequested(None) }).try_despawn();
         }
     }
 }

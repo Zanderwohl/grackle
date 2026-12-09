@@ -97,8 +97,8 @@ fn escape_closes_the_picker(
     mut picker: ResMut<TeamPicker>,
     mut taken: ResMut<EscapeTaken>,
 ) {
-    // The chat over it takes the Escape.
-    let menu_open = menu.is_some_and(|menu| menu.open) || held.chat;
+    // The chat or the console over it takes the Escape.
+    let menu_open = menu.is_some_and(|menu| menu.open) || held.chat || held.console;
     if actions.just_pressed(crate::common::keybind::Action::Pause) && !menu_open && picker.closable(&offer) {
         *picker = TeamPicker::default();
         taken.0 = true;
