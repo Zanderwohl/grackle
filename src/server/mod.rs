@@ -129,6 +129,8 @@ pub struct ServerSetup {
     pub rounds: Option<u32>,
     pub play_as: Option<crate::common::class::Class>,
     pub record_rounds: bool,
+    /// Where the operators and bans are kept ([`crate::common::live_config`]); `None` keeps none.
+    pub live_dir: Option<std::path::PathBuf>,
 }
 
 impl ServerSetup {
@@ -144,6 +146,7 @@ impl ServerSetup {
             rounds: None,
             play_as: None,
             record_rounds: false,
+            live_dir: None,
         }
     }
 }
@@ -188,6 +191,7 @@ impl GatherSetup<'_> {
             rounds: self.rounds.as_deref().and_then(|rounds| rounds.0),
             play_as: self.play_as.as_deref().and_then(|play_as| play_as.0),
             record_rounds: self.record.is_some(),
+            live_dir: Some(crate::common::write_dir::root().to_path_buf()),
         })
     }
 }

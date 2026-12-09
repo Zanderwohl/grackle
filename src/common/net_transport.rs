@@ -415,6 +415,7 @@ fn open_link_for_role(
         Option<Res<crate::server::HostIo>>,
     ),
     nobody_here: Option<Res<crate::game::respawn::NobodyHere>>,
+    (player, live): (Option<Res<crate::common::player_settings::PlayerSettings>>, Option<Res<crate::common::live_config::LiveConfig>>),
     mut lost: MessageWriter<LinkLost>,
 ) {
     if !closing.is_empty() {
@@ -457,6 +458,11 @@ fn open_link_for_role(
                         // token, so it would ignore a client that joined by the LAN address. With
                         // `DEV_PRIVATE_KEY` in the binary the check proves nothing.
                         server_addr_check: false,
+                        // An `Arc` because Lightyear's hook takes one; it holds only the folder.
+                        connection_request_handler: live.as_deref().map(|live| {
+                            std::sync::Arc::new(crate::common::live_config::BanGate { live: live.clone() })
+                                as std::sync::Arc<dyn lightyear::connection::shared::ConnectionRequestHandler>
+                        }),
                         ..default()
                     }),
                 ))
@@ -539,9 +545,8 @@ fn open_link_for_role(
                     return;
                 }
             };
-            // Random because there are no accounts; netcode only needs it
-            // distinct per process.
-            let client_id = rand::random::<u64>();
+            // Carries the name's hash, so a server can refuse a banned name before it connects.
+            let client_id = crate::common::live_config::client_id_for(player.as_deref().map_or("", |player| player.name.as_str()));
             let netcode = match NetcodeClient::new(
                 Authentication::Manual {
                     server_addr: address,

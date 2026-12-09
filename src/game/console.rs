@@ -4,7 +4,9 @@
 //! itself.
 //!
 //! The host is the player at a solo game, or the window a server is hosted from
-//! (`crate::server::HostLink`). A dedicated server has none.
+//! (`crate::server::HostLink`). A dedicated server has none. Operators, listed in
+//! [`crate::common::live_config`], may do everything the host may; their levels decide only
+//! who may `op`, `deop` or `ban` whom.
 
 use std::collections::{HashMap, VecDeque};
 use bevy::ecs::system::SystemParam;
@@ -18,6 +20,7 @@ use crate::common::channels::ControlChannel;
 use crate::common::console::{self, CommandId, Invocation, ParseError, Permission, PlayerArg, KILL_BY_EXPLODING};
 use crate::common::damage::{DamageSource, PlayerId};
 use crate::common::kick::{Kick, KickReason, Leaving};
+use crate::common::live_config::{self, Ban, LiveConfig, OperatorsFile, Until, HOST_LEVEL};
 use crate::common::net::NetSystems;
 use crate::common::player_settings::{ClientSettings, PlayerSettings};
 use crate::common::round_settings::{BotLevel, BotSkill};
@@ -84,6 +87,22 @@ pub enum Reply {
     /// A bot, or the host.
     NotAClient { name: String },
     Kicked { name: String },
+    /// A solo game keeps no operators or bans.
+    NoLiveConfig,
+    /// A user's name was blank.
+    NoName,
+    /// Only levels below the sender's own may be given.
+    LevelTooHigh { level: u8 },
+    /// The user is an operator at the sender's level or above, or is the host.
+    Outranks { name: String },
+    NotAnOperator { name: String },
+    NotBanned { name: String },
+    Opped { name: String, level: u8 },
+    Deopped { name: String },
+    Banned { name: String },
+    Unbanned { name: String },
+    /// The list could not be read or written; the change did not happen.
+    NotSaved { error: String },
 }
 
 /// A [`Reply`] on the machine that made or received it. `to` is the client it is owed to;
@@ -96,7 +115,16 @@ pub struct Answer {
 
 impl Reply {
     pub fn is_refusal(&self) -> bool {
-        !matches!(self, Reply::Killed { .. } | Reply::BotLevel { .. } | Reply::Kicked { .. })
+        !matches!(
+            self,
+            Reply::Killed { .. }
+                | Reply::BotLevel { .. }
+                | Reply::Kicked { .. }
+                | Reply::Opped { .. }
+                | Reply::Deopped { .. }
+                | Reply::Banned { .. }
+                | Reply::Unbanned { .. }
+        )
     }
 
     pub fn words(&self) -> String {
@@ -113,6 +141,17 @@ impl Reply {
             Reply::BotLevel { level } => get!("console.replies.bot_level", "level", level.name()),
             Reply::NotAClient { name } => get!("console.replies.not_a_client", "name", name),
             Reply::Kicked { name } => get!("console.replies.kicked", "name", name),
+            Reply::NoLiveConfig => get!("console.replies.no_live_config"),
+            Reply::NoName => get!("console.replies.no_name"),
+            Reply::LevelTooHigh { level } => get!("console.replies.level_too_high", "level", level),
+            Reply::Outranks { name } => get!("console.replies.outranks", "name", name),
+            Reply::NotAnOperator { name } => get!("console.replies.not_an_operator", "name", name),
+            Reply::NotBanned { name } => get!("console.replies.not_banned", "name", name),
+            Reply::Opped { name, level } => get!("console.replies.opped", "name", name, "level", level),
+            Reply::Deopped { name } => get!("console.replies.deopped", "name", name),
+            Reply::Banned { name } => get!("console.replies.banned", "name", name),
+            Reply::Unbanned { name } => get!("console.replies.unbanned", "name", name),
+            Reply::NotSaved { error } => get!("console.replies.not_saved", "error", error),
         }
     }
 }
@@ -131,11 +170,27 @@ struct Person {
     host: bool,
 }
 
-/// `person` is an index into the people.
+/// `person` is an index into the people. `level` is [`HOST_LEVEL`] for the host, an operator's
+/// level, or `None` for anybody else.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Sender {
     person: Option<usize>,
-    host: bool,
+    level: Option<u8>,
+}
+
+impl Sender {
+    fn commands(&self) -> bool {
+        self.level.is_some()
+    }
+
+    /// Whether the sender may act on somebody at `level` (`None` is no operator).
+    fn outranks(&self, level: Option<u8>) -> bool {
+        match (self.level, level) {
+            (Some(ours), Some(theirs)) => ours < theirs,
+            (Some(_), None) => true,
+            (None, _) => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -144,6 +199,22 @@ enum Deed {
     Kill { id: PlayerId, explode: bool, source: DamageSource, name: String, quiet: bool },
     BotLevel(BotSkill),
     Kick { link: Entity, name: String },
+    Op { name: String, level: u8 },
+    Deop { name: String },
+    /// `links` are every connected client of that name, who are kicked.
+    Ban { name: String, reason: String, links: Vec<Entity> },
+    Unban { name: String },
+}
+
+/// The name as a connected person spells it, else as typed, and every person of that name.
+fn named(people: &[Person], typed: &str) -> Result<(String, Vec<usize>), Reply> {
+    let typed = typed.trim();
+    if typed.is_empty() {
+        return Err(Reply::NoName);
+    }
+    let matching: Vec<usize> = (0..people.len()).filter(|&person| live_config::same_name(&people[person].name, typed)).collect();
+    let name = matching.first().map_or_else(|| typed.to_owned(), |&person| people[person].name.clone());
+    Ok((name, matching))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -185,10 +256,11 @@ fn targets(people: &[Person], sender: Sender, who: &[PlayerArg]) -> (Vec<Target>
 
 /// What a line asks for and what it is refused, an entry per player it names. Matched without a
 /// catch-all arm, so a new command is a compile error here until it is answered.
-fn decide(invocation: &Invocation, sender: Sender, people: &[Person]) -> Vec<Result<Deed, Reply>> {
+/// `operators` is `None` where no lists are kept.
+fn decide(invocation: &Invocation, sender: Sender, people: &[Person], operators: Option<&OperatorsFile>) -> Vec<Result<Deed, Reply>> {
     let command = invocation.command;
     let host_only = || Reply::HostOnly { command: command.name.to_owned() };
-    if command.permission == Permission::Host && !sender.host {
+    if command.permission == Permission::Host && !sender.commands() {
         return vec![Err(host_only())];
     }
     let mut outcome: Vec<Result<Deed, Reply>> = match command.id {
@@ -201,7 +273,7 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person]) -> Vec<Res
             for target in found {
                 let person = &people[target.person];
                 let own = sender.person == Some(target.person);
-                if !own && !sender.host {
+                if !own && !sender.commands() {
                     // Said once, however many others were named.
                     if !outcome.contains(&Err(host_only())) {
                         outcome.push(Err(host_only()));
@@ -240,6 +312,35 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person]) -> Vec<Res
                 }
             }
             outcome
+        }
+        CommandId::Op | CommandId::Deop | CommandId::Ban | CommandId::Unban => {
+            let Some(operators) = operators else { return vec![Err(Reply::NoLiveConfig)] };
+            let (name, matching) = match named(people, invocation.text("user")) {
+                Ok(found) => found,
+                Err(refusal) => return vec![Err(refusal)],
+            };
+            let theirs = match matching.iter().any(|&person| people[person].host) {
+                true => Some(HOST_LEVEL),
+                false => operators.level_of(&name),
+            };
+            let outranked = !sender.outranks(theirs) && command.id != CommandId::Unban;
+            vec![match command.id {
+                _ if outranked => Err(Reply::Outranks { name }),
+                CommandId::Op => {
+                    let level: u8 = invocation.choice("level").parse().expect("an operator level that is no number");
+                    match sender.outranks(Some(level)) {
+                        true => Ok(Deed::Op { name, level }),
+                        false => Err(Reply::LevelTooHigh { level }),
+                    }
+                }
+                CommandId::Deop if theirs.is_none() => Err(Reply::NotAnOperator { name }),
+                CommandId::Deop => Ok(Deed::Deop { name }),
+                CommandId::Ban => {
+                    let links = matching.iter().filter_map(|&person| people[person].link).collect();
+                    Ok(Deed::Ban { name, reason: invocation.text("reason").trim().to_owned(), links })
+                }
+                _ => Ok(Deed::Unban { name }),
+            }]
         }
     };
     if outcome.is_empty() {
@@ -301,6 +402,7 @@ fn run_commands(
     bodies: Query<(Entity, &PlayerId), (With<Player>, Without<Dying>)>,
     seats: Query<Entity, With<BotSeat>>,
     mut level: ResMut<BotLevel>,
+    live: Option<Res<LiveConfig>>,
     mut kicks: MessageWriter<Kick>,
     mut answers: MessageWriter<Answer>,
     time: Res<Time<Real>>,
@@ -323,17 +425,29 @@ fn run_commands(
         return;
     }
     let everyone = people.everyone();
+    // Read once a frame that has lines, so an edit made by hand counts from the next line.
+    let operators = live.as_deref().map(|live| {
+        live.operators().unwrap_or_else(|error| {
+            warn!("Reading nobody as an operator: {error}");
+            OperatorsFile::default()
+        })
+    });
     for (from, line) in lines {
         let line: String = line.chars().take(LINE_LIMIT).collect();
         let person = match from {
             None => everyone.iter().position(|person| person.local),
             Some((link, _)) => everyone.iter().position(|person| person.link == Some(link)),
         };
-        let who = Sender { person, host: from.is_none() || person.is_some_and(|index| everyone[index].host) };
+        let host = from.is_none() || person.is_some_and(|index| everyone[index].host);
+        let sender_level = match host {
+            true => Some(HOST_LEVEL),
+            false => person.and_then(|index| operators.as_ref()?.level_of(&everyone[index].name)),
+        };
+        let who = Sender { person, level: sender_level };
         let outcome = match console::parse(&line) {
             Ok(None) => continue,
             Err(error) => vec![Err(Reply::Invalid(error))],
-            Ok(Some(invocation)) => decide(&invocation, who, &everyone),
+            Ok(Some(invocation)) => decide(&invocation, who, &everyone, operators.as_ref()),
         };
         let mut said = Vec::new();
         for deed in outcome {
@@ -359,6 +473,13 @@ fn run_commands(
                     kicks.write(Kick { link, reason: KickReason::ByHost });
                     said.push(Reply::Kicked { name });
                 }
+                Ok(deed @ (Deed::Op { .. } | Deed::Deop { .. } | Deed::Ban { .. } | Deed::Unban { .. })) => {
+                    let Some(live) = live.as_deref() else {
+                        said.push(Reply::NoLiveConfig);
+                        continue;
+                    };
+                    said.push(change_the_lists(live, deed, &mut kicks));
+                }
             }
         }
         if said.is_empty() {
@@ -370,6 +491,31 @@ fn run_commands(
             false => info!("Console line {line:?} from {name}: {said:?}"),
         }
         answers.write_batch(said.into_iter().map(|reply| Answer { to: from.map(|(_, peer)| peer), reply }));
+    }
+}
+
+/// Written to the file before it answers, so a reply means the change is on disk.
+fn change_the_lists(live: &LiveConfig, deed: Deed, kicks: &mut MessageWriter<Kick>) -> Reply {
+    let saved = |result: Result<Reply, String>| result.unwrap_or_else(|error| Reply::NotSaved { error });
+    match deed {
+        Deed::Op { name, level } => saved(live.set_operator(&name, level).map(|()| Reply::Opped { name, level })),
+        Deed::Deop { name } => saved(live.remove_operator(&name).map(|had| match had {
+            true => Reply::Deopped { name },
+            false => Reply::NotAnOperator { name },
+        })),
+        Deed::Ban { name, reason, links } => {
+            let written = live.add_ban(&name, &Ban { reason: reason.clone(), until: Until::Forever });
+            // Kicked even if the list could not be written: they asked for them gone now.
+            for link in links {
+                kicks.write(Kick { link, reason: KickReason::Banned { reason: reason.clone() } });
+            }
+            saved(written.map(|()| Reply::Banned { name }))
+        }
+        Deed::Unban { name } => saved(live.remove_bans(&name).map(|had| match had {
+            true => Reply::Unbanned { name },
+            false => Reply::NotBanned { name },
+        })),
+        Deed::Kill { .. } | Deed::BotLevel(_) | Deed::Kick { .. } => unreachable!("not a change to the lists"),
     }
 }
 
@@ -459,11 +605,21 @@ mod tests {
         (people, link)
     }
 
-    const HOST: Sender = Sender { person: Some(0), host: true };
-    const ADA: Sender = Sender { person: Some(1), host: false };
+    const HOST: Sender = Sender { person: Some(0), level: Some(HOST_LEVEL) };
+    const ADA: Sender = Sender { person: Some(1), level: None };
 
     fn ask(line: &str, sender: Sender, people: &[Person]) -> Vec<Result<Deed, Reply>> {
-        decide(&console::parse(line).unwrap().unwrap(), sender, people)
+        ask_with(line, sender, people, &OperatorsFile::default())
+    }
+
+    fn ask_with(line: &str, sender: Sender, people: &[Person], operators: &OperatorsFile) -> Vec<Result<Deed, Reply>> {
+        decide(&console::parse(line).unwrap().unwrap(), sender, people, Some(operators))
+    }
+
+    fn operators(levels: &[(&str, u8)]) -> OperatorsFile {
+        OperatorsFile {
+            users: levels.iter().map(|(name, level)| live_config::Operator { name: (*name).into(), uuid: String::new(), level: *level }).collect(),
+        }
     }
 
     fn kill(id: u64, name: &str, source: DamageSource) -> Result<Deed, Reply> {
@@ -498,7 +654,7 @@ mod tests {
         );
         assert_eq!(ask("kill Grace", HOST, &people), vec![Err(Reply::NoSuchPlayer { name: "Grace".into() })]);
         assert_eq!(ask("kill Twin", HOST, &people), vec![Err(Reply::SeveralPlayers { name: "Twin".into() })]);
-        assert_eq!(ask("kill @me", Sender { person: None, host: false }, &people), vec![Err(Reply::Nobody)]);
+        assert_eq!(ask("kill @me", Sender { person: None, level: None }, &people), vec![Err(Reply::Nobody)]);
     }
 
     /// Fails if a list loses an entry, names somebody twice, lets a client kill through it, or
@@ -544,7 +700,66 @@ mod tests {
 
         // A hosted server's host is a link of its own, and is not kicked through it.
         let hosting = vec![Person { link: Some(link), host: true, ..person(1, "Host") }];
-        assert_eq!(ask("kick Host", Sender { person: Some(0), host: true }, &hosting), vec![Err(Reply::NotAClient { name: "Host".into() })]);
+        assert_eq!(ask("kick Host", Sender { person: Some(0), level: Some(HOST_LEVEL) }, &hosting), vec![Err(Reply::NotAClient { name: "Host".into() })]);
+    }
+
+    /// Fails if an operator of any level cannot use a host command.
+    #[test]
+    fn an_operator_may_do_what_the_host_may() {
+        let mut world = World::new();
+        let (people, link) = people(&mut world);
+        let ada = Sender { person: Some(1), level: Some(3) };
+        assert_eq!(ask("bot_level hard", ada, &people), vec![Ok(Deed::BotLevel(BotSkill::Hard))]);
+        assert_eq!(ask(r#"kick "ada lovelace""#, ada, &people), vec![Ok(Deed::Kick { link, name: "Ada Lovelace".into() })]);
+        assert!(matches!(ask("kill Bot", ada, &people)[..], [Ok(Deed::Kill { .. })]));
+    }
+
+    /// Fails if anybody can give, take or ban at their own level or above, or the host cannot
+    /// give level 1.
+    #[test]
+    fn levels_are_given_and_taken_only_below_your_own() {
+        let mut world = World::new();
+        let (people, link) = people(&mut world);
+        let ops = operators(&[("Ada Lovelace", 2), ("Grace", 1), ("Linus", 3)]);
+        let ada = Sender { person: Some(1), level: Some(2) };
+        assert_eq!(ask_with("op Grace 1", HOST, &people, &ops), vec![Ok(Deed::Op { name: "Grace".into(), level: 1 })]);
+        assert_eq!(ask_with("op Newcomer 3", ada, &people, &ops), vec![Ok(Deed::Op { name: "Newcomer".into(), level: 3 })]);
+        assert_eq!(ask_with("op Newcomer 2", ada, &people, &ops), vec![Err(Reply::LevelTooHigh { level: 2 })]);
+        assert_eq!(ask_with("op linus 1", ada, &people, &ops), vec![Err(Reply::LevelTooHigh { level: 1 })]);
+        assert_eq!(ask_with("deop Linus", ada, &people, &ops), vec![Ok(Deed::Deop { name: "Linus".into() })]);
+        assert_eq!(ask_with("deop Grace", ada, &people, &ops), vec![Err(Reply::Outranks { name: "Grace".into() })]);
+        assert_eq!(ask_with(r#"deop "Ada Lovelace""#, ada, &people, &ops), vec![Err(Reply::Outranks { name: "Ada Lovelace".into() })]);
+        assert_eq!(ask_with("deop Nobody", ada, &people, &ops), vec![Err(Reply::NotAnOperator { name: "Nobody".into() })]);
+        assert_eq!(ask_with("op Bot 3", Sender { person: Some(4), level: Some(3) }, &people, &ops), vec![Err(Reply::LevelTooHigh { level: 3 })]);
+        assert_eq!(ask_with("ban Host", ada, &people, &ops), vec![Err(Reply::Outranks { name: "Host".into() })]);
+        assert_eq!(
+            ask_with(r#"ban "ada lovelace" "Too good""#, HOST, &people, &ops),
+            vec![Ok(Deed::Ban { name: "Ada Lovelace".into(), reason: "Too good".into(), links: vec![link] })],
+        );
+        assert_eq!(ask_with("unban Grace", Sender { person: Some(1), level: Some(3) }, &people, &ops), vec![Ok(Deed::Unban { name: "Grace".into() })]);
+        assert_eq!(ask_with("ban \"\"", HOST, &people, &ops), vec![Err(Reply::NoName)]);
+        assert_eq!(decide(&console::parse("ban Ada").unwrap().unwrap(), HOST, &people, None), vec![Err(Reply::NoLiveConfig)]);
+    }
+
+    /// Fails if a ban is not on disk before its reply, or does not kick who it names.
+    #[test]
+    fn a_ban_writes_the_list_and_kicks_with_its_reason() {
+        let dir = std::env::temp_dir().join(format!("grackle_console_ban_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut app = App::new();
+        app.add_plugins(ConsolePlugin);
+        app.insert_resource(OurIdentity(Identity { id: PlayerId(1), seat: default(), color: 0, class: None }));
+        app.insert_resource(LiveConfig { dir: dir.clone() });
+        app.world_mut().write_message(ConsoleLine(r#"ban Mallory "Spawn camping""#.into()));
+        app.world_mut().write_message(ConsoleLine("op Ada 1".into()));
+        app.update();
+
+        let said: Vec<Reply> = app.world_mut().resource_mut::<Messages<Answer>>().drain().map(|answer| answer.reply).collect();
+        assert_eq!(said, vec![Reply::Banned { name: "Mallory".into() }, Reply::Opped { name: "Ada".into(), level: 1 }]);
+        let live = LiveConfig { dir: dir.clone() };
+        assert_eq!(live.bans().unwrap().ban_of("mallory", live_config::now()).map(|ban| ban.reason.clone()), Some("Spawn camping".into()));
+        assert_eq!(live.operators().unwrap().level_of("ada"), Some(1));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -599,6 +814,8 @@ mod tests {
             Reply::Invalid(ParseError::TooManyValues { command: "kick".into(), most: 1 }),
             Reply::BotLevel { level: BotSkill::Varied },
             Reply::Kicked { name: "Ada".into() },
+            Reply::Opped { name: "Ada".into(), level: 2 },
+            Reply::NotSaved { error: "disk full".into() },
             Reply::Nobody,
         ] {
             let bytes = postcard::to_allocvec(&reply).unwrap();

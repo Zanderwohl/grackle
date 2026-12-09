@@ -81,6 +81,7 @@ pub mod resource;
 pub mod console;
 pub mod joining;
 pub mod kick;
+pub mod live_config;
 pub mod pack_info;
 pub mod sunlight;
 pub mod lightmap;

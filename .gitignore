@@ -8,3 +8,6 @@
 /logs/
 /downloads/
 /screenshots/
+/server-operators.toml
+/server-bans.toml
+/*.toml.new

@@ -77,6 +77,7 @@ pub fn run() {
         rounds: config.rounds,
         play_as,
         record_rounds: config.record_rounds,
+        live_dir: Some(config.live_dir.clone().unwrap_or_else(|| crate::common::write_dir::root().to_path_buf())),
     };
 
     crate::common::log_file::note_startup_level(config.log_level);

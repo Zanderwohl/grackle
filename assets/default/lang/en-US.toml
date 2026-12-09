@@ -978,6 +978,8 @@ ended = "The connection ended."
 server_stopped = "The server this window was hosting stopped."
 kicked = "The host kicked you."
 reserved_name = "The server refuses names that start with @."
+banned = "You are banned from this server."
+banned_because = "You are banned from this server: { reason }"
 cannot_listen = "Could not listen on port { port }: { reason }"
 no_token = "The connection could not be set up."
 unresolved = "Could not find { host }: { reason }"
@@ -2700,7 +2702,7 @@ missing = "{ arg } is missing."
 bad_value = "{ arg } is { kind }, and { value } is not."
 
 [console.replies]
-host_only = "Only the host can do that with { command }."
+host_only = "Only the host or an operator can do that with { command }."
 nobody = "The server has no player for you."
 no_players = "That applies to none of those players."
 too_fast = "Too many commands at once. Lines sent now are dropped."
@@ -2711,6 +2713,17 @@ killed = "Killed { name }."
 bot_level = "Bots now spawn at { level }."
 not_a_client = "{ name } is not a connected client."
 kicked = "Kicked { name }."
+no_live_config = "This game keeps no operators or bans. Host a server to keep them."
+no_name = "The user's name is blank."
+level_too_high = "You can give only levels below your own, and { level } is not."
+outranks = "{ name } is at your level or above."
+not_an_operator = "{ name } is not an operator."
+not_banned = "{ name } is not banned."
+opped = "{ name } is now an operator at level { level }."
+deopped = "{ name } is no longer an operator."
+banned = "Banned { name }."
+unbanned = "Lifted every ban on { name }."
+not_saved = "Nothing changed, because the list could not be saved: { error }"
 
 [console.commands.help]
 summary = "Lists the commands, or describes one."
@@ -2721,7 +2734,7 @@ command = "The command to describe."
 
 [console.commands.kill]
 summary = "Kills players."
-description = "Kills each named player who is alive. Anybody can kill themself, by @me or by their own name, which costs a frag as the suicide key does. Only the host can kill somebody else, and that kill is credited to the map."
+description = "Kills each named player who is alive. Anybody can kill themself, by @me or by their own name, which costs a frag as the suicide key does. The host and operators can kill anybody else, and that kill is credited to the map."
 
 [console.commands.kill.args]
 user = "The player or players to kill."
@@ -2729,14 +2742,44 @@ method = "damage leaves a whole corpse. explode blows the body apart and hurts w
 
 [console.commands.bot_level]
 summary = "Sets the skill bots spawn with."
-description = "Sets the skill each bot's next body spawns with. A bot that is alive keeps its skill until it dies. Changing the bot skill on the Server tab replaces this level. Host only."
+description = "Sets the skill each bot's next body spawns with. A bot that is alive keeps its skill until it dies. Changing the bot skill on the Server tab replaces this level. Host and operators only."
 
 [console.commands.bot_level.args]
 level = "The skill."
 
 [console.commands.kick]
 summary = "Disconnects clients."
-description = "Disconnects each named client and tells them the host kicked them. With @all, the host and bots are passed over. Host only."
+description = "Disconnects each named client and tells them the host kicked them. With @all, the host and bots are passed over. Host and operators only."
 
 [console.commands.kick.args]
 user = "The client or clients to disconnect."
+
+[console.commands.op]
+summary = "Makes somebody an operator."
+description = "Makes the named user an operator at a level, or moves them to it. Level 1 is the highest. An operator can use every host command, and can give or take only levels below their own. The user need not be connected. The change is written to server-operators.toml at once."
+
+[console.commands.op.args]
+user = "The user's name."
+level = "The level, 1 to 3."
+
+[console.commands.deop]
+summary = "Takes away somebody's operator level."
+description = "Removes the named user from the operators. Only an operator of a higher level, or the host, can do this. The change is written to server-operators.toml at once."
+
+[console.commands.deop.args]
+user = "The user's name."
+
+[console.commands.ban]
+summary = "Bans somebody for good."
+description = "Bans the named user. They are refused when they try to connect, and are disconnected now if they are connected, and shown the reason. Nobody can ban an operator at their own level or above. The ban is written to server-bans.toml at once; a ban that runs out can be written there by hand."
+
+[console.commands.ban.args]
+user = "The user's name."
+reason = "Why, as the banned user is shown it. Quote it if it has spaces."
+
+[console.commands.unban]
+summary = "Lifts somebody's bans."
+description = "Removes every ban on the named user from server-bans.toml, at once."
+
+[console.commands.unban.args]
+user = "The user's name."

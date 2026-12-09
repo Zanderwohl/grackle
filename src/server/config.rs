@@ -74,6 +74,7 @@ pub const KEYS: &[Key] = &[
     key("port", Kind::Int, "UDP port to listen on."),
     key("map", Kind::Text, "The first map: a blueprint's name in any pack, or a path to one. Without it, the first map of the rotation."),
     key("write_dir", Kind::Text, "Folder for cache/, logs/ and downloads/. Without it, the working directory."),
+    key("live_dir", Kind::Text, "Folder for server-operators.toml and server-bans.toml, which the server writes to while it runs. Without it, write_dir."),
     key("rounds", Kind::Int, "Quit once this many rounds have ended."),
     key("class", Kind::Text, "Everybody plays as this class, by its key."),
     key("log_level", Kind::Text, "error, warn, info, debug or trace."),
@@ -101,7 +102,7 @@ pub const KEYS: &[Key] = &[
 ];
 
 /// The top-level keys that are the dedicated server's own; every other key is [`ServerConfig`]'s.
-const OWN: [&str; 10] = ["port", "map", "write_dir", "rounds", "class", "log_level", "log_days", "record_rounds", "round_days", "maps"];
+const OWN: [&str; 11] = ["port", "map", "write_dir", "live_dir", "rounds", "class", "log_level", "log_days", "record_rounds", "round_days", "maps"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -127,6 +128,7 @@ struct Own {
     port: u16,
     map: Option<String>,
     write_dir: Option<PathBuf>,
+    live_dir: Option<PathBuf>,
     rounds: Option<u32>,
     class: Option<String>,
     log_level: LogLevel,
@@ -142,6 +144,7 @@ impl Default for Own {
             port: DEFAULT_PORT,
             map: None,
             write_dir: None,
+            live_dir: None,
             rounds: None,
             class: None,
             log_level: LogLevel::default(),
@@ -160,6 +163,7 @@ pub struct DedicatedConfig {
     pub port: u16,
     pub map: Option<String>,
     pub write_dir: Option<PathBuf>,
+    pub live_dir: Option<PathBuf>,
     pub rounds: Option<u32>,
     pub class: Option<String>,
     pub log_level: LogLevel,
@@ -198,6 +202,7 @@ impl DedicatedConfig {
             port: own.port,
             map: own.map.filter(|map| !map.trim().is_empty()),
             write_dir: own.write_dir.filter(|dir| !dir.as_os_str().is_empty()),
+            live_dir: own.live_dir.filter(|dir| !dir.as_os_str().is_empty()),
             rounds: own.rounds,
             class: own.class.filter(|class| !class.trim().is_empty()),
             log_level: own.log_level,

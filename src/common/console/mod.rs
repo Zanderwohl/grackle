@@ -17,12 +17,17 @@ pub enum CommandId {
     Kill,
     BotLevel,
     Kick,
+    Op,
+    Deop,
+    Ban,
+    Unban,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Permission {
     Everyone,
-    /// The player at a solo game, or at the window a server was hosted from.
+    /// The player at a solo game, at the window a server was hosted from, or any operator
+    /// ([`crate::common::live_config`]).
     Host,
 }
 
@@ -136,6 +141,8 @@ impl Command {
 
 /// The skills, as [`crate::common::round_settings::BotSkill::key`] words them.
 const BOT_LEVELS: &[&str] = &["easy", "normal", "hard", "varied"];
+/// Operator levels, highest first, as `op` takes them.
+const OPERATOR_LEVELS: &[&str] = &["1", "2", "3"];
 pub const KILL_BY_DAMAGE: &str = "damage";
 pub const KILL_BY_EXPLODING: &str = "explode";
 
@@ -171,6 +178,35 @@ pub static COMMANDS: &[Command] = &[
         abbreviations: &[],
         permission: Permission::Host,
         args: &[Arg::positional("user", ArgType::Player)],
+    },
+    // A user is typed as a name rather than a `Player`, since they may not be connected.
+    Command {
+        id: CommandId::Op,
+        name: "op",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("user", ArgType::Text), Arg::positional("level", ArgType::Choice(OPERATOR_LEVELS))],
+    },
+    Command {
+        id: CommandId::Deop,
+        name: "deop",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("user", ArgType::Text)],
+    },
+    Command {
+        id: CommandId::Ban,
+        name: "ban",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("user", ArgType::Text), Arg::positional("reason", ArgType::Text).or("")],
+    },
+    Command {
+        id: CommandId::Unban,
+        name: "unban",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("user", ArgType::Text)],
     },
 ];
 
@@ -243,6 +279,12 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_operator_levels_are_every_level() {
+        let levels: Vec<String> = (1..=crate::common::live_config::LOWEST_LEVEL).map(|level| level.to_string()).collect();
+        assert_eq!(OPERATOR_LEVELS.to_vec(), levels);
     }
 
     #[test]

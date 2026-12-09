@@ -40,6 +40,7 @@ writes no settings file.
 | `port` | UDP port | 27100 |
 | `map` | The first map: a blueprint's name in any pack, or a path | the rotation's first |
 | `write_dir` | Folder for `cache/`, `logs/` and `downloads/` | the working directory |
+| `live_dir` | Folder for `server-operators.toml` and `server-bans.toml`, which the server writes while it runs | `write_dir` |
 | `rounds` | Quit once this many rounds have ended | never |
 | `class` | Everybody plays as this class | the mode's classes |
 | `log_level` | `error`, `warn`, `info`, `debug`, `trace` | `info` |
@@ -101,6 +102,12 @@ The dedicated server writes nothing under `assets/`. Several servers can therefo
 `assets/` read-only and each have a write folder of its own. They must not share a write folder:
 two servers playing one map would write the same round files.
 
+The operator and ban lists ([`src/common/live_config.rs`](../src/common/live_config.rs)) are
+the one thing a running server writes that is about people, not the map: `op`, `deop`, `ban` and
+`unban` change them at once, and the server reads them on each connection and console line, so
+they can also be edited by hand while it runs. `live_dir` may be shared by several servers, so a
+ban on one holds on all.
+
 The log's own pruning runs at startup, which a server that stays up never reaches again, and
 nothing else deletes round files. The dedicated server deletes log files older than `log_days` and
 round files older than `round_days` once an hour. It never deletes this launch's own log files,
@@ -139,7 +146,9 @@ docker compose -f deploy/compose.yaml up -d --build
 ```
 
 The image carries the default pack at `/srv/grackle/assets`; a volume mounted there replaces it.
-`GRACKLE_WRITE_DIR` is `/data`.
+`GRACKLE_WRITE_DIR` is `/data`. The compose file gives both servers one `live` volume as
+`GRACKLE_LIVE_DIR`, so they share operators and bans. The first level 1 operator is written into
+`server-operators.toml` there by hand, as its comments show.
 
 ## Not built
 

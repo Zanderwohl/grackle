@@ -7,6 +7,8 @@
 # `map`            the first map: a blueprint's name in any pack, or a path. Without it, the
 #                  first map of the rotation.
 # `write_dir`      folder for cache/, logs/ and downloads/ (default the working directory).
+# `live_dir`       folder for server-operators.toml and server-bans.toml, which the server reads
+#                  and writes while it runs (default `write_dir`). Must be writable.
 # `rounds`         quit once this many rounds have ended. Absent runs until stopped.
 # `class`          everybody plays as this class, by its key.
 # `log_level`      "error", "warn", "info" (the default), "debug" or "trace".

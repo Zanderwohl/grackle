@@ -2052,7 +2052,8 @@ then sends the text as a `ConsoleLine` on `ControlChannel`. The server parses it
 The answer is a `Reply`, an enum worded by the machine that shows it, sent to the sender alone
 (`Answer::to`). From each client it takes at most `BURST_LINES` (10) lines in any `BURST_SECONDS`
 (5 s); the rest are dropped, and the client is sent `Reply::TooFast` once. **The host** is the player at a solo game or the `HostLink` of a hosted server;
-a dedicated server has none. A player is named by their `Standing`'s name, else their settings'
+a dedicated server has none. **An operator** (see "Operators and bans") may use every host
+command; "host only" below means the host or an operator. A player is named by their `Standing`'s name, else their settings'
 name, matched without regard to case; two people with one name are refused as ambiguous, and
 somebody unnamed is reached only by `@me` or `@all`. A command with several players is answered
 player by player, each named once (`targets`), with a `Reply` each. Somebody only `@all` brought
@@ -2071,6 +2072,32 @@ kick).
   Lightyear despawns its body, and despawned; the client reports it as a lost link. Netcode finds
   a client by its link entity, so it hears no more from a kicked one and frees the slot at its
   3 s timeout.
+- **`op user level`**, **`deop user`**, **`ban user reason`** and **`unban user`**, host only: edit
+  the operator and ban lists. `user` is `Text`, not `Player`, since the user need not be connected;
+  a connected person of that name lends their spelling. Nobody may give a level at or above their
+  own, nor `deop` or `ban` somebody at or above it (the host is `HOST_LEVEL`, 0, above level 1).
+  `ban` is forever and kicks every connected client of that name with `KickReason::Banned`, whose
+  reason the client shows; `unban` lifts every ban. A solo game has no lists, and answers
+  `Reply::NoLiveConfig`.
+
+### Operators and bans
+
+[`src/common/live_config.rs`](src/common/live_config.rs): `server-operators.toml` and
+`server-bans.toml` in the `LiveConfig` folder, which a server has and a solo game does not: the
+write folder on a hosted server, `live_dir` (else the write folder) on a dedicated one. Kept apart
+from the server's settings because these are read while the server runs: the operators once a
+frame in which console lines arrive, the bans on each connection request and as a client's
+settings arrive. **A change is written at once**, through `toml_edit` so comments and unknown keys
+survive and through a file beside it renamed into place, before the command is answered; a file
+that does not read as its structs is refused rather than written over. The server writes each file
+as its commented example at startup if it is missing. Each is a `[[users]]` list keyed by `name`
+(matched without regard to case), with a `uuid` that is not read until there are accounts; an
+operator has a `level` (1 highest, 3 lowest) and a banned user `bans`, each a `reason` and an
+`until` (Unix seconds or `"forever"`). **A banned name is refused before it connects**: a client's
+netcode id is its name's hash (`name_hash`, the top 32 bits) over random bits (`client_id_for`),
+and `BanGate`, Lightyear's connection request hook on the server's `NetcodeServer`, reads the bans
+and refuses a hash in force with no reason given. `refuse_banned_names` drops a client whose
+settings name is banned, in case its id did not say so.
 
 **No name starts with `@`.** The server kicks a client whose settings name does
 (`refuse_reserved_names`, `KickReason::ReservedName`), the Settings window and onboarding strip it

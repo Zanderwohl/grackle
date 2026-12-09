@@ -28,8 +28,18 @@ pub fn authority(app: &mut App, setup: ServerSetup) {
     if setup.record_rounds {
         app.init_resource::<crate::game::telemetry::RecordRounds>();
     }
+    if let Some(dir) = setup.live_dir {
+        app.insert_resource(crate::common::live_config::LiveConfig { dir })
+            .add_systems(Startup, create_the_live_files);
+    }
     simulation(app);
     app.insert_resource(super::commands::OpeningMap(Some(setup.map)));
+}
+
+fn create_the_live_files(live: Res<crate::common::live_config::LiveConfig>) {
+    if let Err(error) = live.create_missing() {
+        warn!("Could not create the operator and ban lists: {error}");
+    }
 }
 
 /// What every headless app needs before the game: time, states, input resources nothing presses,

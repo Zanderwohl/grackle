@@ -22,10 +22,12 @@ services:
       GRACKLE_PORT: "27100"
       GRACKLE_NAME: "Grackle Arena Rotation"
       GRACKLE_BOT_ONLY_MATCHES: "true"
+      GRACKLE_LIVE_DIR: "/live"
     volumes:
       - ../assets:/srv/grackle/assets:ro
       - ./server-config.toml:/srv/grackle/server-config.toml:ro
       - arena-data:/data
+      - live:/live
 
   everything:
     <<: *server
@@ -36,11 +38,15 @@ services:
       GRACKLE_BOT_ONLY_MATCHES: "true"
       GRACKLE_MAPS_ROTATION_MODE: "not_denied"
       GRACKLE_MAPS_DENY: "new,demo,showcase,default"
+      GRACKLE_LIVE_DIR: "/live"
     volumes:
       - ../assets:/srv/grackle/assets:ro
       - ./server-config.toml:/srv/grackle/server-config.toml:ro
       - everything-data:/data
+      - live:/live
 
 volumes:
   arena-data:
   everything-data:
+  # Operators and bans, shared by both servers and written while they run.
+  live:

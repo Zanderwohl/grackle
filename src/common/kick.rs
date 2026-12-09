@@ -3,7 +3,9 @@
 //! as a lost link.
 //!
 //! A client whose name starts with `@` is kicked as its settings arrive: the console reads a
-//! value starting with `@` as `@me` or `@all` ([`crate::common::console`]).
+//! value starting with `@` as `@me` or `@all` ([`crate::common::console`]). A client whose name
+//! is banned ([`crate::common::live_config`]) is dropped then without being told why; netcode
+//! normally refuses it before that, by the name hash in its id.
 
 use bevy::prelude::*;
 use lightyear::connection::client::DisconnectedReason;
@@ -32,23 +34,27 @@ pub fn strip_reserved_start(name: &mut String) {
     }
 }
 
-#[derive(Message, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Message, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum KickReason {
     ByHost,
     ReservedName,
+    /// Banned while connected; empty is no reason given.
+    Banned { reason: String },
 }
 
 impl KickReason {
-    pub fn words(self) -> String {
+    pub fn words(&self) -> String {
         match self {
             KickReason::ByHost => crate::get!("net.lost.kicked"),
             KickReason::ReservedName => crate::get!("net.lost.reserved_name"),
+            KickReason::Banned { reason } if reason.trim().is_empty() => crate::get!("net.lost.banned"),
+            KickReason::Banned { reason } => crate::get!("net.lost.banned_because", "reason", reason),
         }
     }
 }
 
 /// `link` is the client's link entity on the server.
-#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Message, Clone, Debug, PartialEq, Eq)]
 pub struct Kick {
     pub link: Entity,
     pub reason: KickReason,
@@ -65,7 +71,7 @@ impl Plugin for KickPlugin {
         crate::common::channels::ensure(app);
         app.add_message::<Kick>();
         app.register_message::<KickReason>().add_direction(NetworkDirection::ServerToClient);
-        app.add_systems(Update, (refuse_reserved_names, tell_the_kicked, drop_the_kicked).chain().in_set(NetSystems::Authority));
+        app.add_systems(Update, (refuse_reserved_names, refuse_banned_names, tell_the_kicked, drop_the_kicked).chain().in_set(NetSystems::Authority));
     }
 }
 
@@ -83,6 +89,34 @@ fn refuse_reserved_names(
         if name_is_reserved(&settings.0.name) {
             info!("Refusing a client named {:?}: a name cannot start with {RESERVED_NAME_START}", settings.0.name);
             kicks.write(Kick { link, reason: KickReason::ReservedName });
+        }
+    }
+}
+
+/// Reads the bans as a client's settings arrive, which is as it connects or renames itself.
+fn refuse_banned_names(
+    mut commands: Commands,
+    named: Query<(Entity, &ClientSettings), (Changed<ClientSettings>, Without<Leaving>)>,
+    #[cfg(not(target_arch = "wasm32"))] host: Query<(), With<crate::server::HostLink>>,
+    live: Option<Res<crate::common::live_config::LiveConfig>>,
+) {
+    let Some(live) = live else { return };
+    #[cfg(not(target_arch = "wasm32"))]
+    let named = named.iter().filter(|(link, _)| !host.contains(*link));
+    #[cfg(target_arch = "wasm32")]
+    let named = named.iter();
+    let mut bans = None;
+    for (link, settings) in named {
+        let bans = match bans.get_or_insert_with(|| live.bans()) {
+            Ok(bans) => bans,
+            Err(error) => {
+                warn!("Letting a client stay without checking the bans: {error}");
+                return;
+            }
+        };
+        if bans.ban_of(&settings.0.name, crate::common::live_config::now()).is_some() {
+            info!("Dropping a client named {:?}, which is banned", settings.0.name);
+            commands.entity(link).try_insert(Disconnected { reason: DisconnectedReason::UserRequested(None) }).try_despawn();
         }
     }
 }
@@ -150,5 +184,14 @@ mod tests {
         let mut typed = " @@Ada@home".to_owned();
         strip_reserved_start(&mut typed);
         assert_eq!(typed, "Ada@home");
+    }
+
+    /// Lightyear encodes with postcard, which cannot read an internally tagged enum back.
+    #[test]
+    fn a_kick_reason_survives_the_wire_encoding() {
+        for reason in [KickReason::ByHost, KickReason::Banned { reason: "Spawn camping".into() }] {
+            let bytes = postcard::to_allocvec(&reason).unwrap();
+            assert_eq!(postcard::from_bytes::<KickReason>(&bytes).unwrap(), reason);
+        }
     }
 }
