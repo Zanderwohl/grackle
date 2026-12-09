@@ -34,7 +34,6 @@ enum Kind {
     Typed,
     Answer,
     Refusal,
-    /// A change of role or connection.
     Link,
 }
 

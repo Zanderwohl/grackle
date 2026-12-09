@@ -81,7 +81,6 @@ pub enum Reply {
     SeveralPlayers { name: String },
     NotAlive { name: String },
     Killed { name: String },
-    /// The setting as it now stands.
     Set(Setting),
     /// A bot, or the host.
     NotAClient { name: String },
@@ -168,8 +167,7 @@ fn setting_words(setting: &Setting) -> String {
     }
 }
 
-/// A console command changed one of the Server tab's settings, which a hosted server sends to its
-/// host's window to apply and save.
+/// Sent by a hosted server to its host's window.
 #[derive(Message, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SettingChanged(pub Setting);
 
