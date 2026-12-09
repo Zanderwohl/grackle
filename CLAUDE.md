@@ -2032,7 +2032,7 @@ menu's `Blocker` is up while the console is open.
 
 **A command is a row in `COMMANDS`** ([`src/common/console/mod.rs`](src/common/console/mod.rs)): a
 `CommandId`, a name, abbreviations, a `Permission` (`Everyone` or `Host`) and its `Arg`s, each a
-name, an `ArgType` (`Int`, `Float`, `Text`, `Player`, or `Choice` of a fixed list), whether it is
+name, an `ArgType` (`Int`, `Float`, `Text`, `Bool`, `Player`, or `Choice` of a fixed list), whether it is
 positional, and a default written as it would be typed (none means required). Its summary,
 description and each argument's description are lang strings under `console.commands.{name}`;
 `every_command_is_described_and_readable` fails for a missing one. `help` prints `table`, and
@@ -2069,10 +2069,15 @@ kick).
 - **`kill user method:damage|explode`**: anybody may name themself, the host anybody. It marks the
   body `Condemned`, and `suicide` or `explode_yourself` answers that on the next tick with a
   `Kill`, credited to the player for their own and to the map for the host's.
-- **`bot_level level`** (`bl`), host only: sets `BotLevel`, the skill a seat with no mind rolls
-  at in place of `RoundSettings::bot_skill`, and rolls every seat's mind again. Bodies are not
-  touched, so a living bot keeps its mind until its next life. A change to the Server tab's skill
-  forgets it (`reroll_for_the_skill`); the Server tab does not show it.
+- **`bots_enabled enabled`**, **`bot_skill skill`** (`bs`), **`bot_fill enabled`**,
+  **`bot_only_matches enabled`**, **`server_name name`** and **`server_motd motd`**, host only:
+  set the Server tab's setting of the same name in `server.toml` (a `Setting`, applied to
+  `RoundSettings` or `ServerListing`). An `enabled` is `ArgType::Bool`: `true`, `false`, `on`,
+  `off`, `yes`, `no`, `1` or `0`. A skill change rolls every bot's mind again
+  (`reroll_for_the_skill`). A hosted server sends the change to its host's window as a
+  `SettingChanged`, which the window applies, so the Server tab shows it and its file is written as
+  for an edit there; a solo game's own change is written the same way, and a dedicated server
+  writes nothing.
 - **`kick user`**, host only: writes a `Kick` ([`src/common/kick.rs`](src/common/kick.rs)). The
   client is sent a `KickReason`, and 0.3 s later its link is given `Disconnected`, on which
   Lightyear despawns its body, and despawned; the client reports it as a lost link. Netcode finds

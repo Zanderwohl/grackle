@@ -51,7 +51,7 @@ writes no settings file.
 
 The rest are the Server tab's keys, documented in
 [`assets/default/servers/bot_arena.toml`](../assets/default/servers/bot_arena.toml): `slots`,
-`bots_enabled`, `fill_with_bots`, `bot_skill`, `bots`, `time_limit`, `frag_limit`,
+`bots_enabled`, `bot_fill`, `bot_skill`, `bots`, `time_limit`, `frag_limit`,
 `bot_only_matches`, `pre_game_length`, `post_game_length`, `between_rounds_length`,
 `respawn_time`, `name`, `motd`, `discoverable`. A blank `name` is "Grackle Server".
 

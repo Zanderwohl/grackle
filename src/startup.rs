@@ -457,7 +457,7 @@ mod tests {
             let files = ServerFiles::new(params.server_config, params.server_profile, &crate::common::lang::default_packs());
             let files = ServerFiles { saved: "no_such_user_file.toml".into(), ..files };
             let (config, problems) = ServerConfig::resolve(&files);
-            assert!(config.fill_with_bots && problems.is_empty(), "{args:?}: {problems:?}");
+            assert!(config.bot_fill && problems.is_empty(), "{args:?}: {problems:?}");
         }
     }
 

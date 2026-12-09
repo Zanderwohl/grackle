@@ -15,7 +15,12 @@ use crate::get;
 pub enum CommandId {
     Help,
     Kill,
-    BotLevel,
+    BotsEnabled,
+    BotSkill,
+    BotFill,
+    BotOnlyMatches,
+    ServerName,
+    ServerMotd,
     Kick,
     Op,
     Deop,
@@ -36,6 +41,8 @@ pub enum ArgType {
     Int,
     Float,
     Text,
+    /// `true` or `false`, and `on`, `off`, `yes`, `no`, `1` and `0`.
+    Bool,
     /// A player's name, `@me`, `@all`, or a list of those.
     Player,
     /// One of these, matched without regard to case.
@@ -48,6 +55,7 @@ impl ArgType {
             ArgType::Int => get!("console.types.int"),
             ArgType::Float => get!("console.types.float"),
             ArgType::Text => get!("console.types.text"),
+            ArgType::Bool => "true|false".to_owned(),
             ArgType::Player => get!("console.types.player"),
             ArgType::Choice(choices) => choices.join("|"),
         }
@@ -140,7 +148,7 @@ impl Command {
 }
 
 /// The skills, as [`crate::common::round_settings::BotSkill::key`] words them.
-const BOT_LEVELS: &[&str] = &["easy", "normal", "hard", "varied"];
+const BOT_SKILLS: &[&str] = &["easy", "normal", "hard", "varied"];
 const OPERATOR_LEVELS: &[&str] = &["1", "2", "3"];
 pub const KILL_BY_DAMAGE: &str = "damage";
 pub const KILL_BY_EXPLODING: &str = "explode";
@@ -164,12 +172,48 @@ pub static COMMANDS: &[Command] = &[
             Arg::keyword("method", ArgType::Choice(&[KILL_BY_DAMAGE, KILL_BY_EXPLODING])).or(KILL_BY_DAMAGE),
         ],
     },
+    // The Server tab's settings, named as `server.toml` names them.
     Command {
-        id: CommandId::BotLevel,
-        name: "bot_level",
-        abbreviations: &["bl"],
+        id: CommandId::BotsEnabled,
+        name: "bots_enabled",
+        abbreviations: &[],
         permission: Permission::Host,
-        args: &[Arg::positional("level", ArgType::Choice(BOT_LEVELS))],
+        args: &[Arg::positional("enabled", ArgType::Bool)],
+    },
+    Command {
+        id: CommandId::BotSkill,
+        name: "bot_skill",
+        abbreviations: &["bs"],
+        permission: Permission::Host,
+        args: &[Arg::positional("skill", ArgType::Choice(BOT_SKILLS))],
+    },
+    Command {
+        id: CommandId::BotFill,
+        name: "bot_fill",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("enabled", ArgType::Bool)],
+    },
+    Command {
+        id: CommandId::BotOnlyMatches,
+        name: "bot_only_matches",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("enabled", ArgType::Bool)],
+    },
+    Command {
+        id: CommandId::ServerName,
+        name: "server_name",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("name", ArgType::Text)],
+    },
+    Command {
+        id: CommandId::ServerMotd,
+        name: "server_motd",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("motd", ArgType::Text)],
     },
     Command {
         id: CommandId::Kick,
@@ -287,8 +331,8 @@ mod tests {
     }
 
     #[test]
-    fn the_bot_levels_are_the_bot_skills() {
-        assert_eq!(BOT_LEVELS.to_vec(), BotSkill::ALL.map(BotSkill::key).to_vec());
+    fn the_bot_skill_choices_are_the_bot_skills() {
+        assert_eq!(BOT_SKILLS.to_vec(), BotSkill::ALL.map(BotSkill::key).to_vec());
     }
 
     /// Fails if a column of the command table starts at different places on different rows.
@@ -325,6 +369,6 @@ mod tests {
         let user = lines.iter().position(|line| line.starts_with(&format!("user: {}", ArgType::Player.name()))).expect("no user row");
         assert!(method < user, "arguments are not in alphabetical order");
         assert!(lines[method].contains(KILL_BY_DAMAGE), "the default is not stated");
-        assert_eq!(find(COMMANDS, "bl").unwrap().help().lines().next(), Some("bot_level (bl)"));
+        assert_eq!(find(COMMANDS, "bs").unwrap().help().lines().next(), Some("bot_skill (bs)"));
     }
 }

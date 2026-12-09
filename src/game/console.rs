@@ -23,9 +23,7 @@ use crate::common::kick::{Kick, KickReason, Leaving};
 use crate::common::live_config::{self, Ban, BansFile, LiveConfig, OperatorsFile, Until, WarnOnce, HOST_LEVEL};
 use crate::common::net::NetSystems;
 use crate::common::player_settings::{ClientSettings, PlayerSettings};
-use crate::common::round_settings::{BotLevel, BotSkill};
-use crate::game::bot::BotSeat;
-use crate::game::bot_sense::BotMind;
+use crate::common::round_settings::{BotSkill, RoundSettings, ServerListing, Setting};
 use crate::game::death::{Condemned, Dying};
 use crate::game::player::Player;
 use crate::game::respawn::{Identity, OurIdentity};
@@ -83,7 +81,8 @@ pub enum Reply {
     SeveralPlayers { name: String },
     NotAlive { name: String },
     Killed { name: String },
-    BotLevel { level: BotSkill },
+    /// The setting as it now stands.
+    Set(Setting),
     /// A bot, or the host.
     NotAClient { name: String },
     Kicked { name: String },
@@ -116,7 +115,7 @@ impl Reply {
         !matches!(
             self,
             Reply::Killed { .. }
-                | Reply::BotLevel { .. }
+                | Reply::Set(_)
                 | Reply::Kicked { .. }
                 | Reply::Opped { .. }
                 | Reply::Deopped { .. }
@@ -136,7 +135,7 @@ impl Reply {
             Reply::SeveralPlayers { name } => get!("console.replies.several_players", "name", name),
             Reply::NotAlive { name } => get!("console.replies.not_alive", "name", name),
             Reply::Killed { name } => get!("console.replies.killed", "name", name),
-            Reply::BotLevel { level } => get!("console.replies.bot_level", "level", level.name()),
+            Reply::Set(setting) => setting_words(setting),
             Reply::NotAClient { name } => get!("console.replies.not_a_client", "name", name),
             Reply::Kicked { name } => get!("console.replies.kicked", "name", name),
             Reply::NoLiveConfig => get!("console.replies.no_live_config"),
@@ -153,6 +152,26 @@ impl Reply {
         }
     }
 }
+
+fn setting_words(setting: &Setting) -> String {
+    let on_off = |on: bool, key: &str| match on {
+        true => get!(format!("console.replies.set.{key}_on")),
+        false => get!(format!("console.replies.set.{key}_off")),
+    };
+    match setting {
+        Setting::BotsEnabled(on) => on_off(*on, "bots_enabled"),
+        Setting::BotSkill(skill) => get!("console.replies.set.bot_skill", "skill", skill.name()),
+        Setting::BotFill(on) => on_off(*on, "bot_fill"),
+        Setting::BotOnlyMatches(on) => on_off(*on, "bot_only_matches"),
+        Setting::ServerName(name) => get!("console.replies.set.server_name", "name", name),
+        Setting::ServerMotd(motd) => get!("console.replies.set.server_motd", "motd", motd),
+    }
+}
+
+/// A console command changed one of the Server tab's settings, which a hosted server sends to its
+/// host's window to apply and save.
+#[derive(Message, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SettingChanged(pub Setting);
 
 /// Somebody a command can name: a person, here or connected, or a bot.
 #[derive(Clone, Debug, PartialEq)]
@@ -198,7 +217,7 @@ impl Sender {
 enum Deed {
     /// `quiet` says nothing if they turn out to have no living body.
     Kill { id: PlayerId, explode: bool, source: DamageSource, name: String, quiet: bool },
-    BotLevel(BotSkill),
+    Set(Setting),
     Kick { link: Entity, name: String },
     Op { name: String, level: u8 },
     Deop { name: String },
@@ -311,11 +330,16 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Opt
             }
             outcome
         }
-        CommandId::BotLevel => {
-            let key = invocation.choice("level");
-            let level = BotSkill::ALL.into_iter().find(|skill| skill.key() == key).expect("a bot level that is no skill");
-            vec![Ok(Deed::BotLevel(level))]
+        CommandId::BotsEnabled => vec![Ok(Deed::Set(Setting::BotsEnabled(invocation.bool("enabled"))))],
+        CommandId::BotSkill => {
+            let key = invocation.choice("skill");
+            let skill = BotSkill::ALL.into_iter().find(|skill| skill.key() == key).expect("a bot skill choice that is no skill");
+            vec![Ok(Deed::Set(Setting::BotSkill(skill)))]
         }
+        CommandId::BotFill => vec![Ok(Deed::Set(Setting::BotFill(invocation.bool("enabled"))))],
+        CommandId::BotOnlyMatches => vec![Ok(Deed::Set(Setting::BotOnlyMatches(invocation.bool("enabled"))))],
+        CommandId::ServerName => vec![Ok(Deed::Set(Setting::ServerName(invocation.text("name").trim().to_owned())))],
+        CommandId::ServerMotd => vec![Ok(Deed::Set(Setting::ServerMotd(invocation.text("motd").trim().to_owned())))],
         CommandId::Kick => {
             let (found, refused) = targets(people, sender, invocation.players("user"));
             let mut outcome: Vec<_> = refused.into_iter().map(Err).collect();
@@ -425,8 +449,7 @@ fn run_commands(
     mut receivers: Query<(Entity, &mut MessageReceiver<ConsoleLine>, &RemoteId), (With<ClientOf>, Without<Leaving>)>,
     people: People,
     bodies: Query<(Entity, &PlayerId), (With<Player>, Without<Dying>)>,
-    seats: Query<Entity, With<BotSeat>>,
-    mut level: ResMut<BotLevel>,
+    (mut settings, mut listing, mut changed): (Option<ResMut<RoundSettings>>, Option<ResMut<ServerListing>>, MessageWriter<SettingChanged>),
     live: Option<Res<LiveConfig>>,
     mut kicks: MessageWriter<Kick>,
     mut answers: MessageWriter<Answer>,
@@ -486,13 +509,24 @@ fn run_commands(
                     None if quiet => {}
                     None => said.push(Reply::NotAlive { name }),
                 },
-                Ok(Deed::BotLevel(skill)) => {
-                    level.0 = Some(skill);
-                    // On the seat alone: a standing body keeps the mind it has until its next life.
-                    for seat in &seats {
-                        commands.entity(seat).insert(BotMind::temperament(skill));
+                Ok(Deed::Set(setting)) => {
+                    // Bot minds follow the skill in `bot::reroll_for_the_skill`.
+                    let (mut round, mut shown) = (settings.as_deref().copied().unwrap_or_default(), listing.as_deref().cloned().unwrap_or_default());
+                    setting.apply(&mut round, &mut shown);
+                    match settings.as_mut() {
+                        Some(settings) => {
+                            settings.set_if_neq(round);
+                        }
+                        None => commands.insert_resource(round),
                     }
-                    said.push(Reply::BotLevel { level: skill });
+                    match listing.as_mut() {
+                        Some(listing) => {
+                            listing.set_if_neq(shown);
+                        }
+                        None => commands.insert_resource(shown),
+                    }
+                    changed.write(SettingChanged(setting.clone()));
+                    said.push(Reply::Set(setting));
                 }
                 Ok(Deed::Kick { link, name }) => {
                     kicks.write(Kick { link, reason: KickReason::ByHost });
@@ -540,7 +574,7 @@ fn change_the_lists(live: &LiveConfig, deed: Deed, kicks: &mut MessageWriter<Kic
             true => Reply::Unbanned { name },
             false => Reply::NotBanned { name },
         })),
-        Deed::Kill { .. } | Deed::BotLevel(_) | Deed::Kick { .. } => unreachable!("not a change to the lists"),
+        Deed::Kill { .. } | Deed::Set(_) | Deed::Kick { .. } => unreachable!("not a change to the lists"),
     }
 }
 
@@ -552,7 +586,7 @@ impl Plugin for ConsolePlugin {
         app.add_message::<ConsoleLine>()
             .add_message::<Answer>()
             .add_message::<Kick>()
-            .init_resource::<BotLevel>()
+            .add_message::<SettingChanged>()
             .init_resource::<Time<Real>>()
             .add_systems(Update, run_commands.in_set(NetSystems::Authority));
     }
@@ -565,9 +599,17 @@ impl Plugin for ConsoleSyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
         crate::common::channels::ensure(app);
-        app.add_message::<ConsoleLine>().add_message::<Answer>();
+        app.add_message::<ConsoleLine>().add_message::<Answer>().add_message::<SettingChanged>();
         app.register_message::<ConsoleLine>().add_direction(NetworkDirection::ClientToServer);
         app.register_message::<Reply>().add_direction(NetworkDirection::ServerToClient);
+        // Registered on every build, since the protocol is hashed into the handshake.
+        app.register_message::<SettingChanged>().add_direction(NetworkDirection::ServerToClient);
+        app.add_systems(
+            PreUpdate,
+            take_settings_from_our_server.after(MessageSystems::Receive).run_if(crate::common::host_commands::is_the_hosts_window),
+        );
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_systems(Update, tell_the_host_of_settings.after(run_commands).in_set(NetSystems::Authority));
         app.add_systems(Update, (send_our_lines.in_set(NetSystems::Client), send_the_answers.after(run_commands).in_set(NetSystems::Authority)));
         app.add_systems(PreUpdate, receive_replies.after(MessageSystems::Receive).in_set(NetSystems::Client));
     }
@@ -595,6 +637,42 @@ fn send_the_answers(
         let Some(peer) = answer.to else { continue };
         if let Err(e) = sender.send::<_, ControlChannel>(&answer.reply, &server, &NetworkTarget::Single(peer)) {
             warn!("Could not answer a console line: {e}");
+        }
+    }
+}
+
+/// Only to the host's window: a remote client holds no Server tab.
+#[cfg(not(target_arch = "wasm32"))]
+fn tell_the_host_of_settings(
+    mut changed: MessageReader<SettingChanged>,
+    server: Option<Single<&Endpoint, With<Server>>>,
+    hosts: Query<&RemoteId, With<crate::server::HostLink>>,
+    mut sender: crate::common::net_transport::ToClients,
+) {
+    let (Some(server), Ok(host)) = (server, hosts.single()) else {
+        changed.clear();
+        return;
+    };
+    for setting in changed.read() {
+        if let Err(e) = sender.send::<_, ControlChannel>(setting, &server, &NetworkTarget::Single(host.0)) {
+            warn!("Could not tell the host's window of a changed setting: {e}");
+        }
+    }
+}
+
+/// The host's window applies what its server's console changed, so the Server tab shows it and
+/// `RoundSettingsFilePlugin` saves it.
+fn take_settings_from_our_server(
+    mut receivers: Query<&mut MessageReceiver<SettingChanged>, With<Client>>,
+    mut settings: ResMut<RoundSettings>,
+    mut listing: ResMut<ServerListing>,
+) {
+    for mut receiver in &mut receivers {
+        for SettingChanged(setting) in receiver.receive() {
+            let (mut round, mut shown) = (*settings, listing.clone());
+            setting.apply(&mut round, &mut shown);
+            settings.set_if_neq(round);
+            listing.set_if_neq(shown);
         }
     }
 }
@@ -748,7 +826,7 @@ mod tests {
         let mut world = World::new();
         let (people, link) = people(&mut world);
         let ada = Sender { person: Some(1), level: Some(3) };
-        assert_eq!(ask("bot_level hard", ada, &people), vec![Ok(Deed::BotLevel(BotSkill::Hard))]);
+        assert_eq!(ask("bot_skill hard", ada, &people), vec![Ok(Deed::Set(Setting::BotSkill(BotSkill::Hard)))]);
         assert_eq!(ask(r#"kick "ada lovelace""#, ada, &people), vec![Ok(Deed::Kick { link, name: "Ada Lovelace".into() })]);
         assert!(matches!(ask("kill Bot", ada, &people)[..], [Ok(Deed::Kill { .. })]));
     }
@@ -827,33 +905,43 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Fails if a setting command is read as another setting, takes a bool it should refuse, or is
+    /// open to somebody who is not the host.
     #[test]
-    fn only_the_host_sets_the_bot_level() {
+    fn only_the_host_changes_the_server_settings() {
         let mut world = World::new();
         let (people, _) = people(&mut world);
-        assert_eq!(ask("bot_level hard", HOST, &people), vec![Ok(Deed::BotLevel(BotSkill::Hard))]);
-        assert_eq!(ask("bl level:Varied", HOST, &people), vec![Ok(Deed::BotLevel(BotSkill::Varied))]);
-        assert_eq!(ask("bot_level easy", ADA, &people), vec![Err(Reply::HostOnly { command: "bot_level".into() })]);
+        let set = |setting| vec![Ok(Deed::Set(setting))];
+        assert_eq!(ask("bot_skill hard", HOST, &people), set(Setting::BotSkill(BotSkill::Hard)));
+        assert_eq!(ask("bs skill:Varied", HOST, &people), set(Setting::BotSkill(BotSkill::Varied)));
+        assert_eq!(ask("bots_enabled off", HOST, &people), set(Setting::BotsEnabled(false)));
+        assert_eq!(ask("bot_fill TRUE", HOST, &people), set(Setting::BotFill(true)));
+        assert_eq!(ask("bot_only_matches enabled:1", HOST, &people), set(Setting::BotOnlyMatches(true)));
+        assert_eq!(ask(r#"server_name " Canyon WIP ""#, HOST, &people), set(Setting::ServerName("Canyon WIP".into())));
+        assert_eq!(ask("server_motd \"Bots only\"", HOST, &people), set(Setting::ServerMotd("Bots only".into())));
+        assert_eq!(ask("bot_fill on", ADA, &people), vec![Err(Reply::HostOnly { command: "bot_fill".into() })]);
+        assert!(matches!(console::parse("bot_fill maybe"), Err(ParseError::BadValue { .. })));
     }
 
-    /// Fails if `bot_level` changes a standing bot's mind, leaves a seat's as it was, or is not
-    /// what the next seat rolls at.
+    /// Fails if a setting command does not change the resources the Server tab edits, or is not
+    /// passed on to be sent to the host's window.
     #[test]
-    fn a_bot_level_reaches_seats_and_not_standing_bodies() {
+    fn a_setting_command_changes_the_server_tabs_settings() {
         let mut app = App::new();
         app.add_plugins(ConsolePlugin);
         app.insert_resource(OurIdentity(Identity { id: PlayerId(1), seat: default(), color: 0, class: None }));
-        let before = BotMind::default();
-        let seat = app.world_mut().spawn((BotSeat, before)).id();
-        let body = app.world_mut().spawn(before).id();
-        app.world_mut().write_message(ConsoleLine("bot_level hard".into()));
+        app.insert_resource(RoundSettings::default());
+        app.insert_resource(ServerListing::default());
+        app.world_mut().write_message(ConsoleLine("bot_fill on".into()));
+        app.world_mut().write_message(ConsoleLine("server_motd hello".into()));
         app.update();
 
-        assert_eq!(app.world().resource::<BotLevel>().0, Some(BotSkill::Hard));
-        assert_eq!(app.world().get::<BotMind>(body), Some(&before), "a standing body's mind changed");
-        assert_ne!(app.world().get::<BotMind>(seat), Some(&before), "the seat kept its old mind");
-        let said: Vec<Answer> = app.world_mut().resource_mut::<Messages<Answer>>().drain().collect();
-        assert_eq!(said, vec![Answer { to: None, reply: Reply::BotLevel { level: BotSkill::Hard } }]);
+        assert!(app.world().resource::<RoundSettings>().bot_fill);
+        assert_eq!(app.world().resource::<ServerListing>().motd, "hello");
+        let changed: Vec<SettingChanged> = app.world_mut().resource_mut::<Messages<SettingChanged>>().drain().collect();
+        assert_eq!(changed, vec![SettingChanged(Setting::BotFill(true)), SettingChanged(Setting::ServerMotd("hello".into()))]);
+        let said: Vec<Reply> = app.world_mut().resource_mut::<Messages<Answer>>().drain().map(|answer| answer.reply).collect();
+        assert_eq!(said, vec![Reply::Set(Setting::BotFill(true)), Reply::Set(Setting::ServerMotd("hello".into()))]);
     }
 
     /// Fails if `kill` does not mark the sender's own body, or marks somebody else's.
@@ -874,10 +962,13 @@ mod tests {
     /// Lightyear encodes with postcard, which cannot read an internally tagged enum back.
     #[test]
     fn a_reply_survives_the_wire_encoding() {
+        let changed = SettingChanged(Setting::BotFill(true));
+        assert_eq!(postcard::from_bytes::<SettingChanged>(&postcard::to_allocvec(&changed).unwrap()).unwrap(), changed);
         for reply in [
             Reply::Invalid(ParseError::BadValue { arg: "level".into(), kind: "easy|hard".into(), value: "x".into() }),
             Reply::Invalid(ParseError::TooManyValues { command: "kick".into(), most: 1 }),
-            Reply::BotLevel { level: BotSkill::Varied },
+            Reply::Set(Setting::BotSkill(BotSkill::Varied)),
+            Reply::Set(Setting::ServerName("Canyon".into())),
             Reply::Kicked { name: "Ada".into() },
             Reply::Opped { name: "Ada".into(), level: 2 },
             Reply::NotSaved { error: "disk full".into() },

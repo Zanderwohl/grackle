@@ -864,7 +864,7 @@ fn section_heading(ui: &mut egui::Ui, text: String) {
 const SECTION_GAP: f32 = 12.0;
 
 fn bot_settings_ui(ui: &mut egui::Ui, settings: &mut RoundSettings) {
-    ui.checkbox(&mut settings.fill_with_bots, get!("editor.round.fill_with_bots"));
+    ui.checkbox(&mut settings.bot_fill, get!("editor.round.bot_fill"));
     ui.checkbox(&mut settings.bot_only_matches, get!("editor.round.bot_only_matches"));
     let skill_name = BotSkill::name;
     egui::ComboBox::from_label(get!("editor.round.skill.title")).selected_text(skill_name(settings.bot_skill)).show_ui(ui, |ui| {

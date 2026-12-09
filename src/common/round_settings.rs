@@ -67,7 +67,7 @@ pub struct RoundSettings {
     /// Off, no bot is seated, whatever the other bot settings say, and a round starts without
     /// the nav graph or its sightlines, which only bots read.
     pub bots_enabled: bool,
-    pub fill_with_bots: bool,
+    pub bot_fill: bool,
     pub bot_skill: BotSkill,
     /// Real seconds before the round ends, as the Rounds tab times it; `None` runs it until the
     /// mode ends it.
@@ -91,7 +91,7 @@ impl Default for RoundSettings {
         RoundSettings {
             slots: 8,
             bots_enabled: true,
-            fill_with_bots: false,
+            bot_fill: false,
             bot_skill: BotSkill::default(),
             time_limit: None,
             frag_limit: Some(20),
@@ -137,7 +137,7 @@ pub enum BotSkill {
 impl BotSkill {
     pub const ALL: [BotSkill; 4] = [BotSkill::Easy, BotSkill::Normal, BotSkill::Hard, BotSkill::Varied];
 
-    /// As the developer console's `bot_level` takes it.
+    /// As the developer console's `bot_skill` takes it.
     pub fn key(self) -> &'static str {
         match self {
             BotSkill::Easy => "easy",
@@ -171,10 +171,30 @@ impl BotSkill {
     }
 }
 
-/// The skill a bot seat with no mind yet rolls one at, in place of [`RoundSettings::bot_skill`]:
-/// what the console's `bot_level` last asked for. Forgotten when the Server tab's skill changes.
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct BotLevel(pub Option<BotSkill>);
+/// One of the Server tab's settings as the developer console changes it. On a hosted server the
+/// change is sent back to the host's window, which holds the Server tab and saves its file.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
+pub enum Setting {
+    BotsEnabled(bool),
+    BotSkill(BotSkill),
+    BotFill(bool),
+    BotOnlyMatches(bool),
+    ServerName(String),
+    ServerMotd(String),
+}
+
+impl Setting {
+    pub fn apply(&self, settings: &mut RoundSettings, listing: &mut ServerListing) {
+        match self.clone() {
+            Setting::BotsEnabled(on) => settings.bots_enabled = on,
+            Setting::BotSkill(skill) => settings.bot_skill = skill,
+            Setting::BotFill(on) => settings.bot_fill = on,
+            Setting::BotOnlyMatches(on) => settings.bot_only_matches = on,
+            Setting::ServerName(name) => listing.name = name,
+            Setting::ServerMotd(motd) => listing.motd = motd,
+        }
+    }
+}
 
 /// Which end of a trait's range plays well.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -209,7 +229,7 @@ impl RoundSettings {
 
     /// Bots wanted to fill the slots, with `people` playing and `seated_by_hand` bots already in.
     pub fn bots_to_fill(&self, people: usize, seated_by_hand: usize) -> usize {
-        if !self.bots_enabled || !self.fill_with_bots {
+        if !self.bots_enabled || !self.bot_fill {
             return 0;
         }
         (self.slots as usize).saturating_sub(people + seated_by_hand)
@@ -223,7 +243,7 @@ impl RoundSettings {
 pub struct ServerConfig {
     pub slots: u32,
     pub bots_enabled: bool,
-    pub fill_with_bots: bool,
+    pub bot_fill: bool,
     pub bot_skill: BotSkill,
     /// Seated by hand, so they count against the slots and stay across rounds.
     pub bots: u32,
@@ -252,7 +272,7 @@ impl Default for ServerConfig {
         ServerConfig {
             slots: round.slots,
             bots_enabled: round.bots_enabled,
-            fill_with_bots: round.fill_with_bots,
+            bot_fill: round.bot_fill,
             bot_skill: round.bot_skill,
             bots: 0,
             time_limit: round.time_limit,
@@ -336,7 +356,7 @@ impl ServerConfig {
         RoundSettings {
             slots: self.slots,
             bots_enabled: self.bots_enabled,
-            fill_with_bots: self.fill_with_bots,
+            bot_fill: self.bot_fill,
             bot_skill: self.bot_skill,
             time_limit: self.time_limit.filter(|limit| *limit > 0.0),
             frag_limit: Some(self.frag_limit).filter(|limit| *limit > 0),
@@ -368,7 +388,7 @@ pub fn written_into(text: &str, settings: &RoundSettings, listing: &ServerListin
     };
     doc["slots"] = toml_edit::value(i64::from(settings.slots));
     doc["bots_enabled"] = toml_edit::value(settings.bots_enabled);
-    doc["fill_with_bots"] = toml_edit::value(settings.fill_with_bots);
+    doc["bot_fill"] = toml_edit::value(settings.bot_fill);
     doc["bot_skill"] = toml_edit::value(skill);
     match settings.time_limit {
         Some(limit) => doc["time_limit"] = seconds(limit),
@@ -481,7 +501,7 @@ mod tests {
     #[test]
     fn a_config_sets_every_round_setting() {
         let config = ServerConfig::parse(
-            "slots = 9\nbots_enabled = false\nfill_with_bots = true\nbot_skill = \"hard\"\nbots = 2\ntime_limit = 300\nfrag_limit = 30\nbot_only_matches = true\npre_game_length = 5\npost_game_length = 20\nbetween_rounds_length = 8\nrespawn_time = 6",
+            "slots = 9\nbots_enabled = false\nbot_fill = true\nbot_skill = \"hard\"\nbots = 2\ntime_limit = 300\nfrag_limit = 30\nbot_only_matches = true\npre_game_length = 5\npost_game_length = 20\nbetween_rounds_length = 8\nrespawn_time = 6",
         )
         .unwrap();
         assert_eq!(
@@ -489,7 +509,7 @@ mod tests {
             RoundSettings {
                 slots: 9,
                 bots_enabled: false,
-                fill_with_bots: true,
+                bot_fill: true,
                 bot_skill: BotSkill::Hard,
                 time_limit: Some(300.0),
                 frag_limit: Some(30),
@@ -633,7 +653,7 @@ mod tests {
         let settings = RoundSettings {
             slots: 6,
             bots_enabled: false,
-            fill_with_bots: true,
+            bot_fill: true,
             bot_skill: BotSkill::Varied,
             time_limit: Some(90.5),
             frag_limit: None,

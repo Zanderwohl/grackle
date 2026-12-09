@@ -4,7 +4,7 @@
 # `slots`           players in a round, the host and bots included, 1 to 32.
 # `bots_enabled`    false seats no bot at all, and a round starts without
 #                   baking the nav graph (default true).
-# `fill_with_bots`  keep the slots nobody has taken filled with bots.
+# `bot_fill`        keep the slots nobody has taken filled with bots.
 # `bot_skill`       "easy", "normal" (the default), "hard", or "varied",
 #                   which rolls each trait across its whole range.
 # `bots`            bots seated by hand at startup: they
@@ -27,7 +27,7 @@
 #     cargo run -- --map assets/default/blueprints/arena.gmb --server-config assets/default/servers/bot_arena.toml --play --spectate --rounds 1
 
 slots = 8
-fill_with_bots = true
+bot_fill = true
 time_limit = 300
 bot_only_matches = true
 pre_game_length = 3

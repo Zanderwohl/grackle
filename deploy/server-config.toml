@@ -17,14 +17,14 @@
 # `round_days`     days a round file is kept (default 7).
 #
 # The round and listing keys are the ones `assets/default/servers/bot_arena.toml` documents:
-# slots, bots_enabled, fill_with_bots, bot_skill, bots, time_limit, frag_limit,
+# slots, bots_enabled, bot_fill, bot_skill, bots, time_limit, frag_limit,
 # bot_only_matches, pre_game_length, post_game_length, between_rounds_length, respawn_time,
 # name, motd, discoverable.
 
 name = "Grackle Server"
 motd = ""
 slots = 8
-fill_with_bots = true
+bot_fill = true
 time_limit = 600
 frag_limit = 20
 

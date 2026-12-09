@@ -77,7 +77,7 @@ pub fn winners<'a>(standings: impl IntoIterator<Item = &'a Standing>, teams: boo
 }
 
 fn bots_may_play_alone(settings: &RoundSettings, bots: &Query<(), With<BotSeat>>) -> bool {
-    settings.bot_only_matches && settings.fill_with_bots && !bots.is_empty()
+    settings.bot_only_matches && settings.bot_fill && !bots.is_empty()
 }
 
 /// Humans whose seat is [`Seat::Playing`]: choosing or spectating does not count, nor do bots.
@@ -456,7 +456,7 @@ mod tests {
     /// Breaks if the countdown runs for nobody, or bots play alone when they may not.
     #[test]
     fn the_pre_game_waits_for_a_person_unless_bots_may_play_alone() {
-        let settings = RoundSettings { pre_game_length: 1.0, fill_with_bots: true, ..default() };
+        let settings = RoundSettings { pre_game_length: 1.0, bot_fill: true, ..default() };
         let mut app = app(settings);
         app.world_mut().spawn(BotSeat);
         person(&mut app, Seat::Spectating);
@@ -472,7 +472,7 @@ mod tests {
     /// Breaks if a person is dropped into a match of bots alone rather than given a new one.
     #[test]
     fn a_person_joining_a_match_of_bots_starts_a_new_match() {
-        let settings = RoundSettings { pre_game_length: 1.0, fill_with_bots: true, bot_only_matches: true, ..default() };
+        let settings = RoundSettings { pre_game_length: 1.0, bot_fill: true, bot_only_matches: true, ..default() };
         let mut app = app(settings);
         app.world_mut().spawn(BotSeat);
         run(&mut app, 2.0);

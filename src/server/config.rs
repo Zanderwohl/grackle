@@ -83,7 +83,7 @@ pub const KEYS: &[Key] = &[
     key("round_days", Kind::Int, "Days a round file is kept."),
     key("slots", Kind::Int, "Players in a round, bots included."),
     key("bots_enabled", Kind::Bool, "Whether any bot is seated."),
-    key("fill_with_bots", Kind::Bool, "Keep the slots nobody has taken filled with bots."),
+    key("bot_fill", Kind::Bool, "Keep the slots nobody has taken filled with bots."),
     key("bot_skill", Kind::Text, "easy, normal, hard or varied."),
     key("bots", Kind::Int, "Bots seated at startup, which stay across rounds."),
     key("time_limit", Kind::Float, "Seconds before a round ends; 0 is no limit."),

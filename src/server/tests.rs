@@ -169,7 +169,7 @@ fn the_server_app_runs_every_system() {
     });
     setup.bots = 3;
     setup.round.bot_only_matches = true;
-    setup.round.fill_with_bots = true;
+    setup.round.bot_fill = true;
     setup.round.pre_game_length = 0.5;
     let (_window_half, server_half) = CrossbeamIo::new_pair();
     let mut server = app(setup, HostIo(server_half));
@@ -214,7 +214,7 @@ fn arena_server(mut setup: ServerSetup, io: HostIo) -> App {
     };
     setup.bots = 4;
     setup.round.bot_only_matches = true;
-    setup.round.fill_with_bots = true;
+    setup.round.bot_fill = true;
     setup.round.pre_game_length = 0.5;
     setup.play_as = Some(crate::common::class::Class::Mercenary);
     let mut server = app(setup, io);

@@ -156,7 +156,7 @@ pub struct Sampled {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
-    RoundStart { t: f32, round: u32, map: String, started: String, slots: u32, fill_with_bots: bool, bot_skill: BotSkill, time_limit: Option<f32>, frag_limit: Option<u32> },
+    RoundStart { t: f32, round: u32, map: String, started: String, slots: u32, bot_fill: bool, bot_skill: BotSkill, time_limit: Option<f32>, frag_limit: Option<u32> },
     /// The first time somebody is seen in the round, and again whenever a bot's temperament is
     /// rolled again.
     Player { t: f32, id: u64, name: String, bot: bool, temperament: Option<Temperament> },
@@ -451,7 +451,7 @@ fn open_the_round(
         map,
         started: now.to_rfc3339(),
         slots: settings.slots,
-        fill_with_bots: settings.fill_with_bots,
+        bot_fill: settings.bot_fill,
         bot_skill: settings.bot_skill,
         time_limit: settings.time_limit,
         frag_limit: settings.frag_limit,

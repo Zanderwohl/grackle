@@ -680,7 +680,7 @@ impl Sort {
 mod tests {
     use super::*;
 
-    const ROUND: &str = r#"{"event":"round_start","t":0.0,"round":3,"map":"arena","started":"2026-11-18T16:38:54.137051-06:00","slots":8,"fill_with_bots":true,"bot_skill":"normal","time_limit":null,"frag_limit":20}
+    const ROUND: &str = r#"{"event":"round_start","t":0.0,"round":3,"map":"arena","started":"2026-11-18T16:38:54.137051-06:00","slots":8,"bot_fill":true,"bot_skill":"normal","time_limit":null,"frag_limit":20}
 {"event":"player","t":0.1,"id":1,"name":"Ann","bot":true,"temperament":{"mind":{"reaction":0.25,"aim":{"error":0.1}}}}
 {"event":"player","t":0.1,"id":2,"name":"Bo","bot":false,"temperament":null}
 {"event":"spawn","t":0.1,"id":1,"at":[0,0,0],"yaw":0}

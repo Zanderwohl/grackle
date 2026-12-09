@@ -12,7 +12,7 @@ use bevy::prelude::*;
 use crate::common::app_mode::AppMode;
 use crate::common::class::{Stance, TALLEST_CLASS_EYE_HEIGHT};
 use crate::common::net::NetSystems;
-use crate::common::round_settings::{BotLevel, BotSkill, BotsAtStartup, RoundSettings};
+use crate::common::round_settings::{BotSkill, BotsAtStartup, RoundSettings};
 use lightyear::prelude::server::ClientOf;
 use lightyear::prelude::Connected;
 use crate::common::damage::{through_armor, Armor, Damageable};
@@ -778,11 +778,10 @@ pub(crate) fn fill_empty_slots(
 }
 
 /// Rolls every bot's mind again when the skill changes, and gives a bot standing in a round its
-/// new one at once rather than at its next life. The console's `bot_level` is forgotten then.
+/// new one at once rather than at its next life.
 fn reroll_for_the_skill(
     mut commands: Commands,
     settings: Res<RoundSettings>,
-    mut level: ResMut<BotLevel>,
     mut last: Local<Option<BotSkill>>,
     seats: Query<Entity, With<BotSeat>>,
     bodies: Query<(Entity, &BotOf)>,
@@ -790,9 +789,6 @@ fn reroll_for_the_skill(
     let skill = settings.bot_skill;
     if last.replace(skill).is_none_or(|was| was == skill) {
         return;
-    }
-    if level.0.is_some() {
-        level.0 = None;
     }
     for seat in &seats {
         let mind = BotMind::temperament(skill);
@@ -817,7 +813,6 @@ impl Plugin for BotPlugin {
         crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         app.init_resource::<RoundSettings>()
-            .init_resource::<BotLevel>()
             .init_resource::<ShowBots>()
             .add_systems(Startup, seat_the_startup_bots)
             .add_systems(Update, (toggle_bot_routes, draw_bot_routes).chain().run_if(in_state(AppMode::Play)))
@@ -915,7 +910,7 @@ mod tests {
     fn empty_slots_fill_with_bots_and_empty_again() {
         use bevy::ecs::system::RunSystemOnce;
         let mut world = World::new();
-        world.insert_resource(RoundSettings { slots: 4, fill_with_bots: true, ..default() });
+        world.insert_resource(RoundSettings { slots: 4, bot_fill: true, ..default() });
         let run = |world: &mut World| {
             world.run_system_once(fill_empty_slots).unwrap();
             world.flush();
@@ -939,11 +934,11 @@ mod tests {
         assert_eq!(count(&mut world), (1, 2), "a filler kept its slot when somebody joined");
         assert!(world.get_entity(body).is_err(), "the filler's body outlived its seat by a frame");
 
-        world.resource_mut::<RoundSettings>().fill_with_bots = false;
+        world.resource_mut::<RoundSettings>().bot_fill = false;
         run(&mut world);
         assert_eq!(count(&mut world), (0, 1), "the fillers stayed with filling off, or the hand-seated bot went");
 
-        world.resource_mut::<RoundSettings>().fill_with_bots = true;
+        world.resource_mut::<RoundSettings>().bot_fill = true;
         world.resource_mut::<RoundSettings>().bots_enabled = false;
         run(&mut world);
         assert_eq!(count(&mut world), (0, 0), "a bot stayed seated with bots switched off");
@@ -955,7 +950,7 @@ mod tests {
         use bevy::ecs::system::RunSystemOnce;
         use crate::common::damage::PlayerId;
         let mut world = World::new();
-        world.insert_resource(RoundSettings { slots: 4, fill_with_bots: true, ..default() });
+        world.insert_resource(RoundSettings { slots: 4, bot_fill: true, ..default() });
         world.insert_resource(OurIdentity(Identity { id: PlayerId(1), seat: Seat::Spectating, color: 0, class: None }));
         world.run_system_once(fill_empty_slots).unwrap();
         world.flush();
@@ -1186,7 +1181,7 @@ mod tests {
         use crate::game::respawn::Seat;
         use bevy::ecs::system::RunSystemOnce;
         let mut world = World::new();
-        world.insert_resource(RoundSettings { slots: 4, fill_with_bots: true, ..default() });
+        world.insert_resource(RoundSettings { slots: 4, bot_fill: true, ..default() });
         let on = |id, team| Identity { id: PlayerId(id), seat: Seat::Playing(Some(team)), color: 0, class: None };
         world.insert_resource(OurIdentity(on(1, Team::Blue)));
         world.spawn((BotSeat, FillsASlot, on(2, Team::Red)));

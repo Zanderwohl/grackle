@@ -423,7 +423,7 @@ mod tests {
     #[test]
     fn a_match_is_opened_once_and_only_for_a_person_playing() {
         use crate::game::respawn::Seat;
-        let settings = RoundSettings { pre_game_length: 6.0, fill_with_bots: true, bot_only_matches: true, frag_limit: None, ..default() };
+        let settings = RoundSettings { pre_game_length: 6.0, bot_fill: true, bot_only_matches: true, frag_limit: None, ..default() };
         let mut app = match_app(settings);
         app.world_mut().spawn(crate::game::bot::BotSeat);
         app.world_mut().insert_resource(OurIdentity(Identity { id: PlayerId(1), seat: Seat::Spectating, color: 0, class: None }));

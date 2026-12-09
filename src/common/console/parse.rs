@@ -30,6 +30,7 @@ pub enum Value {
     Int(i64),
     Float(f64),
     Text(String),
+    Bool(bool),
     /// One for a single value, any number for a list.
     Players(Vec<PlayerArg>),
     Choice(&'static str),
@@ -101,6 +102,13 @@ impl Invocation {
         match self.value(name) {
             Value::Text(value) => value,
             other => panic!("{name} is {other:?}, not text"),
+        }
+    }
+
+    pub fn bool(&self, name: &str) -> bool {
+        match self.value(name) {
+            Value::Bool(value) => *value,
+            other => panic!("{name} is {other:?}, not true or false"),
         }
     }
 
@@ -258,6 +266,11 @@ pub(super) fn value(arg: &Arg, raw: &Raw) -> Result<Value, ParseError> {
         ArgType::Int => text.parse().map(Value::Int).map_err(|_| refused()),
         ArgType::Float => text.parse().ok().filter(|number: &f64| number.is_finite()).map(Value::Float).ok_or_else(refused),
         ArgType::Text => Ok(Value::Text(text.to_owned())),
+        ArgType::Bool => match text.to_ascii_lowercase().as_str() {
+            "true" | "on" | "yes" | "1" => Ok(Value::Bool(true)),
+            "false" | "off" | "no" | "0" => Ok(Value::Bool(false)),
+            _ => Err(refused()),
+        },
         ArgType::Player => player(text).map(|one| Value::Players(vec![one])),
         ArgType::Choice(choices) => {
             choices.iter().find(|choice| choice.eq_ignore_ascii_case(text)).map(|choice| Value::Choice(choice)).ok_or_else(refused)

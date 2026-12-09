@@ -308,7 +308,7 @@ discoverable = "Discoverable over LAN"
 slots = "Slots"
 bots = "Bots"
 bots_enabled = "Bots enabled"
-fill_with_bots = "Fill empty slots with bots"
+bot_fill = "Fill empty slots with bots"
 bot_only_matches = "Allow bot-only matches"
 time = "Time"
 time_limit = "Time limit"
@@ -2719,7 +2719,6 @@ no_such_player = "Nobody is called { name }."
 several_players = "Several players are called { name }."
 not_alive = "{ name } is not alive."
 killed = "Killed { name }."
-bot_level = "Bots now spawn at { level }."
 not_a_client = "{ name } is not a connected client."
 kicked = "Kicked { name }."
 no_live_config = "This game keeps no operators or bans. Host a server to keep them."
@@ -2734,6 +2733,17 @@ banned = "Banned { name }."
 unbanned = "Lifted every ban on { name }."
 not_saved = "Nothing changed, because the list could not be saved: { error }"
 
+
+[console.replies.set]
+bots_enabled_on = "Bots are enabled."
+bots_enabled_off = "Bots are disabled."
+bot_skill = "Bot skill is { skill }."
+bot_fill_on = "Bots fill empty slots."
+bot_fill_off = "Bots do not fill empty slots."
+bot_only_matches_on = "Matches may run with only bots playing."
+bot_only_matches_off = "Matches need a person playing."
+server_name = "Server name is \"{ name }\"."
+server_motd = "Message of the day is \"{ motd }\"."
 [console.commands.help]
 summary = "Lists the commands, or describes one."
 description = "With no command, lists every command with its abbreviations and summary. With a command's name or abbreviation, shows its usage and arguments. A player argument takes a name, @me, @all, or a list such as [Ada, \"Grace Hopper\", @me]."
@@ -2749,12 +2759,47 @@ description = "Kills each named player who is alive. Anybody can kill themself, 
 user = "The player or players to kill."
 method = "damage leaves a whole corpse. explode blows the body apart and hurts whoever is near."
 
-[console.commands.bot_level]
-summary = "Sets the skill bots spawn with."
-description = "Sets the skill each bot's next body spawns with. A bot that is alive keeps its skill until it dies. Changing the bot skill on the Server tab replaces this level. Host and operators only."
+[console.commands.bots_enabled]
+summary = "Turns bots on or off."
+description = "With bots off, every bot leaves and no bot is seated, and a round starts without the nav graph. Host and operators only."
 
-[console.commands.bot_level.args]
-level = "The skill."
+[console.commands.bots_enabled.args]
+enabled = "Whether bots are seated."
+
+[console.commands.bot_skill]
+summary = "Sets the bots' skill."
+description = "Sets the Server tab's bot skill. Every bot rolls its skill again at once, alive or not. Host and operators only."
+
+[console.commands.bot_skill.args]
+skill = "The skill."
+
+[console.commands.bot_fill]
+summary = "Turns filling empty slots with bots on or off."
+description = "While on, a bot takes each slot nobody has taken, and gives it up when somebody joins. Host and operators only."
+
+[console.commands.bot_fill.args]
+enabled = "Whether bots fill empty slots."
+
+[console.commands.bot_only_matches]
+summary = "Allows matches with no person playing."
+description = "While off, no match starts until a person is playing. Host and operators only."
+
+[console.commands.bot_only_matches.args]
+enabled = "Whether a match may run with only bots."
+
+[console.commands.server_name]
+summary = "Sets the server's name."
+description = "Sets the name the server browser lists. A blank name stands for the host's player name. Host and operators only."
+
+[console.commands.server_name.args]
+name = "The name."
+
+[console.commands.server_motd]
+summary = "Sets the message of the day."
+description = "Sets the message the server browser shows. Host and operators only."
+
+[console.commands.server_motd.args]
+motd = "The message."
 
 [console.commands.kick]
 summary = "Disconnects clients."

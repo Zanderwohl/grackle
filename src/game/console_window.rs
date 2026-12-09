@@ -353,7 +353,7 @@ mod tests {
         assert_eq!(typed(&mut console, "help nothing"), None);
         assert_eq!(console.log.last().map(|line| line.kind), Some(Kind::Refusal));
 
-        assert_eq!(typed(&mut console, "bot_level impossible"), None);
+        assert_eq!(typed(&mut console, "bot_skill impossible"), None);
         assert_eq!(console.log.last().map(|line| line.kind), Some(Kind::Refusal));
         assert_eq!(typed(&mut console, "  kill @me "), Some(ConsoleLine("kill @me".into())));
         assert_eq!(console.log.last(), Some(&Line { kind: Kind::Typed, text: get!("console.typed", "line", "kill @me") }));
