@@ -25,7 +25,7 @@ use crate::common::net::NetSystems;
 use crate::common::net_transport::{NetLink, ToEveryLink};
 use crate::common::player_settings::ClientSettings;
 
-/// Before a link that has not been admitted is kicked.
+/// Seconds an unadmitted link has before it is kicked.
 pub const ADMIT_WITHIN_SECONDS: f32 = 10.0;
 
 #[derive(Message, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -51,8 +51,7 @@ pub struct Ticket {
 #[derive(Component, Clone, Copy, Debug, Default)]
 pub struct Admitted;
 
-/// On an admitted link whose ticket checked out: who the account is. The scoreboard and chat read
-/// the name through the link's [`ClientSettings`], which this keeps in step.
+/// On a link whose ticket checked out. Its name replaces the one in the link's [`ClientSettings`].
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct Verified {
     pub issuer: String,
@@ -68,12 +67,11 @@ struct Cleared;
 #[derive(Component)]
 struct PendingTicket(String);
 
-/// Seconds a link has waited to be admitted, each frame counting at most a tenth of a second, so a
-/// stalled host frame does not age it past the limit at once.
+/// Seconds waited for admission, at most a tenth of a second a frame, so one stalled frame does
+/// not use up the limit.
 #[derive(Component, Default)]
 struct JoinClock(f32);
 
-/// The server's auth: what its config says and the service's keys.
 #[derive(Resource)]
 pub struct ServerAuth {
     pub config: AuthConfig,
@@ -98,8 +96,7 @@ impl Plugin for JoinPlugin {
         app.register_message::<ServerHello>().add_direction(NetworkDirection::ServerToClient);
         app.register_message::<Ticket>().add_direction(NetworkDirection::ClientToServer);
         app.init_resource::<ClientJoin>().add_message::<NeedsAccount>().add_message::<TicketFetched>();
-        // The server app inserts its own before its plugins; a server stood up any other way, as
-        // in tests, believes names and signs with a key made for the run.
+        // The server app inserts its own first; elsewhere, as in tests, auth is inactive.
         if !app.world().contains_resource::<ServerAuth>() {
             app.insert_resource(ServerAuth::new(AuthConfig::Inactive));
         }
@@ -116,8 +113,7 @@ impl Plugin for JoinPlugin {
     }
 }
 
-/// The host's link is left out: it has no netcode timeout either, since a window frame can stall
-/// for seconds.
+/// Not the host's link, which has no netcode timeout either: a window frame can stall for seconds.
 fn start_the_clock(
     mut commands: Commands,
     joined: Query<Entity, (With<ClientOf>, Added<Connected>, Without<Admitted>)>,
@@ -254,7 +250,7 @@ fn admit(
     }
 }
 
-/// A verified link's name is its account's, whatever its settings say.
+/// For settings stored before the link was verified; `take_client_settings` covers later ones.
 fn keep_verified_names(mut links: Query<(&Verified, &mut ClientSettings), Or<(Changed<ClientSettings>, Added<Verified>)>>) {
     for (verified, mut settings) in &mut links {
         if settings.0.name != verified.name {

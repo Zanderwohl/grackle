@@ -28,9 +28,8 @@ pub struct NetLink;
 #[derive(Resource, Debug, Clone)]
 pub struct ListenFailed(pub String);
 
-/// Sends to the server's clients that have finished the handshake and been admitted
-/// ([`crate::common::auth::join`]). A link that has not finished the handshake has no channels, so
-/// a message sent to it is an error in the log every frame.
+/// Sends to admitted clients ([`crate::common::auth::join`]). A link that has not finished the
+/// handshake has no channels, and a message to it logs an error every frame.
 pub type ToClients<'w, 's> = ServerMultiMessageSender<'w, 's, (With<ClientOf>, With<crate::common::auth::join::Admitted>)>;
 
 /// Sends to every client that has finished the handshake, admitted or not: for the server's hello

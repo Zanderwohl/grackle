@@ -34,7 +34,6 @@ pub enum Answer {
     /// `token` says which session was asked about, since the account may be signed in again meanwhile.
     Me { url: AuthUrl, token: String, result: Result<AccountInfo, CallError> },
     WebCode { url: AuthUrl, result: Result<String, CallError> },
-    /// A join ticket for the server whose audience was asked for.
     Ticket { url: AuthUrl, result: Result<String, CallError> },
 }
 

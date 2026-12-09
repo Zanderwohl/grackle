@@ -251,7 +251,7 @@ fn take_client_settings(
     for (link, mut receiver, verified) in &mut links {
         if let Some(latest) = receiver.receive().last() {
             let mut settings = latest.cleaned();
-            // An account's name, not the one the client sends, from the first frame anything reads it.
+            // The account's name, before any system reads the client's own.
             if let Some(verified) = verified {
                 settings.name = verified.name.clone();
             }

@@ -41,8 +41,7 @@ pub const MAP_CHARS: usize = 48;
 pub const MODE_CHARS: usize = 16;
 /// `CARGO_PKG_VERSION`, such as `0.10.12-alpha.3`.
 pub const BUILD_CHARS: usize = 16;
-/// An auth service's URL, which is ASCII (an international host is in its ASCII form), so this is
-/// bytes too: `https://` and a host name of 80 characters.
+/// An auth service's URL, which is ASCII, so this is bytes too: `https://` and an 80-character host.
 pub const AUTH_CHARS: usize = 96;
 
 const QUESTION_MAGIC: [u8; 4] = *b"GRKQ";
@@ -82,11 +81,10 @@ pub struct Reply {
     pub people: u16,
     pub slots: u16,
     pub bots_enabled: bool,
-    /// The auth service whose sign-ins the server accepts, as an `AuthUrl`'s text; `None` is
-    /// inactive. A URL past [`AUTH_CHARS`] is sent as `None` rather than cut, since a cut URL is
-    /// another service.
+    /// The auth service's URL; `None` is inactive. One past [`AUTH_CHARS`] is sent as `None`,
+    /// since a cut URL is another service.
     pub auth: Option<String>,
-    /// The server's public key, which its join tickets name.
+    /// The server's public key, the audience of its join tickets.
     pub server_key: [u8; 32],
 }
 
