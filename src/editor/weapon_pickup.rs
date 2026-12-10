@@ -54,7 +54,7 @@ pub struct WeaponPickup {
     weapon: String,
     #[serde(default = "default_respawn")]
     respawn: crate::common::field::Field<f32>,
-    /// A share of a full load, 0 to 1, though the inspector shows a percentage.
+    /// A share of a full load, 0 to 1.
     #[serde(default = "default_ammo")]
     ammo: crate::common::field::Field<f32>,
     #[serde(default = "tf2")]
@@ -117,7 +117,7 @@ impl FeatureTrait for WeaponPickup {
         changed |= crate::common::field_edit::number_edit(ui, &mut self.respawn, &label, crate::common::field_edit::Look::seconds().range(0.0..=600.0));
 
         let label = get!("editor.features.weapon_pickup.ammo");
-        changed |= crate::common::field_edit::number_edit(ui, &mut self.ammo, &label, crate::common::field_edit::Look::default().suffix("%").scale(100.0).range(0.0..=100.0));
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.ammo, &label, crate::common::field_edit::Look::default().range(0.0..=1.0));
 
         egui::ComboBox::from_label(get!("editor.features.weapon_pickup.style"))
             .selected_text(self.style.name())

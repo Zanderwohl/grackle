@@ -115,6 +115,9 @@ impl<T: Wants> Field<T> {
     /// Keeps the last value until the next [`Field::update`], so a feature does not jump while an
     /// expression is typed.
     pub fn set_source(&mut self, source: impl Into<String>) {
+        if let Some(literal) = self.literal() {
+            self.resolved = Some(literal);
+        }
         self.source = source.into();
     }
 
@@ -604,6 +607,13 @@ mod tests {
             .with("story", Value::Number(4.0))
             .with("corner", Value::numbers(&[1.0, 0.0, 2.0]).unwrap())
             .with("label", Value::Text("hall".into()))
+    }
+
+    #[test]
+    fn bad_text_keeps_the_number_it_replaced() {
+        let mut field = Field::of(&250_000.0f32);
+        field.set_source("abc");
+        assert_eq!(field.value(), Some(250_000.0));
     }
 
     #[test]

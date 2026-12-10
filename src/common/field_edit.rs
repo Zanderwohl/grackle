@@ -46,15 +46,15 @@ impl Look {
     }
 
     pub fn meters() -> Self {
-        Look::default().suffix(" m")
+        Look::default().suffix(crate::get!("editor.units.meters"))
     }
 
     pub fn seconds() -> Self {
-        Look::default().suffix(" s")
+        Look::default().suffix(crate::get!("editor.units.seconds"))
     }
 
     pub fn degrees() -> Self {
-        Look::default().suffix("\u{b0}")
+        Look::default().suffix(crate::get!("editor.units.degrees"))
     }
 
     fn clamp(&self, shown: f64) -> f64 {
@@ -172,6 +172,10 @@ enum Edit {
 fn number_box(ui: &mut egui::Ui, text: &str, value: Option<f64>, whole: bool, look: &Look) -> Option<Edit> {
     let id = ui.next_auto_id();
     let text_id = id.with("text");
+    // Text left from a box whose text field stopped being drawn (another feature selected) is dropped.
+    if ui.data(|data| data.get_temp::<String>(id).is_some()) && !ui.memory(|memory| memory.has_focus(text_id)) {
+        ui.data_mut(|data| data.remove::<String>(id));
+    }
     if let Some(mut editing) = ui.data(|data| data.get_temp::<String>(id)) {
         let response = ui.add(
             egui::TextEdit::singleline(&mut editing).id(text_id).font(egui::TextStyle::Monospace).desired_width(BOX_WIDTH * 1.5),
@@ -229,7 +233,7 @@ pub fn number_edit<T: Number>(ui: &mut egui::Ui, field: &mut Field<T>, label: &s
 
 /// The number box alone, for a caller that lays out its own label.
 pub fn number_field<T: Number>(ui: &mut egui::Ui, field: &mut Field<T>, look: &Look) -> bool {
-    let literal = field.literal().map(|value| look.clamp(value.to_shown() * look.scale));
+    let literal = field.literal().map(|value| value.to_shown() * look.scale);
     let text = match literal {
         Some(shown) => number_text(shown),
         None => field.source().to_owned(),
@@ -247,9 +251,12 @@ pub fn number_field<T: Number>(ui: &mut egui::Ui, field: &mut Field<T>, look: &L
             true
         }
         Some(Edit::Typed(text)) => {
+            // A fraction typed into a count is kept as text, so its problem is shown.
             match text.trim().parse::<f64>() {
-                Ok(shown) => *field = Field::of(&T::from_shown(unsigned_zero(look.clamp(shown) / look.scale))),
-                Err(_) => field.set_source(text.trim()),
+                Ok(shown) if !T::WHOLE || shown.fract() == 0.0 => {
+                    *field = Field::of(&T::from_shown(unsigned_zero(look.clamp(shown) / look.scale)))
+                }
+                _ => field.set_source(text.trim()),
             }
             true
         }

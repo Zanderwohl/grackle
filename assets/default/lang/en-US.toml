@@ -4,6 +4,11 @@ name = "English"
 [editor]
 title_special = "{ game } Grackle Level Editor"
 
+[editor.units]
+meters = " m"
+seconds = " s"
+degrees = "°"
+
 [viewport]
 free = "Freecam"
 front = "Front"
