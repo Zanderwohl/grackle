@@ -74,6 +74,7 @@ pub mod player_loadouts;
 pub mod movement_rules;
 pub mod grid;
 pub mod palette;
+pub mod path_texture;
 pub mod postcard_print;
 pub mod postcard_sync;
 pub mod sky;

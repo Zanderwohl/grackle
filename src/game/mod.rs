@@ -46,6 +46,7 @@ pub mod damage;
 pub mod damage_direction;
 pub mod death;
 pub mod decal;
+pub mod path_texture;
 pub mod flame_jet;
 pub mod hud_fire;
 pub mod gib_blood;

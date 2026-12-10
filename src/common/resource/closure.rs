@@ -209,7 +209,7 @@ mod tests {
             "bodies/raptor.toml",
             "taunts.toml",
             "weapons/rocket_launcher.toml",
-            "props/rocket_launcher.gpp",
+            "props/flash.gpp",
             "icons/kill_rocket.svg",
             "rigs/raptor.toml",
             "animations/idle.gpa",
@@ -222,7 +222,7 @@ mod tests {
         let arena = closure.manifest.get(&path("blueprints/arena.gmb")).unwrap();
         assert_eq!(arena.pack, "default");
         assert_eq!(arena.authors, vec!["Claude".to_owned()], "a map is credited by its own authors");
-        let launcher = closure.manifest.get(&path("props/rocket_launcher.gpp")).unwrap();
+        let launcher = closure.manifest.get(&path("props/flash.gpp")).unwrap();
         assert_eq!(launcher.authors, vec!["The Grackle contributors".to_owned()], "a prop is credited by its pack");
     }
 

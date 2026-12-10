@@ -196,19 +196,12 @@ pub fn mesh(faces: &[Face], grain: Option<&Grain>, lightmap_uv: impl Fn(usize, V
 
     for (index, face) in faces.iter().enumerate() {
         let normal = face.plane.normal;
-        let flat = normal.abs();
         let axes = grain.map(|grain| grain.axes(normal));
         let uv = |p: Vec3| -> [f32; 2] {
-            let (u, v) = if let Some((u, v)) = axes {
-                (p.dot(u), p.dot(v))
-            } else if flat.x >= flat.y && flat.x >= flat.z {
-                (p.z, -p.y)
-            } else if flat.y >= flat.z {
-                (p.x, p.z)
-            } else {
-                (p.x, -p.y)
-            };
-            [u / MATERIAL_TILE_METERS, v / MATERIAL_TILE_METERS]
+            match axes {
+                Some((u, v)) => [p.dot(u) / MATERIAL_TILE_METERS, p.dot(v) / MATERIAL_TILE_METERS],
+                None => world_uv(normal, p),
+            }
         };
         let base = positions.len() as u32;
         for vertex in &face.vertices {
@@ -234,6 +227,21 @@ pub fn mesh(faces: &[Face], grain: Option<&Grain>, lightmap_uv: impl Fn(usize, V
         mesh.generate_tangents().expect("a room's faces have tangents");
     }
     mesh
+}
+
+/// `point`'s texture coordinates on a face facing `normal`, with no [`Grain`]: in material tiles
+/// across the face's two widest world axes, `v` running down a wall. Anything drawn over a wall
+/// that should line up with its tiling uses this.
+pub fn world_uv(normal: Vec3, point: Vec3) -> [f32; 2] {
+    let flat = normal.abs();
+    let (u, v) = if flat.x >= flat.y && flat.x >= flat.z {
+        (point.z, -point.y)
+    } else if flat.y >= flat.z {
+        (point.x, point.z)
+    } else {
+        (point.x, -point.y)
+    };
+    [u / MATERIAL_TILE_METERS, v / MATERIAL_TILE_METERS]
 }
 
 /// [`mesh`] once per [`RoomSlot`], each slot sorted by its faces' inward

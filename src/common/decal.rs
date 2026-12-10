@@ -133,7 +133,7 @@ pub fn cut(projection: &Projection, faces: &[Face], atlas: &Atlas, takes: impl F
 }
 
 /// The part of a convex polygon where `inside` is not negative (Sutherland–Hodgman).
-fn clip(polygon: &[Vec3], inside: impl Fn(Vec3) -> f32) -> Vec<Vec3> {
+pub(crate) fn clip(polygon: &[Vec3], inside: impl Fn(Vec3) -> f32) -> Vec<Vec3> {
     let mut kept = Vec::with_capacity(polygon.len() + 2);
     for (i, &a) in polygon.iter().enumerate() {
         let b = polygon[(i + 1) % polygon.len()];

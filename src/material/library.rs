@@ -44,7 +44,7 @@ pub fn default_material(slot: RoomSlot) -> &'static str {
 /// texture-graph's normals are +Y down the image (`n.y = -dh/drow`, DirectX's way) and Bevy's
 /// bitangent points up it, so they are flipped. Unflipped, every bump is lit from the wrong side;
 /// `texture_graph_normals_face_uphill_on_a_wall` is what decides this.
-const FLIP_NORMAL_MAP_Y: bool = true;
+pub(crate) const FLIP_NORMAL_MAP_Y: bool = true;
 
 pub struct LibraryEntry {
     pub material: Handle<StandardMaterial>,
@@ -100,6 +100,11 @@ impl MaterialLibrary {
         self.entries.contains_key(name)
             || self.baking.as_ref().is_some_and(|(baking, _)| baking == name)
             || self.queue.iter().any(|queued| queued == name)
+    }
+
+    /// `name` was looked for and is not there, or would not bake.
+    pub fn missing(&self, name: &str) -> bool {
+        matches!(self.entries.get(name), Some(None))
     }
 
     /// Queues `name` to be baked, behind whatever is queued already, unless it is baked, queued

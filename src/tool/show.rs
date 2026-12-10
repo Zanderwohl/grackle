@@ -61,7 +61,7 @@ impl GizmoVisibility {
             "trigger" => self.triggers,
             "block" | "footprint_block" => self.blocks,
             "stairs" => self.stairs,
-            "path" => self.paths,
+            "path" | "path_texture" => self.paths,
             _ => false,
         }
     }

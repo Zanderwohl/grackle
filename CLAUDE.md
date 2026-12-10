@@ -3378,6 +3378,19 @@ removes. Its **Edit** takes up the Path tool again from the path's end
 (`MapWizard::extend_path`), so new spans join the same feature, and a click on
 its start closes it; a loop cannot be extended.
 
+**Path Texture** ([`src/editor/path_texture.rs`](src/editor/path_texture.rs),
+[`src/common/path_texture.rs`](src/common/path_texture.rs),
+[`src/game/path_texture.rs`](src/game/path_texture.rs),
+[documentation/path-textures.md](documentation/path-textures.md)), beside Path in the toolbar, lays
+a material or role over the floor in a band round a path's `PathLine`: full `strength` out to its
+radius, fading to nothing over its feather, the edge moved by world-space noise (`breakup`). Each
+room it reaches gets one blended piece cut from its baked faces into cells a third of the feather
+across, each vertex's alpha its opacity, lit by the room's lightmap through the decals'
+`light_decals` (`Charted`, `PaintedOn`, `Lit`). A point is measured only from the line within
+0.6 m of its height, so a band on a bridge leaves the floor under it alone. It is recut a second
+after the latest change to it, its line, or a room it reaches; a slot painted sky or pit takes
+none. Drawing only: the server app does not add `PathTexturePlugin`.
+
 **Path Walkers** ([`src/editor/path_walkers.rs`](src/editor/path_walkers.rs),
 [`src/game/path_walker.rs`](src/game/path_walker.rs)), in the toolbar's animation group, is
 the one consumer so far: picked onto a path, it sends a bot down it every few seconds in a round,

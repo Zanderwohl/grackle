@@ -37,6 +37,7 @@ When an icon ships, check its box.
 | [x] | `runner` | Running human figure, side-on | Animation Display |
 | [x] | `two_runners` | Two running human figures, side-on | Animation Grid |
 | [x] | `runner_on_path` | A running figure over a dashed curve | Path Walkers |
+| [x] | `band_along_curve` | An S-curve drawn as a solid band inside a fainter, wider one | Path Texture |
 | [x] | `triangular_prism` | Triangular prism, outline only, lying on one rectangular side, rear lines thinner | Prism |
 | [x] | `cone` | Cone resting on its flat base, outline only | Cone |
 | [x] | `sphere_shine` | Circle with a specular highlight, outline only | Sphere |

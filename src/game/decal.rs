@@ -66,10 +66,14 @@ pub struct Transient {
 #[derive(Component, Default)]
 pub struct Lit;
 
+/// Which lightmap layout of the room it is [`PaintedOn`] its `UV_1` charts: that room's
+/// `BakedRoomGeometry::faces_hash` when it was cut. A [`Lit`] mesh with both takes the room's
+/// lightmap while the two agree.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Charted(pub u64);
+
 #[derive(Component)]
 pub struct DecalPiece {
-    /// The layout its `UV_1` charts.
-    faces_hash: u64,
     /// Each vertex's alpha as cut, before any fading.
     alphas: Vec<f32>,
     /// The fade step last written to the mesh, out of [`FADE_STEPS`]; writing every frame would
@@ -218,7 +222,7 @@ fn multiplied_material(image: Handle<Image>) -> StandardMaterial {
 }
 
 /// On top of each piece's lift off its wall.
-const DEPTH_BIAS: f32 = 8.0;
+pub(crate) const DEPTH_BIAS: f32 = 8.0;
 
 /// A decoded picture with a full mip chain, sampled trilinear: a hole 10 cm across seen from
 /// across a room is a few texels of a 128-texel picture, and without mips it sparkles.
@@ -433,7 +437,8 @@ fn cut_decals(
             }
             any = true;
             let mut spawned = commands.spawn((
-                DecalPiece { faces_hash: *faces_hash, alphas: piece.colors.iter().map(|c| c[3]).collect(), faded: FADE_STEPS },
+                Charted(*faces_hash),
+                DecalPiece { alphas: piece.colors.iter().map(|c| c[3]).collect(), faded: FADE_STEPS },
                 DecalPieceOf(root),
                 PaintedOn(room),
                 Mesh3d(meshes.add(piece.mesh())),
@@ -497,15 +502,16 @@ fn follow_rebakes(
     }
 }
 
-/// Every frame, as `attach_lightmaps` does for walls, through the same [`keep_lightmap`].
-fn light_decals(
+/// Every frame, as `attach_lightmaps` does for walls, through the same [`keep_lightmap`]: decal
+/// pieces and path texture pieces alike.
+pub fn light_decals(
     mut commands: Commands,
     sun: Option<Res<SunBake>>,
-    mut pieces: Query<(Entity, &DecalPiece, &PaintedOn, &mut MeshMaterial3d<StandardMaterial>, Option<&Lightmap>), With<Lit>>,
+    mut pieces: Query<(Entity, &Charted, &PaintedOn, &mut MeshMaterial3d<StandardMaterial>, Option<&Lightmap>), With<Lit>>,
     bakes: Query<&BakedRoomGeometry>,
 ) {
-    for (entity, piece, painted, mut material, drawn) in &mut pieces {
-        let wanted = sun.as_ref().zip(bakes.get(painted.0).ok()).and_then(|(sun, baked)| sun.light_for(baked.room, piece.faces_hash));
+    for (entity, charted, painted, mut material, drawn) in &mut pieces {
+        let wanted = sun.as_ref().zip(bakes.get(painted.0).ok()).and_then(|(sun, baked)| sun.light_for(baked.room, charted.0));
         keep_lightmap(&mut commands, entity, wanted, drawn, &mut material);
     }
 }
@@ -789,6 +795,29 @@ fn warm_up_decals(
             piece.insert(Lightmap { image: lightmap.clone(), uv_rect: Rect::new(0.0, 0.0, 1.0, 1.0), bicubic_sampling: false });
         }
     }
+    // A path texture's piece: a library material's three maps, blended, with tangents, lit.
+    let stamp = point.mesh().with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, vec![[1.0, 0.0, 0.0, 1.0]; 3]);
+    let map = images.add(Image::default());
+    let library_like = StandardMaterial {
+        base_color_texture: Some(map.clone()),
+        perceptual_roughness: 1.0,
+        metallic: 1.0,
+        metallic_roughness_texture: Some(map.clone()),
+        normal_map_texture: Some(map),
+        flip_normal_map_y: crate::material::library::FLIP_NORMAL_MAP_Y,
+        ..default()
+    };
+    commands.spawn((
+        crate::game::warm_up::WarmUp,
+        Mesh3d(meshes.add(stamp)),
+        MeshMaterial3d(materials.add(crate::game::path_texture::blended(&library_like))),
+        Lightmap { image: lightmap, uv_rect: Rect::new(0.0, 0.0, 1.0, 1.0), bicubic_sampling: false },
+        layer,
+        NoFrustumCulling,
+        NotShadowCaster,
+        Transform::default(),
+        Visibility::default(),
+    ));
 }
 
 /// On entering and leaving Play: transient marks belong to a round.
