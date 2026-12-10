@@ -63,6 +63,18 @@ impl<T: Wants + PartialEq> PartialEq for Field<T> {
     }
 }
 
+impl<T: Wants + PartialEq> Eq for Field<T> {}
+
+/// Consistent with `eq`: every literal hashes alike, since two equal values may be written
+/// differently (`0` and `-0`), and anything else hashes as its text.
+impl<T: Wants> std::hash::Hash for Field<T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        if self.literal().is_none() {
+            self.source.hash(state);
+        }
+    }
+}
+
 impl<T: Wants> Default for Field<T>
 where
     T: Default,
@@ -79,6 +91,11 @@ impl<T: Wants> Field<T> {
 
     pub fn of(value: &T) -> Self {
         Field::new(value.write())
+    }
+
+    /// An expression whose value is already known, as a pick's is, so it stands before it resolves.
+    pub fn known(source: impl Into<String>, value: T) -> Self {
+        Field { source: source.into(), resolved: Some(value), wants: PhantomData }
     }
 
     pub fn source(&self) -> &str {
@@ -217,6 +234,14 @@ impl<E: Env> Env for InDegrees<'_, E> {
     fn function(&self, name: &str) -> Option<&std::sync::Arc<Program>> {
         self.0.function(name)
     }
+
+    fn is_object(&self, name: &str) -> bool {
+        self.0.is_object(name)
+    }
+
+    fn member(&self, name: &str, chain: &[birdbrain::Member]) -> Option<&Value> {
+        self.0.member(name, chain)
+    }
 }
 
 impl<E: Types> Types for InDegrees<'_, E> {
@@ -230,6 +255,14 @@ impl<E: Types> Types for InDegrees<'_, E> {
 
     fn ty(&self, name: &str) -> Option<Type> {
         self.0.ty(name)
+    }
+
+    fn is_object(&self, name: &str) -> bool {
+        self.0.is_object(name)
+    }
+
+    fn member_ty(&self, name: &str, chain: &[birdbrain::Member]) -> Option<Type> {
+        self.0.member_ty(name, chain)
     }
 }
 
@@ -312,6 +345,12 @@ impl AnyField for ValueField {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
+
+    fn rewrite(&mut self, rewrite: &dyn Fn(&str) -> Option<String>) -> bool {
+        let Some(renamed) = rewrite(self.expression()) else { return false };
+        self.source = renamed;
+        true
+    }
 }
 
 impl Serialize for ValueField {
@@ -342,6 +381,9 @@ pub trait AnyField {
     /// [`Field::fall_back_on`] a field of the same type; any other is ignored.
     fn fall_back_on(&mut self, other: &dyn AnyField);
     fn as_any(&self) -> &dyn std::any::Any;
+    /// Replaces its expression with what `rewrite` makes of it, keeping its value. False if
+    /// `rewrite` changed nothing.
+    fn rewrite(&mut self, rewrite: &dyn Fn(&str) -> Option<String>) -> bool;
 }
 
 impl<T: Wants + Clone + 'static> AnyField for Field<T> {
@@ -367,6 +409,12 @@ impl<T: Wants + Clone + 'static> AnyField for Field<T> {
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    fn rewrite(&mut self, rewrite: &dyn Fn(&str) -> Option<String>) -> bool {
+        let Some(renamed) = self.expression().and_then(rewrite) else { return false };
+        self.source = format!("={renamed}");
+        true
     }
 
     fn has_value(&self) -> bool {
@@ -615,6 +663,11 @@ impl Wants for Vec2 {
     fn serialize_literal<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serialize_point("Vec2", &self.to_array(), serializer)
     }
+}
+
+/// A point as an expression reads it: a tuple of three numbers.
+pub fn vec3_value(point: Vec3) -> Value {
+    Value::Tuple(point.to_array().iter().map(|component| Value::Number(*component as f64)).collect())
 }
 
 impl Wants for Vec3 {

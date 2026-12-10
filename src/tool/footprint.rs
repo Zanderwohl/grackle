@@ -219,10 +219,10 @@ mod tests {
         let mut timeline = FeatureTimeline::default();
         let anchor = timeline.apply_feature(Box::new(GlobalPoint::new(5.0, 1.5, 1.0)));
         let mut draft = drawn(&[(0.0, 0.0), (4.0, 0.0)]);
-        draft.push(Vec3::new(5.0, 1.5, 1.0), PointRef::reference(anchor));
+        draft.push(Vec3::new(5.0, 1.5, 1.0), timeline.point(anchor, "", Vec3::ZERO));
         draft.push(at(0.0, 4.0), PointRef::absolute(0.0, 1.5, 4.0));
         let room = draft.finish(3.0, timeline.features_map()).unwrap();
-        assert_eq!(room.parent_ids(), vec![anchor]);
+        assert!(room.point_refs().iter().any(|point| point.base.as_ref().is_some_and(|base| base.source() == "=point_0")));
         assert_eq!(room.rooms().len(), 1, "{:?}", room.problems());
     }
 

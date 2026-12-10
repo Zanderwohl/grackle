@@ -1442,8 +1442,12 @@ it in the same undo step (`PropEditor::add_pair`), so a sketch can go straight
 on a face.
 
 **A reference is typed by what it is, not where it came from**
-([`refs.rs`](src/prop/refs.rs)): a `PointRef` is a corner, a sketch point or a
-datum point; a `CurveRef` an edge, a sketch's line, an origin axis (drawn
+([`refs.rs`](src/prop/refs.rs)): a `PointRef` is a corner, a sketch point, a
+datum point or an expression (`=Sketch[4]`, `=Point`), which is what a tool
+writes for a sketch or datum point it was given (`FeatureOp::name_points`,
+naming the feature apart from any other first); a prop's sketches and datum
+points are bound by name for the features below them, resolved in extra passes
+only while some field reads one (`evaluate_with`); a `CurveRef` an edge, a sketch's line, an origin axis (drawn
 across the origin planes for that reason) or a datum axis; a `DirectionRef` a
 straight curve or a plane's or flat face's normal; `PathRef` curves joined end
 to end; `AnyRef` any of them. Each resolves through `Resolve` against one
@@ -4993,17 +4997,28 @@ trait object. Implementors today: `GlobalPoint`, `GracklePointLight`,
 `EditorRoom`, `FootprintRoom`, `FootprintBlock`, `EditorTrigger`, `EditorBlock`, `EditorStairs`, `SpawnPoint`, `SpectatorCamera`, `EditorDecal`, `Prop`, `WeaponPickup`,
 `AnimationDisplay`, `AnimationGrid`, `PathWalkers`, `Mirror` and `EditorPath`.
 
-A feature does not store bare coordinates. It stores `PointRef`s, which are
-per-axis absolute-or-relative references to *another feature's named point*.
-That is what makes edits cascade: move a point and every room anchored to it
-follows. Consequences to respect when adding a feature type:
+A feature does not store bare coordinates. It stores `PointRef`s, each three
+axes, absolute or relative, and an optional **base**: an expression reading
+another feature's point by that feature's name, such as `=hall.bottom_center`,
+`` =`Main Hall`.max `` or `=route[3]`
+([documentation/named-points.md](documentation/named-points.md)). That is what
+makes edits cascade: move a point and every room anchored to it follows. Every
+feature has a name (by default its kind and id, `room_3`), and its node in the
+timeline's plan defines that name and binds its points (`Feature::binding`), so
+a base orders its feature after the one it reads, as any expression does. A
+feature whose only point is its center is that point (`=origin`). Picking a
+point writes a base (`PointRef::on`, `FeatureTimeline::point`); renaming a
+feature rewrites every expression that reads it, and refuses a name in use.
+Consequences to respect when adding a feature type:
 
-- Implement `parent_ids()` and `resolve_references()` honestly. `FeatureTimeline`
-  resolves in dependency order and will silently produce stale geometry if a
-  feature under-reports its parents.
-- `available_point_keys()` is what the Retarget tool offers; a point you don't
-  publish there cannot be referenced.
-- A `PointRef` cannot name its own feature — that is a cycle. A room's far
+- Implement `resolve_references()` honestly, and `parent_ids()` only for
+  features named by id (a Mirror's sources): a base's feature is found from
+  its reads.
+- `available_point_keys()` is what an expression and the Retarget tool can
+  read, each key's member written by `member_chain` (`key_chain`:
+  `bottom_plane_center` is `bottom_center`, `node#3` is `[3]`); a point you
+  don't publish there cannot be referenced.
+- A `PointRef` cannot read its own feature — that is a cycle. A room's far
   corner can still be measured from its own min (`MaxBase::OwnMin`, which is
   what the Room tool draws unless Shift picks another point): the base lives
   beside the `PointRef`, and the Retarget tool and the corner's dropdown offer
@@ -5017,15 +5032,13 @@ follows. Consequences to respect when adding a feature type:
   anything that is the map must not be. Add the new type to
   `one_of_every_feature` at the bottom of [`save.rs`](src/editor/save.rs);
   `every_feature_type_survives_a_save_and_load` is the test that notices.
-- **List every `PointRef` in `point_refs`.** A point that stops resolving —
-  its feature deleted, or a Mirror's copy gone — leaves its feature where it
-  was, and `PointRef::unresolved` is the only sign: it turns the row orange
-  in the Features panel and puts a line under the point in the inspector. One
-  left out is a failure nobody sees; `every_point_ref_is_listed` counts them
-  against the serialized form.
-- **A Mirror offers its copies' points** as `{source}@{image}/{key}`, so a
-  feature after it can stand on a copy's corner. A key naming a copy that no
-  longer stands does not resolve.
+- **List every `PointRef` in `point_refs`.** Its base is resolved with the
+  feature's fields, and a point not listed is never resolved;
+  `every_point_ref_is_listed` counts them against the serialized form. A base
+  that stops resolving — its feature deleted, or a Mirror's copy gone — is a
+  field problem, and the feature stays where it last stood.
+- **A Mirror's copies are read under it**: `` =mirror_2.hall[1].min `` is the
+  first copy of `hall`'s min, and renaming `hall` rewrites that too.
 - **Kinds that share a shape transmogrify**: a room, block and trigger are one
   box, and a footprint and footprint block one drawing
   ([`transmogrify.rs`](src/editor/transmogrify.rs), one family each). The

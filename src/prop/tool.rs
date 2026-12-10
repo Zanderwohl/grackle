@@ -416,7 +416,7 @@ pub fn jump(active: &mut ActiveTool, editor: &mut PropEditor, evaluated: &Evalua
         Some(task @ Task::Repick { feature, field }) if field != to => {
             let filled = fill(task, editor.picks(), &active.marks, editor.doc(), evaluated);
             let references_now: Option<Vec<Pick>> =
-                repicked(editor.doc(), feature, field).map(|field| field.refs.iter().flat_map(picks_of).collect());
+                repicked(editor.doc(), feature, field).map(|field| field.refs.iter().flat_map(|reference| picks_of(editor.doc(), feature, reference)).collect());
             let changed = references_now.as_ref() != filled.has.first();
             if changed && is_ready(task, &filled, editor.doc(), evaluated) {
                 finish(task, &filled, editor, evaluated, session);
@@ -505,7 +505,7 @@ pub fn sections(task: Task, filled: &Filled, marks: &Marks, doc: &PropDoc, evalu
                         title: get!(f.label),
                         picks: match live {
                             true => filled.has.first().cloned().unwrap_or_default(),
-                            false => f.refs.iter().flat_map(picks_of).collect(),
+                            false => f.refs.iter().flat_map(|reference| picks_of(doc, feature, reference)).collect(),
                         },
                         live,
                         current: live,
@@ -559,7 +559,7 @@ pub fn start(
         Task::Repick { feature, field } => {
             let preloaded = repicked(editor.doc(), feature, field)
                 .filter(|field| matches!(field.slot.kind, slot::Kind::Bodies(_) | slot::Kind::Path))
-                .map(|field| field.refs.iter().flat_map(picks_of).collect())
+                .map(|field| field.refs.iter().flat_map(|reference| picks_of(editor.doc(), feature, reference)).collect())
                 .unwrap_or_default();
             editor.set_picks(preloaded);
             active.set(Some(task));
@@ -602,10 +602,11 @@ pub fn would_make(active: &ActiveTool, editor: &PropEditor, evaluated: &Evaluate
     Some((draft.features, id))
 }
 
-/// The picks that name `reference`.
-fn picks_of(reference: &AnyRef) -> Vec<Pick> {
+/// The picks that name `reference`, a field of feature `of`.
+fn picks_of(doc: &PropDoc, of: PropFeatureId, reference: &AnyRef) -> Vec<Pick> {
     match reference {
         AnyRef::Path(path) => path.curves.iter().map(Pick::of_curve).collect(),
+        AnyRef::Point(crate::prop::refs::PointRef::Expression { base }) => doc.pick_of_expression(of, base.source()).into_iter().collect(),
         other => Pick::of_any(other).into_iter().collect(),
     }
 }
@@ -808,9 +809,15 @@ fn ending_direction(curve: &Curve3) -> Vec3 {
 
 /// Adds what a construction makes, with a plane feature first for each face
 /// standing in for a plane, as one undo step.
-pub fn add_making(editor: &mut PropEditor, making: &Making) -> PropFeatureId {
+pub fn add_making(editor: &mut PropEditor, making: &Making, evaluated: &Evaluated) -> PropFeatureId {
     let faces = making.faces().into_iter().map(plane_through_face).collect();
-    editor.add_chain(faces, |_, planes| Some(making.op(planes))).expect("always built")
+    editor
+        .add_chain(faces, |doc, planes| {
+            let mut op = making.op(planes);
+            doc.name_points(&mut op, &evaluated.scope());
+            Some(op)
+        })
+        .expect("always built")
 }
 
 fn finish(task: Task, filled: &Filled, editor: &mut PropEditor, evaluated: &Evaluated, session: &mut SketchSession) {
@@ -831,7 +838,9 @@ fn finish(task: Task, filled: &Filled, editor: &mut PropEditor, evaluated: &Eval
             let made = editor.add_chain_named(faces, name, |doc, planes| {
                 let mut planes = planes.iter().copied();
                 let resolved = values.into_iter().map(|value| value.resolve(&mut planes, doc)).collect();
-                (tool.spec().build)(resolved)
+                let mut op = (tool.spec().build)(resolved)?;
+                doc.name_points(&mut op, &evaluated.scope());
+                Some(op)
             });
             let Some(id) = made else { return };
             editor.select(id);
@@ -848,8 +857,15 @@ fn finish(task: Task, filled: &Filled, editor: &mut PropEditor, evaluated: &Eval
                 let planes: Vec<PropFeatureId> =
                     faces.into_iter().enumerate().map(|(i, op)| doc.insert_at(at + i, op)).collect();
                 let resolved = value.resolve(&mut planes.into_iter(), doc);
-                if let Some(op) = doc.feature_mut(feature).map(|f| &mut f.op) {
-                    op.set_field(field, resolved);
+                let Some(found) = doc.feature_mut(feature) else { return };
+                found.op.set_field(field, resolved);
+                for id in found.op.features_pointed_at() {
+                    doc.name_uniquely(id);
+                }
+                let Some(mut op) = doc.feature(feature).map(|f| f.op.clone()) else { return };
+                doc.name_points(&mut op, &evaluated.scope());
+                if let Some(found) = doc.feature_mut(feature) {
+                    found.op = op;
                 }
             });
             editor.select(feature);

@@ -884,9 +884,7 @@ fn feature_tree(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, session
             if let Some(typed) = renamed {
                 pending = Some(Box::new(move |editor: &mut PropEditor| {
                     editor.edit(|doc| {
-                        if let Some(feature) = doc.feature_mut(id) {
-                            feature.name = typed;
-                        }
+                        doc.rename(id, &typed);
                     });
                 }));
             }
@@ -1478,8 +1476,8 @@ fn plane_making(editor: &PropEditor, build: &PropBuild) -> Option<Making> {
     Construct::Plane.making(editor.picks(), &build.evaluated.scope())
 }
 
-fn add_plane(editor: &mut PropEditor, making: &Making) {
-    let id = add_making(editor, making);
+fn add_plane(editor: &mut PropEditor, making: &Making, evaluated: &crate::prop::feature::Evaluated) {
+    let id = add_making(editor, making, evaluated);
     editor.select(id);
 }
 
@@ -1535,7 +1533,7 @@ fn inspector(
         let use_plane = ui.button(get!("prop.picks.use_plane"));
         requests.preview_plane |= use_plane.hovered();
         if use_plane.clicked() {
-            add_plane(editor, &making);
+            add_plane(editor, &making, &build.evaluated);
         }
     }
     if listed || offered {
@@ -1912,6 +1910,7 @@ fn feature_inspector(
     };
     let any_labels = |reference: &AnyRef| match (reference, Pick::of_any(reference)) {
         (AnyRef::Regions { sketch, entries }, _) => entries.iter().map(|region| region_label(*sketch, *region)).collect(),
+        (AnyRef::Point(PointRef::Expression { base }), _) => vec![base.source().trim_start_matches('=').to_owned()],
         (_, Some(pick)) => vec![pick_label(editor, build, &pick)],
         (_, None) => vec![get!("prop.picks.origin")],
     };
@@ -1956,6 +1955,7 @@ fn feature_inspector(
         .map(|body| (body, editor.doc().product_name(body, &build.evaluated)))
         .collect();
     let mut renamed: Option<(BodyRef, String)> = None;
+    let mut feature_renamed: Option<String> = None;
     let pivot = build.evaluated.pivots.iter().find(|(id, _)| *id == selected).map(|(_, at)| *at);
     let materials = materials_before(editor.doc(), selected);
     publish_material_choices(ui.ctx(), &materials);
@@ -1971,7 +1971,19 @@ fn feature_inspector(
             });
             ui.horizontal(|ui| {
                 ui.label(get!("prop.inspector.name"));
-                changed |= ui.text_edit_singleline(&mut feature.name).changed();
+                // Renamed when the field is left: renaming per keystroke would refuse a partial name
+                // that another feature has.
+                let draft_id = Id::new(("feature_name_draft", selected));
+                let mut text = ui.data(|data| data.get_temp::<String>(draft_id)).unwrap_or_else(|| feature.name.clone());
+                let field = ui.add(egui::TextEdit::singleline(&mut text).id_salt(("feature_name", selected)));
+                if field.lost_focus() {
+                    ui.data_mut(|data| data.remove::<String>(draft_id));
+                    if !ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+                        feature_renamed = Some(text);
+                    }
+                } else if field.has_focus() {
+                    ui.data_mut(|data| data.insert_temp(draft_id, text));
+                }
             });
             // Positive, unlike the tree's "Suppress": a menu item names an
             // action, a checkbox names a state.
@@ -2306,6 +2318,11 @@ fn feature_inspector(
         if let Some(slot) = editor.doc_mut().feature_mut(selected) {
             *slot = edited;
         }
+    }
+    if let Some(name) = feature_renamed {
+        editor.edit(|doc| {
+            doc.rename(selected, &name);
+        });
     }
     if let Some(action) = region_action {
         apply_region_action(editor, action);

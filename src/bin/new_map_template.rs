@@ -89,18 +89,16 @@ fn new_map() -> FeatureTimeline {
     let mut timeline = FeatureTimeline::default();
     let origin = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
     let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(
-        PointRef::reference(origin),
+        timeline.point(origin, "", Vec3::ZERO),
         PointRef::absolute(16.0, 4.0, 16.0),
     )));
-    let spawn = timeline.apply_feature(Box::new(SpawnPoint::from_point_ref(on_the_floor(room, Vec3::ZERO))));
-    let mut under_the_ceiling = PointRef::reference_with_offset(room, 0.0, -0.5, 0.0);
-    under_the_ceiling.point_key = "top_plane_center".to_owned();
+    let spawn = timeline.apply_feature(Box::new(SpawnPoint::from_point_ref(on_the_floor(&timeline, room, Vec3::ZERO))));
+    let under_the_ceiling = timeline.point(room, "top_plane_center", Vec3::new(0.0, -0.5, 0.0));
     let mut light = GracklePointLight::from_point_ref(under_the_ceiling);
     light.intensity = grackle::common::field::Field::of(&(1_000_000.0));
     let light = timeline.apply_feature(Box::new(light));
     // A high corner, looking down at the middle of the floor; the room is 16 by 4 by 16.
-    let mut corner = PointRef::reference_with_offset(room, 7.0, -0.5, 7.0);
-    corner.point_key = "top_plane_center".to_owned();
+    let corner = timeline.point(room, "top_plane_center", Vec3::new(7.0, -0.5, 7.0));
     let overlook = timeline.apply_feature(Box::new(
         SpectatorCamera::from_point_ref(corner).with_rotation(looking(Vec3::new(15.0, 3.5, 15.0), Vec3::new(8.0, 0.0, 8.0))),
     ));
@@ -144,10 +142,10 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
         walls: Some("board_formed_concrete".to_owned()),
         ceiling: Some("plaster".to_owned()),
     };
-    let room = timeline.apply_feature(Box::new(EditorRoom::from_points(min, max).with_surfaces(surfaces)));
+    let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(timeline.point(min, "", Vec3::ZERO), timeline.point(max, "", Vec3::ZERO)).with_surfaces(surfaces)));
 
     // Anchored to the floor center so resizing the room takes the contents along.
-    let mut light = GracklePointLight::from_point_ref(on_the_floor(room, Vec3::Y * LIGHT_HEIGHT_M));
+    let mut light = GracklePointLight::from_point_ref(on_the_floor(&timeline, room, Vec3::Y * LIGHT_HEIGHT_M));
     light.intensity = grackle::common::field::Field::of(&(250_000.0));
     light.radius = grackle::common::field::Field::of(&(3.1));
     // Reaches the far corner of whatever size the room came out.
@@ -156,8 +154,7 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
 
     // High behind the spawn, looking over the grid.
     let behind = Vec3::new(-(half.x - 0.5), ROOM_HEIGHT_M - 0.5, -(half.z - 0.5));
-    let mut up_there = PointRef::reference_with_offset(room, behind.x, -0.5, behind.z);
-    up_there.point_key = "top_plane_center".to_owned();
+    let up_there = timeline.point(room, "top_plane_center", Vec3::new(behind.x, -0.5, behind.z));
     let overview = timeline.apply_feature(Box::new(
         SpectatorCamera::from_point_ref(up_there).with_rotation(looking(behind, Vec3::ZERO)),
     ));
@@ -165,12 +162,13 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
 
     // Facing +Z, toward the grid.
     timeline.apply_feature(Box::new(
-        SpawnPoint::from_point_ref(on_the_floor(room, spawn_offset))
+        SpawnPoint::from_point_ref(on_the_floor(&timeline, room, spawn_offset))
             .with_yaw(PI),
     ));
 
     // Yaw zero faces -Z, so the roster looks back at the spawn.
     timeline.apply_feature(Box::new(AnimationGrid::from_point_ref(on_the_floor(
+        &timeline,
         room,
         grid_offset,
     ))));
@@ -188,24 +186,21 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
         ("armor_pack", "back_bottom_right_corner", Vec3::new(-PACK_FROM_WALLS_M, 0.0, PACK_FROM_WALLS_M)),
     ];
     for (model, corner, offset) in packs {
-        let mut at = PointRef::reference_with_offset(room, offset.x, offset.y, offset.z);
-        at.point_key = corner.to_owned();
+        let at = timeline.point(room, corner, Vec3::new(offset.x, offset.y, offset.z));
         timeline.apply_feature(Box::new(Prop::from_point_ref(at).with_model(model)));
     }
 
     // What the arena loadout does not start with, in a row along the wall behind the spawn,
     // anchored to that wall's floor edge. Lying along the wall, so the row reads as a rack.
     for (weapon, x) in WEAPONS_BEHIND_THE_SPAWN {
-        let mut at = PointRef::reference_with_offset(room, x, 0.0, PACK_FROM_WALLS_M);
-        at.point_key = "bottom_right_edge_center".to_owned();
+        let at = timeline.point(room, "bottom_right_edge_center", Vec3::new(x, 0.0, PACK_FROM_WALLS_M));
         timeline.apply_feature(Box::new(WeaponPickup::from_point_ref(at).with_weapon(weapon).with_yaw(FRAC_PI_2)));
     }
 
     // Red's nook on the +X wall, as the spawn above faces its left, and Blue's made from it by the
     // Mirror. Anchored to the middle of that wall's floor edge, so it follows the wall when the
     // room is resized.
-    let mut nook_corner = PointRef::reference_with_offset(room, 0.0, 0.0, -NOOK_M.z / 2.0);
-    nook_corner.point_key = "back_bottom_edge_center".to_owned();
+    let nook_corner = timeline.point(room, "back_bottom_edge_center", Vec3::new(0.0, 0.0, -NOOK_M.z / 2.0));
     let nook_surfaces = RoomSurfaces {
         floor: Some("tread_plate".to_owned()),
         walls: Some(SPAWN_WALLS.to_owned()),
@@ -216,10 +211,10 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
     ));
     // Yaw a quarter turn faces -X: out of the nook and into the room.
     let nook_spawn = timeline.apply_feature(Box::new(
-        SpawnPoint::from_point_ref(on_the_floor(nook, Vec3::ZERO)).with_yaw(FRAC_PI_2),
+        SpawnPoint::from_point_ref(on_the_floor(&timeline, nook, Vec3::ZERO)).with_yaw(FRAC_PI_2),
     ));
     // Its own light: the room's is across the map and the side wall shades the nook from it.
-    let mut nook_light = GracklePointLight::from_point_ref(on_the_floor(nook, Vec3::Y * (NOOK_M.y - 0.4)));
+    let mut nook_light = GracklePointLight::from_point_ref(on_the_floor(&timeline, nook, Vec3::Y * (NOOK_M.y - 0.4)));
     nook_light.intensity = grackle::common::field::Field::of(&(40_000.0));
     nook_light.radius = grackle::common::field::Field::of(&(0.3));
     nook_light.range = grackle::common::field::Field::of(&(8.0));
@@ -229,11 +224,11 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
     let nook_eye = Vec3::new(0.7, 2.5, 0.0);
     let nook_floor = Vec3::new(half.x + NOOK_M.x / 2.0, 0.0, 0.0);
     let nook_camera = timeline.apply_feature(Box::new(
-        SpectatorCamera::from_point_ref(on_the_floor(nook, nook_eye)).with_rotation(looking(nook_floor + nook_eye, Vec3::Y)),
+        SpectatorCamera::from_point_ref(on_the_floor(&timeline, nook, nook_eye)).with_rotation(looking(nook_floor + nook_eye, Vec3::Y)),
     ));
     timeline.rename(nook_camera, "Nook Camera");
     timeline.apply_feature(Box::new(
-        Mirror::new(on_the_floor(room, Vec3::ZERO))
+        Mirror::new(on_the_floor(&timeline, room, Vec3::ZERO))
             .with_symmetry(Symmetry::MirrorX)
             .with_sources(vec![nook, nook_spawn, nook_light, nook_camera])
             .with_teams(Team::Red, Team::Blue),
@@ -291,7 +286,7 @@ fn arena() -> (FeatureTimeline, MapMetadata) {
     let mut timeline = FeatureTimeline::default();
     let origin = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
     timeline.rename(origin, "Map Origin");
-    let at = |x: f32, y: f32, z: f32| PointRef::reference_with_offset(origin, x, y, z);
+    let at = |x: f32, y: f32, z: f32| from_origin(x, y, z);
 
     let hall = RoomSurfaces {
         floor: Some("concrete".to_owned()),
@@ -545,7 +540,7 @@ fn cloister() -> (FeatureTimeline, MapMetadata) {
     let mut timeline = FeatureTimeline::default();
     let origin = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
     timeline.rename(origin, "Map Origin");
-    let at = |x: f32, y: f32, z: f32| PointRef::reference_with_offset(origin, x, y, z);
+    let at = |x: f32, y: f32, z: f32| from_origin(x, y, z);
 
     let paint = |floor: &str, walls: &str, ceiling: &str| RoomSurfaces {
         floor: Some(floor.to_owned()),
@@ -729,7 +724,6 @@ fn cloister() -> (FeatureTimeline, MapMetadata) {
 /// Places a map's features off one origin, by name.
 struct Builder {
     timeline: FeatureTimeline,
-    origin: FeatureId,
 }
 
 impl Builder {
@@ -737,11 +731,11 @@ impl Builder {
         let mut timeline = FeatureTimeline::default();
         let origin = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
         timeline.rename(origin, "Map Origin");
-        Self { timeline, origin }
+        Self { timeline }
     }
 
     fn at(&self, p: Vec3) -> PointRef {
-        PointRef::reference_with_offset(self.origin, p.x, p.y, p.z)
+        from_origin(p.x, p.y, p.z)
     }
 
     fn room(&mut self, name: &str, min: Vec3, max: Vec3, surfaces: &RoomSurfaces) -> FeatureId {
@@ -1203,8 +1197,11 @@ fn looking(from: Vec3, to: Vec3) -> Vec3 {
     Vec3::new(toward.y.asin(), (-toward.x).atan2(-toward.z), 0.0)
 }
 
-fn on_the_floor(room: FeatureId, offset: Vec3) -> PointRef {
-    let mut point = PointRef::reference_with_offset(room, offset.x, offset.y, offset.z);
-    point.point_key = "bottom_plane_center".to_owned();
-    point
+/// Read from the map's origin, which stands at zero.
+fn from_origin(x: f32, y: f32, z: f32) -> PointRef {
+    PointRef::reading("`Map Origin`", x, y, z).based_at(Vec3::ZERO)
+}
+
+fn on_the_floor(timeline: &FeatureTimeline, room: FeatureId, offset: Vec3) -> PointRef {
+    timeline.point(room, "bottom_plane_center", offset)
 }

@@ -97,10 +97,6 @@ impl FeatureTrait for GracklePointLight {
         }
     }
 
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        self.location.referenced_features()
-    }
-
     fn available_point_keys(&self) -> Vec<(String, String)> {
         vec![("".into(), "Light".into())]
     }

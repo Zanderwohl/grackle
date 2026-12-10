@@ -50,7 +50,7 @@ pub fn message_in(source: &str, error: &Error, offset: usize) -> String {
 
 /// `1.333`, `400`. Outside 1e-3 to 1e9, three decimals would show 0 or dozens of digits, so those
 /// are in exponent form.
-fn short(n: f64) -> String {
+pub fn short(n: f64) -> String {
     if n != 0.0 && !(1e-3..1e9).contains(&n.abs()) {
         return format!("{n:.3e}");
     }
@@ -62,6 +62,8 @@ pub fn message(error: &Error) -> String {
     match &error.kind {
         ErrorKind::UnexpectedChar(c) => get!("expression.error.unexpected_char", "char", c),
         ErrorKind::UnterminatedText => get!("expression.error.unterminated_text"),
+        ErrorKind::UnterminatedName => get!("expression.error.unterminated_name"),
+        ErrorKind::EmptyName => get!("expression.error.empty_name"),
         ErrorKind::BadEscape(c) => get!("expression.error.bad_escape", "char", c),
         ErrorKind::BadNumber => get!("expression.error.bad_number"),
         ErrorKind::Expected(expected) => get!(match expected {
@@ -71,6 +73,8 @@ pub fn message(error: &Error) -> String {
             Expected::CloseParen => "expression.error.expected.close_paren",
             Expected::CommaOrCloseParen => "expression.error.expected.comma_or_close_paren",
             Expected::Component => "expression.error.expected.component",
+            Expected::Index => "expression.error.expected.index",
+            Expected::CloseBracket => "expression.error.expected.close_bracket",
             Expected::End => "expression.error.expected.end",
         }),
         ErrorKind::ChainedComparison => get!("expression.error.chained_comparison"),
@@ -96,6 +100,11 @@ pub fn message(error: &Error) -> String {
         ErrorKind::BadTuple => get!("expression.error.bad_tuple"),
         ErrorKind::NotATuple(ty) => get!("expression.error.not_a_tuple", "type", type_name(*ty)),
         ErrorKind::NoComponent { name, len } => get!("expression.error.no_component", "name", name, "n", len),
+        ErrorKind::NoMember { object, member } => {
+            get!("expression.error.no_member", "object", object.to_string(), "member", member.to_string())
+        }
+        ErrorKind::ObjectAsValue(name) => get!("expression.error.object_as_value", "name", name),
+        ErrorKind::NotAnObject(ty) => get!("expression.error.not_an_object", "type", type_name(*ty)),
         ErrorKind::BadParamName(name) => get!("expression.error.bad_param_name", "name", name),
         ErrorKind::DuplicateParam(name) => get!("expression.error.duplicate_param", "name", name),
         ErrorKind::TooLarge => get!("expression.error.too_large"),
@@ -122,6 +131,7 @@ mod tests {
         let fails = [
             "=1 +", "=nope", "=(1, 2, 3, 4, 5)", "=((1, 2), (1, 2))", "=3.x", "=(1, 2).w", "=sin(1, 2)",
             "=min()", "=1 + true", "=(1, 2).", "=\"a", "=1 < 2 < 3", "=1 2", "=sin", "=1 / 0", "=if true 1",
+            "=`open", "=``", "=nope[1.5]", "=nope[1", "=(1, 2)[0]",
         ];
         let empty = birdbrain::Inputs::default();
         for source in fails {

@@ -97,11 +97,7 @@ impl SelectionPlugin {
     ) {
         let highlight = Color::srgb_u8(0, 230, 0);
         // From the timeline, which an edit made from a panel has already moved.
-        let selected_point = state.point.as_ref().and_then(|id| {
-            let mut point = crate::editor::editable::PointRef::reference(id.feature);
-            point.point_key = id.key.clone();
-            point.resolve(features.features_map()).ok()
-        });
+        let selected_point = state.point.as_ref().and_then(|id| features.get_feature(&id.feature)?.object().get_point(&id.key).ok());
         for at in selected_point.into_iter().chain(state.hovered_point.as_ref().map(|(_, at)| *at)) {
             gizmos.sphere(Isometry3d::from_translation(at), 0.12, highlight);
         }

@@ -14,7 +14,7 @@ use crate::get;
 /// What `max`'s relative axes are measured from.
 #[derive(Serialize, Deserialize, Default, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MaxBase {
-    /// Whatever `max.reference` names, or nothing.
+    /// Whatever `max.base` reads, or nothing.
     #[default]
     Reference,
     /// This room's own min, so the far corner is a size. A room's min cannot
@@ -46,18 +46,6 @@ pub struct EditorRoom {
 }
 
 impl EditorRoom {
-    pub fn from_points(min_feature: FeatureId, max_feature: FeatureId) -> Self {
-        Self {
-            min: PointRef::reference(min_feature),
-            max: PointRef::reference(max_feature),
-            max_base: MaxBase::Reference,
-            surfaces: RoomSurfaces::default(),
-            resolved_min: Vec3::ZERO,
-            resolved_max: Vec3::ZERO,
-            entity: None,
-        }
-    }
-
     pub fn from_point_refs(min: PointRef, max: PointRef) -> Self {
         Self {
             min,
@@ -151,13 +139,13 @@ impl EditorRoom {
     }
 
     /// Min first, since an `OwnMin` max is measured from it. A max that has
-    /// been given a reference (the retarget tool writes one straight into the
+    /// been given a base (the retarget tool writes one straight into the
     /// `PointRef`) is measured from that instead.
     fn resolve_corners(&mut self, features: &HashMap<FeatureId, Feature>) {
         if let Ok(v) = self.min.resolve(features) {
             self.resolved_min = v;
         }
-        if self.max.reference.is_some() {
+        if self.max.base.is_some() {
             self.max_base = MaxBase::Reference;
         }
         match self.max_base {
@@ -242,16 +230,6 @@ impl FeatureTrait for EditorRoom {
 
     fn resolve_references(&mut self, features: &HashMap<FeatureId, Feature>) {
         self.resolve_corners(features);
-    }
-
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        let mut ids = self.min.referenced_features();
-        for id in self.max.referenced_features() {
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-        ids
     }
 
     fn available_point_keys(&self) -> Vec<(String, String)> {
@@ -363,8 +341,7 @@ impl FeatureTrait for EditorRoom {
             return false;
         }
         let offset = self.resolved_max - self.resolved_min;
-        self.max.reference = None;
-        self.max.point_key.clear();
+        self.max.base = None;
         self.max.x = AxisRef::relative(offset.x);
         self.max.y = AxisRef::relative(offset.y);
         self.max.z = AxisRef::relative(offset.z);
@@ -455,7 +432,7 @@ mod tests {
     #[test]
     fn a_far_corner_given_a_reference_stops_following_the_min() {
         let mut room = drawn_from(Vec3::ZERO, Vec3::ONE);
-        room.max.reference = Some(FeatureId::from_raw(99));
+        room.max.base = Some(Box::new(crate::common::field::Field::known("=elsewhere", Vec3::ONE)));
         room.resolve_corners(&HashMap::new());
         assert_eq!(room.max_base, MaxBase::Reference);
     }

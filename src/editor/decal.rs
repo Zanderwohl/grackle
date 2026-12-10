@@ -128,10 +128,6 @@ impl FeatureTrait for EditorDecal {
         }
     }
 
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        self.location.referenced_features()
-    }
-
     fn available_point_keys(&self) -> Vec<(String, String)> {
         vec![("".into(), get!("editor.features.decal.center"))]
     }

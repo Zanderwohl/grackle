@@ -397,7 +397,7 @@ fn mirrored_copy(
     for (to, from) in to.zip(&from) {
         to.carry_from(*from);
     }
-    let own = source.object().point_refs().len() * 3;
+    let own: usize = source.object().point_refs().iter().map(|point| point.fields().len()).sum();
     for (to, from) in copy.own_fields_mut().into_iter().zip(from.iter().skip(own)) {
         to.carry_from(*from);
     }
@@ -713,13 +713,7 @@ impl FeatureTrait for Mirror {
 
     /// The sources too: an edit to one is an edit to its copy, which is how it reaches here.
     fn parent_ids(&self) -> Vec<FeatureId> {
-        let mut ids = self.center.referenced_features();
-        for id in &self.sources {
-            if !ids.contains(id) {
-                ids.push(*id);
-            }
-        }
-        ids
+        self.sources.clone()
     }
 
     fn available_point_keys(&self) -> Vec<(String, String)> {
@@ -730,6 +724,22 @@ impl FeatureTrait for Mirror {
             }
         }
         keys
+    }
+
+    /// A copy's points are read under its source's name and its image's number as the inspector
+    /// shows it: `hall[1].min`.
+    fn member_chain(&self, key: &str) -> Option<Vec<birdbrain::Member>> {
+        if key.is_empty() {
+            return crate::editor::editable::key_chain(key);
+        }
+        let (copy, rest) = self.copy_for_key(key)?;
+        let mut chain = vec![birdbrain::Member::Name(copy.label.clone()), birdbrain::Member::Index(copy.image as u32 + 1)];
+        // A copy of a feature whose one point is its center is that point, as its source is.
+        let one_point = matches!(copy.object.available_point_keys().as_slice(), [(only, _)] if only.is_empty());
+        if !(rest.is_empty() && one_point) {
+            chain.extend(copy.object.member_chain(rest)?);
+        }
+        Some(chain)
     }
 
     fn point_label(&self, key: &str) -> Option<String> {
@@ -1340,6 +1350,25 @@ mod tests {
         cyclic.resolve_references(timeline.features_map());
     }
 
+    /// Fails if a copy of a one-point feature is read as `.center` while its source is read bare.
+    #[test]
+    fn a_copy_of_a_point_is_read_as_its_source_is() {
+        use crate::editor::global_point::GlobalPoint;
+        let mut timeline = FeatureTimeline::default();
+        let source = timeline.apply_feature(Box::new(GlobalPoint::new(3.0, 1.0, 2.0)));
+        let mirror = timeline.apply_feature(Box::new(Mirror::new(PointRef::absolute(0.0, 0.0, 0.0)).with_sources(vec![source])));
+        timeline.resolve_all();
+        let mirrored = timeline.get_feature(&mirror).unwrap().object().available_point_keys();
+        let key = mirrored.into_iter().map(|(key, _)| key).find(|key| !key.is_empty()).expect("the copy offers its point");
+        let point = timeline.point(mirror, &key, Vec3::ZERO);
+        assert_eq!(point.base.as_ref().unwrap().source(), "=mirror_1.point_0[1]");
+        let reader = timeline.apply_feature(Box::new(GlobalPoint::from_point_ref(point)));
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(reader), None);
+        let at = timeline.get_feature(&reader).unwrap().object().get_point("").unwrap();
+        assert!(at.abs_diff_eq(timeline.get_feature(&mirror).unwrap().object().get_point(&key).unwrap(), 1e-6), "{at}");
+    }
+
     /// A point on a copy's corner follows the source, and one on a removed copy does not resolve.
     #[test]
     fn a_point_can_stand_on_a_copy() {
@@ -1362,8 +1391,7 @@ mod tests {
             "the panel can name what was picked"
         );
 
-        let mut on_copy = PointRef::reference_with_offset(mirror, 0.0, 1.0, 0.0);
-        on_copy.point_key = key.clone();
+        let on_copy = timeline.point(mirror, &key, Vec3::new(0.0, 1.0, 0.0));
         let point = timeline.apply_feature(Box::new(GlobalPoint::from_point_ref(on_copy)));
         timeline.resolve_all();
         let point_at = |timeline: &FeatureTimeline| timeline.get_feature(&point).unwrap().get_point("").unwrap();
@@ -1373,6 +1401,14 @@ mod tests {
             PointRef::absolute(9.0, 3.0, 1.0);
         timeline.resolve_all();
         assert!(point_at(&timeline).abs_diff_eq(Vec3::new(-9.0, 1.0, -1.0), 1e-5), "{}", point_at(&timeline));
+
+        let base = |timeline: &FeatureTimeline| timeline.get_feature(&point).unwrap().object().point_refs()[0].base.as_ref().unwrap().source().to_owned();
+        assert_eq!(base(&timeline), "=mirror_1.room_0[1].min");
+        assert!(timeline.rename(room, "Main Hall"));
+        assert_eq!(base(&timeline), "=mirror_1.`Main Hall`[1].min", "a copy is read under its source's name");
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(point), None);
+        assert!(point_at(&timeline).abs_diff_eq(Vec3::new(-9.0, 1.0, -1.0), 1e-5));
 
         let mirror_object = timeline.get_feature(&mirror).unwrap().object();
         let listed = mirror_object.available_point_keys();

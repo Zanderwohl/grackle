@@ -298,16 +298,6 @@ impl FeatureTrait for EditorStairs {
         self.resolve_points(features);
     }
 
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        let mut ids = Vec::new();
-        for id in self.points().into_iter().flat_map(PointRef::referenced_features) {
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-        ids
-    }
-
     fn available_point_keys(&self) -> Vec<(String, String)> {
         let mut keys: Vec<(String, String)> = (0..KEYS.len()).map(|index| (KEYS[index].to_string(), Self::label(index))).collect();
         keys.extend(DERIVED.iter().map(|(key, label, _)| (key.to_string(), get!(label))));
@@ -382,10 +372,10 @@ mod tests {
     fn a_flight_from_a_feature_point_names_it_four_times() {
         let mut timeline = FeatureTimeline::default();
         let point = timeline.apply_feature(Box::new(GlobalPoint::new(1.0, 2.0, 3.0)));
-        let id = timeline.apply_feature(Box::new(EditorStairs::from_start(PointRef::reference(point))));
+        let id = timeline.apply_feature(Box::new(EditorStairs::from_start(timeline.point(point, "", Vec3::ZERO))));
         timeline.resolve_all();
         let stairs = timeline.get_feature(&id).unwrap().object();
-        assert_eq!(stairs.parent_ids(), vec![point]);
+        assert_eq!(timeline.reorder_bounds(id).unwrap().1, vec![point]);
         assert_eq!(stairs.get_point("top").unwrap(), Vec3::new(3.0, 4.0, 4.0));
         let shape = stairs.stairs().unwrap();
         assert!(shape.walkable());

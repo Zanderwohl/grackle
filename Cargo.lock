@@ -2744,8 +2744,8 @@ dependencies = [
 
 [[package]]
 name = "birdbrain"
-version = "0.2.0"
-source = "git+https://github.com/Zanderwohl/birdbrain?branch=main#780def197840c3d05e3188a03550286ae98698a9"
+version = "0.3.2"
+source = "git+https://github.com/Zanderwohl/birdbrain?branch=main#bb1ac2f6b29ba2526e035705a87c88e9eebdf31f"
 dependencies = [
  "libm",
  "serde",

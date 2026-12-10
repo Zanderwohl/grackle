@@ -128,7 +128,7 @@ impl Pick {
 
     pub fn of_point(point: &PointRef) -> Option<Pick> {
         match point {
-            PointRef::Origin => None,
+            PointRef::Origin | PointRef::Expression { .. } => None,
             PointRef::Corner { corner } => Some(Pick::Geom(corner.clone())),
             PointRef::Sketch { sketch, point } => Some(Pick::SketchPoint { sketch: *sketch, point: *point }),
             PointRef::Datum { feature } => Some(Pick::DatumPoint(*feature)),
@@ -372,6 +372,81 @@ impl PropDoc {
         self.features.iter_mut().find(|feature| feature.id == id)
     }
 
+    /// Renames feature `id`, rewriting every expression that reads it by its old name. Refuses a
+    /// name another feature has, since a reader would then read whichever is listed nearer.
+    pub fn rename(&mut self, id: PropFeatureId, name: &str) -> bool {
+        let name = name.trim();
+        let Some(old) = self.feature(id).map(|feature| feature.name.clone()) else { return false };
+        if name.is_empty() || name == old || self.features.iter().any(|feature| feature.name == name) {
+            return false;
+        }
+        self.rewrite_readers(id, &old, name);
+        self.feature_mut(id).expect("looked up above").name = name.to_owned();
+        true
+    }
+
+    /// Rewrites `old` to `new` in the features that read feature `id` by `old`: those after it, up
+    /// to and including the next feature of the same name, whose own fields still read this one.
+    fn rewrite_readers(&mut self, id: PropFeatureId, old: &str, new: &str) {
+        let Some(at) = self.index_of(id) else { return };
+        let end = self.features[at + 1..].iter().position(|feature| feature.name == old).map_or(self.features.len(), |next| at + 1 + next + 1);
+        let rewrite = |source: &str| birdbrain::rename(source, old, new, &[]);
+        for feature in &mut self.features[at + 1..end] {
+            for field in feature.op.expression_fields_mut() {
+                field.rewrite(&rewrite);
+            }
+            if let FeatureOp::Variables { rows, .. } = &mut feature.op {
+                for row in rows {
+                    if let Some(renamed) = rewrite(&row.expression) {
+                        row.expression = renamed;
+                    }
+                }
+            }
+        }
+    }
+
+    /// The pick an expression point stands for, if it reads a sketch's point (`Sketch[4]`) or a
+    /// datum point (`Point`) by the name it has above feature `before`, as tools write them.
+    pub fn pick_of_expression(&self, before: PropFeatureId, expression: &str) -> Option<Pick> {
+        let expression = expression.strip_prefix('=')?.trim();
+        let at = self.index_of(before)?;
+        self.features[..at].iter().rev().filter(|feature| feature.enabled).find_map(|feature| {
+            let rest = expression.strip_prefix(birdbrain::written_name(&feature.name).as_str())?;
+            match &feature.op {
+                FeatureOp::Point { .. } if rest.is_empty() => Some(Pick::DatumPoint(feature.id)),
+                FeatureOp::Sketch { .. } => {
+                    let id = rest.strip_prefix('[')?.strip_suffix(']')?.trim().parse().ok()?;
+                    Some(Pick::SketchPoint { sketch: feature.id, point: SketchId(id) })
+                }
+                _ => None,
+            }
+        })
+    }
+
+    /// Writes the sketch and datum points `op` holds as expressions reading those features by name,
+    /// first giving each a name no other feature has. Call it on a copy taken after any renames,
+    /// since a rename rewrites the features in the document.
+    pub fn name_points(&mut self, op: &mut FeatureOp, scope: &crate::prop::refs::Scope) {
+        for id in op.features_pointed_at() {
+            self.name_uniquely(id);
+        }
+        op.name_points(&self.features, scope);
+    }
+
+    /// Gives feature `id` a name no other feature has, adding a number if needed, so an expression
+    /// can read it.
+    pub fn name_uniquely(&mut self, id: PropFeatureId) {
+        let Some(name) = self.feature(id).map(|feature| feature.name.clone()) else { return };
+        let taken = |doc: &PropDoc, candidate: &str| doc.features.iter().any(|feature| feature.id != id && feature.name == candidate);
+        if !taken(self, &name) && !name.is_empty() {
+            return;
+        }
+        let base = if name.is_empty() { self.feature(id).map(|feature| feature.op.type_name()).unwrap_or_default() } else { name.clone() };
+        let unique = (2..).map(|n| format!("{base} {n}")).find(|candidate| !taken(self, candidate)).expect("some number is free");
+        self.rewrite_readers(id, &name, &unique);
+        self.feature_mut(id).expect("looked up above").name = unique;
+    }
+
     pub fn index_of(&self, id: PropFeatureId) -> Option<usize> {
         self.features.iter().position(|feature| feature.id == id)
     }
@@ -443,7 +518,12 @@ impl PropDoc {
             }
             let named = feature.op.depends_on().into_iter().filter(|named| *named != id).map(PlanKey::Feature);
             let reads = feature.op.expression_fields().into_iter().flat_map(|field| field.reads());
-            nodes.push(birdbrain::Node::new(PlanKey::Feature(id)).depending_on(named).reading(reads));
+            let node = birdbrain::Node::new(PlanKey::Feature(id)).depending_on(named).reading(reads);
+            // The features whose points an expression can read by name; see `members_of`.
+            nodes.push(match &feature.op {
+                FeatureOp::Sketch { .. } | FeatureOp::Point { .. } => node.defining(feature.name.clone()),
+                _ => node,
+            });
         }
         birdbrain::Plan::new(nodes).expect("repeated ids are left out")
     }
