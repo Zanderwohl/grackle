@@ -398,7 +398,7 @@ mod tests {
         let connected = |apps: &[&mut App]| *apps[1].world().resource::<NetStatus>() == NetStatus::Connected;
         assert!(run_until(&mut [&mut host, &mut client], 10.0, connected), "never connected");
 
-        let body = host.world_mut().spawn(WorldProp { model: "crate".into(), at: Vec3::ONE, rotation: Quat::IDENTITY }).id();
+        let body = host.world_mut().spawn(WorldProp { model: "crate".into(), at: Vec3::ONE, rotation: Quat::IDENTITY, given: Default::default() }).id();
         let props = |app: &mut App| app.world_mut().query_filtered::<Entity, With<WorldProp>>().iter(app.world()).collect::<Vec<_>>();
         let arrived = |apps: &[&mut App]| {
             let world = apps[1].world();

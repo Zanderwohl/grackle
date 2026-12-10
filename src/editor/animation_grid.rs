@@ -19,7 +19,7 @@ use crate::common::skeleton::{
     default_humanoid, finish_pose, AnimationState, PoseInputs,
 };
 use crate::common::PointResolutionError;
-use crate::editor::editable::{AxisRef, Feature, FeatureId, FeatureTrait, PointRef};
+use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::get;
 
 /// Marks the entity an [`AnimationGrid`] drives.
@@ -238,7 +238,7 @@ pub struct AnimationGrid {
     /// The feet of the middle of the line.
     location: PointRef,
     /// Radians about world Y. The grid turns with the bodies.
-    yaw: f32,
+    yaw: crate::common::field::Field<crate::common::field::Radians>,
     /// `serde(default)` so an older grid loads striped.
     #[serde(default)]
     teams: RosterTeam,
@@ -259,19 +259,7 @@ impl FeatureTrait for AnimationGrid {
         let label = get!("editor.features.animation_grid.feet");
         changed |= self.location.editor_ui(ui, &label, features, prior_feature_order, retarget_request);
 
-        let mut degrees = self.yaw.to_degrees();
-        if ui
-            .add(
-                egui::DragValue::new(&mut degrees)
-                    .speed(1.0)
-                    .prefix(format!("{}: ", get!("editor.features.animation_grid.facing")))
-                    .suffix("\u{b0}"),
-            )
-            .changed()
-        {
-            self.yaw = degrees.to_radians();
-            changed = true;
-        }
+        changed |= crate::common::field_edit::angle_edit(ui, &mut self.yaw, &get!("editor.features.animation_grid.facing"));
 
         egui::ComboBox::from_label(get!("editor.features.animation_grid.teams"))
             .selected_text(self.teams.name())
@@ -317,7 +305,7 @@ impl FeatureTrait for AnimationGrid {
     /// The point, the facing, and the floor it will cover; the bodies draw themselves.
     fn debug_gizmos(&self, gizmos: &mut Gizmos) {
         let feet = self.resolved_location;
-        let rotation = Quat::from_rotation_y(self.yaw);
+        let rotation = Quat::from_rotation_y(self.yaw.get().0);
         let green = Color::srgb_u8(150, 230, 150);
 
         gizmos.sphere(Isometry3d::from_translation(feet), 0.2, green);
@@ -343,7 +331,7 @@ impl FeatureTrait for AnimationGrid {
 
     /// One per body, not the footprint, which would hide anything placed between them.
     fn pick_boxes(&self) -> Vec<crate::common::ray::PickBox> {
-        let rotation = Quat::from_rotation_y(self.yaw);
+        let rotation = Quat::from_rotation_y(self.yaw.get().0);
         cells()
             .iter()
             .map(|cell| crate::common::ray::PickBox::standing_body(self.resolved_location + rotation * cell.offset, rotation))
@@ -365,7 +353,7 @@ impl FeatureTrait for AnimationGrid {
             .entity(entity)
             .insert((
                 Transform::from_translation(self.resolved_location)
-                    .with_rotation(Quat::from_rotation_y(self.yaw)),
+                    .with_rotation(Quat::from_rotation_y(self.yaw.get().0)),
                 AnimationGridMarker,
                 // Re-inserted on every edit, so it reads as changed every frame of a drag; `team_carousels`
                 // compares before writing.
@@ -393,18 +381,30 @@ impl FeatureTrait for AnimationGrid {
 
     fn rotation_axes(&self) -> Vec<u8> { vec![1] }
 
-    fn euler_angles(&self) -> Vec3 { Vec3::new(0.0, self.yaw, 0.0) }
+    fn euler_angles(&self) -> Vec3 { Vec3::new(0.0, self.yaw.get().0, 0.0) }
 
     fn set_euler_angle(&mut self, axis: u8, radians: f32) -> bool {
         if axis != 1 {
             return false;
         }
-        self.yaw = radians;
+        self.yaw = crate::common::field::Field::of(&crate::common::field::Radians(radians));
         true
     }
 
     fn point_refs(&self) -> Vec<&PointRef> {
         vec![&self.location]
+    }
+
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        vec![&self.yaw]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        vec![&mut self.yaw]
+    }
+
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        vec![&mut self.location]
     }
 
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> {
@@ -425,10 +425,7 @@ impl FeatureTrait for AnimationGrid {
         let base = self.location.resolved_reference.map(|b| match axis {
             0 => b.x, 1 => b.y, _ => b.z,
         });
-        match axis_ref {
-            AxisRef::Absolute(v) => *v = new_world_value,
-            AxisRef::Relative(offset) => *offset = new_world_value - base.unwrap_or(0.0),
-        }
+        axis_ref.set_world(new_world_value, base);
         match axis {
             0 => self.resolved_location.x = new_world_value,
             1 => self.resolved_location.y = new_world_value,
@@ -442,7 +439,7 @@ impl AnimationGrid {
     pub fn new(x: f32, y: f32, z: f32) -> Self {
         Self {
             location: PointRef::absolute(x, y, z),
-            yaw: 0.0,
+            yaw: Default::default(),
             teams: RosterTeam::default(),
             resolved_location: Vec3::new(x, y, z),
             entity: None,
@@ -452,7 +449,7 @@ impl AnimationGrid {
     pub fn from_point_ref(location: PointRef) -> Self {
         Self {
             location,
-            yaw: 0.0,
+            yaw: Default::default(),
             teams: RosterTeam::default(),
             resolved_location: Vec3::ZERO,
             entity: None,
@@ -460,12 +457,12 @@ impl AnimationGrid {
     }
 
     pub fn with_yaw(mut self, yaw: f32) -> Self {
-        self.yaw = yaw;
+        self.yaw = crate::common::field::Field::of(&crate::common::field::Radians(yaw));
         self
     }
 
     pub fn yaw(&self) -> f32 {
-        self.yaw
+        self.yaw.get().0
     }
 
     pub fn with_teams(mut self, teams: RosterTeam) -> Self {

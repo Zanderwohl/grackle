@@ -55,6 +55,8 @@ clap = { version = "4.5.31", features = ["derive", "string"] }
 serde = { version = "1.0.215", features = ["derive"] }
 serde_json = "1.0"
 ron = "0.12"
+# The expression language, shared with Century: documentation/variables.md.
+birdbrain = { git = "https://github.com/Zanderwohl/birdbrain", branch = "main" }
 # Lightmaps are half-float textures.
 half = "2"
 typetag = "0.2"

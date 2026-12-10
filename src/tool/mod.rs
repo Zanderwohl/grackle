@@ -118,6 +118,7 @@ impl Default for ToolData {
 pub enum Tools {
     #[default]
     Select,
+    Variables,
     Point,
     PointLight,
     SpawnPoint,
@@ -149,6 +150,7 @@ impl Tools {
     pub fn name(&self) -> String {
         match self {
             Self::Select => get!("tools.select"),
+            Self::Variables => get!("tools.variables"),
             Self::Point => get!("tools.point"),
             Self::PointLight => get!("tools.point_light"),
             Self::SpawnPoint => get!("tools.spawn_point"),
@@ -179,6 +181,7 @@ impl Tools {
     pub fn icon(&self) -> &'static str {
         match self {
             Self::Select => "cursor",
+            Self::Variables => "assignments",
             Self::Point => "axes",
             Self::PointLight => "light_bulb",
             Self::SpawnPoint => "t_pose",
@@ -277,6 +280,7 @@ impl ToolGroup {
 /// Every tool but the hidden ones, once each.
 const TOOLBAR: &[ToolGroup] = &[
     ToolGroup::One(Tools::Select),
+    ToolGroup::One(Tools::Variables),
     ToolGroup::Split("points", &[Tools::Point, Tools::PointLight, Tools::SpawnPoint, Tools::SpectatorCamera, Tools::Decal]),
     ToolGroup::Split("props", &[Tools::Prop, Tools::WeaponPickup]),
     ToolGroup::Run(&[

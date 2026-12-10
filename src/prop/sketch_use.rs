@@ -255,7 +255,7 @@ mod tests {
     fn a_boxs_outline_copies_into_a_closed_region() {
         let mut doc = PropDoc::new("test");
         doc.push(FeatureOp::Primitive {
-            shape: Shape::Box { size: [0.2, 0.1, 0.3] },
+            shape: Shape::boxed([0.2, 0.1, 0.3]),
             placement: Placement::default(),
             surface: Surface::default(),
         });

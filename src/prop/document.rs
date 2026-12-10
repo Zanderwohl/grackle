@@ -408,21 +408,82 @@ impl PropDoc {
         }
     }
 
-    /// Everything that names `id`, as an operand or a reference.
-    pub fn dependants(&self, id: PropFeatureId) -> Vec<PropFeatureId> {
+    /// The first row of each name marked a parameter, in enabled Variables features, in list order.
+    pub fn parameters(&self) -> Vec<&crate::editor::variables::Row> {
+        let mut seen = std::collections::BTreeSet::new();
         self.features
             .iter()
-            .filter(|feature| feature.op.depends_on().contains(&id))
-            .map(|feature| feature.id)
+            .filter(|feature| feature.enabled)
+            .flat_map(|feature| match &feature.op {
+                FeatureOp::Variables { rows, .. } => rows.as_slice(),
+                _ => &[],
+            })
+            .filter(|row| row.parameter && row.defines().is_some_and(|name| seen.insert(name)))
             .collect()
     }
 
-    /// Where a feature may be moved to; see [`reorder::legal_range`].
+    /// A node per feature, or per row of a Variables feature: a feature depends on what it names
+    /// and on the rows defining what its fields read. A hand-edited file can repeat an id or name a
+    /// feature as its own operand; `Plan` refuses a repeated key, and a self-reference underflows the
+    /// drag bounds, so both are left out.
+    pub fn plan(&self) -> birdbrain::Plan<PlanKey> {
+        let mut seen = std::collections::HashSet::new();
+        let mut nodes = Vec::new();
+        for feature in self.features.iter().filter(|feature| seen.insert(feature.id)) {
+            let id = feature.id;
+            if let FeatureOp::Variables { rows, .. } = &feature.op {
+                for row in rows {
+                    let node = birdbrain::Node::new(PlanKey::Row(id, row.id)).reading(row.reads());
+                    nodes.push(match row.defines() {
+                        Some(name) => node.defining(name),
+                        None => node,
+                    });
+                }
+                continue;
+            }
+            let named = feature.op.depends_on().into_iter().filter(|named| *named != id).map(PlanKey::Feature);
+            let reads = feature.op.expression_fields().into_iter().flat_map(|field| field.reads());
+            nodes.push(birdbrain::Node::new(PlanKey::Feature(id)).depending_on(named).reading(reads));
+        }
+        birdbrain::Plan::new(nodes).expect("repeated ids are left out")
+    }
+
+    /// For every feature, what its nodes depend on and what depends on them, each once in list
+    /// order and without the feature itself. One plan for the whole list.
+    pub fn relations(&self) -> std::collections::HashMap<PropFeatureId, (Vec<PropFeatureId>, Vec<PropFeatureId>)> {
+        let mut found: std::collections::HashMap<PropFeatureId, (std::collections::BTreeSet<PropFeatureId>, std::collections::BTreeSet<PropFeatureId>)> = Default::default();
+        for node in self.plan().nodes() {
+            let owner = node.key.feature();
+            for dep in node.deps.iter().map(|dep| dep.feature()).filter(|dep| *dep != owner) {
+                found.entry(owner).or_default().0.insert(dep);
+                found.entry(dep).or_default().1.insert(owner);
+            }
+        }
+        let index: std::collections::HashMap<PropFeatureId, usize> = self.features.iter().enumerate().map(|(at, feature)| (feature.id, at)).collect();
+        let in_order = |set: std::collections::BTreeSet<PropFeatureId>| {
+            let mut list: Vec<PropFeatureId> = set.into_iter().collect();
+            list.sort_by_key(|id| index.get(id).copied().unwrap_or(usize::MAX));
+            list
+        };
+        found.into_iter().map(|(id, (depends_on, dependants))| (id, (in_order(depends_on), in_order(dependants)))).collect()
+    }
+
+    fn related(&self, id: PropFeatureId) -> (Vec<PropFeatureId>, Vec<PropFeatureId>) {
+        self.relations().remove(&id).unwrap_or_default()
+    }
+
+    /// Everything that names `id`, as an operand or a reference, or reads one of its rows.
+    pub fn dependants(&self, id: PropFeatureId) -> Vec<PropFeatureId> {
+        self.related(id).1
+    }
+
+    /// Where a feature may be moved to; see [`reorder::legal_range`]. A Variables feature is bounded
+    /// by all its rows together.
     pub fn legal_range(&self, id: PropFeatureId) -> Option<std::ops::RangeInclusive<usize>> {
         let at = self.index_of(id)?;
-        let feature = self.feature(id)?;
-        let depends_on = feature.op.depends_on().into_iter().filter_map(|operand| self.index_of(operand));
-        let dependants = self.dependants(id).into_iter().filter_map(|dependant| self.index_of(dependant));
+        let (depends_on, dependants) = self.related(id);
+        let depends_on = depends_on.into_iter().filter_map(|operand| self.index_of(operand));
+        let dependants = dependants.into_iter().filter_map(|dependant| self.index_of(dependant));
         Some(reorder::legal_range(self.features.len(), at, depends_on, dependants))
     }
 
@@ -444,6 +505,20 @@ impl PropDoc {
 
     pub fn evaluate(&self) -> Evaluated {
         evaluate(&self.features)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PlanKey {
+    Feature(PropFeatureId),
+    Row(PropFeatureId, crate::editor::variables::RowId),
+}
+
+impl PlanKey {
+    pub fn feature(self) -> PropFeatureId {
+        match self {
+            PlanKey::Feature(id) | PlanKey::Row(id, _) => id,
+        }
     }
 }
 
@@ -479,6 +554,8 @@ pub struct PropEditor {
     /// Bumped on every change, as a cue to look; the viewport compares the
     /// features it built from before re-running the kernel.
     generation: u64,
+    /// Counts documents opened, so what is kept from one document's build is not used for another.
+    opened: u64,
     /// Bumped on every save; `publish_the_saved_prop` watches it.
     saves: u64,
 }
@@ -510,6 +587,7 @@ impl Default for PropEditor {
             path: None,
             dirty: false,
             generation: 0,
+            opened: 0,
             saves: 0,
         }
     }
@@ -927,7 +1005,17 @@ impl PropEditor {
         self.hidden.clear();
         self.path = path;
         self.generation += 1;
+        self.opened += 1;
         self.dirty = false;
+    }
+
+    /// Not an edit: a field's value is not part of its equality, and nothing is undone or dirtied.
+    pub fn remember_values(&mut self, resolved: &[PropFeature]) {
+        crate::prop::feature::remember_values(&mut self.doc.features, resolved);
+    }
+
+    pub fn opened(&self) -> u64 {
+        self.opened
     }
 
     pub fn mark_saved(&mut self, path: PathBuf) {
@@ -1135,20 +1223,20 @@ mod tests {
     fn sample() -> PropDoc {
         let mut doc = PropDoc::new("weapon.names.rocket_launcher");
         let tube = doc.push(FeatureOp::Primitive {
-            shape: Shape::Prism { sides: 12, radius: 0.05, height: 0.9 },
-            placement: Placement { origin: [0.0, 0.0, 0.0], rotation: [1.5708, 0.0, 0.0] },
+            shape: Shape::prism(12, 0.05, 0.9),
+            placement: Placement::new([0.0, 0.0, 0.0], [1.5708, 0.0, 0.0]),
             surface: Surface::new(Style::Metal, Tint([0.3, 0.32, 0.34])),
         });
         let bore = doc.push(FeatureOp::Primitive {
-            shape: Shape::Prism { sides: 12, radius: 0.038, height: 1.0 },
-            placement: Placement { origin: [0.0, 0.0, 0.0], rotation: [1.5708, 0.0, 0.0] },
+            shape: Shape::prism(12, 0.038, 1.0),
+            placement: Placement::new([0.0, 0.0, 0.0], [1.5708, 0.0, 0.0]),
             surface: Surface::default(),
         });
         let drilled = doc.push(FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(tube)], tools: vec![BodyRef::whole(bore)] });
         doc.push(FeatureOp::Mirror {
             targets: vec![BodyRef::whole(drilled)],
             about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
-            offset: 0.0,
+            offset: crate::common::field::Field::of(&0.0),
             keep_original: true,
         });
         doc
@@ -1211,19 +1299,106 @@ mod tests {
 
     /// The nested tag is the kind of thing TOML gets wrong quietly.
     #[test]
+    fn variables_round_trip() {
+        let mut doc = PropDoc::new("x");
+        let (mut rows, mut next_row) = (Vec::new(), 0);
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "length", "0.5");
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "half", "length / 2");
+        doc.push(FeatureOp::Variables { next_row, rows });
+        doc.push(FeatureOp::default());
+        let text = to_text(&doc).unwrap();
+        assert_eq!(parse(&text).unwrap(), doc, "{text}");
+    }
+
+    #[test]
+    fn a_sketch_point_with_an_expression_round_trips() {
+        let mut doc = PropDoc::new("x");
+        let mut sketch = crate::prop::sketch::Sketch::default();
+        sketch.add_point(Vec2::new(0.1, 0.2));
+        sketch.points[0].at[0] = crate::common::field::Field::new("=w / 2");
+        let circle_center = sketch.add_point(Vec2::ZERO);
+        sketch.add_circle(circle_center, 0.05);
+        doc.push(FeatureOp::Sketch { on: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Xy), sketch });
+        let text = to_text(&doc).unwrap();
+        assert!(text.contains("\"=w / 2\","), "{text}");
+        assert_eq!(parse(&text).unwrap(), doc, "{text}");
+    }
+
+    fn variables(doc: &mut PropDoc, rows: &[(&str, &str)]) -> PropFeatureId {
+        let (mut table, mut next_row) = (Vec::new(), 0);
+        for (name, expression) in rows {
+            crate::editor::variables::add_row(&mut table, &mut next_row, name, expression);
+        }
+        doc.push(FeatureOp::Variables { next_row, rows: table })
+    }
+
+    fn sized_by(doc: &mut PropDoc, size: &str) -> PropFeatureId {
+        let id = doc.push(FeatureOp::default());
+        if let Some(FeatureOp::Primitive { shape: crate::prop::solid::Shape::Box { size: field }, .. }) = doc.feature_mut(id).map(|f| &mut f.op) {
+            *field = crate::common::field::Field::new(size);
+        }
+        id
+    }
+
+    /// Fails if a parameter's mark is lost in the file, or a repeated name is listed twice.
+    #[test]
+    fn parameters_round_trip_and_are_listed_once_per_name() {
+        let mut doc = PropDoc::new("x");
+        let first = variables(&mut doc, &[("height", "1"), ("width", "0.5")]);
+        variables(&mut doc, &[("height", "2")]);
+        for feature in &mut doc.features {
+            if let FeatureOp::Variables { rows, .. } = &mut feature.op {
+                rows.iter_mut().filter(|row| row.name == "height").for_each(|row| row.parameter = true);
+            }
+        }
+        let text = to_text(&doc).unwrap();
+        assert!(text.contains("parameter = true"), "{text}");
+        assert_eq!(parse(&text).unwrap(), doc, "{text}");
+        let listed: Vec<(&str, &str)> = doc.parameters().iter().map(|row| (row.name.as_str(), row.expression.as_str())).collect();
+        assert_eq!(listed, [("height", "1")]);
+        doc.feature_mut(first).unwrap().enabled = false;
+        assert_eq!(doc.parameters().iter().map(|row| row.expression.as_str()).collect::<Vec<_>>(), ["2"]);
+    }
+
+    /// Fails if a feature can be dragged above the row it reads, or the Variables feature below it.
+    #[test]
+    fn a_reader_stays_below_the_row_it_reads() {
+        let mut doc = PropDoc::new("x");
+        let unrelated = doc.push(FeatureOp::default());
+        let rows = variables(&mut doc, &[("side", "0.3")]);
+        let reader = sized_by(&mut doc, "=(side, side, side)");
+        assert_eq!(doc.dependants(rows), vec![reader]);
+        assert!(!doc.move_to(reader, 0), "a reader stays below its row");
+        assert!(!doc.move_to(rows, 2), "a Variables feature stays above its reader");
+        assert_eq!(doc.legal_range(rows), Some(0..=1));
+        assert!(doc.move_to(unrelated, 2));
+    }
+
+    /// Fails if a name defined again below a reader moves the reader's bound to the later row.
+    #[test]
+    fn a_reader_is_bound_by_the_nearest_row_above_it() {
+        let mut doc = PropDoc::new("x");
+        let first = variables(&mut doc, &[("side", "0.3")]);
+        let reader = sized_by(&mut doc, "=(side, side, side)");
+        let later = variables(&mut doc, &[("side", "0.5")]);
+        assert_eq!(doc.dependants(first), vec![reader]);
+        assert!(doc.dependants(later).is_empty());
+    }
+
+    #[test]
     fn a_pattern_round_trips() {
         let mut doc = PropDoc::new("x");
         let a = doc.push(FeatureOp::default());
         let row = doc.push(FeatureOp::Pattern {
             targets: vec![BodyRef::whole(a)],
-            count: 3,
-            along: PatternKind::Linear { spacing: 0.05, direction: crate::prop::refs::DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::Z } } },
+            count: crate::common::field::Field::of(&3),
+            along: PatternKind::Linear { spacing: crate::common::field::Field::of(&0.05), direction: crate::prop::refs::DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::Z } } },
         });
         let edge = GeomRef { element: Element::Edge(4), source: crate::prop::reference::Source { feature: a, copies: vec![] } };
         doc.push(FeatureOp::Pattern {
             targets: vec![BodyRef::whole(row)],
-            count: 6,
-            along: PatternKind::Radial { degrees: 360.0, axis: CurveRef::Edge { edge } },
+            count: crate::common::field::Field::of(&6),
+            along: PatternKind::Radial { degrees: crate::common::field::Field::of(&360.0), axis: CurveRef::Edge { edge } },
         });
         let text = to_text(&doc).unwrap();
         assert_eq!(parse(&text).unwrap(), doc, "{text}");
@@ -1318,7 +1493,7 @@ mod tests {
         let mirrored = doc.push(FeatureOp::Mirror {
             targets: vec![BodyRef::whole(cut)],
             about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
-            offset: 0.0,
+            offset: crate::common::field::Field::of(&0.0),
             keep_original: true,
         });
         let unrelated = doc.push(FeatureOp::default());
@@ -1385,7 +1560,7 @@ mod tests {
         // Offset, because subtracting identical boxes leaves nothing, which
         // is a problem this test is not looking for.
         let solid = |x: f32| FeatureOp::Primitive {
-            shape: Shape::Box { size: [0.2, 0.2, 0.2] },
+            shape: Shape::boxed([0.2, 0.2, 0.2]),
             placement: Placement::at(x, 0.0, 0.0),
             surface: Surface::default(),
         };
@@ -1399,7 +1574,7 @@ mod tests {
         doc.push(FeatureOp::Mirror {
             targets: vec![BodyRef::whole(joined)],
             about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
-            offset: 0.0,
+            offset: crate::common::field::Field::of(&0.0),
             keep_original: true,
         });
 
@@ -1525,7 +1700,7 @@ radius = 0.3
         let (id, collider) = &colliders[0];
         assert_eq!(*id, PropFeatureId(1));
         assert_eq!(collider.roles, [crate::prop::collider::ColliderRole::Trigger].into());
-        assert_eq!(collider.placement.origin, [0.0, 0.2, 0.0]);
+        assert_eq!(collider.placement.origin(), Vec3::new(0.0, 0.2, 0.0));
         let mut doc = doc;
         assert_eq!(doc.push(FeatureOp::default()), PropFeatureId(2), "a new feature took a collider's id");
     }
@@ -1542,7 +1717,7 @@ radius = 0.3
 
         let mut doc = PropDoc::new("prop.untitled");
         doc.push(FeatureOp::Primitive {
-            shape: crate::prop::solid::Shape::Box { size: [0.5; 3] },
+            shape: Shape::boxed([0.5; 3]),
             placement: Default::default(),
             surface: Default::default(),
         });
@@ -1550,12 +1725,12 @@ radius = 0.3
         use crate::prop::collider::{ColliderRole, ColliderShape};
         doc.push(FeatureOp::Collider {
             roles: [ColliderRole::Trigger, ColliderRole::Kills].into(),
-            shape: ColliderShape::Capsule { radius: 0.2, height: 1.0 },
-            placement: crate::prop::profile::Placement { origin: [0.0, 0.1, 0.0], rotation: [0.3, 0.0, 0.0] },
+            shape: ColliderShape::capsule(0.2, 1.0),
+            placement: crate::prop::profile::Placement::new([0.0, 0.1, 0.0], [0.3, 0.0, 0.0]),
         });
         doc.push(FeatureOp::Collider {
             roles: Default::default(),
-            shape: ColliderShape::Sphere { radius: 0.05 },
+            shape: ColliderShape::sphere(0.05),
             placement: Default::default(),
         });
         doc.breakable.health = 30;
@@ -1745,7 +1920,7 @@ radius = 0.3
         let eats_b = editor.edit(|doc| doc.push(FeatureOp::Mirror {
             targets: vec![BodyRef::whole(b)],
             about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
-            offset: 0.0,
+            offset: crate::common::field::Field::of(&0.0),
             keep_original: false,
         }));
         let b_eaten = editor.doc().evaluate();
@@ -1873,15 +2048,15 @@ radius = 0.3
         let pattern = |count| FeatureOp::Pattern {
             count,
             targets: vec![BodyRef::whole(cube)],
-            along: PatternKind::Linear { spacing: 1.0, direction: along.clone() },
+            along: PatternKind::Linear { spacing: crate::common::field::Field::of(&1.0), direction: along.clone() },
         };
-        let row = editor.add(pattern(2));
+        let row = editor.add(pattern(crate::common::field::Field::of(&2)));
         let evaluated = editor.doc().evaluate();
         assert_eq!(evaluated.bodies.iter().filter(|(body, _)| body.feature == row).count(), 2, "the copies touch");
         let second = BodyRef { feature: row, index: 1, of: 2 };
         editor.toggle_hidden(second, &evaluated);
 
-        editor.edit(|doc| doc.feature_mut(row).unwrap().op = pattern(3));
+        editor.edit(|doc| doc.feature_mut(row).unwrap().op = pattern(crate::common::field::Field::of(&3)));
         let evaluated = editor.doc().evaluate();
         assert!(editor.settle_hidden(&evaluated));
         let hidden = editor.hidden();
@@ -1966,7 +2141,7 @@ radius = 0.3
         let mut editor = PropEditor::default();
         let a = editor.edit(|doc| doc.push(FeatureOp::default()));
         let mirror = editor.edit(|doc| {
-            doc.push(FeatureOp::Mirror { targets: vec![BodyRef::whole(a)], about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz), offset: 0.0, keep_original: true })
+            doc.push(FeatureOp::Mirror { targets: vec![BodyRef::whole(a)], about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz), offset: crate::common::field::Field::of(&0.0), keep_original: true })
         });
         let corner = |copies| Pick::Geom(GeomRef { element: Element::Point(0), source: Source { feature: a, copies } });
         editor.toggle(corner(vec![]));
@@ -2099,9 +2274,9 @@ tint = [0.5, 0.5, 0.5]
         let pattern = editor.edit(|doc| {
             doc.push(FeatureOp::Pattern {
                 targets: vec![BodyRef::whole(cube)],
-                count: 3,
+                count: crate::common::field::Field::of(&3),
                 along: crate::prop::feature::PatternKind::Linear {
-                    spacing: 1.0,
+                    spacing: crate::common::field::Field::of(&1.0),
                     direction: crate::prop::refs::DirectionRef::Along {
                         curve: crate::prop::refs::CurveRef::Axis { axis: crate::prop::feature::Axis::X },
                     },

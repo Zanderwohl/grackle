@@ -18,6 +18,7 @@ use crate::prop::path::Orient;
 use crate::prop::refs::{AnyRef, Curve3, PathRef, Resolve, JOINS};
 use crate::prop::sketch::Sketch;
 use crate::prop::sketch_edit::SketchSession;
+use crate::common::field::Field;
 use crate::prop::slot::{self, plane_through_face, Resolved, Slot, SlotCx, Value};
 use crate::prop::surface::Surface;
 use bevy::prelude::*;
@@ -147,10 +148,10 @@ fn extrude(values: Vec<Resolved>) -> Option<FeatureOp> {
     let [profile] = <[_; 1]>::try_from(values).ok()?;
     Some(FeatureOp::Extrude {
         profile: profile_source(profile)?,
-        taper: 0.0,
+        taper: Field::of(&0.0),
         op: SweepOp::NewBody,
         targets: vec![],
-        end: End::Distance { distance: End::DEFAULT_DISTANCE },
+        end: End::Distance { distance: Field::of(&End::DEFAULT_DISTANCE) },
         other: None,
         direction: None,
         surface: Surface::default(),
@@ -161,8 +162,8 @@ fn revolve(values: Vec<Resolved>) -> Option<FeatureOp> {
     let [profile, Resolved::Curve(axis)] = <[_; 2]>::try_from(values).ok()? else { return None };
     Some(FeatureOp::Revolve {
         profile: profile_source(profile)?,
-        degrees: 360.0,
-        steps: 12,
+        degrees: Field::of(&360.0),
+        steps: Field::of(&12),
         symmetric: false,
         op: SweepOp::NewBody,
         targets: vec![],
@@ -176,8 +177,8 @@ fn along(values: Vec<Resolved>) -> Option<FeatureOp> {
     Some(FeatureOp::Sweep {
         profile: profile_source(profile)?,
         orient: Orient::Minimal,
-        twist: 0.0,
-        scale: 1.0,
+        twist: Field::of(&0.0),
+        scale: Field::of(&1.0),
         op: SweepOp::NewBody,
         targets: vec![],
         path,
@@ -204,7 +205,7 @@ fn combine(op: BooleanOp, values: Vec<Resolved>) -> Option<FeatureOp> {
 
 fn mirror(values: Vec<Resolved>) -> Option<FeatureOp> {
     let [Resolved::Bodies(targets), Resolved::Plane(about)] = <[_; 2]>::try_from(values).ok()? else { return None };
-    Some(FeatureOp::Mirror { targets, offset: 0.0, keep_original: true, about })
+    Some(FeatureOp::Mirror { targets, offset: Field::of(&0.0), keep_original: true, about })
 }
 
 /// Move and Duplicate differ only in whether the targets are left standing.
@@ -215,7 +216,7 @@ fn transform(keep_original: bool, values: Vec<Resolved>) -> Option<FeatureOp> {
 
 fn rotate(values: Vec<Resolved>) -> Option<FeatureOp> {
     let [Resolved::Bodies(targets), Resolved::Curve(axis)] = <[_; 2]>::try_from(values).ok()? else { return None };
-    Some(FeatureOp::Rotate { keep_original: false, targets, axis, degrees: 90.0 })
+    Some(FeatureOp::Rotate { keep_original: false, targets, axis, degrees: Field::of(&90.0) })
 }
 
 fn delete(values: Vec<Resolved>) -> Option<FeatureOp> {
@@ -225,12 +226,12 @@ fn delete(values: Vec<Resolved>) -> Option<FeatureOp> {
 
 fn row(values: Vec<Resolved>) -> Option<FeatureOp> {
     let [Resolved::Bodies(targets), Resolved::Direction(direction)] = <[_; 2]>::try_from(values).ok()? else { return None };
-    Some(FeatureOp::Pattern { targets, count: 3, along: PatternKind::Linear { spacing: 0.05, direction } })
+    Some(FeatureOp::Pattern { targets, count: Field::of(&3), along: PatternKind::Linear { spacing: Field::of(&0.05), direction } })
 }
 
 fn circle(values: Vec<Resolved>) -> Option<FeatureOp> {
     let [Resolved::Bodies(targets), Resolved::Curve(axis)] = <[_; 2]>::try_from(values).ok()? else { return None };
-    Some(FeatureOp::Pattern { targets, count: 6, along: PatternKind::Radial { degrees: 360.0, axis } })
+    Some(FeatureOp::Pattern { targets, count: Field::of(&6), along: PatternKind::Radial { degrees: Field::of(&360.0), axis } })
 }
 
 fn made(values: Vec<Resolved>) -> Option<FeatureOp> {
@@ -872,7 +873,7 @@ mod tests {
 
     fn cube(at: Vec3) -> FeatureOp {
         FeatureOp::Primitive {
-            shape: Shape::Box { size: [0.1; 3] },
+            shape: Shape::boxed([0.1; 3]),
             placement: Placement::at(at.x, at.y, at.z),
             surface: Surface::default(),
         }
@@ -1206,8 +1207,8 @@ mod tests {
         let sketch = doc.push(FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xz), sketch: Sketch::default() });
         let revolve = doc.push(FeatureOp::Revolve { op: SweepOp::NewBody, targets: vec![],
             profile: ProfileSource::Regions { sketch: sketch, regions: vec![] },
-            degrees: 360.0,
-            steps: 12,
+            degrees: Field::of(&360.0),
+            steps: Field::of(&12),
             symmetric: false,
             axis: CurveRef::Axis { axis: Axis::X },
             surface: Surface::default(),
@@ -1224,7 +1225,7 @@ mod tests {
         let mut editor = PropEditor::default();
         let mut doc = two_cubes();
         let plane = doc.push(FeatureOp::Plane {
-            def: PlaneDef::Offset { distance: 0.3, from: PlaneRef::Origin(OriginPlane::Xy) },
+            def: PlaneDef::Offset { distance: crate::common::field::Field::of(&0.3), from: PlaneRef::Origin(OriginPlane::Xy) },
         });
         editor.open(doc, None);
         let evaluated = editor.doc().evaluate();
@@ -1236,7 +1237,7 @@ mod tests {
         assert_eq!(active.task, None);
         assert_eq!(
             editor.doc().feature(plane).map(|f| &f.op),
-            Some(&FeatureOp::Plane { def: PlaneDef::Offset { distance: 0.3, from: PlaneRef::Origin(OriginPlane::Xz) } })
+            Some(&FeatureOp::Plane { def: PlaneDef::Offset { distance: crate::common::field::Field::of(&0.3), from: PlaneRef::Origin(OriginPlane::Xz) } })
         );
     }
 
@@ -1320,7 +1321,7 @@ mod tests {
                 keep_original: false,
                 targets: vec![BodyRef::whole(PropFeatureId(1))],
                 axis: CurveRef::Axis { axis: Axis::Y },
-                degrees: 90.0,
+                degrees: crate::common::field::Field::of(&90.0),
             })
         );
     }
@@ -1333,7 +1334,7 @@ mod tests {
             keep_original: false,
             targets: vec![BodyRef::whole(PropFeatureId(1))],
             axis: CurveRef::Axis { axis: Axis::Y },
-            degrees: 45.0,
+            degrees: crate::common::field::Field::of(&45.0),
         });
         let evaluated = evaluate(&doc.features);
         let task = Task::Repick { feature: rotate, field: 1 };
@@ -1350,7 +1351,7 @@ mod tests {
         assert_eq!(active.task, None);
         assert!(matches!(
             editor.doc().feature(rotate).map(|f| &f.op),
-            Some(FeatureOp::Rotate { axis: CurveRef::Axis { axis: Axis::Z }, degrees, .. }) if *degrees == 45.0
+            Some(FeatureOp::Rotate { axis: CurveRef::Axis { axis: Axis::Z }, degrees, .. }) if *degrees == crate::common::field::Field::of(&45.0)
         ));
     }
 
@@ -1359,8 +1360,8 @@ mod tests {
         let mut doc = two_cubes();
         let pattern = doc.insert_at(1, FeatureOp::Pattern {
             targets: vec![BodyRef::whole(PropFeatureId(0))],
-            count: 2,
-            along: PatternKind::Linear { spacing: 0.2, direction: DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::X } } },
+            count: crate::common::field::Field::of(&2),
+            along: PatternKind::Linear { spacing: crate::common::field::Field::of(&0.2), direction: DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::X } } },
         });
         let evaluated = evaluate(&doc.features);
         let task = Task::Repick { feature: pattern, field: 1 };
@@ -1394,8 +1395,8 @@ mod tests {
         let mut doc = two_cubes();
         let pattern = doc.insert_at(1, FeatureOp::Pattern {
             targets: vec![BodyRef::whole(PropFeatureId(0))],
-            count: 2,
-            along: PatternKind::Linear { spacing: 0.2, direction: DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::X } } },
+            count: crate::common::field::Field::of(&2),
+            along: PatternKind::Linear { spacing: crate::common::field::Field::of(&0.2), direction: DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::X } } },
         });
         editor.open(doc, None);
         let evaluated = editor.doc().evaluate();
@@ -1604,10 +1605,10 @@ mod tests {
         let sketch = doc.features[0].id;
         let extrude = doc.push(FeatureOp::Extrude {
             profile: ProfileSource::Regions { sketch, regions: vec![] },
-            taper: 0.0,
+            taper: Field::of(&0.0),
             op: SweepOp::NewBody,
             targets: vec![],
-            end: End::Distance { distance: 0.1 },
+            end: End::Distance { distance: crate::common::field::Field::of(&0.1) },
             other: None,
             direction: None,
             surface: Surface::default(),
@@ -1638,10 +1639,10 @@ mod tests {
         let sketch = doc.features[0].id;
         let extrude = doc.push(FeatureOp::Extrude {
             profile: ProfileSource::Regions { sketch, regions: vec![] },
-            taper: 0.0,
+            taper: Field::of(&0.0),
             op: SweepOp::Cut,
             targets: vec![],
-            end: End::Distance { distance: 0.1 },
+            end: End::Distance { distance: crate::common::field::Field::of(&0.1) },
             other: None,
             direction: None,
             surface: Surface::default(),

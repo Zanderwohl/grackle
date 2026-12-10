@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
+use crate::common::field_edit::Look;
 use bevy_egui::egui::{Id, LayerId, Ui, UiBuilder, UiKind, WidgetText};
 use bevy_egui::{egui, EguiContexts};
 use egui_dock::{DockArea, DockState, TabViewer};
@@ -36,7 +37,7 @@ use crate::prop::plane::{OriginPlane, PickedPlane, Plane, PlaneRef};
 use crate::prop::reference::{Element, GeomRef, Located};
 use crate::prop::region::{Arrangement, Region};
 use crate::prop::curve::clamped_knots;
-use crate::prop::sketch::{Sketch, SketchEntity, SketchId};
+use crate::prop::sketch::{Sketch, SketchEntity, SketchId, SketchPoint};
 use crate::prop::sketch_edit::{sketch_of, sketch_of_mut, SketchPick, SketchSession, SketchTool};
 use crate::common::class::Class;
 use crate::common::rotation::{aim_and_spin, euler_from_quat, from_aim_and_spin};
@@ -610,7 +611,7 @@ struct Row {
     sketch: bool,
     name: String,
     enabled: bool,
-    /// How many features name this one as an operand.
+    /// How many features name this one or read one of its rows.
     dependants: usize,
     /// Operands and dependants: what this may not be dragged past.
     pins: Vec<PropFeatureId>,
@@ -748,27 +749,16 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
 }
 
 fn feature_tree(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, session: &mut SketchSession) {
-    // `PropDoc::dependants` and `legal_range` per row, without walking the list for each.
+    // `PropDoc::dependants` and `legal_range` per row, from one plan rather than one per row.
     let features = &editor.doc().features;
     let index_of: std::collections::HashMap<PropFeatureId, usize> =
         features.iter().enumerate().map(|(at, feature)| (feature.id, at)).collect();
-    let depends_on: Vec<Vec<PropFeatureId>> = features.iter().map(|feature| feature.op.depends_on()).collect();
-    let mut dependants_of: std::collections::HashMap<PropFeatureId, Vec<PropFeatureId>> = Default::default();
-    for (feature, depends) in features.iter().zip(&depends_on) {
-        for operand in depends {
-            let named_by = dependants_of.entry(*operand).or_default();
-            // Once per feature, however often it names the operand.
-            if named_by.last() != Some(&feature.id) {
-                named_by.push(feature.id);
-            }
-        }
-    }
+    let relations = editor.doc().relations();
     let entries: Vec<Row> = features
         .iter()
-        .zip(&depends_on)
         .enumerate()
-        .map(|(at, (feature, depends))| {
-            let dependants = dependants_of.get(&feature.id).map_or(&[][..], Vec::as_slice);
+        .map(|(at, feature)| {
+            let (depends, dependants) = relations.get(&feature.id).map_or((&[][..], &[][..]), |(a, b)| (a.as_slice(), b.as_slice()));
             let legal = crate::common::reorder::legal_range(
                 features.len(),
                 at,
@@ -1135,11 +1125,11 @@ fn toolbar(
     let mut added: Option<FeatureOp> = None;
 
     let shapes = [
-        Shape::Box { size: [0.1, 0.1, 0.3] },
-        Shape::Prism { sides: 8, radius: 0.04, height: 0.4 },
-        Shape::Cone { sides: 8, radius: 0.05, height: 0.1 },
-        Shape::Sphere { sides: 8, rings: 5, radius: 0.04 },
-        Shape::Wedge { size: [0.1, 0.1, 0.2] },
+        Shape::boxed([0.1, 0.1, 0.3]),
+        Shape::prism(8, 0.04, 0.4),
+        Shape::cone(8, 0.05, 0.1),
+        Shape::sphere(8, 5, 0.04),
+        Shape::wedge([0.1, 0.1, 0.2]),
     ];
     let shape_name = |index: usize| (shapes[index].icon(), shapes[index].name());
     if let Some(index) = toolbar::split_button(ui, "prop_solid", shapes.len(), shape_name, None, Joins::NONE) {
@@ -1156,7 +1146,7 @@ fn toolbar(
     if let Some(index) = toolbar::split_button(ui, "prop_collider", colliders.len(), collider_name, None, Joins::NONE) {
         added = Some(FeatureOp::Collider {
             roles: ColliderRole::defaults(editor.doc().archetype),
-            shape: colliders[index],
+            shape: colliders[index].clone(),
             placement: Placement::at(0.0, colliders[index].half_extents().y, 0.0),
         });
     }
@@ -1166,6 +1156,12 @@ fn toolbar(
         let standing = build.evaluated.bodies.iter().find(|(body, _)| picked.contains(body));
         let surface = standing.map(|(_, solid)| solid.dominant_surface()).unwrap_or_default();
         added = Some(FeatureOp::Material { surface: Surface { material: None, ..surface } });
+    }
+
+    if toolbar::button(ui, "assignments", get!("prop.features.variables"), false, Joins::NONE).clicked() {
+        let (mut rows, mut next_row) = (Vec::new(), 0);
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "v0", "0");
+        added = Some(FeatureOp::Variables { next_row, rows });
     }
 
     tool_family(ui, "prop_combine", &BooleanOp::ALL.map(Tool::Combine), active, requests);
@@ -1354,7 +1350,7 @@ fn sketch_inspector(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSe
     if session.picks.is_empty() {
         return;
     }
-    let mut moved: Option<(SketchId, Vec2)> = None;
+    let mut moved: Option<SketchPoint> = None;
     let mut edited: Option<SketchEntity> = None;
     let mut dropped = None;
     section(ui, "sketch_picks", get!("prop.inspector.picked", "count", session.picks.len()), |ui| {
@@ -1363,12 +1359,13 @@ fn sketch_inspector(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSe
                 match *pick {
                     SketchPick::Point(point) => {
                         ui.label(get!("prop.sketch.point", "id", point));
-                        if let Some(at) = sketch.point(point) {
-                            let mut edited = at;
-                            ui.add(egui::DragValue::new(&mut edited.x).speed(0.001).suffix(" m"));
-                            ui.add(egui::DragValue::new(&mut edited.y).speed(0.001).suffix(" m"));
-                            if edited != at {
-                                moved = Some((point, edited));
+                        if let Some(found) = sketch.points.iter().find(|found| found.id == point) {
+                            let mut edited = found.clone();
+                            let [x, y] = &mut edited.at;
+                            let mut changed = crate::common::field_edit::number_edit(ui, x, &get!("prop.inspector.axis_x"), prop_meters());
+                            changed |= crate::common::field_edit::number_edit(ui, y, &get!("prop.inspector.axis_y"), prop_meters());
+                            if changed {
+                                moved = Some(edited);
                             }
                         }
                     }
@@ -1388,10 +1385,10 @@ fn sketch_inspector(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSe
             });
         }
     });
-    if let Some((point, at)) = moved {
+    if let Some(point) = moved {
         editor.begin_gesture();
         if let Some(sketch) = sketch_of_mut(editor.doc_mut(), id) {
-            sketch.move_point(point, at);
+            sketch.set_point(point);
         }
     }
     if let Some(entity) = edited {
@@ -1434,8 +1431,7 @@ fn entity_row(ui: &mut Ui, sketch: &Sketch, entity: &SketchEntity) -> Option<Ske
                 changed |= ui.checkbox(clockwise, get!("prop.sketch.clockwise")).changed();
             }
             SketchEntity::Circle { radius, .. } => {
-                changed |= drag(ui, get!("prop.inspector.radius"), radius, 0.001, "m");
-                *radius = radius.max(MIN_EXTENT);
+                changed |= crate::common::field_edit::number_edit(ui, radius, &get!("prop.inspector.radius"), prop_meters().range(MIN_EXTENT as f64..=f64::MAX));
             }
             SketchEntity::Nurbs { degree, points, weights, knots, .. } => {
                 let most = points.len().saturating_sub(1).max(1) as u32;
@@ -2065,9 +2061,8 @@ fn feature_inspector(
                             changed |= ui.selectable_value(orient, candidate, candidate.name()).changed();
                         }
                     });
-                    changed |= drag(ui, get!("prop.sweep.twist"), twist, 1.0, "°");
-                    changed |= drag(ui, get!("prop.sweep.scale"), scale, 0.01, "×");
-                    *scale = scale.max(0.01);
+                    changed |= crate::common::field_edit::number_edit(ui, twist, &get!("prop.sweep.twist"), Look::degrees());
+                    changed |= crate::common::field_edit::number_edit(ui, scale, &get!("prop.sweep.scale"), Look::default().suffix(get!("editor.units.times")).range(0.01..=f64::MAX));
                 });
                 section(ui, "result", get!("prop.inspector.sections.result"), |ui| {
                     changed |= sweep_op_ui(ui, op, targets, selected, 2, requests);
@@ -2126,7 +2121,7 @@ fn feature_inspector(
                         // first side does, leaving nothing between.
                         let start = match end {
                             End::Distance { .. } => end.clone(),
-                            End::UpTo { .. } | End::ThroughAll => End::Distance { distance: End::DEFAULT_DISTANCE },
+                            End::UpTo { .. } | End::ThroughAll => End::Distance { distance: crate::common::field::Field::of(&End::DEFAULT_DISTANCE) },
                         };
                         *other = both.then_some(start);
                         changed = true;
@@ -2135,8 +2130,7 @@ fn feature_inspector(
                         changed |= end_ui(ui, other, &shown[3], selected, 3, tool, requests);
                     }
                     ui.separator();
-                    changed |= drag(ui, get!("prop.extrude.taper"), taper, 0.5, "°");
-                    *taper = taper.clamp(-80.0, 80.0);
+                    changed |= crate::common::field_edit::number_edit(ui, taper, &get!("prop.extrude.taper"), Look::degrees().range(-80.0..=80.0));
                 });
                 section(ui, "result", get!("prop.inspector.sections.result"), |ui| {
                     changed |= sweep_op_ui(ui, op, targets, selected, 4, requests);
@@ -2156,11 +2150,9 @@ fn feature_inspector(
                     });
                 }
                 section(ui, "extent", get!("prop.inspector.sections.extent"), |ui| {
-                    changed |= drag(ui, get!("prop.inspector.degrees"), degrees, 1.0, "°");
-                    ui.horizontal(|ui| {
-                        ui.label(get!("prop.inspector.steps"));
-                        changed |= ui.add(egui::Slider::new(steps, MIN_SIDES..=MAX_REVOLVE_STEPS)).changed();
-                    });
+                    changed |= crate::common::field_edit::number_edit(ui, degrees, &get!("prop.inspector.degrees"), Look::degrees());
+                    let range = MIN_SIDES as f64..=MAX_REVOLVE_STEPS as f64;
+                    changed |= crate::common::field_edit::number_edit(ui, steps, &get!("prop.inspector.steps"), Look::default().range(range));
                     changed |= ui.checkbox(symmetric, get!("prop.inspector.symmetric")).changed();
                 });
                 section(ui, "result", get!("prop.inspector.sections.result"), |ui| {
@@ -2195,7 +2187,7 @@ fn feature_inspector(
             }
             FeatureOp::Mirror { offset, keep_original, .. } => {
                 section(ui, "mirror", get!("prop.inspector.sections.mirror"), |ui| {
-                    changed |= drag(ui, get!("prop.inspector.offset"), offset, 0.001, "m");
+                    changed |= crate::common::field_edit::number_edit(ui, offset, &get!("prop.inspector.offset"), prop_meters());
                     changed |= ui
                         .checkbox(keep_original, get!("prop.inspector.keep_original"))
                         .changed();
@@ -2203,8 +2195,8 @@ fn feature_inspector(
             }
             FeatureOp::Transform { keep_original, by, .. } => {
                 section(ui, "transform", get!("prop.inspector.sections.transform"), |ui| {
-                    changed |= vec3_ui(ui, get!("prop.transform.offset"), &mut by.origin, 0.001, "m");
-                    changed |= degrees_ui(ui, get!("prop.transform.rotation"), &mut by.rotation);
+                    changed |= crate::common::field_edit::parts_edit(ui, &mut by.origin, &get!("prop.transform.offset"), &xyz(), prop_meters());
+                    changed |= crate::common::field_edit::parts_edit(ui, &mut by.rotation, &get!("prop.transform.rotation"), &xyz(), Look::degrees());
                     if let Some(pivot) = pivot {
                         ui.horizontal(|ui| {
                             ui.label(get!("prop.transform.pivot"));
@@ -2216,8 +2208,14 @@ fn feature_inspector(
             }
             FeatureOp::Rotate { keep_original, degrees, .. } => {
                 section(ui, "rotate", get!("prop.inspector.sections.rotate"), |ui| {
-                    changed |= drag(ui, get!("prop.inspector.degrees"), degrees, 1.0, "°");
+                    changed |= crate::common::field_edit::number_edit(ui, degrees, &get!("prop.inspector.degrees"), Look::degrees());
                     changed |= ui.checkbox(keep_original, get!("prop.inspector.keep_original")).changed();
+                });
+            }
+            FeatureOp::Variables { next_row, rows } => {
+                let shown = build.evaluated.rows.iter().find(|(id, _)| *id == selected).map_or(&[][..], |(_, shown)| shown);
+                section(ui, "variables", get!("prop.inspector.sections.variables"), |ui| {
+                    changed |= crate::editor::variables::rows_ui(ui, rows, next_row, shown, true);
                 });
             }
             FeatureOp::Material { surface } => {
@@ -2255,10 +2253,10 @@ fn feature_inspector(
                     });
                     match def {
                         PlaneDef::Offset { distance, .. } => {
-                            changed |= drag(ui, get!("prop.inspector.distance"), distance, 0.001, "m");
+                            changed |= crate::common::field_edit::number_edit(ui, distance, &get!("prop.inspector.distance"), prop_meters());
                         }
                         PlaneDef::Angle { degrees, .. } => {
-                            changed |= drag(ui, get!("prop.inspector.angle"), degrees, 1.0, "°");
+                            changed |= crate::common::field_edit::number_edit(ui, degrees, &get!("prop.inspector.angle"), Look::degrees());
                         }
                         PlaneDef::Through { .. } | PlaneDef::Midplane { .. } => {}
                     }
@@ -3244,14 +3242,6 @@ fn drag(ui: &mut Ui, label: String, value: &mut f32, speed: f64, suffix: &str) -
     .inner
 }
 
-fn count(ui: &mut Ui, label: String, value: &mut u32) -> bool {
-    ui.horizontal(|ui| {
-        ui.label(label);
-        ui.add(egui::DragValue::new(value).speed(0.2).range(MIN_SIDES..=128)).changed()
-    })
-    .inner
-}
-
 fn vec3_ui(ui: &mut Ui, label: String, value: &mut [f32; 3], speed: f64, suffix: &str) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
@@ -3273,60 +3263,71 @@ const ON_AXIS_COS: f32 = 0.9999;
 /// ([`FeatureOp::main_axis`]), because the Euler answer to "point down −Z"
 /// depends on rotation order.
 fn placement_ui(ui: &mut Ui, placement: &mut Placement, main: Vec3) -> bool {
-    let mut changed = vec3_ui(ui, get!("prop.inspector.origin"), &mut placement.origin, 0.001, "");
+    let mut changed = crate::common::field_edit::parts_edit(ui, &mut placement.origin, &get!("prop.inspector.origin"), &xyz(), prop_meters());
 
-    let (aim, spin) = aim_and_spin(placement.rotation(), main);
-    let mut wanted: Option<(Vec3, f32)> = None;
+    // Read from the stored rotation, which an expression does not have until it resolves.
+    if placement.rotation.expression().is_none() {
+        let (aim, spin) = aim_and_spin(placement.rotation(), main);
+        let mut wanted: Option<(Vec3, f32)> = None;
 
-    ui.horizontal(|ui| {
-        ui.label(get!("prop.inspector.points_along"));
-        let directions = [
-            ("+X", Vec3::X),
-            ("−X", Vec3::NEG_X),
-            ("+Y", Vec3::Y),
-            ("−Y", Vec3::NEG_Y),
-            ("+Z", Vec3::Z),
-            ("−Z", Vec3::NEG_Z),
-        ];
-        for (label, direction) in directions {
-            let current = aim.dot(direction) > ON_AXIS_COS;
-            if ui.selectable_label(current, label).clicked() && !current {
-                wanted = Some((direction, spin));
+        ui.horizontal(|ui| {
+            ui.label(get!("prop.inspector.points_along"));
+            let directions = [
+                ("+X", Vec3::X),
+                ("−X", Vec3::NEG_X),
+                ("+Y", Vec3::Y),
+                ("−Y", Vec3::NEG_Y),
+                ("+Z", Vec3::Z),
+                ("−Z", Vec3::NEG_Z),
+            ];
+            for (label, direction) in directions {
+                let current = aim.dot(direction) > ON_AXIS_COS;
+                if ui.selectable_label(current, label).clicked() && !current {
+                    wanted = Some((direction, spin));
+                }
             }
-        }
-    });
+        });
 
-    ui.horizontal(|ui| {
-        ui.label(get!("prop.inspector.spin"));
-        let mut degrees = spin.to_degrees();
-        if ui.add(egui::DragValue::new(&mut degrees).speed(1.0).suffix("°")).changed() {
-            wanted = Some((aim, degrees.to_radians()));
-        }
-    });
+        ui.horizontal(|ui| {
+            ui.label(get!("prop.inspector.spin"));
+            let mut degrees = spin.to_degrees();
+            if ui.add(egui::DragValue::new(&mut degrees).speed(1.0).suffix("°")).changed() {
+                wanted = Some((aim, degrees.to_radians()));
+            }
+        });
 
-    if let Some((aim, spin)) = wanted {
-        placement.rotation = tidy_angles(euler_from_quat(from_aim_and_spin(main, aim, spin)));
-        changed = true;
+        if let Some((aim, spin)) = wanted {
+            placement.set_euler(tidy_angles(euler_from_quat(from_aim_and_spin(main, aim, spin))));
+            changed = true;
+        }
     }
 
     egui::CollapsingHeader::new(get!("prop.inspector.euler"))
         .id_salt("prop_section_euler")
         .default_open(false)
         .show(ui, |ui| {
-            // Degrees in the boxes, radians in the field.
-            let mut degrees = placement.rotation.map(f32::to_degrees);
-            if vec3_ui(ui, get!("prop.inspector.rotation"), &mut degrees, 1.0, "°") {
-                placement.rotation = degrees.map(f32::to_radians);
-                changed = true;
-            }
+            changed |= crate::common::field_edit::parts_edit(ui, &mut placement.rotation, &get!("prop.inspector.rotation"), &xyz(), Look::degrees());
         });
     changed
 }
 
 /// Snaps the residue of a quaternion round trip to zero, so the file says
 /// `0.0` rather than `-0.00000004`.
-fn tidy_angles(angles: Vec3) -> [f32; 3] {
-    angles.to_array().map(|angle| if angle.abs() < 1e-6 { 0.0 } else { angle })
+fn tidy_angles(angles: Vec3) -> Vec3 {
+    angles.map(|angle| if angle.abs() < 1e-6 { 0.0 } else { angle })
+}
+
+/// Lengths in a prop are centimeters, so a drag goes down to millimeters.
+fn prop_meters() -> Look {
+    Look::meters().finest(0.001)
+}
+
+fn sides_look() -> Look {
+    Look::default().range(MIN_SIDES as f64..=128.0)
+}
+
+fn xyz() -> [(usize, String); 3] {
+    [(0, get!("prop.inspector.axis_x")), (1, get!("prop.inspector.axis_y")), (2, get!("prop.inspector.axis_z"))]
 }
 
 const PROP_MATERIALS: crate::common::picker::PickerKind = crate::common::picker::PickerKind::new("prop_material");
@@ -3486,20 +3487,18 @@ fn collider_shape_ui(ui: &mut Ui, shape: &mut ColliderShape) -> bool {
     let mut changed = false;
     match shape {
         ColliderShape::Box { size } => {
-            changed |= vec3_ui(ui, get!("prop.inspector.size"), size, 0.005, "m");
-            for side in size.iter_mut() {
-                *side = side.max(crate::prop::solid::MIN_EXTENT * 2.0);
-            }
+            let least = crate::prop::solid::MIN_EXTENT as f64 * 2.0;
+            changed |= crate::common::field_edit::parts_edit(ui, size, &get!("prop.inspector.size"), &xyz(), prop_meters().range(least..=f64::MAX));
         }
         ColliderShape::Sphere { radius } => {
-            changed |= drag(ui, get!("prop.inspector.radius"), radius, 0.005, "m");
-            *radius = radius.max(crate::prop::solid::MIN_EXTENT);
+            changed |= crate::common::field_edit::number_edit(ui, radius, &get!("prop.inspector.radius"), prop_meters().range(crate::prop::solid::MIN_EXTENT as f64..=f64::MAX));
         }
         ColliderShape::Capsule { radius, height } => {
-            changed |= drag(ui, get!("prop.inspector.radius"), radius, 0.005, "m");
-            changed |= drag(ui, get!("prop.inspector.height"), height, 0.005, "m");
-            *radius = radius.max(crate::prop::solid::MIN_EXTENT);
-            *height = height.max(*radius * 2.0);
+            let least = crate::prop::solid::MIN_EXTENT as f64;
+            changed |= crate::common::field_edit::number_edit(ui, radius, &get!("prop.inspector.radius"), prop_meters().range(least..=f64::MAX));
+            // Never shorter than its two caps.
+            let caps = radius.value().map_or(least, |radius| radius as f64 * 2.0);
+            changed |= crate::common::field_edit::number_edit(ui, height, &get!("prop.inspector.height"), prop_meters().range(caps..=f64::MAX));
         }
     }
     changed
@@ -3513,22 +3512,17 @@ fn shape_ui(ui: &mut Ui, shape: &mut Shape) -> bool {
     });
     match shape {
         Shape::Box { size } | Shape::Wedge { size } => {
-            changed |= vec3_ui(ui, get!("prop.inspector.size"), size, 0.001, "m");
+            changed |= crate::common::field_edit::parts_edit(ui, size, &get!("prop.inspector.size"), &xyz(), prop_meters());
         }
         Shape::Prism { sides, radius, height } | Shape::Cone { sides, radius, height } => {
-            changed |= count(ui, get!("prop.inspector.sides"), sides);
-            changed |= drag(ui, get!("prop.inspector.radius"), radius, 0.001, "m");
-            changed |= drag(ui, get!("prop.inspector.height"), height, 0.001, "m");
+            changed |= crate::common::field_edit::number_edit(ui, sides, &get!("prop.inspector.sides"), sides_look());
+            changed |= crate::common::field_edit::number_edit(ui, radius, &get!("prop.inspector.radius"), prop_meters());
+            changed |= crate::common::field_edit::number_edit(ui, height, &get!("prop.inspector.height"), prop_meters());
         }
         Shape::Sphere { sides, rings, radius } => {
-            changed |= count(ui, get!("prop.inspector.sides"), sides);
-            changed |= ui
-                .horizontal(|ui| {
-                    ui.label(get!("prop.inspector.rings"));
-                    ui.add(egui::DragValue::new(rings).speed(0.2).range(2..=64)).changed()
-                })
-                .inner;
-            changed |= drag(ui, get!("prop.inspector.radius"), radius, 0.001, "m");
+            changed |= crate::common::field_edit::number_edit(ui, sides, &get!("prop.inspector.sides"), sides_look());
+            changed |= crate::common::field_edit::number_edit(ui, rings, &get!("prop.inspector.rings"), Look::default().range(2.0..=64.0));
+            changed |= crate::common::field_edit::number_edit(ui, radius, &get!("prop.inspector.radius"), prop_meters());
         }
     }
     changed
@@ -3547,13 +3541,9 @@ fn plane_def_name(def: &PlaneDef) -> String {
     }
 }
 
-fn pattern_ui(ui: &mut Ui, count: &mut u32, along: &mut PatternKind) -> bool {
-    let mut changed = ui
-        .horizontal(|ui| {
-            ui.label(get!("prop.inspector.copies"));
-            ui.add(egui::DragValue::new(count).speed(0.1).range(1..=MAX_PATTERN_COPIES)).changed()
-        })
-        .inner;
+fn pattern_ui(ui: &mut Ui, count: &mut crate::common::field::Field<u32>, along: &mut PatternKind) -> bool {
+    let range = 1.0..=MAX_PATTERN_COPIES as f64;
+    let mut changed = crate::common::field_edit::number_edit(ui, count, &get!("prop.inspector.copies"), Look::default().range(range));
     ui.horizontal(|ui| {
         // A row along a curve turns about it; anything else turns about Y.
         let curve = match along {
@@ -3563,20 +3553,20 @@ fn pattern_ui(ui: &mut Ui, count: &mut u32, along: &mut PatternKind) -> bool {
         let linear = matches!(along, PatternKind::Linear { .. });
         if ui.selectable_label(linear, get!("prop.inspector.pattern_linear")).clicked() && !linear {
             let curve = curve.clone().unwrap_or(CurveRef::Axis { axis: crate::prop::feature::Axis::X });
-            *along = PatternKind::Linear { spacing: 0.05, direction: DirectionRef::Along { curve } };
+            *along = PatternKind::Linear { spacing: crate::common::field::Field::of(&0.05), direction: DirectionRef::Along { curve } };
             changed = true;
         }
         if ui.selectable_label(!linear, get!("prop.inspector.pattern_radial")).clicked() && linear {
-            *along = PatternKind::Radial { degrees: 360.0, axis: curve.unwrap_or(CurveRef::Axis { axis: crate::prop::feature::Axis::Y }) };
+            *along = PatternKind::Radial { degrees: crate::common::field::Field::of(&360.0), axis: curve.unwrap_or(CurveRef::Axis { axis: crate::prop::feature::Axis::Y }) };
             changed = true;
         }
     });
     match along {
         PatternKind::Linear { spacing, .. } => {
-            changed |= drag(ui, get!("prop.inspector.spacing"), spacing, 0.001, "m");
+            changed |= crate::common::field_edit::number_edit(ui, spacing, &get!("prop.inspector.spacing"), prop_meters());
         }
         PatternKind::Radial { degrees, .. } => {
-            changed |= drag(ui, get!("prop.inspector.degrees"), degrees, 1.0, "°");
+            changed |= crate::common::field_edit::number_edit(ui, degrees, &get!("prop.inspector.degrees"), Look::degrees());
         }
     }
     changed
@@ -3639,7 +3629,7 @@ fn end_ui(
     ui.horizontal(|ui| {
         let distance = matches!(end, End::Distance { .. });
         if ui.selectable_label(distance, get!("prop.extrude.distance")).clicked() && !distance {
-            *end = End::Distance { distance: End::DEFAULT_DISTANCE };
+            *end = End::Distance { distance: crate::common::field::Field::of(&End::DEFAULT_DISTANCE) };
             changed = true;
         }
         let up_to = matches!(end, End::UpTo { .. });
@@ -3653,7 +3643,7 @@ fn end_ui(
         }
     });
     match end {
-        End::Distance { distance } => changed |= drag(ui, get!("prop.inspector.distance"), distance, 0.001, "m"),
+        End::Distance { distance } => changed |= crate::common::field_edit::number_edit(ui, distance, &get!("prop.inspector.distance"), prop_meters()),
         End::UpTo { .. } => reference_row(ui, get!("prop.extrude.up_to"), shown.to_vec(), feature, field, tool, requests),
         End::ThroughAll => {}
     }

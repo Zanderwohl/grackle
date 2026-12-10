@@ -127,7 +127,7 @@ mod tests {
 
     fn cube(at: Vec3, size: f32) -> FeatureOp {
         FeatureOp::Primitive {
-            shape: Shape::Box { size: [size; 3] },
+            shape: Shape::boxed([size; 3]),
             placement: Placement::at(at.x, at.y, at.z),
             surface: Surface::default(),
         }

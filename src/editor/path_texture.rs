@@ -60,13 +60,13 @@ impl Slots {
 pub struct PathTexture {
     path: FeatureId,
     /// Meters from the path's line to where the fade starts.
-    radius: f32,
+    radius: crate::common::field::Field<f32>,
     /// Meters of fade.
-    feather: f32,
+    feather: crate::common::field::Field<f32>,
     /// 0 to 1.
-    strength: f32,
+    strength: crate::common::field::Field<f32>,
     /// Meters the edge wanders.
-    breakup: f32,
+    breakup: crate::common::field::Field<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     material: Option<String>,
     slots: Slots,
@@ -83,10 +83,10 @@ impl PathTexture {
         let band = Band::default();
         Self {
             path,
-            radius: band.radius,
-            feather: band.feather,
-            strength: band.strength,
-            breakup: band.breakup,
+            radius: crate::common::field::Field::of(&band.radius),
+            feather: crate::common::field::Field::of(&band.feather),
+            strength: crate::common::field::Field::of(&band.strength),
+            breakup: crate::common::field::Field::of(&band.breakup),
             material: None,
             slots: Slots::default(),
             grain: band.grain,
@@ -102,10 +102,10 @@ impl PathTexture {
 
     pub fn band(&self) -> Band {
         Band {
-            radius: self.radius,
-            feather: self.feather,
-            strength: self.strength,
-            breakup: self.breakup,
+            radius: self.radius.get(),
+            feather: self.feather.get(),
+            strength: self.strength.get(),
+            breakup: self.breakup.get(),
             slots: self.slots.array(),
             grain: self.grain,
         }
@@ -163,9 +163,9 @@ impl FeatureTrait for PathTexture {
             ui.label(get!("editor.features.path_texture.material"));
             changed |= material_button(ui, &mut self.material, true);
             ui.end_row();
-            let meters = |ui: &mut egui::Ui, key: &str, value: &mut f32| {
+            let meters = |ui: &mut egui::Ui, key: &str, field: &mut crate::common::field::Field<f32>| {
                 ui.label(get!(key));
-                let changed = ui.add(egui::DragValue::new(value).range(0.0..=LONGEST).speed(0.01).suffix(" m")).changed();
+                let changed = crate::common::field_edit::number_field(ui, field, &crate::common::field_edit::Look::meters().within(0.0..=LONGEST));
                 ui.end_row();
                 changed
             };
@@ -173,7 +173,7 @@ impl FeatureTrait for PathTexture {
             changed |= meters(ui, "editor.features.path_texture.feather", &mut self.feather);
             changed |= meters(ui, "editor.features.path_texture.breakup", &mut self.breakup);
             ui.label(get!("editor.features.path_texture.strength"));
-            changed |= ui.add(egui::Slider::new(&mut self.strength, 0.0..=1.0)).changed();
+            changed |= crate::common::field_edit::number_field(ui, &mut self.strength, &crate::common::field_edit::Look::default().range(0.0..=1.0));
             ui.end_row();
             ui.label(get!("editor.features.path_texture.slots"));
             ui.horizontal(|ui| {
@@ -217,7 +217,7 @@ impl FeatureTrait for PathTexture {
     }
 
     fn debug_gizmos(&self, gizmos: &mut Gizmos) {
-        for (by, color) in [(self.radius, COLOR), (self.radius + self.feather, COLOR.with_alpha(0.4))] {
+        for (by, color) in [(self.radius.get(), COLOR), (self.radius.get() + self.feather.get(), COLOR.with_alpha(0.4))] {
             for side in [by, -by] {
                 for run in self.offset(side) {
                     gizmos.linestrip(run, color);
@@ -243,6 +243,14 @@ impl FeatureTrait for PathTexture {
             .get(&self.path)
             .and_then(|feature| feature.object().path().map(|path| path.curve().to_vec()))
             .unwrap_or_default();
+    }
+
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        vec![&self.radius, &self.feather, &self.strength, &self.breakup]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        vec![&mut self.radius, &mut self.feather, &mut self.strength, &mut self.breakup]
     }
 
     fn parent_ids(&self) -> Vec<FeatureId> {
@@ -274,7 +282,7 @@ impl FeatureTrait for PathTexture {
                 Some(PickBox {
                     center: (pair[0] + pair[1]) / 2.0,
                     rotation,
-                    half_extents: Vec3::new(length / 2.0, HALF_HEIGHT, self.radius.max(0.15)),
+                    half_extents: Vec3::new(length / 2.0, HALF_HEIGHT, self.radius.get().max(0.15)),
                 })
             })
             .collect()
@@ -289,8 +297,8 @@ mod tests {
     #[test]
     fn the_spec_carries_the_settings() {
         let mut texture = PathTexture::new(FeatureId::from_raw(4)).with_material("dirt");
-        texture.radius = 2.0;
-        texture.feather = 0.25;
+        texture.radius = crate::common::field::Field::of(&2.0);
+        texture.feather = crate::common::field::Field::of(&0.25);
         texture.slots.walls = true;
         texture.grain = Grain::AlongPath;
         let spec = texture.spec();
@@ -320,6 +328,6 @@ mod tests {
         let boxes = texture.pick_boxes();
         let slab = &boxes[0];
         assert!((slab.rotation * Vec3::Z).y.abs() < 1e-6);
-        assert_eq!(slab.half_extents.z, texture.radius);
+        assert_eq!(slab.half_extents.z, texture.radius.get());
     }
 }

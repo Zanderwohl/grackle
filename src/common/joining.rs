@@ -112,11 +112,15 @@ struct PropBaking<'w> {
 
 /// One a frame. Without the prop cache's resources (a test with no renderer) the props are passed
 /// over, since nothing here would draw them.
-fn bake_a_prop(mut build: ResMut<JoinBuild>, baking: PropBaking) {
+fn bake_a_prop(mut build: ResMut<JoinBuild>, baking: PropBaking, placed: Query<&crate::game::world_prop::WorldProp>) {
     let Some(name) = build.props.pop_front() else { return };
     let PropBaking { cache, packs, meshes, materials, surfaces, clips } = baking;
     if let (Some(mut cache), Some(mut meshes), Some(mut materials), Some(mut surfaces), Some(mut clips)) = (cache, meshes, materials, surfaces, clips) {
         cache.ensure(&name, &packs, &mut meshes, &mut materials, &mut surfaces, &mut clips);
+        // Placements giving parameter values, so they are not baked in the first frames of play.
+        for prop in placed.iter().filter(|prop| prop.model == name && !prop.given.is_empty()) {
+            cache.ensure_given(&name, &prop.given, &packs, &mut meshes, &mut materials, &mut surfaces, &mut clips);
+        }
     }
     build.current = Some((ResourceKind::Prop, name));
 }

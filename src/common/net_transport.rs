@@ -1015,7 +1015,7 @@ mod tests {
     fn a_client_sees_a_pickup_taken_and_restocked() {
         use crate::game::world_prop::{Pickup, WorldProp};
         let (mut host, mut client) = connected_pair();
-        let prop = WorldProp { model: "health_pack".into(), at: Vec3::new(3.0, 0.0, 0.0), rotation: Quat::IDENTITY };
+        let prop = WorldProp { model: "health_pack".into(), at: Vec3::new(3.0, 0.0, 0.0), rotation: Quat::IDENTITY, given: Default::default() };
         // As on a host, where the archetype, and so the `Pickup`, is known only once the model bakes.
         let on_host = host.world_mut().spawn(prop).id();
         let arrived = |apps: &[&mut App]| {
@@ -1049,7 +1049,7 @@ mod tests {
         let (mut host, mut client) = connected_pair();
         client.init_resource::<Deaths>().add_systems(Last, |mut died: MessageReader<Died>, mut kept: ResMut<Deaths>| kept.0.extend(died.read().cloned()));
 
-        let body = host.world_mut().spawn(WorldProp { model: "crate".into(), at: Vec3::new(1.0, 2.0, 3.0), rotation: Quat::IDENTITY }).id();
+        let body = host.world_mut().spawn(WorldProp { model: "crate".into(), at: Vec3::new(1.0, 2.0, 3.0), rotation: Quat::IDENTITY, given: Default::default() }).id();
         host.world_mut().write_message(Died {
             victim: body,
             victim_name: Some("Crate".into()),

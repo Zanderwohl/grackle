@@ -90,6 +90,18 @@ impl FeatureTrait for FootprintBlock {
         self.plan.point_refs()
     }
 
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        self.plan.own_fields()
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        self.plan.own_fields_mut()
+    }
+
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        self.plan.point_refs_mut()
+    }
+
     fn get_point_ref(&self, key: &str) -> Option<&PointRef> {
         self.plan.get_point_ref(key)
     }

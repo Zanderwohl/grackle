@@ -206,14 +206,8 @@ pub fn parse(text: &str) -> Result<LoadedBlueprint, String> {
         blueprint.features.into_iter().map(|feature| (feature.id(), feature)).collect();
     let mut timeline = FeatureTimeline::from_parts(features, order, blueprint.next_id);
 
-    // In order, so each feature resolves against parents already resolved. Resolved positions are
-    // not on disk.
-    for id in timeline.feature_order().to_vec() {
-        if let Some(mut feature) = timeline.features_mut().remove(&id) {
-            feature.object_mut().resolve_references(timeline.features_map());
-            timeline.features_mut().insert(id, feature);
-        }
-    }
+    // Resolved positions are not on disk.
+    timeline.resolve_all();
 
     Ok(LoadedBlueprint { timeline, metadata: blueprint.metadata.into_metadata(), requires: blueprint.requires })
 }
@@ -347,6 +341,9 @@ mod tests {
     /// One of every feature type, each with a non-default field. A new feature type joins here.
     fn one_of_every_feature() -> FeatureTimeline {
         let mut timeline = FeatureTimeline::default();
+        timeline.apply_feature(Box::new(
+            crate::editor::variables::Variables::default().with_row("story", "4").with_row("corner", "(1, story, 2)"),
+        ));
         let min = timeline.apply_feature(Box::new(GlobalPoint::new(-2.0, 0.0, -2.0)));
         let max = timeline.apply_feature(Box::new(GlobalPoint::new(2.0, 3.0, 2.0)));
         let surfaces = crate::tool::room::RoomSurfaces {
@@ -360,10 +357,10 @@ mod tests {
             Vec3::new(4.0, 3.0, 5.0),
         )));
         let mut light = GracklePointLight::from_point_ref(PointRef::reference_with_offset(min, 0.5, 1.0, 0.5));
-        light.intensity = 1234.5;
+        light.intensity = crate::common::field::Field::of(&1234.5);
         timeline.apply_feature(Box::new(light));
         timeline.apply_feature(Box::new(SpawnPoint::new(3.0, 0.0, -4.0).with_yaw(1.25)));
-        timeline.apply_feature(Box::new(Prop::new(2.0, 3.0, -1.0).with_rotation(Vec3::new(0.25, -1.5, 0.75))));
+        timeline.apply_feature(Box::new(Prop::new(2.0, 3.0, -1.0).with_rotation(Vec3::new(0.25, -1.5, 0.75)).with_parameter("height", "1.5")));
         timeline.apply_feature(Box::new(WeaponPickup::new(1.0, 0.0, 5.0).with_weapon("rpg").with_yaw(0.5)));
         timeline.apply_feature(Box::new(
             SpectatorCamera::from_point_ref(PointRef::reference_with_offset(max, 0.0, 1.0, 0.0))
@@ -472,6 +469,18 @@ mod tests {
             let feature = timeline.get_feature(id).unwrap();
             let value = serde_json::to_value(feature.object()).unwrap();
             assert_eq!(feature.object().point_refs().len(), count(&value), "{}: {value}", feature.type_name());
+        }
+    }
+
+    #[test]
+    fn every_field_is_listed() {
+        use crate::common::field::{marking_fields, FIELD_MARK};
+        let timeline = one_of_every_feature();
+        for id in timeline.feature_order() {
+            let feature = timeline.get_feature(id).unwrap();
+            let text = marking_fields(|| serde_json::to_string(feature.object()).unwrap());
+            let count = text.matches(&format!("\"{FIELD_MARK}\"")).count();
+            assert_eq!(feature.object().fields().len(), count, "{}: {text}", feature.type_name());
         }
     }
 

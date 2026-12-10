@@ -4,6 +4,12 @@ name = "English"
 [editor]
 title_special = "{ game } Grackle Level Editor"
 
+[editor.units]
+meters = " m"
+seconds = " s"
+degrees = "°"
+times = "×"
+
 [viewport]
 free = "Freecam"
 front = "Front"
@@ -64,6 +70,7 @@ orthographic.scroll = "Orthographic camera scroll speed"
 [tools]
 title = "Tools"
 select = "Select"
+variables = "Variables"
 point = "Point"
 point_light = "Point Light"
 spawn_point = "Spawn Point"
@@ -545,6 +552,12 @@ classes = "Classes"
 order.all = "All"
 order.shuffle = "Shuffle"
 
+[editor.features.variables]
+title = "Variables"
+bad_name = "{ name } is not a name a variable can have, so it defines nothing."
+blocked = "Reads { name }, which has a problem."
+reads_later = "Reads { name }, which only a row below defines."
+
 [editor.features.path_texture]
 title = "Path Texture"
 path = "Path"
@@ -629,6 +642,9 @@ picture = "Picture"
 [editor.features.prop]
 title = "Prop"
 model = "Model"
+parameters = "Parameters"
+wrong_type = "The model's default is { expected }, so this value is not used."
+not_a_parameter = "{ model } has no parameter named { name }."
 stand_in = "Stand-in"
 center = "Center"
 rotation = "Rotation"
@@ -1902,6 +1918,7 @@ pattern = "Pattern"
 linear_pattern = "Row pattern"
 radial_pattern = "Circle pattern"
 material = "Material"
+variables = "Variables"
 
 [prop.tool]
 done = "Done"
@@ -1949,6 +1966,9 @@ more = "Pick more, or Done"
 axis = "{ axis } axis"
 
 [prop.inspector]
+axis_x = "X"
+axis_y = "Y"
+axis_z = "Z"
 nothing = "Nothing selected."
 picked = "{ count } selected"
 on_body = "On"
@@ -2042,6 +2062,7 @@ transform = "Transform"
 shape = "Shape"
 placement = "Placement"
 material = "Material"
+variables = "Variables"
 operands = "Operands"
 mirror = "Mirror plane"
 pattern = "Pattern"
@@ -2158,6 +2179,10 @@ rolled_back = "Rolled back to { name }"
 bodies = "{ count } bodies"
 triangles = "{ count } triangles"
 settling = "settling…"
+
+[prop.variables]
+parameter = "Parameter"
+repeated_parameter = "Another parameter above is named { name }, so this one is never given a value."
 
 [prop.problems]
 # Checked on screen rather than assumed. egui's fonts cover Miscellaneous
@@ -3040,3 +3065,52 @@ description = "Removes every ban on the named user from server-bans.toml, at onc
 
 [console.commands.unban.args]
 user = "The user's name."
+
+[expression.type]
+number = "Number"
+text = "Text"
+bool = "True/false"
+tuple = "Tuple of { n } × { type }"
+
+[expression.error]
+at = "{ message } (character { n })"
+unexpected_char = "The character { char } does not belong in an expression."
+unterminated_text = "The text has no closing quote."
+bad_escape = "A backslash in text comes before a quote or another backslash, not { char }."
+bad_number = "This number is malformed or too large."
+chained_comparison = "Comparisons do not chain."
+too_deep = "The expression is nested too deeply."
+unknown_name = "No variable above this one defines { name }."
+unknown_function = "There is no function named { name }."
+not_called = "{ name } is a function, so it needs parentheses and arguments."
+not_a_function = "{ name } is not a function, so it cannot be called."
+arg_count = "This function takes { expected } arguments, but it was given { found }."
+arg_count_at_least = "This function takes at least { expected } arguments, but it was given { found }."
+wrong_type = "Expected { expected } here, but found { found }."
+mismatch = "Both sides need the same type, but one is { left } and the other { right }."
+tuple_length = "A tuple has two to four parts, not { n }."
+nested_tuple = "A tuple cannot hold another tuple."
+bad_tuple = "A value is a tuple that is empty, too long or of mixed types."
+not_a_tuple = "Only a tuple has parts, and this is { type }."
+no_component = "A tuple of { n } has no part { name }. Its parts are x, y, z and w, in order."
+bad_param_name = "{ name } cannot be an argument's name."
+duplicate_param = "Two arguments are named { name }."
+too_large = "The expression is too large."
+missing_inputs = "The expression reads an input it was not given."
+not_finite = "The result is not a finite number."
+too_many_steps = "The expression takes too many steps to compute."
+text_too_long = "The text grew past its size limit."
+
+[expression.error.expected]
+expression = "Expected a value here."
+then = "An if needs a then."
+else = "An if needs an else."
+close_paren = "A parenthesis is not closed."
+comma_or_close_paren = "Expected a comma or a closing parenthesis."
+component = "Expected x, y, z or w after the dot."
+end = "Expected the end of the expression here."
+
+[field.problem]
+not_literal = "This is not a { type }."
+not_whole = "This needs a whole number, not { n }."
+out_of_range = "{ n } is out of range here."

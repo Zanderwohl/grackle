@@ -189,7 +189,41 @@ pub trait FeatureTrait: Send + Sync {
     /// So one that stops resolving is reported. `every_point_ref_is_listed` checks it.
     fn point_refs(&self) -> Vec<&PointRef> { Vec::new() }
 
+    /// The points `point_refs` lists, in the same order.
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> { Vec::new() }
+
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> { None }
+
+    /// So the plan orders the feature below every variable its fields read. `every_field_is_listed`
+    /// checks it.
+    fn fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        let mut fields: Vec<&dyn crate::common::field::AnyField> = self.point_refs().into_iter().flat_map(PointRef::fields).collect();
+        fields.extend(self.own_fields());
+        fields
+    }
+
+    /// Its fields besides its points' axes, in the same order as `own_fields_mut`.
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> { Vec::new() }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> { Vec::new() }
+
+    /// The rows it defines, each a node of its own in the plan.
+    fn variables(&self) -> Option<&crate::editor::variables::Variables> { None }
+
+    fn variables_mut(&mut self) -> Option<&mut crate::editor::variables::Variables> { None }
+
+    /// Resolves every field against the variables in `scope`, keeping the values for
+    /// `resolve_references` to use. On an error the feature keeps what it last resolved.
+    fn resolve_fields(&mut self, scope: &birdbrain::Scope) -> Result<(), crate::common::field::FieldError> {
+        let mut result = Ok(());
+        for field in self.point_refs_mut().into_iter().flat_map(PointRef::fields_mut) {
+            result = result.and(field.update_in(scope));
+        }
+        for field in self.own_fields_mut() {
+            result = result.and(field.update_in(scope));
+        }
+        result
+    }
 
     /// Keys: GlobalPoint/GracklePointLight use "location" (or ""), EditorRoom uses "min" / "max".
     fn get_point_ref_mut(&mut self, _key: &str) -> Option<&mut PointRef> { None }
@@ -265,10 +299,86 @@ pub struct EditEvent {
     pub entity: Entity,
 }
 
-#[derive(Serialize, Deserialize, Eq, PartialEq, Debug, Clone, Copy)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Ord, PartialOrd, Debug, Clone, Copy)]
 #[derive(Hash)]
 pub struct FeatureId {
     _id: u64,
+}
+
+/// Why a node did not evaluate. A row keeps its source, to place the error in it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Failure {
+    Row(String, birdbrain::Error),
+    Field(crate::common::field::FieldError),
+}
+
+/// What a Variables row shows beside its expression.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RowShown {
+    Value(String),
+    Problem(String),
+}
+
+/// For an unknown name, names the row it points to: a failed row above, or a row below.
+fn field_problem_text(plan: &birdbrain::Plan<PlanKey>, key: &PlanKey, error: &crate::common::field::FieldError) -> String {
+    use crate::common::field::FieldError;
+    let unknown = match error {
+        FieldError::Expression { error, .. } => match &error.kind {
+            birdbrain::ErrorKind::UnknownName(name) => Some(name),
+            _ => None,
+        },
+        _ => None,
+    };
+    let (Some(name), Some(at)) = (unknown, plan.index_of(key)) else {
+        return crate::common::expression::field_message(error);
+    };
+    let defines = |node: &&birdbrain::Planned<PlanKey>| node.defines.as_deref() == Some(name.as_str());
+    let nodes = plan.nodes();
+    if nodes[..at].iter().rev().any(|node| defines(&node)) {
+        get!("editor.features.variables.blocked", "name", name.clone())
+    } else if nodes[at + 1..].iter().any(|node| defines(&node)) {
+        get!("editor.features.variables.reads_later", "name", name.clone())
+    } else {
+        crate::common::expression::field_message(error)
+    }
+}
+
+fn row_problem(problem: &birdbrain::Problem<PlanKey, Failure>, features: &HashMap<FeatureId, Feature>) -> String {
+    let row_name = |key: &PlanKey| match *key {
+        PlanKey::Row(id, row) => features
+            .get(&id)
+            .and_then(|feature| feature.object.variables())
+            .and_then(|variables| variables.row(row))
+            .map(|row| row.name.clone())
+            .unwrap_or_default(),
+        PlanKey::Feature(id) => features.get(&id).map(Feature::label).unwrap_or_default(),
+    };
+    match problem {
+        birdbrain::Problem::Failed(Failure::Row(source, error)) => crate::common::expression::message_in(source, error, 1),
+        birdbrain::Problem::Failed(Failure::Field(error)) => crate::common::expression::field_message(error),
+        birdbrain::Problem::Blocked(by) => get!("editor.features.variables.blocked", "name", row_name(by)),
+        birdbrain::Problem::Order(birdbrain::OrderProblem::ReadsLater { name, .. }) => {
+            get!("editor.features.variables.reads_later", "name", name.clone())
+        }
+        birdbrain::Problem::Order(birdbrain::OrderProblem::NotAbove(by) | birdbrain::OrderProblem::Missing(by)) => {
+            get!("editor.features.variables.blocked", "name", row_name(by))
+        }
+    }
+}
+
+/// A node of the timeline's plan: a feature, or a row of a Variables feature.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum PlanKey {
+    Feature(FeatureId),
+    Row(FeatureId, crate::editor::variables::RowId),
+}
+
+impl PlanKey {
+    pub fn feature(self) -> FeatureId {
+        match self {
+            PlanKey::Feature(id) | PlanKey::Row(id, _) => id,
+        }
+    }
 }
 
 #[derive(Resource)]
@@ -288,6 +398,7 @@ pub struct FeatureTimeline {
     /// an edit above it cannot move it. View state: not saved, not sent, not in undo snapshots.
     rollback: Option<FeatureId>,
     pending_despawns: Vec<Entity>,
+    field_problems: HashMap<FeatureId, String>,
     /// Bumped whenever `sync_entities` resolves, spawns or despawns a feature, which it does with
     /// change detection bypassed, so a cache of resolved geometry can tell.
     entity_generation: u64,
@@ -356,6 +467,7 @@ impl Default for FeatureTimeline {
             selection_affected: None,
             rollback: None,
             pending_despawns: vec![],
+            field_problems: HashMap::new(),
             entity_generation: 0,
             adoptions: 0,
             renaming: None,
@@ -438,27 +550,88 @@ impl FeatureTimeline {
         self.forget_a_missing_bar();
     }
 
-    pub fn dependants(&self, id: FeatureId) -> Vec<FeatureId> {
-        self.feature_order
-            .iter()
-            .copied()
-            .filter(|candidate| self.features.get(candidate).is_some_and(|f| f.parents().contains(&id)))
-            .collect()
+    /// A node per feature, or per row of a Variables feature. A hand-edited file can repeat an id or
+    /// list a feature as its own parent. `Plan` refuses a repeated key, and a self-parent underflows
+    /// the drag bounds, so both are left out.
+    pub fn plan(&self) -> birdbrain::Plan<PlanKey> {
+        self.plan_of(true)
     }
 
-    /// The legal range for a move, and the parents and dependants that bound it.
+    /// With `ordering` false a feature's node has no dependencies, so it is always evaluated, in
+    /// list order: a parent that is missing or below it, or a variable that failed, then leaves it
+    /// resolved against what stands, as an unresolved point always has.
+    fn plan_of(&self, ordering: bool) -> birdbrain::Plan<PlanKey> {
+        let mut seen = HashSet::new();
+        let mut nodes = Vec::new();
+        for &id in self.feature_order.iter().filter(|&&id| seen.insert(id)) {
+            let Some(feature) = self.features.get(&id) else {
+                nodes.push(birdbrain::Node::new(PlanKey::Feature(id)));
+                continue;
+            };
+            if let Some(variables) = feature.object.variables() {
+                for row in variables.rows() {
+                    let node = birdbrain::Node::new(PlanKey::Row(id, row.id)).reading(row.reads());
+                    nodes.push(match row.defines() {
+                        Some(name) => node.defining(name),
+                        None => node,
+                    });
+                }
+                continue;
+            }
+            let node = birdbrain::Node::new(PlanKey::Feature(id));
+            nodes.push(match ordering {
+                true => {
+                    let parents = feature.parents().into_iter().filter(|parent| *parent != id).map(PlanKey::Feature);
+                    let reads = feature.object.fields().into_iter().flat_map(|field| field.reads());
+                    node.depending_on(parents).reading(reads)
+                }
+                false => node,
+            });
+        }
+        birdbrain::Plan::new(nodes).expect("repeated ids are left out")
+    }
+
+    /// The features `id`'s nodes depend on, and the features whose nodes depend on them, each once
+    /// in list order and without `id`.
+    fn related(&self, plan: &birdbrain::Plan<PlanKey>, id: FeatureId) -> (Vec<FeatureId>, Vec<FeatureId>) {
+        let mut depends_on = Vec::new();
+        let mut dependants = Vec::new();
+        for node in plan.nodes() {
+            let owner = node.key.feature();
+            if owner == id {
+                depends_on.extend(node.deps.iter().map(|dep| dep.feature()).filter(|dep| *dep != id));
+            } else if node.deps.iter().any(|dep| dep.feature() == id) {
+                dependants.push(owner);
+            }
+        }
+        let in_order = |found: Vec<FeatureId>| -> Vec<FeatureId> {
+            self.feature_order.iter().copied().filter(|candidate| found.contains(candidate)).fold(Vec::new(), |mut once, id| {
+                if !once.contains(&id) {
+                    once.push(id);
+                }
+                once
+            })
+        };
+        (in_order(depends_on), in_order(dependants))
+    }
+
+    pub fn dependants(&self, id: FeatureId) -> Vec<FeatureId> {
+        self.related(&self.plan(), id).1
+    }
+
+    /// The legal range for a move, and the features that bound it. A Variables feature is bounded
+    /// by all its rows together.
     pub fn reorder_bounds(&self, id: FeatureId) -> Option<(std::ops::RangeInclusive<usize>, Vec<FeatureId>)> {
         let position = |target: FeatureId| self.feature_order.iter().position(|candidate| *candidate == target);
         let at = position(id)?;
-        let parents = self.features.get(&id)?.parents();
-        let dependants = self.dependants(id);
+        let (depends_on, dependants) = self.related(&self.plan(), id);
         let legal = reorder::legal_range(
             self.feature_order.len(),
             at,
-            parents.iter().copied().filter_map(position),
+            depends_on.iter().copied().filter_map(position),
             dependants.iter().copied().filter_map(position),
         );
-        Some((legal, parents.into_iter().chain(dependants).collect()))
+        Some((legal, depends_on.into_iter().chain(dependants).collect()))
     }
 
     /// Clamped rather than refused, so a drag stops at the last legal place. The bar stays between the
@@ -593,18 +766,12 @@ impl FeatureTimeline {
         });
     }
 
-    /// In list order, which is parents first: a feature can only name features above it.
     fn with_descendants(&self, roots: impl IntoIterator<Item = FeatureId>) -> Vec<FeatureId> {
-        let mut reached: HashSet<FeatureId> = roots.into_iter().collect();
-        self.feature_order
-            .iter()
-            .copied()
-            .filter(|id| {
-                reached.contains(id)
-                    || self.features.get(id).is_some_and(|feature| feature.parents().iter().any(|p| reached.contains(p)))
-                        && reached.insert(*id)
-            })
-            .collect()
+        let roots: HashSet<FeatureId> = roots.into_iter().collect();
+        let plan = self.plan();
+        let keys = plan.nodes().iter().map(|node| node.key).filter(|key| roots.contains(&key.feature()));
+        let reached: HashSet<FeatureId> = plan.downstream(keys).into_iter().map(|key| key.feature()).collect();
+        self.feature_order.iter().copied().filter(|id| roots.contains(id) || reached.contains(id)).collect()
     }
 
     pub fn selection_affected(&self) -> Option<&[FeatureId]> {
@@ -674,7 +841,7 @@ impl FeatureTimeline {
         if let Some(feature) = self.features.get_mut(&id) {
             feature.object = object;
         }
-        self.queue_refresh_for_feature_and_descendants(id);
+        self.queue_refresh_for([id]);
         true
     }
 
@@ -855,9 +1022,7 @@ impl FeatureTimeline {
         self.features = next;
         self.feature_order = order;
         self.id_counter = target.id_counter;
-        for id in changed {
-            self.queue_refresh_for_feature_and_descendants(id);
-        }
+        self.queue_refresh_for(changed);
         // Resolved now rather than by `sync_entities`, or a gizmo or the panel would read the origin for a
         // frame.
         self.resolve_all();
@@ -869,14 +1034,78 @@ impl FeatureTimeline {
         rooms_touched
     }
 
-    /// In order, so each feature resolves against parents already resolved.
+    /// In order, so each feature resolves against parents already resolved and the variables above
+    /// it.
     pub fn resolve_all(&mut self) {
-        for id in self.feature_order.clone() {
-            if let Some(mut feature) = self.features.remove(&id) {
-                feature.object.resolve_references(&self.features);
-                self.features.insert(id, feature);
+        self.evaluate(None);
+    }
+
+    /// Every row, and the features in `only` (all of them for `None`). A field that fails leaves its
+    /// feature as it last resolved.
+    fn evaluate(&mut self, only: Option<&HashSet<FeatureId>>) {
+        let plan = self.plan_of(false);
+        let inputs = birdbrain::Inputs::default().with_angles(birdbrain::Angles::Degrees);
+        let features = &mut self.features;
+        let mut host = |ctx: &birdbrain::Ctx<PlanKey, ()>| -> Result<birdbrain::Done<()>, Failure> {
+            match *ctx.key() {
+                PlanKey::Row(id, row) => {
+                    let source = features
+                        .get(&id)
+                        .and_then(|feature| feature.object.variables())
+                        .and_then(|variables| variables.row(row))
+                        .map(|row| row.expression.clone())
+                        .unwrap_or_default();
+                    let value = ctx.value(&source).map_err(|error| Failure::Row(source, error))?;
+                    Ok(birdbrain::Done::new(()).value(value))
+                }
+                PlanKey::Feature(id) => {
+                    if only.is_some_and(|only| !only.contains(&id)) {
+                        return Ok(birdbrain::Done::new(()));
+                    }
+                    let Some(mut feature) = features.remove(&id) else { return Ok(birdbrain::Done::new(())) };
+                    let fields = feature.object.resolve_fields(&ctx.scope());
+                    if fields.is_ok() {
+                        feature.object.resolve_references(features);
+                    }
+                    features.insert(id, feature);
+                    fields.map(|()| birdbrain::Done::new(())).map_err(Failure::Field)
+                }
+            }
+        };
+        let mut store = birdbrain::Store::new(birdbrain::Mode::BestEffort);
+        let results = store.evaluate(&plan, &inputs, &mut host);
+
+        let mut shown: HashMap<FeatureId, Vec<(crate::editor::variables::RowId, RowShown)>> = HashMap::new();
+        for node in plan.nodes() {
+            let PlanKey::Row(id, row) = node.key else { continue };
+            let state = match (results.bound.get(&node.key), results.problems.get(&node.key)) {
+                (Some(bound), _) => RowShown::Value(bound.value().map(crate::common::expression::show).unwrap_or_default()),
+                (None, Some(problem)) => RowShown::Problem(row_problem(problem, &self.features)),
+                (None, None) => RowShown::Value(String::new()),
+            };
+            shown.entry(id).or_default().push((row, state));
+        }
+        if let Some(only) = only {
+            self.field_problems.retain(|id, _| !only.contains(id));
+        } else {
+            self.field_problems.clear();
+        }
+        self.field_problems.extend(results.problems.iter().filter_map(|(key, problem)| match (key, problem) {
+            (PlanKey::Feature(id), birdbrain::Problem::Failed(Failure::Field(error))) => {
+                Some((*id, field_problem_text(&plan, key, error)))
+            }
+            _ => None,
+        }));
+        for feature in self.features.values_mut() {
+            if let Some(variables) = feature.object.variables_mut() {
+                variables.show(shown.remove(&feature.id).unwrap_or_default());
             }
         }
+    }
+
+    /// Why a feature's field did not resolve at the last evaluation.
+    pub fn field_problem(&self, id: FeatureId) -> Option<&str> {
+        self.field_problems.get(&id).map(String::as_str)
     }
 
     fn forget_a_missing_bar(&mut self) {
@@ -887,8 +1116,13 @@ impl FeatureTimeline {
         self.refresh_selection();
     }
 
-    fn queue_refresh_for_feature_and_descendants(&mut self, root: FeatureId) {
-        let mut stack = vec![root];
+    /// Follows readers, not list order, so a feature listed above its parent is still refreshed.
+    fn queue_refresh_for(&mut self, roots: impl IntoIterator<Item = FeatureId>) {
+        let mut readers: HashMap<FeatureId, Vec<FeatureId>> = HashMap::new();
+        for (dep, by) in self.plan().readers() {
+            readers.entry(dep.feature()).or_default().extend(by.into_iter().map(|key| key.feature()));
+        }
+        let mut stack: Vec<FeatureId> = roots.into_iter().collect();
         let mut visited: HashSet<FeatureId> = HashSet::new();
 
         while let Some(current) = stack.pop() {
@@ -904,11 +1138,7 @@ impl FeatureTimeline {
                 self.features.insert(current, feature);
             }
 
-            for (child_id, child) in self.features.iter() {
-                if child.parents().contains(&current) {
-                    stack.push(*child_id);
-                }
-            }
+            stack.extend(readers.get(&current).into_iter().flatten().copied());
         }
     }
 
@@ -920,7 +1150,7 @@ impl FeatureTimeline {
     /// The caller must call `forget_a_missing_bar` after.
     fn unlink_feature(&mut self, feature_id: FeatureId) {
         // Rebuilt rather than left standing on a parent that is gone: a Mirror would keep the copy.
-        self.queue_refresh_for_feature_and_descendants(feature_id);
+        self.queue_refresh_for([feature_id]);
         if let Some(order_index) = self.feature_order.iter().position(|id| *id == feature_id) {
             self.feature_order.remove(order_index);
         }
@@ -928,6 +1158,10 @@ impl FeatureTimeline {
         if let Some(feature) = self.features.remove(&feature_id) {
             if let Some(entity) = feature.object.entity() {
                 self.pending_despawns.push(entity);
+            }
+            // Its readers lose the names it defined.
+            if feature.object.variables().is_some() {
+                self.resolve_all();
             }
         }
     }
@@ -953,6 +1187,7 @@ impl FeatureTimeline {
 
             if is_active {
                 let selected_idx = selected_idx.unwrap();
+                let field_problem = features.field_problem(selected_id).map(str::to_owned);
                 let prior_order = &features.feature_order[..selected_idx];
 
                 // Resizable, opening at half the tab; bounds are relative to the tab so neither half can vanish.
@@ -969,6 +1204,9 @@ impl FeatureTimeline {
                             // Padded here rather than in each `editor_ui`, so every feature type's panel looks the same.
                             let (edited, into) = feature_editor_frame(ui, |ui| {
                                 ui.heading(feature.label());
+                                if let Some(problem) = &field_problem {
+                                    ui.colored_label(BROKEN, problem);
+                                }
                                 ui.add_space(FEATURE_EDITOR_PADDING * 0.5);
                                 let edited = feature.object_mut().editor_ui(ui, &features.features, prior_order, &mut retarget_request);
                                 (edited, crate::editor::transmogrify::section(ui, feature.object()))
@@ -1220,8 +1458,11 @@ impl FeatureTimeline {
         for i in 0..features.feature_order.len() {
             let id = features.feature_order[i];
             let should_exist = i < shown;
+            // A field that has never resolved would stand the feature at 0, so it waits until one has.
             let needs_spawn = should_exist
-                && features.features.get(&id).is_some_and(|a| a.object.entity().is_none());
+                && features.features.get(&id).is_some_and(|a| {
+                    a.object.entity().is_none() && a.object.fields().iter().all(|field| field.has_value())
+                });
 
             if needs_spawn {
                 features.entity_generation += 1;
@@ -1252,17 +1493,32 @@ impl FeatureTimeline {
         // Not the whole selection: the rest of it was not edited.
         let edited: Vec<FeatureId> = edit_events.read().map(|event| event.feature_id).collect();
         if edited.is_empty() { return; }
-        let affected = features.with_descendants(edited);
+        let affected = features.refresh_edited(edited);
 
         for id in &affected {
             if let Some(mut feature) = features.features.remove(id) {
-                feature.object.resolve_references(&features.features);
                 if let Some(entity) = feature.object.entity() {
                     feature.object.apply_to_entity(&mut commands, entity);
                 }
                 features.features.insert(*id, feature);
             }
         }
+    }
+
+    /// Evaluates `edited` and what is built on them, and returns those in list order. An edited row
+    /// may have been renamed or removed, and the plan after the edit no longer links the features
+    /// that read its old name, so every feature whose fields read a name is evaluated too.
+    fn refresh_edited(&mut self, edited: Vec<FeatureId>) -> Vec<FeatureId> {
+        let rows_edited = edited.iter().any(|id| self.features.get(id).is_some_and(|feature| feature.object.variables().is_some()));
+        let readers = self
+            .features
+            .iter()
+            .filter(|(_, feature)| rows_edited && feature.object.fields().iter().any(|field| !field.reads().is_empty()))
+            .map(|(id, _)| *id)
+            .collect::<Vec<_>>();
+        let affected = self.with_descendants(edited.into_iter().chain(readers));
+        self.evaluate(Some(&affected.iter().copied().collect()));
+        affected
     }
 
     fn draw_affected_gizmos(features: Res<FeatureTimeline>, mut gizmos: Gizmos) {
@@ -1356,32 +1612,83 @@ impl Feature {
     }
 }
 
+/// One axis of a point: a coordinate, or an offset from the referenced point, in meters. Either may
+/// be an expression; a literal is written to the file as a number.
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 pub enum AxisRef {
-    Absolute(f32),
-    Relative(f32),
+    Absolute(crate::common::field::Field<f32>),
+    Relative(crate::common::field::Field<f32>),
 }
 
 impl AxisRef {
+    pub fn absolute(value: f32) -> Self {
+        AxisRef::Absolute(crate::common::field::Field::of(&value))
+    }
+
+    pub fn relative(value: f32) -> Self {
+        AxisRef::Relative(crate::common::field::Field::of(&value))
+    }
+
     pub fn resolve_with_base(&self, base: Option<f32>) -> Result<f32, PointResolutionError> {
         match self {
-            AxisRef::Absolute(v) => Ok(*v),
-            AxisRef::Relative(offset) => Ok(base.ok_or(PointResolutionError::NoSuchReferent)? + offset),
+            AxisRef::Absolute(_) => Ok(self.value()),
+            AxisRef::Relative(_) => Ok(base.ok_or(PointResolutionError::NoSuchReferent)? + self.value()),
         }
     }
 
-    pub fn value_mut(&mut self) -> &mut f32 {
+    pub fn field(&self) -> &crate::common::field::Field<f32> {
         match self {
-            AxisRef::Absolute(v) => v,
-            AxisRef::Relative(offset) => offset,
+            AxisRef::Absolute(field) | AxisRef::Relative(field) => field,
         }
     }
 
+    pub fn field_mut(&mut self) -> &mut crate::common::field::Field<f32> {
+        match self {
+            AxisRef::Absolute(field) | AxisRef::Relative(field) => field,
+        }
+    }
+
+    /// An expression that has never resolved counts as 0.
     pub fn value(&self) -> f32 {
-        match self {
-            AxisRef::Absolute(v) => *v,
-            AxisRef::Relative(offset) => *offset,
+        self.field().value().unwrap_or(0.0)
+    }
+
+    /// Replaces an expression with the number, as a drag does.
+    pub fn set_value(&mut self, value: f32) {
+        *self.field_mut() = crate::common::field::Field::of(&value);
+    }
+
+    /// Adds `by` to a number, or to an expression by wrapping it, so a rebase keeps what it reads.
+    pub fn shift(&mut self, by: f32) {
+        if self.field().literal().is_some() {
+            self.set_value(self.value() + by);
+            return;
         }
+        if by == 0.0 {
+            return;
+        }
+        let inner = self.field().expression().unwrap_or(self.field().source()).to_owned();
+        let (sign, amount) = if by < 0.0 { ('-', -by) } else { ('+', by) };
+        self.field_mut().set_source(format!("=({inner}) {sign} {amount}"));
+    }
+
+    pub fn into_absolute(&mut self, base: f32) {
+        *self = AxisRef::Absolute(self.field().clone());
+        self.shift(base);
+    }
+
+    pub fn into_relative(&mut self, base: f32) {
+        *self = AxisRef::Relative(self.field().clone());
+        self.shift(-base);
+    }
+
+    /// Writes `world` as a coordinate, or as an offset from `base`.
+    pub fn set_world(&mut self, world: f32, base: Option<f32>) {
+        let value = match self {
+            AxisRef::Absolute(_) => world,
+            AxisRef::Relative(_) => world - base.unwrap_or(0.0),
+        };
+        self.set_value(value);
     }
 
     pub fn is_relative(&self) -> bool {
@@ -1428,9 +1735,9 @@ impl PointRef {
         Self {
             reference: None,
             point_key: String::new(),
-            x: AxisRef::Absolute(x),
-            y: AxisRef::Absolute(y),
-            z: AxisRef::Absolute(z),
+            x: AxisRef::absolute(x),
+            y: AxisRef::absolute(y),
+            z: AxisRef::absolute(z),
             resolved_reference: None,
             unresolved: None,
         }
@@ -1444,9 +1751,9 @@ impl PointRef {
         Self {
             reference: Some(feature),
             point_key: String::new(),
-            x: AxisRef::Relative(dx),
-            y: AxisRef::Relative(dy),
-            z: AxisRef::Relative(dz),
+            x: AxisRef::relative(dx),
+            y: AxisRef::relative(dy),
+            z: AxisRef::relative(dz),
             resolved_reference: None,
             unresolved: None,
         }
@@ -1499,11 +1806,16 @@ impl PointRef {
             2 => &mut self.z,
             _ => return false,
         };
-        match axis_ref {
-            AxisRef::Absolute(v) => *v = world,
-            AxisRef::Relative(offset) => *offset = world - base.unwrap_or(0.0),
-        }
+        axis_ref.set_world(world, base);
         true
+    }
+
+    pub fn fields(&self) -> [&dyn crate::common::field::AnyField; 3] {
+        [self.x.field(), self.y.field(), self.z.field()]
+    }
+
+    pub fn fields_mut(&mut self) -> [&mut dyn crate::common::field::AnyField; 3] {
+        [self.x.field_mut(), self.y.field_mut(), self.z.field_mut()]
     }
 
     pub fn referenced_features(&self) -> Vec<FeatureId> {
@@ -1614,14 +1926,14 @@ impl PointRef {
                 None => {
                     for (axis, base_val) in [(&mut self.x, old_base.x), (&mut self.y, old_base.y), (&mut self.z, old_base.z)] {
                         if axis.is_relative() {
-                            *axis = AxisRef::Absolute(base_val + axis.value());
+                            axis.into_absolute(base_val);
                         }
                     }
                 }
                 Some(new_base) => {
                     for (axis, old_b, new_b) in [(&mut self.x, old_base.x, new_base.x), (&mut self.y, old_base.y, new_base.y), (&mut self.z, old_base.z, new_base.z)] {
                         if axis.is_relative() {
-                            *axis = AxisRef::Relative(axis.value() + old_b - new_b);
+                            axis.shift(old_b - new_b);
                         }
                     }
                 }
@@ -1673,7 +1985,7 @@ impl PointRef {
                         let new_base = ref_feature.object.get_point(&new_key).unwrap_or(Vec3::ZERO);
                         for (axis, old_b, new_b) in [(&mut self.x, old_base.x, new_base.x), (&mut self.y, old_base.y, new_base.y), (&mut self.z, old_base.z, new_base.z)] {
                             if axis.is_relative() {
-                                *axis = AxisRef::Relative(axis.value() + old_b - new_b);
+                                axis.shift(old_b - new_b);
                             }
                         }
                         self.point_key = new_key;
@@ -1707,9 +2019,10 @@ impl PointRef {
 
         let mut cursor = base;
         for (axis_ref, unit, color) in segments {
-            if let AxisRef::Relative(offset) = axis_ref {
+            if axis_ref.is_relative() {
+                let offset = axis_ref.value();
                 if offset.abs() < f32::EPSILON { continue; }
-                let next = cursor + unit * *offset;
+                let next = cursor + unit * offset;
                 dashed_line(gizmos, cursor, next, color, DASH, GAP);
                 cursor = next;
             }
@@ -1773,19 +2086,13 @@ fn axis_row(ui: &mut egui::Ui, axis_ref: &mut AxisRef, label: &str, has_ref: boo
         let mut is_rel = axis_ref.is_relative();
         if ui.add_enabled(has_ref, egui::Checkbox::new(&mut is_rel, "")).changed() {
             if is_rel {
-                let abs_val = axis_ref.value();
-                *axis_ref = AxisRef::Relative(abs_val - base_val);
+                axis_ref.into_relative(base_val);
             } else {
-                let offset = axis_ref.value();
-                *axis_ref = AxisRef::Absolute(base_val + offset);
+                axis_ref.into_absolute(base_val);
             }
             changed = true;
         }
-        changed |= ui.add(egui::Slider::new(axis_ref.value_mut(), -100.0..=100.0)
-            .text(label)
-            .clamping(egui::SliderClamping::Never)
-            .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.0 })
-        ).changed();
+        changed |= crate::common::field_edit::number_edit(ui, axis_ref.field_mut(), label, crate::common::field_edit::Look::meters());
     }));
     changed
 }
@@ -1828,7 +2135,7 @@ mod tests {
 
     fn move_to_x(timeline: &mut FeatureTimeline, id: FeatureId, x: f32) {
         let feature = timeline.features_mut().get_mut(&id).unwrap();
-        feature.object_mut().get_point_ref_mut("location").unwrap().x = AxisRef::Absolute(x);
+        feature.object_mut().get_point_ref_mut("location").unwrap().x = AxisRef::absolute(x);
         feature.object_mut().resolve_references(&HashMap::new());
     }
 
@@ -1933,6 +2240,311 @@ mod tests {
 
         assert!(timeline.move_to(d, 0), "nothing pins an unrelated feature");
         assert_eq!(timeline.feature_order(), &[d, a, b, c, room]);
+    }
+
+    /// A feature with one field, standing in for the features that will have them.
+    #[derive(Serialize, Deserialize)]
+    struct Tall {
+        height: crate::common::field::Field<f32>,
+        #[serde(skip)]
+        resolved: Option<f32>,
+    }
+
+    #[typetag::serde(name = "test_tall")]
+    impl FeatureTrait for Tall {
+        fn get_point(&self, _: &str) -> Result<Vec3, PointResolutionError> {
+            self.resolved.map(|height| Vec3::Y * height).ok_or(PointResolutionError::NoSuchPoint)
+        }
+        fn editor_ui(&mut self, _: &mut egui::Ui, _: &HashMap<FeatureId, Feature>, _: &[FeatureId], _: &mut Option<String>) -> bool { false }
+        fn type_name(&self) -> String { "Tall".into() }
+        fn type_key(&self) -> &'static str { "test_tall" }
+        fn debug_gizmos(&self, _: &mut Gizmos) {}
+        fn entity(&self) -> Option<Entity> { None }
+        fn set_entity(&mut self, _: Option<Entity>) {}
+        fn apply_to_entity(&mut self, _: &mut Commands, _: Entity) {}
+        fn resolve_references(&mut self, _: &HashMap<FeatureId, Feature>) {}
+        fn parent_ids(&self) -> Vec<FeatureId> { Vec::new() }
+        fn available_point_keys(&self) -> Vec<(String, String)> { Vec::new() }
+        fn reference_points_for_ray(&self, _: &Ray3d) -> Vec<(String, Vec3)> { Vec::new() }
+        fn fields(&self) -> Vec<&dyn crate::common::field::AnyField> { vec![&self.height] }
+        fn resolve_fields(&mut self, scope: &birdbrain::Scope) -> Result<(), crate::common::field::FieldError> {
+            self.resolved = Some(self.height.resolve(scope)?);
+            Ok(())
+        }
+    }
+
+    fn shown(timeline: &FeatureTimeline, id: FeatureId) -> Vec<RowShown> {
+        let variables = timeline.get_feature(&id).unwrap().object().variables().unwrap();
+        variables.rows().iter().map(|row| variables.shown(row.id).cloned().unwrap()).collect()
+    }
+
+    #[test]
+    fn rows_are_evaluated_in_order_and_report_their_problems() {
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let first = timeline.apply_feature(Box::new(
+            Variables::default().with_row("story", "4").with_row("broken", "story +").with_row("early", "later"),
+        ));
+        let second = timeline.apply_feature(Box::new(
+            Variables::default().with_row("floors", "story * 3").with_row("hurt", "broken * 2").with_row("later", "1"),
+        ));
+        timeline.resolve_all();
+
+        let [story, broken, early] = shown(&timeline, first).try_into().unwrap();
+        assert_eq!(story, RowShown::Value("4".into()));
+        assert!(matches!(broken, RowShown::Problem(ref text) if text.contains("(character 8)")), "{broken:?}");
+        assert!(matches!(early, RowShown::Problem(ref text) if text.contains("later")), "{early:?}");
+        let [floors, hurt, later] = shown(&timeline, second).try_into().unwrap();
+        assert_eq!(floors, RowShown::Value("12".into()));
+        assert!(matches!(hurt, RowShown::Problem(ref text) if text.contains("broken")), "{hurt:?}");
+        assert_eq!(later, RowShown::Value("1".into()));
+    }
+
+    #[test]
+    fn a_field_reads_the_variables_above_and_keeps_its_value_when_it_fails() {
+        use crate::common::field::Field;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let vars = timeline.apply_feature(Box::new(Variables::default().with_row("story", "4")));
+        let tall = timeline.apply_feature(Box::new(Tall { height: Field::new("=story * 2"), resolved: None }));
+        let height = |timeline: &FeatureTimeline| timeline.get_feature(&tall).unwrap().object().get_point("").ok().map(|at| at.y);
+        timeline.resolve_all();
+        assert_eq!((height(&timeline), timeline.field_problem(tall)), (Some(8.0), None));
+        assert_eq!(timeline.reorder_bounds(tall).unwrap().0, 1..=1, "it stays under the variable it reads");
+
+        timeline.features_mut().get_mut(&vars).unwrap().object = Box::new(Variables::default().with_row("story", "nope"));
+        timeline.resolve_all();
+        assert_eq!(height(&timeline), Some(8.0), "a failed field keeps what it last resolved");
+        assert!(timeline.field_problem(tall).is_some_and(|problem| problem.contains("story")));
+    }
+
+    /// Fails if a placed prop's parameter is not resolved in the map's scope, or keeps no value
+    /// through a failed row.
+    #[test]
+    fn a_prop_parameter_reads_the_maps_variables() {
+        use crate::editor::prop::Prop;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let vars = timeline.apply_feature(Box::new(Variables::default().with_row("story", "4")));
+        let prop = timeline.apply_feature(Box::new(Prop::new(0.0, 0.0, 0.0).with_parameter("height", "=story * 2").with_parameter("label", "\"tall\"")));
+        // Fields in name order after the rotation: height, then label.
+        let given = |timeline: &FeatureTimeline| -> std::collections::BTreeMap<&str, birdbrain::Value> {
+            let object = timeline.get_feature(&prop).unwrap().object();
+            let values = object.own_fields().into_iter().skip(1).map(|field| field.as_any().downcast_ref::<crate::common::field::ValueField>().unwrap().value().cloned());
+            ["height", "label"].into_iter().zip(values).filter_map(|(name, value)| Some((name, value?))).collect()
+        };
+        timeline.resolve_all();
+        assert_eq!(given(&timeline).get("height"), Some(&birdbrain::Value::Number(8.0)));
+        assert_eq!(given(&timeline).get("label"), Some(&birdbrain::Value::Text("tall".into())));
+        assert_eq!(timeline.reorder_bounds(prop).unwrap().0, 1..=1, "it stays under the variable it reads");
+
+        timeline.features_mut().get_mut(&vars).unwrap().object = Box::new(Variables::default().with_row("story", "nope"));
+        timeline.resolve_all();
+        assert_eq!(given(&timeline).get("height"), Some(&birdbrain::Value::Number(8.0)), "a failed field keeps its last value");
+        assert!(timeline.field_problem(prop).is_some());
+    }
+
+    #[test]
+    fn an_edit_refreshes_readers_of_a_renamed_row_and_keeps_others_problems() {
+        use crate::common::field::Field;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let vars = timeline.apply_feature(Box::new(Variables::default().with_row("story", "4")));
+        let tall = timeline.apply_feature(Box::new(Tall { height: Field::new("=story * 2"), resolved: None }));
+        let typo = timeline.apply_feature(Box::new(Tall { height: Field::new("=storey"), resolved: None }));
+        let point = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
+        timeline.resolve_all();
+        assert!(timeline.field_problem(typo).is_some());
+
+        timeline.refresh_edited(vec![point]);
+        assert!(timeline.field_problem(typo).is_some(), "an unrelated edit erased the problem");
+
+        timeline.features_mut().get_mut(&vars).unwrap().object = Box::new(Variables::default().with_row("storey", "4"));
+        let affected = timeline.refresh_edited(vec![vars]);
+        assert!(affected.contains(&tall), "the reader of the old name was not refreshed");
+        assert!(timeline.field_problem(tall).is_some_and(|problem| problem.contains("story")));
+        assert_eq!(timeline.field_problem(typo), None);
+
+        timeline.delete_feature(vars);
+        assert!(timeline.field_problem(typo).is_some(), "deleting the rows left their readers resolved");
+    }
+
+    #[test]
+    fn a_point_axis_reads_a_variable() {
+        use crate::common::field::Field;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let vars = timeline.apply_feature(Box::new(Variables::default().with_row("story", "4")));
+        let mut point = GlobalPoint::new(1.0, 0.0, 2.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=story * 2"));
+        let point = timeline.apply_feature(Box::new(point));
+        timeline.resolve_all();
+        let at = |timeline: &FeatureTimeline| timeline.get_feature(&point).unwrap().object().get_point("").unwrap();
+        assert_eq!(at(&timeline), Vec3::new(1.0, 8.0, 2.0));
+        assert_eq!(timeline.reorder_bounds(point).unwrap().0, 1..=1, "it stays under the variable it reads");
+
+        timeline.features_mut().get_mut(&vars).unwrap().object = Box::new(Variables::default().with_row("story", "nope"));
+        timeline.resolve_all();
+        assert_eq!(at(&timeline), Vec3::new(1.0, 8.0, 2.0), "a failed axis keeps where the point last stood");
+        assert!(timeline.field_problem(point).is_some());
+    }
+
+    #[test]
+    fn a_feature_whose_field_never_resolved_is_not_stood_up() {
+        use crate::common::field::Field;
+        let mut app = App::new();
+        app.init_resource::<FeatureTimeline>().add_systems(Update, FeatureTimeline::sync_entities);
+        let mut point = GlobalPoint::new(1.0, 0.0, 2.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=story"));
+        let id = {
+            let mut timeline = app.world_mut().resource_mut::<FeatureTimeline>();
+            let id = timeline.apply_feature(Box::new(point));
+            timeline.resolve_all();
+            id
+        };
+        app.update();
+        let entity = |app: &App| app.world().resource::<FeatureTimeline>().get_feature(&id).unwrap().object().entity();
+        assert!(entity(&app).is_none());
+
+        {
+            let mut timeline = app.world_mut().resource_mut::<FeatureTimeline>();
+            let vars = crate::editor::variables::Variables::default().with_row("story", "4");
+            let vars = timeline.apply_feature(Box::new(vars));
+            let at = timeline.feature_order.iter().position(|f| *f == vars).unwrap();
+            let moved = timeline.feature_order.remove(at);
+            timeline.feature_order.insert(0, moved);
+            timeline.resolve_all();
+        }
+        app.update();
+        assert!(entity(&app).is_some(), "it stands once its field has a value");
+    }
+
+    #[test]
+    fn a_field_reading_a_failed_or_later_row_names_it() {
+        use crate::common::field::Field;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        timeline.apply_feature(Box::new(Variables::default().with_row("story", "nope")));
+        let mut point = GlobalPoint::new(0.0, 0.0, 0.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=story + later"));
+        let point = timeline.apply_feature(Box::new(point));
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(point), Some(get!("editor.features.variables.blocked", "name", "story").as_str()));
+
+        let mut timeline = FeatureTimeline::default();
+        let mut point = GlobalPoint::new(0.0, 0.0, 0.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=later"));
+        let point = timeline.apply_feature(Box::new(point));
+        timeline.apply_feature(Box::new(Variables::default().with_row("later", "1")));
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(point), Some(get!("editor.features.variables.reads_later", "name", "later").as_str()));
+    }
+
+    #[test]
+    fn an_idle_point_editor_with_an_expression_reports_no_change() {
+        use crate::common::field::Field;
+        let mut point = GlobalPoint::new(1.0, 0.0, 2.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=4 * 2"));
+        let ctx = egui::Context::default();
+        for frame in 0..3 {
+            let mut touched = true;
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                touched = point.editor_ui(ui, &HashMap::new(), &[], &mut None);
+            });
+            output.textures_delta.clear();
+            assert!(!touched, "frame {frame}");
+        }
+    }
+
+    #[test]
+    fn a_feature_number_reads_a_variable_and_a_mirror_copy_keeps_it() {
+        use crate::common::field::Field;
+        use crate::editor::grackle_point_light::GracklePointLight;
+        use crate::editor::mirror::Mirror;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        timeline.apply_feature(Box::new(Variables::default().with_row("story", "4")));
+        let mut light = GracklePointLight::new(1.0, 2.0, 0.0);
+        light.range = Field::new("=story * 3");
+        let light = timeline.apply_feature(Box::new(light));
+        let mirror = timeline.apply_feature(Box::new(Mirror::new(PointRef::absolute(0.0, 0.0, 0.0)).with_sources(vec![light])));
+        timeline.resolve_all();
+        let fields = timeline.get_feature(&light).unwrap().object().fields();
+        assert!(fields.iter().all(|field| field.has_value()));
+        let copies = timeline.get_feature(&mirror).unwrap().object().standing_copies();
+        let copy = copies.first().expect("the light is copied");
+        let copied = copy.object.fields();
+        let range = copied.last().unwrap().as_any().downcast_ref::<Field<f32>>().unwrap();
+        assert_eq!(range.value(), Some(12.0));
+    }
+
+    #[test]
+    fn a_rebase_keeps_an_axis_expression() {
+        use crate::common::field::Field;
+        let mut axis = AxisRef::Relative(Field::new("=offset"));
+        axis.into_absolute(3.5);
+        assert!(!axis.is_relative());
+        assert_eq!(axis.field().source(), "=(offset) + 3.5");
+        axis.into_relative(1.0);
+        assert_eq!(axis.field().source(), "=((offset) + 3.5) - 1");
+        let mut number = AxisRef::relative(2.0);
+        number.into_absolute(3.0);
+        assert_eq!(number.value(), 5.0);
+    }
+
+    #[test]
+    fn an_axis_is_written_as_a_number_or_its_expression() {
+        use crate::common::field::Field;
+        assert_eq!(ron::to_string(&AxisRef::relative(101.0)).unwrap(), "Relative(101.0)");
+        let expression = AxisRef::Absolute(Field::new("=story"));
+        let text = ron::to_string(&expression).unwrap();
+        assert_eq!(text, r#"Absolute("=story")"#);
+        let read: AxisRef = ron::from_str(&text).unwrap();
+        assert_eq!(read.field().source(), "=story");
+        let read: AxisRef = ron::from_str("Relative(101.0)").unwrap();
+        assert_eq!(read.value(), 101.0);
+    }
+
+    #[test]
+    fn a_variables_feature_stays_above_the_rows_that_read_it() {
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let first = timeline.apply_feature(Box::new(Variables::default().with_row("story", "4").with_row("spare", "1")));
+        let point = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
+        let second = timeline.apply_feature(Box::new(Variables::default().with_row("floors", "story * 3")));
+
+        assert_eq!(timeline.dependants(first), vec![second]);
+        assert!(timeline.move_to(second, 0));
+        assert_eq!(timeline.feature_order(), &[first, second, point], "stopped just under the row it reads");
+        assert!(!timeline.move_to(first, 2), "already as low as it can go");
+        assert_eq!(timeline.with_descendants([first]), vec![first, second]);
+    }
+
+    #[test]
+    fn a_refresh_reaches_a_feature_listed_above_its_parent() {
+        use crate::editor::editor_room::EditorRoom;
+        let (mut timeline, [a, b, c, d]) = four_points();
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_points(b, c)));
+        timeline.feature_order = vec![room, a, b, c, d];
+        timeline.features_mut().get_mut(&room).unwrap().object_mut().set_entity(Some(Entity::PLACEHOLDER));
+
+        timeline.queue_refresh_for([c]);
+        assert_eq!(timeline.get_feature(&room).unwrap().object().entity(), None);
+        assert_eq!(timeline.pending_despawns, vec![Entity::PLACEHOLDER]);
+    }
+
+    #[test]
+    fn a_repeated_id_or_a_self_parent_does_not_break_the_plan() {
+        let (mut timeline, [a, b, c, d]) = four_points();
+        timeline.feature_order = vec![a, b, a, c, d];
+        assert_eq!(timeline.plan().len(), 4);
+        assert!(timeline.reorder_bounds(a).is_some());
+
+        use crate::editor::editor_room::EditorRoom;
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_points(b, c)));
+        timeline.features_mut().get_mut(&room).unwrap().object = Box::new(EditorRoom::from_points(room, c));
+        timeline.feature_order = vec![room, a, b, c, d];
+        assert!(timeline.reorder_bounds(room).is_some(), "a self-parent at the top underflowed");
     }
 
     #[derive(Clone, Copy)]

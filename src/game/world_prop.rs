@@ -19,7 +19,7 @@ use crate::common::damage::{Armor, DamageDealt, Damageable, Healed, PlayerId};
 use crate::common::hitbox::{Box3, Hitboxes};
 use crate::common::skeleton::clip::Clip;
 use crate::common::weapon::{Ammo, Equipped, WeaponCatalog, WeaponId};
-use crate::editor::prop::{PropMarker, PropModel};
+use crate::editor::prop::{PropMarker, PropModel, PropParameters};
 use crate::editor::weapon_pickup::WeaponPickupSpec;
 use crate::game::collision::CollisionWorld;
 use crate::game::player::{PhysicsBody, Player};
@@ -27,7 +27,7 @@ use crate::game::weapon::{draw, Trigger};
 use crate::game::collision::PropShape;
 use crate::prop::archetype::{Archetype, PickupKind, PickupSpec, PickupStyle};
 use crate::prop::collider::ColliderRole;
-use crate::prop::baked::{BakedProp, PropCache, SurfaceMaterials};
+use crate::prop::baked::{BakedProp, Given, PropCache, SurfaceMaterials};
 use crate::prop::rig::{place_part, OnPropBone, PropPose};
 
 /// A placed prop, as every machine sees it. One component so a viewer is
@@ -38,6 +38,9 @@ pub struct WorldProp {
     pub model: String,
     pub at: Vec3,
     pub rotation: Quat,
+    /// The placement's parameter values, which each machine bakes its own copy of the model with.
+    #[serde(default)]
+    pub given: Given,
 }
 
 impl WorldProp {
@@ -86,7 +89,7 @@ struct PickupReach {
 
 impl PickupReach {
     fn of(gives: Option<&GivesWeapon>, cache: &PropCache, prop: &WorldProp) -> PickupReach {
-        let baked = cache.get(&prop.model);
+        let baked = cache.get_given(&prop.model, &prop.given);
         let respawn = match (gives, baked) {
             (Some(gives), _) => Some(gives.respawn),
             (None, Some(baked)) => Some(baked.pickup.respawn),
@@ -251,8 +254,11 @@ impl Plugin for WorldPropPlugin {
             .add_message::<crate::common::damage::Kill>()
             .add_systems(
                 Update,
+                // After the instances are stood up and taken down, so nothing inserts onto one
+                // despawned this frame (a placement's parameters changed).
                 (place_world_props, place_prop_colliders, dress_world_props, start_hit_clips, place_world_prop_parts, box_breakables)
-                    .chain(),
+                    .chain()
+                    .after(kit_world_props),
             )
             .add_systems(
                 FixedUpdate,
@@ -297,15 +303,18 @@ impl Plugin for WorldPropPlugin {
 /// model renamed needs no case of its own.
 pub fn sync_world_props(
     mut commands: Commands,
-    features: Query<(Entity, &PropModel, &Transform, Option<&StandsFor>), With<PropMarker>>,
+    features: Query<(Entity, &PropModel, Option<&PropParameters>, &Transform, Option<&StandsFor>), With<PropMarker>>,
     mut instances: Query<(Entity, &mut WorldProp, &OfPropFeature), Without<GivesWeapon>>,
 ) {
-    for (feature, model, placed, stands) in &features {
+    let none = Given::default();
+    for (feature, model, parameters, placed, stands) in &features {
+        let given = parameters.map_or(&none, |parameters| &parameters.0);
         // Built only when spawning or changing, not to compare every frame.
         let wanted = || WorldProp {
             model: model.0.clone(),
             at: placed.translation,
             rotation: placed.rotation,
+            given: given.clone(),
         };
         let existing = stands.and_then(|stands| instances.get_mut(stands.0).ok());
 
@@ -322,9 +331,9 @@ pub fn sync_world_props(
             // Broken this round.
             (false, Some(_), None) => {}
             (false, Some(_), Some((instance, mut prop, _))) => {
-                if prop.model != model.0 {
-                    // A different model is a different set of components, so
-                    // a fresh instance rather than a patched one.
+                if prop.model != model.0 || prop.given != *given {
+                    // A different model, or other parameters, is a different set of components,
+                    // so a fresh instance rather than a patched one.
                     commands.entity(instance).despawn();
                     let instance = commands.spawn((wanted(), OfPropFeature(feature))).id();
                     commands.entity(feature).insert(StandsFor(instance));
@@ -372,7 +381,7 @@ pub fn sync_weapon_pickups(
         let weapon = catalog.get(spec.weapon);
         let model = || weapon.and_then(|weapon| weapon.model.as_deref()).unwrap_or_default();
         // Built only when spawning or changing, not to compare every frame.
-        let wanted_prop = || WorldProp { model: model().to_owned(), at: placed.translation, rotation: placed.rotation };
+        let wanted_prop = || WorldProp { model: model().to_owned(), at: placed.translation, rotation: placed.rotation, given: Given::default() };
         let gives = GivesWeapon { weapon: spec.weapon, ammo: spec.ammo, respawn: spec.respawn, style: spec.style };
         let existing = stands.and_then(|stands| instances.get_mut(stands.0).ok());
 
@@ -425,7 +434,7 @@ fn kit_world_props(
             continue;
         }
         let archetype = cache
-            .ensure(&prop.model, &packs, &mut meshes, &mut materials, &mut surfaces, &mut clips)
+            .ensure_given(&prop.model, &prop.given, &packs, &mut meshes, &mut materials, &mut surfaces, &mut clips)
             .map(|baked| (baked.archetype, baked.breakable.health));
 
         let mut entity = commands.entity(entity);
@@ -513,7 +522,7 @@ fn dress_world_props(
         }
         let mut spawned = Vec::new();
         if let Some(baked) =
-            cache.ensure(&prop.model, &packs, &mut meshes, &mut materials, &mut surfaces, &mut clips)
+            cache.ensure_given(&prop.model, &prop.given, &packs, &mut meshes, &mut materials, &mut surfaces, &mut clips)
         {
             let parts = baked.parts.clone();
             if weapon {
@@ -526,7 +535,7 @@ fn dress_world_props(
                         _ => None,
                     })
                     .fold(f32::INFINITY, f32::min);
-                commands.entity(entity).insert(RestsOn(if lowest.is_finite() { -lowest } else { 0.0 }));
+                commands.entity(entity).try_insert(RestsOn(if lowest.is_finite() { -lowest } else { 0.0 }));
             }
             commands.entity(entity).with_children(|instance| {
                 for part in parts {
@@ -539,7 +548,7 @@ fn dress_world_props(
                 }
             });
         }
-        commands.entity(entity).insert(DrawnProp {
+        commands.entity(entity).try_insert(DrawnProp {
             model: prop.model.clone(),
             generation: cache.generation(),
             parts: spawned,
@@ -593,7 +602,7 @@ fn place_world_prop_parts(
             (Some(_), None) => WEAPON_HOVER,
             (None, _) => 0.0,
         };
-        let baked = cache.get(&prop.model);
+        let baked = cache.get_given(&prop.model, &prop.given);
         let style = gives.map(|gives| gives.style).or_else(|| {
             baked.filter(|baked| baked.archetype == Archetype::Pickup).map(|baked| baked.pickup.style)
         });
@@ -674,7 +683,7 @@ fn place_prop_colliders(
             continue;
         }
         let taken = pickup.is_some_and(|pickup| pickup.taken);
-        let wanted = match (taken, cache.get(&prop.model)) {
+        let wanted = match (taken, cache.get_given(&prop.model, &prop.given)) {
             (false, Some(baked)) => PlacedColliders::of(baked, &prop.transform()),
             _ => PlacedColliders::default(),
         };
@@ -685,7 +694,7 @@ fn place_prop_colliders(
                 }
             }
             None => {
-                commands.entity(entity).insert(wanted);
+                commands.entity(entity).try_insert(wanted);
             }
         }
     }
@@ -728,7 +737,7 @@ fn box_breakables(
             });
         match wanted {
             Some(wanted) if boxes != Some(&wanted) => {
-                commands.entity(entity).insert(wanted);
+                commands.entity(entity).try_insert(wanted);
             }
             Some(_) => {}
             None if boxes.is_some() => {
@@ -863,7 +872,7 @@ fn take_pickups(
         };
         // A new pickup is takeable from the frame after it is stood up.
         let Some(mut found) = reach else {
-            commands.entity(entity).insert(PickupReach::of(gives.as_deref(), &cache, &prop));
+            commands.entity(entity).try_insert(PickupReach::of(gives.as_deref(), &cache, &prop));
             continue;
         };
         if stale(&found) {
@@ -891,7 +900,7 @@ fn take_pickups(
                     give_weapon(gives, &mut equipped, &mut ammo, &mut trigger, &catalog, draws)
                 }
                 None => {
-                    let Some(baked) = cache.get(&prop.model) else { continue };
+                    let Some(baked) = cache.get_given(&prop.model, &prop.given) else { continue };
                     let ammo = ammo.zip(equipped).map(|(ammo, equipped)| (ammo, equipped.into_inner() as &Equipped));
                     match give(&baked.pickup, health, armor, ammo, &catalog) {
                         None => false,
@@ -915,7 +924,7 @@ fn take_pickups(
                 what: gives.map_or_else(|| PickupWhat::Prop(prop.model.clone()), |gives| PickupWhat::Weapon(gives.weapon)),
                 at: prop.at,
             });
-            commands.entity(entity).insert(Restock(respawn.max(0.0)));
+            commands.entity(entity).try_insert(Restock(respawn.max(0.0)));
             break;
         }
     }
@@ -985,7 +994,7 @@ fn draw_prop_colliders(
         let at = prop.transform();
         let taken = pickup.is_some_and(|pickup| pickup.taken);
         let dim = |color: Color| if taken { color.with_alpha(0.25) } else { color };
-        let baked = cache.get(&prop.model);
+        let baked = cache.get_given(&prop.model, &prop.given);
         let fallback = pickup.is_some()
             && baked.is_none_or(|baked| !baked.colliders.iter().any(|collider| collider.has(ColliderRole::Trigger)));
         if gives.is_some() || fallback {
@@ -1237,7 +1246,7 @@ mod tests {
     fn adopt_pickup(app: &mut App, style: PickupStyle) {
         let mut doc = crate::prop::document::PropDoc::new("hovering");
         doc.push(crate::prop::feature::FeatureOp::Primitive {
-            shape: crate::prop::solid::Shape::Box { size: [0.2; 3] },
+            shape: crate::prop::solid::Shape::boxed([0.2; 3]),
             placement: Default::default(),
             surface: Default::default(),
         });
@@ -1261,6 +1270,110 @@ mod tests {
     }
 
     #[test]
+    fn a_placed_props_parameters_survive_the_wire_encoding() {
+        let tuple = birdbrain::Value::tuple(vec![birdbrain::Value::Number(1.0), birdbrain::Value::Number(2.5)]).unwrap();
+        let given = Given::new([("size".to_string(), tuple), ("label".to_string(), birdbrain::Value::Text("tall".into()))].into());
+        let prop = WorldProp { model: "post".into(), at: Vec3::ONE, rotation: Quat::IDENTITY, given };
+        assert_eq!(postcard::from_bytes::<WorldProp>(&postcard::to_allocvec(&prop).unwrap()).unwrap(), prop);
+    }
+
+    /// Fails if a placement's parameters do not reach its bake, or two placements giving the same
+    /// values bake twice.
+    #[test]
+    fn each_placement_bakes_with_its_parameters_and_equal_values_share_a_bake() {
+        use crate::common::field::Field;
+        let mut app = app_with_assets();
+        let mut doc = crate::prop::document::PropDoc::new("post");
+        let (mut rows, mut next_row) = (Vec::new(), 0);
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "height", "1");
+        rows[0].parameter = true;
+        doc.push(crate::prop::feature::FeatureOp::Variables { next_row, rows });
+        doc.push(crate::prop::feature::FeatureOp::Collider {
+            roles: [crate::prop::collider::ColliderRole::Solid].into(),
+            shape: crate::prop::collider::ColliderShape::Box { size: Field::new("=(0.2, height, 0.2)") },
+            placement: Default::default(),
+        });
+        doc.archetype = Archetype::Obstacle;
+        adopt(&mut app, "post", &doc);
+        let tall = Given::new([("height".to_string(), birdbrain::Value::Number(2.0))].into());
+        for (x, given) in [(0.0, Given::default()), (2.0, tall.clone()), (4.0, tall.clone())] {
+            app.world_mut().spawn((PropMarker, PropModel("post".into()), PropParameters(given), Transform::from_xyz(x, 0.0, 0.0)));
+        }
+        for _ in 0..3 {
+            app.update();
+        }
+        let cache = app.world().resource::<PropCache>();
+        let height = |baked: &BakedProp| baked.colliders[0].shape.half_extents().y * 2.0;
+        assert!((height(cache.get("post").unwrap()) - 1.0).abs() < 1e-5);
+        let instance = cache.get_given("post", &tall).expect("the tall posts were baked");
+        assert!((height(instance) - 2.0).abs() < 1e-5);
+        let bake = instance.bake;
+        let world = app.world_mut();
+        let placed: Vec<(f32, f32)> = world
+            .query::<(&WorldProp, &PlacedColliders)>()
+            .iter(world)
+            .map(|(prop, colliders)| {
+                let shape = &colliders.playing(crate::prop::collider::ColliderRole::Solid)[0];
+                (prop.at.x, shape.bounds().1.y - shape.bounds().0.y)
+            })
+            .collect();
+        assert_eq!(placed.len(), 3);
+        for (x, height) in placed {
+            let wanted = if x == 0.0 { 1.0 } else { 2.0 };
+            assert!((height - wanted).abs() < 1e-4, "the post at {x} is {height} tall");
+        }
+        assert_eq!(world.resource::<PropCache>().get_given("post", &tall).unwrap().bake, bake, "baked once for both");
+        let unused = Given::new([("label".to_string(), birdbrain::Value::Text("old".into())), ("height".to_string(), birdbrain::Value::Bool(true))].into());
+        let cache = world.resource::<PropCache>();
+        assert_eq!(cache.get_given("post", &unused).unwrap().bake, cache.get("post").unwrap().bake, "values the bake ignores share the default bake");
+    }
+
+    /// Fails if changing a placement's values, as a drag does every frame, inserts onto the instance
+    /// it replaces (a panic) or leaves more than one standing.
+    #[test]
+    fn dragging_a_parameter_replaces_the_instance_each_frame() {
+        use crate::common::field::Field;
+        let mut app = app_with_assets();
+        let mut doc = crate::prop::document::PropDoc::new("post");
+        let (mut rows, mut next_row) = (Vec::new(), 0);
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "height", "1");
+        rows[0].parameter = true;
+        doc.push(crate::prop::feature::FeatureOp::Variables { next_row, rows });
+        doc.push(crate::prop::feature::FeatureOp::Primitive {
+            shape: crate::prop::solid::Shape::boxed([0.2; 3]),
+            placement: Default::default(),
+            surface: Default::default(),
+        });
+        doc.push(crate::prop::feature::FeatureOp::Collider {
+            roles: [crate::prop::collider::ColliderRole::Solid].into(),
+            shape: crate::prop::collider::ColliderShape::Box { size: Field::new("=(0.2, height, 0.2)") },
+            placement: Default::default(),
+        });
+        doc.archetype = Archetype::Obstacle;
+        adopt(&mut app, "post", &doc);
+        let feature = app.world_mut().spawn((PropMarker, PropModel("post".into()), PropParameters::default(), Transform::default())).id();
+        app.update();
+        for step in 1..=6 {
+            let height = 1.0 + step as f64 * 0.1;
+            let given = Given::new([("height".to_string(), birdbrain::Value::Number(height))].into());
+            app.world_mut().entity_mut(feature).insert(PropParameters(given));
+            app.update();
+        }
+        app.update();
+        let world = app.world_mut();
+        let standing: Vec<f32> = world
+            .query::<(&WorldProp, &PlacedColliders)>()
+            .iter(world)
+            .map(|(_, colliders)| {
+                let (low, high) = colliders.playing(crate::prop::collider::ColliderRole::Solid)[0].bounds();
+                high.y - low.y
+            })
+            .collect();
+        assert_eq!(standing.len(), 1);
+        assert!((standing[0] - 1.6).abs() < 1e-4, "the post is {} tall", standing[0]);
+    }
+
+    #[test]
     fn a_placed_fan_turns_on_its_idle() {
         use crate::common::skeleton::clip::{Channel, Key, Track};
         use crate::common::skeleton::interpolation::Interpolation;
@@ -1269,7 +1382,7 @@ mod tests {
         app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)));
         let mut doc = crate::prop::document::PropDoc::new("fan");
         let blade = doc.push(crate::prop::feature::FeatureOp::Primitive {
-            shape: crate::prop::solid::Shape::Box { size: [0.6, 0.02, 0.1] },
+            shape: crate::prop::solid::Shape::boxed([0.6, 0.02, 0.1]),
             placement: Default::default(),
             surface: Default::default(),
         });
@@ -1303,7 +1416,7 @@ mod tests {
         adopt_pickup(&mut app, PickupStyle::Quake);
         let instance = app
             .world_mut()
-            .spawn((WorldProp { model: "hovering".into(), at: Vec3::ZERO, rotation: Quat::IDENTITY }, Pickup::default()))
+            .spawn((WorldProp { model: "hovering".into(), at: Vec3::ZERO, rotation: Quat::IDENTITY, given: Default::default() }, Pickup::default()))
             .id();
         let shown = |app: &mut App| {
             app.update();
@@ -1413,8 +1526,8 @@ mod tests {
         for roles in [vec![ColliderRole::Solid, ColliderRole::Shots], vec![ColliderRole::Solid], vec![ColliderRole::Trigger]] {
             doc.push(FeatureOp::Collider {
                 roles: roles.into_iter().collect(),
-                shape: ColliderShape::Box { size: [0.5; 3] },
-                placement: crate::prop::profile::Placement { origin: [0.0, 0.25, 0.0], rotation: [0.0, 0.5, 0.0] },
+                shape: ColliderShape::boxed([0.5; 3]),
+                placement: crate::prop::profile::Placement::new([0.0, 0.25, 0.0], [0.0, 0.5, 0.0]),
             });
         }
         adopt(&mut app, "rack", &doc);
@@ -1616,7 +1729,7 @@ mod tests {
             world.insert_resource(Assets::<Clip>::default());
             let part = world.spawn((WorldPropPart, Transform::IDENTITY)).id();
             world.spawn((
-                WorldProp { model: "launcher".into(), at: Vec3::ZERO, rotation: Quat::IDENTITY },
+                WorldProp { model: "launcher".into(), at: Vec3::ZERO, rotation: Quat::IDENTITY, given: Default::default() },
                 DrawnProp { model: "launcher".into(), generation: 0, parts: vec![part] },
                 GivesWeapon { style, ..gives(WeaponId::of("launcher")) },
                 // The grip is 0.2 m above the weapon's lowest point.
@@ -1668,7 +1781,7 @@ mod tests {
         world.init_resource::<Messages<Healed>>();
         world.init_resource::<Messages<PickupTaken>>();
         let at = Vec3::new(1.0, 0.0, 2.0);
-        let pickup = world.spawn((WorldProp { model: "rocket_launcher".into(), at, rotation: Quat::IDENTITY }, Pickup::default(), gives(launcher))).id();
+        let pickup = world.spawn((WorldProp { model: "rocket_launcher".into(), at, rotation: Quat::IDENTITY, given: Default::default() }, Pickup::default(), gives(launcher))).id();
         let body = |world: &mut World| {
             let stance = Stance::Standing;
             world.spawn((Player::default(), PhysicsBody::at(crate::common::class::body_center_from_feet(at)), stance, equipped.clone(), Ammo::default(), Trigger::default())).id()

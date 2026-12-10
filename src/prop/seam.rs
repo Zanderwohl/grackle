@@ -556,7 +556,7 @@ mod tests {
 
     fn cube(id: u32) -> PropFeature {
         let surface = Surface::default();
-        feature(id, FeatureOp::Primitive { shape: Shape::Box { size: [0.2; 3] }, placement: Placement::default(), surface })
+        feature(id, FeatureOp::Primitive { shape: Shape::boxed([0.2; 3]), placement: Placement::default(), surface })
     }
 
     /// A box's edges are seams too, and none is offered: its own edges and
@@ -648,12 +648,12 @@ mod tests {
     fn a_mirrored_seam_is_the_reflection_of_the_original() {
         let surface = Surface::default();
         let rod = |id| {
-            let shape = Shape::Prism { sides: 6, radius: 0.04, height: 0.4 };
+            let shape = Shape::prism(6, 0.04, 0.4);
             feature(id, FeatureOp::Primitive { shape, placement: Placement::at(0.05, 0.0, 0.0), surface })
         };
         let bored = feature(2, FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] });
         let about = PlaneRef::Origin(OriginPlane::Yz);
-        let mirror = feature(3, FeatureOp::Mirror { targets: vec![BodyRef::whole(PropFeatureId(2))], offset: 0.0, keep_original: false, about });
+        let mirror = feature(3, FeatureOp::Mirror { targets: vec![BodyRef::whole(PropFeatureId(2))], offset: crate::common::field::Field::of(&0.0), keep_original: false, about });
         let original = evaluate(&[cube(0), rod(1), bored.clone()]);
         let mirrored = evaluate(&[cube(0), rod(1), bored, mirror]);
         let offered: Vec<&Seam> = original.seams().iter().filter(|seam| seam.offered).collect();

@@ -8,30 +8,20 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::game::collision::{Capsule, PropShape};
+use crate::common::field::{AnyField, Field};
 use crate::get;
 use crate::prop::profile::Placement;
 use crate::prop::solid::MIN_EXTENT;
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ColliderShape {
     /// Centered on the placement.
-    Box {
-        #[serde(with = "crate::prop::nice_f32::array")]
-        size: [f32; 3],
-    },
-    Sphere {
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        radius: f32,
-    },
+    Box { size: Field<Vec3> },
+    Sphere { radius: Field<f32> },
     /// Along the placement's `Y`. `height` is end to end, caps included, and never less than
     /// the two caps.
-    Capsule {
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        radius: f32,
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        height: f32,
-    },
+    Capsule { radius: Field<f32>, height: Field<f32> },
 }
 
 impl ColliderShape {
@@ -52,22 +42,50 @@ impl ColliderShape {
         }
     }
 
+    pub fn boxed(size: [f32; 3]) -> ColliderShape {
+        ColliderShape::Box { size: Field::of(&Vec3::from_array(size)) }
+    }
+
+    pub fn sphere(radius: f32) -> ColliderShape {
+        ColliderShape::Sphere { radius: Field::of(&radius) }
+    }
+
+    pub fn capsule(radius: f32, height: f32) -> ColliderShape {
+        ColliderShape::Capsule { radius: Field::of(&radius), height: Field::of(&height) }
+    }
+
     /// What the toolbar makes, in its order.
     pub fn defaults() -> [ColliderShape; 3] {
-        [
-            ColliderShape::Box { size: [0.5; 3] },
-            ColliderShape::Sphere { radius: 0.25 },
-            ColliderShape::Capsule { radius: 0.2, height: 1.0 },
-        ]
+        [ColliderShape::boxed([0.5; 3]), ColliderShape::sphere(0.25), ColliderShape::capsule(0.2, 1.0)]
+    }
+
+    pub fn fields(&self) -> Vec<&dyn AnyField> {
+        match self {
+            ColliderShape::Box { size } => vec![size],
+            ColliderShape::Sphere { radius } => vec![radius],
+            ColliderShape::Capsule { radius, height } => vec![radius, height],
+        }
+    }
+
+    pub fn fields_mut(&mut self) -> Vec<&mut dyn AnyField> {
+        match self {
+            ColliderShape::Box { size } => vec![size],
+            ColliderShape::Sphere { radius } => vec![radius],
+            ColliderShape::Capsule { radius, height } => vec![radius, height],
+        }
+    }
+
+    pub fn reads_expressions(&self) -> bool {
+        self.fields().iter().any(|field| field.source().starts_with('='))
     }
 
     pub fn half_extents(&self) -> Vec3 {
-        match *self {
-            ColliderShape::Box { size } => Vec3::from_array(size).abs() / 2.0,
-            ColliderShape::Sphere { radius } => Vec3::splat(radius.abs()),
+        match self {
+            ColliderShape::Box { size } => size.get().abs() / 2.0,
+            ColliderShape::Sphere { radius } => Vec3::splat(radius.get().abs()),
             ColliderShape::Capsule { radius, height } => {
-                let radius = radius.abs();
-                Vec3::new(radius, (height / 2.0).max(radius), radius)
+                let radius = radius.get().abs();
+                Vec3::new(radius, (height.get() / 2.0).max(radius), radius)
             }
         }
     }
@@ -84,13 +102,17 @@ impl ColliderShape {
     pub fn set_half_extent(&mut self, axis: usize, half: f32) {
         let half = half.max(MIN_EXTENT);
         match self {
-            ColliderShape::Box { size } => size[axis] = half * 2.0,
-            ColliderShape::Sphere { radius } => *radius = half,
+            ColliderShape::Box { size } => {
+                let mut value = size.get();
+                value[axis] = half * 2.0;
+                *size = Field::of(&value);
+            }
+            ColliderShape::Sphere { radius } => *radius = Field::of(&half),
             ColliderShape::Capsule { radius, height } => match axis {
-                1 => *height = (half * 2.0).max(*radius * 2.0),
+                1 => *height = Field::of(&(half * 2.0).max(radius.get() * 2.0)),
                 _ => {
-                    *radius = half;
-                    *height = height.max(half * 2.0);
+                    *radius = Field::of(&half);
+                    *height = Field::of(&height.get().max(half * 2.0));
                 }
             },
         }
@@ -157,14 +179,12 @@ impl Collider {
     pub fn placed(&self, at: &Transform) -> PropShape {
         let world = at.mul_transform(self.placement.transform());
         let stretch = world.scale.abs();
-        match self.shape {
-            ColliderShape::Box { size } => {
-                PropShape::turned_box(world.translation, Vec3::from_array(size).abs() / 2.0 * stretch, world.rotation)
-            }
-            ColliderShape::Sphere { radius } => PropShape::sphere(world.translation, radius.abs() * stretch.max_element()),
+        match &self.shape {
+            ColliderShape::Box { size } => PropShape::turned_box(world.translation, size.get().abs() / 2.0 * stretch, world.rotation),
+            ColliderShape::Sphere { radius } => PropShape::sphere(world.translation, radius.get().abs() * stretch.max_element()),
             ColliderShape::Capsule { radius, height } => {
-                let radius = radius.abs();
-                let reach = (height / 2.0 - radius).max(0.0);
+                let radius = radius.get().abs();
+                let reach = (height.get() / 2.0 - radius).max(0.0);
                 PropShape::Capsule(Capsule {
                     a: world.transform_point(Vec3::NEG_Y * reach),
                     b: world.transform_point(Vec3::Y * reach),
@@ -189,17 +209,17 @@ impl Collider {
     pub fn draw(&self, gizmos: &mut Gizmos, at: &Transform, color: Color) {
         let world = at.mul_transform(self.placement.transform());
         let stretch = world.scale.abs().max_element();
-        match self.shape {
+        match &self.shape {
             ColliderShape::Box { size } => {
-                let scale = Vec3::from_array(size).abs() * world.scale.abs();
+                let scale = size.get().abs() * world.scale.abs();
                 gizmos.cube(Transform { scale, ..world }, color);
             }
             ColliderShape::Sphere { radius } => {
-                gizmos.sphere(Isometry3d::new(world.translation, world.rotation), radius.abs() * stretch, color);
+                gizmos.sphere(Isometry3d::new(world.translation, world.rotation), radius.get().abs() * stretch, color);
             }
             ColliderShape::Capsule { radius, height } => {
-                let radius = radius.abs();
-                let length = (height - 2.0 * radius).max(0.0);
+                let radius = radius.get().abs();
+                let length = (height.get() - 2.0 * radius).max(0.0);
                 let capsule = Capsule3d::new(radius * stretch, length * stretch);
                 gizmos.primitive_3d(&capsule, Isometry3d::new(world.translation, world.rotation), color);
             }
@@ -216,8 +236,8 @@ mod tests {
     #[test]
     fn a_capsule_turns_with_its_placement_and_its_prop() {
         let collider = Collider {
-            shape: ColliderShape::Capsule { radius: 0.2, height: 2.0 },
-            placement: Placement { origin: [0.0, 0.5, 0.0], rotation: [0.0, 0.0, FRAC_PI_2] },
+            shape: ColliderShape::capsule(0.2, 2.0),
+            placement: Placement::new([0.0, 0.5, 0.0], [0.0, 0.0, FRAC_PI_2]),
             roles: BTreeSet::from([ColliderRole::Solid]),
         };
         let prop = Transform::from_xyz(10.0, 0.0, 0.0).with_rotation(Quat::from_rotation_y(FRAC_PI_2));
@@ -229,10 +249,10 @@ mod tests {
 
     #[test]
     fn a_capsule_never_gets_shorter_than_its_caps() {
-        let mut shape = ColliderShape::Capsule { radius: 0.2, height: 1.0 };
+        let mut shape = ColliderShape::capsule(0.2, 1.0);
         shape.set_half_extent(0, 0.8);
-        assert_eq!(shape, ColliderShape::Capsule { radius: 0.8, height: 1.6 });
+        assert_eq!(shape, ColliderShape::capsule(0.8, 1.6));
         shape.set_half_extent(1, 0.1);
-        assert_eq!(shape, ColliderShape::Capsule { radius: 0.8, height: 1.6 });
+        assert_eq!(shape, ColliderShape::capsule(0.8, 1.6));
     }
 }

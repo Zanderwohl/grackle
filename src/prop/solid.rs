@@ -12,6 +12,7 @@
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
+use crate::common::field::{AnyField, Field};
 use serde::{Deserialize, Serialize};
 
 use crate::common::csg;
@@ -263,46 +264,83 @@ pub const MIN_EXTENT: f32 = 0.001;
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Shape {
     /// Centered on the origin.
-    Box {
-        #[serde(with = "crate::prop::nice_f32::array")]
-        size: [f32; 3],
-    },
+    Box { size: Field<Vec3> },
     /// An n-gon cylinder standing on `Y`. `radius` is to the corners.
-    Prism {
-        sides: u32,
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        radius: f32,
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        height: f32,
-    },
+    Prism { sides: Field<u32>, radius: Field<f32>, height: Field<f32> },
     /// An n-sided cone, standing on `Y`, apex up.
-    Cone {
-        sides: u32,
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        radius: f32,
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        height: f32,
-    },
-    Sphere {
-        sides: u32,
-        rings: u32,
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        radius: f32,
-    },
+    Cone { sides: Field<u32>, radius: Field<f32>, height: Field<f32> },
+    Sphere { sides: Field<u32>, rings: Field<u32>, radius: Field<f32> },
     /// A right-triangle prism.
-    Wedge {
-        #[serde(with = "crate::prop::nice_f32::array")]
-        size: [f32; 3],
-    },
+    Wedge { size: Field<Vec3> },
 }
 
 impl Default for Shape {
     fn default() -> Self {
-        Shape::Box { size: [0.2, 0.2, 0.2] }
+        Shape::boxed([0.2, 0.2, 0.2])
     }
 }
 
+/// A shape's numbers as they resolved, so the geometry reads plain values.
+#[derive(Clone, Copy)]
+enum Sizes {
+    Box(Vec3),
+    Prism { sides: u32, radius: f32, height: f32 },
+    Cone { sides: u32, radius: f32, height: f32 },
+    Sphere { sides: u32, rings: u32, radius: f32 },
+    Wedge(Vec3),
+}
+
 impl Shape {
+    pub fn boxed(size: [f32; 3]) -> Shape {
+        Shape::Box { size: Field::of(&Vec3::from_array(size)) }
+    }
+
+    pub fn prism(sides: u32, radius: f32, height: f32) -> Shape {
+        Shape::Prism { sides: Field::of(&sides), radius: Field::of(&radius), height: Field::of(&height) }
+    }
+
+    pub fn cone(sides: u32, radius: f32, height: f32) -> Shape {
+        Shape::Cone { sides: Field::of(&sides), radius: Field::of(&radius), height: Field::of(&height) }
+    }
+
+    pub fn sphere(sides: u32, rings: u32, radius: f32) -> Shape {
+        Shape::Sphere { sides: Field::of(&sides), rings: Field::of(&rings), radius: Field::of(&radius) }
+    }
+
+    pub fn wedge(size: [f32; 3]) -> Shape {
+        Shape::Wedge { size: Field::of(&Vec3::from_array(size)) }
+    }
+
+    fn sizes(&self) -> Sizes {
+        match self {
+            Shape::Box { size } => Sizes::Box(size.get()),
+            Shape::Prism { sides, radius, height } => Sizes::Prism { sides: sides.get(), radius: radius.get(), height: height.get() },
+            Shape::Cone { sides, radius, height } => Sizes::Cone { sides: sides.get(), radius: radius.get(), height: height.get() },
+            Shape::Sphere { sides, rings, radius } => Sizes::Sphere { sides: sides.get(), rings: rings.get(), radius: radius.get() },
+            Shape::Wedge { size } => Sizes::Wedge(size.get()),
+        }
+    }
+
+    pub fn fields(&self) -> Vec<&dyn AnyField> {
+        match self {
+            Shape::Box { size } | Shape::Wedge { size } => vec![size],
+            Shape::Prism { sides, radius, height } | Shape::Cone { sides, radius, height } => vec![sides, radius, height],
+            Shape::Sphere { sides, rings, radius } => vec![sides, rings, radius],
+        }
+    }
+
+    pub fn fields_mut(&mut self) -> Vec<&mut dyn AnyField> {
+        match self {
+            Shape::Box { size } | Shape::Wedge { size } => vec![size],
+            Shape::Prism { sides, radius, height } | Shape::Cone { sides, radius, height } => vec![sides, radius, height],
+            Shape::Sphere { sides, rings, radius } => vec![sides, rings, radius],
+        }
+    }
+
+    pub fn reads_expressions(&self) -> bool {
+        self.fields().iter().any(|field| field.source().starts_with('='))
+    }
+
     pub fn name(&self) -> String {
         match self {
             Shape::Box { .. } => crate::get!("prop.shapes.box"),
@@ -327,12 +365,10 @@ impl Shape {
     /// Where the size handles go, in the shape's own space. An n-gon's is its
     /// circumradius, the typed number, not the distance to its flats.
     pub fn half_extents(&self) -> Vec3 {
-        match *self {
-            Shape::Box { size } | Shape::Wedge { size } => Vec3::from_array(size) / 2.0,
-            Shape::Prism { radius, height, .. } | Shape::Cone { radius, height, .. } => {
-                Vec3::new(radius, height / 2.0, radius)
-            }
-            Shape::Sphere { radius, .. } => Vec3::splat(radius),
+        match self.sizes() {
+            Sizes::Box(size) | Sizes::Wedge(size) => size / 2.0,
+            Sizes::Prism { radius, height, .. } | Sizes::Cone { radius, height, .. } => Vec3::new(radius, height / 2.0, radius),
+            Sizes::Sphere { radius, .. } => Vec3::splat(radius),
         }
     }
 
@@ -351,17 +387,17 @@ impl Shape {
         let half = half.max(MIN_EXTENT);
         match self {
             Shape::Box { size } | Shape::Wedge { size } => {
-                if let Some(component) = size.get_mut(axis) {
-                    *component = half * 2.0;
+                let mut value = size.get();
+                if axis < 3 {
+                    value[axis] = half * 2.0;
                 }
+                *size = Field::of(&value);
             }
-            Shape::Prism { radius, height, .. } | Shape::Cone { radius, height, .. } => {
-                match axis {
-                    1 => *height = half * 2.0,
-                    _ => *radius = half,
-                }
-            }
-            Shape::Sphere { radius, .. } => *radius = half,
+            Shape::Prism { radius, height, .. } | Shape::Cone { radius, height, .. } => match axis {
+                1 => *height = Field::of(&(half * 2.0)),
+                _ => *radius = Field::of(&half),
+            },
+            Shape::Sphere { radius, .. } => *radius = Field::of(&half),
         }
     }
 
@@ -386,16 +422,16 @@ impl Shape {
     fn run(&self) -> (Run, Transform) {
         let one = |profile: Profile| vec![TaggedLoop::numbered(profile.points())];
         let points = |points: Vec<[f32; 2]>| one(Profile::Points { points });
-        match *self {
-            Shape::Box { size } => (
+        match self.sizes() {
+            Sizes::Box(size) => (
                 extrusion(one(Profile::Rect { half: [size[0] / 2.0, size[1] / 2.0] }), size[2], true),
                 Transform::IDENTITY,
             ),
-            Shape::Prism { sides, radius, height } => (
+            Sizes::Prism { sides, radius, height } => (
                 extrusion(one(Profile::Ngon { sides, radius }), height, true),
                 Transform::from_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
             ),
-            Shape::Cone { sides, radius, height } => (
+            Sizes::Cone { sides, radius, height } => (
                 revolution(
                     points(vec![[0.0, -height / 2.0], [radius, -height / 2.0], [0.0, height / 2.0]]),
                     360.0,
@@ -403,7 +439,7 @@ impl Shape {
                 ),
                 Transform::IDENTITY,
             ),
-            Shape::Sphere { sides, rings, radius } => {
+            Sizes::Sphere { sides, rings, radius } => {
                 let rings = rings.max(2);
                 let arc: Vec<[f32; 2]> = (0..=rings)
                     .map(|i| {
@@ -413,7 +449,7 @@ impl Shape {
                     .collect();
                 (revolution(points(arc), 360.0, self::sides(sides)), Transform::IDENTITY)
             }
-            Shape::Wedge { size } => (
+            Sizes::Wedge(size) => (
                 extrusion(
                     points(vec![
                         [-size[0] / 2.0, -size[1] / 2.0],
@@ -442,11 +478,11 @@ mod tests {
         let notched = || vec![TaggedLoop::numbered(Profile::Points { points: vec![[0.02, 0.0], [0.06, 0.0], [0.06, 0.1], [0.04, 0.05], [0.02, 0.1]] }.points())];
         let swept = |run: Run| skin(&run, Surface::default()).unwrap().solid;
         let solids = [
-            ("box", Shape::Box { size: [0.3, 0.4, 0.5] }.solid(Surface::default())),
-            ("prism", Shape::Prism { sides: 7, radius: 0.2, height: 0.5 }.solid(Surface::default())),
-            ("cone", Shape::Cone { sides: 6, radius: 0.2, height: 0.5 }.solid(Surface::default())),
-            ("sphere", Shape::Sphere { sides: 8, rings: 5, radius: 0.25 }.solid(Surface::default())),
-            ("wedge", Shape::Wedge { size: [0.3, 0.3, 0.2] }.solid(Surface::default())),
+            ("box", Shape::boxed([0.3, 0.4, 0.5]).solid(Surface::default())),
+            ("prism", Shape::prism(7, 0.2, 0.5).solid(Surface::default())),
+            ("cone", Shape::cone(6, 0.2, 0.5).solid(Surface::default())),
+            ("sphere", Shape::sphere(8, 5, 0.25).solid(Surface::default())),
+            ("wedge", Shape::wedge([0.3, 0.3, 0.2]).solid(Surface::default())),
             ("extrude", swept(extrusion(notched(), 0.1, false))),
             ("full turn", swept(revolution(notched(), 360.0, 8))),
             ("part turn", swept(revolution(notched(), 120.0, 4))),
@@ -471,7 +507,7 @@ mod tests {
     /// line nor turn its plane against its winding.
     #[test]
     fn moving_a_solid_keeps_faces_with_vertices_along_an_edge() {
-        let box_solid = Shape::Box { size: [0.3, 0.4, 0.5] }.solid(Surface::default());
+        let box_solid = Shape::boxed([0.3, 0.4, 0.5]).solid(Surface::default());
         let polygons = box_solid
             .polygons()
             .iter()
@@ -522,11 +558,11 @@ mod tests {
     #[test]
     fn every_primitive_encloses_positive_volume() {
         let shapes = [
-            Shape::Box { size: [0.3, 0.4, 0.5] },
-            Shape::Prism { sides: 8, radius: 0.2, height: 0.6 },
-            Shape::Cone { sides: 6, radius: 0.2, height: 0.5 },
-            Shape::Sphere { sides: 8, rings: 5, radius: 0.25 },
-            Shape::Wedge { size: [0.3, 0.3, 0.2] },
+            Shape::boxed([0.3, 0.4, 0.5]),
+            Shape::prism(8, 0.2, 0.6),
+            Shape::cone(6, 0.2, 0.5),
+            Shape::sphere(8, 5, 0.25),
+            Shape::wedge([0.3, 0.3, 0.2]),
         ];
         for shape in shapes {
             let solid = shape.solid(Surface::default());
@@ -542,7 +578,7 @@ mod tests {
     #[test]
     fn a_prism_holds_what_its_cross_section_says_it_should() {
         let (sides, radius, height) = (12u32, 0.2f32, 0.6f32);
-        let solid = Shape::Prism { sides, radius, height }.solid(Surface::default());
+        let solid = Shape::prism(sides, radius, height).solid(Surface::default());
         let area = sides as f32 * radius * radius
             * (std::f32::consts::TAU / sides as f32).sin()
             / 2.0;
@@ -557,7 +593,7 @@ mod tests {
     /// Fails if a full revolve grows caps or leaves its seam open.
     #[test]
     fn a_fine_sphere_approaches_the_real_thing() {
-        let solid = Shape::Sphere { sides: 48, rings: 24, radius: 1.0 }.solid(Surface::default());
+        let solid = Shape::sphere(48, 24, 1.0).solid(Surface::default());
         let ideal = 4.0 / 3.0 * std::f32::consts::PI;
         // A faceted sphere is inscribed, so always a little short; 1% is what
         // a 48×24 approximation is worth.
@@ -570,7 +606,7 @@ mod tests {
 
     #[test]
     fn mirroring_does_not_turn_a_solid_inside_out() {
-        let solid = Shape::Wedge { size: [0.3, 0.3, 0.2] }.solid(Surface::default());
+        let solid = Shape::wedge([0.3, 0.3, 0.2]).solid(Surface::default());
         let mirrored = solid.clone().mirrored(Vec3::ZERO, Vec3::X);
         assert!((mirrored.volume() - solid.volume()).abs() < 1e-5);
         assert!(mirrored.volume() > 0.0, "the mirrored copy is inside out");
@@ -582,8 +618,8 @@ mod tests {
     fn the_walls_of_a_cut_are_made_of_what_was_cut() {
         use crate::prop::surface::{Style, Tint};
         let oak = Surface::new(Style::Wood, Tint([0.5, 0.3, 0.1]));
-        let block = Shape::Box { size: [1.0, 1.0, 1.0] }.solid(oak);
-        let bore = Shape::Box { size: [0.2, 0.2, 2.0] }.solid(Surface::default());
+        let block = Shape::boxed([1.0, 1.0, 1.0]).solid(oak);
+        let bore = Shape::boxed([0.2, 0.2, 2.0]).solid(Surface::default());
 
         let drilled = block.subtract(&bore);
         assert!(!drilled.is_empty(), "the subtraction removed everything");
@@ -600,8 +636,8 @@ mod tests {
         use crate::prop::surface::{Style, Tint};
         let oak = Surface::new(Style::Wood, Tint([0.5, 0.3, 0.1]));
         let steel = Surface::new(Style::Metal, Tint::default());
-        let joined = Shape::Box { size: [1.0, 1.0, 1.0] }.solid(steel).union(
-            &Shape::Box { size: [1.0, 1.0, 1.0] }.solid(oak).translated(Vec3::new(0.5, 0.0, 0.0)),
+        let joined = Shape::boxed([1.0, 1.0, 1.0]).solid(steel).union(
+            &Shape::boxed([1.0, 1.0, 1.0]).solid(oak).translated(Vec3::new(0.5, 0.0, 0.0)),
         );
         assert_eq!(joined.meshes().len(), 2);
     }
@@ -611,10 +647,10 @@ mod tests {
     #[test]
     fn a_shapes_half_extents_are_where_its_geometry_actually_is() {
         let shapes = [
-            Shape::Box { size: [0.3, 0.4, 0.5] },
-            Shape::Cone { sides: 64, radius: 0.2, height: 0.5 },
-            Shape::Sphere { sides: 64, rings: 32, radius: 0.25 },
-            Shape::Wedge { size: [0.3, 0.3, 0.2] },
+            Shape::boxed([0.3, 0.4, 0.5]),
+            Shape::cone(64, 0.2, 0.5),
+            Shape::sphere(64, 32, 0.25),
+            Shape::wedge([0.3, 0.3, 0.2]),
         ];
         for shape in shapes {
             let claimed = shape.half_extents();
@@ -631,7 +667,7 @@ mod tests {
         }
 
         // A prism's radius is to the corners, so its flats come in short.
-        let prism = Shape::Prism { sides: 6, radius: 0.2, height: 0.6 };
+        let prism = Shape::prism(6, 0.2, 0.6);
         let (min, max) = prism.solid(Surface::default()).bounds().expect("a solid");
         assert!((prism.half_extents().y - (max.y - min.y) / 2.0).abs() < 1e-4);
         assert!(prism.half_extents().x >= (max.x - min.x) / 2.0 - 1e-4);
@@ -641,11 +677,11 @@ mod tests {
     #[test]
     fn setting_a_half_extent_reads_back_as_itself() {
         let shapes = [
-            Shape::Box { size: [0.3, 0.4, 0.5] },
-            Shape::Prism { sides: 8, radius: 0.2, height: 0.6 },
-            Shape::Cone { sides: 8, radius: 0.2, height: 0.5 },
-            Shape::Sphere { sides: 8, rings: 5, radius: 0.25 },
-            Shape::Wedge { size: [0.3, 0.3, 0.2] },
+            Shape::boxed([0.3, 0.4, 0.5]),
+            Shape::prism(8, 0.2, 0.6),
+            Shape::cone(8, 0.2, 0.5),
+            Shape::sphere(8, 5, 0.25),
+            Shape::wedge([0.3, 0.3, 0.2]),
         ];
         for shape in shapes {
             for axis in 0..3 {
@@ -663,7 +699,7 @@ mod tests {
     #[test]
     fn a_shape_cannot_be_collapsed_to_nothing() {
         for axis in 0..3 {
-            let mut shape = Shape::Box { size: [0.3, 0.3, 0.3] };
+            let mut shape = Shape::boxed([0.3, 0.3, 0.3]);
             shape.set_half_extent(axis, -5.0);
             assert!(shape.half_extents()[axis] >= MIN_EXTENT);
             assert!(shape.solid(Surface::default()).volume() > 0.0);
@@ -677,10 +713,10 @@ mod tests {
         let steel = Surface::new(Style::Metal, Tint::default());
         let oak = Surface::new(Style::Wood, Tint([0.5, 0.3, 0.1]));
 
-        let one = Shape::Box { size: [1.0, 1.0, 1.0] }.solid(steel);
+        let one = Shape::boxed([1.0, 1.0, 1.0]).solid(steel);
         assert_eq!(one.meshes().len(), 1);
 
-        let two = one.union(&Shape::Box { size: [1.0, 1.0, 1.0] }.solid(oak)
+        let two = one.union(&Shape::boxed([1.0, 1.0, 1.0]).solid(oak)
             .translated(Vec3::new(2.0, 0.0, 0.0)));
         assert_eq!(two.meshes().len(), 2);
     }

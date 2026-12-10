@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::common::rotation::{euler_from_quat, quat_from_euler};
 use crate::common::team::Team;
 use crate::common::PointResolutionError;
-use crate::editor::editable::{AxisRef, Feature, FeatureId, FeatureTrait, PointRef};
+use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::editor::mirror::Mirroring;
 use crate::game::respawn::Seat;
 use crate::get;
@@ -95,10 +95,11 @@ pub struct SpectatorCameraSpec {
 pub struct SpectatorCamera {
     location: PointRef,
     /// Pitch, yaw and roll in radians, in axis order. See [`crate::common::rotation`].
-    rotation: Vec3,
+    rotation: crate::common::field::Field<crate::common::field::RadiansXyz>,
+    /// Degrees, vertical.
     /// Degrees, vertical.
     #[serde(default = "default_fov")]
-    fov: f32,
+    fov: crate::common::field::Field<f32>,
     /// Lower comes first among the cameras; ties go by feature id.
     #[serde(default = "default_order")]
     order: u32,
@@ -110,8 +111,8 @@ pub struct SpectatorCamera {
     entity: Option<Entity>,
 }
 
-fn default_fov() -> f32 {
-    DEFAULT_FOV
+fn default_fov() -> crate::common::field::Field<f32> {
+    crate::common::field::Field::of(&DEFAULT_FOV)
 }
 
 fn default_order() -> u32 {
@@ -130,32 +131,13 @@ impl FeatureTrait for SpectatorCamera {
 
         ui.separator();
         ui.label(get!("editor.features.spectator_camera.rotation"));
-        let rows: [(usize, String); 3] = [
-            (1, get!("editor.features.prop.yaw")),
-            (0, get!("editor.features.prop.pitch")),
-            (2, get!("editor.features.prop.roll")),
-        ];
-        for (axis, label) in rows {
-            let mut degrees = self.rotation[axis].to_degrees();
-            if ui.add(egui::DragValue::new(&mut degrees).speed(1.0).prefix(format!("{label}: ")).suffix("\u{b0}")).changed() {
-                self.rotation[axis] = degrees.to_radians();
-                changed = true;
-            }
-        }
+        changed |= crate::common::field_edit::rotation_edit(ui, &mut self.rotation);
 
         ui.separator();
-        changed |= ui
-            .add(
-                egui::DragValue::new(&mut self.fov)
-                    .speed(0.5)
-                    .range(FOV_RANGE)
-                    .prefix(format!("{}: ", get!("editor.features.spectator_camera.fov")))
-                    .suffix("\u{b0}"),
-            )
-            .changed();
-        changed |= ui
-            .add(egui::DragValue::new(&mut self.order).speed(1.0).prefix(format!("{}: ", get!("editor.features.spectator_camera.order"))))
-            .changed();
+        let label = get!("editor.features.spectator_camera.fov");
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.fov, &label, crate::common::field_edit::Look::degrees().within(FOV_RANGE));
+        let look = crate::common::field_edit::Look::default().range(0.0..=u32::MAX as f64);
+        changed |= crate::common::field_edit::plain_number(ui, &mut self.order, &get!("editor.features.spectator_camera.order"), look);
 
         ui.separator();
         ui.label(get!("editor.features.spectator_camera.viewers"));
@@ -183,7 +165,7 @@ impl FeatureTrait for SpectatorCamera {
 
     /// The frustum looks out of `-Z`; the tick on its top edge shows roll.
     fn debug_gizmos(&self, gizmos: &mut Gizmos) {
-        let rotation = quat_from_euler(self.rotation);
+        let rotation = quat_from_euler(self.rotation.get().0);
         let at = self.resolved_location;
         gizmos.cube(Transform::from_translation(at + rotation * Vec3::Z * BODY.z).with_rotation(rotation).with_scale(BODY * 2.0), COLOR);
 
@@ -208,7 +190,7 @@ impl FeatureTrait for SpectatorCamera {
 
     fn apply_to_entity(&mut self, commands: &mut Commands, entity: Entity) {
         commands.entity(entity).insert((
-            Transform::from_translation(self.resolved_location).with_rotation(quat_from_euler(self.rotation)),
+            Transform::from_translation(self.resolved_location).with_rotation(quat_from_euler(self.rotation.get().0)),
             SpectatorCameraSpec { fov: self.fov_radians(), order: self.order, viewers: self.viewers },
         ));
     }
@@ -232,7 +214,7 @@ impl FeatureTrait for SpectatorCamera {
     }
 
     fn pick_boxes(&self) -> Vec<crate::common::ray::PickBox> {
-        let rotation = quat_from_euler(self.rotation);
+        let rotation = quat_from_euler(self.rotation.get().0);
         vec![crate::common::ray::PickBox {
             center: self.resolved_location + rotation * Vec3::Z * BODY.z,
             rotation,
@@ -245,19 +227,33 @@ impl FeatureTrait for SpectatorCamera {
     }
 
     fn euler_angles(&self) -> Vec3 {
-        self.rotation
+        self.rotation.get().0
     }
 
     fn set_euler_angle(&mut self, axis: u8, radians: f32) -> bool {
         if axis > 2 {
             return false;
         }
-        self.rotation[axis as usize] = radians;
+        let mut rotation = self.rotation.get().0;
+        rotation[axis as usize] = radians;
+        self.rotation = crate::common::field::Field::of(&crate::common::field::RadiansXyz(rotation));
         true
     }
 
     fn point_refs(&self) -> Vec<&PointRef> {
         vec![&self.location]
+    }
+
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        vec![&self.rotation, &self.fov]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        vec![&mut self.rotation, &mut self.fov]
+    }
+
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        vec![&mut self.location]
     }
 
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> {
@@ -280,10 +276,7 @@ impl FeatureTrait for SpectatorCamera {
             1 => b.y,
             _ => b.z,
         });
-        match axis_ref {
-            AxisRef::Absolute(v) => *v = new_world_value,
-            AxisRef::Relative(offset) => *offset = new_world_value - base.unwrap_or(0.0),
-        }
+        axis_ref.set_world(new_world_value, base);
         self.resolved_location[axis as usize] = new_world_value;
         true
     }
@@ -292,7 +285,7 @@ impl FeatureTrait for SpectatorCamera {
     /// `Side`; the team boxes are not swapped.
     fn mirror(&mut self, mirroring: &Mirroring) -> bool {
         self.resolved_location = mirroring.point(self.resolved_location);
-        self.rotation = euler_from_quat(mirroring.rotation(quat_from_euler(self.rotation)));
+        self.rotation = crate::common::field::Field::of(&crate::common::field::RadiansXyz(euler_from_quat(mirroring.rotation(quat_from_euler(self.rotation.get().0)))));
         self.location.resolved_reference = None;
         true
     }
@@ -319,8 +312,8 @@ impl SpectatorCamera {
     pub fn from_point_ref(location: PointRef) -> Self {
         Self {
             location,
-            rotation: Vec3::ZERO,
-            fov: DEFAULT_FOV,
+            rotation: crate::common::field::Field::of(&crate::common::field::RadiansXyz(Vec3::ZERO)),
+            fov: default_fov(),
             order: DEFAULT_ORDER,
             viewers: Viewers::default(),
             resolved_location: Vec3::ZERO,
@@ -331,7 +324,7 @@ impl SpectatorCamera {
     /// Clamped here too: a blueprint is text, and a width of 0 or past 180 is
     /// a degenerate projection.
     fn fov_radians(&self) -> f32 {
-        self.fov.clamp(*FOV_RANGE.start(), *FOV_RANGE.end()).to_radians()
+        self.fov.get().clamp(*FOV_RANGE.start(), *FOV_RANGE.end()).to_radians()
     }
 
     fn at(mut self, resolved: Vec3) -> Self {
@@ -340,13 +333,13 @@ impl SpectatorCamera {
     }
 
     pub fn with_rotation(mut self, rotation: Vec3) -> Self {
-        self.rotation = rotation;
+        self.rotation = crate::common::field::Field::of(&crate::common::field::RadiansXyz(rotation));
         self
     }
 
     /// Degrees.
     pub fn with_fov(mut self, fov: f32) -> Self {
-        self.fov = fov;
+        self.fov = crate::common::field::Field::of(&fov);
         self
     }
 
@@ -417,6 +410,6 @@ mod tests {
     fn a_camera_with_only_a_place_reads_at_the_defaults() {
         let text = r#"(location: (reference: None, point_key: "", x: Absolute(1.0), y: Absolute(2.0), z: Absolute(3.0)), rotation: (0.0, 0.0, 0.0))"#;
         let camera: SpectatorCamera = ron::from_str(text).unwrap();
-        assert_eq!((camera.fov, camera.order, camera.viewers), (DEFAULT_FOV, DEFAULT_ORDER, Viewers::default()));
+        assert_eq!((camera.fov.get(), camera.order, camera.viewers), (DEFAULT_FOV, DEFAULT_ORDER, Viewers::default()));
     }
 }

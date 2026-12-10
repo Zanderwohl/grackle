@@ -307,7 +307,7 @@ mod tests {
     fn block(id: u32, size: [f32; 3], at: Vec3) -> PropFeature {
         PropFeature::new(
             PropFeatureId(id),
-            FeatureOp::Primitive { shape: Shape::Box { size }, placement: Placement::at(at.x, at.y, at.z), surface: Surface::default() },
+            FeatureOp::Primitive { shape: Shape::boxed(size), placement: Placement::at(at.x, at.y, at.z), surface: Surface::default() },
         )
     }
 
@@ -333,10 +333,10 @@ mod tests {
         PropFeature::new(
             PropFeatureId(id),
             FeatureOp::Extrude {
-                taper: 0.0,
+                taper: crate::common::field::Field::of(&0.0),
                 op,
                 targets: target.map(|id| BodyRef::whole(PropFeatureId(id))).into_iter().collect(),
-                end: End::Distance { distance },
+                end: End::Distance { distance: crate::common::field::Field::of(&distance) },
                 other: None,
                 direction: None,
                 profile: ProfileSource::Face { face },
@@ -431,8 +431,8 @@ mod tests {
         features.push(PropFeature::new(
             PropFeatureId(9),
             FeatureOp::Revolve {
-                degrees: 360.0,
-                steps: 12,
+                degrees: crate::common::field::Field::of(&360.0),
+                steps: crate::common::field::Field::of(&12),
                 symmetric: false,
                 op: SweepOp::NewBody,
                 targets: vec![],
@@ -490,7 +490,7 @@ mod tests {
         let half = 0.1 * std::f32::consts::SQRT_2;
         let mut diamond = block(1, [0.2, 0.4, 0.2], Vec3::new(0.5 - half, 0.5, 0.0));
         if let FeatureOp::Primitive { placement, .. } = &mut diamond.op {
-            placement.rotation = [0.0, std::f32::consts::FRAC_PI_4, 0.0];
+            placement.set_euler(Vec3::new(0.0, std::f32::consts::FRAC_PI_4, 0.0));
         }
         let mut features = vec![block(0, [1.0; 3], Vec3::ZERO), diamond, cut(2, 0, 1)];
         let top = top_of_the_cube(&features);

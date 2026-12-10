@@ -80,6 +80,10 @@ impl FeatureTrait for GlobalPoint {
         vec![&self.location]
     }
 
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        vec![&mut self.location]
+    }
+
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> {
         Some(&self.location)
     }

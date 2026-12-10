@@ -934,6 +934,10 @@ impl FeatureTrait for EditorPath {
         self.nodes.iter().map(|node| &node.at).collect()
     }
 
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        self.nodes.iter_mut().map(|node| &mut node.at).collect()
+    }
+
     fn get_point_ref(&self, key: &str) -> Option<&PointRef> {
         let id = self.node_by_key(key)?;
         self.nodes.iter().find(|node| node.id == id).map(|node| &node.at)

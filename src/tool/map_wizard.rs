@@ -177,11 +177,17 @@ fn creeps_build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Optio
     Some(Box::new(crate::editor::creeps::Creeps::new(path)))
 }
 
+/// It has no steps, so it is built as the tool is picked.
+fn variables_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
+    Some(Box::new(crate::editor::variables::Variables::default().with_row("v0", "0")))
+}
+
 fn retarget_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
     None
 }
 
 pub const ENTRIES: &[MapEntry] = &[
+    MapEntry { tool: Tools::Variables, steps: &[], place: anywhere, build: variables_build, preview: nothing },
     point_entry::<crate::editor::global_point::GlobalPoint>(),
     point_entry::<crate::editor::grackle_point_light::GracklePointLight>(),
     point_entry::<crate::editor::spawn_point::SpawnPoint>(),
@@ -718,6 +724,8 @@ fn finish(
         }
     } else if let Some(feature) = (entry.build)(&entry.tool, &filled.has, features) {
         let id = features.apply_feature(feature);
+        // So a new feature's fields, or a new Variables feature's rows, have values at once.
+        features.resolve_all();
         features.select(Some(id));
     }
     wizard.clear(false);
@@ -790,9 +798,9 @@ fn retarget(
         pr.reference = Some(reference);
         pr.point_key = point.point_key.clone();
         pr.resolved_reference = Some(at);
-        pr.x = AxisRef::Relative(current.x - at.x);
-        pr.y = AxisRef::Relative(current.y - at.y);
-        pr.z = AxisRef::Relative(current.z - at.z);
+        pr.x = AxisRef::relative(current.x - at.x);
+        pr.y = AxisRef::relative(current.y - at.y);
+        pr.z = AxisRef::relative(current.z - at.z);
     }
     feature.object_mut().resolve_references(features.features_map());
     if let Some(entity) = feature.object().entity() {
@@ -1150,6 +1158,20 @@ mod tests {
             .add_message::<EditEvent>()
             .add_systems(Update, (start_on_a_new_tool.run_if(state_changed::<Tools>), run_map_wizard).chain());
         app
+    }
+
+    #[test]
+    fn the_variables_tool_adds_one_feature_as_it_is_picked() {
+        let mut app = driven_with(App::new(), Tools::Variables, FeatureTimeline::default());
+        app.update();
+        app.update();
+        let features = app.world().resource::<FeatureTimeline>();
+        assert_eq!(features.features_map().len(), 1);
+        let made = features.selection().first().and_then(|id| features.get_feature(id)).unwrap();
+        let variables = made.object().variables().unwrap();
+        assert_eq!(variables.rows().len(), 1);
+        assert!(variables.shown(variables.rows()[0].id).is_some(), "the new row has no value shown");
+        assert_eq!(app.world().resource::<State<Tools>>().get(), &Tools::Select);
     }
 
     #[test]

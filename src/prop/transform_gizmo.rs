@@ -32,7 +32,7 @@ enum Handle {
     Turn(usize),
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Held {
     handle: Handle,
     feature: PropFeatureId,
@@ -88,16 +88,16 @@ fn nearest(ray: Ray3d, anchor: Vec3, reach: f32) -> Option<Handle> {
 /// `from` moved or turned by the pointer, as the handle reads it.
 fn dragged(held: &Held, ray: Ray3d, pivot: Vec3, reach: f32) -> Option<Placement> {
     let start = pivot + held.from.origin();
-    let mut moved = held.from;
+    let mut moved = held.from.clone();
     match held.handle {
         Handle::Move(axis) => {
             let along = closest_param_on_axis(ray, start, Vec3::AXES[axis])?;
-            moved.origin = (held.from.origin() + Vec3::AXES[axis] * (along - held.grabbed_at)).to_array();
+            moved.set_origin(held.from.origin() + Vec3::AXES[axis] * (along - held.grabbed_at));
         }
         Handle::Turn(axis) => {
             let (angle, _) = on_the_ring(ray, start, axis, reach * RING)?;
             let turn = Quat::from_axis_angle(Vec3::AXES[axis], angle - held.grabbed_at) * held.from.rotation();
-            moved.rotation = euler_from_quat(turn).to_array();
+            moved.set_euler(euler_from_quat(turn));
         }
     }
     Some(moved)
@@ -119,7 +119,8 @@ pub fn drag_the_transform(
         .primary_feature(&build.evaluated)
         .filter(|_| !hold_handles.0 && tool.task.is_none())
         .and_then(|id| match editor.doc().feature(id).map(|feature| &feature.op) {
-            Some(FeatureOp::Transform { by, .. }) => Some((id, *by)),
+            // A drag writes a number, so a transform by an expression has no handles.
+            Some(FeatureOp::Transform { by, .. }) if !by.reads_expressions() => Some((id, by.clone())),
             _ => None,
         })
         .and_then(|(id, by)| {
@@ -142,13 +143,13 @@ pub fn drag_the_transform(
     let let_go = mouse.world_pos.is_none()
         || mouse.released == Some(MouseButton::Left)
         || mouse.pressed != Some(MouseButton::Left)
-        || grab.held.is_some_and(|held| held.feature != id);
+        || grab.held.as_ref().is_some_and(|held| held.feature != id);
     if let_go && grab.held.take().is_some() {
         editor.end_gesture();
     }
 
     let anchor = pivot + by.origin();
-    let under = match grab.held {
+    let under = match &grab.held {
         // The stand-in's handles go first, as they do for the feature handles.
         Some(_) => None,
         None if stand_in.busy() => None,
@@ -167,13 +168,13 @@ pub fn drag_the_transform(
             Handle::Turn(axis) => on_the_ring(ray, anchor, axis, reach * RING).map(|(angle, _)| angle),
         };
         if let Some(grabbed_at) = grabbed_at {
-            grab.held = Some(Held { handle, feature: id, from: by, grabbed_at });
+            grab.held = Some(Held { handle, feature: id, from: by.clone(), grabbed_at });
             editor.begin_gesture();
         }
     }
 
-    if let (Some(ray), Some(held)) = (mouse.world_pos, grab.held)
-        && let Some(moved) = dragged(&held, ray, pivot, reach)
+    if let (Some(ray), Some(held)) = (mouse.world_pos, grab.held.as_ref())
+        && let Some(moved) = dragged(held, ray, pivot, reach)
         // A button kept down with the pointer still is not an edit.
         && moved != by
         && let Some(FeatureOp::Transform { by, .. }) = editor.doc_mut().feature_mut(id).map(|feature| &mut feature.op)
@@ -181,7 +182,7 @@ pub fn drag_the_transform(
         *by = moved;
     }
 
-    let lit = grab.held.map(|held| held.handle).or(under);
+    let lit = grab.held.as_ref().map(|held| held.handle).or(under);
     let color = |handle: Handle, axis: usize| match lit == Some(handle) {
         true => HIGHLIGHT,
         false => AXIS_COLORS[axis],
@@ -220,6 +221,6 @@ mod tests {
         // Straight down onto x = 0.5.
         let ray = Ray3d::new(Vec3::new(0.5, 3.0, 0.0), Dir3::NEG_Y);
         let moved = dragged(&held, ray, Vec3::ZERO, 0.1).unwrap();
-        assert!((moved.origin[0] - 0.3).abs() < 1e-5, "{:?}", moved.origin);
+        assert!((moved.origin().x - 0.3).abs() < 1e-5, "{:?}", moved.origin());
     }
 }

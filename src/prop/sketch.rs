@@ -6,6 +6,7 @@
 //! document's.
 
 use bevy::prelude::*;
+use crate::common::field::{AnyField, Field};
 use serde::{Deserialize, Serialize};
 
 use crate::prop::curve::{clamped_knots, Curve2};
@@ -34,9 +35,36 @@ impl std::fmt::Display for SketchId {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SketchPoint {
     pub id: SketchId,
-    /// Meters along the plane's `x` and `y`.
-    #[serde(with = "crate::prop::nice_f32::array")]
-    pub at: [f32; 2],
+    /// Meters along the plane's `x` and `y`, each a number or an expression.
+    pub at: [Field<f32>; 2],
+}
+
+impl SketchPoint {
+    pub fn new(id: SketchId, at: Vec2) -> SketchPoint {
+        SketchPoint { id, at: [Field::of(&at.x), Field::of(&at.y)] }
+    }
+
+    /// As resolved; an axis whose expression never resolved reads 0.
+    pub fn at(&self) -> [f32; 2] {
+        [self.at[0].get(), self.at[1].get()]
+    }
+
+    pub fn pos(&self) -> Vec2 {
+        Vec2::from_array(self.at())
+    }
+
+    /// Writes only the axes that hold numbers, so a move never replaces an expression.
+    pub fn place(&mut self, at: Vec2) {
+        for (axis, value) in self.at.iter_mut().zip(at.to_array()) {
+            if axis.expression().is_none() {
+                *axis = Field::of(&value);
+            }
+        }
+    }
+
+    pub fn reads_expressions(&self) -> bool {
+        self.at.iter().any(|axis| axis.expression().is_some())
+    }
 }
 
 /// Every field a scalar or a list of them, so an entity is one flat TOML
@@ -53,7 +81,9 @@ pub enum SketchEntity {
         construction: bool,
     },
     /// Round `center` from `start` to `end`, counter-clockwise unless
-    /// `clockwise`. Its radius is `start`'s distance; `end` is kept on it.
+    /// `clockwise`. Its radius is `start`'s distance; `end` is kept on it, unless an axis of
+    /// `end` is an expression: then the arc follows the circle to `end`'s direction and its last
+    /// facet joins `end`.
     Arc {
         id: SketchId,
         center: SketchId,
@@ -68,8 +98,7 @@ pub enum SketchEntity {
         id: SketchId,
         center: SketchId,
         /// Meters.
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        radius: f32,
+        radius: Field<f32>,
         #[serde(default)]
         construction: bool,
     },
@@ -169,6 +198,40 @@ pub struct Sketch {
 }
 
 impl Sketch {
+    /// Every point's position and circle's radius as resolved, which a sketch's equality leaves out.
+    pub fn resolved_values(&self) -> Vec<f32> {
+        let points = self.points.iter().flat_map(SketchPoint::at);
+        let radii = self.entities.iter().filter_map(|entity| match entity {
+            SketchEntity::Circle { radius, .. } => Some(radius.get()),
+            _ => None,
+        });
+        points.chain(radii).collect()
+    }
+
+    /// Each point's axes, then each circle's radius, with the id and slot that find the same
+    /// field in another copy of the sketch.
+    pub fn fields(&self) -> Vec<((SketchId, u8), &dyn AnyField)> {
+        let points = self.points.iter().flat_map(|point| [((point.id, 0), &point.at[0] as &dyn AnyField), ((point.id, 1), &point.at[1])]);
+        let radii = self.entities.iter().filter_map(|entity| match entity {
+            SketchEntity::Circle { id, radius, .. } => Some(((*id, 2), radius as &dyn AnyField)),
+            _ => None,
+        });
+        points.chain(radii).collect()
+    }
+
+    pub fn fields_mut(&mut self) -> Vec<((SketchId, u8), &mut dyn AnyField)> {
+        let points = self.points.iter_mut().flat_map(|point| {
+            let id = point.id;
+            let [x, y] = &mut point.at;
+            [((id, 0), x as &mut dyn AnyField), ((id, 1), y as &mut dyn AnyField)]
+        });
+        let radii = self.entities.iter_mut().filter_map(|entity| match entity {
+            SketchEntity::Circle { id, radius, .. } => Some(((*id, 2), radius as &mut dyn AnyField)),
+            _ => None,
+        });
+        points.chain(radii).collect()
+    }
+
     fn take_id(&mut self) -> SketchId {
         let id = SketchId(self.next_id);
         self.next_id += 1;
@@ -177,7 +240,7 @@ impl Sketch {
 
     pub fn add_point(&mut self, at: Vec2) -> SketchId {
         let id = self.take_id();
-        self.points.push(SketchPoint { id, at: at.to_array() });
+        self.points.push(SketchPoint::new(id, at));
         id
     }
 
@@ -197,7 +260,7 @@ impl Sketch {
 
     pub fn add_circle(&mut self, center: SketchId, radius: f32) -> SketchId {
         let id = self.take_id();
-        self.entities.push(SketchEntity::Circle { id, center, radius, construction: false });
+        self.entities.push(SketchEntity::Circle { id, center, radius: Field::of(&radius), construction: false });
         id
     }
 
@@ -283,7 +346,7 @@ impl Sketch {
         let nearest = self
             .points
             .iter()
-            .map(|point| (point.id, Vec2::from_array(point.at).distance(at)))
+            .map(|point| (point.id, point.pos().distance(at)))
             .filter(|(_, distance)| *distance <= within)
             .min_by(|a, b| a.1.total_cmp(&b.1));
         match nearest {
@@ -314,7 +377,7 @@ impl Sketch {
                 }
                 Curve2::Arc { center, start, end, sweep }
             }
-            SketchEntity::Circle { center, radius, .. } => Curve2::Circle { center: at(center)?, radius: *radius },
+            SketchEntity::Circle { center, radius, .. } => Curve2::Circle { center: at(center)?, radius: radius.get().max(crate::prop::solid::MIN_EXTENT) },
             SketchEntity::Bezier { points, .. } => Curve2::Bezier { points: points.iter().map(at).collect::<Option<_>>()? },
             SketchEntity::Nurbs { degree, points, weights, knots, .. } => {
                 let points: Vec<Vec2> = points.iter().map(at).collect::<Option<_>>()?;
@@ -391,7 +454,16 @@ impl Sketch {
     }
 
     pub fn point(&self, id: SketchId) -> Option<Vec2> {
-        self.points.iter().find(|point| point.id == id).map(|point| Vec2::from_array(point.at))
+        self.points.iter().find(|point| point.id == id).map(SketchPoint::pos)
+    }
+
+    /// Replaces the point of the same id; arcs naming it keep their ends on their circles.
+    pub fn set_point(&mut self, point: SketchPoint) {
+        let id = point.id;
+        if let Some(slot) = self.points.iter_mut().find(|slot| slot.id == id) {
+            *slot = point;
+            self.true_arcs(&[id]);
+        }
     }
 
     /// Arcs naming the point keep their ends on their circles.
@@ -402,7 +474,7 @@ impl Sketch {
 
     fn move_point_only(&mut self, id: SketchId, at: Vec2) {
         if let Some(point) = self.points.iter_mut().find(|point| point.id == id) {
-            point.at = at.to_array();
+            point.place(at);
         }
     }
 
@@ -432,7 +504,7 @@ impl Sketch {
             cuts.extend(crossing(a, b, c, d).map(|(t, _, _)| t));
         }
         for point in &self.points {
-            cuts.extend(interior_param(a, b, Vec2::from_array(point.at)));
+            cuts.extend(interior_param(a, b, point.pos()));
         }
         cuts.sort_by(f32::total_cmp);
         let length = a.distance(b);
@@ -546,7 +618,7 @@ impl Sketch {
     }
 
     fn point_at(&mut self, at: Vec2) -> SketchId {
-        match self.points.iter().find(|point| Vec2::from_array(point.at).distance(at) < TOLERANCE) {
+        match self.points.iter().find(|point| point.pos().distance(at) < TOLERANCE) {
             Some(point) => point.id,
             None => self.add_point(at),
         }
@@ -724,7 +796,7 @@ mod tests {
     fn doc() -> (PropDoc, PropFeatureId) {
         let mut doc = PropDoc::new("test");
         let cube = doc.push(FeatureOp::Primitive {
-            shape: Shape::Box { size: [0.2; 3] },
+            shape: Shape::boxed([0.2; 3]),
             placement: Placement::default(),
             surface: Surface::default(),
         });

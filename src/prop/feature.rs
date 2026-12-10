@@ -10,12 +10,15 @@
 //!
 //! [`FeatureTimeline`]: crate::editor::editable::FeatureTimeline
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::math::Affine3A;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::editor::editable::RowShown;
+use crate::editor::variables::{Row, RowId};
+use crate::common::field::{self, AnyField};
 use crate::get;
 use crate::prop::collider::{Collider, ColliderRole, ColliderShape};
 use crate::prop::profile::Placement;
@@ -170,8 +173,8 @@ pub enum FeatureOp {
     /// before any sub-table.
     Extrude {
         /// Degrees each wall leans in, going away from the sketch's plane.
-        #[serde(default, with = "crate::prop::nice_f32::scalar")]
-        taper: f32,
+        #[serde(default)]
+        taper: field::Field<f32>,
         #[serde(default)]
         op: SweepOp,
         /// The bodies `op` joins, cuts or intersects.
@@ -190,10 +193,9 @@ pub enum FeatureOp {
     /// A profile turned about a line lying in its plane, in straight steps.
     /// Scalars first, as for [`FeatureOp::Extrude`].
     Revolve {
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        degrees: f32,
+        degrees: field::Field<f32>,
         /// Clamped by [`revolve_steps`].
-        steps: u32,
+        steps: field::Field<u32>,
         /// Half each way of the sketch's plane.
         #[serde(default)]
         symmetric: bool,
@@ -212,11 +214,11 @@ pub enum FeatureOp {
         #[serde(default)]
         orient: Orient,
         /// Degrees about the path over its whole length.
-        #[serde(default, with = "crate::prop::nice_f32::scalar")]
-        twist: f32,
+        #[serde(default)]
+        twist: field::Field<f32>,
         /// The profile's size at the end against its size at the start.
-        #[serde(default = "unit", with = "crate::prop::nice_f32::scalar")]
-        scale: f32,
+        #[serde(default = "unit")]
+        scale: field::Field<f32>,
         #[serde(default)]
         op: SweepOp,
         /// As for [`FeatureOp::Extrude`].
@@ -279,15 +281,14 @@ pub enum FeatureOp {
         keep_original: bool,
         targets: Vec<BodyRef>,
         axis: CurveRef,
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        degrees: f32,
+        degrees: field::Field<f32>,
     },
     /// Each target about a plane, as it stood when this runs: one body per
     /// target.
     Mirror {
         /// Meters along the plane's normal.
-        #[serde(default, with = "crate::prop::nice_f32::scalar")]
-        offset: f32,
+        #[serde(default)]
+        offset: field::Field<f32>,
         /// Union with the original rather than replacing it.
         #[serde(default)]
         keep_original: bool,
@@ -302,7 +303,7 @@ pub enum FeatureOp {
     /// Copies of each target joined into one body per target. The original
     /// is the first copy.
     Pattern {
-        count: u32,
+        count: field::Field<u32>,
         targets: Vec<BodyRef>,
         along: PatternKind,
     },
@@ -318,6 +319,15 @@ pub enum FeatureOp {
     /// Not geometry: a surface that later features' surfaces may name instead of their own, so one
     /// color is set in one place. Its own `material` is ignored.
     Material { surface: Surface },
+    /// Named expressions that the features below read
+    /// ([documentation/variables.md](../../documentation/variables.md)). Makes no body.
+    /// `next_row` first, as TOML needs every scalar before any sub-table.
+    Variables {
+        #[serde(default)]
+        next_row: u32,
+        #[serde(default)]
+        rows: Vec<Row>,
+    },
     /// Not geometry: what a placed prop collides as, and what touching it does. Makes no body.
     /// Roles first: TOML needs every plain value before any sub-table.
     Collider {
@@ -389,8 +399,7 @@ impl SweepOp {
 pub enum End {
     /// Meters along the direction; negative goes the other way.
     Distance {
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        distance: f32,
+        distance: field::Field<f32>,
     },
     /// Until the profile's own origin meets a point's level, a plane or a
     /// flat face. The end stays parallel to the sketch.
@@ -401,6 +410,20 @@ pub enum End {
 
 impl End {
     pub const DEFAULT_DISTANCE: f32 = 0.05;
+
+    pub fn field(&self) -> Option<&dyn AnyField> {
+        match self {
+            End::Distance { distance } => Some(distance),
+            End::UpTo { .. } | End::ThroughAll => None,
+        }
+    }
+
+    pub fn field_mut(&mut self) -> Option<&mut dyn AnyField> {
+        match self {
+            End::Distance { distance } => Some(distance),
+            End::UpTo { .. } | End::ThroughAll => None,
+        }
+    }
 
     pub fn bound(&self) -> Option<&AnyRef> {
         match self {
@@ -416,20 +439,32 @@ pub enum PatternKind {
     /// Each copy `spacing` meters further along `direction` than the last;
     /// negative goes back down it.
     Linear {
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        spacing: f32,
+        spacing: field::Field<f32>,
         direction: DirectionRef,
     },
     /// About `axis`. A whole turn spaces copies evenly; less puts the first
     /// and last at the ends of `degrees`.
     Radial {
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        degrees: f32,
+        degrees: field::Field<f32>,
         axis: CurveRef,
     },
 }
 
 impl PatternKind {
+    pub fn field(&self) -> &dyn AnyField {
+        match self {
+            PatternKind::Linear { spacing, .. } => spacing,
+            PatternKind::Radial { degrees, .. } => degrees,
+        }
+    }
+
+    pub fn field_mut(&mut self) -> &mut dyn AnyField {
+        match self {
+            PatternKind::Linear { spacing, .. } => spacing,
+            PatternKind::Radial { degrees, .. } => degrees,
+        }
+    }
+
     /// A point on the line copies are made along or about, and its direction.
     pub fn resolve(&self, scope: &Scope) -> Option<(Vec3, Dir3)> {
         match self {
@@ -443,10 +478,11 @@ impl PatternKind {
 
     /// Copy `index` of `count`, along or about [`Self::resolve`]'s line.
     pub fn copy(&self, (a, along): (Vec3, Dir3), index: u32, count: u32) -> Transform {
-        match *self {
-            PatternKind::Linear { spacing, .. } => Transform::from_translation(*along * spacing * index as f32),
+        match self {
+            PatternKind::Linear { spacing, .. } => Transform::from_translation(*along * spacing.get() * index as f32),
             PatternKind::Radial { degrees, .. } => {
                 // A whole turn would put the last copy on top of the first.
+                let degrees = degrees.get();
                 let gaps = match is_full_turn(degrees) {
                     true => count,
                     false => count.saturating_sub(1).max(1),
@@ -470,6 +506,79 @@ impl Default for FeatureOp {
 }
 
 impl FeatureOp {
+    /// Every number that may be an expression, in a fixed order, so the last evaluation's copy
+    /// lines up with this one.
+    pub fn expression_fields(&self) -> Vec<&dyn AnyField> {
+        match self {
+            FeatureOp::Extrude { taper, end, other, .. } => {
+                let mut fields: Vec<&dyn AnyField> = vec![taper];
+                fields.extend(end.field());
+                fields.extend(other.as_ref().and_then(End::field));
+                fields
+            }
+            FeatureOp::Revolve { degrees, steps, .. } => vec![degrees, steps],
+            FeatureOp::Sweep { twist, scale, .. } => vec![twist, scale],
+            FeatureOp::Rotate { degrees, .. } => vec![degrees],
+            FeatureOp::Mirror { offset, .. } => vec![offset],
+            FeatureOp::Pattern { count, along, .. } => vec![count, along.field()],
+            FeatureOp::Primitive { shape, placement, .. } => shape.fields().into_iter().chain(placement.fields()).collect(),
+            FeatureOp::Collider { shape, placement, .. } => shape.fields().into_iter().chain(placement.fields()).collect(),
+            FeatureOp::Transform { by, .. } => by.fields().to_vec(),
+            FeatureOp::Plane { def } => def.fields(),
+            FeatureOp::Sketch { sketch, .. } => sketch.fields().into_iter().map(|(_, field)| field).collect(),
+            FeatureOp::Loft { .. }
+            | FeatureOp::Union { .. }
+            | FeatureOp::Subtract { .. }
+            | FeatureOp::Intersect { .. }
+            | FeatureOp::Paint { .. }
+            | FeatureOp::Delete { .. }
+            | FeatureOp::Axis { .. }
+            | FeatureOp::Point { .. }
+            | FeatureOp::Material { .. }
+            | FeatureOp::Variables { .. } => Vec::new(),
+        }
+    }
+
+    pub fn expression_fields_mut(&mut self) -> Vec<&mut dyn AnyField> {
+        match self {
+            FeatureOp::Extrude { taper, end, other, .. } => {
+                let mut fields: Vec<&mut dyn AnyField> = vec![taper];
+                fields.extend(end.field_mut());
+                fields.extend(other.as_mut().and_then(End::field_mut));
+                fields
+            }
+            FeatureOp::Revolve { degrees, steps, .. } => vec![degrees, steps],
+            FeatureOp::Sweep { twist, scale, .. } => vec![twist, scale],
+            FeatureOp::Rotate { degrees, .. } => vec![degrees],
+            FeatureOp::Mirror { offset, .. } => vec![offset],
+            FeatureOp::Pattern { count, along, .. } => vec![count, along.field_mut()],
+            FeatureOp::Primitive { shape, placement, .. } => shape.fields_mut().into_iter().chain(placement.fields_mut()).collect(),
+            FeatureOp::Collider { shape, placement, .. } => shape.fields_mut().into_iter().chain(placement.fields_mut()).collect(),
+            FeatureOp::Transform { by, .. } => by.fields_mut().into_iter().collect(),
+            FeatureOp::Plane { def } => def.fields_mut(),
+            FeatureOp::Sketch { sketch, .. } => sketch.fields_mut().into_iter().map(|(_, field)| field).collect(),
+            FeatureOp::Loft { .. }
+            | FeatureOp::Union { .. }
+            | FeatureOp::Subtract { .. }
+            | FeatureOp::Intersect { .. }
+            | FeatureOp::Paint { .. }
+            | FeatureOp::Delete { .. }
+            | FeatureOp::Axis { .. }
+            | FeatureOp::Point { .. }
+            | FeatureOp::Material { .. }
+            | FeatureOp::Variables { .. } => Vec::new(),
+        }
+    }
+
+    /// What finds each of [`Self::expression_fields`] in another copy of this feature: a sketch's
+    /// by point or circle id, so adding a point moves no other point's last value; the rest by place.
+    fn field_keys(&self) -> Vec<(u32, u8)> {
+        match self {
+            FeatureOp::Sketch { sketch, .. } => sketch.fields().into_iter().map(|((id, slot), _)| (id.0, slot)).collect(),
+            _ => (0..self.expression_fields().len() as u32).map(|place| (place, 0)).collect(),
+        }
+    }
+
     pub fn type_name(&self) -> String {
         match self {
             FeatureOp::Primitive { shape, .. } => shape.name(),
@@ -492,6 +601,7 @@ impl FeatureOp {
             FeatureOp::Sketch { .. } => get!("prop.features.sketch"),
             FeatureOp::Collider { shape, .. } => shape.name(),
             FeatureOp::Material { .. } => get!("prop.features.material"),
+            FeatureOp::Variables { .. } => get!("prop.features.variables"),
         }
     }
 
@@ -535,7 +645,7 @@ impl FeatureOp {
         };
         let bound = |end: Option<&End>| end.and_then(End::bound).into_iter().cloned().collect();
         match self {
-            FeatureOp::Primitive { .. } | FeatureOp::Collider { .. } | FeatureOp::Material { .. } => vec![],
+            FeatureOp::Primitive { .. } | FeatureOp::Collider { .. } | FeatureOp::Material { .. } | FeatureOp::Variables { .. } => vec![],
             FeatureOp::Extrude { profile, direction, end, other, op, targets, .. } => vec![
                 profiled(profile),
                 unpicked("prop.inspector.direction", slot::DIRECTION, direction.iter().cloned().map(AnyRef::Direction).collect()),
@@ -649,8 +759,8 @@ impl FeatureOp {
             (FeatureOp::Sketch { on, .. }, 0, Resolved::Plane(to)) => *on = to,
             (FeatureOp::Plane { def }, 0, Resolved::Op(FeatureOp::Plane { def: mut made })) => {
                 match (&*def, &mut made) {
-                    (PlaneDef::Offset { distance, .. }, PlaneDef::Offset { distance: new, .. }) => *new = *distance,
-                    (PlaneDef::Angle { degrees, .. }, PlaneDef::Angle { degrees: new, .. }) => *new = *degrees,
+                    (PlaneDef::Offset { distance, .. }, PlaneDef::Offset { distance: new, .. }) => *new = distance.clone(),
+                    (PlaneDef::Angle { degrees, .. }, PlaneDef::Angle { degrees: new, .. }) => *new = degrees.clone(),
                     _ => {}
                 }
                 *def = made;
@@ -749,7 +859,8 @@ impl FeatureOp {
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
             | FeatureOp::Delete { .. }
-            | FeatureOp::Material { .. } => None,
+            | FeatureOp::Material { .. }
+            | FeatureOp::Variables { .. } => None,
         }
     }
 
@@ -775,7 +886,8 @@ impl FeatureOp {
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
             | FeatureOp::Delete { .. }
-            | FeatureOp::Collider { .. } => None,
+            | FeatureOp::Collider { .. }
+            | FeatureOp::Variables { .. } => None,
         }
     }
 
@@ -803,7 +915,8 @@ impl FeatureOp {
             | FeatureOp::Sketch { .. }
             | FeatureOp::Collider { .. }
             | FeatureOp::Delete { .. }
-            | FeatureOp::Material { .. } => 0,
+            | FeatureOp::Material { .. }
+            | FeatureOp::Variables { .. } => 0,
             FeatureOp::Subtract { targets, .. }
             | FeatureOp::Mirror { targets, .. }
             | FeatureOp::Transform { targets, .. }
@@ -912,8 +1025,8 @@ pub struct PropFeature {
     pub op: FeatureOp,
 }
 
-fn unit() -> f32 {
-    1.0
+fn unit() -> field::Field<f32> {
+    field::Field::of(&1.0)
 }
 
 fn enabled_by_default() -> bool {
@@ -967,6 +1080,10 @@ pub struct Evaluated {
     /// Each transform that ran, and the center of its targets' box as they
     /// stood, which it turns about.
     pub pivots: Vec<(PropFeatureId, Vec3)>,
+    /// Each Variables feature's rows, each with its value or why it has none.
+    pub rows: Vec<(PropFeatureId, Vec<(RowId, RowShown)>)>,
+    /// The features as evaluated, each field holding its value; see [`evaluate_after`].
+    pub resolved: Vec<PropFeature>,
     /// (made, target) for every body made from one target, so a piece of a
     /// cut barrel is still named "Barrel".
     made_from: Vec<(BodyRef, BodyRef)>,
@@ -1375,7 +1492,7 @@ impl<'a> Reach<'a> {
     /// `sign` is 1 for the side along the direction and -1 for the other.
     fn side(&self, end: &End, sign: f32) -> Result<f32, String> {
         match end {
-            End::Distance { distance } => Ok(distance * sign),
+            End::Distance { distance } => Ok(distance.get() * sign),
             End::UpTo { to } => {
                 let level = match to {
                     AnyRef::Point(point) => point.resolve(self.scope).and_then(|at| self.level(at, self.normal)),
@@ -1564,7 +1681,7 @@ fn resolve_regions(
 fn collider_of(feature: &PropFeature) -> Option<(PropFeatureId, Collider)> {
     match &feature.op {
         FeatureOp::Collider { roles, shape, placement } if feature.enabled => {
-            Some((feature.id, Collider { shape: *shape, placement: *placement, roles: roles.clone() }))
+            Some((feature.id, Collider { shape: shape.clone(), placement: placement.clone(), roles: roles.clone() }))
         }
         _ => None,
     }
@@ -1592,6 +1709,139 @@ pub fn same_geometry(a: &[PropFeature], b: &[PropFeature]) -> bool {
 
 /// A pure function of the list, so it runs without a `World`.
 pub fn evaluate(features: &[PropFeature]) -> Evaluated {
+    evaluate_after(features, &[])
+}
+
+/// As [`evaluate`], an expression that fails taking its value from `previous`, the last
+/// evaluation's [`Evaluated::resolved`], so a typo mid-edit leaves the feature where it stood.
+pub fn evaluate_after(features: &[PropFeature], previous: &[PropFeature]) -> Evaluated {
+    evaluate_with(features, previous, &BTreeMap::new())
+}
+
+/// As [`evaluate_after`], with parameters given values as [`resolve_with`] binds them.
+pub fn evaluate_with(features: &[PropFeature], previous: &[PropFeature], given: &BTreeMap<String, birdbrain::Value>) -> Evaluated {
+    let resolution = resolve_with(features, previous, given);
+    let mut evaluated = build(&resolution.features);
+    evaluated.problems.splice(0..0, resolution.problems);
+    evaluated.rows = resolution.rows;
+    evaluated.resolved = resolution.features;
+    evaluated
+}
+
+pub struct Resolution {
+    /// A feature with a field that has never had a value is disabled here.
+    pub features: Vec<PropFeature>,
+    pub rows: Vec<(PropFeatureId, Vec<(RowId, RowShown)>)>,
+    pub problems: Vec<Problem>,
+    /// Each parameter's name and the value it was bound to, given or its default; `None` where
+    /// neither resolved.
+    pub parameters: Vec<(String, Option<birdbrain::Value>)>,
+}
+
+/// Binds each enabled Variables feature's rows as it comes, and resolves each other feature's
+/// fields against what is bound above it.
+pub fn resolve(features: &[PropFeature], previous: &[PropFeature]) -> Resolution {
+    resolve_with(features, previous, &BTreeMap::new())
+}
+
+/// As [`resolve`], each parameter named in `given` bound to the value given in place of its
+/// default, unless the default resolves to another type.
+pub fn resolve_with(features: &[PropFeature], previous: &[PropFeature], given: &BTreeMap<String, birdbrain::Value>) -> Resolution {
+    let inputs = birdbrain::Inputs::default().with_angles(birdbrain::Angles::Degrees);
+    let mut bindings = BTreeMap::new();
+    // Names whose latest row failed, with that row's name, so what reads one is told which.
+    let mut failed: BTreeMap<String, String> = BTreeMap::new();
+    // Parameter names seen so far; a later parameter of the same name is never given a value.
+    let mut parameters: BTreeSet<String> = BTreeSet::new();
+    let mut resolution = Resolution { features: Vec::with_capacity(features.len()), rows: Vec::new(), problems: Vec::new(), parameters: Vec::new() };
+    for (index, feature) in features.iter().enumerate() {
+        let mut feature = feature.clone();
+        let later = &features[index + 1..];
+        if let (true, FeatureOp::Variables { rows, .. }) = (feature.enabled, &feature.op) {
+            let mut repeated = BTreeSet::new();
+            for row in rows.iter().filter(|row| row.parameter) {
+                let Some(name) = row.defines() else { continue };
+                if !parameters.insert(name.to_string()) {
+                    repeated.insert(row.id);
+                    resolution.problems.push(Problem { feature: feature.id, message: get!("prop.variables.repeated_parameter", "name", name) });
+                }
+            }
+            let given = Given { values: given, repeated: &repeated };
+            resolution.rows.push((feature.id, bind_rows(rows, later, &inputs, &given, &mut bindings, &mut failed, &mut resolution.parameters)));
+        } else if feature.enabled {
+            let before = previous.iter().find(|before| before.id == feature.id && same_fields(&before.op, &feature.op));
+            let earlier: BTreeMap<(u32, u8), &dyn AnyField> = before
+                .map(|before| before.op.field_keys().into_iter().zip(before.op.expression_fields()).collect())
+                .unwrap_or_default();
+            let scope = birdbrain::Scope::new(&inputs, &bindings);
+            let mut problem = None;
+            let keys = feature.op.field_keys();
+            let mut fields = feature.op.expression_fields_mut();
+            for (key, field) in keys.iter().zip(fields.iter_mut()) {
+                if let Err(error) = field.update_in(&scope) {
+                    problem.get_or_insert_with(|| field_problem(field.reads(), &error, &failed, later));
+                    if let Some(earlier) = earlier.get(key) {
+                        field.fall_back_on(*earlier);
+                    }
+                }
+            }
+            let stands = fields.iter().all(|field| field.has_value());
+            if let Some(message) = problem {
+                resolution.problems.push(Problem { feature: feature.id, message });
+            }
+            feature.enabled &= stands;
+        }
+        resolution.features.push(feature);
+    }
+    resolution
+}
+
+/// Copies each value in `resolved` onto the field in `features` holding the same text, so code
+/// reading the document (the open sketch's tools and drawing) sees what an expression came to.
+pub fn remember_values(features: &mut [PropFeature], resolved: &[PropFeature]) {
+    for feature in features {
+        let Some(done) = resolved.iter().find(|done| done.id == feature.id && same_fields(&done.op, &feature.op)) else { continue };
+        let values: BTreeMap<(u32, u8), &dyn AnyField> = done.op.field_keys().into_iter().zip(done.op.expression_fields()).collect();
+        let keys = feature.op.field_keys();
+        for (key, field) in keys.iter().zip(feature.op.expression_fields_mut()) {
+            if let Some(value) = values.get(key) {
+                field.carry_from(*value);
+            }
+        }
+    }
+}
+
+/// Whether `a` and `b` list the same fields in the same places, so one's last values can stand
+/// in for the other's: an inner variant decides which fields there are.
+fn same_fields(a: &FeatureOp, b: &FeatureOp) -> bool {
+    use std::mem::discriminant;
+    match (a, b) {
+        (FeatureOp::Extrude { end: a_end, other: a_other, .. }, FeatureOp::Extrude { end: b_end, other: b_other, .. }) => {
+            discriminant(a_end) == discriminant(b_end) && a_other.as_ref().map(discriminant) == b_other.as_ref().map(discriminant)
+        }
+        (FeatureOp::Pattern { along: a, .. }, FeatureOp::Pattern { along: b, .. }) => discriminant(a) == discriminant(b),
+        (FeatureOp::Primitive { shape: a, .. }, FeatureOp::Primitive { shape: b, .. }) => discriminant(a) == discriminant(b),
+        (FeatureOp::Collider { shape: a, .. }, FeatureOp::Collider { shape: b, .. }) => discriminant(a) == discriminant(b),
+        (FeatureOp::Plane { def: a }, FeatureOp::Plane { def: b }) => discriminant(a) == discriminant(b),
+        _ => discriminant(a) == discriminant(b),
+    }
+}
+
+/// Names a failed row the field reads, or a row below defining what it reads.
+fn field_problem(reads: BTreeSet<String>, error: &crate::common::field::FieldError, failed: &BTreeMap<String, String>, later: &[PropFeature]) -> String {
+    if let Some(by) = reads.iter().find_map(|name| failed.get(name)) {
+        return get!("editor.features.variables.blocked", "name", by.clone());
+    }
+    if let crate::common::field::FieldError::Expression { error, .. } = error
+        && let birdbrain::ErrorKind::UnknownName(name) = &error.kind
+        && defined_in(later, name)
+    {
+        return get!("editor.features.variables.reads_later", "name", name.clone());
+    }
+    crate::common::expression::field_message(error)
+}
+
+fn build(features: &[PropFeature]) -> Evaluated {
     let mut live: Vec<Live> = Vec::new();
     let mut problems = Vec::new();
     let mut planes = Vec::new();
@@ -1648,6 +1898,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
         let resolved_axis = |axis: &CurveRef| axis.resolve(&scope).and_then(|curve| curve.line());
 
         match &feature.op {
+            FeatureOp::Variables { .. } => {}
             FeatureOp::Primitive { shape, placement, .. } => {
                 let solid = shape.solid(painted).transformed(placement.transform());
                 live.push(made(solid, shape.outline().transformed(placement.transform()), &mut faces));
@@ -1670,12 +1921,12 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     }
                 };
                 let rise = reach.along.dot(*plane.normal).abs() * from.abs().max(to.abs());
-                if found.iter().any(|region| !tapers_within(&region.outer, *taper, rise)) {
+                if found.iter().any(|region| !tapers_within(&region.outer, taper.get(), rise)) {
                     problems.push(Problem { feature: feature.id, message: get!("prop.problems.taper_closes") });
                     continue;
                 }
                 let local = reach.local(&plane);
-                let run = |loops| pushed(loops, from, to, local, *taper);
+                let run = |loops| pushed(loops, from, to, local, taper.get());
                 match sweep(&found, run, |points| points.to_vec(), &[plane.transform()], painted, by_across) {
                     Ok((solid, outline)) => combine(made(solid, outline, &mut faces), *op, targets, &mut live, &mut problems, &mut faces),
                     Err(message) => problems.push(Problem { feature: feature.id, message }),
@@ -1691,7 +1942,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     problems.push(Problem { feature: feature.id, message: get!("prop.problems.path_off_plane") });
                     continue;
                 };
-                let frames = match path::frames(&points, *plane.x, *orient, *twist, *scale) {
+                let frames = match path::frames(&points, *plane.x, *orient, twist.get(), scale.get()) {
                     Ok(frames) => frames,
                     Err(problem) => {
                         problems.push(Problem { feature: feature.id, message: problem.message() });
@@ -1774,12 +2025,13 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     problems.push(Problem { feature: feature.id, message: get!("prop.problems.axis_crosses") });
                     continue;
                 };
-                let steps = revolve_steps(*steps);
+                let steps = revolve_steps(steps.get());
+                let degrees = degrees.get();
                 let spin = match *symmetric {
                     true => Transform::from_rotation(Quat::from_rotation_y(-degrees.to_radians() / 2.0)),
                     false => Transform::IDENTITY,
                 };
-                let run = |loops| revolution(loops, *degrees, steps);
+                let run = |loops| revolution(loops, degrees, steps);
                 match sweep(&found, run, |points| frame.local(points), &[spin, frame.transform], painted, by_across) {
                     Ok((solid, outline)) => combine(made(solid, outline, &mut faces), *op, targets, &mut live, &mut problems, &mut faces),
                     Err(message) => problems.push(Problem { feature: feature.id, message }),
@@ -1900,7 +2152,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                         continue;
                     }
                 };
-                let turn = Quat::from_axis_angle(*along, degrees.to_radians());
+                let turn = Quat::from_axis_angle(*along, degrees.get().to_radians());
                 let turned = Transform::from_translation(a - turn * a).with_rotation(turn);
                 let of = taken.len() as u32;
                 let mut made = Vec::with_capacity(taken.len());
@@ -1927,7 +2179,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                     }
                 };
                 let normal = *plane.normal;
-                let origin = plane.origin + normal * *offset;
+                let origin = plane.origin + normal * offset.get();
                 let of = taken.len() as u32;
                 for (index, (_, body)) in taken.into_iter().enumerate() {
                     let reflected = body.solid.clone().mirrored(origin, normal).retagged(|tag| faces.copied(tag, feature.id, 1));
@@ -2005,7 +2257,7 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
                         continue;
                     }
                 };
-                let count = (*count).max(1);
+                let count = count.get().max(1);
                 let of = taken.len() as u32;
                 for (made, (_, body)) in taken.into_iter().enumerate() {
                     // Unioned, not concatenated: overlapping copies must become one
@@ -2049,9 +2301,88 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
         faces,
         colliders,
         pivots,
+        rows: Vec::new(),
+        resolved: Vec::new(),
         made_from,
         found: Default::default(),
     }
+}
+
+/// Parameter values a placement gives, and the parameter rows whose name an earlier parameter has.
+struct Given<'a> {
+    values: &'a BTreeMap<String, birdbrain::Value>,
+    repeated: &'a BTreeSet<RowId>,
+}
+
+impl Given<'_> {
+    /// The name a value may be given under: a parameter row whose name no earlier one has.
+    fn name_of<'r>(&self, row: &'r Row) -> Option<&'r str> {
+        (row.parameter && !self.repeated.contains(&row.id)).then(|| row.defines()).flatten()
+    }
+
+    fn of(&self, row: &Row) -> Option<&birdbrain::Value> {
+        self.values.get(self.name_of(row)?)
+    }
+}
+
+/// Binds each row's value in `bindings`, in order. A row that fails binds nothing: it unbinds its
+/// name, so what reads it below is told it failed rather than given an older row's value.
+fn bind_rows(
+    rows: &[Row],
+    later: &[PropFeature],
+    inputs: &birdbrain::Inputs,
+    given: &Given,
+    bindings: &mut BTreeMap<String, birdbrain::Bound>,
+    failed: &mut BTreeMap<String, String>,
+    parameters: &mut Vec<(String, Option<birdbrain::Value>)>,
+) -> Vec<(RowId, RowShown)> {
+    rows.iter()
+        .map(|row| {
+            let blocked = row.reads().into_iter().find_map(|name| failed.get(&name).cloned());
+            let value = match blocked {
+                Some(by) => Err(get!("editor.features.variables.blocked", "name", by)),
+                None => birdbrain::Scope::new(inputs, bindings).value(&row.expression).map_err(|error| match &error.kind {
+                    birdbrain::ErrorKind::UnknownName(name) if defined_in(later, name) => {
+                        get!("editor.features.variables.reads_later", "name", name.clone())
+                    }
+                    _ => crate::common::expression::message_in(&row.expression, &error, 1),
+                }),
+            };
+            let value = match (value, given.of(row)) {
+                (Ok(default), Some(given)) if default.ty() == given.ty() => Ok(given.clone()),
+                (Err(_), Some(given)) => Ok(given.clone()),
+                (value, _) => value,
+            };
+            if let Some(name) = given.name_of(row) {
+                parameters.push((name.to_string(), value.as_ref().ok().cloned()));
+            }
+            let shown = match value {
+                Ok(value) => {
+                    let text = crate::common::expression::show(&value);
+                    if let Some(name) = row.defines() {
+                        failed.remove(name);
+                        bindings.insert(name.to_string(), birdbrain::Bound::Value(value));
+                    }
+                    RowShown::Value(text)
+                }
+                Err(problem) => {
+                    if let Some(name) = row.defines() {
+                        bindings.remove(name);
+                        failed.insert(name.to_string(), row.name.clone());
+                    }
+                    RowShown::Problem(problem)
+                }
+            };
+            (row.id, shown)
+        })
+        .collect()
+}
+
+fn defined_in(features: &[PropFeature], name: &str) -> bool {
+    features.iter().filter(|feature| feature.enabled).any(|feature| match &feature.op {
+        FeatureOp::Variables { rows, .. } => rows.iter().any(|row| row.defines() == Some(name)),
+        _ => false,
+    })
 }
 
 /// Merges flush faces in each body `feature` made and splits it into pieces,
@@ -2173,7 +2504,7 @@ mod tests {
         vec![
             FeatureOp::Extrude {
                 profile: ProfileSource::Regions { sketch: id(100), regions: vec![SketchId(1)] },
-                taper: 5.0,
+                taper: crate::common::field::Field::of(&5.0),
                 op: SweepOp::Cut,
                 targets: vec![BodyRef::whole(id(137))],
                 end: End::UpTo { to: AnyRef::Face { face: geom(Element::Face(2), 138) } },
@@ -2184,8 +2515,8 @@ mod tests {
             FeatureOp::Sweep { op: SweepOp::NewBody, targets: vec![],
                 profile: ProfileSource::Regions { sketch: id(131), regions: vec![SketchId(1)] },
                 orient: Orient::Frenet,
-                twist: 15.0,
-                scale: 0.5,
+                twist: crate::common::field::Field::of(&15.0),
+                scale: crate::common::field::Field::of(&0.5),
                 path: PathRef {
                     curves: vec![
                         CurveRef::Sketch { sketch: id(132), entity: SketchId(4) },
@@ -2196,16 +2527,16 @@ mod tests {
             },
             FeatureOp::Revolve { op: SweepOp::NewBody, targets: vec![],
                 profile: ProfileSource::Regions { sketch: id(101), regions: vec![SketchId(1)] },
-                degrees: 90.0,
-                steps: 12,
+                degrees: crate::common::field::Field::of(&90.0),
+                steps: crate::common::field::Field::of(&12),
                 symmetric: false,
                 axis: CurveRef::Datum { feature: id(102) },
                 surface,
             },
             FeatureOp::Revolve { op: SweepOp::Join, targets: vec![BodyRef::whole(id(143))],
                 profile: ProfileSource::Face { face: geom(Element::Face(4), 141) },
-                degrees: 45.0,
-                steps: 6,
+                degrees: crate::common::field::Field::of(&45.0),
+                steps: crate::common::field::Field::of(&6),
                 symmetric: true,
                 axis: CurveRef::Datum { feature: id(142) },
                 surface,
@@ -2219,17 +2550,17 @@ mod tests {
                 surface,
             },
             FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(id(103))], tools: vec![BodyRef::whole(id(104))] },
-            FeatureOp::Mirror { targets: vec![BodyRef::whole(id(105))], offset: 0.0, keep_original: true, about: PlaneRef::Feature(id(106)) },
+            FeatureOp::Mirror { targets: vec![BodyRef::whole(id(105))], offset: crate::common::field::Field::of(&0.0), keep_original: true, about: PlaneRef::Feature(id(106)) },
             FeatureOp::Subtract { keep_tools: true, targets: vec![BodyRef::whole(id(160))], tools: vec![BodyRef::whole(id(161))] },
             FeatureOp::Transform { keep_original: true, targets: vec![BodyRef::whole(id(162))], by: Placement::at(0.1, 0.0, 0.0) },
             FeatureOp::Paint { targets: vec![BodyRef::whole(id(107))], surface },
             FeatureOp::Paint { targets: vec![BodyRef::whole(id(150))], surface: Surface { material: Some(id(151)), ..surface } },
             FeatureOp::Pattern {
                 targets: vec![BodyRef::whole(id(108))],
-                count: 3,
-                along: PatternKind::Linear { spacing: 0.05, direction: DirectionRef::Normal { plane: PlaneRef::Feature(id(109)) } },
+                count: crate::common::field::Field::of(&3),
+                along: PatternKind::Linear { spacing: crate::common::field::Field::of(&0.05), direction: DirectionRef::Normal { plane: PlaneRef::Feature(id(109)) } },
             },
-            FeatureOp::Pattern { targets: vec![BodyRef::whole(id(110))], count: 3, along: PatternKind::Radial { degrees: 90.0, axis: CurveRef::Edge { edge: copied } } },
+            FeatureOp::Pattern { targets: vec![BodyRef::whole(id(110))], count: crate::common::field::Field::of(&3), along: PatternKind::Radial { degrees: crate::common::field::Field::of(&90.0), axis: CurveRef::Edge { edge: copied } } },
             FeatureOp::Plane {
                 def: PlaneDef::Through {
                     through: vec![
@@ -2239,9 +2570,9 @@ mod tests {
                     ],
                 },
             },
-            FeatureOp::Plane { def: PlaneDef::Offset { distance: 0.05, from: PlaneRef::Feature(id(116)) } },
+            FeatureOp::Plane { def: PlaneDef::Offset { distance: crate::common::field::Field::of(&0.05), from: PlaneRef::Feature(id(116)) } },
             FeatureOp::Plane {
-                def: PlaneDef::Angle { degrees: 30.0, from: PlaneRef::Feature(id(117)), about: CurveRef::Datum { feature: id(118) } },
+                def: PlaneDef::Angle { degrees: crate::common::field::Field::of(&30.0), from: PlaneRef::Feature(id(117)), about: CurveRef::Datum { feature: id(118) } },
             },
             FeatureOp::Plane { def: PlaneDef::Midplane { a: PlaneRef::Feature(id(119)), b: PlaneRef::Feature(id(120)) } },
             FeatureOp::Axis {
@@ -2368,7 +2699,7 @@ mod tests {
         let cube = PropFeature::new(
             PropFeatureId(0),
             FeatureOp::Primitive {
-                shape: Shape::Box { size: [0.2; 3] },
+                shape: Shape::boxed([0.2; 3]),
                 placement: Placement::default(),
                 surface: Surface::default(),
             },
@@ -2385,8 +2716,8 @@ mod tests {
             PropFeatureId(3),
             FeatureOp::Pattern {
                 targets: vec![BodyRef::whole(PropFeatureId(0))],
-                count: 4,
-                along: PatternKind::Radial { degrees: 360.0, axis: CurveRef::Datum { feature: PropFeatureId(1) } },
+                count: crate::common::field::Field::of(&4),
+                along: PatternKind::Radial { degrees: crate::common::field::Field::of(&360.0), axis: CurveRef::Datum { feature: PropFeatureId(1) } },
             },
         );
         let evaluated = evaluate(&[cube, axis.clone(), middle, turned]);
@@ -2404,12 +2735,12 @@ mod tests {
 
     #[test]
     fn a_pattern_makes_that_many_separate_copies() {
-        let cube = primitive(0, Shape::Box { size: [0.1, 0.1, 0.1] }, Vec3::new(0.3, 0.0, 0.0));
+        let cube = primitive(0, Shape::boxed([0.1, 0.1, 0.1]), Vec3::new(0.3, 0.0, 0.0));
         let one = evaluate(std::slice::from_ref(&cube)).bodies[0].1.volume();
         let pattern = |count: u32, along: PatternKind| {
             let evaluated = evaluate(&[
                 cube.clone(),
-                PropFeature::new(PropFeatureId(1), FeatureOp::Pattern { targets: vec![BodyRef::whole(PropFeatureId(0))], count, along }),
+                PropFeature::new(PropFeatureId(1), FeatureOp::Pattern { targets: vec![BodyRef::whole(PropFeatureId(0))], count: crate::common::field::Field::of(&count), along }),
             ]);
             assert!(evaluated.problems.is_empty(), "{:?}", evaluated.problems);
             assert_eq!(evaluated.bodies.len(), count as usize, "each copy that touches no other is a body");
@@ -2421,18 +2752,18 @@ mod tests {
         };
 
         let z = DirectionRef::Along { curve: CurveRef::Axis { axis: Axis::Z } };
-        let row = pattern(3, PatternKind::Linear { spacing: 0.2, direction: z.clone() });
+        let row = pattern(3, PatternKind::Linear { spacing: crate::common::field::Field::of(&0.2), direction: z.clone() });
         assert!((row - 3.0 * one).abs() < 1e-6, "{row} vs {}", 3.0 * one);
-        let round = pattern(4, PatternKind::Radial { degrees: 360.0, axis: CurveRef::Axis { axis: Axis::Y } });
+        let round = pattern(4, PatternKind::Radial { degrees: crate::common::field::Field::of(&360.0), axis: CurveRef::Axis { axis: Axis::Y } });
         assert!((round - 4.0 * one).abs() < 1e-6, "{round} vs {}", 4.0 * one);
-        let alone = pattern(1, PatternKind::Linear { spacing: 0.2, direction: z });
+        let alone = pattern(1, PatternKind::Linear { spacing: crate::common::field::Field::of(&0.2), direction: z });
         assert!((alone - one).abs() < 1e-9);
     }
 
     /// Fails if picking uses boxes: the ray must pass down the bore.
     #[test]
     fn a_ray_picks_the_nearest_face_not_the_nearest_box() {
-        let cube = |id: u32, z: f32| primitive(id, Shape::Box { size: [0.1, 0.1, 0.1] }, Vec3::new(0.0, 0.0, z));
+        let cube = |id: u32, z: f32| primitive(id, Shape::boxed([0.1, 0.1, 0.1]), Vec3::new(0.0, 0.0, z));
         let near = cube(0, 0.0);
         let far = cube(1, -0.5);
         let evaluated = evaluate(&[near.clone(), far.clone()]);
@@ -2441,7 +2772,7 @@ mod tests {
         let beside = evaluated.body_under(Vec3::new(1.0, 0.0, 1.0), Vec3::NEG_Z);
         assert_eq!(beside, None);
 
-        let bore = primitive(2, Shape::Box { size: [0.04, 0.04, 0.3] }, Vec3::ZERO);
+        let bore = primitive(2, Shape::boxed([0.04, 0.04, 0.3]), Vec3::ZERO);
         let drilled = PropFeature::new(
             PropFeatureId(3),
             FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(2))] },
@@ -2462,7 +2793,7 @@ mod tests {
     /// Fails if a hidden product still catches the click meant for what is behind it.
     #[test]
     fn a_skipped_body_lets_the_ray_through() {
-        let cube = |id: u32, z: f32| primitive(id, Shape::Box { size: [0.1, 0.1, 0.1] }, Vec3::new(0.0, 0.0, z));
+        let cube = |id: u32, z: f32| primitive(id, Shape::boxed([0.1, 0.1, 0.1]), Vec3::new(0.0, 0.0, z));
         let evaluated = evaluate(&[cube(0, 0.0), cube(1, -0.5)]);
         let near = BodyRef::whole(PropFeatureId(0));
         let hit = evaluated.face_under_except(Vec3::new(0.0, 0.0, 1.0), Vec3::NEG_Z, &[near]);
@@ -2470,7 +2801,186 @@ mod tests {
     }
 
     fn small_cube(id: u32, x: f32) -> PropFeature {
-        primitive(id, Shape::Box { size: [0.1; 3] }, Vec3::new(x, 0.0, 0.0))
+        primitive(id, Shape::boxed([0.1; 3]), Vec3::new(x, 0.0, 0.0))
+    }
+
+    fn variables(id: u32, rows: &[(&str, &str)]) -> PropFeature {
+        let (mut table, mut next_row) = (Vec::new(), 0);
+        for (name, expression) in rows {
+            crate::editor::variables::add_row(&mut table, &mut next_row, name, expression);
+        }
+        PropFeature::new(PropFeatureId(id), FeatureOp::Variables { next_row, rows: table })
+    }
+
+    #[test]
+    fn variables_bind_in_list_order_and_a_failed_row_blocks_its_readers() {
+        let features = [
+            variables(1, &[("story", "4"), ("broken", "1 +"), ("hurt", "broken * 2"), ("early", "late")]),
+            small_cube(2, 0.0),
+            variables(3, &[("floors", "story * 3"), ("late", "1"), ("story", "10"), ("again", "story")]),
+        ];
+        let evaluated = evaluate(&features);
+        let shown = |id: u32| evaluated.rows.iter().find(|(feature, _)| *feature == PropFeatureId(id)).unwrap().1.iter().map(|(_, shown)| shown.clone()).collect::<Vec<_>>();
+        let [story, broken, hurt, early] = shown(1).try_into().unwrap();
+        assert_eq!(story, RowShown::Value("4".into()));
+        assert!(matches!(broken, RowShown::Problem(_)), "{broken:?}");
+        assert!(matches!(hurt, RowShown::Problem(ref text) if text.contains("broken")), "{hurt:?}");
+        assert!(matches!(early, RowShown::Problem(ref text) if text.contains("below")), "{early:?}");
+        assert_eq!(
+            shown(3),
+            [RowShown::Value("12".into()), RowShown::Value("1".into()), RowShown::Value("10".into()), RowShown::Value("10".into())],
+            "a later row defines a name again"
+        );
+        assert_eq!(evaluated.bodies.len(), 1, "a Variables feature makes no body");
+    }
+
+    /// A field left out of `expression_fields` is never resolved, so an expression in it reads 0.
+    #[test]
+    fn every_field_is_listed() {
+        use crate::common::field::{marking_fields, FIELD_MARK};
+        for entry in std::fs::read_dir("assets/default/props").unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_none_or(|extension| extension != "gpp") {
+                continue;
+            }
+            let doc = crate::prop::document::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            for feature in &doc.features {
+                let text = marking_fields(|| serde_json::to_string(&feature.op).unwrap());
+                let marks = text.matches(&format!("\"{FIELD_MARK}\"")).count();
+                assert_eq!(marks, feature.op.expression_fields().len(), "{} in {}: {text}", feature.name, path.display());
+            }
+        }
+    }
+
+    fn sized_by(id: u32, size: &str) -> PropFeature {
+        let mut cube = small_cube(id, 0.0);
+        let FeatureOp::Primitive { shape: Shape::Box { size: field }, .. } = &mut cube.op else { unreachable!() };
+        *field = crate::common::field::Field::new(size);
+        cube
+    }
+
+    #[test]
+    fn a_field_reads_a_variable_and_keeps_its_last_value_through_a_typo() {
+        let width = |evaluated: &Evaluated| evaluated.bounds_of_bodies(&[BodyRef::whole(PropFeatureId(1))]).map(|(min, max)| max.x - min.x);
+        let rows = variables(0, &[("side", "0.3")]);
+        let good = evaluate(&[rows.clone(), sized_by(1, "=(side, side, side)")]);
+        assert!((width(&good).unwrap() - 0.3).abs() < 1e-5);
+        assert!(good.problems.is_empty(), "{:?}", good.problems);
+
+        let typo = [rows.clone(), sized_by(1, "=(side, side, sid")];
+        let kept = evaluate_after(&typo, &good.resolved);
+        assert!((width(&kept).unwrap() - 0.3).abs() < 1e-5, "stood where it last resolved");
+        assert_eq!(kept.problems.len(), 1, "{:?}", kept.problems);
+
+        let fresh = evaluate(&typo);
+        assert_eq!(width(&fresh), None, "never resolved, so not built");
+        assert_eq!(fresh.problems.len(), 1, "{:?}", fresh.problems);
+    }
+
+    fn sketched(id: u32, sketch: Sketch) -> PropFeature {
+        PropFeature::new(PropFeatureId(id), FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xy), sketch })
+    }
+
+    fn resolved_point(features: &[PropFeature], sketch: u32, point: SketchId) -> Option<Vec2> {
+        let found = features.iter().find(|feature| feature.id == PropFeatureId(sketch))?;
+        let FeatureOp::Sketch { sketch, .. } = &found.op else { return None };
+        sketch.point(point).filter(|_| found.enabled)
+    }
+
+    /// Fails if a sketch's last values are matched by place: a point added at the front would
+    /// hand its neighbor's last value to a typo.
+    #[test]
+    fn a_sketch_point_reads_a_variable_and_keeps_its_last_value_by_id() {
+        let mut sketch = Sketch::default();
+        let corner = sketch.add_point(Vec2::new(0.1, 0.2));
+        sketch.points[0].at[0] = crate::common::field::Field::new("=w / 2");
+        let rows = variables(0, &[("w", "0.6")]);
+        let good = resolve(&[rows.clone(), sketched(1, sketch.clone())], &[]).features;
+        assert_eq!(resolved_point(&good, 1, corner), Some(Vec2::new(0.3, 0.2)));
+
+        sketch.points.insert(0, crate::prop::sketch::SketchPoint::new(SketchId(99), Vec2::new(5.0, 5.0)));
+        sketch.points[1].at[0] = crate::common::field::Field::new("=w /");
+        let typo = resolve(&[rows.clone(), sketched(1, sketch.clone())], &good);
+        assert_eq!(resolved_point(&typo.features, 1, corner), Some(Vec2::new(0.3, 0.2)));
+        assert_eq!(typo.problems.len(), 1, "{:?}", typo.problems);
+
+        assert_eq!(resolved_point(&resolve(&[rows, sketched(1, sketch)], &[]).features, 1, corner), None, "never resolved");
+    }
+
+    #[test]
+    fn moving_a_sketch_point_keeps_its_expression() {
+        let mut point = crate::prop::sketch::SketchPoint::new(SketchId(1), Vec2::ZERO);
+        point.at[0] = crate::common::field::Field::new("=w");
+        point.place(Vec2::new(4.0, 0.5));
+        assert_eq!(point.at[0].source(), "=w");
+        assert_eq!(point.at[1].literal(), Some(0.5));
+    }
+
+    /// Fails if the document's copy is not told what its expressions came to, which the open
+    /// sketch's drawing and tools read.
+    #[test]
+    fn the_document_remembers_what_its_expressions_came_to() {
+        let mut sketch = Sketch::default();
+        let corner = sketch.add_point(Vec2::ZERO);
+        sketch.points[0].at[1] = crate::common::field::Field::new("=w");
+        let mut features = vec![variables(0, &[("w", "0.4")]), sketched(1, sketch)];
+        let resolved = resolve(&features, &[]).features;
+        remember_values(&mut features, &resolved);
+        assert_eq!(resolved_point(&features, 1, corner), Some(Vec2::new(0.0, 0.4)));
+    }
+
+    fn parameter(id: u32, rows: &[(&str, &str, bool)]) -> PropFeature {
+        let (mut table, mut next_row) = (Vec::new(), 0);
+        for (name, expression, parameter) in rows {
+            crate::editor::variables::add_row(&mut table, &mut next_row, name, expression);
+            table.last_mut().unwrap().parameter = *parameter;
+        }
+        PropFeature::new(PropFeatureId(id), FeatureOp::Variables { next_row, rows: table })
+    }
+
+    fn width_given(features: &[PropFeature], given: &[(&str, birdbrain::Value)]) -> Option<f32> {
+        let given: BTreeMap<String, birdbrain::Value> = given.iter().map(|(name, value)| (name.to_string(), value.clone())).collect();
+        let built = build(&resolve_with(features, &[], &given).features);
+        built.bounds_of_bodies(&[BodyRef::whole(PropFeatureId(1))]).map(|(min, max)| max.x - min.x)
+    }
+
+    /// Fails if a placement's value does not replace a parameter's default, or replaces a row that
+    /// is not a parameter or a default of another type.
+    #[test]
+    fn a_given_value_replaces_only_a_parameters_default_of_its_type() {
+        let reader = sized_by(1, "=(side, side, side)");
+        let number = birdbrain::Value::Number(0.5);
+        let as_parameter = [parameter(0, &[("side", "0.3", true)]), reader.clone()];
+        assert!((width_given(&as_parameter, &[]).unwrap() - 0.3).abs() < 1e-5);
+        assert!((width_given(&as_parameter, &[("side", number.clone())]).unwrap() - 0.5).abs() < 1e-5);
+        let text = birdbrain::Value::Text("tall".into());
+        assert!((width_given(&as_parameter, &[("side", text)]).unwrap() - 0.3).abs() < 1e-5, "another type keeps the default");
+        let defaults = resolve(&as_parameter, &[]).parameters;
+        assert_eq!(defaults, [("side".to_string(), Some(birdbrain::Value::Number(0.3)))]);
+        let plain = [parameter(0, &[("side", "0.3", false)]), reader];
+        assert!((width_given(&plain, &[("side", number)]).unwrap() - 0.3).abs() < 1e-5, "not a parameter");
+    }
+
+    /// Fails if a second parameter of one name takes the value given, or goes unreported.
+    #[test]
+    fn a_repeated_parameter_name_is_a_problem_and_keeps_its_own_value() {
+        let features = [
+            parameter(0, &[("side", "0.3", true), ("side", "side * 2", true)]),
+            sized_by(1, "=(side, side, side)"),
+        ];
+        let given = BTreeMap::from([("side".to_string(), birdbrain::Value::Number(0.1))]);
+        let resolution = resolve_with(&features, &[], &given);
+        assert_eq!(resolution.problems.len(), 1, "{:?}", resolution.problems);
+        let built = build(&resolution.features);
+        let width = built.bounds_of_bodies(&[BodyRef::whole(PropFeatureId(1))]).map(|(min, max)| max.x - min.x).unwrap();
+        assert!((width - 0.2).abs() < 1e-5, "the first is given 0.1 and the second doubles it: {width}");
+    }
+
+    #[test]
+    fn a_field_reading_a_failed_row_says_which() {
+        let evaluated = evaluate(&[variables(0, &[("side", "1 +")]), sized_by(1, "=(side, side, side)")]);
+        let problem = evaluated.problems.iter().find(|problem| problem.feature == PropFeatureId(1)).unwrap();
+        assert!(problem.message.contains("side"), "{}", problem.message);
     }
 
     #[test]
@@ -2480,7 +2990,7 @@ mod tests {
                 PropFeatureId(1),
                 FeatureOp::Collider {
                     roles: Default::default(),
-                    shape: crate::prop::collider::ColliderShape::Box { size: [size; 3] },
+                    shape: crate::prop::collider::ColliderShape::boxed([size; 3]),
                     placement: Default::default(),
                 },
             )
@@ -2502,7 +3012,7 @@ mod tests {
 
     #[test]
     fn one_tool_cuts_through_three_targets_as_three_bodies() {
-        let rod = primitive(3, Shape::Box { size: [3.0, 0.02, 0.02] }, Vec3::X);
+        let rod = primitive(3, Shape::boxed([3.0, 0.02, 0.02]), Vec3::X);
         let cut = PropFeature::new(
             PropFeatureId(4),
             FeatureOp::Subtract {
@@ -2538,7 +3048,7 @@ mod tests {
         let mirror = PropFeature::new(
             PropFeatureId(2),
             FeatureOp::Mirror {
-                offset: 0.0,
+                offset: crate::common::field::Field::of(&0.0),
                 keep_original: false,
                 targets: vec![BodyRef::whole(PropFeatureId(0)), BodyRef::whole(PropFeatureId(1))],
                 about: PlaneRef::Origin(OriginPlane::Yz),
@@ -2586,7 +3096,7 @@ mod tests {
 
     #[test]
     fn a_body_named_under_another_count_is_a_problem_and_is_left_standing() {
-        let cube = primitive(0, Shape::Box { size: [0.1, 0.1, 0.1] }, Vec3::ZERO);
+        let cube = primitive(0, Shape::boxed([0.1, 0.1, 0.1]), Vec3::ZERO);
         let paint = PropFeature::new(
             PropFeatureId(1),
             FeatureOp::Paint { targets: vec![BodyRef { feature: PropFeatureId(0), index: 0, of: 2 }], surface: Surface::default() },
@@ -2610,7 +3120,7 @@ mod tests {
     }
 
     fn unit_box(id: u32, at: Vec3) -> PropFeature {
-        primitive(id, Shape::Box { size: [1.0, 1.0, 1.0] }, at)
+        primitive(id, Shape::boxed([1.0, 1.0, 1.0]), at)
     }
 
     /// Fails as a barrel drawn with its own bore inside it.
@@ -2682,7 +3192,7 @@ mod tests {
                 FeatureOp::Mirror {
                     targets: vec![BodyRef::whole(PropFeatureId(0))],
                     about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
-                    offset: 0.0,
+                    offset: crate::common::field::Field::of(&0.0),
                     keep_original: true,
                 },
             ),
@@ -2696,13 +3206,13 @@ mod tests {
     }
 
     fn kept_mirror_onto_itself() -> Evaluated {
-        let box_from_the_plane = primitive(0, Shape::Box { size: [0.1; 3] }, Vec3::new(0.05, 0.0, 0.0));
+        let box_from_the_plane = primitive(0, Shape::boxed([0.1; 3]), Vec3::new(0.05, 0.0, 0.0));
         let mirror = PropFeature::new(
             PropFeatureId(1),
             FeatureOp::Mirror {
                 targets: vec![BodyRef::whole(PropFeatureId(0))],
                 about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
-                offset: 0.0,
+                offset: crate::common::field::Field::of(&0.0),
                 keep_original: true,
             },
         );
@@ -2766,8 +3276,8 @@ mod tests {
 
     #[test]
     fn a_cut_through_a_bar_leaves_two_bodies_named_for_it() {
-        let bar = primitive(0, Shape::Box { size: [0.3, 0.02, 0.02] }, Vec3::ZERO);
-        let blade = primitive(1, Shape::Box { size: [0.01, 0.1, 0.1] }, Vec3::ZERO);
+        let bar = primitive(0, Shape::boxed([0.3, 0.02, 0.02]), Vec3::ZERO);
+        let blade = primitive(1, Shape::boxed([0.01, 0.1, 0.1]), Vec3::ZERO);
         let cut = PropFeature::new(
             PropFeatureId(2),
             FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
@@ -2785,8 +3295,8 @@ mod tests {
     /// Fails if both halves of a cut carry the same face names.
     #[test]
     fn the_halves_of_a_cut_are_named_apart() {
-        let bar = primitive(0, Shape::Box { size: [0.3, 0.02, 0.02] }, Vec3::ZERO);
-        let blade = primitive(1, Shape::Box { size: [0.01, 0.1, 0.1] }, Vec3::ZERO);
+        let bar = primitive(0, Shape::boxed([0.3, 0.02, 0.02]), Vec3::ZERO);
+        let blade = primitive(1, Shape::boxed([0.01, 0.1, 0.1]), Vec3::ZERO);
         let cut = PropFeature::new(
             PropFeatureId(2),
             FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
@@ -2831,8 +3341,8 @@ mod tests {
     /// Fails if a hollow's inside-out shell is made a body of its own.
     #[test]
     fn a_hollow_stays_with_the_body_around_it() {
-        let cube = primitive(0, Shape::Box { size: [0.1; 3] }, Vec3::ZERO);
-        let inside = primitive(1, Shape::Box { size: [0.02; 3] }, Vec3::ZERO);
+        let cube = primitive(0, Shape::boxed([0.1; 3]), Vec3::ZERO);
+        let inside = primitive(1, Shape::boxed([0.02; 3]), Vec3::ZERO);
         let cut = PropFeature::new(
             PropFeatureId(2),
             FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
@@ -2917,9 +3427,9 @@ mod tests {
 
     #[test]
     fn a_transform_moves_and_turns_about_the_targets_center() {
-        let turned = Placement { origin: [2.0, 0.0, 0.0], rotation: [0.0, std::f32::consts::FRAC_PI_2, 0.0] };
+        let turned = Placement::new([2.0, 0.0, 0.0], [0.0, std::f32::consts::FRAC_PI_2, 0.0]);
         let features = vec![
-            primitive(0, Shape::Box { size: [1.0, 1.0, 3.0] }, Vec3::new(1.0, 0.0, 0.0)),
+            primitive(0, Shape::boxed([1.0, 1.0, 3.0]), Vec3::new(1.0, 0.0, 0.0)),
             PropFeature::new(PropFeatureId(1), FeatureOp::Transform { keep_original: false, targets: vec![whole(0)], by: turned }),
         ];
         let result = evaluate(&features);
@@ -2935,10 +3445,10 @@ mod tests {
     fn a_rotate_turns_about_its_axis_not_the_targets_center() {
         let about_y = CurveRef::Axis { axis: Axis::Y };
         let features = vec![
-            primitive(0, Shape::Box { size: [1.0, 1.0, 3.0] }, Vec3::new(2.0, 0.0, 0.0)),
+            primitive(0, Shape::boxed([1.0, 1.0, 3.0]), Vec3::new(2.0, 0.0, 0.0)),
             PropFeature::new(
                 PropFeatureId(1),
-                FeatureOp::Rotate { keep_original: false, targets: vec![whole(0)], axis: about_y.clone(), degrees: 90.0 },
+                FeatureOp::Rotate { keep_original: false, targets: vec![whole(0)], axis: about_y.clone(), degrees: crate::common::field::Field::of(&90.0) },
             ),
         ];
         let result = evaluate(&features);
@@ -2948,7 +3458,7 @@ mod tests {
         assert!(((min + max) / 2.0).distance(Vec3::new(0.0, 0.0, -2.0)) < 1e-4, "center {}", (min + max) / 2.0);
         assert!((max - min).distance(Vec3::new(3.0, 1.0, 1.0)) < 1e-4, "not turned a quarter about Y: {}", max - min);
 
-        let kept = FeatureOp::Rotate { keep_original: true, targets: vec![whole(0)], axis: about_y, degrees: 90.0 };
+        let kept = FeatureOp::Rotate { keep_original: true, targets: vec![whole(0)], axis: about_y, degrees: crate::common::field::Field::of(&90.0) };
         assert!(kept.consumes().is_empty());
         let result = evaluate(&[features[0].clone(), PropFeature::new(PropFeatureId(1), kept)]);
         assert_eq!(result.bodies.len(), 2);
@@ -3004,12 +3514,12 @@ mod tests {
                 PropFeature::new(
                     PropFeatureId(1),
                     FeatureOp::Extrude {
-                        taper: 0.0,
+                        taper: crate::common::field::Field::of(&0.0),
                         op: SweepOp::NewBody,
                         targets: vec![],
                         // Half each way, as both sides at half the distance.
-                        end: End::Distance { distance: if symmetric { distance / 2.0 } else { distance } },
-                        other: symmetric.then_some(End::Distance { distance: distance / 2.0 }),
+                        end: End::Distance { distance: if symmetric { crate::common::field::Field::of(&(distance / 2.0)) } else { crate::common::field::Field::of(&distance) } },
+                        other: symmetric.then_some(End::Distance { distance: crate::common::field::Field::of(&(distance / 2.0)) }),
                         direction: None,
                         surface: Surface::default(),
                         profile: ProfileSource::Regions { sketch: PropFeatureId(0), regions },
@@ -3122,10 +3632,10 @@ mod tests {
             };
             let sweep = doc.push(FeatureOp::Extrude {
                 profile: ProfileSource::Regions { sketch: on, regions: ids },
-                taper: 0.0,
+                taper: crate::common::field::Field::of(&0.0),
                 op: SweepOp::NewBody,
                 targets: vec![],
-                end: End::Distance { distance: 0.1 },
+                end: End::Distance { distance: crate::common::field::Field::of(&0.1) },
                 other: None,
                 direction: None,
                 surface: Surface::default(),
@@ -3307,8 +3817,8 @@ mod tests {
                     FeatureOp::Sweep { op: SweepOp::NewBody, targets: vec![],
                         profile: ProfileSource::Regions { sketch: PropFeatureId(0), regions },
                         orient,
-                        twist: 0.0,
-                        scale: 1.0,
+                        twist: crate::common::field::Field::of(&0.0),
+                        scale: crate::common::field::Field::of(&1.0),
                         path: PathRef { curves },
                         surface: Surface::default(),
                     },
@@ -3403,8 +3913,8 @@ mod tests {
                     PropFeatureId(1),
                     FeatureOp::Revolve { op: SweepOp::NewBody, targets: vec![],
                         axis: CurveRef::Sketch { sketch: PropFeatureId(0), entity: axis },
-                        degrees,
-                        steps,
+                        degrees: crate::common::field::Field::of(&degrees),
+                        steps: crate::common::field::Field::of(&steps),
                         symmetric,
                         surface: Surface::default(),
                         profile: ProfileSource::Regions { sketch: PropFeatureId(0), regions },
@@ -3492,8 +4002,8 @@ mod tests {
                         PropFeatureId(1),
                         FeatureOp::Revolve { op: SweepOp::NewBody, targets: vec![],
                             profile: ProfileSource::Regions { sketch: PropFeatureId(0), regions: regions.clone() },
-                            degrees: 360.0,
-                            steps: 12,
+                            degrees: crate::common::field::Field::of(&360.0),
+                            steps: crate::common::field::Field::of(&12),
                             symmetric: false,
                             axis: CurveRef::Axis { axis },
                             surface: Surface::default(),
@@ -3529,8 +4039,8 @@ mod tests {
                     PropFeatureId(1),
                     FeatureOp::Revolve { op: SweepOp::NewBody, targets: vec![],
                         axis: CurveRef::Sketch { sketch: PropFeatureId(0), entity: axis },
-                        degrees: 120.0,
-                        steps: 4,
+                        degrees: crate::common::field::Field::of(&120.0),
+                        steps: crate::common::field::Field::of(&4),
                         symmetric: false,
                         surface: Surface::default(),
                         profile: ProfileSource::Regions { sketch: PropFeatureId(0), regions: vec![outer] },
@@ -3555,8 +4065,8 @@ mod tests {
             let on = doc.push(FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xz), sketch });
             doc.push(FeatureOp::Revolve { op: SweepOp::NewBody, targets: vec![],
                 axis: CurveRef::Sketch { sketch: on, entity: axis },
-                degrees: 270.0,
-                steps: 9,
+                degrees: crate::common::field::Field::of(&270.0),
+                steps: crate::common::field::Field::of(&9),
                 symmetric: true,
                 surface: Surface::default(),
                 profile: ProfileSource::Regions { sketch: on, regions },
@@ -3606,7 +4116,7 @@ mod tests {
                 PropFeature::new(PropFeatureId(0), FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xy), sketch: near }),
                 PropFeature::new(
                     PropFeatureId(1),
-                    FeatureOp::Plane { def: PlaneDef::Offset { distance: height, from: PlaneRef::Origin(OriginPlane::Xy) } },
+                    FeatureOp::Plane { def: PlaneDef::Offset { distance: crate::common::field::Field::of(&height), from: PlaneRef::Origin(OriginPlane::Xy) } },
                 ),
                 PropFeature::new(PropFeatureId(2), FeatureOp::Sketch { on: PlaneRef::Feature(PropFeatureId(1)), sketch: far }),
                 PropFeature::new(
@@ -3688,7 +4198,7 @@ mod tests {
                     plane,
                     FeatureOp::Plane {
                         def: PlaneDef::Angle {
-                            degrees,
+                            degrees: crate::common::field::Field::of(&degrees),
                             from: PlaneRef::Origin(OriginPlane::Xy),
                             about: CurveRef::Axis { axis: Axis::Y },
                         },
@@ -3778,7 +4288,7 @@ mod tests {
         fn extrude(sketch: u32, region: SketchId, end: End) -> FeatureOp {
             FeatureOp::Extrude {
                 profile: ProfileSource::Regions { sketch: PropFeatureId(sketch), regions: vec![region] },
-                taper: 0.0,
+                taper: crate::common::field::Field::of(&0.0),
                 op: SweepOp::NewBody,
                 targets: vec![],
                 end,
@@ -3789,7 +4299,7 @@ mod tests {
         }
 
         fn cube() -> FeatureOp {
-            FeatureOp::Primitive { shape: Shape::Box { size: [0.1; 3] }, placement: Placement::default(), surface: Surface::default() }
+            FeatureOp::Primitive { shape: Shape::boxed([0.1; 3]), placement: Placement::default(), surface: Surface::default() }
         }
 
         /// A 0.1 m cube centered on the origin, the square sketched on the
@@ -3818,7 +4328,7 @@ mod tests {
         fn cut_through_two(far_size: f32) -> Evaluated {
             let (sketch, region) = square();
             let far = FeatureOp::Primitive {
-                shape: Shape::Box { size: [far_size; 3] },
+                shape: Shape::boxed([far_size; 3]),
                 placement: Placement::at(0.0, 0.0, 0.3),
                 surface: Surface::default(),
             };
@@ -3863,7 +4373,7 @@ mod tests {
         #[test]
         fn a_join_adds_to_its_target_under_its_own_id() {
             let evaluated = on_the_cube(|region| {
-                let mut op = extrude(1, region, End::Distance { distance: 0.1 });
+                let mut op = extrude(1, region, End::Distance { distance: crate::common::field::Field::of(&0.1) });
                 if let FeatureOp::Extrude { op: how, targets, .. } = &mut op {
                     (*how, *targets) = (SweepOp::Join, vec![BodyRef::whole(PropFeatureId(0))]);
                 }
@@ -3888,7 +4398,7 @@ mod tests {
         #[test]
         fn a_join_with_no_target_is_a_problem_and_makes_nothing() {
             let evaluated = on_the_cube(|region| {
-                let mut op = extrude(1, region, End::Distance { distance: 0.1 });
+                let mut op = extrude(1, region, End::Distance { distance: crate::common::field::Field::of(&0.1) });
                 if let FeatureOp::Extrude { op: how, .. } = &mut op {
                     *how = SweepOp::Join;
                 }
@@ -3906,7 +4416,7 @@ mod tests {
                 PropFeature::new(PropFeatureId(0), FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xy), sketch }),
                 PropFeature::new(
                     PropFeatureId(1),
-                    FeatureOp::Plane { def: PlaneDef::Offset { distance: 0.07, from: PlaneRef::Origin(OriginPlane::Xy) } },
+                    FeatureOp::Plane { def: PlaneDef::Offset { distance: crate::common::field::Field::of(&0.07), from: PlaneRef::Origin(OriginPlane::Xy) } },
                 ),
                 PropFeature::new(PropFeatureId(2), extrude(0, region, End::UpTo { to: AnyRef::Plane(PlaneRef::Feature(PropFeatureId(1))) })),
             ]);
@@ -3926,7 +4436,7 @@ mod tests {
                 PropFeature::new(PropFeatureId(0), FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xy), sketch }),
                 PropFeature::new(PropFeatureId(1), FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xz), sketch: guide }),
                 PropFeature::new(PropFeatureId(2), {
-                    let mut op = extrude(0, region, End::Distance { distance: 0.1 });
+                    let mut op = extrude(0, region, End::Distance { distance: crate::common::field::Field::of(&0.1) });
                     if let FeatureOp::Extrude { direction, .. } = &mut op {
                         *direction = Some(DirectionRef::Along { curve: CurveRef::Sketch { sketch: PropFeatureId(1), entity: line } });
                     }
@@ -3946,9 +4456,9 @@ mod tests {
             let evaluated = evaluate(&[
                 PropFeature::new(PropFeatureId(0), FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xy), sketch }),
                 PropFeature::new(PropFeatureId(1), {
-                    let mut op = extrude(0, region, End::Distance { distance: h });
+                    let mut op = extrude(0, region, End::Distance { distance: crate::common::field::Field::of(&h) });
                     if let FeatureOp::Extrude { taper: lean, other, .. } = &mut op {
-                        (*lean, *other) = (taper, Some(End::Distance { distance: h }));
+                        (*lean, *other) = (crate::common::field::Field::of(&taper), Some(End::Distance { distance: crate::common::field::Field::of(&h) }));
                     }
                     op
                 }),
@@ -3967,9 +4477,9 @@ mod tests {
             let evaluated = evaluate(&[
                 PropFeature::new(PropFeatureId(0), FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xy), sketch }),
                 PropFeature::new(PropFeatureId(1), {
-                    let mut op = extrude(0, region, End::Distance { distance: 0.1 });
+                    let mut op = extrude(0, region, End::Distance { distance: crate::common::field::Field::of(&0.1) });
                     if let FeatureOp::Extrude { taper, .. } = &mut op {
-                        *taper = 45.0;
+                        *taper = crate::common::field::Field::of(&45.0);
                     }
                     op
                 }),
@@ -3989,7 +4499,7 @@ mod tests {
             let face = GeomRef { element: Element::Face(1), source: Source { feature: body, copies: vec![] } };
             doc.push(FeatureOp::Extrude {
                 profile: ProfileSource::Regions { sketch: on, regions: vec![region] },
-                taper: 2.5,
+                taper: crate::common::field::Field::of(&2.5),
                 op: SweepOp::Cut,
                 targets: vec![BodyRef::whole(body)],
                 end: End::UpTo { to: AnyRef::Face { face } },
@@ -3999,8 +4509,8 @@ mod tests {
             });
             doc.push(FeatureOp::Revolve {
                 profile: ProfileSource::Regions { sketch: on, regions: vec![region] },
-                degrees: 90.0,
-                steps: 6,
+                degrees: crate::common::field::Field::of(&90.0),
+                steps: crate::common::field::Field::of(&6),
                 symmetric: false,
                 op: SweepOp::Intersect,
                 targets: vec![BodyRef::whole(body)],
@@ -4032,8 +4542,8 @@ mod tests {
                     PropFeatureId(2),
                     FeatureOp::Revolve {
                         profile: ProfileSource::Regions { sketch: PropFeatureId(1), regions: vec![region] },
-                        degrees: 360.0,
-                        steps: 24,
+                        degrees: crate::common::field::Field::of(&360.0),
+                        steps: crate::common::field::Field::of(&24),
                         symmetric: false,
                         op: SweepOp::Cut,
                         targets: vec![BodyRef::whole(PropFeatureId(0))],

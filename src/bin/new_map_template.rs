@@ -96,7 +96,7 @@ fn new_map() -> FeatureTimeline {
     let mut under_the_ceiling = PointRef::reference_with_offset(room, 0.0, -0.5, 0.0);
     under_the_ceiling.point_key = "top_plane_center".to_owned();
     let mut light = GracklePointLight::from_point_ref(under_the_ceiling);
-    light.intensity = 1_000_000.0;
+    light.intensity = grackle::common::field::Field::of(&(1_000_000.0));
     let light = timeline.apply_feature(Box::new(light));
     // A high corner, looking down at the middle of the floor; the room is 16 by 4 by 16.
     let mut corner = PointRef::reference_with_offset(room, 7.0, -0.5, 7.0);
@@ -148,10 +148,10 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
 
     // Anchored to the floor center so resizing the room takes the contents along.
     let mut light = GracklePointLight::from_point_ref(on_the_floor(room, Vec3::Y * LIGHT_HEIGHT_M));
-    light.intensity = 250_000.0;
-    light.radius = 3.1;
+    light.intensity = grackle::common::field::Field::of(&(250_000.0));
+    light.radius = grackle::common::field::Field::of(&(3.1));
     // Reaches the far corner of whatever size the room came out.
-    light.range = (room_max - room_min).length();
+    light.range = grackle::common::field::Field::of(&((room_max - room_min).length()));
     timeline.apply_feature(Box::new(light));
 
     // High behind the spawn, looking over the grid.
@@ -220,9 +220,9 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
     ));
     // Its own light: the room's is across the map and the side wall shades the nook from it.
     let mut nook_light = GracklePointLight::from_point_ref(on_the_floor(nook, Vec3::Y * (NOOK_M.y - 0.4)));
-    nook_light.intensity = 40_000.0;
-    nook_light.radius = 0.3;
-    nook_light.range = 8.0;
+    nook_light.intensity = grackle::common::field::Field::of(&(40_000.0));
+    nook_light.radius = grackle::common::field::Field::of(&(0.3));
+    nook_light.range = grackle::common::field::Field::of(&(8.0));
     let nook_light = timeline.apply_feature(Box::new(nook_light));
     // At the back of the nook, looking out into the room. Local to Red, so the Mirror's copy is
     // Blue's.
@@ -494,8 +494,8 @@ fn arena() -> (FeatureTimeline, MapMetadata) {
     ]);
     for (point, intensity, range) in lights {
         let mut light = GracklePointLight::from_point_ref(at(point.x, point.y, point.z));
-        light.intensity = intensity;
-        light.range = range;
+        light.intensity = grackle::common::field::Field::of(&(intensity));
+        light.range = grackle::common::field::Field::of(&(range));
         timeline.apply_feature(Box::new(light));
     }
 
@@ -701,8 +701,8 @@ fn cloister() -> (FeatureTimeline, MapMetadata) {
     for (point, intensity, range) in lights {
         for point in [point, half_turn(point)] {
             let mut light = GracklePointLight::from_point_ref(at(point.x, point.y, point.z));
-            light.intensity = intensity;
-            light.range = range;
+            light.intensity = grackle::common::field::Field::of(&(intensity));
+            light.range = grackle::common::field::Field::of(&(range));
             timeline.apply_feature(Box::new(light));
         }
     }
@@ -812,8 +812,8 @@ impl Builder {
 
     fn light_feature(&mut self, point: Vec3, intensity: f32, range: f32) -> FeatureId {
         let mut light = GracklePointLight::from_point_ref(self.at(point));
-        light.intensity = intensity;
-        light.range = range;
+        light.intensity = grackle::common::field::Field::of(&(intensity));
+        light.range = grackle::common::field::Field::of(&(range));
         self.timeline.apply_feature(Box::new(light))
     }
 
