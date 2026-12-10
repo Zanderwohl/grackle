@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "auth-service",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "AUTH_PUBLIC_URL=http://127.0.0.1:8080",
+        "ENABLE_AUTH_QA=true",
+        "ENABLE_AUTH_STEAM=true",
+        "AUTH_DATABASE=cache/auth.sqlite3",
+        "cargo",
+        "run",
+        "-p",
+        "grackle_auth"
+      ],
+      "port": 8080,
+      "url": "http://127.0.0.1:8080"
+    }
+  ]
+}
