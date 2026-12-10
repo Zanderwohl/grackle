@@ -19,6 +19,7 @@ When an icon ships, check its box.
 | --- | --- | --- | --- |
 | [x] | `hammer` | Claw hammer, head top left, face down, claw up | Construction; the fallback for everything else, including Model and Fit until they have pictures |
 | [x] | `cursor` | Classic mouse cursor | Select (map editor), Select (sketch) |
+| [x] | `assignments` | Two rows, each a short bar, an equals sign and a long bar | Variables |
 | [x] | `axes` | 3-axis origin arrows | Point |
 | [x] | `light_bulb` | Edison-style light bulb | Point Light |
 | [x] | `t_pose` | T-pose humanoid figure, legs together | Spawn Point |

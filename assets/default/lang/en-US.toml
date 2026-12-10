@@ -64,6 +64,7 @@ orthographic.scroll = "Orthographic camera scroll speed"
 [tools]
 title = "Tools"
 select = "Select"
+variables = "Variables"
 point = "Point"
 point_light = "Point Light"
 spawn_point = "Spawn Point"
@@ -539,6 +540,10 @@ most = "At once"
 classes = "Classes"
 order.all = "All"
 order.shuffle = "Shuffle"
+
+[editor.features.variables]
+title = "Variables"
+bad_name = "{ name } is not a name a variable can have, so it defines nothing."
 
 [editor.features.path_texture]
 title = "Path Texture"

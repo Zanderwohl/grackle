@@ -347,6 +347,9 @@ mod tests {
     /// One of every feature type, each with a non-default field. A new feature type joins here.
     fn one_of_every_feature() -> FeatureTimeline {
         let mut timeline = FeatureTimeline::default();
+        timeline.apply_feature(Box::new(
+            crate::editor::variables::Variables::default().with_row("story", "4").with_row("corner", "(1, story, 2)"),
+        ));
         let min = timeline.apply_feature(Box::new(GlobalPoint::new(-2.0, 0.0, -2.0)));
         let max = timeline.apply_feature(Box::new(GlobalPoint::new(2.0, 3.0, 2.0)));
         let surfaces = crate::tool::room::RoomSurfaces {

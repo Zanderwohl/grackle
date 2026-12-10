@@ -189,7 +189,8 @@ Grackle, shared
 Map editor
 - [x] `FeatureTimeline` ordering on birdbrain's `Plan`.
 - [x] `FeatureTrait::fields` and its counting test.
-- [ ] The Variables feature, its inspector table and row reordering.
+- [x] The Variables feature, its inspector table and row reordering. Its
+      button is the first after Select, and adds the feature in one click.
 - [ ] `resolve_all` through a `BestEffort` `Store`; a failed field keeps the
       last geometry, a never-resolved feature is not stood up.
 - [ ] `AxisRef` values as fields.

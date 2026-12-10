@@ -177,11 +177,17 @@ fn creeps_build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Optio
     Some(Box::new(crate::editor::creeps::Creeps::new(path)))
 }
 
+/// It has no steps, so it is built as the tool is picked.
+fn variables_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
+    Some(Box::new(crate::editor::variables::Variables::default().with_row("v0", "0")))
+}
+
 fn retarget_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
     None
 }
 
 pub const ENTRIES: &[MapEntry] = &[
+    MapEntry { tool: Tools::Variables, steps: &[], place: anywhere, build: variables_build, preview: nothing },
     point_entry::<crate::editor::global_point::GlobalPoint>(),
     point_entry::<crate::editor::grackle_point_light::GracklePointLight>(),
     point_entry::<crate::editor::spawn_point::SpawnPoint>(),
@@ -1150,6 +1156,18 @@ mod tests {
             .add_message::<EditEvent>()
             .add_systems(Update, (start_on_a_new_tool.run_if(state_changed::<Tools>), run_map_wizard).chain());
         app
+    }
+
+    #[test]
+    fn the_variables_tool_adds_one_feature_as_it_is_picked() {
+        let mut app = driven_with(App::new(), Tools::Variables, FeatureTimeline::default());
+        app.update();
+        app.update();
+        let features = app.world().resource::<FeatureTimeline>();
+        assert_eq!(features.features_map().len(), 1);
+        let made = features.selection().first().and_then(|id| features.get_feature(id)).unwrap();
+        assert!(made.object().variables().is_some_and(|variables| variables.rows().len() == 1));
+        assert_eq!(app.world().resource::<State<Tools>>().get(), &Tools::Select);
     }
 
     #[test]

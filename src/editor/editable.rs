@@ -195,6 +195,9 @@ pub trait FeatureTrait: Send + Sync {
     /// checks it.
     fn fields(&self) -> Vec<&dyn crate::common::field::AnyField> { Vec::new() }
 
+    /// The rows it defines, each a node of its own in the plan.
+    fn variables(&self) -> Option<&crate::editor::variables::Variables> { None }
+
     /// Keys: GlobalPoint/GracklePointLight use "location" (or ""), EditorRoom uses "min" / "max".
     fn get_point_ref_mut(&mut self, _key: &str) -> Option<&mut PointRef> { None }
 
@@ -273,6 +276,21 @@ pub struct EditEvent {
 #[derive(Hash)]
 pub struct FeatureId {
     _id: u64,
+}
+
+/// A node of the timeline's plan: a feature, or a row of a Variables feature.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum PlanKey {
+    Feature(FeatureId),
+    Row(FeatureId, crate::editor::variables::RowId),
+}
+
+impl PlanKey {
+    pub fn feature(self) -> FeatureId {
+        match self {
+            PlanKey::Feature(id) | PlanKey::Row(id, _) => id,
+        }
+    }
 }
 
 #[derive(Resource)]
@@ -442,30 +460,75 @@ impl FeatureTimeline {
         self.forget_a_missing_bar();
     }
 
-    /// A hand-edited file can repeat an id or list a feature as its own parent. `Plan` refuses a
-    /// repeated key, and a self-parent underflows the drag bounds, so both are left out.
-    pub fn plan(&self) -> birdbrain::Plan<FeatureId> {
+    /// A node per feature, or per row of a Variables feature. A hand-edited file can repeat an id or
+    /// list a feature as its own parent. `Plan` refuses a repeated key, and a self-parent underflows
+    /// the drag bounds, so both are left out.
+    pub fn plan(&self) -> birdbrain::Plan<PlanKey> {
         let mut seen = HashSet::new();
-        let nodes = self.feature_order.iter().filter(|&&id| seen.insert(id)).map(|&id| {
-            let feature = self.features.get(&id);
-            let mut parents = feature.map(Feature::parents).unwrap_or_default();
-            parents.retain(|parent| *parent != id);
-            let reads = feature.into_iter().flat_map(|feature| feature.object.fields()).flat_map(|field| field.reads());
-            birdbrain::Node::new(id).depending_on(parents).reading(reads)
-        });
+        let mut nodes = Vec::new();
+        for &id in self.feature_order.iter().filter(|&&id| seen.insert(id)) {
+            let Some(feature) = self.features.get(&id) else {
+                nodes.push(birdbrain::Node::new(PlanKey::Feature(id)));
+                continue;
+            };
+            if let Some(variables) = feature.object.variables() {
+                for row in variables.rows() {
+                    let node = birdbrain::Node::new(PlanKey::Row(id, row.id)).reading(row.reads());
+                    nodes.push(match row.defines() {
+                        Some(name) => node.defining(name),
+                        None => node,
+                    });
+                }
+                continue;
+            }
+            let parents = feature.parents().into_iter().filter(|parent| *parent != id).map(PlanKey::Feature);
+            let reads = feature.object.fields().into_iter().flat_map(|field| field.reads());
+            nodes.push(birdbrain::Node::new(PlanKey::Feature(id)).depending_on(parents).reading(reads));
+        }
         birdbrain::Plan::new(nodes).expect("repeated ids are left out")
     }
 
-    pub fn dependants(&self, id: FeatureId) -> Vec<FeatureId> {
-        self.plan().dependants(&id)
+    /// The features `id`'s nodes depend on, and the features whose nodes depend on them, each once
+    /// in list order and without `id`.
+    fn related(&self, plan: &birdbrain::Plan<PlanKey>, id: FeatureId) -> (Vec<FeatureId>, Vec<FeatureId>) {
+        let mut depends_on = Vec::new();
+        let mut dependants = Vec::new();
+        for node in plan.nodes() {
+            let owner = node.key.feature();
+            if owner == id {
+                depends_on.extend(node.deps.iter().map(|dep| dep.feature()).filter(|dep| *dep != id));
+            } else if node.deps.iter().any(|dep| dep.feature() == id) {
+                dependants.push(owner);
+            }
+        }
+        let in_order = |found: Vec<FeatureId>| -> Vec<FeatureId> {
+            self.feature_order.iter().copied().filter(|candidate| found.contains(candidate)).fold(Vec::new(), |mut once, id| {
+                if !once.contains(&id) {
+                    once.push(id);
+                }
+                once
+            })
+        };
+        (in_order(depends_on), in_order(dependants))
     }
 
-    /// The legal range for a move, and the parents and dependants that bound it.
+    pub fn dependants(&self, id: FeatureId) -> Vec<FeatureId> {
+        self.related(&self.plan(), id).1
+    }
+
+    /// The legal range for a move, and the features that bound it. A Variables feature is bounded
+    /// by all its rows together.
     pub fn reorder_bounds(&self, id: FeatureId) -> Option<(std::ops::RangeInclusive<usize>, Vec<FeatureId>)> {
-        let plan = self.plan();
-        let legal = plan.legal_range(&id)?;
-        let pins = plan.get(&id)?.deps.iter().copied().chain(plan.dependants(&id)).collect();
-        Some((legal, pins))
+        let position = |target: FeatureId| self.feature_order.iter().position(|candidate| *candidate == target);
+        let at = position(id)?;
+        let (depends_on, dependants) = self.related(&self.plan(), id);
+        let legal = reorder::legal_range(
+            self.feature_order.len(),
+            at,
+            depends_on.iter().copied().filter_map(position),
+            dependants.iter().copied().filter_map(position),
+        );
+        Some((legal, depends_on.into_iter().chain(dependants).collect()))
     }
 
     /// Clamped rather than refused, so a drag stops at the last legal place. The bar stays between the
@@ -601,7 +664,11 @@ impl FeatureTimeline {
     }
 
     fn with_descendants(&self, roots: impl IntoIterator<Item = FeatureId>) -> Vec<FeatureId> {
-        self.plan().downstream(roots)
+        let roots: HashSet<FeatureId> = roots.into_iter().collect();
+        let plan = self.plan();
+        let keys = plan.nodes().iter().map(|node| node.key).filter(|key| roots.contains(&key.feature()));
+        let reached: HashSet<FeatureId> = plan.downstream(keys).into_iter().map(|key| key.feature()).collect();
+        self.feature_order.iter().copied().filter(|id| roots.contains(id) || reached.contains(id)).collect()
     }
 
     pub fn selection_affected(&self) -> Option<&[FeatureId]> {
@@ -884,7 +951,10 @@ impl FeatureTimeline {
 
     /// Follows readers, not list order, so a feature listed above its parent is still refreshed.
     fn queue_refresh_for(&mut self, roots: impl IntoIterator<Item = FeatureId>) {
-        let readers = self.plan().readers();
+        let mut readers: HashMap<FeatureId, Vec<FeatureId>> = HashMap::new();
+        for (dep, by) in self.plan().readers() {
+            readers.entry(dep.feature()).or_default().extend(by.into_iter().map(|key| key.feature()));
+        }
         let mut stack: Vec<FeatureId> = roots.into_iter().collect();
         let mut visited: HashSet<FeatureId> = HashSet::new();
 
@@ -1926,6 +1996,21 @@ mod tests {
 
         assert!(timeline.move_to(d, 0), "nothing pins an unrelated feature");
         assert_eq!(timeline.feature_order(), &[d, a, b, c, room]);
+    }
+
+    #[test]
+    fn a_variables_feature_stays_above_the_rows_that_read_it() {
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let first = timeline.apply_feature(Box::new(Variables::default().with_row("story", "4").with_row("spare", "1")));
+        let point = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
+        let second = timeline.apply_feature(Box::new(Variables::default().with_row("floors", "story * 3")));
+
+        assert_eq!(timeline.dependants(first), vec![second]);
+        assert!(timeline.move_to(second, 0));
+        assert_eq!(timeline.feature_order(), &[first, second, point], "stopped just under the row it reads");
+        assert!(!timeline.move_to(first, 2), "already as low as it can go");
+        assert_eq!(timeline.with_descendants([first]), vec![first, second]);
     }
 
     #[test]
