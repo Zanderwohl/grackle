@@ -12,6 +12,7 @@
 //! draw.
 
 use bevy::prelude::*;
+use crate::common::field::{AnyField, Field};
 use serde::{Deserialize, Serialize};
 
 use crate::common::app_mode::AppMode;
@@ -146,14 +147,12 @@ pub enum PlaneDef {
     Through { through: Vec<AnyRef> },
     /// Meters along `from`'s normal.
     Offset {
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        distance: f32,
+        distance: Field<f32>,
         from: PlaneRef,
     },
     /// `from` turned about a straight curve lying along it.
     Angle {
-        #[serde(with = "crate::prop::nice_f32::scalar")]
-        degrees: f32,
+        degrees: Field<f32>,
         from: PlaneRef,
         about: CurveRef,
     },
@@ -163,6 +162,22 @@ pub enum PlaneDef {
 }
 
 impl PlaneDef {
+    pub fn fields(&self) -> Vec<&dyn AnyField> {
+        match self {
+            PlaneDef::Offset { distance, .. } => vec![distance],
+            PlaneDef::Angle { degrees, .. } => vec![degrees],
+            PlaneDef::Through { .. } | PlaneDef::Midplane { .. } => Vec::new(),
+        }
+    }
+
+    pub fn fields_mut(&mut self) -> Vec<&mut dyn AnyField> {
+        match self {
+            PlaneDef::Offset { distance, .. } => vec![distance],
+            PlaneDef::Angle { degrees, .. } => vec![degrees],
+            PlaneDef::Through { .. } | PlaneDef::Midplane { .. } => Vec::new(),
+        }
+    }
+
     /// What it is made from, in the order it was picked.
     pub fn refs(&self) -> Vec<AnyRef> {
         match self {
@@ -180,8 +195,8 @@ impl PlaneDef {
                 let located: Vec<Located> = through.iter().map(|r| r.locate(scope)).collect::<Option<_>>()?;
                 return Datum::through(id, &located);
             }
-            PlaneDef::Offset { distance, from } => offset(&scope.datum(*from)?, *distance),
-            PlaneDef::Angle { degrees, from, about } => angled(&scope.datum(*from)?, about.resolve(scope)?.line()?, *degrees)?,
+            PlaneDef::Offset { distance, from } => offset(&scope.datum(*from)?, distance.get()),
+            PlaneDef::Angle { degrees, from, about } => angled(&scope.datum(*from)?, about.resolve(scope)?.line()?, degrees.get())?,
             PlaneDef::Midplane { a, b } => halfway(&scope.datum(*a)?, &scope.datum(*b)?)?,
         };
         Some(Datum { id: PlaneRef::Feature(id), plane, corners })
@@ -613,7 +628,7 @@ mod tests {
             FeatureOp::Mirror {
                 targets: vec![BodyRef::whole(PropFeatureId(0))],
                 about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Xy),
-                offset: 1.0,
+                offset: crate::common::field::Field::of(&1.0),
                 keep_original: false,
             },
         );
@@ -654,9 +669,9 @@ mod tests {
             GeomRef { element: Element::Point(2), source: Source { feature: cube, copies: vec![] } },
         ]));
         let from = PlaneRef::Feature(first);
-        doc.push(FeatureOp::Plane { def: PlaneDef::Offset { distance: 0.05, from } });
+        doc.push(FeatureOp::Plane { def: PlaneDef::Offset { distance: crate::common::field::Field::of(&0.05), from } });
         doc.push(FeatureOp::Plane {
-            def: PlaneDef::Angle { degrees: 30.0, from, about: CurveRef::Edge { edge: geom_ref(Element::Edge(4)) } },
+            def: PlaneDef::Angle { degrees: crate::common::field::Field::of(&30.0), from, about: CurveRef::Edge { edge: geom_ref(Element::Edge(4)) } },
         });
         doc.push(FeatureOp::Plane { def: PlaneDef::Midplane { a: from, b: PlaneRef::Origin(OriginPlane::Xy) } });
         let text = to_text(&doc).unwrap();
@@ -687,7 +702,7 @@ mod tests {
         let big = PropFeature::new(
             PropFeatureId(0),
             FeatureOp::Primitive {
-                shape: Shape::Box { size: [2.0, 0.2, 0.2] },
+                shape: Shape::boxed([2.0, 0.2, 0.2]),
                 placement: Placement::default(),
                 surface: Surface::default(),
             },
@@ -700,7 +715,7 @@ mod tests {
         PropFeature::new(
             PropFeatureId(0),
             FeatureOp::Primitive {
-                shape: Shape::Box { size: [0.2; 3] },
+                shape: Shape::boxed([0.2; 3]),
                 placement: Placement::default(),
                 surface: Surface::default(),
             },
@@ -728,10 +743,10 @@ mod tests {
     fn offset_angled_and_halfway_planes_follow_what_they_are_made_from() {
         let cap = PropFeature::new(PropFeatureId(1), through(vec![geom_ref(Element::Face(1))]));
         let from = PlaneRef::Feature(PropFeatureId(1));
-        let offset = PropFeature::new(PropFeatureId(2), FeatureOp::Plane { def: PlaneDef::Offset { distance: 0.05, from } });
+        let offset = PropFeature::new(PropFeatureId(2), FeatureOp::Plane { def: PlaneDef::Offset { distance: crate::common::field::Field::of(&0.05), from } });
         // Edge 4 runs along the far cap, so the cap can turn about it.
         let about = CurveRef::Edge { edge: geom_ref(Element::Edge(4)) };
-        let angled = PropFeature::new(PropFeatureId(3), FeatureOp::Plane { def: PlaneDef::Angle { degrees: 90.0, from, about } });
+        let angled = PropFeature::new(PropFeatureId(3), FeatureOp::Plane { def: PlaneDef::Angle { degrees: crate::common::field::Field::of(&90.0), from, about } });
         let halfway = PropFeature::new(
             PropFeatureId(4),
             FeatureOp::Plane { def: PlaneDef::Midplane { a: from, b: PlaneRef::Origin(OriginPlane::Xy) } },
@@ -762,7 +777,7 @@ mod tests {
         let cube = PropFeature::new(
             PropFeatureId(0),
             FeatureOp::Primitive {
-                shape: Shape::Box { size: [0.2; 3] },
+                shape: Shape::boxed([0.2; 3]),
                 placement: Placement::default(),
                 surface: Surface::default(),
             },

@@ -209,9 +209,15 @@ Prop editor
 - [x] `FeatureOp::Variables`: the map's row table, bound row by row in list
       order as the prop evaluates; a failed row unbinds its name, so a row
       below reading it says which row failed.
-- [ ] Ops' numbers as fields: primitives, placements, extrude ends and taper,
+- [x] Ops' numbers as fields: primitives, placements, extrude ends and taper,
       pattern count, spacing and degrees, revolve, rotate, sweep, mirror,
-      planes, colliders, sketch points.
+      planes, colliders. `feature::resolve` walks the list once before the
+      evaluator, binding rows and resolving each copy's fields
+      (`FeatureOp::expression_fields`); the editor hands back the last
+      resolved copy (`evaluate_after`), so a typo keeps the last value, and a
+      field that never had one disables its feature with a Problem. A feature
+      placed or sized by an expression has no drag handles.
+- [ ] Sketch points as fields.
 - [ ] Reordering and delete warnings on the plan.
 
 Prop parameters

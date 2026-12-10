@@ -132,6 +132,16 @@ impl<T: Wants> Field<T> {
         }
     }
 
+    /// Takes `other`'s value, whatever its text, for an expression that has none of its own.
+    pub fn fall_back_on(&mut self, other: &Field<T>)
+    where
+        T: Clone,
+    {
+        if self.literal().is_none() {
+            self.resolved = other.value();
+        }
+    }
+
     /// On an error the value from before stays.
     pub fn update(&mut self, env: &impl Env) -> Result<(), FieldError> {
         let value = self.resolve(env)?;
@@ -232,6 +242,8 @@ pub trait AnyField {
     fn update_in(&mut self, scope: &birdbrain::Scope) -> Result<(), FieldError>;
     /// [`Field::carry_value`] from a field of the same type; any other is ignored.
     fn carry_from(&mut self, other: &dyn AnyField);
+    /// [`Field::fall_back_on`] a field of the same type; any other is ignored.
+    fn fall_back_on(&mut self, other: &dyn AnyField);
     fn as_any(&self) -> &dyn std::any::Any;
 }
 
@@ -247,6 +259,12 @@ impl<T: Wants + Clone + 'static> AnyField for Field<T> {
     fn carry_from(&mut self, other: &dyn AnyField) {
         if let Some(other) = other.as_any().downcast_ref::<Field<T>>() {
             self.carry_value(other);
+        }
+    }
+
+    fn fall_back_on(&mut self, other: &dyn AnyField) {
+        if let Some(other) = other.as_any().downcast_ref::<Field<T>>() {
+            Field::fall_back_on(self, other);
         }
     }
 

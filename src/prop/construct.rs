@@ -246,9 +246,9 @@ impl Making {
         };
         match self {
             Making::PlaneThrough(through) => FeatureOp::Plane { def: PlaneDef::Through { through: through.clone() } },
-            Making::Offset(from) => FeatureOp::Plane { def: PlaneDef::Offset { distance: NEW_OFFSET, from: on(from) } },
+            Making::Offset(from) => FeatureOp::Plane { def: PlaneDef::Offset { distance: crate::common::field::Field::of(&NEW_OFFSET), from: on(from) } },
             Making::Angle(from, about) => {
-                FeatureOp::Plane { def: PlaneDef::Angle { degrees: NEW_ANGLE, from: on(from), about: about.clone() } }
+                FeatureOp::Plane { def: PlaneDef::Angle { degrees: crate::common::field::Field::of(&NEW_ANGLE), from: on(from), about: about.clone() } }
             }
             Making::Midplane(a, b) => {
                 let a = on(a);

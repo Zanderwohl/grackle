@@ -724,7 +724,7 @@ mod tests {
     fn doc() -> (PropDoc, PropFeatureId) {
         let mut doc = PropDoc::new("test");
         let cube = doc.push(FeatureOp::Primitive {
-            shape: Shape::Box { size: [0.2; 3] },
+            shape: Shape::boxed([0.2; 3]),
             placement: Placement::default(),
             surface: Surface::default(),
         });

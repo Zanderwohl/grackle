@@ -259,7 +259,7 @@ pub fn drag_face<S: Resizable>(
     local_t: f32,
 ) -> (S, Placement) {
     let mut shape = shape.clone();
-    let mut placement = *placement;
+    let mut placement = placement.clone();
     let half = shape.half_extents()[axis];
 
     if shape.axis_is_radial(axis) {
@@ -284,7 +284,7 @@ pub fn drag_face<S: Resizable>(
 
     let mut along = Vec3::ZERO;
     along[axis] = (high + low) / 2.0;
-    placement.origin = (placement.origin() + placement.rotation() * along).to_array();
+    placement.set_origin(placement.origin() + placement.rotation() * along);
 
     (shape, placement)
 }
@@ -320,13 +320,23 @@ fn drag_the_selected(
     };
 
     let (shape, placement) = match &feature.op {
-        FeatureOp::Primitive { shape, placement, .. } => (Some(SelectedShape::Solid(shape.clone())), *placement),
-        FeatureOp::Collider { shape, placement, .. } => (Some(SelectedShape::Collider(*shape)), *placement),
+        FeatureOp::Primitive { shape, placement, .. } => (Some(SelectedShape::Solid(shape.clone())), placement.clone()),
+        FeatureOp::Collider { shape, placement, .. } => (Some(SelectedShape::Collider(shape.clone())), placement.clone()),
         _ => {
             grab.held = None;
             return;
         }
     };
+    // A drag writes a number, so a feature placed or sized by an expression has no handles.
+    let sized_by_expression = match &shape {
+        Some(SelectedShape::Solid(shape)) => shape.reads_expressions(),
+        Some(SelectedShape::Collider(shape)) => shape.reads_expressions(),
+        None => false,
+    };
+    if placement.reads_expressions() || sized_by_expression {
+        grab.held = None;
+        return;
+    }
 
     let scale = gizmo_scale(shape.as_ref().map(Resizable::half_extents));
     let points = handles(shape.as_ref(), scale);
@@ -391,13 +401,13 @@ fn drag_the_selected(
             let local_t = on_axis - offset;
             match handle {
                 Handle::Move(axis) => {
-                    let moved = (origin + axis_direction(axis) * local_t).to_array();
+                    let moved = origin + axis_direction(axis) * local_t;
                     // Only on a real move, or a pointer held still dirties the
                     // document every frame.
-                    if placement.origin != moved {
+                    if placement.origin() != moved {
                         editor.doc_mut().feature_mut(selected).map(|feature| {
                             feature.op.placement_mut().map(|placement| {
-                                placement.origin = moved;
+                                placement.set_origin(moved);
                             })
                         });
                     }
@@ -865,9 +875,10 @@ mod tests {
     }
 
     use super::*;
+    use crate::common::field::{Field, RadiansXyz};
 
     fn box_shape() -> Shape {
-        Shape::Box { size: [0.4, 0.4, 0.4] }
+        Shape::boxed([0.4, 0.4, 0.4])
     }
 
     /// Fails if the origin is not moved, which slides both faces.
@@ -901,16 +912,16 @@ mod tests {
     /// A cylinder resized by its side must not move off its own axis.
     #[test]
     fn a_capsule_dragged_shorter_than_its_caps_keeps_its_far_end() {
-        let shape = ColliderShape::Capsule { radius: 0.2, height: 1.0 };
+        let shape = ColliderShape::capsule(0.2, 1.0);
         let (resized, moved) = drag_face(&shape, &Placement::default(), 1, true, -0.3);
-        assert_eq!(resized, ColliderShape::Capsule { radius: 0.2, height: 0.4 });
+        assert_eq!(resized, ColliderShape::capsule(0.2, 0.4));
         // The bottom stays at -0.5, so the middle is at -0.3.
         assert!((moved.origin()[1] + 0.3).abs() < 1e-6, "the capsule slid: {:?}", moved.origin);
     }
 
     #[test]
     fn resizing_a_radius_leaves_the_axis_alone() {
-        let shape = Shape::Prism { sides: 12, radius: 0.05, height: 0.5 };
+        let shape = Shape::prism(12, 0.05, 0.5);
         let placement = Placement::at(0.2, 0.0, 0.0);
 
         for axis in [0, 2] {
@@ -942,8 +953,8 @@ mod tests {
     fn resizing_follows_the_features_own_axes() {
         // A quarter turn about Y takes local +X to world -Z.
         let placement = Placement {
-            origin: [0.0; 3],
-            rotation: [0.0, std::f32::consts::FRAC_PI_2, 0.0],
+            origin: Field::of(&Vec3::ZERO),
+            rotation: Field::of(&RadiansXyz(Vec3::new(0.0, std::f32::consts::FRAC_PI_2, 0.0))),
         };
         let (_, moved) = drag_face(&box_shape(), &placement, 0, true, 0.6);
         let origin = moved.origin();
@@ -1036,11 +1047,11 @@ mod tests {
     /// Rotated so a re-solved drag rounds differently each frame, which is the
     /// noise a pointer held still must not write.
     fn a_world_holding_a_box(hold_handles: bool) -> (World, Placement) {
-        let placement = Placement { origin: [0.1, 0.2, 0.3], rotation: [0.3, 0.7, 0.1] };
+        let placement = Placement::new([0.1, 0.2, 0.3], [0.3, 0.7, 0.1]);
         let mut doc = PropDoc::new("prop.test");
         let id = doc.push(FeatureOp::Primitive {
             shape: box_shape(),
-            placement,
+            placement: placement.clone(),
             surface: Surface::default(),
         });
         let mut editor = PropEditor::default();
@@ -1122,7 +1133,7 @@ mod tests {
             let mut editor = world.resource_mut::<PropEditor>();
             let selected = editor.primary_feature(&Default::default()).unwrap();
             editor.doc_mut().feature_mut(selected).unwrap().op.placement_mut().unwrap().origin =
-                placement.origin;
+                placement.origin.clone();
         }
         assert!((origin_of(&world) - placement.origin()).length() < 1e-6);
 

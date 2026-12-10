@@ -77,6 +77,8 @@ pub struct PropBuild {
     /// Of `evaluated`, taken once per evaluation since both walk every vertex.
     bounds: Option<(Vec3, Vec3)>,
     triangles: usize,
+    /// [`PropEditor::opened`] when `evaluated` was built.
+    opened: u64,
 }
 
 impl PropBuild {
@@ -340,11 +342,18 @@ fn rebuild_the_prop(
     }
     // Down to the rollback bar; everything downstream reads this.
     let shown = editor.shown();
+    // Another document's last values are not this one's.
+    if build.opened != editor.opened() {
+        build.evaluated.resolved.clear();
+        build.opened = editor.opened();
+    }
 
     // The document moved and the geometry did not: the stage is already right,
     // and only the colliders, which are drawn as gizmos, need taking again.
     if !stage.is_empty() && build.input.as_deref().is_some_and(|input| crate::prop::feature::same_geometry(input, shown)) {
-        build.evaluated.colliders = crate::prop::feature::colliders_of(shown);
+        let resolved = crate::prop::feature::resolve(shown, &build.evaluated.resolved).features;
+        build.evaluated.colliders = crate::prop::feature::colliders_of(&resolved);
+        build.evaluated.resolved = resolved;
         build.input = Some(shown.to_vec());
         build.built = Some(generation);
         build.waiting = None;
@@ -379,7 +388,8 @@ fn rebuild_the_prop(
     build.built = Some(generation);
     // Bevy's `Instant`, not the standard library's, which panics on wasm.
     let started = Instant::now();
-    build.evaluated = crate::prop::feature::evaluate(shown);
+    let previous = std::mem::take(&mut build.evaluated.resolved);
+    build.evaluated = crate::prop::feature::evaluate_after(shown, &previous);
     build.bounds = build.evaluated.bounds();
     build.triangles = build.evaluated.triangle_count();
     build.cost = started.elapsed();
@@ -492,12 +502,13 @@ fn draw_the_bench(
     // that is drawn too.
     let about = editor
         .primary_feature(&build.evaluated)
-        .and_then(|id| editor.doc().feature(id))
+        // The resolved copy, where an expression has its value.
+        .and_then(|id| build.evaluated.resolved.iter().find(|feature| feature.id == id).or_else(|| editor.doc().feature(id)))
         .and_then(|feature| match &feature.op {
             FeatureOp::Revolve { axis, .. } | FeatureOp::Pattern { along: PatternKind::Radial { axis, .. }, .. } => {
                 Some((axis.clone(), None))
             }
-            FeatureOp::Rotate { axis, degrees, .. } => Some((axis.clone(), Some(*degrees))),
+            FeatureOp::Rotate { axis, degrees, .. } => Some((axis.clone(), degrees.value())),
             FeatureOp::Pattern { along: PatternKind::Linear { direction, .. }, .. } => direction.curve().cloned().map(|curve| (curve, None)),
             _ => None,
         });
@@ -888,7 +899,7 @@ mod tests {
         let doc = {
             let mut doc = crate::prop::document::PropDoc::new("box");
             doc.push(crate::prop::feature::FeatureOp::Primitive {
-                shape: crate::prop::solid::Shape::Box { size: [0.1; 3] },
+                shape: crate::prop::solid::Shape::boxed([0.1; 3]),
                 placement: crate::prop::profile::Placement::default(),
                 surface: crate::prop::surface::Surface::default(),
             });
@@ -902,7 +913,7 @@ mod tests {
         use crate::prop::feature::{BodyRef, BooleanOp, FeatureOp};
         use crate::prop::tool::{Task, Tool};
         let cube = |x: f32| FeatureOp::Primitive {
-            shape: crate::prop::solid::Shape::Box { size: [0.1; 3] },
+            shape: crate::prop::solid::Shape::boxed([0.1; 3]),
             placement: crate::prop::profile::Placement::at(x, 0.0, 0.0),
             surface: crate::prop::surface::Surface::default(),
         };

@@ -8,6 +8,7 @@ title_special = "{ game } Grackle Level Editor"
 meters = " m"
 seconds = " s"
 degrees = "°"
+times = "×"
 
 [viewport]
 free = "Freecam"
@@ -1957,6 +1958,9 @@ more = "Pick more, or Done"
 axis = "{ axis } axis"
 
 [prop.inspector]
+axis_x = "X"
+axis_y = "Y"
+axis_z = "Z"
 nothing = "Nothing selected."
 picked = "{ count } selected"
 on_body = "On"

@@ -1237,7 +1237,7 @@ mod tests {
     fn adopt_pickup(app: &mut App, style: PickupStyle) {
         let mut doc = crate::prop::document::PropDoc::new("hovering");
         doc.push(crate::prop::feature::FeatureOp::Primitive {
-            shape: crate::prop::solid::Shape::Box { size: [0.2; 3] },
+            shape: crate::prop::solid::Shape::boxed([0.2; 3]),
             placement: Default::default(),
             surface: Default::default(),
         });
@@ -1269,7 +1269,7 @@ mod tests {
         app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_millis(100)));
         let mut doc = crate::prop::document::PropDoc::new("fan");
         let blade = doc.push(crate::prop::feature::FeatureOp::Primitive {
-            shape: crate::prop::solid::Shape::Box { size: [0.6, 0.02, 0.1] },
+            shape: crate::prop::solid::Shape::boxed([0.6, 0.02, 0.1]),
             placement: Default::default(),
             surface: Default::default(),
         });
@@ -1413,8 +1413,8 @@ mod tests {
         for roles in [vec![ColliderRole::Solid, ColliderRole::Shots], vec![ColliderRole::Solid], vec![ColliderRole::Trigger]] {
             doc.push(FeatureOp::Collider {
                 roles: roles.into_iter().collect(),
-                shape: ColliderShape::Box { size: [0.5; 3] },
-                placement: crate::prop::profile::Placement { origin: [0.0, 0.25, 0.0], rotation: [0.0, 0.5, 0.0] },
+                shape: ColliderShape::boxed([0.5; 3]),
+                placement: crate::prop::profile::Placement::new([0.0, 0.25, 0.0], [0.0, 0.5, 0.0]),
             });
         }
         adopt(&mut app, "rack", &doc);

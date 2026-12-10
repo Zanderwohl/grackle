@@ -17,11 +17,13 @@ pub struct Look {
     suffix: String,
     range: RangeInclusive<f64>,
     scale: f64,
+    /// The smallest step a drag lands on, in shown units.
+    finest: f64,
 }
 
 impl Default for Look {
     fn default() -> Self {
-        Look { suffix: String::new(), range: f64::NEG_INFINITY..=f64::INFINITY, scale: 1.0 }
+        Look { suffix: String::new(), range: f64::NEG_INFINITY..=f64::INFINITY, scale: 1.0, finest: 0.1 }
     }
 }
 
@@ -38,6 +40,12 @@ impl Look {
 
     pub fn within(self, range: RangeInclusive<f32>) -> Self {
         self.range(*range.start() as f64..=*range.end() as f64)
+    }
+
+    /// The smallest step a drag lands on; 0.1 unless set.
+    pub fn finest(mut self, finest: f64) -> Self {
+        self.finest = finest;
+        self
     }
 
     pub fn scale(mut self, scale: f64) -> Self {
@@ -129,6 +137,16 @@ impl Parts for Vec2 {
     }
 }
 
+impl Parts for Vec3 {
+    fn parts(&self) -> Vec<f64> {
+        self.to_array().iter().map(|part| *part as f64).collect()
+    }
+
+    fn from_parts(parts: &[f64]) -> Self {
+        Vec3::new(parts[0] as f32, parts[1] as f32, parts[2] as f32)
+    }
+}
+
 impl Parts for RadiansXyz {
     fn parts(&self) -> Vec<f64> {
         self.0.to_array().iter().map(|radians| radians.to_degrees() as f64).collect()
@@ -141,14 +159,14 @@ impl Parts for RadiansXyz {
 
 /// Shown units per pixel dragged: 0.1 up to 10, then a hundredth of the value, so each decade
 /// drags ten times as fast as the one below it.
-pub fn drag_rate(shown: f64) -> f64 {
-    (shown.abs() / 100.0).max(0.1)
+pub fn drag_rate(shown: f64, finest: f64) -> f64 {
+    (shown.abs() / 100.0).max(finest)
 }
 
-/// The step a dragged number lands on: the decade of `rate`, never finer than 0.1, or 1 for a
+/// The step a dragged number lands on: the decade of `rate`, never finer than `finest`, or 1 for a
 /// whole number.
-pub fn grain(rate: f64, whole: bool) -> f64 {
-    let grain = 10f64.powf(rate.log10().floor()).max(0.1);
+pub fn grain(rate: f64, finest: f64, whole: bool) -> f64 {
+    let grain = 10f64.powf(rate.log10().floor()).max(finest);
     if whole { grain.max(1.0) } else { grain }
 }
 
@@ -213,9 +231,9 @@ fn number_box(ui: &mut egui::Ui, text: &str, value: Option<f64>, whole: bool, lo
     }
     // The unrounded position, kept between frames so slow drags still add up.
     let mut precise = ui.data(|data| data.get_temp::<f64>(precise_id)).unwrap_or(value);
-    precise = look.clamp(precise + response.drag_delta().x as f64 * drag_rate(precise));
+    precise = look.clamp(precise + response.drag_delta().x as f64 * drag_rate(precise, look.finest));
     ui.data_mut(|data| data.insert_temp(precise_id, precise));
-    let grain = grain(drag_rate(precise), whole);
+    let grain = grain(drag_rate(precise, look.finest), look.finest, whole);
     let landed = unsigned_zero(look.clamp((precise / grain).round() * grain));
     (landed != value).then_some(Edit::Dragged(landed))
 }
@@ -374,13 +392,14 @@ mod tests {
 
     #[test]
     fn each_decade_drags_ten_times_as_fast_and_never_finer_than_a_tenth() {
-        assert_eq!(drag_rate(0.0), 0.1);
-        assert_eq!(drag_rate(5.0), 0.1);
-        assert!((drag_rate(1000.0) / drag_rate(100.0) - 10.0).abs() < 1e-9);
-        assert_eq!(grain(drag_rate(3.0), false), 0.1);
-        assert_eq!(grain(drag_rate(250.0), false), 1.0);
-        assert_eq!(grain(drag_rate(40_000.0), false), 100.0);
-        assert_eq!(grain(drag_rate(3.0), true), 1.0);
+        assert_eq!(drag_rate(0.0, 0.1), 0.1);
+        assert_eq!(drag_rate(5.0, 0.1), 0.1);
+        assert!((drag_rate(1000.0, 0.1) / drag_rate(100.0, 0.1) - 10.0).abs() < 1e-9);
+        assert_eq!(grain(drag_rate(3.0, 0.1), 0.1, false), 0.1);
+        assert_eq!(grain(drag_rate(250.0, 0.1), 0.1, false), 1.0);
+        assert_eq!(grain(drag_rate(40_000.0, 0.1), 0.1, false), 100.0);
+        assert_eq!(grain(drag_rate(3.0, 0.1), 0.1, true), 1.0);
+        assert_eq!(grain(drag_rate(0.02, 0.001), 0.001, false), 0.001, "a prop's centimeters");
     }
 
     #[test]

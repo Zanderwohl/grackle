@@ -7,6 +7,7 @@
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::field::{Field, RadiansXyz};
 use crate::common::rotation::quat_from_euler;
 pub use crate::common::triangulate::triangulate;
 
@@ -28,28 +29,58 @@ pub fn sides(requested: u32) -> u32 {
 
 /// A sketch plane. Its normal is local `+Z`, the direction an extrusion
 /// travels; a revolve spins about local `+Y`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Placement {
     /// In the prop's own space.
-    #[serde(default, with = "crate::prop::nice_f32::array")]
-    pub origin: [f32; 3],
-    /// Euler angles in radians, in axis order, as [`crate::common::rotation`]
-    /// defines them.
-    #[serde(default, with = "crate::prop::nice_f32::array")]
-    pub rotation: [f32; 3],
+    #[serde(default)]
+    pub origin: Field<Vec3>,
+    /// Euler angles in axis order, as [`crate::common::rotation`] defines them: radians written
+    /// as a number, degrees from an expression.
+    #[serde(default)]
+    pub rotation: Field<RadiansXyz>,
 }
 
 impl Placement {
     pub fn at(x: f32, y: f32, z: f32) -> Self {
-        Self { origin: [x, y, z], rotation: [0.0; 3] }
+        Self { origin: Field::of(&Vec3::new(x, y, z)), rotation: Field::default() }
+    }
+
+    /// Euler angles in radians.
+    pub fn new(origin: [f32; 3], euler: [f32; 3]) -> Self {
+        Self { origin: Field::of(&Vec3::from_array(origin)), rotation: Field::of(&RadiansXyz(Vec3::from_array(euler))) }
     }
 
     pub fn origin(&self) -> Vec3 {
-        Vec3::from_array(self.origin)
+        self.origin.get()
+    }
+
+    /// The Euler angles in radians.
+    pub fn euler(&self) -> Vec3 {
+        self.rotation.get().0
     }
 
     pub fn rotation(&self) -> Quat {
-        quat_from_euler(Vec3::from_array(self.rotation))
+        quat_from_euler(self.euler())
+    }
+
+    pub fn set_origin(&mut self, origin: Vec3) {
+        self.origin = Field::of(&origin);
+    }
+
+    pub fn set_euler(&mut self, euler: Vec3) {
+        self.rotation = Field::of(&RadiansXyz(euler));
+    }
+
+    pub fn reads_expressions(&self) -> bool {
+        self.origin.expression().is_some() || self.rotation.expression().is_some()
+    }
+
+    pub fn fields(&self) -> [&dyn crate::common::field::AnyField; 2] {
+        [&self.origin, &self.rotation]
+    }
+
+    pub fn fields_mut(&mut self) -> [&mut dyn crate::common::field::AnyField; 2] {
+        [&mut self.origin, &mut self.rotation]
     }
 
     pub fn transform(&self) -> Transform {

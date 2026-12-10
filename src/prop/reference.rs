@@ -457,18 +457,18 @@ mod tests {
     }
 
     fn cube(id: u32, size: f32, at: Vec3) -> PropFeature {
-        primitive(id, Shape::Box { size: [size; 3] }, at)
+        primitive(id, Shape::boxed([size; 3]), at)
     }
 
     /// Fails if a generator's outline drifts from the solid it describes.
     #[test]
     fn every_primitives_outline_lies_on_its_surface() {
         let shapes = [
-            Shape::Box { size: [0.3, 0.4, 0.5] },
-            Shape::Prism { sides: 8, radius: 0.2, height: 0.6 },
-            Shape::Cone { sides: 6, radius: 0.2, height: 0.5 },
-            Shape::Sphere { sides: 8, rings: 5, radius: 0.25 },
-            Shape::Wedge { size: [0.3, 0.3, 0.2] },
+            Shape::boxed([0.3, 0.4, 0.5]),
+            Shape::prism(8, 0.2, 0.6),
+            Shape::cone(6, 0.2, 0.5),
+            Shape::sphere(8, 5, 0.25),
+            Shape::wedge([0.3, 0.3, 0.2]),
         ];
         for shape in shapes {
             let solid = shape.solid(Surface::default());
@@ -516,7 +516,7 @@ mod tests {
         );
         let evaluated = evaluate(&[cube(0, 0.2, Vec3::ZERO), cube(1, 0.1, Vec3::splat(0.1)), drilled]);
         // The target's +X+Y+Z corner, inside the tool.
-        let outline = Shape::Box { size: [0.2; 3] }.outline();
+        let outline = Shape::boxed([0.2; 3]).outline();
         let index = outline.points.iter().position(|p| *p == Vec3::splat(0.1)).unwrap() as u32;
         let cut = GeomRef { element: Element::Point(index), source: Source { feature: PropFeatureId(0), copies: vec![] } };
         assert_eq!(evaluated.locate(&cut), Some(Located::Point(Vec3::splat(0.1))));
@@ -533,7 +533,7 @@ mod tests {
                 FeatureOp::Mirror {
                     targets: vec![BodyRef::whole(PropFeatureId(0))],
                     about: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Yz),
-                    offset: 0.0,
+                    offset: crate::common::field::Field::of(&0.0),
                     keep_original,
                 },
             )
@@ -594,14 +594,14 @@ mod tests {
         let swept = |run| skin(&run, Surface::default()).unwrap().outline;
         let clockwise = [[0.0, 0.0], [0.0, 0.1], [0.1, 0.1], [0.1, 0.0]];
         let outlines = [
-            Shape::Box { size: [0.3, 0.4, 0.5] }.outline(),
-            Shape::Prism { sides: 6, radius: 0.2, height: 0.6 }.outline(),
-            Shape::Wedge { size: [0.3, 0.3, 0.2] }.outline(),
+            Shape::boxed([0.3, 0.4, 0.5]).outline(),
+            Shape::prism(6, 0.2, 0.6).outline(),
+            Shape::wedge([0.3, 0.3, 0.2]).outline(),
             swept(extrusion(points(&clockwise), -0.2, false)),
             // Sectors of a cylinder, which are convex up to half a turn.
             swept(revolution(points(&[[0.0, -0.1], [0.1, -0.1], [0.1, 0.1], [0.0, 0.1]]), 90.0, 6)),
             swept(revolution(points(&[[0.0, -0.1], [0.0, 0.1], [-0.1, 0.1], [-0.1, -0.1]]), -120.0, 6)),
-            Shape::Box { size: [0.3, 0.4, 0.5] }.outline().mirrored(Vec3::new(0.1, 0.0, 0.0), Vec3::X),
+            Shape::boxed([0.3, 0.4, 0.5]).outline().mirrored(Vec3::new(0.1, 0.0, 0.0), Vec3::X),
         ];
         for (n, outline) in outlines.iter().enumerate() {
             let middle = outline.points.iter().sum::<Vec3>() / outline.points.len() as f32;
@@ -636,7 +636,7 @@ mod tests {
     /// any of its facets picks it.
     #[test]
     fn a_click_on_a_sphere_picks_the_band_it_hit() {
-        let ball = primitive(0, Shape::Sphere { sides: 8, rings: 5, radius: 0.2 }, Vec3::ZERO);
+        let ball = primitive(0, Shape::sphere(8, 5, 0.2), Vec3::ZERO);
         let evaluated = evaluate(&[ball]);
         let (body, face) = evaluated.surface_under(Ray3d::new(Vec3::new(0.05, 0.07, 1.0), Dir3::NEG_Z)).unwrap();
         assert_eq!(body.feature, PropFeatureId(0));
@@ -652,7 +652,7 @@ mod tests {
             PropFeatureId(2),
             FeatureOp::Subtract { keep_tools: false, targets: vec![BodyRef::whole(PropFeatureId(0))], tools: vec![BodyRef::whole(PropFeatureId(1))] },
         );
-        let bore = primitive(1, Shape::Box { size: [0.1, 0.1, 0.4] }, Vec3::ZERO);
+        let bore = primitive(1, Shape::boxed([0.1, 0.1, 0.4]), Vec3::ZERO);
         let evaluated = evaluate(&[cube(0, 0.2, Vec3::ZERO), bore, drilled]);
         // Along the bore, just inside its -X wall, aimed at it.
         let ray = Ray3d::new(Vec3::new(0.0, 0.0, 0.0), Dir3::NEG_X);

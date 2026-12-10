@@ -293,7 +293,7 @@ mod tests {
             .iter()
             .find(|feature| feature.name == "Guard opening")
             .and_then(|feature| match &feature.op {
-                FeatureOp::Primitive { placement, .. } => Some(Vec3::from_array(placement.origin)),
+                FeatureOp::Primitive { placement, .. } => Some(placement.origin()),
                 _ => None,
             })
             .expect("the pistol has no guard opening")
