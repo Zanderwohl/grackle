@@ -613,10 +613,7 @@ impl FeatureTrait for FootprintRoom {
             ui.colored_label(BROKEN, self.problem_text(problem));
         }
         let label = get!("editor.features.footprint_room.height");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.height, &label, |ui, value| {
-            ui.label(&label);
-            ui.add(egui::DragValue::new(value).speed(0.05).range(MIN_HEIGHT..=f32::MAX)).changed()
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.height, &label, crate::common::field_edit::Look::meters().within(MIN_HEIGHT..=f32::MAX));
 
         ui.label(get!("editor.features.room.materials"));
         egui::Grid::new("footprint_materials").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {

@@ -196,8 +196,11 @@ Map editor
 - [x] A never-resolved feature is not stood up.
 - [x] A field reading a variable whose row failed names that row, rather than
       reporting an unknown name.
-- [x] `AxisRef` values as fields. A number is dragged; `=` beside it turns it
-      into an expression, typed with its value shown. A drag writes a number.
+- [x] `AxisRef` values as fields. Every number in a map feature's inspector is
+      one box (`field_edit::number_edit`): a number drags sideways, 0.1 per
+      pixel up to 10 and a hundredth of the value above, landing on steps of
+      that decade; a click types a number or an `=` expression, shown with its
+      value. A drag writes a number. No sliders.
 - [x] Other numbers as fields: footprint heights, light intensity, radius and
       range, pickup respawn and ammo, trigger rates, creeps and walkers, path
       texture, decal size and depth, yaws and rotations, field of view.

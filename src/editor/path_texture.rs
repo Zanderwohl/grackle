@@ -165,9 +165,7 @@ impl FeatureTrait for PathTexture {
             ui.end_row();
             let meters = |ui: &mut egui::Ui, key: &str, field: &mut crate::common::field::Field<f32>| {
                 ui.label(get!(key));
-                let changed = crate::common::field_edit::field_edit(ui, field, "", |ui, value| {
-                    ui.add(egui::DragValue::new(value).range(0.0..=LONGEST).speed(0.01).suffix(" m")).changed()
-                });
+                let changed = crate::common::field_edit::number_field(ui, field, &crate::common::field_edit::Look::meters().within(0.0..=LONGEST));
                 ui.end_row();
                 changed
             };
@@ -175,9 +173,7 @@ impl FeatureTrait for PathTexture {
             changed |= meters(ui, "editor.features.path_texture.feather", &mut self.feather);
             changed |= meters(ui, "editor.features.path_texture.breakup", &mut self.breakup);
             ui.label(get!("editor.features.path_texture.strength"));
-            changed |= crate::common::field_edit::field_edit(ui, &mut self.strength, "", |ui, value| {
-                ui.add(egui::Slider::new(value, 0.0..=1.0)).changed()
-            });
+            changed |= crate::common::field_edit::number_field(ui, &mut self.strength, &crate::common::field_edit::Look::default().range(0.0..=1.0));
             ui.end_row();
             ui.label(get!("editor.features.path_texture.slots"));
             ui.horizontal(|ui| {

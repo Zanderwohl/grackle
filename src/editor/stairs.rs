@@ -144,9 +144,8 @@ impl EditorStairs {
             changed |= ui.selectable_value(&mut style.steps, false, get!("editor.features.stairs.ramp")).changed();
         });
         if style.steps {
-            changed |= ui
-                .add(egui::DragValue::new(&mut style.rise).speed(0.01).range(0.05..=2.0).suffix(get!("editor.features.stairs.meters")).prefix(format!("{}: ", get!("editor.features.stairs.step_height"))))
-                .changed();
+            let look = crate::common::field_edit::Look::default().suffix(get!("editor.features.stairs.meters")).range(0.05..=2.0);
+            changed |= crate::common::field_edit::plain_number(ui, &mut style.rise, &get!("editor.features.stairs.step_height"), look);
             if let Some(steps) = self.shape().steps() {
                 ui.label(get!("editor.features.stairs.step_count", "count", steps.count, "rise", format!("{:.3}", steps.rise), "depth", format!("{:.3}", steps.depth)));
             }
@@ -157,9 +156,8 @@ impl EditorStairs {
             changed |= ui.selectable_value(&mut style.thick, false, get!("editor.features.stairs.thin")).changed();
         });
         if !style.thick {
-            changed |= ui
-                .add(egui::DragValue::new(&mut style.thickness).speed(0.01).range(0.01..=2.0).suffix(get!("editor.features.stairs.meters")).prefix(format!("{}: ", get!("editor.features.stairs.thickness"))))
-                .changed();
+            let look = crate::common::field_edit::Look::default().suffix(get!("editor.features.stairs.meters")).range(0.01..=2.0);
+            changed |= crate::common::field_edit::plain_number(ui, &mut style.thickness, &get!("editor.features.stairs.thickness"), look);
         }
         changed
     }

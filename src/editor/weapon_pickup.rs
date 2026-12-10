@@ -114,19 +114,10 @@ impl FeatureTrait for WeaponPickup {
         changed |= crate::common::field_edit::angle_edit(ui, &mut self.yaw, &get!("editor.features.weapon_pickup.facing"));
 
         let label = get!("editor.features.weapon_pickup.respawn");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.respawn, &label, |ui, value| {
-            ui.add(egui::DragValue::new(value).speed(0.5).range(0.0..=600.0).prefix(format!("{label}: ")).suffix(" s")).changed()
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.respawn, &label, crate::common::field_edit::Look::seconds().range(0.0..=600.0));
 
         let label = get!("editor.features.weapon_pickup.ammo");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.ammo, &label, |ui, value| {
-            let mut percent = *value * 100.0;
-            let changed = ui
-                .add(egui::DragValue::new(&mut percent).speed(1.0).range(0.0..=100.0).prefix(format!("{label}: ")).suffix("%"))
-                .changed();
-            *value = percent / 100.0;
-            changed
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.ammo, &label, crate::common::field_edit::Look::default().suffix("%").scale(100.0).range(0.0..=100.0));
 
         egui::ComboBox::from_label(get!("editor.features.weapon_pickup.style"))
             .selected_text(self.style.name())

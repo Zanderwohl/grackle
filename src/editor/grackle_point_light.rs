@@ -4,7 +4,7 @@ use bevy_egui::egui;
 use serde::{Deserialize, Serialize};
 use crate::common::PointResolutionError;
 use crate::common::field::{AnyField, Field};
-use crate::common::field_edit::field_edit;
+use crate::common::field_edit::{number_edit, Look};
 use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::editor::mirror::Mirroring;
 use crate::get;
@@ -45,13 +45,11 @@ impl FeatureTrait for GracklePointLight {
         ui.separator();
         ui.label(get!("editor.features.grackle_point_light.params"));
         let label = get!("editor.features.grackle_point_light.intensity");
-        changed |= field_edit(ui, &mut self.intensity, &label, |ui, value| {
-            ui.add(egui::Slider::new(value, 0.0..=MAX_INTENSITY).logarithmic(true).smallest_positive(1.0).text(&label)).changed()
-        });
+        changed |= number_edit(ui, &mut self.intensity, &label, Look::default().within(0.0..=MAX_INTENSITY));
         let label = get!("editor.features.grackle_point_light.radius");
-        changed |= field_edit(ui, &mut self.radius, &label, |ui, value| ui.add(egui::Slider::new(value, 0.0..=10.0).text(&label)).changed());
+        changed |= number_edit(ui, &mut self.radius, &label, Look::meters().range(0.0..=10.0));
         let label = get!("editor.features.grackle_point_light.range");
-        changed |= field_edit(ui, &mut self.range, &label, |ui, value| ui.add(egui::Slider::new(value, 0.0..=100.0).text(&label)).changed());
+        changed |= number_edit(ui, &mut self.range, &label, Look::meters().range(0.0..=100.0));
 
         changed
     }

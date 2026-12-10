@@ -14,7 +14,7 @@ use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::editor::editor_room::EditorRoom;
 use crate::editor::mirror::Mirroring;
 use crate::common::field::{AnyField, Field};
-use crate::common::field_edit::field_edit;
+use crate::common::field_edit::{number_edit, Look};
 use crate::get;
 
 pub const TRIGGER_COLOR: Color = Color::srgb(1.0, 0.55, 0.1);
@@ -91,22 +91,11 @@ impl FeatureTrait for EditorTrigger {
         match &mut self.effect {
             Effect::Hurt { per_second } => {
                 let label = get!("editor.features.trigger.per_second");
-                changed |= field_edit(ui, per_second, &label, |ui, value| {
-                    ui.add(egui::DragValue::new(value).speed(1.0).range(1..=1000).prefix(format!("{label}: "))).changed()
-                });
+                changed |= number_edit(ui, per_second, &label, Look::default().range(1.0..=1000.0));
             }
             Effect::Ignite { seconds } => {
                 let label = get!("editor.features.trigger.afterburn");
-                changed |= field_edit(ui, seconds, &label, |ui, value| {
-                    ui.add(
-                        egui::DragValue::new(value)
-                            .speed(0.1)
-                            .range(crate::common::trigger::IGNITE_SECONDS)
-                            .suffix(" s")
-                            .prefix(format!("{label}: ")),
-                    )
-                    .changed()
-                });
+                changed |= number_edit(ui, seconds, &label, Look::seconds().within(crate::common::trigger::IGNITE_SECONDS));
             }
             Effect::Kill => {}
         }

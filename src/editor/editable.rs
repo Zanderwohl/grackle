@@ -2092,34 +2092,7 @@ fn axis_row(ui: &mut egui::Ui, axis_ref: &mut AxisRef, label: &str, has_ref: boo
             }
             changed = true;
         }
-        // A number is dragged; `=` turns it into an expression of itself, and any other text is typed.
-        if axis_ref.field().literal().is_some() {
-            if ui.small_button(get!("editor.point_ref.expression")).clicked() {
-                let text = format!("={}", axis_ref.field().source());
-                axis_ref.field_mut().set_source(text);
-                changed = true;
-            }
-            let mut value = axis_ref.value();
-            if ui.add(egui::Slider::new(&mut value, -100.0..=100.0)
-                .text(label)
-                .clamping(egui::SliderClamping::Never)
-                .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.0 })
-            ).changed() {
-                axis_ref.set_value(value);
-                changed = true;
-            }
-        } else {
-            let mut text = axis_ref.field().source().to_string();
-            let edit = egui::TextEdit::singleline(&mut text).font(egui::TextStyle::Monospace).desired_width(ui.spacing().slider_width);
-            if ui.add(edit).changed() {
-                axis_ref.field_mut().set_source(text);
-                changed = true;
-            }
-            if let Some(value) = axis_ref.field().value() {
-                ui.label(egui::RichText::new(crate::common::expression::show(&birdbrain::Value::Number(value as f64))).monospace().weak());
-            }
-            ui.label(label);
-        }
+        changed |= crate::common::field_edit::number_edit(ui, axis_ref.field_mut(), label, crate::common::field_edit::Look::meters());
     }));
     changed
 }

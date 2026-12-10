@@ -135,12 +135,9 @@ impl FeatureTrait for SpectatorCamera {
 
         ui.separator();
         let label = get!("editor.features.spectator_camera.fov");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.fov, &label, |ui, value| {
-            ui.add(egui::DragValue::new(value).speed(0.5).range(FOV_RANGE).prefix(format!("{label}: ")).suffix("\u{b0}")).changed()
-        });
-        changed |= ui
-            .add(egui::DragValue::new(&mut self.order).speed(1.0).prefix(format!("{}: ", get!("editor.features.spectator_camera.order"))))
-            .changed();
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.fov, &label, crate::common::field_edit::Look::degrees().within(FOV_RANGE));
+        let look = crate::common::field_edit::Look::default().range(0.0..=u32::MAX as f64);
+        changed |= crate::common::field_edit::plain_number(ui, &mut self.order, &get!("editor.features.spectator_camera.order"), look);
 
         ui.separator();
         ui.label(get!("editor.features.spectator_camera.viewers"));

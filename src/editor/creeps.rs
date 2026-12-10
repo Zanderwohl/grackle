@@ -127,7 +127,8 @@ impl Creeps {
             ui.end_row();
             for (index, row) in self.weapons.iter_mut().enumerate() {
                 ui.push_id(index, |ui| {
-                    changed |= ui.add(egui::DragValue::new(&mut row.weight).range(0.0..=1000.0).speed(0.05)).changed();
+                    let look = crate::common::field_edit::Look::default().range(0.0..=1000.0);
+                    changed |= crate::common::field_edit::plain_number(ui, &mut row.weight, "", look);
                     let share = if total > 0.0 { row.weight.max(0.0) / total * 100.0 } else { 0.0 };
                     ui.label(format!("{share:.0}%"));
                     if let Some(Some(pick)) = picker_button(ui, WEAPONS, Some(&row.weapon), None) {
@@ -194,21 +195,13 @@ impl FeatureTrait for Creeps {
             }
         });
         let label = get!("editor.features.creeps.spawn_interval");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.spawn_interval, &label, |ui, value| {
-            ui.add(egui::DragValue::new(value).range(0.1..=600.0).speed(0.1).prefix(format!("{label}: ")).suffix(" s")).changed()
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.spawn_interval, &label, crate::common::field_edit::Look::seconds().range(0.1..=600.0));
         let label = get!("editor.features.creeps.group_size");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.group_size, &label, |ui, value| {
-            ui.add(egui::DragValue::new(value).range(1..=LARGEST_GROUP).speed(0.1).prefix(format!("{label}: "))).changed()
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.group_size, &label, crate::common::field_edit::Look::default().range(1.0..=LARGEST_GROUP as f64));
         let label = get!("editor.features.path_walkers.most");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.most, &label, |ui, value| {
-            ui.add(egui::DragValue::new(value).range(1..=MOST_CREEPS).speed(0.1).prefix(format!("{label}: "))).changed()
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.most, &label, crate::common::field_edit::Look::default().range(1.0..=MOST_CREEPS as f64));
         let label = get!("editor.features.creeps.detour_limit");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.detour_limit, &label, |ui, value| {
-            ui.add(egui::DragValue::new(value).range(0.0..=FURTHEST_DETOUR).speed(0.1).prefix(format!("{label}: ")).suffix(" m")).changed()
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.detour_limit, &label, crate::common::field_edit::Look::meters().within(0.0..=FURTHEST_DETOUR));
         egui::ComboBox::from_label(get!("editor.features.path_walkers.classes")).selected_text(self.order.name()).show_ui(ui, |ui| {
             for (index, order) in ClassOrder::every().into_iter().enumerate() {
                 if index == 2 {

@@ -102,13 +102,9 @@ impl FeatureTrait for PathWalkers {
                 }
             });
         let label = get!("editor.features.path_walkers.every");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.every, &label, |ui, value| {
-            ui.add(egui::DragValue::new(value).range(0.1..=600.0).speed(0.1).prefix(format!("{label}: ")).suffix(" s")).changed()
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.every, &label, crate::common::field_edit::Look::seconds().range(0.1..=600.0));
         let label = get!("editor.features.path_walkers.most");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.most, &label, |ui, value| {
-            ui.add(egui::DragValue::new(value).range(1..=MOST_WALKERS).speed(0.1).prefix(format!("{label}: "))).changed()
-        });
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.most, &label, crate::common::field_edit::Look::default().range(1.0..=MOST_WALKERS as f64));
         egui::ComboBox::from_label(get!("editor.features.path_walkers.classes")).selected_text(self.order.name()).show_ui(ui, |ui| {
             for (index, order) in ClassOrder::every().into_iter().enumerate() {
                 if index == 2 {

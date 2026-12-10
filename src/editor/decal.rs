@@ -62,15 +62,10 @@ impl FeatureTrait for EditorDecal {
         changed |= crate::common::field_edit::rotation_edit(ui, &mut self.rotation);
 
         ui.separator();
-        let meters = |ui: &mut egui::Ui, value: &mut f32, label: String, range: std::ops::RangeInclusive<f32>| {
-            ui.add(egui::DragValue::new(value).speed(0.01).range(range).prefix(format!("{label}: ")).suffix(" m")).changed()
-        };
-        let (width, height) = (get!("editor.features.decal.width"), get!("editor.features.decal.height"));
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.size, &format!("{width} \u{d7} {height}"), |ui, size| {
-            ui.vertical(|ui| meters(ui, &mut size.x, width.clone(), SIZE_RANGE) | meters(ui, &mut size.y, height.clone(), SIZE_RANGE)).inner
-        });
+        let rows = [(0, get!("editor.features.decal.width")), (1, get!("editor.features.decal.height"))];
+        changed |= crate::common::field_edit::parts_edit(ui, &mut self.size, "", &rows, crate::common::field_edit::Look::meters().within(SIZE_RANGE));
         let label = get!("editor.features.decal.depth");
-        changed |= crate::common::field_edit::field_edit(ui, &mut self.depth, &label, |ui, depth| meters(ui, depth, label.clone(), DEPTH_RANGE));
+        changed |= crate::common::field_edit::number_edit(ui, &mut self.depth, &label, crate::common::field_edit::Look::meters().within(DEPTH_RANGE));
 
         ui.separator();
         egui::ComboBox::from_label(get!("editor.features.decal.picture")).selected_text(&self.picture).show_ui(ui, |ui| {
