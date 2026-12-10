@@ -24,6 +24,10 @@ pub struct Row {
     pub name: String,
     /// Without a leading `=`: every row is an expression.
     pub expression: String,
+    /// A prop's row whose value a placement may give; its expression is the default. The map's
+    /// rows are never parameters.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub parameter: bool,
 }
 
 impl Row {
@@ -90,7 +94,7 @@ impl Variables {
 pub fn add_row(rows: &mut Vec<Row>, next_row: &mut u32, name: &str, expression: &str) -> RowId {
     let id = RowId(*next_row);
     *next_row += 1;
-    rows.push(Row { id, name: name.into(), expression: expression.into() });
+    rows.push(Row { id, name: name.into(), expression: expression.into(), parameter: false });
     id
 }
 
@@ -123,7 +127,8 @@ pub fn move_row(rows: &mut Vec<Row>, id: RowId, target: usize) -> bool {
     true
 }
 
-pub fn rows_ui(ui: &mut egui::Ui, rows: &mut Vec<Row>, next_row: &mut u32, shown: &[(RowId, RowShown)]) -> bool {
+/// `parameters` offers each row as a parameter, which only a prop has.
+pub fn rows_ui(ui: &mut egui::Ui, rows: &mut Vec<Row>, next_row: &mut u32, shown: &[(RowId, RowShown)], parameters: bool) -> bool {
     let list = ui.id().with("variables_rows");
     let mut changed = false;
     let mut rects: Vec<(RowId, egui::Rect)> = Vec::new();
@@ -155,6 +160,9 @@ pub fn rows_ui(ui: &mut egui::Ui, rows: &mut Vec<Row>, next_row: &mut u32, shown
             changed |= ui.add(expression).changed();
             if let Some(RowShown::Value(value)) = shown_of(shown, row.id) {
                 ui.label(egui::RichText::new(value).monospace().weak());
+            }
+            if parameters {
+                changed |= ui.checkbox(&mut row.parameter, get!("prop.variables.parameter")).changed();
             }
             if ui.small_button("−").clicked() {
                 remove = Some(row.id);
@@ -199,7 +207,7 @@ impl FeatureTrait for Variables {
     }
 
     fn editor_ui(&mut self, ui: &mut egui::Ui, _: &HashMap<FeatureId, Feature>, _: &[FeatureId], _: &mut Option<String>) -> bool {
-        rows_ui(ui, &mut self.rows, &mut self.next_row, &self.shown)
+        rows_ui(ui, &mut self.rows, &mut self.next_row, &self.shown, false)
     }
 
     fn type_name(&self) -> String {

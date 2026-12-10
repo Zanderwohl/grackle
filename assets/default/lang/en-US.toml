@@ -2172,6 +2172,10 @@ bodies = "{ count } bodies"
 triangles = "{ count } triangles"
 settling = "settling…"
 
+[prop.variables]
+parameter = "Parameter"
+repeated_parameter = "Another parameter above is named { name }, so this one is never given a value."
+
 [prop.problems]
 # Checked on screen rather than assumed. egui's fonts cover Miscellaneous
 # Symbols — `⚠` renders — but not Geometric Shapes, which is what made `▲` and

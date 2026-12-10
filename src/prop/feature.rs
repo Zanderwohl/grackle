@@ -1733,16 +1733,33 @@ pub struct Resolution {
 /// Binds each enabled Variables feature's rows as it comes, and resolves each other feature's
 /// fields against what is bound above it.
 pub fn resolve(features: &[PropFeature], previous: &[PropFeature]) -> Resolution {
+    resolve_with(features, previous, &BTreeMap::new())
+}
+
+/// As [`resolve`], each parameter named in `given` bound to the value given in place of its
+/// default, unless the default resolves to another type.
+pub fn resolve_with(features: &[PropFeature], previous: &[PropFeature], given: &BTreeMap<String, birdbrain::Value>) -> Resolution {
     let inputs = birdbrain::Inputs::default().with_angles(birdbrain::Angles::Degrees);
     let mut bindings = BTreeMap::new();
     // Names whose latest row failed, with that row's name, so what reads one is told which.
     let mut failed: BTreeMap<String, String> = BTreeMap::new();
+    // Parameter names seen so far; a later parameter of the same name is never given a value.
+    let mut parameters: BTreeSet<String> = BTreeSet::new();
     let mut resolution = Resolution { features: Vec::with_capacity(features.len()), rows: Vec::new(), problems: Vec::new() };
     for (index, feature) in features.iter().enumerate() {
         let mut feature = feature.clone();
         let later = &features[index + 1..];
         if let (true, FeatureOp::Variables { rows, .. }) = (feature.enabled, &feature.op) {
-            resolution.rows.push((feature.id, bind_rows(rows, later, &inputs, &mut bindings, &mut failed)));
+            let mut repeated = BTreeSet::new();
+            for row in rows.iter().filter(|row| row.parameter) {
+                let Some(name) = row.defines() else { continue };
+                if !parameters.insert(name.to_string()) {
+                    repeated.insert(row.id);
+                    resolution.problems.push(Problem { feature: feature.id, message: get!("prop.variables.repeated_parameter", "name", name) });
+                }
+            }
+            let given = Given { values: given, repeated: &repeated };
+            resolution.rows.push((feature.id, bind_rows(rows, later, &inputs, &given, &mut bindings, &mut failed)));
         } else if feature.enabled {
             let before = previous.iter().find(|before| before.id == feature.id && same_fields(&before.op, &feature.op));
             let earlier: BTreeMap<(u32, u8), &dyn AnyField> = before
@@ -2283,12 +2300,28 @@ fn build(features: &[PropFeature]) -> Evaluated {
     }
 }
 
+/// Parameter values a placement gives, and the parameter rows whose name an earlier parameter has.
+struct Given<'a> {
+    values: &'a BTreeMap<String, birdbrain::Value>,
+    repeated: &'a BTreeSet<RowId>,
+}
+
+impl Given<'_> {
+    fn of(&self, row: &Row) -> Option<&birdbrain::Value> {
+        match row.parameter && !self.repeated.contains(&row.id) {
+            true => self.values.get(row.defines()?),
+            false => None,
+        }
+    }
+}
+
 /// Binds each row's value in `bindings`, in order. A row that fails binds nothing: it unbinds its
 /// name, so what reads it below is told it failed rather than given an older row's value.
 fn bind_rows(
     rows: &[Row],
     later: &[PropFeature],
     inputs: &birdbrain::Inputs,
+    given: &Given,
     bindings: &mut BTreeMap<String, birdbrain::Bound>,
     failed: &mut BTreeMap<String, String>,
 ) -> Vec<(RowId, RowShown)> {
@@ -2303,6 +2336,11 @@ fn bind_rows(
                     }
                     _ => crate::common::expression::message_in(&row.expression, &error, 1),
                 }),
+            };
+            let value = match (value, given.of(row)) {
+                (Ok(default), Some(given)) if default.ty() == given.ty() => Ok(given.clone()),
+                (Err(_), Some(given)) => Ok(given.clone()),
+                (value, _) => value,
             };
             let shown = match value {
                 Ok(value) => {
@@ -2875,6 +2913,51 @@ mod tests {
         let resolved = resolve(&features, &[]).features;
         remember_values(&mut features, &resolved);
         assert_eq!(resolved_point(&features, 1, corner), Some(Vec2::new(0.0, 0.4)));
+    }
+
+    fn parameter(id: u32, rows: &[(&str, &str, bool)]) -> PropFeature {
+        let (mut table, mut next_row) = (Vec::new(), 0);
+        for (name, expression, parameter) in rows {
+            crate::editor::variables::add_row(&mut table, &mut next_row, name, expression);
+            table.last_mut().unwrap().parameter = *parameter;
+        }
+        PropFeature::new(PropFeatureId(id), FeatureOp::Variables { next_row, rows: table })
+    }
+
+    fn width_given(features: &[PropFeature], given: &[(&str, birdbrain::Value)]) -> Option<f32> {
+        let given: BTreeMap<String, birdbrain::Value> = given.iter().map(|(name, value)| (name.to_string(), value.clone())).collect();
+        let built = build(&resolve_with(features, &[], &given).features);
+        built.bounds_of_bodies(&[BodyRef::whole(PropFeatureId(1))]).map(|(min, max)| max.x - min.x)
+    }
+
+    /// Fails if a placement's value does not replace a parameter's default, or replaces a row that
+    /// is not a parameter or a default of another type.
+    #[test]
+    fn a_given_value_replaces_only_a_parameters_default_of_its_type() {
+        let reader = sized_by(1, "=(side, side, side)");
+        let number = birdbrain::Value::Number(0.5);
+        let as_parameter = [parameter(0, &[("side", "0.3", true)]), reader.clone()];
+        assert!((width_given(&as_parameter, &[]).unwrap() - 0.3).abs() < 1e-5);
+        assert!((width_given(&as_parameter, &[("side", number.clone())]).unwrap() - 0.5).abs() < 1e-5);
+        let text = birdbrain::Value::Text("tall".into());
+        assert!((width_given(&as_parameter, &[("side", text)]).unwrap() - 0.3).abs() < 1e-5, "another type keeps the default");
+        let plain = [parameter(0, &[("side", "0.3", false)]), reader];
+        assert!((width_given(&plain, &[("side", number)]).unwrap() - 0.3).abs() < 1e-5, "not a parameter");
+    }
+
+    /// Fails if a second parameter of one name takes the value given, or goes unreported.
+    #[test]
+    fn a_repeated_parameter_name_is_a_problem_and_keeps_its_own_value() {
+        let features = [
+            parameter(0, &[("side", "0.3", true), ("side", "side * 2", true)]),
+            sized_by(1, "=(side, side, side)"),
+        ];
+        let given = BTreeMap::from([("side".to_string(), birdbrain::Value::Number(0.1))]);
+        let resolution = resolve_with(&features, &[], &given);
+        assert_eq!(resolution.problems.len(), 1, "{:?}", resolution.problems);
+        let built = build(&resolution.features);
+        let width = built.bounds_of_bodies(&[BodyRef::whole(PropFeatureId(1))]).map(|(min, max)| max.x - min.x).unwrap();
+        assert!((width - 0.2).abs() < 1e-5, "the first is given 0.1 and the second doubles it: {width}");
     }
 
     #[test]

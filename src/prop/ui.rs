@@ -2215,7 +2215,7 @@ fn feature_inspector(
             FeatureOp::Variables { next_row, rows } => {
                 let shown = build.evaluated.rows.iter().find(|(id, _)| *id == selected).map_or(&[][..], |(_, shown)| shown);
                 section(ui, "variables", get!("prop.inspector.sections.variables"), |ui| {
-                    changed |= crate::editor::variables::rows_ui(ui, rows, next_row, shown);
+                    changed |= crate::editor::variables::rows_ui(ui, rows, next_row, shown, true);
                 });
             }
             FeatureOp::Material { surface } => {

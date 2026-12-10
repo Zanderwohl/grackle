@@ -408,6 +408,20 @@ impl PropDoc {
         }
     }
 
+    /// The first row of each name marked a parameter, in enabled Variables features, in list order.
+    pub fn parameters(&self) -> Vec<&crate::editor::variables::Row> {
+        let mut seen = std::collections::BTreeSet::new();
+        self.features
+            .iter()
+            .filter(|feature| feature.enabled)
+            .flat_map(|feature| match &feature.op {
+                FeatureOp::Variables { rows, .. } => rows.as_slice(),
+                _ => &[],
+            })
+            .filter(|row| row.parameter && row.defines().is_some_and(|name| seen.insert(name)))
+            .collect()
+    }
+
     /// A node per feature, or per row of a Variables feature: a feature depends on what it names
     /// and on the rows defining what its fields read. A hand-edited file can repeat an id or name a
     /// feature as its own operand; `Plan` refuses a repeated key, and a self-reference underflows the
@@ -1324,6 +1338,26 @@ mod tests {
             *field = crate::common::field::Field::new(size);
         }
         id
+    }
+
+    /// Fails if a parameter's mark is lost in the file, or a repeated name is listed twice.
+    #[test]
+    fn parameters_round_trip_and_are_listed_once_per_name() {
+        let mut doc = PropDoc::new("x");
+        let first = variables(&mut doc, &[("height", "1"), ("width", "0.5")]);
+        variables(&mut doc, &[("height", "2")]);
+        for feature in &mut doc.features {
+            if let FeatureOp::Variables { rows, .. } = &mut feature.op {
+                rows.iter_mut().filter(|row| row.name == "height").for_each(|row| row.parameter = true);
+            }
+        }
+        let text = to_text(&doc).unwrap();
+        assert!(text.contains("parameter = true"), "{text}");
+        assert_eq!(parse(&text).unwrap(), doc, "{text}");
+        let listed: Vec<(&str, &str)> = doc.parameters().iter().map(|row| (row.name.as_str(), row.expression.as_str())).collect();
+        assert_eq!(listed, [("height", "1")]);
+        doc.feature_mut(first).unwrap().enabled = false;
+        assert_eq!(doc.parameters().iter().map(|row| row.expression.as_str()).collect::<Vec<_>>(), ["2"]);
     }
 
     /// Fails if a feature can be dragged above the row it reads, or the Variables feature below it.

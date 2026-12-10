@@ -230,6 +230,10 @@ Prop editor
       `legal_range` and the delete warning share.
 
 Prop parameters
-- [ ] Marking a row a parameter.
+- [x] Marking a row a parameter: a checkbox in the prop's Variables table,
+      written `parameter = true`. `PropDoc::parameters` lists the first row of
+      each name; a later one of that name is a Problem and is never given a
+      value. `feature::resolve_with` binds given values in place of their
+      defaults, unless the default resolves to another type.
 - [ ] Parameter fields on the map's `Prop` feature.
 - [ ] `PropCache` keyed by parameter values; colliders per instance's bake.
