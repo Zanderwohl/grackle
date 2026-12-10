@@ -217,7 +217,13 @@ Prop editor
       resolved copy (`evaluate_after`), so a typo keeps the last value, and a
       field that never had one disables its feature with a Problem. A feature
       placed or sized by an expression has no drag handles.
-- [ ] Sketch points as fields.
+- [x] Sketch points as fields: each point's x and y, and a circle's radius.
+      A move writes only the axes that hold numbers, so a point with one
+      expression axis still drags along the other. Last values are matched by
+      point and circle id. Each build copies what the expressions came to onto
+      the document's own fields (`remember_values`), which the open sketch's
+      drawing and tools read. Expressions read Variables rows, not other
+      points; points made by tools hold numbers.
 - [ ] Reordering and delete warnings on the plan.
 
 Prop parameters

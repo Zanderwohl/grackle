@@ -300,7 +300,7 @@ pub fn arrange(sketch: &Sketch) -> Arrangement {
     let mut vertices: Vec<Vec2> = Vec::new();
     let mut vertex_of: Vec<(SketchId, usize)> = Vec::new();
     for point in &sketch.points {
-        let at = Vec2::from_array(point.at);
+        let at = point.pos();
         match vertices.iter().position(|v| v.distance(at) < TOLERANCE) {
             Some(existing) => {
                 let first = vertex_of.iter().find(|(_, v)| *v == existing).map(|(id, _)| *id);
@@ -730,7 +730,7 @@ mod tests {
         let before = arrange(&sketch);
         let overlap = before.region_at(Vec2::splat(1.5)).unwrap().name.clone();
 
-        sketch.points[6].at = [3.5, 3.2];
+        sketch.points[6].place(Vec2::new(3.5, 3.2));
         let after = arrange(&sketch);
         let found = after.find(&overlap).expect("the overlap is still there");
         assert!(found.contains(Vec2::splat(1.5)));
@@ -865,7 +865,7 @@ mod tests {
 
         let right = rectangle[1];
         let (corner, on_right) = (Vec2::new(2.0, 0.0), Vec2::new(2.0, 1.0));
-        let corner_point = sketch.points.iter().find(|p| Vec2::from_array(p.at) == corner).unwrap().id;
+        let corner_point = sketch.points.iter().find(|p| p.pos() == corner).unwrap().id;
         let out = sketch.add_point(Vec2::new(3.0, 0.0));
         let up = sketch.add_point(Vec2::new(3.0, 1.0));
         let back = sketch.add_point(on_right);

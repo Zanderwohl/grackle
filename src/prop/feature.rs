@@ -525,6 +525,7 @@ impl FeatureOp {
             FeatureOp::Collider { shape, placement, .. } => shape.fields().into_iter().chain(placement.fields()).collect(),
             FeatureOp::Transform { by, .. } => by.fields().to_vec(),
             FeatureOp::Plane { def } => def.fields(),
+            FeatureOp::Sketch { sketch, .. } => sketch.fields().into_iter().map(|(_, field)| field).collect(),
             FeatureOp::Loft { .. }
             | FeatureOp::Union { .. }
             | FeatureOp::Subtract { .. }
@@ -533,7 +534,6 @@ impl FeatureOp {
             | FeatureOp::Delete { .. }
             | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
-            | FeatureOp::Sketch { .. }
             | FeatureOp::Material { .. }
             | FeatureOp::Variables { .. } => Vec::new(),
         }
@@ -556,6 +556,7 @@ impl FeatureOp {
             FeatureOp::Collider { shape, placement, .. } => shape.fields_mut().into_iter().chain(placement.fields_mut()).collect(),
             FeatureOp::Transform { by, .. } => by.fields_mut().into_iter().collect(),
             FeatureOp::Plane { def } => def.fields_mut(),
+            FeatureOp::Sketch { sketch, .. } => sketch.fields_mut().into_iter().map(|(_, field)| field).collect(),
             FeatureOp::Loft { .. }
             | FeatureOp::Union { .. }
             | FeatureOp::Subtract { .. }
@@ -564,9 +565,17 @@ impl FeatureOp {
             | FeatureOp::Delete { .. }
             | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
-            | FeatureOp::Sketch { .. }
             | FeatureOp::Material { .. }
             | FeatureOp::Variables { .. } => Vec::new(),
+        }
+    }
+
+    /// What finds each of [`Self::expression_fields`] in another copy of this feature: a sketch's
+    /// by point or circle id, so adding a point moves no other point's last value; the rest by place.
+    fn field_keys(&self) -> Vec<(u32, u8)> {
+        match self {
+            FeatureOp::Sketch { sketch, .. } => sketch.fields().into_iter().map(|((id, slot), _)| (id.0, slot)).collect(),
+            _ => (0..self.expression_fields().len() as u32).map(|place| (place, 0)).collect(),
         }
     }
 
@@ -1736,14 +1745,17 @@ pub fn resolve(features: &[PropFeature], previous: &[PropFeature]) -> Resolution
             resolution.rows.push((feature.id, bind_rows(rows, later, &inputs, &mut bindings, &mut failed)));
         } else if feature.enabled {
             let before = previous.iter().find(|before| before.id == feature.id && same_fields(&before.op, &feature.op));
-            let earlier = before.map(|before| before.op.expression_fields()).unwrap_or_default();
+            let earlier: BTreeMap<(u32, u8), &dyn AnyField> = before
+                .map(|before| before.op.field_keys().into_iter().zip(before.op.expression_fields()).collect())
+                .unwrap_or_default();
             let scope = birdbrain::Scope::new(&inputs, &bindings);
             let mut problem = None;
+            let keys = feature.op.field_keys();
             let mut fields = feature.op.expression_fields_mut();
-            for (at, field) in fields.iter_mut().enumerate() {
+            for (key, field) in keys.iter().zip(fields.iter_mut()) {
                 if let Err(error) = field.update_in(&scope) {
                     problem.get_or_insert_with(|| field_problem(field.reads(), &error, &failed, later));
-                    if let Some(earlier) = earlier.get(at) {
+                    if let Some(earlier) = earlier.get(key) {
                         field.fall_back_on(*earlier);
                     }
                 }
@@ -1757,6 +1769,21 @@ pub fn resolve(features: &[PropFeature], previous: &[PropFeature]) -> Resolution
         resolution.features.push(feature);
     }
     resolution
+}
+
+/// Copies each value in `resolved` onto the field in `features` holding the same text, so code
+/// reading the document (the open sketch's tools and drawing) sees what an expression came to.
+pub fn remember_values(features: &mut [PropFeature], resolved: &[PropFeature]) {
+    for feature in features {
+        let Some(done) = resolved.iter().find(|done| done.id == feature.id && same_fields(&done.op, &feature.op)) else { continue };
+        let values: BTreeMap<(u32, u8), &dyn AnyField> = done.op.field_keys().into_iter().zip(done.op.expression_fields()).collect();
+        let keys = feature.op.field_keys();
+        for (key, field) in keys.iter().zip(feature.op.expression_fields_mut()) {
+            if let Some(value) = values.get(key) {
+                field.carry_from(*value);
+            }
+        }
+    }
 }
 
 /// Whether `a` and `b` list the same fields in the same places, so one's last values can stand
@@ -2796,6 +2823,58 @@ mod tests {
         let fresh = evaluate(&typo);
         assert_eq!(width(&fresh), None, "never resolved, so not built");
         assert_eq!(fresh.problems.len(), 1, "{:?}", fresh.problems);
+    }
+
+    fn sketched(id: u32, sketch: Sketch) -> PropFeature {
+        PropFeature::new(PropFeatureId(id), FeatureOp::Sketch { on: PlaneRef::Origin(OriginPlane::Xy), sketch })
+    }
+
+    fn resolved_point(features: &[PropFeature], sketch: u32, point: SketchId) -> Option<Vec2> {
+        let found = features.iter().find(|feature| feature.id == PropFeatureId(sketch))?;
+        let FeatureOp::Sketch { sketch, .. } = &found.op else { return None };
+        sketch.point(point).filter(|_| found.enabled)
+    }
+
+    /// Fails if a sketch's last values are matched by place: a point added at the front would
+    /// hand its neighbor's last value to a typo.
+    #[test]
+    fn a_sketch_point_reads_a_variable_and_keeps_its_last_value_by_id() {
+        let mut sketch = Sketch::default();
+        let corner = sketch.add_point(Vec2::new(0.1, 0.2));
+        sketch.points[0].at[0] = crate::common::field::Field::new("=w / 2");
+        let rows = variables(0, &[("w", "0.6")]);
+        let good = resolve(&[rows.clone(), sketched(1, sketch.clone())], &[]).features;
+        assert_eq!(resolved_point(&good, 1, corner), Some(Vec2::new(0.3, 0.2)));
+
+        sketch.points.insert(0, crate::prop::sketch::SketchPoint::new(SketchId(99), Vec2::new(5.0, 5.0)));
+        sketch.points[1].at[0] = crate::common::field::Field::new("=w /");
+        let typo = resolve(&[rows.clone(), sketched(1, sketch.clone())], &good);
+        assert_eq!(resolved_point(&typo.features, 1, corner), Some(Vec2::new(0.3, 0.2)));
+        assert_eq!(typo.problems.len(), 1, "{:?}", typo.problems);
+
+        assert_eq!(resolved_point(&resolve(&[rows, sketched(1, sketch)], &[]).features, 1, corner), None, "never resolved");
+    }
+
+    #[test]
+    fn moving_a_sketch_point_keeps_its_expression() {
+        let mut point = crate::prop::sketch::SketchPoint::new(SketchId(1), Vec2::ZERO);
+        point.at[0] = crate::common::field::Field::new("=w");
+        point.place(Vec2::new(4.0, 0.5));
+        assert_eq!(point.at[0].source(), "=w");
+        assert_eq!(point.at[1].literal(), Some(0.5));
+    }
+
+    /// Fails if the document's copy is not told what its expressions came to, which the open
+    /// sketch's drawing and tools read.
+    #[test]
+    fn the_document_remembers_what_its_expressions_came_to() {
+        let mut sketch = Sketch::default();
+        let corner = sketch.add_point(Vec2::ZERO);
+        sketch.points[0].at[1] = crate::common::field::Field::new("=w");
+        let mut features = vec![variables(0, &[("w", "0.4")]), sketched(1, sketch)];
+        let resolved = resolve(&features, &[]).features;
+        remember_values(&mut features, &resolved);
+        assert_eq!(resolved_point(&features, 1, corner), Some(Vec2::new(0.0, 0.4)));
     }
 
     #[test]

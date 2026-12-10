@@ -37,7 +37,7 @@ use crate::prop::plane::{OriginPlane, PickedPlane, Plane, PlaneRef};
 use crate::prop::reference::{Element, GeomRef, Located};
 use crate::prop::region::{Arrangement, Region};
 use crate::prop::curve::clamped_knots;
-use crate::prop::sketch::{Sketch, SketchEntity, SketchId};
+use crate::prop::sketch::{Sketch, SketchEntity, SketchId, SketchPoint};
 use crate::prop::sketch_edit::{sketch_of, sketch_of_mut, SketchPick, SketchSession, SketchTool};
 use crate::common::class::Class;
 use crate::common::rotation::{aim_and_spin, euler_from_quat, from_aim_and_spin};
@@ -1361,7 +1361,7 @@ fn sketch_inspector(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSe
     if session.picks.is_empty() {
         return;
     }
-    let mut moved: Option<(SketchId, Vec2)> = None;
+    let mut moved: Option<SketchPoint> = None;
     let mut edited: Option<SketchEntity> = None;
     let mut dropped = None;
     section(ui, "sketch_picks", get!("prop.inspector.picked", "count", session.picks.len()), |ui| {
@@ -1370,12 +1370,13 @@ fn sketch_inspector(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSe
                 match *pick {
                     SketchPick::Point(point) => {
                         ui.label(get!("prop.sketch.point", "id", point));
-                        if let Some(at) = sketch.point(point) {
-                            let mut edited = at;
-                            ui.add(egui::DragValue::new(&mut edited.x).speed(0.001).suffix(" m"));
-                            ui.add(egui::DragValue::new(&mut edited.y).speed(0.001).suffix(" m"));
-                            if edited != at {
-                                moved = Some((point, edited));
+                        if let Some(found) = sketch.points.iter().find(|found| found.id == point) {
+                            let mut edited = found.clone();
+                            let [x, y] = &mut edited.at;
+                            let mut changed = crate::common::field_edit::number_edit(ui, x, &get!("prop.inspector.axis_x"), prop_meters());
+                            changed |= crate::common::field_edit::number_edit(ui, y, &get!("prop.inspector.axis_y"), prop_meters());
+                            if changed {
+                                moved = Some(edited);
                             }
                         }
                     }
@@ -1395,10 +1396,10 @@ fn sketch_inspector(ui: &mut Ui, editor: &mut PropEditor, session: &mut SketchSe
             });
         }
     });
-    if let Some((point, at)) = moved {
+    if let Some(point) = moved {
         editor.begin_gesture();
         if let Some(sketch) = sketch_of_mut(editor.doc_mut(), id) {
-            sketch.move_point(point, at);
+            sketch.set_point(point);
         }
     }
     if let Some(entity) = edited {
@@ -1441,8 +1442,7 @@ fn entity_row(ui: &mut Ui, sketch: &Sketch, entity: &SketchEntity) -> Option<Ske
                 changed |= ui.checkbox(clockwise, get!("prop.sketch.clockwise")).changed();
             }
             SketchEntity::Circle { radius, .. } => {
-                changed |= drag(ui, get!("prop.inspector.radius"), radius, 0.001, "m");
-                *radius = radius.max(MIN_EXTENT);
+                changed |= crate::common::field_edit::number_edit(ui, radius, &get!("prop.inspector.radius"), prop_meters().range(MIN_EXTENT as f64..=f64::MAX));
             }
             SketchEntity::Nurbs { degree, points, weights, knots, .. } => {
                 let most = points.len().saturating_sub(1).max(1) as u32;

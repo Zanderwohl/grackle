@@ -934,6 +934,11 @@ impl PropEditor {
         self.dirty = false;
     }
 
+    /// Not an edit: a field's value is not part of its equality, and nothing is undone or dirtied.
+    pub fn remember_values(&mut self, resolved: &[PropFeature]) {
+        crate::prop::feature::remember_values(&mut self.doc.features, resolved);
+    }
+
     pub fn opened(&self) -> u64 {
         self.opened
     }
@@ -1227,6 +1232,20 @@ mod tests {
         doc.push(FeatureOp::Variables { next_row, rows });
         doc.push(FeatureOp::default());
         let text = to_text(&doc).unwrap();
+        assert_eq!(parse(&text).unwrap(), doc, "{text}");
+    }
+
+    #[test]
+    fn a_sketch_point_with_an_expression_round_trips() {
+        let mut doc = PropDoc::new("x");
+        let mut sketch = crate::prop::sketch::Sketch::default();
+        sketch.add_point(Vec2::new(0.1, 0.2));
+        sketch.points[0].at[0] = crate::common::field::Field::new("=w / 2");
+        let circle_center = sketch.add_point(Vec2::ZERO);
+        sketch.add_circle(circle_center, 0.05);
+        doc.push(FeatureOp::Sketch { on: crate::prop::plane::PlaneRef::Origin(crate::prop::plane::OriginPlane::Xy), sketch });
+        let text = to_text(&doc).unwrap();
+        assert!(text.contains("\"=w / 2\","), "{text}");
         assert_eq!(parse(&text).unwrap(), doc, "{text}");
     }
 

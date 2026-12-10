@@ -598,7 +598,7 @@ fn candidates_under<'a, P: Fn(Vec3) -> Option<Vec2>>(
         Box::new(move || {
             let points = evaluated.sketches.iter().flat_map(|placed| {
                 placed.sketch.points.iter().map(|point| {
-                    let at = placed.world(Vec2::from(point.at));
+                    let at = placed.world(point.pos());
                     (Pick::SketchPoint { sketch: placed.id, point: point.id }, at)
                 })
             });

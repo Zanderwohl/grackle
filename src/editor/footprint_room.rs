@@ -447,7 +447,7 @@ impl FootprintRoom {
             points: self
                 .resolved_corners
                 .iter()
-                .map(|(id, at)| SketchPoint { id: *id, at: (*at - origin).to_array() })
+                .map(|(id, at)| SketchPoint::new(*id, *at - origin))
                 .collect(),
             entities: self
                 .lines

@@ -523,7 +523,7 @@ fn nearest_face_on(plane: &crate::prop::plane::Plane, center: Vec3, distance: f3
 /// The middle of a sketch's points and how far they reach from it, in its
 /// plane; an empty sketch is a weapon-sized patch round the plane's origin.
 fn extent(sketch: &Sketch) -> (Vec2, f32) {
-    let points: Vec<Vec2> = sketch.points.iter().map(|point| Vec2::from_array(point.at)).collect();
+    let points: Vec<Vec2> = sketch.points.iter().map(|point| point.pos()).collect();
     let Some((min, max)) = points
         .iter()
         .copied()
@@ -543,7 +543,7 @@ const WIDEST_REFERENCE: f32 = 10.0;
 /// size of the face or prop it is drawn on.
 fn framing(sketch: &Sketch, reference: &[Vec2]) -> (Vec2, f32) {
     let own = extent(sketch);
-    let points = sketch.points.iter().map(|point| Vec2::from_array(point.at)).chain(reference.iter().copied());
+    let points = sketch.points.iter().map(|point| point.pos()).chain(reference.iter().copied());
     let Some((min, max)) = points.map(|p| (p, p)).reduce(|(min, max), (p, _)| (min.min(p), max.max(p))) else {
         return own;
     };
@@ -687,7 +687,7 @@ fn edit_the_sketch(
             .sketch
             .points
             .iter()
-            .find(|point| Vec2::from_array(point.at).distance(end) <= SAME_POINT)
+            .find(|point| point.pos().distance(end) <= SAME_POINT)
             .map(|point| point.id);
         cursor = cursor.map(|_| Snapped { at: end, point });
         session.cursor = cursor;
@@ -797,6 +797,7 @@ fn edit_the_sketch(
             if press.dragging
                 && let Some(target) = cursor
                 && placed.sketch.point(point) != Some(target.at)
+                && placed.sketch.points.iter().any(|found| found.id == point && found.at.iter().any(|axis| axis.expression().is_none()))
             {
                 // Only on a real move, or a pointer held still dirties the
                 // document every frame.
@@ -905,7 +906,7 @@ fn snap<P: Fn(Vec3) -> Option<Vec2>>(
         .iter()
         .filter(|point| Some(point.id) != skip)
         .filter_map(|point| {
-            let at = Vec2::from_array(point.at);
+            let at = point.pos();
             Some((point.id, at, pointer.to_point(placed.world(at))?))
         })
         .filter(|(_, _, pixels)| *pixels <= SNAP_PX)
@@ -933,7 +934,7 @@ fn under<P: Fn(Vec3) -> Option<Vec2>>(placed: &PlacedSketch, pointer: &Pointer<P
         .sketch
         .points
         .iter()
-        .filter_map(|point| Some((point.id, pointer.to_point(placed.world(Vec2::from_array(point.at)))?)))
+        .filter_map(|point| Some((point.id, pointer.to_point(placed.world(point.pos()))?)))
         .filter(|(_, pixels)| *pixels <= POINT_PICK_PX)
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(id, _)| SketchPick::Point(id));
@@ -1110,7 +1111,7 @@ fn draw_the_session(
             true => HOVERED,
             false => color_of(pick).unwrap_or(POINT),
         };
-        let at = placed.world(Vec2::from_array(point.at));
+        let at = placed.world(point.pos());
         gizmos.sphere(Isometry3d::from_translation(at), marker / 3.0, color);
     }
     for (id, curve, construction) in placed.sketch.curves() {

@@ -327,7 +327,7 @@ fn settle_the_picks(mut editor: ResMut<PropEditor>, build: Res<PropBuild>, mut s
 
 fn rebuild_the_prop(
     mut commands: Commands,
-    editor: Res<PropEditor>,
+    mut editor: ResMut<PropEditor>,
     time: Res<Time>,
     mut build: ResMut<PropBuild>,
     mut surfaces: ResMut<SurfaceMaterials>,
@@ -353,8 +353,9 @@ fn rebuild_the_prop(
     if !stage.is_empty() && build.input.as_deref().is_some_and(|input| crate::prop::feature::same_geometry(input, shown)) {
         let resolved = crate::prop::feature::resolve(shown, &build.evaluated.resolved).features;
         build.evaluated.colliders = crate::prop::feature::colliders_of(&resolved);
-        build.evaluated.resolved = resolved;
         build.input = Some(shown.to_vec());
+        editor.bypass_change_detection().remember_values(&resolved);
+        build.evaluated.resolved = resolved;
         build.built = Some(generation);
         build.waiting = None;
         return;
@@ -394,6 +395,7 @@ fn rebuild_the_prop(
     build.triangles = build.evaluated.triangle_count();
     build.cost = started.elapsed();
     build.input = Some(shown.to_vec());
+    editor.bypass_change_detection().remember_values(&build.evaluated.resolved);
 
     for entity in &stage {
         commands.entity(entity).despawn();
