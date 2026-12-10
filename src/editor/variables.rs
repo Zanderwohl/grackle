@@ -66,6 +66,15 @@ impl Variables {
         &self.rows
     }
 
+    /// Replaces every row's expression with what `rewrite` makes of it.
+    pub fn rewrite(&mut self, rewrite: &dyn Fn(&str) -> Option<String>) {
+        for row in &mut self.rows {
+            if let Some(renamed) = rewrite(&row.expression) {
+                row.expression = renamed;
+            }
+        }
+    }
+
     pub fn row(&self, id: RowId) -> Option<&Row> {
         self.rows.iter().find(|row| row.id == id)
     }

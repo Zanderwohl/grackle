@@ -160,7 +160,8 @@ pub trait FeatureTrait: Send + Sync {
     fn set_entity(&mut self, entity: Option<Entity>);
     fn apply_to_entity(&mut self, commands: &mut Commands, entity: Entity);
     fn resolve_references(&mut self, features: &HashMap<FeatureId, Feature>);
-    fn parent_ids(&self) -> Vec<FeatureId>;
+    /// Features it names by id, such as a Mirror's sources. A point's base is found from its reads.
+    fn parent_ids(&self) -> Vec<FeatureId> { Vec::new() }
     fn available_point_keys(&self) -> Vec<(String, String)>;
 
     /// Without building the whole list, which the inspector would otherwise do every frame.
@@ -549,14 +550,63 @@ impl FeatureTimeline {
     }
 
     /// A blank or unchanged name changes nothing and returns false.
+    /// Refuses a name another feature or a variable already defines. Every expression reading the
+    /// old name is rewritten to read the new one.
     pub fn rename(&mut self, id: FeatureId, name: &str) -> bool {
         let name = name.trim();
-        let Some(feature) = self.features.get_mut(&id) else { return false };
-        if name.is_empty() || feature.name == name {
+        let Some(old) = self.features.get(&id).map(|feature| feature.name.clone()) else { return false };
+        if name.is_empty() || old == name || self.name_taken(name) {
             return false;
         }
-        feature.name = name.to_owned();
+        // A Mirror reads its copies of this feature under the old name, as `mirror.old[1]`.
+        let mirrors: Vec<String> = self
+            .features
+            .values()
+            .filter(|feature| feature.object.as_mirror().is_some_and(|mirror| mirror.sources().contains(&id)))
+            .map(|feature| feature.name.clone())
+            .collect();
+        let rewrite = |source: &str| {
+            let renamed = birdbrain::rename(source, &old, name, &[]);
+            mirrors.iter().fold(renamed, |text, mirror| {
+                let current = text.as_deref().unwrap_or(source);
+                birdbrain::rename_member(current, mirror, &old, name).or(text)
+            })
+        };
+        for feature in self.features.values_mut() {
+            for field in feature.object.point_refs_mut().into_iter().flat_map(PointRef::fields_mut) {
+                field.rewrite(&rewrite);
+            }
+            for field in feature.object.own_fields_mut() {
+                field.rewrite(&rewrite);
+            }
+            if let Some(variables) = feature.object.variables_mut() {
+                variables.rewrite(&rewrite);
+            }
+        }
+        self.features.get_mut(&id).expect("looked up above").name = name.to_owned();
         true
+    }
+
+    /// `id`'s point `key`, read by name, moved by `offset`.
+    pub fn point(&self, id: FeatureId, key: &str, offset: Vec3) -> PointRef {
+        let mut point = PointRef::on(&self.features, id, key);
+        point.x = AxisRef::relative(offset.x);
+        point.y = AxisRef::relative(offset.y);
+        point.z = AxisRef::relative(offset.z);
+        point
+    }
+
+    /// Whether a feature is called `name`, or a variable row defines it.
+    pub fn name_taken(&self, name: &str) -> bool {
+        self.features.values().any(|feature| {
+            feature.name == name || feature.object.variables().is_some_and(|variables| variables.rows().iter().any(|row| row.defines() == Some(name)))
+        })
+    }
+
+    /// Names more than one feature has, which an expression cannot tell apart.
+    pub fn repeated_names(&self) -> HashSet<&str> {
+        let mut seen = HashSet::new();
+        self.features.values().map(|feature| feature.name.as_str()).filter(|name| !seen.insert(*name)).collect()
     }
 
     /// One undo step, as long as it lands between two checkpoints.
@@ -1073,7 +1123,7 @@ impl FeatureTimeline {
                     Ok(birdbrain::Done::new(()).value(value))
                 }
                 PlanKey::Feature(id) => {
-                    let members = |feature: &Feature| birdbrain::Done::new(()).binding(birdbrain::Bound::Object(feature.object.members()));
+                    let members = |feature: &Feature| birdbrain::Done::new(()).binding(feature.binding());
                     // Bound though not evaluated again, so what reads it after still finds it.
                     if only.is_some_and(|only| !only.contains(&id)) {
                         return Ok(features.get(&id).map_or_else(|| birdbrain::Done::new(()), members));
@@ -1205,6 +1255,7 @@ impl FeatureTimeline {
             if is_active {
                 let selected_idx = selected_idx.unwrap();
                 let field_problem = features.field_problem(selected_id).map(str::to_owned);
+                let repeated_name = features.features.get(&selected_id).is_some_and(|feature| features.repeated_names().contains(feature.name()));
                 let prior_order = &features.feature_order[..selected_idx];
 
                 // Resizable, opening at half the tab; bounds are relative to the tab so neither half can vanish.
@@ -1223,6 +1274,9 @@ impl FeatureTimeline {
                                 ui.heading(feature.label());
                                 if let Some(problem) = &field_problem {
                                     ui.colored_label(BROKEN, problem);
+                                }
+                                if repeated_name {
+                                    ui.colored_label(BROKEN, get!("editor.features.repeated_name", "name", feature.name().to_owned()));
                                 }
                                 ui.add_space(FEATURE_EDITOR_PADDING * 0.5);
                                 let edited = feature.object_mut().editor_ui(ui, &features.features, prior_order, &mut retarget_request);
@@ -1271,6 +1325,7 @@ impl FeatureTimeline {
         let selected: HashSet<FeatureId> = features.selection.iter().copied().collect();
         let shown = features.shown_len();
         let rolled_back = features.rollback.is_some();
+        let repeated: HashSet<String> = features.repeated_names().into_iter().map(str::to_owned).collect();
         let mut rows: Vec<(FeatureId, egui::Rect)> = Vec::new();
         let mut bar = reorder::BarDrag::default();
         // Rebuilt every frame, so no drag state can go stale.
@@ -1309,7 +1364,7 @@ impl FeatureTimeline {
                 } else {
                     // The trailing `Atom::grow` left-justifies the title; egui centers a stretched button's contents.
                     let mut label_text = egui::RichText::new(feature.label());
-                    if feature.is_broken() {
+                    if feature.is_broken() || repeated.contains(feature.name()) {
                         label_text = label_text.color(BROKEN);
                     }
                     // Past the bar: faded rather than struck through, which reads as deleted.
@@ -1634,7 +1689,25 @@ impl Feature {
     /// How an expression reads its point `key`: `hall.min`, `` `Main Hall`.max ``, `route[3]`.
     pub fn member_expression(&self, key: &str) -> Option<String> {
         let chain = self.object.member_chain(key)?;
-        Some(format!("{}{}", birdbrain::written_name(&self.name), birdbrain::chain_text(&chain)))
+        let name = birdbrain::written_name(&self.name);
+        Some(match self.is_one_point() {
+            true => name,
+            false => format!("{name}{}", birdbrain::chain_text(&chain)),
+        })
+    }
+
+    /// Its points under its name; a feature whose one point is its center is that point.
+    pub fn binding(&self) -> birdbrain::Bound {
+        let mut members = self.object.members();
+        match self.is_one_point() {
+            true => birdbrain::Bound::Value(members.pop_first().expect("one point").1),
+            false => birdbrain::Bound::Object(members),
+        }
+    }
+
+    fn is_one_point(&self) -> bool {
+        let keys = self.object.available_point_keys();
+        matches!(keys.as_slice(), [(key, _)] if key.is_empty())
     }
 
     /// It stands where it last resolved.
@@ -1782,12 +1855,10 @@ pub enum PickedBy {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 pub struct PointRef {
-    /// A point of another feature read by name, such as `=hall.bottom_center`, which the relative
-    /// axes are measured from. Wins over `reference`.
+    /// What the relative axes are measured from: an expression such as `=hall.bottom_center`.
+    /// Without one, a relative axis is measured from whatever its feature passes `resolve_from`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<Box<crate::common::field::Field<Vec3>>>,
-    pub reference: Option<FeatureId>,
-    pub point_key: String,
     pub x: AxisRef,
     pub y: AxisRef,
     pub z: AxisRef,
@@ -1802,8 +1873,6 @@ impl PointRef {
     pub fn absolute(x: f32, y: f32, z: f32) -> Self {
         Self {
             base: None,
-            reference: None,
-            point_key: String::new(),
             x: AxisRef::absolute(x),
             y: AxisRef::absolute(y),
             z: AxisRef::absolute(z),
@@ -1812,15 +1881,11 @@ impl PointRef {
         }
     }
 
-    pub fn reference(feature: FeatureId) -> Self {
-        Self::reference_with_offset(feature, 0.0, 0.0, 0.0)
-    }
-
-    pub fn reference_with_offset(feature: FeatureId, dx: f32, dy: f32, dz: f32) -> Self {
+    /// Measured from `expression`, a whole point such as `hall.min`, by these offsets. It has no
+    /// value until the map is evaluated.
+    pub fn reading(expression: &str, dx: f32, dy: f32, dz: f32) -> Self {
         Self {
-            base: None,
-            reference: Some(feature),
-            point_key: String::new(),
+            base: Some(Box::new(crate::common::field::Field::new(format!("={expression}")))),
             x: AxisRef::relative(dx),
             y: AxisRef::relative(dy),
             z: AxisRef::relative(dz),
@@ -1829,30 +1894,64 @@ impl PointRef {
         }
     }
 
-    /// On the point `key` of `feature`, read by name, with every axis relative and no offset. Falls
-    /// back to the feature's id for a key no expression reads.
+    /// With its base already standing at `at`, so it resolves before the map is evaluated.
+    pub fn based_at(mut self, at: Vec3) -> Self {
+        if let Some(base) = &mut self.base {
+            **base = crate::common::field::Field::known(base.source().to_owned(), at);
+        }
+        self.resolved_reference = Some(at);
+        self
+    }
+
+    /// On the point `key` of `feature`, read by name, with every axis relative and no offset.
     pub fn on(features: &HashMap<FeatureId, Feature>, feature: FeatureId, key: &str) -> Self {
-        let mut point = Self::reference(feature);
-        point.point_key = key.to_string();
+        let mut point = Self::absolute(0.0, 0.0, 0.0);
         if let Some(found) = features.get(&feature)
             && let Some(expression) = found.member_expression(key)
-            && let Ok(at) = found.object.get_point(key)
         {
-            point.resolved_reference = Some(at);
+            let at = found.object.get_point(key).unwrap_or(Vec3::ZERO);
+            point = Self::reading(&expression, 0.0, 0.0, 0.0);
             point.set_base(&expression, at);
         }
         point
     }
 
-    /// A reference to a deleted feature is recorded as unresolved even when every axis is absolute.
     pub fn resolve(&mut self, features: &HashMap<FeatureId, Feature>) -> Result<Vec3, PointResolutionError> {
         let result = self.resolve_against(features);
-        self.unresolved = match &result {
-            Err(error) => Some(*error),
-            Ok(_) if self.reference.is_some_and(|id| !features.contains_key(&id)) => Some(PointResolutionError::NoSuchReferent),
-            Ok(_) => None,
-        };
+        self.unresolved = result.err();
         result
+    }
+
+    /// The feature and point key its base reads, when the base is exactly one of the points of a
+    /// feature in `among`.
+    pub fn reads_point(&self, features: &HashMap<FeatureId, Feature>, among: &[FeatureId]) -> Option<(FeatureId, String)> {
+        let expression = self.base.as_ref()?.source().strip_prefix('=')?.trim();
+        among.iter().filter_map(|id| Some((*id, features.get(id)?))).find_map(|(id, feature)| {
+            let written = birdbrain::written_name(feature.name());
+            let rest = expression.strip_prefix(written.as_str())?;
+            if !(rest.is_empty() || rest.starts_with(['.', '['])) {
+                return None;
+            }
+            let key = feature
+                .object
+                .available_point_keys()
+                .into_iter()
+                .map(|(key, _)| key)
+                .chain([String::new()])
+                .find(|key| feature.member_expression(key).as_deref() == Some(expression))?;
+            Some((id, key))
+        })
+    }
+
+    /// Keeps where the relative axes resolve while their base moves to `to`.
+    fn rebase(&mut self, to: Vec3) {
+        let old = self.resolved_reference.unwrap_or(to);
+        for (axis, old, new) in [(&mut self.x, old.x, to.x), (&mut self.y, old.y, to.y), (&mut self.z, old.z, to.z)] {
+            if axis.is_relative() {
+                axis.shift(old - new);
+            }
+        }
+        self.resolved_reference = Some(to);
     }
 
     /// For a base that is not a feature's point, such as a room's own min.
@@ -1866,15 +1965,8 @@ impl PointRef {
         )
     }
 
-    fn resolve_against(&mut self, features: &HashMap<FeatureId, Feature>) -> Result<Vec3, PointResolutionError> {
-        let base = match &self.base {
-            Some(base) => Some(base.value().ok_or(PointResolutionError::NoSuchPoint)?),
-            None => self
-                .reference
-                .and_then(|id| features.get(&id))
-                .map(|a| a.object.get_point(&self.point_key))
-                .transpose()?,
-        };
+    fn resolve_against(&mut self, _features: &HashMap<FeatureId, Feature>) -> Result<Vec3, PointResolutionError> {
+        let base = self.base.as_ref().map(|base| base.value().ok_or(PointResolutionError::NoSuchPoint)).transpose()?;
         self.resolved_reference = base;
         Ok(Vec3::new(
             self.x.resolve_with_base(base.map(|b| b.x))?,
@@ -1915,18 +2007,8 @@ impl PointRef {
     /// Measures the relative axes from `expression`, a whole point such as `hall.min`, keeping
     /// where the point stands as long as `at` is where that expression is now.
     pub fn set_base(&mut self, expression: &str, at: Vec3) {
-        let old = self.resolved_reference.unwrap_or(Vec3::ZERO);
-        for (axis, old, new) in [(&mut self.x, old.x, at.x), (&mut self.y, old.y, at.y), (&mut self.z, old.z, at.z)] {
-            if axis.is_relative() {
-                axis.shift(old - new);
-            }
-        }
+        self.rebase(at);
         self.base = Some(Box::new(crate::common::field::Field::known(format!("={expression}"), at)));
-        self.resolved_reference = Some(at);
-    }
-
-    pub fn referenced_features(&self) -> Vec<FeatureId> {
-        self.reference.into_iter().collect()
     }
 
     pub fn editor_ui(
@@ -1980,12 +2062,12 @@ impl PointRef {
         }
 
         let own_active = own.as_ref().is_some_and(|own| *own.active);
-        let ref_label = match &own {
-            Some(own) if own_active => own.label.to_string(),
-            _ => self.reference
-                .and_then(|id| features.get(&id))
-                .map(|a| a.label())
-                .unwrap_or_else(|| get!("editor.point_ref.none")),
+        let read = self.reads_point(features, prior_feature_order);
+        let ref_label = match (&own, &read) {
+            (Some(own), _) if own_active => own.label.to_string(),
+            (_, Some((id, _))) => features[id].label(),
+            _ if self.base.is_some() => get!("editor.point_ref.expression"),
+            _ => get!("editor.point_ref.none"),
         };
 
         enum Target { Absolute, Own, Feature(FeatureId) }
@@ -1995,7 +2077,7 @@ impl PointRef {
             .selected_text(&ref_label)
             .width(ui.available_width())
             .show_ui(ui, |ui| {
-                let absolute = self.reference.is_none() && !own_active;
+                let absolute = self.base.is_none() && !own_active;
                 if ui.selectable_label(absolute, get!("editor.point_ref.none")).clicked() && !absolute {
                     target = Some(Target::Absolute);
                 }
@@ -2006,7 +2088,7 @@ impl PointRef {
                 }
                 for &id in prior_feature_order {
                     if let Some(feature) = features.get(&id) {
-                        let is_selected = self.reference == Some(id);
+                        let is_selected = read.as_ref().is_some_and(|(read, _)| *read == id);
                         if ui.selectable_label(is_selected, feature.label()).clicked() && !is_selected {
                             target = Some(Target::Feature(id));
                         }
@@ -2014,103 +2096,65 @@ impl PointRef {
                 }
             });
 
-        if let Some(target) = target {
+        let mut chosen = None;
+        match target {
+            Some(Target::Absolute) => {
+                let old_base = self.resolved_reference.unwrap_or(Vec3::ZERO);
+                for (axis, base_val) in [(&mut self.x, old_base.x), (&mut self.y, old_base.y), (&mut self.z, old_base.z)] {
+                    if axis.is_relative() {
+                        axis.into_absolute(base_val);
+                    }
+                }
+                self.base = None;
+                self.resolved_reference = None;
+                changed = true;
+            }
+            Some(Target::Own) => {
+                if let Some(own) = &own {
+                    self.rebase(own.point);
+                }
+                self.base = None;
+                changed = true;
+            }
             // A key belongs to one feature: "min" means nothing to a spawn.
-            if let Target::Feature(id) = target
-                && features.get(&id).is_some_and(|feature| feature.object.get_point(&self.point_key).is_err())
-            {
-                self.point_key.clear();
+            Some(Target::Feature(id)) => {
+                let key = read.as_ref().map(|(_, key)| key.clone()).filter(|key| features[&id].object.get_point(key).is_ok());
+                chosen = Some((id, key.or_else(|| features[&id].object.available_point_keys().into_iter().next().map(|(key, _)| key)).unwrap_or_default()));
             }
-            let old_base = self.resolved_reference.unwrap_or(Vec3::ZERO);
-            let new_base = match target {
-                Target::Absolute => None,
-                Target::Own => own.as_ref().map(|own| own.point),
-                Target::Feature(id) => Some(features.get(&id)
-                    .map(|a| a.object.get_point(&self.point_key).unwrap_or(Vec3::ZERO))
-                    .unwrap_or(Vec3::ZERO)),
-            };
-            match new_base {
-                None => {
-                    for (axis, base_val) in [(&mut self.x, old_base.x), (&mut self.y, old_base.y), (&mut self.z, old_base.z)] {
-                        if axis.is_relative() {
-                            axis.into_absolute(base_val);
+            None => {}
+        }
+        if let Some(own) = &mut own
+            && target.is_some()
+        {
+            *own.active = matches!(target, Some(Target::Own));
+        }
+
+        // Only when it reads a feature's point and that feature has several.
+        if chosen.is_none()
+            && let Some((ref_id, key)) = &read
+            && let Some(ref_feature) = features.get(ref_id)
+            && ref_feature.object.point_count() > 1
+        {
+            let current_display = ref_feature.object.point_label(key).unwrap_or_else(|| get!("editor.point_ref.default"));
+            egui::ComboBox::from_id_salt(format!("{}_key", label))
+                .selected_text(current_display)
+                .width(ui.available_width())
+                .show_ui(ui, |ui| {
+                    for (option, display) in &ref_feature.object.available_point_keys() {
+                        if ui.selectable_label(key == option, display).clicked() && key != option {
+                            chosen = Some((*ref_id, option.clone()));
                         }
                     }
-                }
-                Some(new_base) => {
-                    for (axis, old_b, new_b) in [(&mut self.x, old_base.x, new_base.x), (&mut self.y, old_base.y, new_base.y), (&mut self.z, old_base.z, new_base.z)] {
-                        if axis.is_relative() {
-                            axis.shift(old_b - new_b);
-                        }
-                    }
-                }
-            }
-            self.resolved_reference = new_base;
-            self.reference = match target {
-                Target::Feature(id) => Some(id),
-                _ => None,
-            };
-            if matches!(target, Target::Own) {
-                self.point_key.clear();
-            }
-            if let Some(own) = &mut own {
-                *own.active = matches!(target, Target::Own);
-            }
+                });
+        }
+        if let Some((id, key)) = chosen
+            && let Some(feature) = features.get(&id)
+            && let Some(expression) = feature.member_expression(&key)
+        {
+            self.set_base(&expression, feature.object.get_point(&key).unwrap_or(Vec3::ZERO));
             changed = true;
         }
 
-        // Only when a reference is set and it has several keys.
-        if let Some(ref_id) = self.reference {
-            if let Some(ref_feature) = features.get(&ref_id) {
-                if ref_feature.object.point_count() > 1 {
-                    // A key the feature resolves without listing it (a footprint's "") is not missing.
-                    let current_display = match ref_feature.object.point_label(&self.point_key) {
-                        Some(display) => egui::RichText::new(display),
-                        None if ref_feature.object.get_point(&self.point_key).is_ok() => {
-                            egui::RichText::new(get!("editor.point_ref.default"))
-                        }
-                        None => egui::RichText::new(get!("editor.point_ref.missing_point")).color(BROKEN),
-                    };
-
-                    let mut new_key = self.point_key.clone();
-                    let mut key_changed = false;
-
-                    egui::ComboBox::from_id_salt(format!("{}_key", label))
-                        .selected_text(current_display)
-                        .width(ui.available_width())
-                        .show_ui(ui, |ui| {
-                            for (key, display) in &ref_feature.object.available_point_keys() {
-                                if ui.selectable_label(&self.point_key == key, display).clicked() && &self.point_key != key {
-                                    new_key = key.clone();
-                                    key_changed = true;
-                                }
-                            }
-                        });
-
-                    if key_changed {
-                        let old_base = self.resolved_reference.unwrap_or(Vec3::ZERO);
-                        let new_base = ref_feature.object.get_point(&new_key).unwrap_or(Vec3::ZERO);
-                        for (axis, old_b, new_b) in [(&mut self.x, old_base.x, new_base.x), (&mut self.y, old_base.y, new_base.y), (&mut self.z, old_base.z, new_base.z)] {
-                            if axis.is_relative() {
-                                axis.shift(old_b - new_b);
-                            }
-                        }
-                        self.point_key = new_key;
-                        self.resolved_reference = Some(new_base);
-                        changed = true;
-                    }
-                }
-            }
-        }
-
-        // A choice in the drop-downs is written as the base, so the point is read by name.
-        if changed {
-            self.base = self
-                .reference
-                .and_then(|id| features.get(&id))
-                .and_then(|feature| Some((feature.member_expression(&self.point_key)?, self.resolved_reference?)))
-                .map(|(expression, at)| Box::new(crate::common::field::Field::known(format!("={expression}"), at)));
-        }
         if let Some(base) = &mut self.base {
             ui.horizontal(|ui| {
                 ui.label(get!("editor.point_ref.base"));
@@ -2127,7 +2171,7 @@ impl PointRef {
             });
         }
 
-        let has_ref = self.reference.is_some() || self.base.is_some() || own.as_ref().is_some_and(|own| *own.active);
+        let has_ref = self.base.is_some() || own.as_ref().is_some_and(|own| *own.active);
         let base = self.resolved_reference.unwrap_or(Vec3::ZERO);
         changed |= axis_row(ui, &mut self.x, "X", has_ref, base.x);
         changed |= axis_row(ui, &mut self.y, "Y", has_ref, base.y);
@@ -2357,7 +2401,7 @@ mod tests {
     fn a_dragged_feature_stops_against_what_it_names_and_what_names_it() {
         use crate::editor::editor_room::EditorRoom;
         let (mut timeline, [a, b, c, d]) = four_points();
-        let room = timeline.apply_feature(Box::new(EditorRoom::from_points(b, c)));
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(timeline.point(b, "", Vec3::ZERO), timeline.point(c, "", Vec3::ZERO))));
 
         assert!(timeline.move_to(room, 0));
         assert_eq!(timeline.feature_order(), &[a, b, c, room, d], "stopped just under its last corner");
@@ -2707,12 +2751,49 @@ mod tests {
         assert_eq!(timeline.with_descendants([first]), vec![first, second]);
     }
 
+    /// Fails if a rename leaves a reader on the old name, takes a name in use, or loses what a
+    /// copy of a repeated name looks like.
     #[test]
-    fn a_refresh_reaches_a_feature_listed_above_its_parent() {
+    fn renaming_a_feature_rewrites_what_reads_it_and_refuses_a_taken_name() {
+        use crate::editor::variables::Variables;
+        let (mut timeline, [a, b, _, _]) = four_points();
+        let vars = timeline.apply_feature(Box::new(Variables::default().with_row("twice", "point_0 * 2")));
+        let point = timeline.point(a, "", Vec3::new(0.0, 1.0, 0.0));
+        let light = timeline.apply_feature(Box::new(GlobalPoint::from_point_ref(point)));
+        timeline.resolve_all();
+
+        assert!(timeline.rename(a, "Main Hall"));
+        let base = |timeline: &FeatureTimeline| timeline.get_feature(&light).unwrap().object().point_refs()[0].base.as_ref().unwrap().source().to_owned();
+        assert_eq!(base(&timeline), "=`Main Hall`");
+        let row = |timeline: &FeatureTimeline| timeline.get_feature(&vars).unwrap().object().variables().unwrap().rows()[0].expression.clone();
+        assert_eq!(row(&timeline), "`Main Hall` * 2");
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(light), None);
+
+        assert!(!timeline.rename(b, "Main Hall"), "taken by a feature");
+        assert!(!timeline.rename(b, "twice"), "taken by a row");
+        assert!(timeline.repeated_names().is_empty());
+        timeline.features_mut().get_mut(&b).unwrap().name = "Main Hall".to_owned();
+        assert_eq!(timeline.repeated_names().into_iter().collect::<Vec<_>>(), vec!["Main Hall"]);
+    }
+
+    /// Fails if a feature listed above a feature it reads (a hand-edited file) is not told so.
+    #[test]
+    fn a_feature_listed_above_what_it_reads_says_so() {
         use crate::editor::editor_room::EditorRoom;
         let (mut timeline, [a, b, c, d]) = four_points();
-        let room = timeline.apply_feature(Box::new(EditorRoom::from_points(b, c)));
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(timeline.point(b, "", Vec3::ZERO), timeline.point(c, "", Vec3::ZERO))));
         timeline.feature_order = vec![room, a, b, c, d];
+        timeline.resolve_all();
+        let problem = timeline.field_problem(room).unwrap_or_default();
+        assert!(problem.contains(timeline.get_feature(&b).unwrap().name()), "{problem}");
+    }
+
+    #[test]
+    fn a_refresh_reaches_what_reads_a_feature() {
+        use crate::editor::editor_room::EditorRoom;
+        let (mut timeline, [_, b, c, _]) = four_points();
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(timeline.point(b, "", Vec3::ZERO), timeline.point(c, "", Vec3::ZERO))));
         timeline.features_mut().get_mut(&room).unwrap().object_mut().set_entity(Some(Entity::PLACEHOLDER));
 
         timeline.queue_refresh_for([c]);
@@ -2728,8 +2809,8 @@ mod tests {
         assert!(timeline.reorder_bounds(a).is_some());
 
         use crate::editor::editor_room::EditorRoom;
-        let room = timeline.apply_feature(Box::new(EditorRoom::from_points(b, c)));
-        timeline.features_mut().get_mut(&room).unwrap().object = Box::new(EditorRoom::from_points(room, c));
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(timeline.point(b, "", Vec3::ZERO), timeline.point(c, "", Vec3::ZERO))));
+        timeline.features_mut().get_mut(&room).unwrap().object = Box::new(EditorRoom::from_point_refs(timeline.point(room, "", Vec3::ZERO), timeline.point(c, "", Vec3::ZERO)));
         timeline.feature_order = vec![room, a, b, c, d];
         assert!(timeline.reorder_bounds(room).is_some(), "a self-parent at the top underflowed");
     }
@@ -3057,7 +3138,7 @@ mod tests {
         let mut timeline = FeatureTimeline::default();
         let min = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
         let max = timeline.apply_feature(Box::new(GlobalPoint::new(1.0, 1.0, 1.0)));
-        let room = timeline.apply_feature(Box::new(crate::editor::editor_room::EditorRoom::from_points(min, max)));
+        let room = timeline.apply_feature(Box::new(crate::editor::editor_room::EditorRoom::from_point_refs(timeline.point(min, "", Vec3::ZERO), timeline.point(max, "", Vec3::ZERO))));
         timeline.click_row(room, egui::Modifiers::NONE);
         timeline.click_row(min, shift());
         assert_eq!(timeline.selection(), &[room, max, min]);
@@ -3069,7 +3150,7 @@ mod tests {
         let mut timeline = FeatureTimeline::default();
         let min = timeline.apply_feature(Box::new(GlobalPoint::new(0.0, 0.0, 0.0)));
         let max = timeline.apply_feature(Box::new(GlobalPoint::new(1.0, 1.0, 1.0)));
-        let room = timeline.apply_feature(Box::new(crate::editor::editor_room::EditorRoom::from_points(min, max)));
+        let room = timeline.apply_feature(Box::new(crate::editor::editor_room::EditorRoom::from_point_refs(timeline.point(min, "", Vec3::ZERO), timeline.point(max, "", Vec3::ZERO))));
         timeline.click_row(min, egui::Modifiers::NONE);
         assert_eq!(timeline.selection_affected(), Some(&[min, room][..]));
         timeline.roll_back_to(Some(max));

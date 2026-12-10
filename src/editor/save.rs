@@ -350,20 +350,20 @@ mod tests {
             walls: Some("concrete".into()),
             ..Default::default()
         };
-        let room = timeline.apply_feature(Box::new(EditorRoom::from_points(min, max).with_surfaces(surfaces)));
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(timeline.point(min, "", Vec3::ZERO), timeline.point(max, "", Vec3::ZERO)).with_surfaces(surfaces)));
         timeline.rename(room, "Main hall");
         timeline.apply_feature(Box::new(EditorRoom::from_min_and_size(
-            PointRef::reference_with_offset(max, 1.0, 0.0, 1.0),
+            timeline.point(max, "", Vec3::new(1.0, 0.0, 1.0)),
             Vec3::new(4.0, 3.0, 5.0),
         )));
-        let mut light = GracklePointLight::from_point_ref(PointRef::reference_with_offset(min, 0.5, 1.0, 0.5));
+        let mut light = GracklePointLight::from_point_ref(timeline.point(min, "", Vec3::new(0.5, 1.0, 0.5)));
         light.intensity = crate::common::field::Field::of(&1234.5);
         timeline.apply_feature(Box::new(light));
         timeline.apply_feature(Box::new(SpawnPoint::new(3.0, 0.0, -4.0).with_yaw(1.25)));
         timeline.apply_feature(Box::new(Prop::new(2.0, 3.0, -1.0).with_rotation(Vec3::new(0.25, -1.5, 0.75)).with_parameter("height", "1.5")));
         timeline.apply_feature(Box::new(WeaponPickup::new(1.0, 0.0, 5.0).with_weapon("rpg").with_yaw(0.5)));
         timeline.apply_feature(Box::new(
-            SpectatorCamera::from_point_ref(PointRef::reference_with_offset(max, 0.0, 1.0, 0.0))
+            SpectatorCamera::from_point_ref(timeline.point(max, "", Vec3::new(0.0, 1.0, 0.0)))
                 .with_rotation(Vec3::new(-0.5, 2.0, 0.0))
                 .with_fov(70.0)
                 .with_order(3)
@@ -372,7 +372,7 @@ mod tests {
         timeline.apply_feature(Box::new(EditorDecal::new(0.5, 0.0, 0.5).with_rotation(Vec3::new(0.0, 1.0, 0.0)).with_picture("blood_2.png")));
         timeline.apply_feature(Box::new(
             EditorTrigger::from_room(EditorRoom::from_min_and_size(
-                PointRef::reference_with_offset(min, 0.0, -1.0, 0.0),
+                timeline.point(min, "", Vec3::new(0.0, -1.0, 0.0)),
                 Vec3::new(2.0, 0.5, 2.0),
             ))
             .with_effect(TriggerEffect::Hurt { per_second: 15 }),
@@ -386,7 +386,7 @@ mod tests {
                 .with_effect(TriggerEffect::Ignite { seconds: 2.5 }),
         ));
         timeline.apply_feature(Box::new(EditorBlock::from_room(EditorRoom::from_min_and_size(
-            PointRef::reference_with_offset(min, 1.0, 0.0, 1.0),
+            timeline.point(min, "", Vec3::new(1.0, 0.0, 1.0)),
             Vec3::new(1.0, 0.5, 2.0),
         ))));
         timeline.apply_feature(Box::new(
@@ -396,7 +396,7 @@ mod tests {
             AnimationGrid::new(-3.0, 0.5, 7.0).with_yaw(-0.75).with_teams(RosterTeam::One(Team::Green)),
         ));
         timeline.apply_feature(Box::new(
-            Mirror::new(PointRef::reference_with_offset(room, 0.0, -1.5, 0.0))
+            Mirror::new(timeline.point(room, "", Vec3::new(0.0, -1.5, 0.0)))
                 .with_symmetry(Symmetry::Rotate180)
                 .with_sources(vec![room, min])
                 .with_teams(Team::Yellow, Team::Green),
@@ -408,9 +408,9 @@ mod tests {
                 .with_four_teams([Team::Red, Team::Blue, Team::Blue, Team::Green]),
         ));
 
-        let mut footprint = FootprintRoom::new(PointRef::reference_with_offset(min, 0.0, 0.5, 0.0), 2.75)
+        let mut footprint = FootprintRoom::new(timeline.point(min, "", Vec3::new(0.0, 0.5, 0.0)), 2.75)
             .with_surfaces(crate::tool::room::RoomSurfaces { ceiling: Some(crate::common::sky::SKYBOX.into()), ..Default::default() });
-        let a = footprint.add_corner(PointRef::reference_with_offset(max, 1.0, 0.0, 0.0));
+        let a = footprint.add_corner(timeline.point(max, "", Vec3::new(1.0, 0.0, 0.0)));
         let b = footprint.add_corner(PointRef::absolute(6.0, 0.0, 2.0));
         let c = footprint.add_corner(PointRef::absolute(6.0, 0.0, 6.0));
         for (from, to) in [(a, b), (b, c), (c, a)] {
@@ -430,14 +430,14 @@ mod tests {
         column.add_chain(&corners, true, timeline.features_map());
         timeline.apply_feature(Box::new(crate::editor::footprint_block::FootprintBlock::from_footprint(column)));
         timeline.apply_feature(Box::new(
-            crate::editor::stairs::EditorStairs::from_start(PointRef::reference_with_offset(min, 0.5, 0.0, 0.5))
+            crate::editor::stairs::EditorStairs::from_start(timeline.point(min, "", Vec3::new(0.5, 0.0, 0.5)))
                 .with_style(crate::common::stairs::StairsStyle { steps: false, rise: 0.2, thick: false, thickness: 0.15, grain: crate::common::stairs::StairsGrain::Across })
                 .with_surfaces(crate::tool::room::RoomSurfaces { floor: Some("concrete".into()), ..Default::default() }),
         ));
         {
             use crate::editor::path::{EditorPath, SpanKind};
             let points = [
-                (PointRef::reference_with_offset(min, 0.5, 0.0, 0.5), Vec3::new(-1.5, 0.0, -1.5)),
+                (timeline.point(min, "", Vec3::new(0.5, 0.0, 0.5)), Vec3::new(-1.5, 0.0, -1.5)),
                 (PointRef::absolute(2.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0)),
                 (PointRef::absolute(4.0, 0.0, 3.0), Vec3::new(4.0, 0.0, 3.0)),
                 (PointRef::absolute(6.0, 0.0, 1.0), Vec3::new(6.0, 0.0, 1.0)),
@@ -456,9 +456,10 @@ mod tests {
     #[test]
     fn every_point_ref_is_listed() {
         fn count(value: &serde_json::Value) -> usize {
+            let axis = |value: Option<&serde_json::Value>| value.and_then(|v| v.as_object()).is_some_and(|v| v.contains_key("Absolute") || v.contains_key("Relative"));
             match value {
                 serde_json::Value::Object(map) => {
-                    usize::from(map.contains_key("point_key")) + map.values().map(count).sum::<usize>()
+                    usize::from(axis(map.get("x")) && axis(map.get("y")) && axis(map.get("z"))) + map.values().map(count).sum::<usize>()
                 }
                 serde_json::Value::Array(items) => items.iter().map(count).sum(),
                 _ => 0,

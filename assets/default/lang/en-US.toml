@@ -118,7 +118,6 @@ done = "Done"
 cancel = "Cancel"
 objects = "{ count } Objects"
 at = "({ x }, { y }, { z })"
-point_of = "{ point } of { feature }"
 closed = "Closed"
 
 [tools.step]
@@ -305,6 +304,7 @@ rename = "Rename"
 [editor.point_ref]
 base = "Base"
 none = "None"
+expression = "Expression"
 default = "Default"
 missing_point = "Missing point"
 missing_feature = "Missing feature"
@@ -455,6 +455,9 @@ postcard_slot = "Slot { number }"
 postcard_none = "None"
 postcard_missing = "Missing camera"
 
+[editor.features]
+repeated_name = "Another feature is also named { name }."
+
 [editor.features.transmogrify]
 title = "Transmogrify"
 
@@ -552,7 +555,7 @@ order.shuffle = "Shuffle"
 title = "Variables"
 bad_name = "{ name } is not a name a variable can have, so it defines nothing."
 blocked = "Reads { name }, which has a problem."
-reads_later = "Reads { name }, which only a row below defines."
+reads_later = "Reads { name }, which is defined further down the list."
 
 [editor.features.path_texture]
 title = "Path Texture"
@@ -1488,6 +1491,7 @@ show_bones = "Show bones"
 title = "Joint constraints"
 joint = "Joint"
 none = "None"
+expression = "Expression"
 show = "Show constraints:"
 
 [character_editor.constraints.views]
@@ -1567,6 +1571,7 @@ gave_up = "Still moving after { seconds } s. Total rotation: { turns } turns."
 
 [character_editor.drop.shoves]
 none = "None"
+expression = "Expression"
 stop_sign = "Stop sign"
 blast = "Rocket blast"
 
@@ -1600,6 +1605,7 @@ right = "{ name } (right)"
 [character_editor.model]
 model = "Model"
 none = "None"
+expression = "Expression"
 no_characters = "No props have the Character archetype."
 not_found = "the prop is not in any pack"
 unreadable = "Could not read { name }: { why }"
@@ -2330,6 +2336,7 @@ deploy = "Deploy"
 own = "Its own"
 shared = "Shared"
 none = "None"
+expression = "Expression"
 
 [weapon_editor.fields]
 key = "Key"
@@ -2410,6 +2417,7 @@ heal_beam = "Heal beam"
 invulnerable = "Invulnerable"
 scope = "Scope"
 none = "None"
+expression = "Expression"
 cloud = "Burning cloud"
 streak = "Streak"
 beam = "Beam"
@@ -2499,6 +2507,7 @@ log_level_restart = "The log level at startup was { startup }. To apply the new 
 
 [settings.developer.filters]
 none = "None"
+expression = "Expression"
 monochrome = "Monochrome"
 light = "Light"
 normal = "Normal"

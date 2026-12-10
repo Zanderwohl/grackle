@@ -32,6 +32,8 @@ pub enum PointRef {
     Datum { feature: PropFeatureId },
     /// Where three or more faces of a body meet.
     Junction { junction: JunctionRef },
+    /// What an expression reads, such as `=Sketch[4]`, in prop space.
+    Expression { base: crate::common::field::Field<Vec3> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -89,6 +91,21 @@ impl PointRef {
             PointRef::Sketch { sketch, .. } => vec![*sketch],
             PointRef::Datum { feature } => vec![*feature],
             PointRef::Junction { junction } => junction.features(),
+            PointRef::Expression { .. } => vec![],
+        }
+    }
+
+    pub fn field(&self) -> Option<&dyn crate::common::field::AnyField> {
+        match self {
+            PointRef::Expression { base } => Some(base),
+            _ => None,
+        }
+    }
+
+    pub fn field_mut(&mut self) -> Option<&mut dyn crate::common::field::AnyField> {
+        match self {
+            PointRef::Expression { base } => Some(base),
+            _ => None,
         }
     }
 }
@@ -403,6 +420,7 @@ impl Resolve for PointRef {
             }
             PointRef::Datum { feature } => scope.points.iter().find(|p| p.id == *feature).map(|p| p.at),
             PointRef::Junction { junction } => scope.junction(junction).map(|junction| junction.at),
+            PointRef::Expression { base } => base.value(),
         }
     }
 }

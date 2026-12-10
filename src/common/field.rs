@@ -63,6 +63,18 @@ impl<T: Wants + PartialEq> PartialEq for Field<T> {
     }
 }
 
+impl<T: Wants + PartialEq> Eq for Field<T> {}
+
+/// Consistent with `eq`: every literal hashes alike, since two equal values may be written
+/// differently (`0` and `-0`), and anything else hashes as its text.
+impl<T: Wants> std::hash::Hash for Field<T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        if self.literal().is_none() {
+            self.source.hash(state);
+        }
+    }
+}
+
 impl<T: Wants> Default for Field<T>
 where
     T: Default,
@@ -333,6 +345,12 @@ impl AnyField for ValueField {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
+
+    fn rewrite(&mut self, rewrite: &dyn Fn(&str) -> Option<String>) -> bool {
+        let Some(renamed) = rewrite(self.expression()) else { return false };
+        self.source = renamed;
+        true
+    }
 }
 
 impl Serialize for ValueField {
@@ -363,6 +381,9 @@ pub trait AnyField {
     /// [`Field::fall_back_on`] a field of the same type; any other is ignored.
     fn fall_back_on(&mut self, other: &dyn AnyField);
     fn as_any(&self) -> &dyn std::any::Any;
+    /// Replaces its expression with what `rewrite` makes of it, keeping its value. False if
+    /// `rewrite` changed nothing.
+    fn rewrite(&mut self, rewrite: &dyn Fn(&str) -> Option<String>) -> bool;
 }
 
 impl<T: Wants + Clone + 'static> AnyField for Field<T> {
@@ -388,6 +409,12 @@ impl<T: Wants + Clone + 'static> AnyField for Field<T> {
 
     fn as_any(&self) -> &dyn std::any::Any {
         self
+    }
+
+    fn rewrite(&mut self, rewrite: &dyn Fn(&str) -> Option<String>) -> bool {
+        let Some(renamed) = self.expression().and_then(rewrite) else { return false };
+        self.source = format!("={renamed}");
+        true
     }
 
     fn has_value(&self) -> bool {

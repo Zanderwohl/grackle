@@ -45,8 +45,6 @@ Blueprint(
             object: {
                 "global_point": GlobalPoint(
                     location: PointRef(
-                        reference: None,
-                        point_key: "",
                         x: Absolute(-17.0),
                         y: Absolute(0.0),
                         z: Absolute(-7.0),
@@ -62,8 +60,6 @@ Blueprint(
             object: {
                 "global_point": GlobalPoint(
                     location: PointRef(
-                        reference: None,
-                        point_key: "",
                         x: Absolute(17.0),
                         y: Absolute(6.0),
                         z: Absolute(7.0),
@@ -79,19 +75,13 @@ Blueprint(
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 0,
-                        )),
-                        point_key: "",
+                        base: Some("=point_0"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(0.0),
                     ),
                     max: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 1,
-                        )),
-                        point_key: "",
+                        base: Some("=point_1"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(0.0),
@@ -112,10 +102,7 @@ Blueprint(
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_2.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(4.5),
                         z: Relative(0.0),
@@ -134,10 +121,7 @@ Blueprint(
             object: {
                 "spectator_camera": SpectatorCamera(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "top_plane_center",
+                        base: Some("=room_2.top_center"),
                         x: Relative(-16.5),
                         y: Relative(-0.5),
                         z: Relative(-6.5),
@@ -165,10 +149,7 @@ Blueprint(
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_2.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(-3.4796712),
@@ -185,10 +166,7 @@ Blueprint(
             object: {
                 "animation_grid": AnimationGrid(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_2.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(-0.0),
@@ -206,10 +184,7 @@ Blueprint(
             object: {
                 "prop": Prop(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "back_bottom_left_corner",
+                        base: Some("=room_2.back_bottom_left"),
                         x: Relative(-1.5),
                         y: Relative(0.0),
                         z: Relative(-1.5),
@@ -227,10 +202,7 @@ Blueprint(
             object: {
                 "prop": Prop(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "front_bottom_left_corner",
+                        base: Some("=room_2.front_bottom_left"),
                         x: Relative(1.5),
                         y: Relative(0.0),
                         z: Relative(-1.5),
@@ -248,10 +220,7 @@ Blueprint(
             object: {
                 "prop": Prop(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "back_bottom_right_corner",
+                        base: Some("=room_2.back_bottom_right"),
                         x: Relative(-1.5),
                         y: Relative(0.0),
                         z: Relative(1.5),
@@ -269,10 +238,7 @@ Blueprint(
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_right_edge_center",
+                        base: Some("=room_2.bottom_right_edge"),
                         x: Relative(-10.0),
                         y: Relative(0.0),
                         z: Relative(1.5),
@@ -293,10 +259,7 @@ Blueprint(
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_right_edge_center",
+                        base: Some("=room_2.bottom_right_edge"),
                         x: Relative(-6.0),
                         y: Relative(0.0),
                         z: Relative(1.5),
@@ -317,10 +280,7 @@ Blueprint(
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_right_edge_center",
+                        base: Some("=room_2.bottom_right_edge"),
                         x: Relative(-2.0),
                         y: Relative(0.0),
                         z: Relative(1.5),
@@ -341,10 +301,7 @@ Blueprint(
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_right_edge_center",
+                        base: Some("=room_2.bottom_right_edge"),
                         x: Relative(2.0),
                         y: Relative(0.0),
                         z: Relative(1.5),
@@ -365,10 +322,7 @@ Blueprint(
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_right_edge_center",
+                        base: Some("=room_2.bottom_right_edge"),
                         x: Relative(6.0),
                         y: Relative(0.0),
                         z: Relative(1.5),
@@ -389,10 +343,7 @@ Blueprint(
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_right_edge_center",
+                        base: Some("=room_2.bottom_right_edge"),
                         x: Relative(10.0),
                         y: Relative(0.0),
                         z: Relative(1.5),
@@ -413,17 +364,12 @@ Blueprint(
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "back_bottom_edge_center",
+                        base: Some("=room_2.back_bottom_edge"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(-1.0),
                     ),
                     max: PointRef(
-                        reference: None,
-                        point_key: "",
                         x: Relative(2.0),
                         y: Relative(3.0),
                         z: Relative(2.0),
@@ -445,10 +391,7 @@ Blueprint(
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 16,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_16.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(0.0),
@@ -465,10 +408,7 @@ Blueprint(
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 16,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_16.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(2.6),
                         z: Relative(0.0),
@@ -487,10 +427,7 @@ Blueprint(
             object: {
                 "spectator_camera": SpectatorCamera(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 16,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_16.bottom_center"),
                         x: Relative(0.7),
                         y: Relative(2.5),
                         z: Relative(0.0),
@@ -518,10 +455,7 @@ Blueprint(
             object: {
                 "mirror": Mirror(
                     center: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_2.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(0.0),

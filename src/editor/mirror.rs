@@ -713,13 +713,7 @@ impl FeatureTrait for Mirror {
 
     /// The sources too: an edit to one is an edit to its copy, which is how it reaches here.
     fn parent_ids(&self) -> Vec<FeatureId> {
-        let mut ids = self.center.referenced_features();
-        for id in &self.sources {
-            if !ids.contains(id) {
-                ids.push(*id);
-            }
-        }
-        ids
+        self.sources.clone()
     }
 
     fn available_point_keys(&self) -> Vec<(String, String)> {
@@ -1374,8 +1368,7 @@ mod tests {
             "the panel can name what was picked"
         );
 
-        let mut on_copy = PointRef::reference_with_offset(mirror, 0.0, 1.0, 0.0);
-        on_copy.point_key = key.clone();
+        let on_copy = timeline.point(mirror, &key, Vec3::new(0.0, 1.0, 0.0));
         let point = timeline.apply_feature(Box::new(GlobalPoint::from_point_ref(on_copy)));
         timeline.resolve_all();
         let point_at = |timeline: &FeatureTimeline| timeline.get_feature(&point).unwrap().get_point("").unwrap();
@@ -1385,6 +1378,14 @@ mod tests {
             PointRef::absolute(9.0, 3.0, 1.0);
         timeline.resolve_all();
         assert!(point_at(&timeline).abs_diff_eq(Vec3::new(-9.0, 1.0, -1.0), 1e-5), "{}", point_at(&timeline));
+
+        let base = |timeline: &FeatureTimeline| timeline.get_feature(&point).unwrap().object().point_refs()[0].base.as_ref().unwrap().source().to_owned();
+        assert_eq!(base(&timeline), "=mirror_1.room_0[1].min");
+        assert!(timeline.rename(room, "Main Hall"));
+        assert_eq!(base(&timeline), "=mirror_1.`Main Hall`[1].min", "a copy is read under its source's name");
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(point), None);
+        assert!(point_at(&timeline).abs_diff_eq(Vec3::new(-9.0, 1.0, -1.0), 1e-5));
 
         let mirror_object = timeline.get_feature(&mirror).unwrap().object();
         let listed = mirror_object.available_point_keys();

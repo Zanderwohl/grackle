@@ -81,10 +81,6 @@ impl FeatureTrait for EditorBlock {
         self.volume.resolve_references(features);
     }
 
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        self.volume.parent_ids()
-    }
-
     fn available_point_keys(&self) -> Vec<(String, String)> {
         self.volume.available_point_keys()
     }

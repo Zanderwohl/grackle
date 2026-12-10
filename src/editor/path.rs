@@ -883,16 +883,6 @@ impl FeatureTrait for EditorPath {
         self.build_curve();
     }
 
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        let mut ids = Vec::new();
-        for id in self.nodes.iter().flat_map(|node| node.at.referenced_features()) {
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
-        }
-        ids
-    }
-
     fn available_point_keys(&self) -> Vec<(String, String)> {
         let mut keys = vec![
             ("start".to_string(), get!("editor.features.path.start")),
@@ -1169,9 +1159,9 @@ mod tests {
         use crate::editor::global_point::GlobalPoint;
         let mut timeline = crate::editor::editable::FeatureTimeline::default();
         let anchor = timeline.apply_feature(Box::new(GlobalPoint::new(5.0, 0.0, 1.0)));
-        let mut path = EditorPath::from_chain(&[at(0.0, 0.0, 0.0), (PointRef::reference(anchor), Vec3::new(5.0, 0.0, 1.0))], &[], false).unwrap();
+        let mut path = EditorPath::from_chain(&[at(0.0, 0.0, 0.0), (timeline.point(anchor, "", Vec3::ZERO), Vec3::new(5.0, 0.0, 1.0))], &[], false).unwrap();
         path.resolve_references(timeline.features_map());
-        assert_eq!(path.parent_ids(), vec![anchor]);
+        assert!(path.point_refs().iter().any(|point| point.base.as_ref().is_some_and(|base| base.source() == "=point_0")));
         assert_eq!(path.get_point("end").unwrap(), Vec3::new(5.0, 0.0, 1.0));
     }
 

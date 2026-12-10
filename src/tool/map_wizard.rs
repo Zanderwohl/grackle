@@ -781,11 +781,13 @@ fn retarget(
     commands: &mut Commands,
     edits: &mut MessageWriter<EditEvent>,
 ) {
-    let Some(reference) = point.reference else { return };
+    let Some(base) = &point.base else { return };
+    let order: Vec<FeatureId> = features.feature_order().to_vec();
+    let read = point.reads_point(features.features_map(), &order);
     let Some(mut feature) = features.features_mut().remove(&target) else { return };
     // Its own point: measured from itself, which a `PointRef` cannot say.
-    if reference == target {
-        feature.object_mut().rebase_on_own(key, &point.point_key);
+    if let Some((_, own_key)) = read.filter(|(reference, _)| *reference == target) {
+        feature.object_mut().rebase_on_own(key, &own_key);
     } else if let Some(pr) = feature.object_mut().get_point_ref_mut(key) {
         let old_base = pr.resolved_reference.unwrap_or(Vec3::ZERO);
         let current = Vec3::new(
@@ -793,9 +795,7 @@ fn retarget(
             pr.y.resolve_with_base(Some(old_base.y)).unwrap_or(0.0),
             pr.z.resolve_with_base(Some(old_base.z)).unwrap_or(0.0),
         );
-        pr.reference = Some(reference);
-        pr.point_key = point.point_key.clone();
-        pr.base = point.base.clone();
+        pr.base = Some(base.clone());
         pr.resolved_reference = Some(at);
         pr.x = AxisRef::relative(current.x - at.x);
         pr.y = AxisRef::relative(current.y - at.y);
@@ -981,9 +981,8 @@ fn describe(pick: &MapPick, features: &FeatureTimeline) -> String {
         MapPick::Point { at, absolute: true, .. } => {
             get!("tools.wizard.at", "x", format!("{:.2}", at.x), "y", format!("{:.2}", at.y), "z", format!("{:.2}", at.z))
         }
-        MapPick::Point { point, .. } => match point.reference {
-            Some(id) if point.point_key.is_empty() => name(&id),
-            Some(id) => get!("tools.wizard.point_of", "point", point.point_key.clone(), "feature", name(&id)),
+        MapPick::Point { point, .. } => match &point.base {
+            Some(base) => base.source().trim_start_matches('=').to_owned(),
             None => get!("tools.wizard.at", "x", format!("{:.2}", point.x.value()), "y", format!("{:.2}", point.y.value()), "z", format!("{:.2}", point.z.value())),
         },
         MapPick::Feature(id) => name(id),
@@ -1209,6 +1208,7 @@ mod tests {
             PointRef::absolute(4.0, 3.0, 4.0),
         )));
         let key = features.features_map()[&room].object().available_point_keys()[0].0.clone();
+        let expected = format!("={}", features.features_map()[&room].member_expression(&key).unwrap());
         let mut app = App::new();
         app.insert_resource(crate::tool::selection::SelectionState {
             point: Some(crate::tool::map_products::PointId { feature: room, key: key.clone() }),
@@ -1218,7 +1218,7 @@ mod tests {
         app.update();
         let wizard = app.world().resource::<MapWizard>();
         assert_eq!(wizard.picks.len(), 1);
-        assert!(matches!(&wizard.picks[0], MapPick::Point { point, .. } if point.reference == Some(room) && point.point_key == key));
+        assert!(matches!(&wizard.picks[0], MapPick::Point { point, .. } if point.base.as_ref().unwrap().source() == expected));
         assert!(app.world().resource::<crate::tool::selection::SelectionState>().point.is_none(), "used up");
     }
 
@@ -1241,7 +1241,7 @@ mod tests {
         app.update();
         let wizard = app.world().resource::<MapWizard>();
         assert_eq!(wizard.picks.len(), 2);
-        assert!(matches!(&wizard.picks[0], MapPick::Point { point, .. } if point.reference == Some(center)));
+        assert!(matches!(&wizard.picks[0], MapPick::Point { point, .. } if point.base.as_ref().unwrap().source() == "=point_0"));
         assert!(wizard.picks[1] == MapPick::Feature(room));
         assert_eq!(app.world().resource::<FeatureTimeline>().features_map().len(), 2, "it waits for Enter");
     }

@@ -367,10 +367,6 @@ impl FeatureTrait for AnimationGrid {
         }
     }
 
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        self.location.referenced_features()
-    }
-
     fn available_point_keys(&self) -> Vec<(String, String)> {
         vec![("".into(), get!("editor.features.animation_grid.feet"))]
     }

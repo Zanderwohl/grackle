@@ -42,8 +42,7 @@ An object alone is not a value: `hall` by itself, `hall + 1`, or
 `hall.missing` is an error that names what `hall` has
 (`ErrorKind::NoMember`, `ErrorKind::ObjectAsValue`).
 
-- `Bound::Object(BTreeMap<String, Value>)`, keyed by the member chain as
-  written canonically (`min`, `[3]`, `hall[1].min`).
+- `Bound::Object(BTreeMap<Vec<Member>, Value>)`, keyed by the member chain.
 - `Env::member(name, chain)` and `Types::member_ty(name, chain)`, defaulting to
   none, so a host without objects is unchanged. `Scope` answers both from its
   bindings.
@@ -64,12 +63,15 @@ name and in backticks otherwise; the picker writes whichever it needs.
 - **Two features with one name**: the later shadows the earlier for readers
   after it, as a Variables row does, and the feature list marks both.
 - **Renaming a feature rewrites every expression that reads the old name**,
-  in the same undo step, from birdbrain's spans, so nothing breaks. A name a
-  Variables row already defines is refused.
+  in the same undo step, with birdbrain's `rename` (and `rename_member` for a
+  Mirror's copies, read as `mirror.hall[1]`), so nothing breaks. A name another
+  feature or a Variables row already has is refused.
+- **A feature whose only point is its center is bound as that point**, so a
+  Global Point is read as `=origin`, not `=origin.center`.
 
-`FeatureTrait::members()` lists `(chain, Vec3)`; it replaces
-`available_point_keys` and `get_point`, and the label each shows in a picker
-comes from the same list. The members, by feature:
+`FeatureTrait::members()` lists `(chain, value)`, derived from
+`available_point_keys` and `get_point` through `member_chain`, which a Mirror
+overrides. The members, by feature:
 
 | Feature | Members |
 | --- | --- |
@@ -79,7 +81,7 @@ comes from the same list. The members, by feature:
 | Point, light, prop, pickup, spawn camera | `center` (where it stands) |
 | Spawn point | `center` (the feet), `eyes` |
 | Stairs | `start`, `end`, `width`, `height` |
-| Mirror | each copy's members under the source's name and image: `hall[1].min` |
+| Mirror | `center`, and each copy's members under the source's name and image: `mirror.hall[1].min` |
 
 `[n]` is a stable id, not a position: the id the inspector shows ("Node 3"),
 so inserting a node does not move what `route[3]` reads.
@@ -95,10 +97,9 @@ feature id and point key for a **base**: a `Field<Vec3>` that is empty or an
 expression (`=hall.bottom_center`, `=route[3] + (0, 2, 0)`). A relative axis
 adds its offset to the base's component; an absolute axis ignores the base.
 
-An empty base is the feature's own origin where it has one, as a footprint's
-corners are measured from the footprint's origin today, and the world's origin
-otherwise. So the footprint's rule becomes the general one, and a corner that
-names a feature is a corner with a base.
+Without a base, a relative axis is measured from what its feature passes to
+`resolve_from` (a footprint's origin, a room's own min), and has no value
+otherwise. A footprint corner that reads a feature is a corner with a base.
 
 - **Dragging still works.** A handle moves the offsets, which stay numbers, as
   a relative axis does today. A base is never dragged.
@@ -109,9 +110,10 @@ names a feature is a corner with a base.
   read, so `parent_ids` and `referenced_features` go, and the plan orders it
   after the features it names.
 - **An unresolved base** is the field problem every field already has: the
-  feature stands where it last resolved and its row turns orange.
-- Shipped blueprints are rewritten by `new_map_template`; nothing reads the old
-  `reference` and `point_key`.
+  feature stands where it last resolved and its row turns orange. A reader
+  listed above what it reads is told so, as a row read too early is.
+- Shipped blueprints are rewritten by `new_map_template`; `default.gmb` and
+  user maps were converted once by a script that is not kept.
 
 ## Grackle: the prop editor
 
@@ -121,12 +123,20 @@ A prop feature's node binds an object the same way, by the feature's name:
 | --- | --- |
 | Datum point | `center` |
 | Sketch | `[n]` per point by id, a three-tuple in prop space |
-| Body (a product) | `[n]` per offered corner, numbered as the Inspector shows it |
+| Body (a product) | not bound; see below |
 
-`PointRef::Sketch`, `::Datum` and `::Corner` become expressions the same way
-(`=sketch1[4]`, `=Barrel[2]`). Corners of a body are numbered by their
-`GeomRef` within the product, so a cut that adds corners renumbers none of the
-ones before it.
+A tool given a sketch point or a datum point writes it as an expression
+(`` =`Sketch 2`[4] ``, `=Point`) when it finishes (`FeatureOp::name_points`),
+first giving that feature a name no other feature has, since prop features
+often share their kind's name. A prop's fields are resolved before its geometry
+is built, so `evaluate_with` resolves again with the points the last build
+found, bound below their features, until nothing moves (at most
+`MEMBER_PASSES`). A prop that reads no feature's name pays for one pass.
+
+**Corners and junctions stay typed** (`PointRef::Corner`, `::Junction`). They
+are named by `GeomRef`, which already survives edits, and a product made from
+several features has corners from each generator, whose outline numbers
+collide, so `Barrel[2]` has no single meaning yet.
 
 ## Checklist
 
@@ -154,13 +164,18 @@ ones before it.
 - [x] Pickers write `=name.member` (`PointRef::on`): the point picker, a
       wizard's named point and selected marker, Retarget, and the inspector's
       drop-downs. The inspector shows the base as a text field.
-- [ ] `reference` and `point_key` go: a point made by `PointRef::on` still
-      carries them beside its base, which wins. They go once the template
-      writes bases and nothing reads them.
-- [ ] Rename rewrites readers; repeated names are marked.
-- [ ] `new_map_template` writes bases; shipped maps rewritten.
+- [x] `reference` and `point_key` are gone, and `parent_ids` only lists
+      features named by id.
+- [x] Rename rewrites readers (birdbrain 0.3.2's `rename`, `rename_member`);
+      a taken name is refused; repeated names are marked.
+- [x] `new_map_template` writes bases; shipped and user maps converted.
 
 ### Grackle, props
 
-- [ ] Prop feature nodes bind members.
-- [ ] Prop `PointRef`s as expressions; pickers write them.
+- [x] Sketches and datum points are bound by name, in extra passes.
+- [x] `PointRef::Expression`; tools write sketch and datum points as
+      expressions; renaming a prop feature rewrites its readers, committed when
+      the Inspector's name field is left.
+- [ ] Bodies' corners by name, once a product's corners have one numbering.
+- [ ] The Inspector edits a point's expression as text; today it shows it
+      and a re-pick replaces it.

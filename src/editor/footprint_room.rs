@@ -44,7 +44,7 @@ pub struct Corner {
 impl Corner {
     /// Turns any absolute axis into the same place measured from `origin`.
     fn measure_from(&mut self, origin: Vec3) {
-        if self.at.reference.is_some() {
+        if self.at.base.is_some() {
             return;
         }
         for (axis, from) in [(&mut self.at.x, origin.x), (&mut self.at.z, origin.z)] {
@@ -405,8 +405,7 @@ impl FootprintRoom {
         let Some(at) = self.corner_at(id) else { return false };
         let origin = self.resolved_origin;
         let Some(corner) = self.corners.iter_mut().find(|corner| corner.id == id) else { return false };
-        corner.at.reference = None;
-        corner.at.point_key.clear();
+        corner.at.base = None;
         corner.at.x = AxisRef::relative(at.x - origin.x);
         corner.at.y = AxisRef::relative(0.0);
         corner.at.z = AxisRef::relative(at.y - origin.z);
@@ -668,7 +667,7 @@ impl FeatureTrait for FootprintRoom {
             ui.separator();
             // "None" leaves the corner where it is in the world, which the next resolve measures from
             // the origin again.
-            let mut from_origin = corner.at.reference.is_none();
+            let mut from_origin = corner.at.base.is_none();
             changed |= corner.at.editor_ui_with_own(ui, &Self::corner_label(corner.id), features, prior_feature_order, retarget_request, Some(OwnBase {
                 label: &origin_label,
                 point: origin,
@@ -724,7 +723,7 @@ impl FeatureTrait for FootprintRoom {
             .corners
             .iter_mut()
             .filter_map(|corner| {
-                let at = if corner.at.reference.is_none() {
+                let at = if corner.at.base.is_none() {
                     corner.measure_from(origin);
                     Some(corner.at.resolve_from(origin))
                 } else {
@@ -734,18 +733,6 @@ impl FeatureTrait for FootprintRoom {
             })
             .collect();
         self.resolve_rooms();
-    }
-
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        let mut ids = self.origin.referenced_features();
-        for corner in &self.corners {
-            for id in corner.at.referenced_features() {
-                if !ids.contains(&id) {
-                    ids.push(id);
-                }
-            }
-        }
-        ids
     }
 
     fn available_point_keys(&self) -> Vec<(String, String)> {
@@ -1026,24 +1013,23 @@ mod tests {
         let anchor = timeline.apply_feature(Box::new(GlobalPoint::new(4.0, 0.0, 0.0)));
         let mut room = FootprintRoom::new(PointRef::absolute(0.0, 0.0, 0.0), 3.0);
         let a = room.add_corner(corner(0.0, 0.0));
-        let b = room.add_corner(PointRef::reference(anchor));
+        let b = room.add_corner(timeline.point(anchor, "", Vec3::ZERO));
         let c = room.add_corner(corner(0.0, 4.0));
         for (from, to) in [(a, b), (b, c), (c, a)] {
             room.add_line(from, to);
         }
         room.resolve_references(timeline.features_map());
         assert!(room.name_region_at(Vec2::new(0.5, 0.5)));
-        assert_eq!(room.parent_ids(), vec![anchor]);
-        room.resolve_references(timeline.features_map());
-        assert!((room.rooms()[0].bounds().1.x - 4.0).abs() < 1e-5);
+        let id = timeline.apply_feature(Box::new(room));
+        timeline.resolve_all();
+        let rooms = |timeline: &FeatureTimeline| timeline.get_feature(&id).unwrap().object().rooms();
+        assert!((rooms(&timeline)[0].bounds().1.x - 4.0).abs() < 1e-5);
+        assert_eq!(timeline.reorder_bounds(id).unwrap().1, vec![anchor]);
 
-        let mut point = timeline.features_mut().remove(&anchor).unwrap();
-        point.object_mut().drag_handle(false, 0, 7.0);
-        point.object_mut().resolve_references(timeline.features_map());
-        timeline.features_mut().insert(anchor, point);
-        room.resolve_references(timeline.features_map());
-        assert!((room.rooms()[0].bounds().1.x - 7.0).abs() < 1e-5, "the wall stayed: {:?}", room.rooms()[0].bounds());
-        assert!(room.problems().is_empty(), "the region was lost when its corner moved: {:?}", room.problems());
+        timeline.features_mut().get_mut(&anchor).unwrap().object_mut().drag_handle(false, 0, 7.0);
+        timeline.resolve_all();
+        assert!((rooms(&timeline)[0].bounds().1.x - 7.0).abs() < 1e-5, "the wall stayed: {:?}", rooms(&timeline)[0].bounds());
+        assert_eq!(rooms(&timeline).len(), 1, "the region was lost when its corner moved");
     }
 
     /// From the map's side: the rooms stand as entities the bake and
@@ -1206,7 +1192,7 @@ mod tests {
     fn a_drawn_footprint_moves_with_its_origin() {
         let mut room = a_drawn_square();
         assert_eq!(room.rooms().len(), 1);
-        assert!(room.corners.iter().all(|corner| corner.at.reference.is_none() && corner.at.x.is_relative() && corner.at.z.is_relative()), "a drawn corner was left in the world");
+        assert!(room.corners.iter().all(|corner| corner.at.base.is_none() && corner.at.x.is_relative() && corner.at.z.is_relative()), "a drawn corner was left in the world");
         assert_eq!(room.rooms()[0].bounds().0, Vec3::new(10.0, 1.0, 20.0));
 
         assert!(room.drag_origin(Vec2::new(-5.0, 3.0)));
@@ -1238,11 +1224,11 @@ mod tests {
         let mut room = FootprintRoom::new(PointRef::absolute(0.0, 0.0, 0.0), 3.0);
         let chain = [
             ChainCorner::New(corner(0.0, 0.0)),
-            ChainCorner::New(PointRef::reference(anchor)),
+            ChainCorner::New(timeline.point(anchor, "", Vec3::ZERO)),
             ChainCorner::New(corner(0.0, 4.0)),
         ];
         room.add_chain(&chain, true, timeline.features_map());
-        assert!(room.corners[1].at.reference.is_some());
+        assert!(room.corners[1].at.base.is_some());
         room.drag_origin(Vec2::new(-1.0, 0.0));
         room.resolve_references(timeline.features_map());
         assert_eq!(room.get_point(&format!("corner#{}", room.corners[1].id.0)).unwrap(), Vec3::new(4.0, 0.0, 0.0));

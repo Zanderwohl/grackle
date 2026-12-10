@@ -14,8 +14,6 @@ Blueprint(
             object: {
                 "global_point": GlobalPoint(
                     location: PointRef(
-                        reference: None,
-                        point_key: "",
                         x: Absolute(-15.815),
                         y: Absolute(0.0),
                         z: Absolute(-6.4506116),
@@ -31,8 +29,6 @@ Blueprint(
             object: {
                 "global_point": GlobalPoint(
                     location: PointRef(
-                        reference: None,
-                        point_key: "",
                         x: Absolute(15.815),
                         y: Absolute(6.0),
                         z: Absolute(6.4506116),
@@ -48,19 +44,13 @@ Blueprint(
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 0,
-                        )),
-                        point_key: "",
+                        base: Some("=point_0"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(0.0),
                     ),
                     max: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 1,
-                        )),
-                        point_key: "",
+                        base: Some("=point_1"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(0.0),
@@ -83,10 +73,7 @@ Blueprint(
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_2.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(4.5),
                         z: Relative(0.0),
@@ -109,10 +96,7 @@ Blueprint(
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_2.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(-3.4506116),
@@ -133,10 +117,7 @@ Blueprint(
             object: {
                 "animation_grid": AnimationGrid(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "bottom_plane_center",
+                        base: Some("=room_2.bottom_center"),
                         x: Relative(0.0),
                         y: Relative(0.0),
                         z: Relative(-0.0),
@@ -158,10 +139,7 @@ Blueprint(
             object: {
                 "prop": Prop(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "back_bottom_right_corner",
+                        base: Some("=room_2.back_bottom_right"),
                         x: Relative(-1.5),
                         y: Relative(0.0),
                         z: Relative(1.5),
@@ -183,10 +161,7 @@ Blueprint(
             object: {
                 "prop": Prop(
                     location: PointRef(
-                        reference: Some(FeatureId(
-                            _id: 2,
-                        )),
-                        point_key: "back_bottom_left_corner",
+                        base: Some("=room_2.back_bottom_left"),
                         x: Relative(-1.5),
                         y: Relative(0.0),
                         z: Relative(-1.5),

@@ -216,10 +216,6 @@ impl FeatureTrait for GrackleCuboid {
         // TODO: resolve when cuboid uses PointRef
     }
 
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        vec![]
-    }
-
     fn available_point_keys(&self) -> Vec<(String, String)> {
         vec![
             ("centroid".into(), "Centroid".into()),

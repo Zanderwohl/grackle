@@ -425,6 +425,21 @@ impl End {
         }
     }
 
+    /// Its distance, or the expression of a point it runs up to.
+    fn expression(&self) -> Option<&dyn AnyField> {
+        match self {
+            End::UpTo { to: AnyRef::Point(point) } => point.field(),
+            end => end.field(),
+        }
+    }
+
+    fn expression_mut(&mut self) -> Option<&mut dyn AnyField> {
+        match self {
+            End::UpTo { to: AnyRef::Point(point) } => point.field_mut(),
+            end => end.field_mut(),
+        }
+    }
+
     pub fn bound(&self) -> Option<&AnyRef> {
         match self {
             End::UpTo { to } => Some(to),
@@ -512,8 +527,8 @@ impl FeatureOp {
         match self {
             FeatureOp::Extrude { taper, end, other, .. } => {
                 let mut fields: Vec<&dyn AnyField> = vec![taper];
-                fields.extend(end.field());
-                fields.extend(other.as_ref().and_then(End::field));
+                fields.extend(end.expression());
+                fields.extend(other.as_ref().and_then(End::expression));
                 fields
             }
             FeatureOp::Revolve { degrees, steps, .. } => vec![degrees, steps],
@@ -524,15 +539,27 @@ impl FeatureOp {
             FeatureOp::Primitive { shape, placement, .. } => shape.fields().into_iter().chain(placement.fields()).collect(),
             FeatureOp::Collider { shape, placement, .. } => shape.fields().into_iter().chain(placement.fields()).collect(),
             FeatureOp::Transform { by, .. } => by.fields().to_vec(),
-            FeatureOp::Plane { def } => def.fields(),
+            FeatureOp::Plane { def } => match def {
+                crate::prop::plane::PlaneDef::Through { through } => {
+                    through.iter().filter_map(|reference| match reference {
+                        AnyRef::Point(point) => point.field(),
+                        _ => None,
+                    }).collect()
+                }
+                def => def.fields(),
+            },
+            FeatureOp::Axis { def } => match def {
+                crate::prop::datum::AxisDef::Through { a, b } => a.field().into_iter().chain(b.field()).collect(),
+                crate::prop::datum::AxisDef::Normal { point, .. } => point.field().into_iter().collect(),
+                crate::prop::datum::AxisDef::Planes { .. } => Vec::new(),
+            },
+            FeatureOp::Loft { profiles, .. } => profiles.iter().filter_map(|profile| profile.start.as_ref().and_then(|start| start.field())).collect(),
             FeatureOp::Sketch { sketch, .. } => sketch.fields().into_iter().map(|(_, field)| field).collect(),
-            FeatureOp::Loft { .. }
-            | FeatureOp::Union { .. }
+            FeatureOp::Union { .. }
             | FeatureOp::Subtract { .. }
             | FeatureOp::Intersect { .. }
             | FeatureOp::Paint { .. }
             | FeatureOp::Delete { .. }
-            | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
             | FeatureOp::Material { .. }
             | FeatureOp::Variables { .. } => Vec::new(),
@@ -543,8 +570,8 @@ impl FeatureOp {
         match self {
             FeatureOp::Extrude { taper, end, other, .. } => {
                 let mut fields: Vec<&mut dyn AnyField> = vec![taper];
-                fields.extend(end.field_mut());
-                fields.extend(other.as_mut().and_then(End::field_mut));
+                fields.extend(end.expression_mut());
+                fields.extend(other.as_mut().and_then(End::expression_mut));
                 fields
             }
             FeatureOp::Revolve { degrees, steps, .. } => vec![degrees, steps],
@@ -555,18 +582,85 @@ impl FeatureOp {
             FeatureOp::Primitive { shape, placement, .. } => shape.fields_mut().into_iter().chain(placement.fields_mut()).collect(),
             FeatureOp::Collider { shape, placement, .. } => shape.fields_mut().into_iter().chain(placement.fields_mut()).collect(),
             FeatureOp::Transform { by, .. } => by.fields_mut().into_iter().collect(),
-            FeatureOp::Plane { def } => def.fields_mut(),
+            FeatureOp::Plane { def } => match def {
+                crate::prop::plane::PlaneDef::Through { through } => {
+                    through.iter_mut().filter_map(|reference| match reference {
+                        AnyRef::Point(point) => point.field_mut(),
+                        _ => None,
+                    }).collect()
+                }
+                def => def.fields_mut(),
+            },
+            FeatureOp::Axis { def } => match def {
+                crate::prop::datum::AxisDef::Through { a, b } => a.field_mut().into_iter().chain(b.field_mut()).collect(),
+                crate::prop::datum::AxisDef::Normal { point, .. } => point.field_mut().into_iter().collect(),
+                crate::prop::datum::AxisDef::Planes { .. } => Vec::new(),
+            },
+            FeatureOp::Loft { profiles, .. } => profiles.iter_mut().filter_map(|profile| profile.start.as_mut().and_then(|start| start.field_mut())).collect(),
             FeatureOp::Sketch { sketch, .. } => sketch.fields_mut().into_iter().map(|(_, field)| field).collect(),
-            FeatureOp::Loft { .. }
-            | FeatureOp::Union { .. }
+            FeatureOp::Union { .. }
             | FeatureOp::Subtract { .. }
             | FeatureOp::Intersect { .. }
             | FeatureOp::Paint { .. }
             | FeatureOp::Delete { .. }
-            | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
             | FeatureOp::Material { .. }
             | FeatureOp::Variables { .. } => Vec::new(),
+        }
+    }
+
+    /// Every point it holds, in the order [`Self::expression_fields`] lists their expressions.
+    fn points_mut(&mut self) -> Vec<&mut PointRef> {
+        fn up_to(end: &mut End) -> Option<&mut PointRef> {
+            match end {
+                End::UpTo { to: AnyRef::Point(point) } => Some(point),
+                _ => None,
+            }
+        }
+        match self {
+            FeatureOp::Extrude { end, other, .. } => up_to(end).into_iter().chain(other.as_mut().and_then(up_to)).collect(),
+            FeatureOp::Plane { def: crate::prop::plane::PlaneDef::Through { through } } => through
+                .iter_mut()
+                .filter_map(|reference| match reference {
+                    AnyRef::Point(point) => Some(point),
+                    _ => None,
+                })
+                .collect(),
+            FeatureOp::Axis { def } => match def {
+                crate::prop::datum::AxisDef::Through { a, b } => vec![a, b],
+                crate::prop::datum::AxisDef::Normal { point, .. } => vec![point],
+                crate::prop::datum::AxisDef::Planes { .. } => Vec::new(),
+            },
+            FeatureOp::Loft { profiles, .. } => profiles.iter_mut().filter_map(|profile| profile.start.as_mut()).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The sketches and datum points whose points it holds by id.
+    pub fn features_pointed_at(&self) -> Vec<PropFeatureId> {
+        self.clone()
+            .points_mut()
+            .into_iter()
+            .filter_map(|point| match point {
+                PointRef::Sketch { sketch, .. } => Some(*sketch),
+                PointRef::Datum { feature } => Some(*feature),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Writes each sketch point and datum point it holds as an expression reading that feature by
+    /// name, standing where `scope` puts it.
+    pub(crate) fn name_points(&mut self, features: &[PropFeature], scope: &Scope) {
+        for point in self.points_mut() {
+            let (feature, member) = match point {
+                PointRef::Sketch { sketch, point } => (*sketch, format!("[{}]", point.0)),
+                PointRef::Datum { feature } => (*feature, String::new()),
+                _ => continue,
+            };
+            let (Some(found), Some(at)) = (features.iter().find(|candidate| candidate.id == feature), point.resolve(scope)) else { continue };
+            let expression = format!("={}{member}", birdbrain::written_name(&found.name));
+            *point = PointRef::Expression { base: crate::common::field::Field::known(expression, at) };
         }
     }
 
@@ -1720,8 +1814,23 @@ pub fn evaluate_after(features: &[PropFeature], previous: &[PropFeature]) -> Eva
 
 /// As [`evaluate_after`], with parameters given values as [`resolve_with`] binds them.
 pub fn evaluate_with(features: &[PropFeature], previous: &[PropFeature], given: &BTreeMap<String, birdbrain::Value>) -> Evaluated {
-    let resolution = resolve_with(features, previous, given);
+    let mut members = Vec::new();
+    let mut resolution = resolve_reading(features, previous, given, &members);
     let mut evaluated = build(&resolution.features);
+    // A point read by name is known only once its feature is built, so the fields reading one are
+    // resolved again with what the last build found, until nothing moves. Each pass settles at
+    // least one more feature in a chain of readers.
+    if reads_a_feature(features) {
+        for _ in 0..MEMBER_PASSES {
+            let found = members_of(&resolution.features, &evaluated);
+            if format!("{found:?}") == format!("{members:?}") {
+                break;
+            }
+            members = found;
+            resolution = resolve_reading(features, previous, given, &members);
+            evaluated = build(&resolution.features);
+        }
+    }
     evaluated.problems.splice(0..0, resolution.problems);
     evaluated.rows = resolution.rows;
     evaluated.resolved = resolution.features;
@@ -1747,6 +1856,56 @@ pub fn resolve(features: &[PropFeature], previous: &[PropFeature]) -> Resolution
 /// As [`resolve`], each parameter named in `given` bound to the value given in place of its
 /// default, unless the default resolves to another type.
 pub fn resolve_with(features: &[PropFeature], previous: &[PropFeature], given: &BTreeMap<String, birdbrain::Value>) -> Resolution {
+    resolve_reading(features, previous, given, &[])
+}
+
+/// How many times [`evaluate_with`] resolves again for points read by name.
+const MEMBER_PASSES: usize = 8;
+
+/// A feature's points as an expression reads them, bound under its name for the features below
+/// the one at `index`.
+#[derive(Debug)]
+struct Members {
+    index: usize,
+    name: String,
+    bound: birdbrain::Bound,
+}
+
+fn reads_a_feature(features: &[PropFeature]) -> bool {
+    let names: BTreeSet<&str> = features.iter().map(|feature| feature.name.as_str()).collect();
+    features.iter().any(|feature| feature.op.expression_fields().iter().any(|field| field.reads().iter().any(|read| names.contains(read.as_str()))))
+}
+
+/// A sketch's points as `[n]` by id, and a datum point as the point itself.
+fn members_of(features: &[PropFeature], evaluated: &Evaluated) -> Vec<Members> {
+    use crate::common::field::vec3_value;
+    features
+        .iter()
+        .enumerate()
+        .filter(|(_, feature)| feature.enabled)
+        .filter_map(|(index, feature)| {
+            let bound = match &feature.op {
+                FeatureOp::Sketch { .. } => {
+                    let placed = evaluated.sketches.iter().find(|placed| placed.id == feature.id)?;
+                    birdbrain::Bound::Object(
+                        placed
+                            .sketch
+                            .points
+                            .iter()
+                            .filter_map(|point| Some((vec![birdbrain::Member::Index(point.id.0)], vec3_value(placed.world(placed.sketch.point(point.id)?)))))
+                            .collect(),
+                    )
+                }
+                FeatureOp::Point { .. } => birdbrain::Bound::Value(vec3_value(evaluated.points.iter().find(|point| point.id == feature.id)?.at)),
+                _ => return None,
+            };
+            Some(Members { index, name: feature.name.clone(), bound })
+        })
+        .collect()
+}
+
+/// As [`resolve_with`], with each of `members` bound for the features after its own.
+fn resolve_reading(features: &[PropFeature], previous: &[PropFeature], given: &BTreeMap<String, birdbrain::Value>, members: &[Members]) -> Resolution {
     let inputs = birdbrain::Inputs::default().with_angles(birdbrain::Angles::Degrees);
     let mut bindings = BTreeMap::new();
     // Names whose latest row failed, with that row's name, so what reads one is told which.
@@ -1754,7 +1913,11 @@ pub fn resolve_with(features: &[PropFeature], previous: &[PropFeature], given: &
     // Parameter names seen so far; a later parameter of the same name is never given a value.
     let mut parameters: BTreeSet<String> = BTreeSet::new();
     let mut resolution = Resolution { features: Vec::with_capacity(features.len()), rows: Vec::new(), problems: Vec::new(), parameters: Vec::new() };
+    let mut unbound = members.iter().peekable();
     for (index, feature) in features.iter().enumerate() {
+        while let Some(member) = unbound.next_if(|member| member.index < index) {
+            bindings.insert(member.name.clone(), member.bound.clone());
+        }
         let mut feature = feature.clone();
         let later = &features[index + 1..];
         if let (true, FeatureOp::Variables { rows, .. }) = (feature.enabled, &feature.op) {
@@ -2381,7 +2544,7 @@ fn bind_rows(
 fn defined_in(features: &[PropFeature], name: &str) -> bool {
     features.iter().filter(|feature| feature.enabled).any(|feature| match &feature.op {
         FeatureOp::Variables { rows, .. } => rows.iter().any(|row| row.defines() == Some(name)),
-        _ => false,
+        _ => feature.name == name,
     })
 }
 
@@ -2825,7 +2988,7 @@ mod tests {
         assert_eq!(story, RowShown::Value("4".into()));
         assert!(matches!(broken, RowShown::Problem(_)), "{broken:?}");
         assert!(matches!(hurt, RowShown::Problem(ref text) if text.contains("broken")), "{hurt:?}");
-        assert!(matches!(early, RowShown::Problem(ref text) if text.contains("below")), "{early:?}");
+        assert!(matches!(early, RowShown::Problem(ref text) if text.contains("further down")), "{early:?}");
         assert_eq!(
             shown(3),
             [RowShown::Value("12".into()), RowShown::Value("1".into()), RowShown::Value("10".into()), RowShown::Value("10".into())],
@@ -2885,6 +3048,73 @@ mod tests {
         let found = features.iter().find(|feature| feature.id == PropFeatureId(sketch))?;
         let FeatureOp::Sketch { sketch, .. } = &found.op else { return None };
         sketch.point(point).filter(|_| found.enabled)
+    }
+
+    /// Fails if a feature's points cannot be read by its name below it, or a chain of readers is
+    /// left a pass short.
+    #[test]
+    fn a_field_reads_a_sketch_point_and_a_datum_point_by_name() {
+        use crate::common::field::Field;
+        use crate::prop::datum::AxisDef;
+        let mut first = Sketch::default();
+        let corner = first.add_point(Vec2::new(0.1, 0.2));
+        let mut first = sketched(1, first);
+        first.name = "Profile Sketch".into();
+
+        let mut second = Sketch::default();
+        let follower = second.add_point(Vec2::ZERO);
+        second.points[0].at[0] = Field::new(format!("=`Profile Sketch`[{}].x * 2", corner.0));
+        let second = sketched(2, second);
+
+        let mut third = Sketch::default();
+        let chained = third.add_point(Vec2::ZERO);
+        third.points[0].at[1] = Field::new(format!("=Sketch[{}].x", follower.0));
+        let third = sketched(3, third);
+
+        let through = |expression: &str| PointRef::Expression { base: Field::new(expression) };
+        let axis = PropFeature::new(
+            PropFeatureId(4),
+            FeatureOp::Axis { def: AxisDef::Through { a: through(&format!("=`Profile Sketch`[{}]", corner.0)), b: through("=(0, 0, 1)") } },
+        );
+        let evaluated = evaluate(&[first, second, third, axis]);
+        assert!(evaluated.problems.is_empty(), "{:?}", evaluated.problems);
+        assert_eq!(resolved_point(&evaluated.resolved, 2, follower), Some(Vec2::new(0.2, 0.0)));
+        assert_eq!(resolved_point(&evaluated.resolved, 3, chained), Some(Vec2::new(0.0, 0.2)), "read through a reader");
+        let axis = evaluated.axes.iter().find(|axis| axis.id == PropFeatureId(4)).expect("the axis stands");
+        let (along, corner) = ((axis.b - axis.a).normalize(), Vec3::new(0.1, 0.2, 0.0) - axis.a);
+        assert!((corner - along * corner.dot(along)).length() < 1e-5, "the axis passes {} to {}", axis.a, axis.b);
+    }
+
+    /// Fails if a picked sketch point is kept by id, or a shared name lets it read another sketch.
+    #[test]
+    fn a_picked_point_is_written_as_its_sketch_read_by_name() {
+        use crate::prop::datum::AxisDef;
+        let mut drawn = Sketch::default();
+        let corner = drawn.add_point(Vec2::new(0.1, 0.2));
+        let mut doc = crate::prop::document::PropDoc::default();
+        let between = PropFeature::new(
+            PropFeatureId(5),
+            FeatureOp::Axis { def: AxisDef::Through { a: PointRef::Expression { base: crate::common::field::Field::new(format!("=Sketch[{}]", corner.0)) }, b: PointRef::Origin } },
+        );
+        doc.features = vec![sketched(1, drawn.clone()), between, sketched(2, drawn)];
+        let scope_of = evaluate(&doc.features);
+        let mut op = FeatureOp::Axis { def: AxisDef::Through { a: PointRef::Sketch { sketch: PropFeatureId(1), point: corner }, b: PointRef::Origin } };
+        doc.name_points(&mut op, &scope_of.scope());
+        let FeatureOp::Axis { def: AxisDef::Through { a: PointRef::Expression { base }, .. } } = &op else { panic!("{op:?}") };
+        assert_eq!(base.source(), format!("=`Sketch 2`[{}]", corner.0));
+        assert_eq!(doc.features[0].name, "Sketch 2", "named apart from the other sketch");
+        let FeatureOp::Axis { def: AxisDef::Through { a: PointRef::Expression { base: read }, .. } } = &doc.features[1].op else { panic!() };
+        assert_eq!(read.source(), format!("=`Sketch 2`[{}]", corner.0), "what read it before still reads it");
+        assert!(base.value().unwrap().abs_diff_eq(Vec3::new(0.1, 0.2, 0.0), 1e-6));
+
+        doc.features.push(PropFeature::new(PropFeatureId(3), op));
+        assert!(doc.rename(PropFeatureId(1), "Outline"));
+        let FeatureOp::Axis { def: AxisDef::Through { a: PointRef::Expression { base }, .. } } = &doc.features[3].op else { panic!() };
+        assert_eq!(base.source(), format!("=Outline[{}]", corner.0), "a rename carries to what reads it");
+        assert!(!doc.rename(PropFeatureId(1), "Sketch"), "a name another feature has is refused");
+
+        let text = crate::prop::document::to_text(&doc).unwrap();
+        assert_eq!(crate::prop::document::parse(&text).unwrap().features, doc.features, "{text}");
     }
 
     /// Fails if a sketch's last values are matched by place: a point added at the front would

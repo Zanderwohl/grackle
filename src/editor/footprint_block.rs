@@ -74,10 +74,6 @@ impl FeatureTrait for FootprintBlock {
         self.plan.resolve_references(features);
     }
 
-    fn parent_ids(&self) -> Vec<FeatureId> {
-        self.plan.parent_ids()
-    }
-
     fn available_point_keys(&self) -> Vec<(String, String)> {
         self.plan.available_point_keys()
     }

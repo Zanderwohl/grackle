@@ -808,9 +808,15 @@ fn ending_direction(curve: &Curve3) -> Vec3 {
 
 /// Adds what a construction makes, with a plane feature first for each face
 /// standing in for a plane, as one undo step.
-pub fn add_making(editor: &mut PropEditor, making: &Making) -> PropFeatureId {
+pub fn add_making(editor: &mut PropEditor, making: &Making, evaluated: &Evaluated) -> PropFeatureId {
     let faces = making.faces().into_iter().map(plane_through_face).collect();
-    editor.add_chain(faces, |_, planes| Some(making.op(planes))).expect("always built")
+    editor
+        .add_chain(faces, |doc, planes| {
+            let mut op = making.op(planes);
+            doc.name_points(&mut op, &evaluated.scope());
+            Some(op)
+        })
+        .expect("always built")
 }
 
 fn finish(task: Task, filled: &Filled, editor: &mut PropEditor, evaluated: &Evaluated, session: &mut SketchSession) {
@@ -831,7 +837,9 @@ fn finish(task: Task, filled: &Filled, editor: &mut PropEditor, evaluated: &Eval
             let made = editor.add_chain_named(faces, name, |doc, planes| {
                 let mut planes = planes.iter().copied();
                 let resolved = values.into_iter().map(|value| value.resolve(&mut planes, doc)).collect();
-                (tool.spec().build)(resolved)
+                let mut op = (tool.spec().build)(resolved)?;
+                doc.name_points(&mut op, &evaluated.scope());
+                Some(op)
             });
             let Some(id) = made else { return };
             editor.select(id);
@@ -848,8 +856,15 @@ fn finish(task: Task, filled: &Filled, editor: &mut PropEditor, evaluated: &Eval
                 let planes: Vec<PropFeatureId> =
                     faces.into_iter().enumerate().map(|(i, op)| doc.insert_at(at + i, op)).collect();
                 let resolved = value.resolve(&mut planes.into_iter(), doc);
-                if let Some(op) = doc.feature_mut(feature).map(|f| &mut f.op) {
-                    op.set_field(field, resolved);
+                let Some(found) = doc.feature_mut(feature) else { return };
+                found.op.set_field(field, resolved);
+                for id in found.op.features_pointed_at() {
+                    doc.name_uniquely(id);
+                }
+                let Some(mut op) = doc.feature(feature).map(|f| f.op.clone()) else { return };
+                doc.name_points(&mut op, &evaluated.scope());
+                if let Some(found) = doc.feature_mut(feature) {
+                    found.op = op;
                 }
             });
             editor.select(feature);
