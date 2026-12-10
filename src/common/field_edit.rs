@@ -171,7 +171,7 @@ pub fn grain(rate: f64, finest: f64, whole: bool) -> f64 {
 }
 
 /// Shortest text that reads back as the same `f32`, and `0` for negative zero.
-fn number_text(shown: f64) -> String {
+pub fn number_text(shown: f64) -> String {
     (unsigned_zero(shown) as f32).to_string()
 }
 
@@ -181,14 +181,15 @@ fn unsigned_zero(shown: f64) -> f64 {
     shown + 0.0
 }
 
-enum Edit {
+pub enum Edit {
     Typed(String),
     Dragged(f64),
 }
 
-/// `value` is the shown number of a literal, which a drag moves; an expression passes `None`.
-fn number_box(ui: &mut egui::Ui, text: &str, value: Option<f64>, whole: bool, look: &Look) -> Option<Edit> {
-    let id = ui.next_auto_id();
+/// `value` is the shown number of a literal, which a drag moves; an expression passes `None`. `id`
+/// must not depend on what else the row shows, or typing that changes it loses the focus. `weak`
+/// draws the text as a default rather than a value of the field's own.
+pub fn number_box(ui: &mut egui::Ui, id: egui::Id, text: &str, value: Option<f64>, whole: bool, look: &Look, weak: bool) -> Option<Edit> {
     let text_id = id.with("text");
     // Text left from a box whose text field stopped being drawn (another feature selected) is dropped.
     if ui.data(|data| data.get_temp::<String>(id).is_some()) && !ui.memory(|memory| memory.has_focus(text_id)) {
@@ -212,8 +213,10 @@ fn number_box(ui: &mut egui::Ui, text: &str, value: Option<f64>, whole: bool, lo
         None => text.to_owned(),
     };
     let sense = if value.is_some() { egui::Sense::click_and_drag() } else { egui::Sense::click() };
+    let shown = egui::RichText::new(shown).monospace();
+    let shown = if weak { shown.weak() } else { shown };
     let mut response = ui.add(
-        egui::Button::new(egui::RichText::new(shown).monospace()).min_size(egui::vec2(BOX_WIDTH, 0.0)).sense(sense),
+        egui::Button::new(shown).min_size(egui::vec2(BOX_WIDTH, 0.0)).sense(sense),
     );
     if response.clicked() {
         ui.data_mut(|data| data.insert_temp(id, text.to_owned()));
@@ -256,7 +259,7 @@ pub fn number_field<T: Number>(ui: &mut egui::Ui, field: &mut Field<T>, look: &L
         Some(shown) => number_text(shown),
         None => field.source().to_owned(),
     };
-    let edit = number_box(ui, &text, literal, T::WHOLE, look);
+    let edit = number_box(ui, ui.next_auto_id(), &text, literal, T::WHOLE, look, false);
     if literal.is_none() {
         if let Some(value) = field.value() {
             ui.label(egui::RichText::new(format!("{}{}", number_text(value.to_shown() * look.scale), look.suffix)).monospace().weak());
@@ -314,7 +317,7 @@ pub fn parts_edit<T: Parts>(ui: &mut egui::Ui, field: &mut Field<T>, label: &str
         return ui
             .horizontal(|ui| {
                 ui.label(label);
-                let edit = number_box(ui, field.source(), None, false, &look);
+                let edit = number_box(ui, ui.next_auto_id(), field.source(), None, false, &look, false);
                 if let Some(value) = field.value() {
                     ui.label(egui::RichText::new(parts_text(&value.parts(), &look)).monospace().weak());
                 }
@@ -340,7 +343,7 @@ pub fn parts_edit<T: Parts>(ui: &mut egui::Ui, field: &mut Field<T>, label: &str
         let edit = ui
             .horizontal(|ui| {
                 ui.label(row_label);
-                number_box(ui, &number_text(parts[*index]), Some(parts[*index]), false, &look)
+                number_box(ui, ui.next_auto_id(), &number_text(parts[*index]), Some(parts[*index]), false, &look, false)
             })
             .inner;
         match edit {

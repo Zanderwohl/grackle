@@ -254,8 +254,11 @@ impl Plugin for WorldPropPlugin {
             .add_message::<crate::common::damage::Kill>()
             .add_systems(
                 Update,
+                // After the instances are stood up and taken down, so nothing inserts onto one
+                // despawned this frame (a placement's parameters changed).
                 (place_world_props, place_prop_colliders, dress_world_props, start_hit_clips, place_world_prop_parts, box_breakables)
-                    .chain(),
+                    .chain()
+                    .after(kit_world_props),
             )
             .add_systems(
                 FixedUpdate,
@@ -532,7 +535,7 @@ fn dress_world_props(
                         _ => None,
                     })
                     .fold(f32::INFINITY, f32::min);
-                commands.entity(entity).insert(RestsOn(if lowest.is_finite() { -lowest } else { 0.0 }));
+                commands.entity(entity).try_insert(RestsOn(if lowest.is_finite() { -lowest } else { 0.0 }));
             }
             commands.entity(entity).with_children(|instance| {
                 for part in parts {
@@ -545,7 +548,7 @@ fn dress_world_props(
                 }
             });
         }
-        commands.entity(entity).insert(DrawnProp {
+        commands.entity(entity).try_insert(DrawnProp {
             model: prop.model.clone(),
             generation: cache.generation(),
             parts: spawned,
@@ -691,7 +694,7 @@ fn place_prop_colliders(
                 }
             }
             None => {
-                commands.entity(entity).insert(wanted);
+                commands.entity(entity).try_insert(wanted);
             }
         }
     }
@@ -734,7 +737,7 @@ fn box_breakables(
             });
         match wanted {
             Some(wanted) if boxes != Some(&wanted) => {
-                commands.entity(entity).insert(wanted);
+                commands.entity(entity).try_insert(wanted);
             }
             Some(_) => {}
             None if boxes.is_some() => {
@@ -869,7 +872,7 @@ fn take_pickups(
         };
         // A new pickup is takeable from the frame after it is stood up.
         let Some(mut found) = reach else {
-            commands.entity(entity).insert(PickupReach::of(gives.as_deref(), &cache, &prop));
+            commands.entity(entity).try_insert(PickupReach::of(gives.as_deref(), &cache, &prop));
             continue;
         };
         if stale(&found) {
@@ -921,7 +924,7 @@ fn take_pickups(
                 what: gives.map_or_else(|| PickupWhat::Prop(prop.model.clone()), |gives| PickupWhat::Weapon(gives.weapon)),
                 at: prop.at,
             });
-            commands.entity(entity).insert(Restock(respawn.max(0.0)));
+            commands.entity(entity).try_insert(Restock(respawn.max(0.0)));
             break;
         }
     }
@@ -1323,6 +1326,51 @@ mod tests {
         let unused = Given::new([("label".to_string(), birdbrain::Value::Text("old".into())), ("height".to_string(), birdbrain::Value::Bool(true))].into());
         let cache = world.resource::<PropCache>();
         assert_eq!(cache.get_given("post", &unused).unwrap().bake, cache.get("post").unwrap().bake, "values the bake ignores share the default bake");
+    }
+
+    /// Fails if changing a placement's values, as a drag does every frame, inserts onto the instance
+    /// it replaces (a panic) or leaves more than one standing.
+    #[test]
+    fn dragging_a_parameter_replaces_the_instance_each_frame() {
+        use crate::common::field::Field;
+        let mut app = app_with_assets();
+        let mut doc = crate::prop::document::PropDoc::new("post");
+        let (mut rows, mut next_row) = (Vec::new(), 0);
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "height", "1");
+        rows[0].parameter = true;
+        doc.push(crate::prop::feature::FeatureOp::Variables { next_row, rows });
+        doc.push(crate::prop::feature::FeatureOp::Primitive {
+            shape: crate::prop::solid::Shape::boxed([0.2; 3]),
+            placement: Default::default(),
+            surface: Default::default(),
+        });
+        doc.push(crate::prop::feature::FeatureOp::Collider {
+            roles: [crate::prop::collider::ColliderRole::Solid].into(),
+            shape: crate::prop::collider::ColliderShape::Box { size: Field::new("=(0.2, height, 0.2)") },
+            placement: Default::default(),
+        });
+        doc.archetype = Archetype::Obstacle;
+        adopt(&mut app, "post", &doc);
+        let feature = app.world_mut().spawn((PropMarker, PropModel("post".into()), PropParameters::default(), Transform::default())).id();
+        app.update();
+        for step in 1..=6 {
+            let height = 1.0 + step as f64 * 0.1;
+            let given = Given::new([("height".to_string(), birdbrain::Value::Number(height))].into());
+            app.world_mut().entity_mut(feature).insert(PropParameters(given));
+            app.update();
+        }
+        app.update();
+        let world = app.world_mut();
+        let standing: Vec<f32> = world
+            .query::<(&WorldProp, &PlacedColliders)>()
+            .iter(world)
+            .map(|(_, colliders)| {
+                let (low, high) = colliders.playing(crate::prop::collider::ColliderRole::Solid)[0].bounds();
+                high.y - low.y
+            })
+            .collect();
+        assert_eq!(standing.len(), 1);
+        assert!((standing[0] - 1.6).abs() < 1e-4, "the post is {} tall", standing[0]);
     }
 
     #[test]

@@ -239,35 +239,57 @@ impl Prop {
         if infos.is_empty() && self.parameters.is_empty() {
             return false;
         }
+        use crate::common::field_edit::{number_box, number_text, Edit, Look};
         let mut changed = false;
         ui.label(get!("editor.features.prop.parameters"));
-        for info in &infos {
-            ui.horizontal(|ui| {
+        let ids = ui.id().with("prop_parameters");
+        egui::Grid::new(ids).num_columns(3).show(ui, |ui| {
+            for info in &infos {
                 ui.label(egui::RichText::new(&info.name).monospace());
-                let mut text = self.parameters.get(&info.name).map(|field| field.source().to_owned()).unwrap_or_default();
-                let edit = egui::TextEdit::singleline(&mut text).hint_text(&info.default).desired_width(140.0).font(egui::TextStyle::Monospace);
-                if ui.add(edit).changed() {
-                    changed = true;
-                    match text.trim().is_empty() {
-                        true => {
-                            self.parameters.remove(&info.name);
+                // A plain number drags; a default is shown weak until the placement gives a value.
+                let (text, number, weak, value) = match self.parameters.get(&info.name) {
+                    Some(field) => (field.source().to_owned(), field.source().trim().parse::<f64>().ok(), false, field.value().cloned()),
+                    None => {
+                        let number = match info.value {
+                            Some(birdbrain::Value::Number(number)) => Some(number),
+                            _ => None,
+                        };
+                        let text = number.map_or_else(|| info.default.clone(), number_text);
+                        (text, number, true, info.value.clone())
+                    }
+                };
+                match number_box(ui, ids.with(&info.name), &text, number, false, &Look::default(), weak) {
+                    None => {}
+                    Some(Edit::Dragged(shown)) => {
+                        self.parameters.entry(info.name.clone()).or_default().set_source(number_text(shown));
+                        changed = true;
+                    }
+                    Some(Edit::Typed(typed)) => {
+                        match typed.trim().is_empty() {
+                            true => {
+                                self.parameters.remove(&info.name);
+                            }
+                            false => self.parameters.entry(info.name.clone()).or_default().set_source(typed.trim()),
                         }
-                        false => self.parameters.entry(info.name.clone()).or_default().set_source(text),
+                        changed = true;
                     }
                 }
-                let shown = self.parameters.get(&info.name).and_then(ValueField::value).or(info.value.as_ref());
-                if let Some(value) = shown {
-                    ui.label(egui::RichText::new(crate::common::expression::show(value)).monospace().weak());
+                match value.filter(|_| number.is_none()) {
+                    Some(value) => ui.label(egui::RichText::new(crate::common::expression::show(&value)).monospace().weak()),
+                    None => ui.label(""),
+                };
+                ui.end_row();
+                let given = self.parameters.get(&info.name).and_then(ValueField::value);
+                if let (Some(given), Some(default)) = (given, &info.value)
+                    && given.ty() != default.ty()
+                {
+                    let expected = crate::common::expression::type_name(default.ty());
+                    ui.label("");
+                    ui.colored_label(crate::editor::editable::BROKEN, get!("editor.features.prop.wrong_type", "expected", expected));
+                    ui.end_row();
                 }
-            });
-            let given = self.parameters.get(&info.name).and_then(ValueField::value);
-            if let (Some(given), Some(default)) = (given, &info.value)
-                && given.ty() != default.ty()
-            {
-                let expected = crate::common::expression::type_name(default.ty());
-                ui.colored_label(crate::editor::editable::BROKEN, get!("editor.features.prop.wrong_type", "expected", expected));
             }
-        }
+        });
         let unknown: Vec<String> = self.parameters.keys().filter(|name| !infos.iter().any(|info| &info.name == *name)).cloned().collect();
         for name in unknown {
             ui.horizontal(|ui| {
