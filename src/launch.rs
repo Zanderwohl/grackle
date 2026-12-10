@@ -68,13 +68,19 @@ pub fn run() {
         .add_plugins(crate::common::resource::ObjectSourcePlugin)
         .add_plugins(DefaultPlugins
             .set(WindowPlugin {
-               primary_window: Some(Window {
-                   title: get!("main_menu.window_title"),
-                   name: Some("grackle.app".to_owned()),
-                   present_mode: PresentMode::AutoVsync,
-                   prevent_default_event_handling: true,
-                   visible: true,
-                   ..default()
+               primary_window: Some({
+                   let window = Window {
+                       title: get!("main_menu.window_title"),
+                       name: Some("grackle.app".to_owned()),
+                       present_mode: PresentMode::AutoVsync,
+                       prevent_default_event_handling: true,
+                       visible: true,
+                       ..default()
+                   };
+                   match crate::common::window_fill::screen_fill() {
+                       Some(fill) => fill.apply(window),
+                       None => window,
+                   }
                }),
                 primary_cursor_options: None,
                 exit_condition: ExitCondition::OnPrimaryClosed,
