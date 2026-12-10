@@ -15,7 +15,7 @@ use crate::common::skeleton::{
     default_humanoid, AnimationState, ForcedAnimation, Pose, SkeletonAnimator,
 };
 use crate::common::PointResolutionError;
-use crate::editor::editable::{AxisRef, Feature, FeatureId, FeatureTrait, PointRef};
+use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::common::damage::Damageable;
 use crate::common::hitbox::Hitboxes;
 use crate::get;

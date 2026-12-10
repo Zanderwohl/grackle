@@ -48,9 +48,8 @@ impl Corner {
             return;
         }
         for (axis, from) in [(&mut self.at.x, origin.x), (&mut self.at.z, origin.z)] {
-            // An expression stays absolute: as an offset it would mean another place.
-            if !axis.is_relative() && axis.field().literal().is_some() {
-                *axis = AxisRef::relative(axis.value() - from);
+            if !axis.is_relative() {
+                axis.into_relative(from);
             }
         }
         if !self.at.y.is_relative() {

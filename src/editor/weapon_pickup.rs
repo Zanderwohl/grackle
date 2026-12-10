@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::common::picker::{picker_button, PickerKind};
 use crate::common::weapon::WeaponId;
 use crate::common::PointResolutionError;
-use crate::editor::editable::{AxisRef, Feature, FeatureId, FeatureTrait, PointRef};
+use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::editor::mirror::Mirroring;
 use crate::game::world_prop::WEAPON_HOVER;
 use crate::get;

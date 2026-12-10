@@ -338,7 +338,8 @@ impl FeatureTrait for EditorRoom {
             if self.max_base == MaxBase::OwnMin {
                 let moved_by = new_world_value - self.resolved_min[i];
                 let max_axis = match axis { 0 => &mut self.max.x, 1 => &mut self.max.y, _ => &mut self.max.z };
-                if max_axis.is_relative() {
+                // An expression is left as typed, so on that axis the room moves rather than resizes.
+                if max_axis.is_relative() && max_axis.field().literal().is_some() {
                     max_axis.set_value(max_axis.value() - moved_by);
                 }
                 if let Some(base) = &mut self.max.resolved_reference {

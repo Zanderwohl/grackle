@@ -19,7 +19,7 @@ use crate::common::skeleton::{
     default_humanoid, finish_pose, AnimationState, PoseInputs,
 };
 use crate::common::PointResolutionError;
-use crate::editor::editable::{AxisRef, Feature, FeatureId, FeatureTrait, PointRef};
+use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::get;
 
 /// Marks the entity an [`AnimationGrid`] drives.

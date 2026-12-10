@@ -385,6 +385,10 @@ fn mirrored_copy(
     if cyclic {
         return None;
     }
+    // A source held back by `sync_entities` for a field with no value is not copied either.
+    if !source.object().fields().iter().all(|field| field.has_value()) {
+        return None;
+    }
     let value = serde_json::to_value(source.object()).ok()?;
     let mut copy: Box<dyn FeatureTrait> = serde_json::from_value(value).ok()?;
     // An expression's value is not serialized, so the copy would stand at 0.

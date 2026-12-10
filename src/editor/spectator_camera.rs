@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::common::rotation::{euler_from_quat, quat_from_euler};
 use crate::common::team::Team;
 use crate::common::PointResolutionError;
-use crate::editor::editable::{AxisRef, Feature, FeatureId, FeatureTrait, PointRef};
+use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::editor::mirror::Mirroring;
 use crate::game::respawn::Seat;
 use crate::get;

@@ -1651,6 +1651,30 @@ impl AxisRef {
         *self.field_mut() = crate::common::field::Field::of(&value);
     }
 
+    /// Adds `by` to a number, or to an expression by wrapping it, so a rebase keeps what it reads.
+    pub fn shift(&mut self, by: f32) {
+        if self.field().literal().is_some() {
+            self.set_value(self.value() + by);
+            return;
+        }
+        if by == 0.0 {
+            return;
+        }
+        let inner = self.field().expression().unwrap_or(self.field().source()).to_owned();
+        let (sign, amount) = if by < 0.0 { ('-', -by) } else { ('+', by) };
+        self.field_mut().set_source(format!("=({inner}) {sign} {amount}"));
+    }
+
+    pub fn into_absolute(&mut self, base: f32) {
+        *self = AxisRef::Absolute(self.field().clone());
+        self.shift(base);
+    }
+
+    pub fn into_relative(&mut self, base: f32) {
+        *self = AxisRef::Relative(self.field().clone());
+        self.shift(-base);
+    }
+
     /// Writes `world` as a coordinate, or as an offset from `base`.
     pub fn set_world(&mut self, world: f32, base: Option<f32>) {
         let value = match self {
@@ -1903,14 +1927,14 @@ impl PointRef {
                 None => {
                     for (axis, base_val) in [(&mut self.x, old_base.x), (&mut self.y, old_base.y), (&mut self.z, old_base.z)] {
                         if axis.is_relative() {
-                            *axis = AxisRef::absolute(base_val + axis.value());
+                            axis.into_absolute(base_val);
                         }
                     }
                 }
                 Some(new_base) => {
                     for (axis, old_b, new_b) in [(&mut self.x, old_base.x, new_base.x), (&mut self.y, old_base.y, new_base.y), (&mut self.z, old_base.z, new_base.z)] {
                         if axis.is_relative() {
-                            *axis = AxisRef::relative(axis.value() + old_b - new_b);
+                            axis.shift(old_b - new_b);
                         }
                     }
                 }
@@ -1962,7 +1986,7 @@ impl PointRef {
                         let new_base = ref_feature.object.get_point(&new_key).unwrap_or(Vec3::ZERO);
                         for (axis, old_b, new_b) in [(&mut self.x, old_base.x, new_base.x), (&mut self.y, old_base.y, new_base.y), (&mut self.z, old_base.z, new_base.z)] {
                             if axis.is_relative() {
-                                *axis = AxisRef::relative(axis.value() + old_b - new_b);
+                                axis.shift(old_b - new_b);
                             }
                         }
                         self.point_key = new_key;
@@ -2063,17 +2087,15 @@ fn axis_row(ui: &mut egui::Ui, axis_ref: &mut AxisRef, label: &str, has_ref: boo
         let mut is_rel = axis_ref.is_relative();
         if ui.add_enabled(has_ref, egui::Checkbox::new(&mut is_rel, "")).changed() {
             if is_rel {
-                let abs_val = axis_ref.value();
-                *axis_ref = AxisRef::relative(abs_val - base_val);
+                axis_ref.into_relative(base_val);
             } else {
-                let offset = axis_ref.value();
-                *axis_ref = AxisRef::absolute(base_val + offset);
+                axis_ref.into_absolute(base_val);
             }
             changed = true;
         }
-        // A number is dragged; `=` turns it into an expression of itself, and an expression is typed.
-        if axis_ref.field().expression().is_none() {
-            if ui.small_button("=").clicked() {
+        // A number is dragged; `=` turns it into an expression of itself, and any other text is typed.
+        if axis_ref.field().literal().is_some() {
+            if ui.small_button(get!("editor.point_ref.expression")).clicked() {
                 let text = format!("={}", axis_ref.field().source());
                 axis_ref.field_mut().set_source(text);
                 changed = true;
@@ -2434,6 +2456,20 @@ mod tests {
             output.textures_delta.clear();
             assert!(!touched, "frame {frame}");
         }
+    }
+
+    #[test]
+    fn a_rebase_keeps_an_axis_expression() {
+        use crate::common::field::Field;
+        let mut axis = AxisRef::Relative(Field::new("=offset"));
+        axis.into_absolute(3.5);
+        assert!(!axis.is_relative());
+        assert_eq!(axis.field().source(), "=(offset) + 3.5");
+        axis.into_relative(1.0);
+        assert_eq!(axis.field().source(), "=((offset) + 3.5) - 1");
+        let mut number = AxisRef::relative(2.0);
+        number.into_absolute(3.0);
+        assert_eq!(number.value(), 5.0);
     }
 
     #[test]

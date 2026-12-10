@@ -302,6 +302,7 @@ default = "Default"
 missing_point = "Missing point"
 missing_feature = "Missing feature"
 unresolved = "Does not resolve"
+expression = "="
 
 [editor.round]
 title = "Server"
