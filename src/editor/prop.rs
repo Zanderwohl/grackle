@@ -234,7 +234,8 @@ impl Prop {
     /// A row per parameter of the model: empty plays the default, which is shown as the hint. A
     /// value for a name the model no longer has is kept, so switching models back loses nothing.
     fn parameters_ui(&mut self, ui: &mut egui::Ui) -> bool {
-        let infos = crate::prop::picker::parameters_of(ui.ctx(), &self.model).unwrap_or_default();
+        // Not read yet: every value would be marked as naming no parameter.
+        let Some(infos) = crate::prop::picker::parameters_of(ui.ctx(), &self.model) else { return false };
         if infos.is_empty() && self.parameters.is_empty() {
             return false;
         }

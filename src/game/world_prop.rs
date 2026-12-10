@@ -1320,6 +1320,9 @@ mod tests {
             assert!((height - wanted).abs() < 1e-4, "the post at {x} is {height} tall");
         }
         assert_eq!(world.resource::<PropCache>().get_given("post", &tall).unwrap().bake, bake, "baked once for both");
+        let unused = Given::new([("label".to_string(), birdbrain::Value::Text("old".into())), ("height".to_string(), birdbrain::Value::Bool(true))].into());
+        let cache = world.resource::<PropCache>();
+        assert_eq!(cache.get_given("post", &unused).unwrap().bake, cache.get("post").unwrap().bake, "values the bake ignores share the default bake");
     }
 
     #[test]

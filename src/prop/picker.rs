@@ -134,8 +134,8 @@ pub(super) fn publish_prop_parameters(
 }
 
 fn read_parameters(packs: &PackAssets, name: &str) -> Vec<ParameterInfo> {
-    let Some(pack) = default_packs().into_iter().rev().find(|pack| prop_path(pack, name).exists()) else { return Vec::new() };
-    let Ok(doc) = load(packs, &pack, name) else { return Vec::new() };
+    // Warns about a file that will not parse.
+    let Some((doc, _)) = crate::prop::document::from_the_packs(packs, name, load) else { return Vec::new() };
     let values = crate::prop::feature::resolve(&doc.features, &[]).parameters;
     doc.parameters()
         .into_iter()

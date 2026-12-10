@@ -198,6 +198,15 @@ impl Given {
         self.0.iter().cloned().collect()
     }
 
+    /// Only the values a bake with these defaults uses: a name the model has, whose default failed
+    /// or is of the value's type. So an ignored value does not split the cache.
+    fn used(&self, defaults: &[(String, Option<birdbrain::Value>)]) -> Given {
+        let uses = |name: &str, value: &birdbrain::Value| {
+            defaults.iter().any(|(of, default)| of == name && default.as_ref().is_none_or(|default| default.ty() == value.ty()))
+        };
+        Given(self.0.iter().filter(|(name, value)| uses(name, value)).cloned().collect())
+    }
+
     /// `Debug` writes an `f64` so that it reads back exactly, so equal values make equal keys.
     fn key(&self) -> String {
         format!("{:?}", self.0)
@@ -211,6 +220,8 @@ pub struct PropCache {
     /// The document each name was baked from, which an instance is baked from again with its
     /// parameters given. Kept rather than read again because a server's model has no file.
     docs: HashMap<String, PropDoc>,
+    /// Each kept document's parameters and their defaults, which decide what of a [`Given`] counts.
+    defaults: HashMap<String, Vec<(String, Option<birdbrain::Value>)>>,
     /// Bakes with parameters given, by name and [`Given::key`]; two placements giving the same
     /// values share one.
     instances: HashMap<(String, String), BakedProp>,
@@ -239,7 +250,7 @@ impl PropCache {
             self.bakes += 1;
             let baked = baked.map(|(mut baked, doc)| {
                 baked.bake = self.bakes;
-                self.docs.insert(name.to_owned(), doc);
+                self.keep(name, doc);
                 baked
             });
             self.baked.insert(name.to_owned(), baked);
@@ -259,12 +270,14 @@ impl PropCache {
         surfaces: &mut SurfaceMaterials,
         clips: &mut Assets<Clip>,
     ) -> Option<&BakedProp> {
+        self.ensure(name, packs, meshes, materials, surfaces, clips)?;
+        let given = given.used(self.defaults.get(name)?);
         if given.is_empty() {
-            return self.ensure(name, packs, meshes, materials, surfaces, clips);
+            return self.get(name);
         }
         let key = (name.to_owned(), given.key());
         if !self.instances.contains_key(&key) {
-            let base = self.ensure(name, packs, meshes, materials, surfaces, clips)?;
+            let base = self.get(name)?;
             let (shared, file) = (base.clips.clone(), base.file.clone());
             let doc = self.docs.get(name)?;
             let mut baked = bake_doc(name, doc, &given.values(), meshes, materials, surfaces, shared);
@@ -278,15 +291,26 @@ impl PropCache {
 
     /// What is baked for this name with `given`'s values, without baking it if it is not.
     pub fn get_given(&self, name: &str, given: &Given) -> Option<&BakedProp> {
+        if given.is_empty() {
+            return self.get(name);
+        }
+        let given = given.used(self.defaults.get(name)?);
         match given.is_empty() {
             true => self.get(name),
             false => self.instances.get(&(name.to_owned(), given.key())),
         }
     }
 
+    fn keep(&mut self, name: &str, doc: PropDoc) {
+        let defaults = crate::prop::feature::resolve(&doc.features, &[]).parameters;
+        self.defaults.insert(name.to_owned(), defaults);
+        self.docs.insert(name.to_owned(), doc);
+    }
+
     /// Drops one bake, so the prop is read from the packs again.
     pub fn forget(&mut self, name: &str) {
         self.docs.remove(name);
+        self.defaults.remove(name);
         self.instances.retain(|(of, _), _| of != name);
         if self.baked.remove(name).is_some() {
             self.generation += 1;
@@ -298,6 +322,7 @@ impl PropCache {
     pub fn forget_all(&mut self) {
         self.baked.clear();
         self.docs.clear();
+        self.defaults.clear();
         self.instances.clear();
         self.generation += 1;
     }
@@ -344,7 +369,7 @@ impl PropCache {
         baked.bake = self.bakes;
         baked.file = file.map(Path::to_path_buf);
         self.baked.insert(name.to_owned(), Some(baked));
-        self.docs.insert(name.to_owned(), doc.clone());
+        self.keep(name, doc.clone());
         // Baked again from the new document as they are asked for.
         self.instances.retain(|(of, _), _| of != name);
     }
@@ -402,12 +427,14 @@ fn bake_doc(
     clips: BTreeMap<String, Handle<Clip>>,
 ) -> BakedProp {
     let built = crate::prop::feature::evaluate_with(&doc.features, &[], given);
-    for problem in &built.problems {
-        warn!("prop {name}: {}", problem.message);
-    }
-
-    for problem in crate::prop::rig::problems(&doc.bones) {
-        warn!("prop {name}: {problem}");
+    // The name's own bake has already warned about the document.
+    if given.is_empty() {
+        for problem in &built.problems {
+            warn!("prop {name}: {}", problem.message);
+        }
+        for problem in crate::prop::rig::problems(&doc.bones) {
+            warn!("prop {name}: {problem}");
+        }
     }
 
     let facing = doc.viewmodel.rotation();
