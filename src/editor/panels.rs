@@ -398,7 +398,7 @@ impl EditorPanels {
             map_metadata.sync_authors_ui_buffer_from_authors();
         }
         
-        let mut bake_commands = BakeCommands { auto: messages.room_bake.auto(), auto_sun: messages.sun_bake.auto(), halfbright: messages.sun_bake.halfbright(), auto_postcards: messages.postcards.auto(), ..default() };
+        let mut bake_commands = BakeCommands { auto: messages.room_bake.auto(), auto_sun: messages.sun_bake.auto(), light: messages.sun_bake.mode(), auto_postcards: messages.postcards.auto(), ..default() };
         let mut nav_commands = messages.nav.commands();
         let mut pending_edits = PendingEditEvents::default();
         let mut retarget_request: Option<(FeatureId, String)> = None;
@@ -732,8 +732,8 @@ impl EditorPanels {
         if bake_commands.auto_sun != messages.sun_bake.auto() {
             messages.sun_bake.set_auto(bake_commands.auto_sun);
         }
-        if bake_commands.halfbright != messages.sun_bake.halfbright() {
-            messages.sun_bake.set_halfbright(bake_commands.halfbright);
+        if bake_commands.light != messages.sun_bake.mode() {
+            messages.sun_bake.set_mode(bake_commands.light);
         }
         if bake_commands.bake_sunlight {
             messages.sun_messages.0.write(BakeSunlight);

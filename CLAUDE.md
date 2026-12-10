@@ -2523,10 +2523,13 @@ and **light is replaced, never dropped**: `SunBake` keeps it by `Room` entity,
 which outlives every rebuild of its meshes, and a rebuilt room has its old light
 carried onto its new layout (`Atlas::carry_over`) until a bake lands — so F5 on
 an unchanged map is free. Only the clear beside the Sunlight button forgets it.
-**Halfbright**, a checkbox in the Bakes panel for testing (`SunBake::halfbright`, not saved),
-skips the sun bake: no slot takes a lightmap, the global ambient is half the sun, nothing that
-moves is sunlit, and the Sunlight status is `Skipped`, which a round does not wait for. The light
-already baked is kept, so turning it off puts it back.
+The Bakes panel's **Light** section, above the nav graph's, picks a `LightMode`
+(`SunBake::mode`, not saved): **Sunlight Bake**, whose auto-bake switch and button sit under the
+choice and are grayed out otherwise, **Fullbright** or **Halfbright**, the last two for testing.
+Either skips the sun bake: no slot takes a lightmap, the global ambient is the sun or half of it
+(never below the map's ambient), nothing that moves is sunlit, and the Sunlight status is
+`Skipped`, which a round does not wait for. The light already baked is kept, so going back to
+Sunlight Bake puts it back.
 Every bake is written to `cache/lightmap/{hash}.bin` and read back by a map
 whose snapshot hashes the same, as the nav graph is from `cache/nav/`
 ([`src/tool/bake_cache.rs`](src/tool/bake_cache.rs)), so a map opens lit. Both
@@ -2556,8 +2559,8 @@ sort as the carousel does once the numbers are read as numbers; in memory and in
 picture is known by `PostcardChoice::key`, which has no order), beside a `hash.txt` naming the hash
 they were taken under. A folder whose hash differs is taken again. The hash is FNV over every feature
 as saved (`FeatureTimeline::content_hash`), the settings a picture can show
-(`SavedMetadata::pictured`, so naming the map or choosing postcards is no miss), halfbright, so
-halfbright pictures, taken without sunlight, are not taken for sunlit ones, and the folder, so a map
+(`SavedMetadata::pictured`, so naming the map or choosing postcards is no miss), the light mode,
+so fullbright and halfbright pictures, taken without sunlight, are not taken for sunlit ones, and the folder, so a map
 saved somewhere new is photographed there. Pack content is not in
 the hash: delete the folder after editing a material. Taken only in the map editor and never while
 rolled back, once rooms and sunlight are up to date (or skipped) and the map has been still for the

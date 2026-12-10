@@ -8,8 +8,7 @@
 //! [`PostcardChoice::file_stem`]: `top.png`, `camera_{order}_{feature}.png`,
 //! `camera_{order}_{feature}_copy_{image}.png`, beside a `hash.txt` saying what they are of. The hash is FNV
 //! over every feature as it would be saved, the map's settings that a picture can show
-//! ([`SavedMetadata::pictured`]), halfbright, which photographs without sunlight, and the folder
-//! ([`filed_hash`]). A folder whose hash differs is taken again. Pack content (materials, props)
+//! ([`SavedMetadata::pictured`]), the light mode, and the folder ([`filed_hash`]). A folder whose hash differs is taken again. Pack content (materials, props)
 //! is not in it: after editing one, delete `cache/postcards/`.
 //!
 //! Only the authority takes them; any machine reads a set already on disk. The set read or taken
@@ -19,7 +18,7 @@
 //! evict it.
 //!
 //! Taken only in the map editor and not while rolled back, once the rooms and the sunlight (unless
-//! halfbright skips it) are baked and the map has been still for [`bake_job::SETTLE_SECONDS`]. One
+//! a flat light mode skips it) are baked and the map has been still for [`bake_job::SETTLE_SECONDS`]. One
 //! camera is re-aimed for each shot, so only one target exists at a time. Spawn-point
 //! bodies are hidden while it shoots ([`PostcardBake::is_shooting`]).
 
@@ -55,7 +54,7 @@ use crate::game::spectate::{self, Cameras};
 use crate::get;
 use crate::tool::bake_job::{self, BakeKind, BakeProgress, BakeState, BakeStatus, VolumeLabels};
 use crate::tool::room::MapVolumes;
-use crate::tool::sun_bake::SunBake;
+use crate::tool::sun_bake::{LightMode, SunBake};
 
 pub const HEIGHT: u32 = 2 * KEPT_HEIGHT;
 pub const WIDTH: u32 = HEIGHT * 3 / 2;
@@ -291,14 +290,15 @@ pub fn settings_hash(settings: &SavedMetadata) -> u64 {
     crate::common::stable_hash::of_text(&serde_json::to_string(&settings.pictured()).unwrap_or_default())
 }
 
-pub fn postcard_hash(features: u64, settings: u64, halfbright: bool) -> u64 {
+pub fn postcard_hash(features: u64, settings: u64, light: LightMode) -> u64 {
     let mut hasher = Fnv::default();
     FORMAT.hash(&mut hasher);
     HEIGHT.hash(&mut hasher);
     ANGLE_STEP_DEGREES.hash(&mut hasher);
     features.hash(&mut hasher);
     settings.hash(&mut hasher);
-    halfbright.hash(&mut hasher);
+    // A `u8`, since a derived enum hash writes an `isize`, whose width is the platform's.
+    (light as u8).hash(&mut hasher);
     hasher.finish()
 }
 
@@ -594,7 +594,7 @@ fn bake_postcards(
         state.settings = Some((settings, hash));
     }
     let settings = state.settings.as_ref().map_or(0, |(_, hash)| *hash);
-    let content = postcard_hash(state.features.unwrap_or_default(), settings, sun.halfbright());
+    let content = postcard_hash(state.features.unwrap_or_default(), settings, sun.mode());
     match file.as_ref().and_then(|file| file.path.as_ref()) {
         Some(path) if state.filed.as_ref() != Some(path) => {
             state.folder = folder(Some(path));
@@ -1127,13 +1127,16 @@ mod tests {
         assert_eq!(top_down(&[]), None);
     }
 
-    /// Breaks if halfbright pictures are filed with sunlit ones, or equal inputs hash differently.
+    /// Breaks if fullbright or halfbright pictures are filed with sunlit ones, or equal inputs hash
+    /// differently.
     #[test]
-    fn the_hash_follows_the_map_and_halfbright() {
+    fn the_hash_follows_the_map_and_the_light() {
         let settings = settings_hash(&SavedMetadata::of(&MapMetadata::default()));
-        assert_eq!(postcard_hash(1, settings, false), postcard_hash(1, settings, false));
-        assert_ne!(postcard_hash(1, settings, false), postcard_hash(1, settings, true));
-        assert_ne!(postcard_hash(1, settings, false), postcard_hash(2, settings, false));
+        let sun = LightMode::Sunlight;
+        assert_eq!(postcard_hash(1, settings, sun), postcard_hash(1, settings, sun));
+        assert_ne!(postcard_hash(1, settings, sun), postcard_hash(1, settings, LightMode::Halfbright));
+        assert_ne!(postcard_hash(1, settings, LightMode::Fullbright), postcard_hash(1, settings, LightMode::Halfbright));
+        assert_ne!(postcard_hash(1, settings, sun), postcard_hash(2, settings, sun));
         let (here, there) = (Path::new("cache/postcards/user/a"), Path::new("cache/postcards/user/b"));
         assert_ne!(filed_hash(1, here), filed_hash(1, there));
         assert_ne!(untitled_folder(1), untitled_folder(2), "two unsaved maps would share a set");

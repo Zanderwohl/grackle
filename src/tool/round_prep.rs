@@ -220,7 +220,7 @@ mod tests {
         assert!(!app.world().resource::<RoundPrep>().is_waiting());
     }
 
-    /// Breaks if halfbright holds a round for a sunlight bake that will never run.
+    /// Breaks if fullbright or halfbright holds a round for a sunlight bake that will never run.
     #[test]
     fn a_skipped_bake_does_not_hold_the_round() {
         let mut app = app();

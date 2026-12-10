@@ -53,9 +53,14 @@ room_geometry = "Raumgeometrie"
 auto_rooms = "Räume automatisch backen"
 sunlight = "Sonnenlicht"
 auto_sunlight = "Sonnenlicht automatisch backen"
-halfbright = "Halbhell (Sonnenlicht überspringen)"
 postcards = "Postkarten"
 auto_postcards = "Postkarten automatisch backen"
+
+[bakes.light]
+title = "Licht"
+sunlight = "Sonnenlicht backen"
+fullbright = "Vollhell"
+halfbright = "Halbhell"
 
 [show]
 title = "Ein-/Ausblenden"

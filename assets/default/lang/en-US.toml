@@ -139,9 +139,14 @@ room_geometry = "Room Geometry"
 auto_rooms = "Auto-bake Rooms"
 sunlight = "Sunlight"
 auto_sunlight = "Auto-bake Sunlight"
-halfbright = "Halfbright (skip sunlight)"
 postcards = "Postcards"
 auto_postcards = "Auto-bake Postcards"
+
+[bakes.light]
+title = "Light"
+sunlight = "Sunlight Bake"
+fullbright = "Fullbright"
+halfbright = "Halfbright"
 
 [bakes.doing]
 surface = "The map's surface"

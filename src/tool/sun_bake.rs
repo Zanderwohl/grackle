@@ -50,6 +50,27 @@ const FORMAT: u32 = 3;
 
 pub const CACHE_FOLDER: &str = "lightmap";
 
+/// Not saved. The flat modes are for testing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum LightMode {
+    #[default]
+    Sunlight,
+    Fullbright,
+    Halfbright,
+}
+
+impl LightMode {
+    pub const ALL: [LightMode; 3] = [LightMode::Sunlight, LightMode::Fullbright, LightMode::Halfbright];
+
+    pub fn label(self) -> String {
+        match self {
+            LightMode::Sunlight => get!("bakes.light.sunlight"),
+            LightMode::Fullbright => get!("bakes.light.fullbright"),
+            LightMode::Halfbright => get!("bakes.light.halfbright"),
+        }
+    }
+}
+
 #[derive(Resource)]
 pub struct SunBake {
     /// The light standing now, by `Room` entity. May since have been carried onto new layouts.
@@ -67,22 +88,22 @@ pub struct SunBake {
     generation: u64,
     /// When something it reads other than the rooms' meshes last changed, in real seconds.
     painted_at: f32,
-    halfbright: bool,
-    /// Set on leaving halfbright and kept until the map is looked at again.
+    mode: LightMode,
+    /// Set on going back to the sunlight bake and kept until the map is looked at again.
     recheck: bool,
     no_air: AirLight,
 }
 
 impl Default for SunBake {
     fn default() -> Self {
-        Self { lit: HashMap::new(), air: AirLight::default(), bake: BackgroundBake::new(true), looked_up: None, use_disk: true, snapshot: None, generation: 0, painted_at: 0.0, halfbright: false, recheck: false, no_air: AirLight::default() }
+        Self { lit: HashMap::new(), air: AirLight::default(), bake: BackgroundBake::new(true), looked_up: None, use_disk: true, snapshot: None, generation: 0, painted_at: 0.0, mode: LightMode::Sunlight, recheck: false, no_air: AirLight::default() }
     }
 }
 
 impl SunBake {
     /// The light standing for `room`, if it is for the layout `faces_hash` charts.
     pub fn light_for(&self, room: Entity, faces_hash: u64) -> Option<&Handle<Image>> {
-        if self.halfbright {
+        if self.skips_the_bake() {
             return None;
         }
         self.lit.get(&room).filter(|light| light.faces_hash == faces_hash).map(|light| &light.image)
@@ -111,8 +132,13 @@ impl SunBake {
         self.bake.is_baking()
     }
 
-    pub fn halfbright(&self) -> bool {
-        self.halfbright
+    pub fn mode(&self) -> LightMode {
+        self.mode
+    }
+
+    /// In fullbright or halfbright: no slot takes a lightmap and nothing that moves is sunlit.
+    pub fn skips_the_bake(&self) -> bool {
+        self.mode != LightMode::Sunlight
     }
 
     /// Bumped whenever the light or the air changes. Read this rather than change detection:
@@ -122,28 +148,34 @@ impl SunBake {
     }
 
     /// Bumps the generation, so every slot drops or takes back its lightmap.
-    pub fn set_halfbright(&mut self, halfbright: bool) {
-        if self.halfbright != halfbright {
-            self.halfbright = halfbright;
-            self.recheck = !halfbright;
+    pub fn set_mode(&mut self, mode: LightMode) {
+        if self.mode != mode {
+            let was_skipping = self.skips_the_bake();
+            self.mode = mode;
+            if was_skipping != self.skips_the_bake() {
+                self.recheck = !self.skips_the_bake();
+            }
             self.generation += 1;
         }
     }
 
-    /// In halfbright, half the sun but never below the map's ambient. A texel and the global
-    /// ambient are in the same units.
+    /// A texel and the global ambient are in the same units.
     pub fn ambient(&self, brightness: &Brightness) -> f32 {
-        if self.halfbright { (brightness.sun * 0.5).max(brightness.ambient) } else { brightness.ambient }
+        match self.mode {
+            LightMode::Sunlight => brightness.ambient,
+            LightMode::Fullbright => brightness.sun.max(brightness.ambient),
+            LightMode::Halfbright => (brightness.sun * 0.5).max(brightness.ambient),
+        }
     }
 
-    /// Empty in halfbright, so everything that moves takes the global ambient as it is.
+    /// Empty while the bake is skipped, so everything that moves takes the global ambient as it is.
     pub fn air(&self) -> &AirLight {
-        if self.halfbright { &self.no_air } else { &self.air }
+        if self.skips_the_bake() { &self.no_air } else { &self.air }
     }
 
     fn status(&self) -> BakeStatus {
         let status = self.bake.status();
-        if self.halfbright { BakeStatus { state: BakeState::Skipped, doing: String::new(), ..status } } else { status }
+        if self.skips_the_bake() { BakeStatus { state: BakeState::Skipped, doing: String::new(), ..status } } else { status }
     }
 
     /// Lands every room of a bake, as one replacement for the whole map's light. A room whose
@@ -544,8 +576,8 @@ fn carry_light_over(
     mut gone_blocks: RemovedComponents<Block>,
     mut seen: Local<Option<u64>>,
 ) {
-    // Leaving halfbright bumps the generation, and that pass carries every room over.
-    if state.halfbright {
+    // Going back to the bake bumps the generation, and that pass carries every room over.
+    if state.skips_the_bake() {
         return;
     }
     let gone = gone_rooms.read().count() + gone_blocks.read().count() > 0;
@@ -616,21 +648,21 @@ fn auto_bake_sunlight(
         state.bake.forget();
         info!("Cleared the sunlight");
     }
-    if requests.read().count() > 0 && !state.halfbright {
+    if requests.read().count() > 0 && !state.skips_the_bake() {
         state.bake.ask();
     }
-    // A bake already running when halfbright went on is let land, to be shown once it goes off.
+    // A bake running when the mode changed still lands, and shows once Sunlight Bake is back.
     if let Some(baked) = state.bake.poll() {
         state.landed(baked, &mut images);
     }
     // Half-rebuilt rooms leave holes for light to come through, so the bake waits for them. The sun
-    // on things that move is drawn live and does not wait. In halfbright nothing reads either.
-    if inputs_changed && !state.halfbright {
+    // on things that move is drawn live and does not wait. While the bake is skipped nothing reads either.
+    if inputs_changed && !state.skips_the_bake() {
         let snapshot = Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness);
         open_sky.refresh(&snapshot, &bakes);
         state.snapshot = Some(snapshot);
     }
-    if !rooms.is_settled() || state.halfbright {
+    if !rooms.is_settled() || state.skips_the_bake() {
         return;
     }
     // With nothing to bake, a snapshot only says whether the light is stale.
@@ -669,7 +701,7 @@ fn bake_sunlight_for_the_round(
     mut images: ResMut<Assets<Image>>,
     mut open_sky: ResMut<OpenSky>,
 ) {
-    if state.halfbright {
+    if state.skips_the_bake() {
         return;
     }
     let snapshot = Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness);
@@ -960,7 +992,7 @@ mod tests {
     #[test]
     fn halfbright_skips_the_bake_and_keeps_the_light_for_later() {
         let mut app = headless();
-        app.world_mut().resource_mut::<SunBake>().set_halfbright(true);
+        app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Halfbright);
         enter(&mut app, AppMode::Play);
         app.update();
         assert!(lightmaps(&app).is_empty(), "a round in halfbright was baked");
@@ -969,32 +1001,62 @@ mod tests {
         assert_eq!(status.state, BakeState::Skipped);
 
         enter(&mut app, AppMode::Editor);
-        app.world_mut().resource_mut::<SunBake>().set_halfbright(false);
+        app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Sunlight);
         enter(&mut app, AppMode::Play);
         app.update();
         let first = lightmaps(&app);
         assert_eq!(first.len(), 1, "the round out of halfbright started unlit");
 
         enter(&mut app, AppMode::Editor);
-        app.world_mut().resource_mut::<SunBake>().set_halfbright(true);
+        app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Halfbright);
         app.update();
         app.update();
         assert_eq!(lit_slots(&mut app), 0, "a slot kept its lightmap in halfbright");
-        app.world_mut().resource_mut::<SunBake>().set_halfbright(false);
+        app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Sunlight);
         app.update();
         app.update();
         assert!(lit_slots(&mut app) > 0, "the baked light did not come back");
         assert_eq!(lightmaps(&app), first, "leaving halfbright baked again");
     }
 
+    /// Moving between the two flat modes bakes nothing, and going back puts the kept light back.
     #[test]
-    fn halfbright_ambient_is_half_the_sun_and_never_darker_than_the_map() {
+    fn fullbright_and_halfbright_both_skip_the_bake() {
+        let mut app = headless();
+        enter(&mut app, AppMode::Play);
+        app.update();
+        let first = lightmaps(&app);
+        assert_eq!(first.len(), 1);
+
+        enter(&mut app, AppMode::Editor);
+        for mode in [LightMode::Fullbright, LightMode::Halfbright] {
+            app.world_mut().resource_mut::<SunBake>().set_mode(mode);
+            app.update();
+            app.update();
+            assert_eq!(lit_slots(&mut app), 0, "a slot kept its lightmap in {mode:?}");
+            assert!(!app.world().resource::<SunBake>().is_baking(), "{mode:?} started a bake");
+            let status = app.world().resource::<BakeProgress>().get(BakeKind::Sunlight).cloned().unwrap();
+            assert_eq!(status.state, BakeState::Skipped);
+        }
+        app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Sunlight);
+        app.update();
+        app.update();
+        assert!(lit_slots(&mut app) > 0, "the baked light did not come back");
+        assert_eq!(lightmaps(&app), first, "leaving the flat modes baked again");
+    }
+
+    #[test]
+    fn flat_ambients_are_the_sun_or_half_of_it_and_never_darker_than_the_map() {
         let mut state = SunBake::default();
         let brightness = Brightness::default();
-        assert_eq!(state.ambient(&brightness), brightness.ambient);
-        state.set_halfbright(true);
-        assert_eq!(state.ambient(&brightness), brightness.sun * 0.5);
         let night = Brightness { sun: 0.0, ..brightness };
+        assert_eq!(state.ambient(&brightness), brightness.ambient);
+        state.set_mode(LightMode::Halfbright);
+        assert_eq!(state.ambient(&brightness), brightness.sun * 0.5);
+        assert_eq!(state.ambient(&night), night.ambient, "a map with no sun went dark");
+        state.set_mode(LightMode::Fullbright);
+        assert!(state.skips_the_bake());
+        assert_eq!(state.ambient(&brightness), brightness.sun);
         assert_eq!(state.ambient(&night), night.ambient, "a map with no sun went dark");
     }
 
@@ -1004,11 +1066,11 @@ mod tests {
         let mut app = headless();
         enter(&mut app, AppMode::Play);
         enter(&mut app, AppMode::Editor);
-        app.world_mut().resource_mut::<SunBake>().set_halfbright(true);
+        app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Halfbright);
         app.update();
         app.world_mut().resource_mut::<SunPosition>().altitude = 20.0;
         app.update();
-        app.world_mut().resource_mut::<SunBake>().set_halfbright(false);
+        app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Sunlight);
         for _ in 0..2 {
             app.update();
         }

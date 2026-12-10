@@ -15,6 +15,7 @@ use crate::tool::nav_overlay::{self, NavCommands};
 use crate::tool::bake_progress;
 use crate::tool::bake_job::{self, BakeKind, BakeProgress, BakeState, BakeStatus, VolumeLabels, SETTLE_SECONDS};
 use crate::tool::room::{Block, CalculateRoomGeometry, ClearRoomGeometry, MapVolumes, Room, RoomSlot, VolumeOrder};
+use crate::tool::sun_bake::LightMode;
 
 /// Writes every entity and its components to `logs/grackle_ecsdump_{stamp}.txt`.
 #[derive(Message)]
@@ -249,8 +250,8 @@ fn touches(a: &Volume, b: &Volume) -> bool {
 impl BakePlugin {
     /// Takes the switches as they stand and returns them as left, with any button pressed.
     pub fn ui(ui: &mut egui::Ui, current: &BakeCommands, nav: &mut NavCommands, progress: &BakeProgress, dump: &EcsDump) -> BakeCommands {
-        let (auto, auto_sun, halfbright, auto_postcards) = (current.auto, current.auto_sun, current.halfbright, current.auto_postcards);
-        let mut commands = BakeCommands { auto, auto_sun, halfbright, auto_postcards, ..default() };
+        let (auto, auto_sun, light, auto_postcards) = (current.auto, current.auto_sun, current.light, current.auto_postcards);
+        let mut commands = BakeCommands { auto, auto_sun, light, auto_postcards, ..default() };
         ui.vertical(|ui| {
             ui.checkbox(&mut commands.auto, get!("bakes.auto_rooms"));
             ui.horizontal(|ui| {
@@ -262,16 +263,6 @@ impl BakePlugin {
                     commands.clear_room_geometry = true;
                 }
             });
-            ui.checkbox(&mut commands.halfbright, get!("bakes.halfbright"));
-            ui.add_enabled(!halfbright, egui::Checkbox::new(&mut commands.auto_sun, get!("bakes.auto_sunlight")));
-            ui.horizontal(|ui| {
-                if ui.add_enabled(!auto_sun && !halfbright, egui::Button::new(get!("bakes.sunlight"))).clicked() {
-                    commands.bake_sunlight = true;
-                }
-                if ui.small_button("x").clicked() {
-                    commands.clear_sunlight = true;
-                }
-            });
             ui.checkbox(&mut commands.auto_postcards, get!("bakes.auto_postcards"));
             ui.horizontal(|ui| {
                 if ui.add_enabled(!auto_postcards, egui::Button::new(get!("bakes.postcards"))).clicked() {
@@ -279,6 +270,22 @@ impl BakePlugin {
                 }
                 if ui.small_button("x").clicked() {
                     commands.clear_postcards = true;
+                }
+            });
+            ui.separator();
+            ui.strong(get!("bakes.light.title"));
+            for mode in LightMode::ALL {
+                ui.radio_value(&mut commands.light, mode, mode.label());
+            }
+            let sunlit = light == LightMode::Sunlight;
+            ui.add_enabled(sunlit, egui::Checkbox::new(&mut commands.auto_sun, get!("bakes.auto_sunlight")));
+            ui.horizontal(|ui| {
+                if ui.add_enabled(sunlit && !auto_sun, egui::Button::new(get!("bakes.sunlight"))).clicked() {
+                    commands.bake_sunlight = true;
+                }
+                // Left enabled, so the kept light can be dropped before going back to the bake.
+                if ui.small_button("x").clicked() {
+                    commands.clear_sunlight = true;
                 }
             });
             nav_overlay::section(ui, nav);
@@ -1134,7 +1141,7 @@ mod tests {
 pub struct BakeCommands {
     pub auto: bool,
     pub auto_sun: bool,
-    pub halfbright: bool,
+    pub light: LightMode,
     pub auto_postcards: bool,
     pub bake_postcards: bool,
     pub clear_postcards: bool,

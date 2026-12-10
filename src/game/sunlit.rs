@@ -92,7 +92,7 @@ fn follow_the_map_ambient(
 /// The ambient is a multiple of `base`, the global ambient.
 fn tag_at(probe: Vec3, toward: Vec3, open_sky: &OpenSky, sun_bake: &SunBake, base: f32) -> u32 {
     let ambient = sun_bake.air().at(probe).map_or(Vec3::ONE, |light| light / base);
-    air_light::pack(ambient, !sun_bake.halfbright() && open_sky.sees_sun(probe, toward))
+    air_light::pack(ambient, !sun_bake.skips_the_bake() && open_sky.sees_sun(probe, toward))
 }
 
 /// Where a thing was last probed and what its meshes were tagged with then.
