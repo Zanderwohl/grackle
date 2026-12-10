@@ -152,9 +152,15 @@ pub fn grain(rate: f64, whole: bool) -> f64 {
     if whole { grain.max(1.0) } else { grain }
 }
 
-/// Shortest text that reads back as the same `f32`.
+/// Shortest text that reads back as the same `f32`, and `0` for negative zero.
 fn number_text(shown: f64) -> String {
-    (shown as f32).to_string()
+    (unsigned_zero(shown) as f32).to_string()
+}
+
+/// Adding positive zero turns `-0.0` into `0.0` and leaves every other number as it is. Rounding
+/// a small negative number, as a drag toward zero does, gives `-0.0`.
+fn unsigned_zero(shown: f64) -> f64 {
+    shown + 0.0
 }
 
 enum Edit {
@@ -206,7 +212,7 @@ fn number_box(ui: &mut egui::Ui, text: &str, value: Option<f64>, whole: bool, lo
     precise = look.clamp(precise + response.drag_delta().x as f64 * drag_rate(precise));
     ui.data_mut(|data| data.insert_temp(precise_id, precise));
     let grain = grain(drag_rate(precise), whole);
-    let landed = look.clamp((precise / grain).round() * grain);
+    let landed = unsigned_zero(look.clamp((precise / grain).round() * grain));
     (landed != value).then_some(Edit::Dragged(landed))
 }
 
@@ -242,7 +248,7 @@ pub fn number_field<T: Number>(ui: &mut egui::Ui, field: &mut Field<T>, look: &L
         }
         Some(Edit::Typed(text)) => {
             match text.trim().parse::<f64>() {
-                Ok(shown) => *field = Field::of(&T::from_shown(look.clamp(shown) / look.scale)),
+                Ok(shown) => *field = Field::of(&T::from_shown(unsigned_zero(look.clamp(shown) / look.scale))),
                 Err(_) => field.set_source(text.trim()),
             }
             true
@@ -323,7 +329,7 @@ pub fn parts_edit<T: Parts>(ui: &mut egui::Ui, field: &mut Field<T>, label: &str
                 let text = text.trim();
                 match text.parse::<f64>() {
                     Ok(shown) => {
-                        parts[*index] = look.clamp(shown);
+                        parts[*index] = unsigned_zero(look.clamp(shown));
                         *field = Field::of(&T::from_parts(&scaled(&parts, &look)));
                     }
                     Err(_) => {
@@ -368,6 +374,13 @@ mod tests {
         assert_eq!(grain(drag_rate(250.0), false), 1.0);
         assert_eq!(grain(drag_rate(40_000.0), false), 100.0);
         assert_eq!(grain(drag_rate(3.0), true), 1.0);
+    }
+
+    #[test]
+    fn zero_has_no_sign() {
+        assert_eq!(number_text(-0.0), "0");
+        assert_eq!(number_text((-0.04f64 / 0.1).round() * 0.1), "0");
+        assert_eq!(number_text(-0.5), "-0.5");
     }
 
     #[test]
