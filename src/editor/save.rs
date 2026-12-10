@@ -450,6 +450,7 @@ mod tests {
             let path = timeline.apply_feature(Box::new(EditorPath::from_chain(&points, &kinds, false).unwrap()));
             timeline.apply_feature(Box::new(crate::editor::path_walkers::PathWalkers::new(path)));
             timeline.apply_feature(Box::new(crate::editor::path_texture::PathTexture::new(path).with_material("concrete")));
+            timeline.apply_feature(Box::new(crate::editor::creeps::Creeps::new(path)));
         }
         timeline
     }

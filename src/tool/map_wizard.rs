@@ -169,6 +169,14 @@ fn path_texture_build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) ->
     Some(Box::new(crate::editor::path_texture::PathTexture::new(path)))
 }
 
+fn creeps_build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
+    let path = steps.first()?.iter().find_map(|pick| match pick {
+        MapPick::Feature(id) => Some(*id),
+        _ => None,
+    })?;
+    Some(Box::new(crate::editor::creeps::Creeps::new(path)))
+}
+
 fn retarget_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
     None
 }
@@ -210,6 +218,7 @@ pub const ENTRIES: &[MapEntry] = &[
     MapEntry { tool: Tools::Path, steps: CHAIN, place: anywhere, build: crate::tool::path::build, preview: crate::tool::path::preview },
     MapEntry { tool: Tools::PathWalkers, steps: A_PATH, place: anywhere, build: path_walkers_build, preview: nothing },
     MapEntry { tool: Tools::PathTexture, steps: A_PATH, place: anywhere, build: path_texture_build, preview: nothing },
+    MapEntry { tool: Tools::Creeps, steps: A_PATH, place: anywhere, build: creeps_build, preview: nothing },
     MapEntry { tool: Tools::Mirror, steps: MIRROR, place: anywhere, build: mirror_build, preview: point_preview::<Mirror> },
     MapEntry { tool: Tools::Retarget, steps: RETARGET, place: anywhere, build: retarget_build, preview: nothing },
     MapEntry { tool: Tools::MirrorSources, steps: SOURCES, place: anywhere, build: retarget_build, preview: nothing },
@@ -265,7 +274,7 @@ impl Steps for MapSteps<'_> {
             (MapKind::Features, MapPick::Feature(id)) => {
                 let before = self.editing.is_none_or(|editing| prior_features(self.features, editing).contains(id));
                 let kind = match self.entry.tool {
-                    Tools::PathWalkers | Tools::PathTexture => has.is_empty() && self.features.get_feature(id).is_some_and(|feature| feature.object().path().is_some()),
+                    Tools::PathWalkers | Tools::PathTexture | Tools::Creeps => has.is_empty() && self.features.get_feature(id).is_some_and(|feature| feature.object().path().is_some()),
                     _ => true,
                 };
                 self.features.features_map().contains_key(id) && !has.contains(pick) && before && kind

@@ -642,7 +642,7 @@ fn hand_the_match_to_our_server(
     ours: Query<
         Entity,
         (
-            Or<(With<crate::common::net::Networked>, With<crate::game::bot::BotSeat>, With<crate::game::path_walker::PathWalkerSeat>)>,
+            Or<(With<crate::common::net::Networked>, With<crate::game::bot::BotSeat>, With<crate::game::path_walker::PathWalkerSeat>, With<crate::game::creep::CreepSeat>)>,
             Without<Replicated>,
         ),
     >,

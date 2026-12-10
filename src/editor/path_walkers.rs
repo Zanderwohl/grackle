@@ -104,7 +104,7 @@ impl FeatureTrait for PathWalkers {
         changed |= ui
             .add(egui::DragValue::new(&mut self.every).range(0.1..=600.0).speed(0.1).prefix(format!("{}: ", get!("editor.features.path_walkers.every"))).suffix(" s"))
             .changed();
-        changed |= ui.add(egui::Slider::new(&mut self.most, 1..=MOST_WALKERS).text(get!("editor.features.path_walkers.most"))).changed();
+        changed |= ui.add(egui::DragValue::new(&mut self.most).range(1..=MOST_WALKERS).speed(0.1).prefix(format!("{}: ", get!("editor.features.path_walkers.most")))).changed();
         egui::ComboBox::from_label(get!("editor.features.path_walkers.classes")).selected_text(self.order.name()).show_ui(ui, |ui| {
             for (index, order) in ClassOrder::every().into_iter().enumerate() {
                 if index == 2 {

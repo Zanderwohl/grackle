@@ -255,7 +255,7 @@ impl RoundSettings {
 
 /// A server's settings as a file, for `--server-config`: everything the Server tab holds, and bots
 /// to seat by hand at startup.
-#[derive(Deserialize, Debug, PartialEq)]
+#[derive(Deserialize, serde::Serialize, Debug, PartialEq)]
 #[serde(deny_unknown_fields, default)]
 pub struct ServerConfig {
     pub slots: u32,
@@ -388,13 +388,28 @@ impl ServerConfig {
     pub fn listing(&self) -> ServerListing {
         ServerListing { name: self.name.clone(), motd: self.motd.clone(), discoverable: self.discoverable }
     }
+
+    /// Every top-level key a config may hold, from the struct itself so a new field is never
+    /// taken for an unknown one.
+    fn keys() -> Vec<String> {
+        // `Some`, since an absent option is not written.
+        let every = ServerConfig { time_limit: Some(0.0), ..default() };
+        toml::Table::try_from(every).map(|table| table.keys().cloned().collect()).unwrap_or_default()
+    }
 }
 
 /// `text`, a server config, with every key the Server tab holds set to `settings` and `listing`.
 /// Edited in place, so comments and keys it does not hold (`bots`) survive; a file that is not TOML
-/// is replaced.
+/// is replaced. A key no config holds is dropped, with a warning: [`ServerConfig::parse`] refuses
+/// the whole file over one, so keeping it would leave the file unread at every launch.
 pub fn written_into(text: &str, settings: &RoundSettings, listing: &ServerListing) -> String {
     let mut doc: toml_edit::DocumentMut = text.parse().unwrap_or_default();
+    let known = ServerConfig::keys();
+    let unknown: Vec<String> = doc.iter().map(|(key, _)| key.to_owned()).filter(|key| !known.contains(key)).collect();
+    for key in &unknown {
+        warn!("Dropping `{key}` from the server settings file, which no setting reads");
+        doc.remove(key);
+    }
     // Through the shortest decimal, so 0.1 is written as 0.1 and not as 0.10000000149011612.
     let seconds = |value: f32| toml_edit::value(value.to_string().parse::<f64>().unwrap_or(f64::from(value)));
     let skill = match settings.bot_skill {
@@ -540,6 +555,20 @@ mod tests {
         assert_eq!(config.bots, 2);
         assert_eq!(ServerConfig::parse("time_limit = 0").unwrap().round().time_limit, None);
         assert_eq!(ServerConfig::parse("frag_limit = 0").unwrap().round().frag_limit, None);
+    }
+
+    /// Breaks if a file holding a key no config reads stays unreadable after a save, or a save
+    /// drops a key a config does read.
+    #[test]
+    fn a_save_drops_keys_no_config_reads() {
+        let text = "# kept\nbots = 2\nfill_with_bots = true\npre_game_length = 1.0\n";
+        let settings = RoundSettings { pre_game_length: 4.0, ..default() };
+        let written = written_into(text, &settings, &ServerListing::default());
+        let config = ServerConfig::parse(&written).unwrap_or_else(|error| panic!("{error}\n{written}"));
+        assert_eq!((config.bots, config.pre_game_length), (2, 4.0));
+        assert!(written.contains("# kept") && !written.contains("fill_with_bots"), "{written}");
+        assert!(ServerConfig::keys().contains(&"time_limit".to_owned()));
+        assert!(ServerConfig::keys().contains(&"bots".to_owned()));
     }
 
     /// A typo that parsed as the default would be a setting that silently did nothing.

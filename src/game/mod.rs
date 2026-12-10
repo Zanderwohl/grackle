@@ -31,6 +31,7 @@ pub mod console;
 pub mod console_window;
 pub mod bot;
 pub mod path_walker;
+pub mod creep;
 pub mod match_cycle;
 pub mod match_banner;
 pub mod top_banner;

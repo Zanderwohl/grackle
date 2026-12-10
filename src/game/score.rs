@@ -55,6 +55,8 @@ pub struct Standing {
     pub healing: u32,
     /// Other people killed since this player last died.
     pub streak: u32,
+    /// False for a creep's: its frags reach no frag limit and win nothing.
+    pub scores: bool,
     /// Seconds on the fixed clock of this life's kills in the last [`MULTI_KILL_SECONDS`].
     /// Only the authority keeps them.
     #[serde(skip)]
@@ -87,6 +89,7 @@ impl Standing {
             damage_taken: 0,
             healing: 0,
             streak: 0,
+            scores: true,
             kill_times: Vec::new(),
         }
     }
@@ -267,7 +270,7 @@ fn keep_standings(
     mut commands: Commands,
     us: Option<Res<OurIdentity>>,
     our_settings: Option<Res<PlayerSettings>>,
-    links: Query<(&Identity, Option<&ClientSettings>)>,
+    links: Query<(&Identity, Option<&ClientSettings>, Has<crate::game::creep::CreepSeat>)>,
     start: Option<Res<HueStart>>,
     bot_names: Option<Res<BotNames>>,
     mut standings: Query<(Entity, &mut Standing)>,
@@ -276,9 +279,10 @@ fn keep_standings(
     let Some(start) = start else { return };
     let unset = PlayerSettings::default();
     // Nobody choosing a team or watching is in the round.
+    let creeps: Vec<PlayerId> = links.iter().filter(|(.., creep)| *creep).map(|(who, ..)| who.id).collect();
     let given: Vec<(Identity, &str)> = links
         .iter()
-        .map(|(who, link)| (*who, settings_of(false, link, None, &unset).name.as_str()))
+        .map(|(who, link, _)| (*who, settings_of(false, link, None, &unset).name.as_str()))
         .chain(us.map(|us| (us.0, settings_of(true, None, our_settings.as_deref(), &unset).name.as_str())))
         .filter(|(who, _)| who.seat.is_playing())
         .collect();
@@ -315,7 +319,8 @@ fn keep_standings(
         if standings.iter().any(|(_, standing)| standing.id == who.id) {
             continue;
         }
-        commands.spawn((Standing::of(who, name, &start), Name::new("Standing")));
+        let standing = Standing { scores: !creeps.contains(&who.id), ..Standing::of(who, name, &start) };
+        commands.spawn((standing, Name::new("Standing")));
     }
 }
 
@@ -409,7 +414,7 @@ fn end_the_round_at_the_frag_limit(
     next: ResMut<NextState<AppMode>>,
 ) {
     let Some(limit) = settings.and_then(|settings| settings.frag_limit) else { return };
-    let Some(winner) = standings.iter().find(|standing| standing.frags >= limit as i32) else { return };
+    let Some(winner) = standings.iter().find(|standing| standing.scores && standing.frags >= limit as i32) else { return };
     let mut end = RoundEnd { phase, next_phase, next };
     if !end.may_end() {
         return;
@@ -612,6 +617,7 @@ mod tests {
             damage_taken: 0,
             healing: 0,
             streak: 0,
+            scores: true,
             kill_times: Vec::new(),
         }
     }
@@ -881,9 +887,10 @@ mod tests {
         world.init_resource::<NextState<AppMode>>();
         world.insert_resource(RoundSettings { frag_limit: Some(3), ..default() });
         let leader = world.spawn(standing(0, 2, 0)).id();
+        world.spawn(Standing { scores: false, ..standing(1, 10, 0) });
 
         world.run_system_once(end_the_round_at_the_frag_limit).unwrap();
-        assert!(matches!(world.resource::<NextState<AppMode>>(), NextState::Unchanged));
+        assert!(matches!(world.resource::<NextState<AppMode>>(), NextState::Unchanged), "a creep's frags ended the round");
 
         world.get_mut::<Standing>(leader).unwrap().frags = 3;
         world.run_system_once(end_the_round_at_the_frag_limit).unwrap();

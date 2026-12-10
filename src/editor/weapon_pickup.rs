@@ -78,8 +78,8 @@ fn tf2() -> PickupStyle {
 
 #[typetag::serde(name = "weapon_pickup")]
 impl FeatureTrait for WeaponPickup {
-    fn weapon_named(&self) -> Option<&str> {
-        Some(&self.weapon)
+    fn weapons_named(&self) -> Vec<&str> {
+        vec![&self.weapon]
     }
 
     fn resources_named(&self) -> Vec<crate::common::resource::Named> {
