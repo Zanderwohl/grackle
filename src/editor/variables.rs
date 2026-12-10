@@ -135,13 +135,25 @@ pub fn rows_ui(ui: &mut egui::Ui, rows: &mut Vec<Row>, next_row: &mut u32, shown
     let mut dragging: Option<RowId> = None;
     let mut dropped = false;
     let mut remove: Option<RowId> = None;
+    // One width for the value column, the widest value's, so the columns after it line up.
+    let value_font = egui::TextStyle::Monospace.resolve(ui.style());
+    let value_width = shown
+        .iter()
+        .filter_map(|(_, shown)| match shown {
+            RowShown::Value(value) => Some(ui.painter().layout_no_wrap(value.clone(), value_font.clone(), egui::Color32::WHITE).size().x),
+            RowShown::Problem(_) => None,
+        })
+        .fold(0.0, f32::max);
     for row in rows.iter_mut() {
         let inner = ui.horizontal(|ui| {
             let (handle, _) = ui.allocate_exact_size(egui::vec2(12.0, ui.spacing().interact_size.y), egui::Sense::hover());
             let grip = ui
                 .interact(handle, list.with(row.id), egui::Sense::drag())
                 .on_hover_cursor(egui::CursorIcon::Grab);
-            ui.painter().text(handle.center(), egui::Align2::CENTER_CENTER, "⠿", egui::FontId::monospace(12.0), ui.visuals().weak_text_color());
+            // Drawn, since egui's fonts have no grip glyph.
+            for (x, y) in [(-2.0, -4.0), (2.0, -4.0), (-2.0, 0.0), (2.0, 0.0), (-2.0, 4.0), (2.0, 4.0)] {
+                ui.painter().circle_filled(handle.center() + egui::vec2(x, y), 1.2, ui.visuals().weak_text_color());
+            }
             if grip.dragged() {
                 dragging = Some(row.id);
             }
@@ -158,8 +170,10 @@ pub fn rows_ui(ui: &mut egui::Ui, rows: &mut Vec<Row>, next_row: &mut u32, shown
             ui.label("=");
             let expression = egui::TextEdit::singleline(&mut row.expression).desired_width(160.0).font(egui::TextStyle::Monospace);
             changed |= ui.add(expression).changed();
+            let (cell, _) = ui.allocate_exact_size(egui::vec2(value_width, ui.spacing().interact_size.y), egui::Sense::hover());
             if let Some(RowShown::Value(value)) = shown_of(shown, row.id) {
-                ui.label(egui::RichText::new(value).monospace().weak());
+                let color = ui.visuals().weak_text_color();
+                ui.painter().text(cell.left_center(), egui::Align2::LEFT_CENTER, value, value_font.clone(), color);
             }
             if parameters {
                 changed |= ui.checkbox(&mut row.parameter, get!("prop.variables.parameter")).changed();
