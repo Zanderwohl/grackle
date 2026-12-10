@@ -31,11 +31,11 @@ pub struct EditorDecal {
     location: PointRef,
     /// Pitch, yaw and roll in radians, in axis order. Unturned, the picture faces `+Z` and is
     /// pressed onto what is behind it along `-Z`.
-    rotation: Vec3,
+    rotation: crate::common::field::Field<crate::common::field::RadiansXyz>,
     /// Meters, width and height.
-    size: Vec2,
+    size: crate::common::field::Field<Vec2>,
     /// Meters, the whole depth of the box the picture is pressed through.
-    depth: f32,
+    depth: crate::common::field::Field<f32>,
     picture: String,
     #[serde(skip)]
     resolved_location: Vec3,
@@ -59,26 +59,18 @@ impl FeatureTrait for EditorDecal {
 
         ui.separator();
         ui.label(get!("editor.features.decal.rotation"));
-        let rows: [(usize, String); 3] = [
-            (1, get!("editor.features.prop.yaw")),
-            (0, get!("editor.features.prop.pitch")),
-            (2, get!("editor.features.prop.roll")),
-        ];
-        for (axis, label) in rows {
-            let mut degrees = self.rotation[axis].to_degrees();
-            if ui.add(egui::DragValue::new(&mut degrees).speed(1.0).prefix(format!("{label}: ")).suffix("\u{b0}")).changed() {
-                self.rotation[axis] = degrees.to_radians();
-                changed = true;
-            }
-        }
+        changed |= crate::common::field_edit::rotation_edit(ui, &mut self.rotation);
 
         ui.separator();
         let meters = |ui: &mut egui::Ui, value: &mut f32, label: String, range: std::ops::RangeInclusive<f32>| {
             ui.add(egui::DragValue::new(value).speed(0.01).range(range).prefix(format!("{label}: ")).suffix(" m")).changed()
         };
-        changed |= meters(ui, &mut self.size.x, get!("editor.features.decal.width"), SIZE_RANGE);
-        changed |= meters(ui, &mut self.size.y, get!("editor.features.decal.height"), SIZE_RANGE);
-        changed |= meters(ui, &mut self.depth, get!("editor.features.decal.depth"), DEPTH_RANGE);
+        let (width, height) = (get!("editor.features.decal.width"), get!("editor.features.decal.height"));
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.size, &format!("{width} \u{d7} {height}"), |ui, size| {
+            ui.vertical(|ui| meters(ui, &mut size.x, width.clone(), SIZE_RANGE) | meters(ui, &mut size.y, height.clone(), SIZE_RANGE)).inner
+        });
+        let label = get!("editor.features.decal.depth");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.depth, &label, |ui, depth| meters(ui, depth, label.clone(), DEPTH_RANGE));
 
         ui.separator();
         egui::ComboBox::from_label(get!("editor.features.decal.picture")).selected_text(&self.picture).show_ui(ui, |ui| {
@@ -154,11 +146,11 @@ impl FeatureTrait for EditorDecal {
     }
 
     fn pick_boxes(&self) -> Vec<crate::common::ray::PickBox> {
-        let rotation = quat_from_euler(self.rotation);
+        let rotation = quat_from_euler(self.rotation.get().0);
         vec![crate::common::ray::PickBox {
             center: self.resolved_location,
             rotation,
-            half_extents: Vec3::new(self.size.x * 0.5, self.size.y * 0.5, 0.02),
+            half_extents: Vec3::new(self.size.get().x * 0.5, self.size.get().y * 0.5, 0.02),
         }]
     }
 
@@ -167,19 +159,29 @@ impl FeatureTrait for EditorDecal {
     }
 
     fn euler_angles(&self) -> Vec3 {
-        self.rotation
+        self.rotation.get().0
     }
 
     fn set_euler_angle(&mut self, axis: u8, radians: f32) -> bool {
         if axis > 2 {
             return false;
         }
-        self.rotation[axis as usize] = radians;
+        let mut rotation = self.rotation.get().0;
+        rotation[axis as usize] = radians;
+        self.rotation = crate::common::field::Field::of(&crate::common::field::RadiansXyz(rotation));
         true
     }
 
     fn point_refs(&self) -> Vec<&PointRef> {
         vec![&self.location]
+    }
+
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        vec![&self.rotation, &self.size, &self.depth]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        vec![&mut self.rotation, &mut self.size, &mut self.depth]
     }
 
     fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
@@ -214,7 +216,7 @@ impl FeatureTrait for EditorDecal {
     /// Turned, never reflected, so a mirrored sign still reads the right way round.
     fn mirror(&mut self, mirroring: &Mirroring) -> bool {
         self.resolved_location = mirroring.point(self.resolved_location);
-        self.rotation = euler_from_quat(mirroring.rotation(quat_from_euler(self.rotation)));
+        self.rotation = crate::common::field::Field::of(&crate::common::field::RadiansXyz(euler_from_quat(mirroring.rotation(quat_from_euler(self.rotation.get().0)))));
         self.location.resolved_reference = None;
         true
     }
@@ -231,9 +233,9 @@ impl EditorDecal {
     pub fn from_point_ref(location: PointRef) -> Self {
         Self {
             location,
-            rotation: Vec3::new(-std::f32::consts::FRAC_PI_2, 0.0, 0.0),
-            size: Vec2::ONE,
-            depth: 0.5,
+            rotation: crate::common::field::Field::of(&crate::common::field::RadiansXyz(Vec3::new(-std::f32::consts::FRAC_PI_2, 0.0, 0.0))),
+            size: crate::common::field::Field::of(&Vec2::ONE),
+            depth: crate::common::field::Field::of(&0.5),
             picture: DEFAULT_PICTURE.into(),
             resolved_location: Vec3::ZERO,
             entity: None,
@@ -241,7 +243,7 @@ impl EditorDecal {
     }
 
     pub fn with_rotation(mut self, rotation: Vec3) -> Self {
-        self.rotation = rotation;
+        self.rotation = crate::common::field::Field::of(&crate::common::field::RadiansXyz(rotation));
         self
     }
 
@@ -252,13 +254,13 @@ impl EditorDecal {
 
     /// Clamped here too: a blueprint is text.
     fn projection(&self) -> Projection {
-        let rotation = quat_from_euler(self.rotation);
+        let rotation = quat_from_euler(self.rotation.get().0);
         Projection {
             center: self.resolved_location,
             normal: rotation * Vec3::Z,
             up: rotation * Vec3::Y,
-            size: self.size.clamp(Vec2::splat(*SIZE_RANGE.start()), Vec2::splat(*SIZE_RANGE.end())),
-            depth: self.depth.clamp(*DEPTH_RANGE.start(), *DEPTH_RANGE.end()),
+            size: self.size.get().clamp(Vec2::splat(*SIZE_RANGE.start()), Vec2::splat(*SIZE_RANGE.end())),
+            depth: self.depth.get().clamp(*DEPTH_RANGE.start(), *DEPTH_RANGE.end()),
         }
     }
 }

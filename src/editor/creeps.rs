@@ -72,11 +72,11 @@ pub struct Creeps {
     path: FeatureId,
     team: Option<Team>,
     weapons: Vec<CreepWeapon>,
-    spawn_interval: f32,
-    group_size: u8,
-    most: u8,
+    spawn_interval: crate::common::field::Field<f32>,
+    group_size: crate::common::field::Field<u8>,
+    most: crate::common::field::Field<u8>,
     order: ClassOrder,
-    detour_limit: f32,
+    detour_limit: crate::common::field::Field<f32>,
     #[serde(skip)]
     start: Option<Vec3>,
     #[serde(skip)]
@@ -89,11 +89,11 @@ impl Creeps {
             path,
             team: None,
             weapons: Vec::new(),
-            spawn_interval: 10.0,
-            group_size: 3,
-            most: 12,
+            spawn_interval: crate::common::field::Field::of(&10.0),
+            group_size: crate::common::field::Field::of(&3),
+            most: crate::common::field::Field::of(&12),
             order: ClassOrder::All,
-            detour_limit: 8.0,
+            detour_limit: crate::common::field::Field::of(&8.0),
             start: None,
             entity: None,
         }
@@ -104,11 +104,11 @@ impl Creeps {
             path: self.path,
             team: self.team,
             weapons: self.weapons.iter().filter(|row| row.weight > 0.0 && !row.weapon.is_empty()).map(|row| (row.weight, WeaponId::of(&row.weapon))).collect(),
-            interval: self.spawn_interval,
-            group: self.group_size,
-            most: self.most,
+            interval: self.spawn_interval.get(),
+            group: self.group_size.get(),
+            most: self.most.get(),
             order: self.order,
-            detour: self.detour_limit,
+            detour: self.detour_limit.get(),
         }
     }
 
@@ -193,28 +193,22 @@ impl FeatureTrait for Creeps {
                 }
             }
         });
-        changed |= ui
-            .add(
-                egui::DragValue::new(&mut self.spawn_interval)
-                    .range(0.1..=600.0)
-                    .speed(0.1)
-                    .prefix(format!("{}: ", get!("editor.features.creeps.spawn_interval")))
-                    .suffix(" s"),
-            )
-            .changed();
-        changed |= ui
-            .add(egui::DragValue::new(&mut self.group_size).range(1..=LARGEST_GROUP).speed(0.1).prefix(format!("{}: ", get!("editor.features.creeps.group_size"))))
-            .changed();
-        changed |= ui.add(egui::DragValue::new(&mut self.most).range(1..=MOST_CREEPS).speed(0.1).prefix(format!("{}: ", get!("editor.features.path_walkers.most")))).changed();
-        changed |= ui
-            .add(
-                egui::DragValue::new(&mut self.detour_limit)
-                    .range(0.0..=FURTHEST_DETOUR)
-                    .speed(0.1)
-                    .prefix(format!("{}: ", get!("editor.features.creeps.detour_limit")))
-                    .suffix(" m"),
-            )
-            .changed();
+        let label = get!("editor.features.creeps.spawn_interval");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.spawn_interval, &label, |ui, value| {
+            ui.add(egui::DragValue::new(value).range(0.1..=600.0).speed(0.1).prefix(format!("{label}: ")).suffix(" s")).changed()
+        });
+        let label = get!("editor.features.creeps.group_size");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.group_size, &label, |ui, value| {
+            ui.add(egui::DragValue::new(value).range(1..=LARGEST_GROUP).speed(0.1).prefix(format!("{label}: "))).changed()
+        });
+        let label = get!("editor.features.path_walkers.most");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.most, &label, |ui, value| {
+            ui.add(egui::DragValue::new(value).range(1..=MOST_CREEPS).speed(0.1).prefix(format!("{label}: "))).changed()
+        });
+        let label = get!("editor.features.creeps.detour_limit");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.detour_limit, &label, |ui, value| {
+            ui.add(egui::DragValue::new(value).range(0.0..=FURTHEST_DETOUR).speed(0.1).prefix(format!("{label}: ")).suffix(" m")).changed()
+        });
         egui::ComboBox::from_label(get!("editor.features.path_walkers.classes")).selected_text(self.order.name()).show_ui(ui, |ui| {
             for (index, order) in ClassOrder::every().into_iter().enumerate() {
                 if index == 2 {
@@ -279,6 +273,14 @@ impl FeatureTrait for Creeps {
         self.start = features.get(&self.path).and_then(|feature| feature.object().get_point("start").ok());
     }
 
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        vec![&self.spawn_interval, &self.group_size, &self.most, &self.detour_limit]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        vec![&mut self.spawn_interval, &mut self.group_size, &mut self.most, &mut self.detour_limit]
+    }
+
     fn parent_ids(&self) -> Vec<FeatureId> {
         vec![self.path]
     }
@@ -309,7 +311,7 @@ mod tests {
     fn the_dispatch_carries_the_settings_and_drops_empty_rows() {
         let mut creeps = Creeps::new(FeatureId::from_raw(7));
         creeps.team = Some(Team::Blue);
-        creeps.group_size = 4;
+        creeps.group_size = crate::common::field::Field::of(&4);
         creeps.weapons = rows(&[(1.0, "pistol"), (0.0, "rocket_launcher"), (2.0, "")]);
         let dispatch = creeps.dispatch();
         assert_eq!((dispatch.path, dispatch.team, dispatch.group), (FeatureId::from_raw(7), Some(Team::Blue), 4));

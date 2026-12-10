@@ -55,8 +55,8 @@ pub struct WalkerDispatch {
 #[derive(Serialize, Deserialize)]
 pub struct PathWalkers {
     path: FeatureId,
-    every: f32,
-    most: u8,
+    every: crate::common::field::Field<f32>,
+    most: crate::common::field::Field<u8>,
     order: ClassOrder,
     /// The path's start.
     #[serde(skip)]
@@ -67,11 +67,11 @@ pub struct PathWalkers {
 
 impl PathWalkers {
     pub fn new(path: FeatureId) -> Self {
-        Self { path, every: 2.0, most: 8, order: ClassOrder::All, start: None, entity: None }
+        Self { path, every: crate::common::field::Field::of(&2.0), most: crate::common::field::Field::of(&8), order: ClassOrder::All, start: None, entity: None }
     }
 
     pub fn dispatch(&self) -> WalkerDispatch {
-        WalkerDispatch { path: self.path, every: self.every, most: self.most, order: self.order }
+        WalkerDispatch { path: self.path, every: self.every.get(), most: self.most.get(), order: self.order }
     }
 }
 
@@ -101,10 +101,14 @@ impl FeatureTrait for PathWalkers {
                     }
                 }
             });
-        changed |= ui
-            .add(egui::DragValue::new(&mut self.every).range(0.1..=600.0).speed(0.1).prefix(format!("{}: ", get!("editor.features.path_walkers.every"))).suffix(" s"))
-            .changed();
-        changed |= ui.add(egui::DragValue::new(&mut self.most).range(1..=MOST_WALKERS).speed(0.1).prefix(format!("{}: ", get!("editor.features.path_walkers.most")))).changed();
+        let label = get!("editor.features.path_walkers.every");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.every, &label, |ui, value| {
+            ui.add(egui::DragValue::new(value).range(0.1..=600.0).speed(0.1).prefix(format!("{label}: ")).suffix(" s")).changed()
+        });
+        let label = get!("editor.features.path_walkers.most");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.most, &label, |ui, value| {
+            ui.add(egui::DragValue::new(value).range(1..=MOST_WALKERS).speed(0.1).prefix(format!("{label}: "))).changed()
+        });
         egui::ComboBox::from_label(get!("editor.features.path_walkers.classes")).selected_text(self.order.name()).show_ui(ui, |ui| {
             for (index, order) in ClassOrder::every().into_iter().enumerate() {
                 if index == 2 {
@@ -164,6 +168,14 @@ impl FeatureTrait for PathWalkers {
         self.start = features.get(&self.path).and_then(|feature| feature.object().get_point("start").ok());
     }
 
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        vec![&self.every, &self.most]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        vec![&mut self.every, &mut self.most]
+    }
+
     fn parent_ids(&self) -> Vec<FeatureId> {
         vec![self.path]
     }
@@ -189,7 +201,7 @@ mod tests {
     #[test]
     fn the_dispatch_carries_the_settings() {
         let mut walkers = PathWalkers::new(FeatureId::from_raw(7));
-        walkers.most = 3;
+        walkers.most = crate::common::field::Field::of(&3);
         walkers.order = ClassOrder::Shuffle;
         let dispatch = walkers.dispatch();
         assert_eq!((dispatch.path, dispatch.most, dispatch.order), (FeatureId::from_raw(7), 3, ClassOrder::Shuffle));

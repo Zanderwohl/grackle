@@ -20,7 +20,20 @@ pub trait Wants: Sized {
     fn write(&self) -> String;
     fn from_value(value: Value) -> Result<Self, FieldError>;
     fn serialize_literal<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+    /// As an expression gives it: the same as [`Wants::write`] but for angles, in degrees.
+    fn shown(&self) -> String {
+        self.write()
+    }
 }
+
+/// An angle stored as radians. A literal is radians, as the file always held; an expression gives
+/// degrees, as the inspector shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Radians(pub f32);
+
+/// Pitch, yaw and roll in radians, under the same rule as [`Radians`].
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct RadiansXyz(pub Vec3);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum FieldError {
@@ -74,6 +87,15 @@ impl<T: Wants> Field<T> {
 
     pub fn expression(&self) -> Option<&str> {
         self.source.strip_prefix('=')
+    }
+
+    /// [`Field::value`], or the default for an expression that never resolved. A feature whose
+    /// field never resolved is not stood up, so this is only a fallback.
+    pub fn get(&self) -> T
+    where
+        T: Clone + Default,
+    {
+        self.value().unwrap_or_default()
     }
 
     pub fn literal(&self) -> Option<T> {
@@ -206,11 +228,29 @@ pub trait AnyField {
     fn reads(&self) -> BTreeSet<String>;
     /// A literal, or an expression that has resolved at least once.
     fn has_value(&self) -> bool;
+    fn update_in(&mut self, scope: &birdbrain::Scope) -> Result<(), FieldError>;
+    /// [`Field::carry_value`] from a field of the same type; any other is ignored.
+    fn carry_from(&mut self, other: &dyn AnyField);
+    fn as_any(&self) -> &dyn std::any::Any;
 }
 
-impl<T: Wants> AnyField for Field<T> {
+impl<T: Wants + Clone + 'static> AnyField for Field<T> {
     fn source(&self) -> &str {
         Field::source(self)
+    }
+
+    fn update_in(&mut self, scope: &birdbrain::Scope) -> Result<(), FieldError> {
+        self.update(scope)
+    }
+
+    fn carry_from(&mut self, other: &dyn AnyField) {
+        if let Some(other) = other.as_any().downcast_ref::<Field<T>>() {
+            self.carry_value(other);
+        }
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
     }
 
     fn has_value(&self) -> bool {
@@ -481,6 +521,54 @@ impl Wants for Vec3 {
     }
 }
 
+impl Wants for Radians {
+    const TYPE: Type = Type::Number;
+
+    fn literal(text: &str) -> Option<Radians> {
+        f32::literal(text).map(Radians)
+    }
+
+    fn write(&self) -> String {
+        self.0.write()
+    }
+
+    fn shown(&self) -> String {
+        self.0.to_degrees().write()
+    }
+
+    fn from_value(value: Value) -> Result<Radians, FieldError> {
+        f32::from_value(value).map(|degrees| Radians(degrees.to_radians()))
+    }
+
+    fn serialize_literal<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize_literal(serializer)
+    }
+}
+
+impl Wants for RadiansXyz {
+    const TYPE: Type = Vec3::TYPE;
+
+    fn literal(text: &str) -> Option<RadiansXyz> {
+        Vec3::literal(text).map(RadiansXyz)
+    }
+
+    fn write(&self) -> String {
+        self.0.write()
+    }
+
+    fn shown(&self) -> String {
+        self.0.map(f32::to_degrees).write()
+    }
+
+    fn from_value(value: Value) -> Result<RadiansXyz, FieldError> {
+        Vec3::from_value(value).map(|degrees| RadiansXyz(degrees.map(f32::to_radians)))
+    }
+
+    fn serialize_literal<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize_literal(serializer)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -518,6 +606,18 @@ mod tests {
             .with("story", Value::Number(4.0))
             .with("corner", Value::numbers(&[1.0, 0.0, 2.0]).unwrap())
             .with("label", Value::Text("hall".into()))
+    }
+
+    #[test]
+    fn an_angle_literal_is_radians_and_an_expression_degrees() {
+        let quarter = std::f32::consts::FRAC_PI_2;
+        assert_eq!(Field::<Radians>::new("1.5").resolve(&vars()), Ok(Radians(1.5)));
+        let turned = Field::<Radians>::new("=story * 22.5").resolve(&vars()).unwrap();
+        assert!((turned.0 - quarter).abs() < 1e-6);
+        assert_eq!(Radians(quarter).shown(), "90");
+        let xyz = Field::<RadiansXyz>::new("=(0, 90, 0)").resolve(&vars()).unwrap();
+        assert!((xyz.0.y - quarter).abs() < 1e-6);
+        assert_eq!(ron::to_string(&Field::of(&Radians(1.5))).unwrap(), "1.5");
     }
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]

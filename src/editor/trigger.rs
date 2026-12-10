@@ -13,6 +13,8 @@ use crate::common::trigger::{TriggerEffect, TriggerVolume};
 use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::editor::editor_room::EditorRoom;
 use crate::editor::mirror::Mirroring;
+use crate::common::field::{AnyField, Field};
+use crate::common::field_edit::field_edit;
 use crate::get;
 
 pub const TRIGGER_COLOR: Color = Color::srgb(1.0, 0.55, 0.1);
@@ -20,16 +22,44 @@ pub const TRIGGER_COLOR: Color = Color::srgb(1.0, 0.55, 0.1);
 #[derive(Serialize, Deserialize)]
 pub struct EditorTrigger {
     volume: EditorRoom,
-    effect: TriggerEffect,
+    effect: Effect,
+}
+
+/// [`TriggerEffect`] with its numbers as fields, written to the file under the same names.
+#[derive(Serialize, Deserialize, Clone)]
+enum Effect {
+    Hurt { per_second: Field<u32> },
+    Kill,
+    Ignite { seconds: Field<f32> },
+}
+
+impl From<TriggerEffect> for Effect {
+    fn from(effect: TriggerEffect) -> Self {
+        match effect {
+            TriggerEffect::Hurt { per_second } => Effect::Hurt { per_second: Field::of(&per_second) },
+            TriggerEffect::Kill => Effect::Kill,
+            TriggerEffect::Ignite { seconds } => Effect::Ignite { seconds: Field::of(&seconds) },
+        }
+    }
+}
+
+impl Effect {
+    fn resolved(&self) -> TriggerEffect {
+        match self {
+            Effect::Hurt { per_second } => TriggerEffect::Hurt { per_second: per_second.get() },
+            Effect::Kill => TriggerEffect::Kill,
+            Effect::Ignite { seconds } => TriggerEffect::Ignite { seconds: seconds.get() },
+        }
+    }
 }
 
 impl EditorTrigger {
     pub fn from_room(volume: EditorRoom) -> Self {
-        Self { volume, effect: TriggerEffect::default() }
+        Self { volume, effect: TriggerEffect::default().into() }
     }
 
     pub fn with_effect(mut self, effect: TriggerEffect) -> Self {
-        self.effect = effect;
+        self.effect = effect.into();
         self
     }
 }
@@ -48,39 +78,37 @@ impl FeatureTrait for EditorTrigger {
             TriggerEffect::Ignite { .. } => get!("editor.features.trigger.ignite"),
         };
         egui::ComboBox::from_label(get!("editor.features.trigger.effect"))
-            .selected_text(name(&self.effect))
+            .selected_text(name(&self.effect.resolved()))
             .show_ui(ui, |ui| {
                 for choice in [TriggerEffect::default(), TriggerEffect::Kill, TriggerEffect::IGNITE] {
-                    let current = std::mem::discriminant(&self.effect) == std::mem::discriminant(&choice);
+                    let current = std::mem::discriminant(&self.effect.resolved()) == std::mem::discriminant(&choice);
                     if ui.selectable_label(current, name(&choice)).clicked() && !current {
-                        self.effect = choice;
+                        self.effect = choice.into();
                         changed = true;
                     }
                 }
             });
         match &mut self.effect {
-            TriggerEffect::Hurt { per_second } => {
-                changed |= ui
-                    .add(
-                        egui::DragValue::new(per_second)
-                            .speed(1.0)
-                            .range(1..=1000)
-                            .prefix(format!("{}: ", get!("editor.features.trigger.per_second"))),
-                    )
-                    .changed();
+            Effect::Hurt { per_second } => {
+                let label = get!("editor.features.trigger.per_second");
+                changed |= field_edit(ui, per_second, &label, |ui, value| {
+                    ui.add(egui::DragValue::new(value).speed(1.0).range(1..=1000).prefix(format!("{label}: "))).changed()
+                });
             }
-            TriggerEffect::Ignite { seconds } => {
-                changed |= ui
-                    .add(
-                        egui::DragValue::new(seconds)
+            Effect::Ignite { seconds } => {
+                let label = get!("editor.features.trigger.afterburn");
+                changed |= field_edit(ui, seconds, &label, |ui, value| {
+                    ui.add(
+                        egui::DragValue::new(value)
                             .speed(0.1)
                             .range(crate::common::trigger::IGNITE_SECONDS)
                             .suffix(" s")
-                            .prefix(format!("{}: ", get!("editor.features.trigger.afterburn"))),
+                            .prefix(format!("{label}: ")),
                     )
-                    .changed();
+                    .changed()
+                });
             }
-            TriggerEffect::Kill => {}
+            Effect::Kill => {}
         }
         ui.separator();
         changed |= self.volume.corners_ui(ui, features, prior_feature_order, retarget_request);
@@ -114,7 +142,7 @@ impl FeatureTrait for EditorTrigger {
         let (min, max) = self.volume.bounds();
         commands.entity(entity).insert((
             Transform::from_translation((min + max) / 2.0),
-            TriggerVolume { min, max, effect: self.effect },
+            TriggerVolume { min, max, effect: self.effect.resolved() },
         ));
     }
 
@@ -149,6 +177,22 @@ impl FeatureTrait for EditorTrigger {
 
     fn point_refs(&self) -> Vec<&PointRef> {
         self.volume.point_refs()
+    }
+
+    fn own_fields(&self) -> Vec<&dyn AnyField> {
+        match &self.effect {
+            Effect::Hurt { per_second } => vec![per_second],
+            Effect::Kill => Vec::new(),
+            Effect::Ignite { seconds } => vec![seconds],
+        }
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn AnyField> {
+        match &mut self.effect {
+            Effect::Hurt { per_second } => vec![per_second],
+            Effect::Kill => Vec::new(),
+            Effect::Ignite { seconds } => vec![seconds],
+        }
     }
 
     fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {

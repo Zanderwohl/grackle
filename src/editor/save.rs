@@ -357,7 +357,7 @@ mod tests {
             Vec3::new(4.0, 3.0, 5.0),
         )));
         let mut light = GracklePointLight::from_point_ref(PointRef::reference_with_offset(min, 0.5, 1.0, 0.5));
-        light.intensity = 1234.5;
+        light.intensity = crate::common::field::Field::of(&1234.5);
         timeline.apply_feature(Box::new(light));
         timeline.apply_feature(Box::new(SpawnPoint::new(3.0, 0.0, -4.0).with_yaw(1.25)));
         timeline.apply_feature(Box::new(Prop::new(2.0, 3.0, -1.0).with_rotation(Vec3::new(0.25, -1.5, 0.75))));

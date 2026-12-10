@@ -197,8 +197,15 @@ pub trait FeatureTrait: Send + Sync {
     /// So the plan orders the feature below every variable its fields read. `every_field_is_listed`
     /// checks it.
     fn fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
-        self.point_refs().into_iter().flat_map(PointRef::fields).collect()
+        let mut fields: Vec<&dyn crate::common::field::AnyField> = self.point_refs().into_iter().flat_map(PointRef::fields).collect();
+        fields.extend(self.own_fields());
+        fields
     }
+
+    /// Its fields besides its points' axes, in the same order as `own_fields_mut`.
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> { Vec::new() }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> { Vec::new() }
 
     /// The rows it defines, each a node of its own in the plan.
     fn variables(&self) -> Option<&crate::editor::variables::Variables> { None }
@@ -209,10 +216,11 @@ pub trait FeatureTrait: Send + Sync {
     /// `resolve_references` to use. On an error the feature keeps what it last resolved.
     fn resolve_fields(&mut self, scope: &birdbrain::Scope) -> Result<(), crate::common::field::FieldError> {
         let mut result = Ok(());
-        for point in self.point_refs_mut() {
-            if let Err(error) = point.update_fields(scope) {
-                result = result.and(Err(error));
-            }
+        for field in self.point_refs_mut().into_iter().flat_map(PointRef::fields_mut) {
+            result = result.and(field.update_in(scope));
+        }
+        for field in self.own_fields_mut() {
+            result = result.and(field.update_in(scope));
         }
         result
     }
@@ -1807,16 +1815,8 @@ impl PointRef {
         [self.x.field(), self.y.field(), self.z.field()]
     }
 
-    pub fn carry_values(&mut self, from: &PointRef) {
-        self.x.field_mut().carry_value(from.x.field());
-        self.y.field_mut().carry_value(from.y.field());
-        self.z.field_mut().carry_value(from.z.field());
-    }
-
-    /// Every axis is updated; the first error is returned.
-    pub fn update_fields(&mut self, scope: &birdbrain::Scope) -> Result<(), crate::common::field::FieldError> {
-        let results = [self.x.field_mut().update(scope), self.y.field_mut().update(scope), self.z.field_mut().update(scope)];
-        results.into_iter().collect()
+    pub fn fields_mut(&mut self) -> [&mut dyn crate::common::field::AnyField; 3] {
+        [self.x.field_mut(), self.y.field_mut(), self.z.field_mut()]
     }
 
     pub fn referenced_features(&self) -> Vec<FeatureId> {
@@ -2456,6 +2456,28 @@ mod tests {
             output.textures_delta.clear();
             assert!(!touched, "frame {frame}");
         }
+    }
+
+    #[test]
+    fn a_feature_number_reads_a_variable_and_a_mirror_copy_keeps_it() {
+        use crate::common::field::Field;
+        use crate::editor::grackle_point_light::GracklePointLight;
+        use crate::editor::mirror::Mirror;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        timeline.apply_feature(Box::new(Variables::default().with_row("story", "4")));
+        let mut light = GracklePointLight::new(1.0, 2.0, 0.0);
+        light.range = Field::new("=story * 3");
+        let light = timeline.apply_feature(Box::new(light));
+        let mirror = timeline.apply_feature(Box::new(Mirror::new(PointRef::absolute(0.0, 0.0, 0.0)).with_sources(vec![light])));
+        timeline.resolve_all();
+        let fields = timeline.get_feature(&light).unwrap().object().fields();
+        assert!(fields.iter().all(|field| field.has_value()));
+        let copies = timeline.get_feature(&mirror).unwrap().object().standing_copies();
+        let copy = copies.first().expect("the light is copied");
+        let copied = copy.object.fields();
+        let range = copied.last().unwrap().as_any().downcast_ref::<Field<f32>>().unwrap();
+        assert_eq!(range.value(), Some(12.0));
     }
 
     #[test]

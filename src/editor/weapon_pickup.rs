@@ -47,15 +47,16 @@ pub struct WeaponPickup {
     location: PointRef,
     /// Radians.
     #[serde(default)]
-    yaw: f32,
+    yaw: crate::common::field::Field<crate::common::field::Radians>,
     /// As `weapons/{key}.toml` names it. One nobody defines gives nothing and draws
     /// nothing.
     #[serde(default)]
     weapon: String,
     #[serde(default = "default_respawn")]
-    respawn: f32,
+    respawn: crate::common::field::Field<f32>,
+    /// A share of a full load, 0 to 1, though the inspector shows a percentage.
     #[serde(default = "default_ammo")]
-    ammo: f32,
+    ammo: crate::common::field::Field<f32>,
     #[serde(default = "tf2")]
     style: PickupStyle,
     #[serde(skip)]
@@ -64,12 +65,12 @@ pub struct WeaponPickup {
     entity: Option<Entity>,
 }
 
-fn default_respawn() -> f32 {
-    DEFAULT_RESPAWN
+fn default_respawn() -> crate::common::field::Field<f32> {
+    crate::common::field::Field::of(&DEFAULT_RESPAWN)
 }
 
-fn default_ammo() -> f32 {
-    DEFAULT_AMMO
+fn default_ammo() -> crate::common::field::Field<f32> {
+    crate::common::field::Field::of(&DEFAULT_AMMO)
 }
 
 fn tf2() -> PickupStyle {
@@ -110,44 +111,22 @@ impl FeatureTrait for WeaponPickup {
         let label = get!("editor.features.weapon_pickup.feet");
         changed |= self.location.editor_ui(ui, &label, features, prior_feature_order, retarget_request);
 
-        let mut degrees = self.yaw.to_degrees();
-        if ui
-            .add(
-                egui::DragValue::new(&mut degrees)
-                    .speed(1.0)
-                    .prefix(format!("{}: ", get!("editor.features.weapon_pickup.facing")))
-                    .suffix("\u{b0}"),
-            )
-            .changed()
-        {
-            self.yaw = degrees.to_radians();
-            changed = true;
-        }
+        changed |= crate::common::field_edit::angle_edit(ui, &mut self.yaw, &get!("editor.features.weapon_pickup.facing"));
 
-        changed |= ui
-            .add(
-                egui::DragValue::new(&mut self.respawn)
-                    .speed(0.5)
-                    .range(0.0..=600.0)
-                    .prefix(format!("{}: ", get!("editor.features.weapon_pickup.respawn")))
-                    .suffix(" s"),
-            )
-            .changed();
+        let label = get!("editor.features.weapon_pickup.respawn");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.respawn, &label, |ui, value| {
+            ui.add(egui::DragValue::new(value).speed(0.5).range(0.0..=600.0).prefix(format!("{label}: ")).suffix(" s")).changed()
+        });
 
-        let mut percent = self.ammo * 100.0;
-        if ui
-            .add(
-                egui::DragValue::new(&mut percent)
-                    .speed(1.0)
-                    .range(0.0..=100.0)
-                    .prefix(format!("{}: ", get!("editor.features.weapon_pickup.ammo")))
-                    .suffix("%"),
-            )
-            .changed()
-        {
-            self.ammo = percent / 100.0;
-            changed = true;
-        }
+        let label = get!("editor.features.weapon_pickup.ammo");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.ammo, &label, |ui, value| {
+            let mut percent = *value * 100.0;
+            let changed = ui
+                .add(egui::DragValue::new(&mut percent).speed(1.0).range(0.0..=100.0).prefix(format!("{label}: ")).suffix("%"))
+                .changed();
+            *value = percent / 100.0;
+            changed
+        });
 
         egui::ComboBox::from_label(get!("editor.features.weapon_pickup.style"))
             .selected_text(self.style.name())
@@ -177,7 +156,7 @@ impl FeatureTrait for WeaponPickup {
 
     fn debug_gizmos(&self, gizmos: &mut Gizmos) {
         let orange = Color::srgb_u8(240, 170, 60);
-        let rotation = Quat::from_rotation_y(self.yaw);
+        let rotation = Quat::from_rotation_y(self.yaw.get().0);
         let center = self.box_center();
         gizmos.cube(Transform::from_translation(center).with_rotation(rotation).with_scale(BOX), orange);
         gizmos.line(self.resolved_location, center - Vec3::Y * (BOX.y * 0.5), orange);
@@ -196,7 +175,7 @@ impl FeatureTrait for WeaponPickup {
 
     fn apply_to_entity(&mut self, commands: &mut Commands, entity: Entity) {
         commands.entity(entity).insert((
-            Transform::from_translation(self.resolved_location).with_rotation(Quat::from_rotation_y(self.yaw)),
+            Transform::from_translation(self.resolved_location).with_rotation(Quat::from_rotation_y(self.yaw.get().0)),
             self.spec(),
         ));
     }
@@ -222,7 +201,7 @@ impl FeatureTrait for WeaponPickup {
     fn pick_boxes(&self) -> Vec<crate::common::ray::PickBox> {
         vec![crate::common::ray::PickBox {
             center: self.box_center(),
-            rotation: Quat::from_rotation_y(self.yaw),
+            rotation: Quat::from_rotation_y(self.yaw.get().0),
             half_extents: BOX * 0.5,
         }]
     }
@@ -232,19 +211,27 @@ impl FeatureTrait for WeaponPickup {
     }
 
     fn euler_angles(&self) -> Vec3 {
-        Vec3::new(0.0, self.yaw, 0.0)
+        Vec3::new(0.0, self.yaw.get().0, 0.0)
     }
 
     fn set_euler_angle(&mut self, axis: u8, radians: f32) -> bool {
         if axis != 1 {
             return false;
         }
-        self.yaw = radians;
+        self.yaw = crate::common::field::Field::of(&crate::common::field::Radians(radians));
         true
     }
 
     fn point_refs(&self) -> Vec<&PointRef> {
         vec![&self.location]
+    }
+
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        vec![&self.yaw, &self.respawn, &self.ammo]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        vec![&mut self.yaw, &mut self.respawn, &mut self.ammo]
     }
 
     fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
@@ -282,7 +269,7 @@ impl FeatureTrait for WeaponPickup {
 
     fn mirror(&mut self, mirroring: &Mirroring) -> bool {
         self.resolved_location = mirroring.point(self.resolved_location);
-        self.yaw = mirroring.yaw(self.yaw);
+        self.yaw = crate::common::field::Field::of(&crate::common::field::Radians(mirroring.yaw(self.yaw.get().0)));
         self.location.resolved_reference = None;
         true
     }
@@ -296,10 +283,10 @@ impl WeaponPickup {
     pub fn from_point_ref(location: PointRef) -> Self {
         Self {
             location,
-            yaw: 0.0,
+            yaw: Default::default(),
             weapon: String::new(),
-            respawn: DEFAULT_RESPAWN,
-            ammo: DEFAULT_AMMO,
+            respawn: default_respawn(),
+            ammo: default_ammo(),
             style: PickupStyle::Tf2,
             resolved_location: Vec3::ZERO,
             entity: None,
@@ -317,15 +304,15 @@ impl WeaponPickup {
     }
 
     pub fn with_yaw(mut self, yaw: f32) -> Self {
-        self.yaw = yaw;
+        self.yaw = crate::common::field::Field::of(&crate::common::field::Radians(yaw));
         self
     }
 
     pub fn spec(&self) -> WeaponPickupSpec {
         WeaponPickupSpec {
             weapon: WeaponId::of(&self.weapon),
-            ammo: self.ammo.clamp(0.0, 1.0),
-            respawn: self.respawn.max(0.0),
+            ammo: self.ammo.get().clamp(0.0, 1.0),
+            respawn: self.respawn.get().max(0.0),
             style: self.style,
         }
     }

@@ -198,7 +198,7 @@ Map editor
       reporting an unknown name.
 - [x] `AxisRef` values as fields. A number is dragged; `=` beside it turns it
       into an expression, typed with its value shown. A drag writes a number.
-- [ ] Other numbers as fields: footprint heights, light intensity, radius and
+- [x] Other numbers as fields: footprint heights, light intensity, radius and
       range, pickup respawn and ammo, trigger rates, creeps and walkers, path
       texture, decal size and depth, yaws and rotations, field of view.
 

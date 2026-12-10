@@ -3,6 +3,8 @@ use bevy::platform::collections::HashMap;
 use bevy_egui::egui;
 use serde::{Deserialize, Serialize};
 use crate::common::PointResolutionError;
+use crate::common::field::{AnyField, Field};
+use crate::common::field_edit::field_edit;
 use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
 use crate::editor::mirror::Mirroring;
 use crate::get;
@@ -16,9 +18,9 @@ const MAX_INTENSITY: f32 = 1.0e7;
 #[derive(Serialize, Deserialize)]
 pub struct GracklePointLight {
     location: PointRef,
-    pub intensity: f32,
-    pub radius: f32,
-    pub range: f32,
+    pub intensity: Field<f32>,
+    pub radius: Field<f32>,
+    pub range: Field<f32>,
     #[serde(skip)]
     resolved_location: Vec3,
     #[serde(skip)]
@@ -42,9 +44,14 @@ impl FeatureTrait for GracklePointLight {
 
         ui.separator();
         ui.label(get!("editor.features.grackle_point_light.params"));
-        changed |= ui.add(egui::Slider::new(&mut self.intensity, 0.0..=MAX_INTENSITY).logarithmic(true).smallest_positive(1.0).text(get!("editor.features.grackle_point_light.intensity"))).changed();
-        changed |= ui.add(egui::Slider::new(&mut self.radius, 0.0..=10.0).text(get!("editor.features.grackle_point_light.radius"))).changed();
-        changed |= ui.add(egui::Slider::new(&mut self.range, 0.0..=100.0).text(get!("editor.features.grackle_point_light.range"))).changed();
+        let label = get!("editor.features.grackle_point_light.intensity");
+        changed |= field_edit(ui, &mut self.intensity, &label, |ui, value| {
+            ui.add(egui::Slider::new(value, 0.0..=MAX_INTENSITY).logarithmic(true).smallest_positive(1.0).text(&label)).changed()
+        });
+        let label = get!("editor.features.grackle_point_light.radius");
+        changed |= field_edit(ui, &mut self.radius, &label, |ui, value| ui.add(egui::Slider::new(value, 0.0..=10.0).text(&label)).changed());
+        let label = get!("editor.features.grackle_point_light.range");
+        changed |= field_edit(ui, &mut self.range, &label, |ui, value| ui.add(egui::Slider::new(value, 0.0..=100.0).text(&label)).changed());
 
         changed
     }
@@ -62,7 +69,7 @@ impl FeatureTrait for GracklePointLight {
     }
 
     fn selected_gizmos(&self, gizmos: &mut Gizmos) {
-        gizmos.sphere(Isometry3d::from_translation(self.resolved_location), self.range, Color::srgb_u8(80, 140, 255))
+        gizmos.sphere(Isometry3d::from_translation(self.resolved_location), self.range.get(), Color::srgb_u8(80, 140, 255))
             .resolution(64);
     }
 
@@ -78,9 +85,9 @@ impl FeatureTrait for GracklePointLight {
         commands.entity(entity).insert((
             Transform::from_translation(self.resolved_location),
             PointLight {
-                intensity: self.intensity,
-                radius: self.radius,
-                range: self.range,
+                intensity: self.intensity.get(),
+                radius: self.radius.get(),
+                range: self.range.get(),
                 ..default()
             },
         ));
@@ -102,6 +109,14 @@ impl FeatureTrait for GracklePointLight {
 
     fn reference_points_for_ray(&self, _ray: &Ray3d) -> Vec<(String, Vec3)> {
         vec![("".into(), self.resolved_location)]
+    }
+
+    fn own_fields(&self) -> Vec<&dyn AnyField> {
+        vec![&self.intensity, &self.radius, &self.range]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn AnyField> {
+        vec![&mut self.intensity, &mut self.radius, &mut self.range]
     }
 
     fn point_refs(&self) -> Vec<&PointRef> {
@@ -140,9 +155,9 @@ impl GracklePointLight {
     pub fn new(x: f32, y: f32, z: f32) -> Self {
         Self {
             location: PointRef::absolute(x, y, z),
-            intensity: DEFAULT_INTENSITY,
-            radius: DEFAULT_RADIUS,
-            range: DEFAULT_RANGE,
+            intensity: Field::of(&DEFAULT_INTENSITY),
+            radius: Field::of(&DEFAULT_RADIUS),
+            range: Field::of(&DEFAULT_RANGE),
             resolved_location: Vec3::new(x, y, z),
             entity: None,
         }
@@ -151,9 +166,9 @@ impl GracklePointLight {
     pub fn from_point_ref(location: PointRef) -> Self {
         Self {
             location,
-            intensity: DEFAULT_INTENSITY,
-            radius: DEFAULT_RADIUS,
-            range: DEFAULT_RANGE,
+            intensity: Field::of(&DEFAULT_INTENSITY),
+            radius: Field::of(&DEFAULT_RADIUS),
+            range: Field::of(&DEFAULT_RANGE),
             resolved_location: Vec3::ZERO,
             entity: None,
         }

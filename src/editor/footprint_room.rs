@@ -103,8 +103,9 @@ pub struct FootprintRoom {
     /// The footprint's own origin: its `y` is the floor, and every corner
     /// naming no feature is measured from it, so moving it moves the plan.
     origin: PointRef,
-    /// Meters from the floor up to the ceiling.
-    height: f32,
+    /// Meters from the floor up to the ceiling, read through `height()`, which keeps it at least
+    /// `MIN_HEIGHT`.
+    height: crate::common::field::Field<f32>,
     /// Shared by corners, lines and region entries, and never reused, so a
     /// region naming a line cannot be handed another.
     next_id: u32,
@@ -141,7 +142,7 @@ struct FootprintFile {
     origin: Option<PointRef>,
     #[serde(default, deserialize_with = "present")]
     floor: Option<PointRef>,
-    height: f32,
+    height: crate::common::field::Field<f32>,
     next_id: u32,
     corners: Vec<Corner>,
     lines: Vec<Line>,
@@ -171,7 +172,7 @@ impl From<FootprintFile> for FootprintRoom {
                 origin
             }
         };
-        Self { next_id: file.next_id, corners, lines: file.lines, regions: file.regions, rooms: file.rooms, ..Self::new(origin, file.height).with_surfaces(file.surfaces) }
+        Self { next_id: file.next_id, corners, lines: file.lines, regions: file.regions, rooms: file.rooms, height: file.height, ..Self::new(origin, 0.0).with_surfaces(file.surfaces) }
     }
 }
 
@@ -180,7 +181,7 @@ impl FootprintRoom {
     pub fn new(origin: PointRef, height: f32) -> Self {
         Self {
             origin,
-            height,
+            height: crate::common::field::Field::of(&height),
             next_id: 0,
             corners: Vec::new(),
             lines: Vec::new(),
@@ -269,11 +270,11 @@ impl FootprintRoom {
 
     /// Where the origin's handle stands.
     pub fn origin_handle_point(&self) -> Vec3 {
-        self.resolved_origin + Vec3::Y * ORIGIN_HANDLE_RISE.min(self.height * 0.5)
+        self.resolved_origin + Vec3::Y * ORIGIN_HANDLE_RISE.min(self.height() * 0.5)
     }
 
     pub fn height(&self) -> f32 {
-        self.height
+        self.height.get().max(MIN_HEIGHT)
     }
 
     /// Every resolved corner, on the floor.
@@ -486,7 +487,7 @@ impl FootprintRoom {
         let (sketch, origin) = self.local_sketch();
         let arrangement: Arrangement = arrange(&sketch);
         self.problems = arrangement.notes.iter().cloned().map(Problem::Note).collect();
-        let (floor, ceiling) = (self.resolved_origin.y, self.resolved_origin.y + self.height);
+        let (floor, ceiling) = (self.resolved_origin.y, self.resolved_origin.y + self.height());
         let shifted = |points: &[Vec2]| points.iter().map(|p| *p + origin).collect::<Vec<_>>();
         self.resolved = self
             .rooms
@@ -520,7 +521,7 @@ impl FootprintRoom {
         (low.x <= high.x).then(|| {
             (
                 Vec3::new(low.x, self.resolved_origin.y, low.y),
-                Vec3::new(high.x, self.resolved_origin.y + self.height, high.y),
+                Vec3::new(high.x, self.resolved_origin.y + self.height(), high.y),
             )
         })
     }
@@ -595,7 +596,7 @@ impl FeatureTrait for FootprintRoom {
                 .ok_or(PointResolutionError::NoSuchPoint);
         }
         let (corner, up) = match key.strip_suffix(".ceiling") {
-            Some(corner) => (corner, self.height),
+            Some(corner) => (corner, self.height()),
             None => (key, 0.0),
         };
         let id = corner
@@ -611,9 +612,10 @@ impl FeatureTrait for FootprintRoom {
         for problem in &self.problems {
             ui.colored_label(BROKEN, self.problem_text(problem));
         }
-        ui.horizontal(|ui| {
-            ui.label(get!("editor.features.footprint_room.height"));
-            changed |= ui.add(egui::DragValue::new(&mut self.height).speed(0.05).range(MIN_HEIGHT..=f32::MAX)).changed();
+        let label = get!("editor.features.footprint_room.height");
+        changed |= crate::common::field_edit::field_edit(ui, &mut self.height, &label, |ui, value| {
+            ui.label(&label);
+            ui.add(egui::DragValue::new(value).speed(0.05).range(MIN_HEIGHT..=f32::MAX)).changed()
         });
 
         ui.label(get!("editor.features.room.materials"));
@@ -778,6 +780,14 @@ impl FeatureTrait for FootprintRoom {
         std::iter::once(&self.origin).chain(self.corners.iter().map(|corner| &corner.at)).collect()
     }
 
+    fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        vec![&self.height]
+    }
+
+    fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        vec![&mut self.height]
+    }
+
     fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
         std::iter::once(&mut self.origin).chain(self.corners.iter_mut().map(|corner| &mut corner.at)).collect()
     }
@@ -833,8 +843,8 @@ impl FeatureTrait for FootprintRoom {
         }
         if is_max {
             let height = (new_world_value - self.resolved_origin.y).max(MIN_HEIGHT);
-            let changed = height != self.height;
-            self.height = height;
+            let changed = self.height.literal() != Some(height);
+            self.height = crate::common::field::Field::of(&height);
             changed
         } else {
             self.origin.drag_axis(1, new_world_value)
