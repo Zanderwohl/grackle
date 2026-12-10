@@ -163,9 +163,47 @@ impl<E: Types> Types for InDegrees<'_, E> {
     }
 }
 
+/// A field of any type, as a list of what a feature holds sees it.
+pub trait AnyField {
+    fn source(&self) -> &str;
+    fn reads(&self) -> BTreeSet<String>;
+}
+
+impl<T: Wants> AnyField for Field<T> {
+    fn source(&self) -> &str {
+        Field::source(self)
+    }
+
+    fn reads(&self) -> BTreeSet<String> {
+        Field::reads(self)
+    }
+}
+
+/// What every field serializes as inside [`marking_fields`], so a test can count the fields in a
+/// serialized value whatever they hold.
+#[cfg(test)]
+pub const FIELD_MARK: &str = "@@field@@";
+
+#[cfg(test)]
+thread_local! {
+    static MARKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+pub fn marking_fields<R>(f: impl FnOnce() -> R) -> R {
+    MARKING.with(|marking| marking.set(true));
+    let result = f();
+    MARKING.with(|marking| marking.set(false));
+    result
+}
+
 impl<T: Wants> Serialize for Field<T> {
     /// An expression, or a source that is no literal, as text; a literal as its value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[cfg(test)]
+        if MARKING.with(std::cell::Cell::get) {
+            return serializer.serialize_str(FIELD_MARK);
+        }
         match self.literal() {
             Some(value) => value.serialize_literal(serializer),
             None => serializer.serialize_str(&self.source),
@@ -548,6 +586,13 @@ mod tests {
         assert_eq!(Field::<f32>::new("0.50"), Field::of(&0.5));
         assert_ne!(Field::<f32>::new("=story"), Field::<f32>::new("=story "));
         assert_ne!(Field::<f32>::new("1"), Field::<f32>::new("=1"));
+    }
+
+    #[test]
+    fn marking_writes_every_field_as_the_mark() {
+        let text = marking_fields(|| serde_json::to_string(&holder("0.05", "=corner")).unwrap());
+        assert_eq!(text.matches(&format!("\"{FIELD_MARK}\"")).count(), 5, "{text}");
+        assert!(!serde_json::to_string(&holder("0.05", "=corner")).unwrap().contains(FIELD_MARK));
     }
 
     #[test]

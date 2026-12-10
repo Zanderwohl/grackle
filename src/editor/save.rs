@@ -476,6 +476,18 @@ mod tests {
     }
 
     #[test]
+    fn every_field_is_listed() {
+        use crate::common::field::{marking_fields, FIELD_MARK};
+        let timeline = one_of_every_feature();
+        for id in timeline.feature_order() {
+            let feature = timeline.get_feature(id).unwrap();
+            let text = marking_fields(|| serde_json::to_string(feature.object()).unwrap());
+            let count = text.matches(&format!("\"{FIELD_MARK}\"")).count();
+            assert_eq!(feature.object().fields().len(), count, "{}: {text}", feature.type_name());
+        }
+    }
+
+    #[test]
     fn no_shipped_map_has_a_point_that_does_not_resolve() {
         for name in ["new", "demo", "arena", "cloister", "waterworks", "showcase"] {
             let path = PathBuf::from(format!("assets/default/blueprints/{name}.{MAP_BLUEPRINT_EXTENSION}"));

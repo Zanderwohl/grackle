@@ -191,6 +191,10 @@ pub trait FeatureTrait: Send + Sync {
 
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> { None }
 
+    /// So the plan orders the feature below every variable its fields read. `every_field_is_listed`
+    /// checks it.
+    fn fields(&self) -> Vec<&dyn crate::common::field::AnyField> { Vec::new() }
+
     /// Keys: GlobalPoint/GracklePointLight use "location" (or ""), EditorRoom uses "min" / "max".
     fn get_point_ref_mut(&mut self, _key: &str) -> Option<&mut PointRef> { None }
 
@@ -443,9 +447,11 @@ impl FeatureTimeline {
     pub fn plan(&self) -> birdbrain::Plan<FeatureId> {
         let mut seen = HashSet::new();
         let nodes = self.feature_order.iter().filter(|&&id| seen.insert(id)).map(|&id| {
-            let mut parents = self.features.get(&id).map(Feature::parents).unwrap_or_default();
+            let feature = self.features.get(&id);
+            let mut parents = feature.map(Feature::parents).unwrap_or_default();
             parents.retain(|parent| *parent != id);
-            birdbrain::Node::new(id).depending_on(parents)
+            let reads = feature.into_iter().flat_map(|feature| feature.object.fields()).flat_map(|field| field.reads());
+            birdbrain::Node::new(id).depending_on(parents).reading(reads)
         });
         birdbrain::Plan::new(nodes).expect("repeated ids are left out")
     }
