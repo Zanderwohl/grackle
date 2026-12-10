@@ -233,6 +233,103 @@ impl<E: Types> Types for InDegrees<'_, E> {
     }
 }
 
+/// A field whose type is decided by what reads its value: a prop parameter's, whose type is its
+/// default's in another file. Its source is always an expression, with or without a leading `=`,
+/// so `0.5`, `true`, `"tall"` and `=story * 2` all read.
+#[derive(Debug, Clone, Default)]
+pub struct ValueField {
+    source: String,
+    resolved: Option<Value>,
+}
+
+impl PartialEq for ValueField {
+    /// The source alone: the value is derived.
+    fn eq(&self, other: &Self) -> bool {
+        self.source == other.source
+    }
+}
+
+impl ValueField {
+    pub fn new(source: impl Into<String>) -> Self {
+        ValueField { source: source.into(), resolved: None }
+    }
+
+    fn expression(&self) -> &str {
+        let trimmed = self.source.trim();
+        trimmed.strip_prefix('=').unwrap_or(trimmed)
+    }
+
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    /// Keeps the last value until the next update, as [`Field::set_source`] does.
+    pub fn set_source(&mut self, source: impl Into<String>) {
+        self.source = source.into();
+    }
+
+    pub fn value(&self) -> Option<&Value> {
+        self.resolved.as_ref()
+    }
+}
+
+impl AnyField for ValueField {
+    fn source(&self) -> &str {
+        &self.source
+    }
+
+    fn reads(&self) -> BTreeSet<String> {
+        birdbrain::names_read(self.expression(), &[])
+    }
+
+    fn has_value(&self) -> bool {
+        self.resolved.is_some()
+    }
+
+    fn update_in(&mut self, scope: &birdbrain::Scope) -> Result<(), FieldError> {
+        let expression = self.expression();
+        let value = scope.value(expression).map_err(|error| at_source(expression, error))?;
+        self.resolved = Some(value);
+        Ok(())
+    }
+
+    fn carry_from(&mut self, other: &dyn AnyField) {
+        if let Some(other) = other.as_any().downcast_ref::<ValueField>()
+            && other.source == self.source
+        {
+            self.resolved = other.resolved.clone();
+        }
+    }
+
+    fn fall_back_on(&mut self, other: &dyn AnyField) {
+        if let Some(other) = other.as_any().downcast_ref::<ValueField>()
+            && other.resolved.is_some()
+        {
+            self.resolved = other.resolved.clone();
+        }
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl Serialize for ValueField {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[cfg(test)]
+        if MARKING.with(std::cell::Cell::get) {
+            return serializer.serialize_str(FIELD_MARK);
+        }
+        serializer.serialize_str(&self.source)
+    }
+}
+
+impl<'de> Deserialize<'de> for ValueField {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(ValueField::new(String::deserialize(deserializer)?))
+    }
+}
+
 /// A field of any type, as a list of what a feature holds sees it.
 pub trait AnyField {
     fn source(&self) -> &str;

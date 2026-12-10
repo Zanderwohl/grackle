@@ -360,7 +360,7 @@ mod tests {
         light.intensity = crate::common::field::Field::of(&1234.5);
         timeline.apply_feature(Box::new(light));
         timeline.apply_feature(Box::new(SpawnPoint::new(3.0, 0.0, -4.0).with_yaw(1.25)));
-        timeline.apply_feature(Box::new(Prop::new(2.0, 3.0, -1.0).with_rotation(Vec3::new(0.25, -1.5, 0.75))));
+        timeline.apply_feature(Box::new(Prop::new(2.0, 3.0, -1.0).with_rotation(Vec3::new(0.25, -1.5, 0.75)).with_parameter("height", "1.5")));
         timeline.apply_feature(Box::new(WeaponPickup::new(1.0, 0.0, 5.0).with_weapon("rpg").with_yaw(0.5)));
         timeline.apply_feature(Box::new(
             SpectatorCamera::from_point_ref(PointRef::reference_with_offset(max, 0.0, 1.0, 0.0))

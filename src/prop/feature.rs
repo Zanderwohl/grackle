@@ -1728,6 +1728,9 @@ pub struct Resolution {
     pub features: Vec<PropFeature>,
     pub rows: Vec<(PropFeatureId, Vec<(RowId, RowShown)>)>,
     pub problems: Vec<Problem>,
+    /// Each parameter's name and the value it was bound to, given or its default; `None` where
+    /// neither resolved.
+    pub parameters: Vec<(String, Option<birdbrain::Value>)>,
 }
 
 /// Binds each enabled Variables feature's rows as it comes, and resolves each other feature's
@@ -1745,7 +1748,7 @@ pub fn resolve_with(features: &[PropFeature], previous: &[PropFeature], given: &
     let mut failed: BTreeMap<String, String> = BTreeMap::new();
     // Parameter names seen so far; a later parameter of the same name is never given a value.
     let mut parameters: BTreeSet<String> = BTreeSet::new();
-    let mut resolution = Resolution { features: Vec::with_capacity(features.len()), rows: Vec::new(), problems: Vec::new() };
+    let mut resolution = Resolution { features: Vec::with_capacity(features.len()), rows: Vec::new(), problems: Vec::new(), parameters: Vec::new() };
     for (index, feature) in features.iter().enumerate() {
         let mut feature = feature.clone();
         let later = &features[index + 1..];
@@ -1759,7 +1762,7 @@ pub fn resolve_with(features: &[PropFeature], previous: &[PropFeature], given: &
                 }
             }
             let given = Given { values: given, repeated: &repeated };
-            resolution.rows.push((feature.id, bind_rows(rows, later, &inputs, &given, &mut bindings, &mut failed)));
+            resolution.rows.push((feature.id, bind_rows(rows, later, &inputs, &given, &mut bindings, &mut failed, &mut resolution.parameters)));
         } else if feature.enabled {
             let before = previous.iter().find(|before| before.id == feature.id && same_fields(&before.op, &feature.op));
             let earlier: BTreeMap<(u32, u8), &dyn AnyField> = before
@@ -2307,11 +2310,13 @@ struct Given<'a> {
 }
 
 impl Given<'_> {
+    /// The name a value may be given under: a parameter row whose name no earlier one has.
+    fn name_of<'r>(&self, row: &'r Row) -> Option<&'r str> {
+        (row.parameter && !self.repeated.contains(&row.id)).then(|| row.defines()).flatten()
+    }
+
     fn of(&self, row: &Row) -> Option<&birdbrain::Value> {
-        match row.parameter && !self.repeated.contains(&row.id) {
-            true => self.values.get(row.defines()?),
-            false => None,
-        }
+        self.values.get(self.name_of(row)?)
     }
 }
 
@@ -2324,6 +2329,7 @@ fn bind_rows(
     given: &Given,
     bindings: &mut BTreeMap<String, birdbrain::Bound>,
     failed: &mut BTreeMap<String, String>,
+    parameters: &mut Vec<(String, Option<birdbrain::Value>)>,
 ) -> Vec<(RowId, RowShown)> {
     rows.iter()
         .map(|row| {
@@ -2342,6 +2348,9 @@ fn bind_rows(
                 (Err(_), Some(given)) => Ok(given.clone()),
                 (value, _) => value,
             };
+            if let Some(name) = given.name_of(row) {
+                parameters.push((name.to_string(), value.as_ref().ok().cloned()));
+            }
             let shown = match value {
                 Ok(value) => {
                     let text = crate::common::expression::show(&value);
@@ -2941,6 +2950,8 @@ mod tests {
         assert!((width_given(&as_parameter, &[("side", number.clone())]).unwrap() - 0.5).abs() < 1e-5);
         let text = birdbrain::Value::Text("tall".into());
         assert!((width_given(&as_parameter, &[("side", text)]).unwrap() - 0.3).abs() < 1e-5, "another type keeps the default");
+        let defaults = resolve(&as_parameter, &[]).parameters;
+        assert_eq!(defaults, [("side".to_string(), Some(birdbrain::Value::Number(0.3)))]);
         let plain = [parameter(0, &[("side", "0.3", false)]), reader];
         assert!((width_given(&plain, &[("side", number)]).unwrap() - 0.3).abs() < 1e-5, "not a parameter");
     }

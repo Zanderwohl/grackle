@@ -235,5 +235,11 @@ Prop parameters
       each name; a later one of that name is a Problem and is never given a
       value. `feature::resolve_with` binds given values in place of their
       defaults, unless the default resolves to another type.
-- [ ] Parameter fields on the map's `Prop` feature.
+- [x] Parameter fields on the map's `Prop` feature: a `ValueField` per value
+      given, of any type, evaluated in the map's scope with or without a
+      leading `=`. The inspector lists the model's parameters
+      (`publish_prop_parameters` reads and resolves the prop file, never bakes
+      it), each empty for its default, shown as the hint; a value of another
+      type than the default's is marked. A value for a name the model lacks is
+      kept and marked.
 - [ ] `PropCache` keyed by parameter values; colliders per instance's bake.

@@ -92,6 +92,61 @@ pub fn source_of(name: &str) -> Option<PathBuf> {
     default_packs().iter().rev().map(|pack| prop_path(pack, name)).find(|path| path.exists())
 }
 
+/// A model's parameter as a map's placement offers it: its default expression, and the value
+/// that default resolved to, whose type a value given must have.
+#[derive(Clone, Debug)]
+pub struct ParameterInfo {
+    pub name: String,
+    pub default: String,
+    pub value: Option<birdbrain::Value>,
+}
+
+fn parameters_id(model: &str) -> egui::Id {
+    egui::Id::new(("prop_parameters", model))
+}
+
+/// `None` until [`publish_prop_parameters`] has read the model.
+pub fn parameters_of(ctx: &egui::Context, model: &str) -> Option<Vec<ParameterInfo>> {
+    ctx.data(|data| data.get_temp::<Vec<ParameterInfo>>(parameters_id(model)))
+}
+
+/// Parsed and resolved, never baked. Read again whenever the cache replaces a prop, as a save does.
+pub(super) fn publish_prop_parameters(
+    mut contexts: EguiContexts,
+    models: Query<&crate::editor::prop::PropModel>,
+    packs: Res<PackAssets>,
+    cache: Res<PropCache>,
+    mut known: Local<(Option<u64>, HashMap<String, Vec<ParameterInfo>>)>,
+) {
+    let Ok(ctx) = contexts.ctx_mut() else { return };
+    if known.0 != Some(cache.generation()) {
+        known.1.clear();
+        known.0 = Some(cache.generation());
+    }
+    for crate::editor::prop::PropModel(name) in &models {
+        if name.is_empty() || known.1.contains_key(name) {
+            continue;
+        }
+        let parameters = read_parameters(&packs, name);
+        ctx.data_mut(|data| data.insert_temp(parameters_id(name), parameters.clone()));
+        known.1.insert(name.clone(), parameters);
+    }
+}
+
+fn read_parameters(packs: &PackAssets, name: &str) -> Vec<ParameterInfo> {
+    let Some(pack) = default_packs().into_iter().rev().find(|pack| prop_path(pack, name).exists()) else { return Vec::new() };
+    let Ok(doc) = load(packs, &pack, name) else { return Vec::new() };
+    let values = crate::prop::feature::resolve(&doc.features, &[]).parameters;
+    doc.parameters()
+        .into_iter()
+        .map(|row| ParameterInfo {
+            name: row.name.clone(),
+            default: row.expression.clone(),
+            value: values.iter().find(|(found, _)| *found == row.name).and_then(|(_, value)| value.clone()),
+        })
+        .collect()
+}
+
 /// The directory is read again each time a picker opens, so a prop saved since is there.
 pub(super) fn publish_prop_choices(
     mut previews: PropPreviews,

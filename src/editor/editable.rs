@@ -2318,6 +2318,32 @@ mod tests {
         assert!(timeline.field_problem(tall).is_some_and(|problem| problem.contains("story")));
     }
 
+    /// Fails if a placed prop's parameter is not resolved in the map's scope, or keeps no value
+    /// through a failed row.
+    #[test]
+    fn a_prop_parameter_reads_the_maps_variables() {
+        use crate::editor::prop::Prop;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let vars = timeline.apply_feature(Box::new(Variables::default().with_row("story", "4")));
+        let prop = timeline.apply_feature(Box::new(Prop::new(0.0, 0.0, 0.0).with_parameter("height", "=story * 2").with_parameter("label", "\"tall\"")));
+        // Fields in name order after the rotation: height, then label.
+        let given = |timeline: &FeatureTimeline| -> std::collections::BTreeMap<&str, birdbrain::Value> {
+            let object = timeline.get_feature(&prop).unwrap().object();
+            let values = object.own_fields().into_iter().skip(1).map(|field| field.as_any().downcast_ref::<crate::common::field::ValueField>().unwrap().value().cloned());
+            ["height", "label"].into_iter().zip(values).filter_map(|(name, value)| Some((name, value?))).collect()
+        };
+        timeline.resolve_all();
+        assert_eq!(given(&timeline).get("height"), Some(&birdbrain::Value::Number(8.0)));
+        assert_eq!(given(&timeline).get("label"), Some(&birdbrain::Value::Text("tall".into())));
+        assert_eq!(timeline.reorder_bounds(prop).unwrap().0, 1..=1, "it stays under the variable it reads");
+
+        timeline.features_mut().get_mut(&vars).unwrap().object = Box::new(Variables::default().with_row("story", "nope"));
+        timeline.resolve_all();
+        assert_eq!(given(&timeline).get("height"), Some(&birdbrain::Value::Number(8.0)), "a failed field keeps its last value");
+        assert!(timeline.field_problem(prop).is_some());
+    }
+
     #[test]
     fn an_edit_refreshes_readers_of_a_renamed_row_and_keeps_others_problems() {
         use crate::common::field::Field;

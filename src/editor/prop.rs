@@ -3,6 +3,7 @@ use bevy::platform::collections::HashMap;
 use bevy_egui::egui;
 use serde::{Deserialize, Serialize};
 
+use crate::common::field::{AnyField, ValueField};
 use crate::common::rotation::{euler_from_quat, quat_from_euler};
 use crate::common::PointResolutionError;
 use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PointRef};
@@ -34,6 +35,10 @@ pub struct Prop {
     /// cube. Not checked here: a bad name draws nothing, as a weapon's does.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     model: String,
+    /// Values for the model's parameters, by name, evaluated in the map's scope. A parameter with
+    /// none plays its default.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    parameters: std::collections::BTreeMap<String, ValueField>,
     #[serde(skip)]
     resolved_location: Vec3,
     #[serde(skip)]
@@ -64,6 +69,7 @@ impl FeatureTrait for Prop {
                 self.model = pick;
             }
         });
+        changed |= self.parameters_ui(ui);
         let label = get!("editor.features.prop.center");
         changed |= self.location.editor_ui(ui, &label, features, prior_feature_order, retarget_request);
 
@@ -169,11 +175,13 @@ impl FeatureTrait for Prop {
     }
 
     fn own_fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
-        vec![&self.rotation]
+        let parameters = self.parameters.values().map(|field| field as &dyn AnyField);
+        std::iter::once(&self.rotation as &dyn AnyField).chain(parameters).collect()
     }
 
     fn own_fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
-        vec![&mut self.rotation]
+        let parameters = self.parameters.values_mut().map(|field| field as &mut dyn AnyField);
+        std::iter::once(&mut self.rotation as &mut dyn AnyField).chain(parameters).collect()
     }
 
     fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
@@ -217,11 +225,62 @@ impl FeatureTrait for Prop {
 }
 
 impl Prop {
+    /// A row per parameter of the model: empty plays the default, which is shown as the hint. A
+    /// value for a name the model no longer has is kept, so switching models back loses nothing.
+    fn parameters_ui(&mut self, ui: &mut egui::Ui) -> bool {
+        let infos = crate::prop::picker::parameters_of(ui.ctx(), &self.model).unwrap_or_default();
+        if infos.is_empty() && self.parameters.is_empty() {
+            return false;
+        }
+        let mut changed = false;
+        ui.label(get!("editor.features.prop.parameters"));
+        for info in &infos {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(&info.name).monospace());
+                let mut text = self.parameters.get(&info.name).map(|field| field.source().to_owned()).unwrap_or_default();
+                let edit = egui::TextEdit::singleline(&mut text).hint_text(&info.default).desired_width(140.0).font(egui::TextStyle::Monospace);
+                if ui.add(edit).changed() {
+                    changed = true;
+                    match text.trim().is_empty() {
+                        true => {
+                            self.parameters.remove(&info.name);
+                        }
+                        false => self.parameters.entry(info.name.clone()).or_default().set_source(text),
+                    }
+                }
+                let shown = self.parameters.get(&info.name).and_then(ValueField::value).or(info.value.as_ref());
+                if let Some(value) = shown {
+                    ui.label(egui::RichText::new(crate::common::expression::show(value)).monospace().weak());
+                }
+            });
+            let given = self.parameters.get(&info.name).and_then(ValueField::value);
+            if let (Some(given), Some(default)) = (given, &info.value)
+                && given.ty() != default.ty()
+            {
+                let expected = crate::common::expression::type_name(default.ty());
+                ui.colored_label(crate::editor::editable::BROKEN, get!("editor.features.prop.wrong_type", "expected", expected));
+            }
+        }
+        let unknown: Vec<String> = self.parameters.keys().filter(|name| !infos.iter().any(|info| &info.name == *name)).cloned().collect();
+        for name in unknown {
+            ui.horizontal(|ui| {
+                let text = get!("editor.features.prop.not_a_parameter", "model", self.model.clone(), "name", name.clone());
+                ui.colored_label(crate::editor::editable::BROKEN, text);
+                if ui.small_button("−").clicked() {
+                    self.parameters.remove(&name);
+                    changed = true;
+                }
+            });
+        }
+        changed
+    }
+
     pub fn new(x: f32, y: f32, z: f32) -> Self {
         Self {
             location: PointRef::absolute(x, y, z),
             rotation: crate::common::field::Field::of(&crate::common::field::RadiansXyz(Vec3::ZERO)),
             model: String::new(),
+            parameters: Default::default(),
             resolved_location: Vec3::new(x, y, z),
             entity: None,
         }
@@ -232,6 +291,7 @@ impl Prop {
             location,
             rotation: crate::common::field::Field::of(&crate::common::field::RadiansXyz(Vec3::ZERO)),
             model: String::new(),
+            parameters: Default::default(),
             resolved_location: Vec3::ZERO,
             entity: None,
         }
@@ -252,6 +312,16 @@ impl Prop {
                     + quat_from_euler(self.rotation.get().0) * Vec3::Y * (PROP_SIZE * 0.5)
             }
         }
+    }
+
+    pub fn with_parameter(mut self, name: impl Into<String>, source: impl Into<String>) -> Self {
+        self.parameters.insert(name.into(), ValueField::new(source));
+        self
+    }
+
+    /// The values given, as resolved in the map's scope; a parameter given none is left out.
+    pub fn given(&self) -> std::collections::BTreeMap<String, birdbrain::Value> {
+        self.parameters.iter().filter_map(|(name, field)| Some((name.clone(), field.value()?.clone()))).collect()
     }
 
     pub fn with_model(mut self, model: impl Into<String>) -> Self {
