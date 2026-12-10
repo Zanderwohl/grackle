@@ -7,7 +7,7 @@
 
 mod parse;
 
-pub use parse::{is_arg_name, parse, parse_with, Invocation, ParseError, PlayerArg, Value};
+pub use parse::{is_arg_name, parse, parse_with, seconds_of, Invocation, ParseError, PlayerArg, Value};
 
 use crate::get;
 
@@ -21,6 +21,19 @@ pub enum CommandId {
     BotOnlyMatches,
     ServerName,
     ServerMotd,
+    Discoverable,
+    FragLimit,
+    RoundPre,
+    RoundPost,
+    RoundTimeLimit,
+    RoundTimeBetween,
+    RespawnTime,
+    RoundStart,
+    RoundEnd,
+    RoundSkip,
+    MapAllow,
+    MapDeny,
+    MapNext,
     Kick,
     Op,
     Deop,
@@ -41,8 +54,13 @@ pub enum ArgType {
     Int,
     Float,
     Text,
-    /// `on` or `off`, and `true`, `false`, `yes`, `no`, `1` and `0`.
+    /// `on` or `off`, and `true`, `false`, `yes`, `no`, `enabled`, `disabled`, `1` and `0`.
     Bool,
+    /// `1h2m3s`, read into seconds ([`parse::seconds_of`]).
+    Time,
+    /// `name` or `pack:name`, read as text. A command with a positional one takes a word whose
+    /// colon follows no argument's name as a bare value ([`parse`]).
+    Map,
     /// A player's name, `@me`, `@all`, or a list of those.
     Player,
     /// One of these, matched without regard to case.
@@ -56,6 +74,8 @@ impl ArgType {
             ArgType::Float => get!("console.types.float"),
             ArgType::Text => get!("console.types.text"),
             ArgType::Bool => "on|off".to_owned(),
+            ArgType::Time => get!("console.types.time"),
+            ArgType::Map => get!("console.types.map"),
             ArgType::Player => get!("console.types.player"),
             ArgType::Choice(choices) => choices.join("|"),
         }
@@ -150,6 +170,8 @@ impl Command {
 /// The skills, as [`crate::common::round_settings::BotSkill::key`] words them.
 const BOT_SKILLS: &[&str] = &["easy", "normal", "hard", "varied"];
 const OPERATOR_LEVELS: &[&str] = &["1", "2", "3"];
+pub const LIST_ADD: &str = "add";
+pub const LIST_REMOVE: &str = "remove";
 pub const KILL_BY_DAMAGE: &str = "damage";
 pub const KILL_BY_EXPLODING: &str = "explode";
 
@@ -216,6 +238,97 @@ pub static COMMANDS: &[Command] = &[
         args: &[Arg::positional("motd", ArgType::Text)],
     },
     Command {
+        id: CommandId::Discoverable,
+        name: "discoverable",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("enabled", ArgType::Bool)],
+    },
+    Command {
+        id: CommandId::FragLimit,
+        name: "frag_limit",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("frags", ArgType::Int)],
+    },
+    Command {
+        id: CommandId::RoundPre,
+        name: "round_pre",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("time", ArgType::Time)],
+    },
+    Command {
+        id: CommandId::RoundPost,
+        name: "round_post",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("time", ArgType::Time)],
+    },
+    Command {
+        id: CommandId::RoundTimeLimit,
+        name: "round_time_limit",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("time", ArgType::Time)],
+    },
+    Command {
+        id: CommandId::RoundTimeBetween,
+        name: "round_time_between",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("time", ArgType::Time)],
+    },
+    Command {
+        id: CommandId::RespawnTime,
+        name: "respawn_time",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("time", ArgType::Time)],
+    },
+    Command {
+        id: CommandId::RoundStart,
+        name: "round_start",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[],
+    },
+    Command {
+        id: CommandId::RoundEnd,
+        name: "round_end",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[],
+    },
+    Command {
+        id: CommandId::RoundSkip,
+        name: "round_skip",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[],
+    },
+    Command {
+        id: CommandId::MapAllow,
+        name: "map_allow",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("action", ArgType::Choice(&[LIST_ADD, LIST_REMOVE])), Arg::positional("map", ArgType::Map)],
+    },
+    Command {
+        id: CommandId::MapDeny,
+        name: "map_deny",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("action", ArgType::Choice(&[LIST_ADD, LIST_REMOVE])), Arg::positional("map", ArgType::Map)],
+    },
+    Command {
+        id: CommandId::MapNext,
+        name: "map_next",
+        abbreviations: &[],
+        permission: Permission::Host,
+        args: &[Arg::positional("map", ArgType::Map)],
+    },
+    Command {
         id: CommandId::Kick,
         name: "kick",
         abbreviations: &[],
@@ -252,6 +365,26 @@ pub static COMMANDS: &[Command] = &[
         args: &[Arg::positional("user", ArgType::Text)],
     },
 ];
+
+/// A time as [`seconds_of`] reads it: `1h2m3s`, leaving out a unit that is zero, `0s` for none.
+pub fn time_text(seconds: f64) -> String {
+    // Rounded to the millisecond before it is split, so 59.9996 s is 1m and not 60s.
+    let millis = (seconds * 1000.0).round() as u64;
+    let (whole, fraction) = (millis / 1000, (millis % 1000) as f64 / 1000.0);
+    let (hours, minutes, secs) = (whole / 3600, whole / 60 % 60, whole % 60);
+    let mut text = String::new();
+    if hours > 0 {
+        text.push_str(&format!("{hours}h"));
+    }
+    if minutes > 0 {
+        text.push_str(&format!("{minutes}m"));
+    }
+    if secs > 0 || fraction > 0.0 || text.is_empty() {
+        let secs = secs as f64 + fraction;
+        text.push_str(&format!("{secs}s"));
+    }
+    text
+}
 
 pub fn find(commands: &'static [Command], name: &str) -> Option<&'static Command> {
     commands.iter().find(|command| command.name == name || command.abbreviations.contains(&name))
@@ -322,6 +455,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_time_is_written_as_it_would_be_typed() {
+        for (seconds, text) in [(0.0, "0s"), (4.0, "4s"), (224.0, "3m44s"), (120.0, "2m"), (3600.0, "1h"), (3720.0, "1h2m"), (14613.0, "4h3m33s"), (7240.0, "2h40s"), (1.5, "1.5s")] {
+            assert_eq!(time_text(seconds), text);
+            assert_eq!(seconds_of(text), Some(seconds), "{text} does not read back");
+        }
+        assert_eq!(time_text(59.9996), "1m");
+        assert_eq!(time_text(119.9997), "2m");
     }
 
     #[test]

@@ -61,7 +61,9 @@ slot for its host.
 ## Map rotation
 
 A map is named by its blueprint's file name without `.gmb`, looked for in every pack's
-`blueprints/`, a later pack's file replacing an earlier pack's of the same name.
+`blueprints/`, a later pack's file replacing an earlier pack's of the same name. `pack:name`
+names one pack's file (`default:arena`), and a deny entry written that way leaves out only that
+pack's copy, so the next pack down's copy plays instead.
 
 - `rotation_mode = "allowed"` plays `maps.allow`, in its order.
 - `rotation_mode = "not_denied"` plays every blueprint in every pack, in name order. That includes
@@ -69,6 +71,12 @@ A map is named by its blueprint's file name without `.gmb`, looked for in every 
 - A map in `maps.deny` is never played in either mode.
 
 A voting mode is planned as a third value of `rotation_mode`.
+
+An operator can change the rotation while the server runs, from the developer console:
+`map_allow add|remove MAP`, `map_deny add|remove MAP` and `map_next MAP`. Adding a map to one list
+takes it off the other. `map_next` may name a map the rotation leaves out or denies; it opens at
+the next change of map, and the rotation goes on after the map before it. These changes are not
+written to `server-config.toml`, so a restart goes back to the file.
 
 As each match's time between rounds starts, with no body standing, the next map is opened
 ([`src/server/rotation.rs`](../src/server/rotation.rs)). The server stays in Play, and its clients

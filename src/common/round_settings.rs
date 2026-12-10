@@ -173,7 +173,7 @@ impl BotSkill {
 
 /// One of the Server tab's settings as the developer console changes it. On a hosted server the
 /// change is sent back to the host's window, which holds the Server tab and saves its file.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, serde::Serialize)]
 pub enum Setting {
     BotsEnabled(bool),
     BotSkill(BotSkill),
@@ -181,6 +181,16 @@ pub enum Setting {
     BotOnlyMatches(bool),
     ServerName(String),
     ServerMotd(String),
+    Discoverable(bool),
+    /// `None` is no limit.
+    FragLimit(Option<u32>),
+    /// Seconds; `None` is no limit.
+    TimeLimit(Option<f32>),
+    /// Seconds, as are the rest.
+    PreGameLength(f32),
+    PostGameLength(f32),
+    BetweenRoundsLength(f32),
+    RespawnTime(f32),
 }
 
 impl Setting {
@@ -192,6 +202,13 @@ impl Setting {
             Setting::BotOnlyMatches(on) => settings.bot_only_matches = on,
             Setting::ServerName(name) => listing.name = name,
             Setting::ServerMotd(motd) => listing.motd = motd,
+            Setting::Discoverable(on) => listing.discoverable = on,
+            Setting::FragLimit(limit) => settings.frag_limit = limit,
+            Setting::TimeLimit(limit) => settings.time_limit = limit,
+            Setting::PreGameLength(seconds) => settings.pre_game_length = seconds,
+            Setting::PostGameLength(seconds) => settings.post_game_length = seconds,
+            Setting::BetweenRoundsLength(seconds) => settings.between_rounds_length = seconds,
+            Setting::RespawnTime(seconds) => settings.respawn_time = seconds,
         }
     }
 }

@@ -2034,7 +2034,7 @@ menu's `Blocker` is up while the console is open.
 
 **A command is a row in `COMMANDS`** ([`src/common/console/mod.rs`](src/common/console/mod.rs)): a
 `CommandId`, a name, abbreviations, a `Permission` (`Everyone` or `Host`) and its `Arg`s, each a
-name, an `ArgType` (`Int`, `Float`, `Text`, `Bool`, `Player`, or `Choice` of a fixed list), whether it is
+name, an `ArgType` (`Int`, `Float`, `Text`, `Bool`, `Time`, `Map`, `Player`, or `Choice` of a fixed list), whether it is
 positional, and a default written as it would be typed (none means required). Its summary,
 description and each argument's description are lang strings under `console.commands.{name}`;
 `every_command_is_described_and_readable` fails for a missing one. `help` prints `table`, and
@@ -2043,15 +2043,20 @@ fixed-pitch font.
 
 **How a line is read** ([`parse.rs`](src/common/console/parse.rs)): spaces part it into words,
 except inside double quotes, where `\"` and `\\` are a quote and a backslash. The first word is
-the command. A later word is `name:value` when what comes before its first colon is an argument
-name (ASCII letters and digits, starting with a letter) and no quote came before that colon; any
-other word is a bare value, so a value with a colon in it is quoted. Bare values go, in order, to
-the positional arguments not given by name. A keyword argument is given only by name, and each
+the command. A later word is `name:value` when what comes before its first colon is the name of
+one of the command's arguments (ASCII letters and digits, starting with a letter) and no quote came
+before that colon. Any other word with a colon is refused as naming an unknown argument, except by
+a command with a positional `Map` argument, which takes it as a bare value, colon and all, so
+`default:arena` reaches it whole; there, when the bare values are more than the positionals take
+and one was a word with a colon, it is refused as an unknown argument. Other words are bare
+values, which go, in order, to the positional arguments not given by name. A keyword argument is given only by name, and each
 argument at most once. A value that starts with `[` is a list, `[a, b, c]`: items are parted by
 commas, and an item with a space, a comma or a bracket in it is quoted. Only a `Player` argument
 takes a list, and it always may: its value is a `Vec<PlayerArg>`, one long for a single name.
 `@me` is whoever typed the line and `@all` every player; any other value starting with `@` is
-refused.
+refused. A `Time` is hours, minutes and seconds, each at most once and in that order (`4s`, `3m44s`,
+`1h`, `2h40s`; only the seconds may have a fraction), read into seconds by `seconds_of` and
+written back by `time_text`.
 
 **The authority answers every line but `help`** ([`src/game/console.rs`](src/game/console.rs)).
 The window parses first, so a mistyped line is refused in its own language with no round trip,
@@ -2074,12 +2079,32 @@ kick).
 - **`bots_enabled enabled`**, **`bot_skill skill`** (`bs`), **`bot_fill enabled`**,
   **`bot_only_matches enabled`**, **`server_name name`** and **`server_motd motd`**, host only:
   set the Server tab's setting of the same name in `server.toml` (a `Setting`, applied to
-  `RoundSettings` or `ServerListing`). An `enabled` is `ArgType::Bool`: `on`, `off`, `true`,
-  `false`, `yes`, `no`, `1` or `0`. A skill change rolls every bot's mind again
+  `RoundSettings` or `ServerListing`). So do **`discoverable enabled`**, **`frag_limit frags`**
+  (0 is no limit), **`round_time_limit time`** (`0s` is no limit), **`round_pre time`**,
+  **`round_post time`**, **`round_time_between time`** and **`respawn_time time`**; a length changed
+  while its phase runs takes effect the next time the phase starts. An `enabled` is
+  `ArgType::Bool`: `on`, `off`, `true`, `false`, `yes`, `no`, `enabled`, `disabled`, `1` or `0`.
+  A skill change rolls every bot's mind again
   (`reroll_for_the_skill`). A hosted server sends the change to its host's window as a
   `SettingChanged`, which the window applies, so the Server tab shows it and its file is written as
   for an edit there; a solo game's own change is written the same way, and a dedicated server
   writes nothing.
+- **`round_start`**, **`round_end`** and **`round_skip`**, host only: write a `RoundControl`,
+  which `match_cycle::obey_round_controls` acts on. Start ends the pre-game at once, without
+  waiting for a person or `HoldThePreGame`, and nobody coming or going restarts that match
+  (`Cycle::forced`). End goes from a live round to the post-game, as a limit does. Skip does too,
+  with the post-game and the time between rounds lasting no time (`Cycle::skip_the_wait`), so the
+  winners are named and the match counts as completed, a dedicated server opens its next map and
+  the next pre-game starts; in the post-game or between rounds it ends what is left. Each is refused in a phase it does not apply
+  to, and outside Play. End and skip count the round as finished (`RoundHistory::run_out`).
+- **`map_allow add|remove map`**, **`map_deny add|remove map`** and **`map_next map`**, host
+  only: a dedicated server's rotation, refused elsewhere (`Reply::NoRotation`). `decide` passes a
+  `RotationRequest` on, and `rotation::answer_rotation_requests` edits `Rotation` and replies. A
+  map is `name`, for the highest pack with one that is not denied, or `pack:name`
+  (`config::MapId`). Adding a map to the allow list takes off every deny entry naming it; adding
+  one to the deny list takes off the allow entries that play that file, and the reply lists the rotation as it now stands. `map_next`
+  may name any map, denied or not; it is opened at the next change of map, and the rotation goes
+  on after the map before it. Nothing is written to the config file.
 - **`kick user`**, host only: writes a `Kick` ([`src/common/kick.rs`](src/common/kick.rs)). The
   client is sent a `KickReason`, and 0.3 s later its link is given `Disconnected`, on which
   Lightyear despawns its body, and despawned; the client reports it as a lost link. Netcode finds
@@ -4165,7 +4190,9 @@ keys; a flag is the key with hyphens and a variable is `GRACKLE_` and the key in
 setting is a row there and a field of `Own` or `ServerConfig`. A bad value stops the server at
 startup; it never falls back. The file is not the Server tab's, and the server writes no settings.
 `maps.allow`, `maps.deny` and `maps.rotation_mode` (`allowed` or `not_denied`) pick the rotation,
-maps named by blueprint file stem; a voting mode will be another value of `rotation_mode`.
+maps named by blueprint file stem, or `pack:name` for one pack's; a voting mode will be another
+value of `rotation_mode`. The console's `map_allow`, `map_deny` and `map_next` change it while
+the server runs.
 
 **It writes nothing under `assets/`**, so several containers mount one `assets/` read-only, each
 with its own write folder. A system added to `server::app::simulation` must keep that true.
