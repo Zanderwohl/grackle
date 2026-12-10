@@ -438,10 +438,8 @@ impl FeatureTimeline {
         self.forget_a_missing_bar();
     }
 
-    /// The list as birdbrain orders it: each feature a node depending on its parents. A hand-edited
-    /// file can repeat an id or name a feature as its own parent; the repeat is left out and the
-    /// self-reference dropped, since `Plan` refuses the first and the drag bounds underflow on the
-    /// second.
+    /// A hand-edited file can repeat an id or list a feature as its own parent. `Plan` refuses a
+    /// repeated key, and a self-parent underflows the drag bounds, so both are left out.
     pub fn plan(&self) -> birdbrain::Plan<FeatureId> {
         let mut seen = HashSet::new();
         let nodes = self.feature_order.iter().filter(|&&id| seen.insert(id)).map(|&id| {
@@ -878,8 +876,7 @@ impl FeatureTimeline {
         self.refresh_selection();
     }
 
-    /// `roots` and everything built on them. Follows readers whatever their place, so a list out of
-    /// order still refreshes everything built on a root.
+    /// Follows readers, not list order, so a feature listed above its parent is still refreshed.
     fn queue_refresh_for(&mut self, roots: impl IntoIterator<Item = FeatureId>) {
         let readers = self.plan().readers();
         let mut stack: Vec<FeatureId> = roots.into_iter().collect();
