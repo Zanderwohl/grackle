@@ -81,7 +81,9 @@ pub enum SketchEntity {
         construction: bool,
     },
     /// Round `center` from `start` to `end`, counter-clockwise unless
-    /// `clockwise`. Its radius is `start`'s distance; `end` is kept on it.
+    /// `clockwise`. Its radius is `start`'s distance; `end` is kept on it, unless an axis of
+    /// `end` is an expression: then the arc follows the circle to `end`'s direction and its last
+    /// facet joins `end`.
     Arc {
         id: SketchId,
         center: SketchId,
@@ -196,6 +198,16 @@ pub struct Sketch {
 }
 
 impl Sketch {
+    /// Every point's position and circle's radius as resolved, which a sketch's equality leaves out.
+    pub fn resolved_values(&self) -> Vec<f32> {
+        let points = self.points.iter().flat_map(SketchPoint::at);
+        let radii = self.entities.iter().filter_map(|entity| match entity {
+            SketchEntity::Circle { radius, .. } => Some(radius.get()),
+            _ => None,
+        });
+        points.chain(radii).collect()
+    }
+
     /// Each point's axes, then each circle's radius, with the id and slot that find the same
     /// field in another copy of the sketch.
     pub fn fields(&self) -> Vec<((SketchId, u8), &dyn AnyField)> {
@@ -365,7 +377,7 @@ impl Sketch {
                 }
                 Curve2::Arc { center, start, end, sweep }
             }
-            SketchEntity::Circle { center, radius, .. } => Curve2::Circle { center: at(center)?, radius: radius.get() },
+            SketchEntity::Circle { center, radius, .. } => Curve2::Circle { center: at(center)?, radius: radius.get().max(crate::prop::solid::MIN_EXTENT) },
             SketchEntity::Bezier { points, .. } => Curve2::Bezier { points: points.iter().map(at).collect::<Option<_>>()? },
             SketchEntity::Nurbs { degree, points, weights, knots, .. } => {
                 let points: Vec<Vec2> = points.iter().map(at).collect::<Option<_>>()?;

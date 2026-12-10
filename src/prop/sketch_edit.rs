@@ -163,7 +163,7 @@ pub struct SketchSession {
     /// Seconds of `Time::elapsed`.
     last_use_click: Option<(Pick, f64)>,
     /// Cached for the panels, which ask every frame.
-    regions: Option<(Sketch, Arrangement)>,
+    regions: Option<(Sketch, Vec<f32>, Arrangement)>,
     view: ViewChange,
     /// The perspective camera and pivot as they were before the view was
     /// turned onto the sketch.
@@ -224,10 +224,12 @@ impl SketchSession {
     }
 
     pub fn arrangement(&mut self, sketch: &Sketch) -> &Arrangement {
-        if self.regions.as_ref().is_none_or(|(from, _)| from != sketch) {
-            self.regions = Some((sketch.clone(), arrange(sketch)));
+        // Equality leaves out what expressions came to, which a Variables row can change.
+        let values = sketch.resolved_values();
+        if self.regions.as_ref().is_none_or(|(from, was, _)| from != sketch || *was != values) {
+            self.regions = Some((sketch.clone(), values, arrange(sketch)));
         }
-        &self.regions.as_ref().expect("just filled").1
+        &self.regions.as_ref().expect("just filled").2
     }
 
     fn sweep(&self) -> f32 {
@@ -796,8 +798,11 @@ fn edit_the_sketch(
             }
             if press.dragging
                 && let Some(target) = cursor
-                && placed.sketch.point(point) != Some(target.at)
-                && placed.sketch.points.iter().any(|found| found.id == point && found.at.iter().any(|axis| axis.expression().is_none()))
+                && placed.sketch.points.iter().any(|found| {
+                    let mut moved = found.clone();
+                    moved.place(target.at);
+                    found.id == point && moved != *found
+                })
             {
                 // Only on a real move, or a pointer held still dirties the
                 // document every frame.
