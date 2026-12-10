@@ -193,8 +193,8 @@ Map editor
       button is the first after Select, and adds the feature in one click.
 - [x] `resolve_all` through a `BestEffort` `Store`; a failed field keeps the
       last geometry. Each row shows its value or its problem.
-- [ ] A never-resolved feature is not stood up.
-- [ ] A field reading a variable whose row failed names that row, rather than
+- [x] A never-resolved feature is not stood up.
+- [x] A field reading a variable whose row failed names that row, rather than
       reporting an unknown name.
 - [x] `AxisRef` values as fields. A number is dragged; `=` beside it turns it
       into an expression, typed with its value shown. A drag writes a number.

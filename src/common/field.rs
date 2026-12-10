@@ -204,11 +204,17 @@ impl<E: Types> Types for InDegrees<'_, E> {
 pub trait AnyField {
     fn source(&self) -> &str;
     fn reads(&self) -> BTreeSet<String>;
+    /// A literal, or an expression that has resolved at least once.
+    fn has_value(&self) -> bool;
 }
 
 impl<T: Wants> AnyField for Field<T> {
     fn source(&self) -> &str {
         Field::source(self)
+    }
+
+    fn has_value(&self) -> bool {
+        self.resolved.is_some() || self.literal().is_some()
     }
 
     fn reads(&self) -> BTreeSet<String> {

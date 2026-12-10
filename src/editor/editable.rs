@@ -311,6 +311,31 @@ pub enum RowShown {
     Problem(String),
 }
 
+/// A name the field could not find is often one a row defines but could not bind, or one only a
+/// row below defines; the message names which.
+fn field_problem_text(plan: &birdbrain::Plan<PlanKey>, key: &PlanKey, error: &crate::common::field::FieldError) -> String {
+    use crate::common::field::FieldError;
+    let unknown = match error {
+        FieldError::Expression { error, .. } => match &error.kind {
+            birdbrain::ErrorKind::UnknownName(name) => Some(name),
+            _ => None,
+        },
+        _ => None,
+    };
+    let (Some(name), Some(at)) = (unknown, plan.index_of(key)) else {
+        return crate::common::expression::field_message(error);
+    };
+    let defines = |node: &&birdbrain::Planned<PlanKey>| node.defines.as_deref() == Some(name.as_str());
+    let nodes = plan.nodes();
+    if nodes[..at].iter().rev().any(|node| defines(&node)) {
+        get!("editor.features.variables.blocked", "name", name.clone())
+    } else if nodes[at + 1..].iter().any(|node| defines(&node)) {
+        get!("editor.features.variables.reads_later", "name", name.clone())
+    } else {
+        crate::common::expression::field_message(error)
+    }
+}
+
 fn row_problem(problem: &birdbrain::Problem<PlanKey, Failure>, features: &HashMap<FeatureId, Feature>) -> String {
     let row_name = |key: &PlanKey| match *key {
         PlanKey::Row(id, row) => features
@@ -1060,7 +1085,7 @@ impl FeatureTimeline {
         }
         self.field_problems.extend(results.problems.iter().filter_map(|(key, problem)| match (key, problem) {
             (PlanKey::Feature(id), birdbrain::Problem::Failed(Failure::Field(error))) => {
-                Some((*id, crate::common::expression::field_message(error)))
+                Some((*id, field_problem_text(&plan, key, error)))
             }
             _ => None,
         }));
@@ -1426,8 +1451,11 @@ impl FeatureTimeline {
         for i in 0..features.feature_order.len() {
             let id = features.feature_order[i];
             let should_exist = i < shown;
+            // A field that has never resolved would stand the feature at 0, so it waits until one has.
             let needs_spawn = should_exist
-                && features.features.get(&id).is_some_and(|a| a.object.entity().is_none());
+                && features.features.get(&id).is_some_and(|a| {
+                    a.object.entity().is_none() && a.object.fields().iter().all(|field| field.has_value())
+                });
 
             if needs_spawn {
                 features.entity_generation += 1;
@@ -2339,6 +2367,57 @@ mod tests {
         timeline.resolve_all();
         assert_eq!(at(&timeline), Vec3::new(1.0, 8.0, 2.0), "a failed axis keeps where the point last stood");
         assert!(timeline.field_problem(point).is_some());
+    }
+
+    #[test]
+    fn a_feature_whose_field_never_resolved_is_not_stood_up() {
+        use crate::common::field::Field;
+        let mut app = App::new();
+        app.init_resource::<FeatureTimeline>().add_systems(Update, FeatureTimeline::sync_entities);
+        let mut point = GlobalPoint::new(1.0, 0.0, 2.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=story"));
+        let id = {
+            let mut timeline = app.world_mut().resource_mut::<FeatureTimeline>();
+            let id = timeline.apply_feature(Box::new(point));
+            timeline.resolve_all();
+            id
+        };
+        app.update();
+        let entity = |app: &App| app.world().resource::<FeatureTimeline>().get_feature(&id).unwrap().object().entity();
+        assert!(entity(&app).is_none());
+
+        {
+            let mut timeline = app.world_mut().resource_mut::<FeatureTimeline>();
+            let vars = crate::editor::variables::Variables::default().with_row("story", "4");
+            let vars = timeline.apply_feature(Box::new(vars));
+            let at = timeline.feature_order.iter().position(|f| *f == vars).unwrap();
+            let moved = timeline.feature_order.remove(at);
+            timeline.feature_order.insert(0, moved);
+            timeline.resolve_all();
+        }
+        app.update();
+        assert!(entity(&app).is_some(), "it stands once its field has a value");
+    }
+
+    #[test]
+    fn a_field_reading_a_failed_or_later_row_names_it() {
+        use crate::common::field::Field;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        timeline.apply_feature(Box::new(Variables::default().with_row("story", "nope")));
+        let mut point = GlobalPoint::new(0.0, 0.0, 0.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=story + later"));
+        let point = timeline.apply_feature(Box::new(point));
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(point), Some(get!("editor.features.variables.blocked", "name", "story").as_str()));
+
+        let mut timeline = FeatureTimeline::default();
+        let mut point = GlobalPoint::new(0.0, 0.0, 0.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=later"));
+        let point = timeline.apply_feature(Box::new(point));
+        timeline.apply_feature(Box::new(Variables::default().with_row("later", "1")));
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(point), Some(get!("editor.features.variables.reads_later", "name", "later").as_str()));
     }
 
     #[test]
