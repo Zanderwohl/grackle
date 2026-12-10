@@ -43,7 +43,7 @@ On Rocinante:
 mkdir -p ~/.config/grackle-auth
 cp ~/grackle-auth/services/auth/deploy/auth.env.example ~/.config/grackle-auth/auth.env
 chmod 600 ~/.config/grackle-auth/auth.env
-openssl rand -base64 64 | tr -d '\n'
+head -c 64 /dev/urandom | base64 -w0
 ```
 
 Put the last command's output in `AUTH_COOKIE_KEY`. Without it, a restart ends sign-ins in
