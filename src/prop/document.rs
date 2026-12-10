@@ -408,21 +408,68 @@ impl PropDoc {
         }
     }
 
-    /// Everything that names `id`, as an operand or a reference.
-    pub fn dependants(&self, id: PropFeatureId) -> Vec<PropFeatureId> {
-        self.features
-            .iter()
-            .filter(|feature| feature.op.depends_on().contains(&id))
-            .map(|feature| feature.id)
-            .collect()
+    /// A node per feature, or per row of a Variables feature: a feature depends on what it names
+    /// and on the rows defining what its fields read. A hand-edited file can repeat an id or name a
+    /// feature as its own operand; `Plan` refuses a repeated key, and a self-reference underflows the
+    /// drag bounds, so both are left out.
+    pub fn plan(&self) -> birdbrain::Plan<PlanKey> {
+        let mut seen = std::collections::HashSet::new();
+        let mut nodes = Vec::new();
+        for feature in self.features.iter().filter(|feature| seen.insert(feature.id)) {
+            let id = feature.id;
+            if let FeatureOp::Variables { rows, .. } = &feature.op {
+                for row in rows {
+                    let node = birdbrain::Node::new(PlanKey::Row(id, row.id)).reading(row.reads());
+                    nodes.push(match row.defines() {
+                        Some(name) => node.defining(name),
+                        None => node,
+                    });
+                }
+                continue;
+            }
+            let named = feature.op.depends_on().into_iter().filter(|named| *named != id).map(PlanKey::Feature);
+            let reads = feature.op.expression_fields().into_iter().flat_map(|field| field.reads());
+            nodes.push(birdbrain::Node::new(PlanKey::Feature(id)).depending_on(named).reading(reads));
+        }
+        birdbrain::Plan::new(nodes).expect("repeated ids are left out")
     }
 
-    /// Where a feature may be moved to; see [`reorder::legal_range`].
+    /// For every feature, what its nodes depend on and what depends on them, each once in list
+    /// order and without the feature itself. One plan for the whole list.
+    pub fn relations(&self) -> std::collections::HashMap<PropFeatureId, (Vec<PropFeatureId>, Vec<PropFeatureId>)> {
+        let mut found: std::collections::HashMap<PropFeatureId, (std::collections::BTreeSet<PropFeatureId>, std::collections::BTreeSet<PropFeatureId>)> = Default::default();
+        for node in self.plan().nodes() {
+            let owner = node.key.feature();
+            for dep in node.deps.iter().map(|dep| dep.feature()).filter(|dep| *dep != owner) {
+                found.entry(owner).or_default().0.insert(dep);
+                found.entry(dep).or_default().1.insert(owner);
+            }
+        }
+        let index: std::collections::HashMap<PropFeatureId, usize> = self.features.iter().enumerate().map(|(at, feature)| (feature.id, at)).collect();
+        let in_order = |set: std::collections::BTreeSet<PropFeatureId>| {
+            let mut list: Vec<PropFeatureId> = set.into_iter().collect();
+            list.sort_by_key(|id| index.get(id).copied().unwrap_or(usize::MAX));
+            list
+        };
+        found.into_iter().map(|(id, (depends_on, dependants))| (id, (in_order(depends_on), in_order(dependants)))).collect()
+    }
+
+    fn related(&self, id: PropFeatureId) -> (Vec<PropFeatureId>, Vec<PropFeatureId>) {
+        self.relations().remove(&id).unwrap_or_default()
+    }
+
+    /// Everything that names `id`, as an operand or a reference, or reads one of its rows.
+    pub fn dependants(&self, id: PropFeatureId) -> Vec<PropFeatureId> {
+        self.related(id).1
+    }
+
+    /// Where a feature may be moved to; see [`reorder::legal_range`]. A Variables feature is bounded
+    /// by all its rows together.
     pub fn legal_range(&self, id: PropFeatureId) -> Option<std::ops::RangeInclusive<usize>> {
         let at = self.index_of(id)?;
-        let feature = self.feature(id)?;
-        let depends_on = feature.op.depends_on().into_iter().filter_map(|operand| self.index_of(operand));
-        let dependants = self.dependants(id).into_iter().filter_map(|dependant| self.index_of(dependant));
+        let (depends_on, dependants) = self.related(id);
+        let depends_on = depends_on.into_iter().filter_map(|operand| self.index_of(operand));
+        let dependants = dependants.into_iter().filter_map(|dependant| self.index_of(dependant));
         Some(reorder::legal_range(self.features.len(), at, depends_on, dependants))
     }
 
@@ -444,6 +491,20 @@ impl PropDoc {
 
     pub fn evaluate(&self) -> Evaluated {
         evaluate(&self.features)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PlanKey {
+    Feature(PropFeatureId),
+    Row(PropFeatureId, crate::editor::variables::RowId),
+}
+
+impl PlanKey {
+    pub fn feature(self) -> PropFeatureId {
+        match self {
+            PlanKey::Feature(id) | PlanKey::Row(id, _) => id,
+        }
     }
 }
 
@@ -1247,6 +1308,47 @@ mod tests {
         let text = to_text(&doc).unwrap();
         assert!(text.contains("\"=w / 2\","), "{text}");
         assert_eq!(parse(&text).unwrap(), doc, "{text}");
+    }
+
+    fn variables(doc: &mut PropDoc, rows: &[(&str, &str)]) -> PropFeatureId {
+        let (mut table, mut next_row) = (Vec::new(), 0);
+        for (name, expression) in rows {
+            crate::editor::variables::add_row(&mut table, &mut next_row, name, expression);
+        }
+        doc.push(FeatureOp::Variables { next_row, rows: table })
+    }
+
+    fn sized_by(doc: &mut PropDoc, size: &str) -> PropFeatureId {
+        let id = doc.push(FeatureOp::default());
+        if let Some(FeatureOp::Primitive { shape: crate::prop::solid::Shape::Box { size: field }, .. }) = doc.feature_mut(id).map(|f| &mut f.op) {
+            *field = crate::common::field::Field::new(size);
+        }
+        id
+    }
+
+    /// Fails if a feature can be dragged above the row it reads, or the Variables feature below it.
+    #[test]
+    fn a_reader_stays_below_the_row_it_reads() {
+        let mut doc = PropDoc::new("x");
+        let unrelated = doc.push(FeatureOp::default());
+        let rows = variables(&mut doc, &[("side", "0.3")]);
+        let reader = sized_by(&mut doc, "=(side, side, side)");
+        assert_eq!(doc.dependants(rows), vec![reader]);
+        assert!(!doc.move_to(reader, 0), "a reader stays below its row");
+        assert!(!doc.move_to(rows, 2), "a Variables feature stays above its reader");
+        assert_eq!(doc.legal_range(rows), Some(0..=1));
+        assert!(doc.move_to(unrelated, 2));
+    }
+
+    /// Fails if a name defined again below a reader moves the reader's bound to the later row.
+    #[test]
+    fn a_reader_is_bound_by_the_nearest_row_above_it() {
+        let mut doc = PropDoc::new("x");
+        let first = variables(&mut doc, &[("side", "0.3")]);
+        let reader = sized_by(&mut doc, "=(side, side, side)");
+        let later = variables(&mut doc, &[("side", "0.5")]);
+        assert_eq!(doc.dependants(first), vec![reader]);
+        assert!(doc.dependants(later).is_empty());
     }
 
     #[test]

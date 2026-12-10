@@ -224,7 +224,10 @@ Prop editor
       the document's own fields (`remember_values`), which the open sketch's
       drawing and tools read. Expressions read Variables rows, not other
       points; points made by tools hold numbers.
-- [ ] Reordering and delete warnings on the plan.
+- [x] Reordering and delete warnings on the plan: `PropDoc::plan` makes a
+      node per feature or Variables row, and `relations` reads every
+      feature's bounds and dependants from one plan, which the feature list,
+      `legal_range` and the delete warning share.
 
 Prop parameters
 - [ ] Marking a row a parameter.

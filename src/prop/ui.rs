@@ -611,7 +611,7 @@ struct Row {
     sketch: bool,
     name: String,
     enabled: bool,
-    /// How many features name this one as an operand.
+    /// How many features name this one or read one of its rows.
     dependants: usize,
     /// Operands and dependants: what this may not be dragged past.
     pins: Vec<PropFeatureId>,
@@ -749,27 +749,16 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
 }
 
 fn feature_tree(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, session: &mut SketchSession) {
-    // `PropDoc::dependants` and `legal_range` per row, without walking the list for each.
+    // `PropDoc::dependants` and `legal_range` per row, from one plan rather than one per row.
     let features = &editor.doc().features;
     let index_of: std::collections::HashMap<PropFeatureId, usize> =
         features.iter().enumerate().map(|(at, feature)| (feature.id, at)).collect();
-    let depends_on: Vec<Vec<PropFeatureId>> = features.iter().map(|feature| feature.op.depends_on()).collect();
-    let mut dependants_of: std::collections::HashMap<PropFeatureId, Vec<PropFeatureId>> = Default::default();
-    for (feature, depends) in features.iter().zip(&depends_on) {
-        for operand in depends {
-            let named_by = dependants_of.entry(*operand).or_default();
-            // Once per feature, however often it names the operand.
-            if named_by.last() != Some(&feature.id) {
-                named_by.push(feature.id);
-            }
-        }
-    }
+    let relations = editor.doc().relations();
     let entries: Vec<Row> = features
         .iter()
-        .zip(&depends_on)
         .enumerate()
-        .map(|(at, (feature, depends))| {
-            let dependants = dependants_of.get(&feature.id).map_or(&[][..], Vec::as_slice);
+        .map(|(at, feature)| {
+            let (depends, dependants) = relations.get(&feature.id).map_or((&[][..], &[][..]), |(a, b)| (a.as_slice(), b.as_slice()));
             let legal = crate::common::reorder::legal_range(
                 features.len(),
                 at,
