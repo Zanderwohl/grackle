@@ -3035,3 +3035,52 @@ description = "Removes every ban on the named user from server-bans.toml, at onc
 
 [console.commands.unban.args]
 user = "The user's name."
+
+[expression.type]
+number = "Number"
+text = "Text"
+bool = "True/false"
+tuple = "Tuple of { n } × { type }"
+
+[expression.error]
+at = "{ message } (character { n })"
+unexpected_char = "The character { char } does not belong in an expression."
+unterminated_text = "The text has no closing quote."
+bad_escape = "A backslash in text comes before a quote or another backslash, not { char }."
+bad_number = "This number is malformed or too large."
+chained_comparison = "Comparisons do not chain."
+too_deep = "The expression is nested too deeply."
+unknown_name = "No variable above this one defines { name }."
+unknown_function = "There is no function named { name }."
+not_called = "{ name } is a function, so it needs parentheses and arguments."
+not_a_function = "{ name } is not a function, so it cannot be called."
+arg_count = "This function takes { expected } arguments, but it was given { found }."
+arg_count_at_least = "This function takes at least { expected } arguments, but it was given { found }."
+wrong_type = "Expected { expected } here, but found { found }."
+mismatch = "Both sides need the same type, but one is { left } and the other { right }."
+tuple_length = "A tuple has two to four parts, not { n }."
+nested_tuple = "A tuple cannot hold another tuple."
+bad_tuple = "A value is a tuple that is empty, too long or of mixed types."
+not_a_tuple = "Only a tuple has parts, and this is { type }."
+no_component = "A tuple of { n } has no part { name }. Its parts are x, y, z and w, in order."
+bad_param_name = "{ name } cannot be an argument's name."
+duplicate_param = "Two arguments are named { name }."
+too_large = "The expression is too large."
+missing_inputs = "The expression reads an input it was not given."
+not_finite = "The result is not a finite number."
+too_many_steps = "The expression takes too many steps to compute."
+text_too_long = "The text grew past its size limit."
+
+[expression.error.expected]
+expression = "Expected a value here."
+then = "An if needs a then."
+else = "An if needs an else."
+close_paren = "A parenthesis is not closed."
+comma_or_close_paren = "Expected a comma or a closing parenthesis."
+component = "Expected x, y, z or w after the dot."
+end = "Expected the end of the expression here."
+
+[field.problem]
+not_literal = "This is not a { type }."
+not_whole = "This needs a whole number, not { n }."
+out_of_range = "{ n } is out of range here."

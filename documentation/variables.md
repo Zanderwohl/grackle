@@ -170,20 +170,21 @@ on the map.
 ## Checklist
 
 birdbrain
-- [ ] `Type::Tuple(element, n)` and `Value::Tuple`, two to four components of
+- [x] `Type::Tuple(element, n)` and `Value::Tuple`, two to four components of
       one type.
-- [ ] Tuple literals, component reads and swizzles.
-- [ ] Tuple arithmetic and comparison, and the refusal of tuple times tuple.
-- [ ] `extend`, `truncate`, `length`, `distance`, `dot`, `normalize`, `cross`,
+- [x] Tuple literals, component reads and swizzles.
+- [x] Tuple arithmetic and comparison, and the refusal of tuple times tuple.
+- [x] `extend`, `truncate`, `length`, `distance`, `dot`, `normalize`, `cross`,
       and `lerp` on tuples.
-- [ ] `Env::angles` and `Types::angles`, followed by the trig functions.
-- [ ] `docs/language.md`.
+- [x] `Env::angles` and `Types::angles`, followed by the trig functions.
+- [x] `docs/language.md`.
 
 Grackle, shared
-- [ ] `Field<T>` for `f32`, `u32`, `u8`, `bool`, `String`, `Vec2` and `Vec3`,
+- [x] `Field<T>` for `f32`, `u32`, `u8`, `bool`, `String`, `Vec2` and `Vec3`,
       literal as a number in the file.
-- [ ] Counts refuse a fraction; names of pack files are checked where used.
-- [ ] `expression.error.*` lang keys and the `ErrorKind` mapping.
+- [x] Counts refuse a fraction.
+- [ ] Names of pack files are checked where a text field is used.
+- [x] `expression.error.*` lang keys and the `ErrorKind` mapping.
 
 Map editor
 - [ ] `FeatureTimeline` ordering on birdbrain's `Plan`.
