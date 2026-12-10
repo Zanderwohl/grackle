@@ -75,7 +75,6 @@ impl ColliderShape {
         }
     }
 
-    /// A drag writes a number, so a shape sized by an expression has no size handles.
     pub fn reads_expressions(&self) -> bool {
         self.fields().iter().any(|field| field.source().starts_with('='))
     }

@@ -42,7 +42,7 @@ impl Look {
         self.range(*range.start() as f64..=*range.end() as f64)
     }
 
-    /// The smallest step a drag lands on; 0.1 unless set.
+    /// 0.1 unless set.
     pub fn finest(mut self, finest: f64) -> Self {
         self.finest = finest;
         self

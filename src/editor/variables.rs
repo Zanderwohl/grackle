@@ -123,8 +123,6 @@ pub fn move_row(rows: &mut Vec<Row>, id: RowId, target: usize) -> bool {
     true
 }
 
-/// The rows as a table of name, expression and value, reordered by drag. The map's Variables
-/// feature and the prop's draw the same table.
 pub fn rows_ui(ui: &mut egui::Ui, rows: &mut Vec<Row>, next_row: &mut u32, shown: &[(RowId, RowShown)]) -> bool {
     let list = ui.id().with("variables_rows");
     let mut changed = false;

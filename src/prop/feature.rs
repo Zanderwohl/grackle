@@ -539,7 +539,6 @@ impl FeatureOp {
         }
     }
 
-    /// [`Self::expression_fields`], to resolve.
     pub fn expression_fields_mut(&mut self) -> Vec<&mut dyn AnyField> {
         match self {
             FeatureOp::Extrude { taper, end, other, .. } => {
@@ -1715,7 +1714,6 @@ pub fn evaluate_after(features: &[PropFeature], previous: &[PropFeature]) -> Eva
     evaluated
 }
 
-/// The features with every field resolved, in list order, and each Variables feature's rows.
 pub struct Resolution {
     /// A feature with a field that has never had a value is disabled here.
     pub features: Vec<PropFeature>,
