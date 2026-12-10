@@ -1211,6 +1211,18 @@ mod tests {
 
     /// The nested tag is the kind of thing TOML gets wrong quietly.
     #[test]
+    fn variables_round_trip() {
+        let mut doc = PropDoc::new("x");
+        let (mut rows, mut next_row) = (Vec::new(), 0);
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "length", "0.5");
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "half", "length / 2");
+        doc.push(FeatureOp::Variables { next_row, rows });
+        doc.push(FeatureOp::default());
+        let text = to_text(&doc).unwrap();
+        assert_eq!(parse(&text).unwrap(), doc, "{text}");
+    }
+
+    #[test]
     fn a_pattern_round_trips() {
         let mut doc = PropDoc::new("x");
         let a = doc.push(FeatureOp::default());

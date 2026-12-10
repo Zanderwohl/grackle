@@ -206,7 +206,9 @@ Map editor
       texture, decal size and depth, yaws and rotations, field of view.
 
 Prop editor
-- [ ] `FeatureOp::Variables`.
+- [x] `FeatureOp::Variables`: the map's row table, bound row by row in list
+      order as the prop evaluates; a failed row unbinds its name, so a row
+      below reading it says which row failed.
 - [ ] Ops' numbers as fields: primitives, placements, extrude ends and taper,
       pattern count, spacing and degrees, revolve, rotate, sweep, mirror,
       planes, colliders, sketch points.

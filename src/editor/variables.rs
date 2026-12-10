@@ -75,109 +75,123 @@ impl Variables {
     }
 
     pub fn add_row(&mut self, name: &str, expression: &str) -> RowId {
-        let id = RowId(self.next_row);
-        self.next_row += 1;
-        self.rows.push(Row { id, name: name.into(), expression: expression.into() });
-        id
+        add_row(&mut self.rows, &mut self.next_row, name, expression)
     }
 
-    /// Where row `id` may go among this feature's rows, and the rows that bound it. What lies above
-    /// the feature cannot bound a row, since every row is below it.
     pub fn row_bounds(&self, id: RowId) -> Option<(std::ops::RangeInclusive<usize>, Vec<RowId>)> {
-        let nodes = self.rows.iter().map(|row| {
-            let node = birdbrain::Node::new(row.id).reading(row.reads());
-            match row.defines() {
-                Some(name) => node.defining(name),
-                None => node,
+        row_bounds(&self.rows, id)
+    }
+
+    pub fn move_row(&mut self, id: RowId, target: usize) -> bool {
+        move_row(&mut self.rows, id, target)
+    }
+}
+
+pub fn add_row(rows: &mut Vec<Row>, next_row: &mut u32, name: &str, expression: &str) -> RowId {
+    let id = RowId(*next_row);
+    *next_row += 1;
+    rows.push(Row { id, name: name.into(), expression: expression.into() });
+    id
+}
+
+/// Where row `id` may go among `rows`, and the rows that bound it. What lies above the feature
+/// cannot bound a row, since every row is below it.
+pub fn row_bounds(rows: &[Row], id: RowId) -> Option<(std::ops::RangeInclusive<usize>, Vec<RowId>)> {
+    let nodes = rows.iter().map(|row| {
+        let node = birdbrain::Node::new(row.id).reading(row.reads());
+        match row.defines() {
+            Some(name) => node.defining(name),
+            None => node,
+        }
+    });
+    let plan = birdbrain::Plan::new(nodes).ok()?;
+    let legal = plan.legal_range(&id)?;
+    let pins = plan.get(&id)?.deps.iter().copied().chain(plan.dependants(&id)).collect();
+    Some((legal, pins))
+}
+
+/// Clamped into [`row_bounds`], so a drag stops at the last legal place.
+pub fn move_row(rows: &mut Vec<Row>, id: RowId, target: usize) -> bool {
+    let Some((legal, _)) = row_bounds(rows, id) else { return false };
+    let Some(at) = rows.iter().position(|row| row.id == id) else { return false };
+    let target = target.clamp(*legal.start(), *legal.end());
+    if target == at {
+        return false;
+    }
+    let row = rows.remove(at);
+    rows.insert(target, row);
+    true
+}
+
+/// The rows as a table of name, expression and value, reordered by drag. The map's Variables
+/// feature and the prop's draw the same table.
+pub fn rows_ui(ui: &mut egui::Ui, rows: &mut Vec<Row>, next_row: &mut u32, shown: &[(RowId, RowShown)]) -> bool {
+    let list = ui.id().with("variables_rows");
+    let mut changed = false;
+    let mut rects: Vec<(RowId, egui::Rect)> = Vec::new();
+    let mut dragging: Option<RowId> = None;
+    let mut dropped = false;
+    let mut remove: Option<RowId> = None;
+    for row in rows.iter_mut() {
+        let inner = ui.horizontal(|ui| {
+            let (handle, _) = ui.allocate_exact_size(egui::vec2(12.0, ui.spacing().interact_size.y), egui::Sense::hover());
+            let grip = ui
+                .interact(handle, list.with(row.id), egui::Sense::drag())
+                .on_hover_cursor(egui::CursorIcon::Grab);
+            ui.painter().text(handle.center(), egui::Align2::CENTER_CENTER, "⠿", egui::FontId::monospace(12.0), ui.visuals().weak_text_color());
+            if grip.dragged() {
+                dragging = Some(row.id);
+            }
+            if grip.drag_stopped() {
+                dragging = Some(row.id);
+                dropped = true;
+            }
+            let bad = row.defines().is_none();
+            let mut name = egui::TextEdit::singleline(&mut row.name).desired_width(80.0).font(egui::TextStyle::Monospace);
+            if bad {
+                name = name.text_color(BROKEN);
+            }
+            changed |= ui.add(name).changed();
+            ui.label("=");
+            let expression = egui::TextEdit::singleline(&mut row.expression).desired_width(160.0).font(egui::TextStyle::Monospace);
+            changed |= ui.add(expression).changed();
+            if let Some(RowShown::Value(value)) = shown_of(shown, row.id) {
+                ui.label(egui::RichText::new(value).monospace().weak());
+            }
+            if ui.small_button("−").clicked() {
+                remove = Some(row.id);
             }
         });
-        let plan = birdbrain::Plan::new(nodes).ok()?;
-        let legal = plan.legal_range(&id)?;
-        let pins = plan.get(&id)?.deps.iter().copied().chain(plan.dependants(&id)).collect();
-        Some((legal, pins))
+        if let Some(RowShown::Problem(problem)) = shown_of(shown, row.id) {
+            ui.colored_label(BROKEN, problem);
+        }
+        rects.push((row.id, inner.response.rect));
+    }
+    if let Some(id) = remove {
+        rows.retain(|row| row.id != id);
+        changed = true;
+    }
+    for row in rows.iter() {
+        if row.defines().is_none() {
+            ui.colored_label(BROKEN, get!("editor.features.variables.bad_name", "name", row.name.clone()));
+        }
+    }
+    if ui.small_button("+").clicked() {
+        let name = format!("v{next_row}");
+        add_row(rows, next_row, &name, "0");
+        changed = true;
     }
 
-    /// Clamped into [`Self::row_bounds`], so a drag stops at the last legal place.
-    pub fn move_row(&mut self, id: RowId, target: usize) -> bool {
-        let Some((legal, _)) = self.row_bounds(id) else { return false };
-        let Some(at) = self.rows.iter().position(|row| row.id == id) else { return false };
-        let target = target.clamp(*legal.start(), *legal.end());
-        if target == at {
-            return false;
+    let cancelled = reorder::cancelled(ui, list, dragging.is_some());
+    if let Some(id) = dragging.filter(|_| !cancelled)
+        && let Some((legal, pins)) = row_bounds(rows, id)
+    {
+        let target = reorder::show_the_drop(ui, &rects, &id, &pins, &legal);
+        if dropped {
+            changed |= move_row(rows, id, target);
         }
-        let row = self.rows.remove(at);
-        self.rows.insert(target, row);
-        true
     }
-
-    fn rows_ui(&mut self, ui: &mut egui::Ui) -> bool {
-        let list = ui.id().with("variables_rows");
-        let mut changed = false;
-        let mut rects: Vec<(RowId, egui::Rect)> = Vec::new();
-        let mut dragging: Option<RowId> = None;
-        let mut dropped = false;
-        let mut remove: Option<RowId> = None;
-        for row in &mut self.rows {
-            let inner = ui.horizontal(|ui| {
-                let (handle, _) = ui.allocate_exact_size(egui::vec2(12.0, ui.spacing().interact_size.y), egui::Sense::hover());
-                let grip = ui
-                    .interact(handle, list.with(row.id), egui::Sense::drag())
-                    .on_hover_cursor(egui::CursorIcon::Grab);
-                ui.painter().text(handle.center(), egui::Align2::CENTER_CENTER, "⠿", egui::FontId::monospace(12.0), ui.visuals().weak_text_color());
-                if grip.dragged() {
-                    dragging = Some(row.id);
-                }
-                if grip.drag_stopped() {
-                    dragging = Some(row.id);
-                    dropped = true;
-                }
-                let bad = row.defines().is_none();
-                let mut name = egui::TextEdit::singleline(&mut row.name).desired_width(80.0).font(egui::TextStyle::Monospace);
-                if bad {
-                    name = name.text_color(BROKEN);
-                }
-                changed |= ui.add(name).changed();
-                ui.label("=");
-                let expression = egui::TextEdit::singleline(&mut row.expression).desired_width(160.0).font(egui::TextStyle::Monospace);
-                changed |= ui.add(expression).changed();
-                if let Some(RowShown::Value(value)) = shown_of(&self.shown, row.id) {
-                    ui.label(egui::RichText::new(value).monospace().weak());
-                }
-                if ui.small_button("−").clicked() {
-                    remove = Some(row.id);
-                }
-            });
-            if let Some(RowShown::Problem(problem)) = shown_of(&self.shown, row.id) {
-                ui.colored_label(BROKEN, problem);
-            }
-            rects.push((row.id, inner.response.rect));
-        }
-        if let Some(id) = remove {
-            self.rows.retain(|row| row.id != id);
-            changed = true;
-        }
-        for row in &self.rows {
-            if row.defines().is_none() {
-                ui.colored_label(BROKEN, get!("editor.features.variables.bad_name", "name", row.name.clone()));
-            }
-        }
-        if ui.small_button("+").clicked() {
-            let name = format!("v{}", self.next_row);
-            self.add_row(&name, "0");
-            changed = true;
-        }
-
-        let cancelled = reorder::cancelled(ui, list, dragging.is_some());
-        if let Some(id) = dragging.filter(|_| !cancelled)
-            && let Some((legal, pins)) = self.row_bounds(id)
-        {
-            let target = reorder::show_the_drop(ui, &rects, &id, &pins, &legal);
-            if dropped {
-                changed |= self.move_row(id, target);
-            }
-        }
-        changed
-    }
+    changed
 }
 
 #[typetag::serde(name = "variables")]
@@ -187,7 +201,7 @@ impl FeatureTrait for Variables {
     }
 
     fn editor_ui(&mut self, ui: &mut egui::Ui, _: &HashMap<FeatureId, Feature>, _: &[FeatureId], _: &mut Option<String>) -> bool {
-        self.rows_ui(ui)
+        rows_ui(ui, &mut self.rows, &mut self.next_row, &self.shown)
     }
 
     fn type_name(&self) -> String {

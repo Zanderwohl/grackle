@@ -1168,6 +1168,12 @@ fn toolbar(
         added = Some(FeatureOp::Material { surface: Surface { material: None, ..surface } });
     }
 
+    if toolbar::button(ui, "assignments", get!("prop.features.variables"), false, Joins::NONE).clicked() {
+        let (mut rows, mut next_row) = (Vec::new(), 0);
+        crate::editor::variables::add_row(&mut rows, &mut next_row, "v0", "0");
+        added = Some(FeatureOp::Variables { next_row, rows });
+    }
+
     tool_family(ui, "prop_combine", &BooleanOp::ALL.map(Tool::Combine), active, requests);
     tool_button(ui, Tool::Mirror, active, requests, Joins::NONE);
     tool_family(ui, "prop_move", &[Tool::Move, Tool::Rotate, Tool::Duplicate, Tool::Delete], active, requests);
@@ -2218,6 +2224,12 @@ fn feature_inspector(
                 section(ui, "rotate", get!("prop.inspector.sections.rotate"), |ui| {
                     changed |= drag(ui, get!("prop.inspector.degrees"), degrees, 1.0, "°");
                     changed |= ui.checkbox(keep_original, get!("prop.inspector.keep_original")).changed();
+                });
+            }
+            FeatureOp::Variables { next_row, rows } => {
+                let shown = build.evaluated.rows.iter().find(|(id, _)| *id == selected).map_or(&[][..], |(_, shown)| shown);
+                section(ui, "variables", get!("prop.inspector.sections.variables"), |ui| {
+                    changed |= crate::editor::variables::rows_ui(ui, rows, next_row, shown);
                 });
             }
             FeatureOp::Material { surface } => {

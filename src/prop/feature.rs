@@ -10,12 +10,14 @@
 //!
 //! [`FeatureTimeline`]: crate::editor::editable::FeatureTimeline
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::math::Affine3A;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::editor::editable::RowShown;
+use crate::editor::variables::{Row, RowId};
 use crate::get;
 use crate::prop::collider::{Collider, ColliderRole, ColliderShape};
 use crate::prop::profile::Placement;
@@ -318,6 +320,15 @@ pub enum FeatureOp {
     /// Not geometry: a surface that later features' surfaces may name instead of their own, so one
     /// color is set in one place. Its own `material` is ignored.
     Material { surface: Surface },
+    /// Named expressions that the features below read
+    /// ([documentation/variables.md](../../documentation/variables.md)). Makes no body.
+    /// `next_row` first, as TOML needs every scalar before any sub-table.
+    Variables {
+        #[serde(default)]
+        next_row: u32,
+        #[serde(default)]
+        rows: Vec<Row>,
+    },
     /// Not geometry: what a placed prop collides as, and what touching it does. Makes no body.
     /// Roles first: TOML needs every plain value before any sub-table.
     Collider {
@@ -492,6 +503,7 @@ impl FeatureOp {
             FeatureOp::Sketch { .. } => get!("prop.features.sketch"),
             FeatureOp::Collider { shape, .. } => shape.name(),
             FeatureOp::Material { .. } => get!("prop.features.material"),
+            FeatureOp::Variables { .. } => get!("prop.features.variables"),
         }
     }
 
@@ -535,7 +547,7 @@ impl FeatureOp {
         };
         let bound = |end: Option<&End>| end.and_then(End::bound).into_iter().cloned().collect();
         match self {
-            FeatureOp::Primitive { .. } | FeatureOp::Collider { .. } | FeatureOp::Material { .. } => vec![],
+            FeatureOp::Primitive { .. } | FeatureOp::Collider { .. } | FeatureOp::Material { .. } | FeatureOp::Variables { .. } => vec![],
             FeatureOp::Extrude { profile, direction, end, other, op, targets, .. } => vec![
                 profiled(profile),
                 unpicked("prop.inspector.direction", slot::DIRECTION, direction.iter().cloned().map(AnyRef::Direction).collect()),
@@ -749,7 +761,8 @@ impl FeatureOp {
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
             | FeatureOp::Delete { .. }
-            | FeatureOp::Material { .. } => None,
+            | FeatureOp::Material { .. }
+            | FeatureOp::Variables { .. } => None,
         }
     }
 
@@ -775,7 +788,8 @@ impl FeatureOp {
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
             | FeatureOp::Delete { .. }
-            | FeatureOp::Collider { .. } => None,
+            | FeatureOp::Collider { .. }
+            | FeatureOp::Variables { .. } => None,
         }
     }
 
@@ -803,7 +817,8 @@ impl FeatureOp {
             | FeatureOp::Sketch { .. }
             | FeatureOp::Collider { .. }
             | FeatureOp::Delete { .. }
-            | FeatureOp::Material { .. } => 0,
+            | FeatureOp::Material { .. }
+            | FeatureOp::Variables { .. } => 0,
             FeatureOp::Subtract { targets, .. }
             | FeatureOp::Mirror { targets, .. }
             | FeatureOp::Transform { targets, .. }
@@ -967,6 +982,8 @@ pub struct Evaluated {
     /// Each transform that ran, and the center of its targets' box as they
     /// stood, which it turns about.
     pub pivots: Vec<(PropFeatureId, Vec3)>,
+    /// Each Variables feature's rows, each with its value or why it has none.
+    pub rows: Vec<(PropFeatureId, Vec<(RowId, RowShown)>)>,
     /// (made, target) for every body made from one target, so a piece of a
     /// cut barrel is still named "Barrel".
     made_from: Vec<(BodyRef, BodyRef)>,
@@ -1603,10 +1620,15 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
     let mut materials: Vec<(PropFeatureId, Surface)> = Vec::new();
     let mut pivots = Vec::new();
     let mut made_from = Vec::new();
+    let mut rows = Vec::new();
+    let inputs = birdbrain::Inputs::default().with_angles(birdbrain::Angles::Degrees);
+    let mut bindings = BTreeMap::new();
+    // Names whose latest row failed, with that row's name, so a row reading one is told which.
+    let mut failed: BTreeMap<String, String> = BTreeMap::new();
     // Settled before the next feature runs, so it sees the pieces.
     let mut pending: Option<&PropFeature> = None;
 
-    for feature in features {
+    for (index, feature) in features.iter().enumerate() {
         if let Some(previous) = pending.take() {
             settle(previous, &mut live, &mut faces, &mut made_from);
         }
@@ -1648,6 +1670,9 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
         let resolved_axis = |axis: &CurveRef| axis.resolve(&scope).and_then(|curve| curve.line());
 
         match &feature.op {
+            FeatureOp::Variables { rows: table, .. } => {
+                rows.push((feature.id, bind_rows(table, &features[index + 1..], &inputs, &mut bindings, &mut failed)));
+            }
             FeatureOp::Primitive { shape, placement, .. } => {
                 let solid = shape.solid(painted).transformed(placement.transform());
                 live.push(made(solid, shape.outline().transformed(placement.transform()), &mut faces));
@@ -2049,9 +2074,60 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
         faces,
         colliders,
         pivots,
+        rows,
         made_from,
         found: Default::default(),
     }
+}
+
+/// Binds each row's value in `bindings`, in order. A row that fails binds nothing: it unbinds its
+/// name, so what reads it below is told it failed rather than given an older row's value.
+fn bind_rows(
+    rows: &[Row],
+    later: &[PropFeature],
+    inputs: &birdbrain::Inputs,
+    bindings: &mut BTreeMap<String, birdbrain::Bound>,
+    failed: &mut BTreeMap<String, String>,
+) -> Vec<(RowId, RowShown)> {
+    rows.iter()
+        .map(|row| {
+            let blocked = row.reads().into_iter().find_map(|name| failed.get(&name).cloned());
+            let value = match blocked {
+                Some(by) => Err(get!("editor.features.variables.blocked", "name", by)),
+                None => birdbrain::Scope::new(inputs, bindings).value(&row.expression).map_err(|error| match &error.kind {
+                    birdbrain::ErrorKind::UnknownName(name) if defined_in(later, name) => {
+                        get!("editor.features.variables.reads_later", "name", name.clone())
+                    }
+                    _ => crate::common::expression::message_in(&row.expression, &error, 1),
+                }),
+            };
+            let shown = match value {
+                Ok(value) => {
+                    let text = crate::common::expression::show(&value);
+                    if let Some(name) = row.defines() {
+                        failed.remove(name);
+                        bindings.insert(name.to_string(), birdbrain::Bound::Value(value));
+                    }
+                    RowShown::Value(text)
+                }
+                Err(problem) => {
+                    if let Some(name) = row.defines() {
+                        bindings.remove(name);
+                        failed.insert(name.to_string(), row.name.clone());
+                    }
+                    RowShown::Problem(problem)
+                }
+            };
+            (row.id, shown)
+        })
+        .collect()
+}
+
+fn defined_in(features: &[PropFeature], name: &str) -> bool {
+    features.iter().filter(|feature| feature.enabled).any(|feature| match &feature.op {
+        FeatureOp::Variables { rows, .. } => rows.iter().any(|row| row.defines() == Some(name)),
+        _ => false,
+    })
 }
 
 /// Merges flush faces in each body `feature` made and splits it into pieces,
@@ -2471,6 +2547,36 @@ mod tests {
 
     fn small_cube(id: u32, x: f32) -> PropFeature {
         primitive(id, Shape::Box { size: [0.1; 3] }, Vec3::new(x, 0.0, 0.0))
+    }
+
+    fn variables(id: u32, rows: &[(&str, &str)]) -> PropFeature {
+        let (mut table, mut next_row) = (Vec::new(), 0);
+        for (name, expression) in rows {
+            crate::editor::variables::add_row(&mut table, &mut next_row, name, expression);
+        }
+        PropFeature::new(PropFeatureId(id), FeatureOp::Variables { next_row, rows: table })
+    }
+
+    #[test]
+    fn variables_bind_in_list_order_and_a_failed_row_blocks_its_readers() {
+        let features = [
+            variables(1, &[("story", "4"), ("broken", "1 +"), ("hurt", "broken * 2"), ("early", "late")]),
+            small_cube(2, 0.0),
+            variables(3, &[("floors", "story * 3"), ("late", "1"), ("story", "10"), ("again", "story")]),
+        ];
+        let evaluated = evaluate(&features);
+        let shown = |id: u32| evaluated.rows.iter().find(|(feature, _)| *feature == PropFeatureId(id)).unwrap().1.iter().map(|(_, shown)| shown.clone()).collect::<Vec<_>>();
+        let [story, broken, hurt, early] = shown(1).try_into().unwrap();
+        assert_eq!(story, RowShown::Value("4".into()));
+        assert!(matches!(broken, RowShown::Problem(_)), "{broken:?}");
+        assert!(matches!(hurt, RowShown::Problem(ref text) if text.contains("broken")), "{hurt:?}");
+        assert!(matches!(early, RowShown::Problem(ref text) if text.contains("below")), "{early:?}");
+        assert_eq!(
+            shown(3),
+            [RowShown::Value("12".into()), RowShown::Value("1".into()), RowShown::Value("10".into()), RowShown::Value("10".into())],
+            "a later row defines a name again"
+        );
+        assert_eq!(evaluated.bodies.len(), 1, "a Variables feature makes no body");
     }
 
     #[test]
