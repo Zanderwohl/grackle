@@ -433,8 +433,8 @@ impl PropDoc {
         op.name_points(&self.features, scope);
     }
 
-    /// Gives feature `id` a name no other feature has, so an expression can read it, by adding a
-    /// number to it if it needs one.
+    /// Gives feature `id` a name no other feature has, adding a number if needed, so an expression
+    /// can read it.
     pub fn name_uniquely(&mut self, id: PropFeatureId) {
         let Some(name) = self.feature(id).map(|feature| feature.name.clone()) else { return };
         let taken = |doc: &PropDoc, candidate: &str| doc.features.iter().any(|feature| feature.id != id && feature.name == candidate);

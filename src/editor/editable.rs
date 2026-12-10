@@ -174,7 +174,7 @@ pub trait FeatureTrait: Send + Sync {
     }
 
     /// How an expression reads the point `key` from this feature: `min`, `bottom_center`, `[3]`.
-    /// `None` for a key that is another name for a point already listed.
+    /// `None` for a key no expression can write.
     fn member_chain(&self, key: &str) -> Option<Vec<birdbrain::Member>> {
         key_chain(key)
     }
@@ -2491,8 +2491,8 @@ mod tests {
         assert!(timeline.field_problem(tall).is_some_and(|problem| problem.contains("story")));
     }
 
-    /// Fails if a feature's points cannot be read by its name, quoted or plain, or a reader is not
-    /// held below the feature it reads.
+    /// Fails if a feature's points cannot be read by its name, quoted or plain, or a reader can be
+    /// moved above the feature it reads.
     #[test]
     fn a_field_reads_another_features_points_by_name() {
         use crate::common::field::Field;
@@ -2515,8 +2515,7 @@ mod tests {
         assert_eq!(height(&timeline), Some(8.0));
     }
 
-    /// Fails if a picked point does not read its feature by name, stop following it, or stop
-    /// dragging by its offsets.
+    /// Fails if a picked point does not read its feature by name, follow it, or drag by its offsets.
     #[test]
     fn a_picked_point_reads_its_feature_by_name_and_drags_by_its_offsets() {
         use crate::editor::editor_room::EditorRoom;
@@ -2749,8 +2748,8 @@ mod tests {
         assert_eq!(timeline.with_descendants([first]), vec![first, second]);
     }
 
-    /// Fails if a rename leaves a reader on the old name, takes a name in use, or loses what a
-    /// copy of a repeated name looks like.
+    /// Fails if a rename leaves a reader on the old name or takes a name in use, or a repeated name
+    /// goes unmarked.
     #[test]
     fn renaming_a_feature_rewrites_what_reads_it_and_refuses_a_taken_name() {
         use crate::editor::variables::Variables;
