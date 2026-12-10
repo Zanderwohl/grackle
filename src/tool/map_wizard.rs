@@ -724,6 +724,8 @@ fn finish(
         }
     } else if let Some(feature) = (entry.build)(&entry.tool, &filled.has, features) {
         let id = features.apply_feature(feature);
+        // So a new feature's fields, or a new Variables feature's rows, have values at once.
+        features.resolve_all();
         features.select(Some(id));
     }
     wizard.clear(false);
@@ -1166,7 +1168,9 @@ mod tests {
         let features = app.world().resource::<FeatureTimeline>();
         assert_eq!(features.features_map().len(), 1);
         let made = features.selection().first().and_then(|id| features.get_feature(id)).unwrap();
-        assert!(made.object().variables().is_some_and(|variables| variables.rows().len() == 1));
+        let variables = made.object().variables().unwrap();
+        assert_eq!(variables.rows().len(), 1);
+        assert!(variables.shown(variables.rows()[0].id).is_some(), "the new row has no value shown");
         assert_eq!(app.world().resource::<State<Tools>>().get(), &Tools::Select);
     }
 

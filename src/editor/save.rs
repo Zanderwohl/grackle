@@ -206,14 +206,8 @@ pub fn parse(text: &str) -> Result<LoadedBlueprint, String> {
         blueprint.features.into_iter().map(|feature| (feature.id(), feature)).collect();
     let mut timeline = FeatureTimeline::from_parts(features, order, blueprint.next_id);
 
-    // In order, so each feature resolves against parents already resolved. Resolved positions are
-    // not on disk.
-    for id in timeline.feature_order().to_vec() {
-        if let Some(mut feature) = timeline.features_mut().remove(&id) {
-            feature.object_mut().resolve_references(timeline.features_map());
-            timeline.features_mut().insert(id, feature);
-        }
-    }
+    // Resolved positions are not on disk.
+    timeline.resolve_all();
 
     Ok(LoadedBlueprint { timeline, metadata: blueprint.metadata.into_metadata(), requires: blueprint.requires })
 }

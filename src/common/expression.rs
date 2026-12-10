@@ -24,6 +24,30 @@ pub fn field_message(error: &FieldError) -> String {
     }
 }
 
+/// A value as the table shows it: a fraction as the `f32` a field would make of it, so `0.1 + 0.2`
+/// reads `0.3`.
+pub fn show(value: &birdbrain::Value) -> String {
+    match value {
+        // A whole number is shown exactly, as a count field reads it.
+        birdbrain::Value::Number(n) if n.fract() == 0.0 && n.abs() <= u32::MAX as f64 => (*n as i64).to_string(),
+        birdbrain::Value::Number(n) => (*n as f32).to_string(),
+        birdbrain::Value::Tuple(parts) => format!("({})", parts.iter().map(show).collect::<Vec<_>>().join(", ")),
+        other => other.to_string(),
+    }
+}
+
+/// `error`'s message, placed by character in `source`, which starts `offset` characters into what
+/// the user typed.
+pub fn message_in(source: &str, error: &Error, offset: usize) -> String {
+    match &error.span {
+        Some(span) => {
+            let at = source.get(..span.start).map_or(0, |before| before.chars().count()) + offset;
+            get!("expression.error.at", "message", message(error), "n", at)
+        }
+        None => message(error),
+    }
+}
+
 /// `1.333`, `400`. Outside 1e-3 to 1e9, three decimals would show 0 or dozens of digits, so those
 /// are in exponent form.
 fn short(n: f64) -> String {
@@ -109,6 +133,8 @@ mod tests {
             let text = field_message(&error);
             assert!(worded(&text), "{text}");
         }
+        assert_eq!(show(&birdbrain::Value::Number(16_777_217.0)), "16777217");
+        assert_eq!(show(&birdbrain::Value::Number(0.1 + 0.2)), "0.3");
         assert_eq!(short(4.0 / 3.0), "1.333");
         assert_eq!(short(400.0), "400");
         assert_eq!(short(-2.5), "-2.5");

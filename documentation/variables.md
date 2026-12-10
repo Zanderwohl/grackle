@@ -191,8 +191,11 @@ Map editor
 - [x] `FeatureTrait::fields` and its counting test.
 - [x] The Variables feature, its inspector table and row reordering. Its
       button is the first after Select, and adds the feature in one click.
-- [ ] `resolve_all` through a `BestEffort` `Store`; a failed field keeps the
-      last geometry, a never-resolved feature is not stood up.
+- [x] `resolve_all` through a `BestEffort` `Store`; a failed field keeps the
+      last geometry. Each row shows its value or its problem.
+- [ ] A never-resolved feature is not stood up.
+- [ ] A field reading a variable whose row failed names that row, rather than
+      reporting an unknown name.
 - [ ] `AxisRef` values as fields.
 - [ ] Other numbers as fields: footprint heights, light intensity, radius and
       range, pickup respawn and ammo, trigger rates, creeps and walkers, path

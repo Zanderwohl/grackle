@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::reorder;
 use crate::common::PointResolutionError;
-use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PickedBy, BROKEN};
+use crate::editor::editable::{Feature, FeatureId, FeatureTrait, PickedBy, RowShown, BROKEN};
 use crate::get;
 
 /// Stable across reordering and renaming, so the plan's key for a row does not change.
@@ -43,6 +43,13 @@ pub struct Variables {
     next_row: u32,
     #[serde(skip)]
     entity: Option<Entity>,
+    /// Each row's value or problem from the timeline's last evaluation.
+    #[serde(skip)]
+    shown: Vec<(RowId, RowShown)>,
+}
+
+fn shown_of(shown: &[(RowId, RowShown)], id: RowId) -> Option<&RowShown> {
+    shown.iter().find(|(row, _)| *row == id).map(|(_, shown)| shown)
 }
 
 impl Variables {
@@ -53,6 +60,18 @@ impl Variables {
 
     pub fn rows(&self) -> &[Row] {
         &self.rows
+    }
+
+    pub fn row(&self, id: RowId) -> Option<&Row> {
+        self.rows.iter().find(|row| row.id == id)
+    }
+
+    pub fn shown(&self, id: RowId) -> Option<&RowShown> {
+        self.shown.iter().find(|(row, _)| *row == id).map(|(_, shown)| shown)
+    }
+
+    pub fn show(&mut self, shown: Vec<(RowId, RowShown)>) {
+        self.shown = shown;
     }
 
     pub fn add_row(&mut self, name: &str, expression: &str) -> RowId {
@@ -121,10 +140,16 @@ impl Variables {
                 ui.label("=");
                 let expression = egui::TextEdit::singleline(&mut row.expression).desired_width(160.0).font(egui::TextStyle::Monospace);
                 changed |= ui.add(expression).changed();
+                if let Some(RowShown::Value(value)) = shown_of(&self.shown, row.id) {
+                    ui.label(egui::RichText::new(value).monospace().weak());
+                }
                 if ui.small_button("−").clicked() {
                     remove = Some(row.id);
                 }
             });
+            if let Some(RowShown::Problem(problem)) = shown_of(&self.shown, row.id) {
+                ui.colored_label(BROKEN, problem);
+            }
             rects.push((row.id, inner.response.rect));
         }
         if let Some(id) = remove {
@@ -208,6 +233,10 @@ impl FeatureTrait for Variables {
     }
 
     fn variables(&self) -> Option<&Variables> {
+        Some(self)
+    }
+
+    fn variables_mut(&mut self) -> Option<&mut Variables> {
         Some(self)
     }
 }

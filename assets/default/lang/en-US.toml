@@ -544,6 +544,8 @@ order.shuffle = "Shuffle"
 [editor.features.variables]
 title = "Variables"
 bad_name = "{ name } is not a name a variable can have, so it defines nothing."
+blocked = "Reads { name }, which has a problem."
+reads_later = "Reads { name }, which only a row below defines."
 
 [editor.features.path_texture]
 title = "Path Texture"
