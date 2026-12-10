@@ -70,7 +70,7 @@ impl EditorStairs {
         let moved = |by: Vec3| {
             let mut point = start.clone();
             for (axis, by) in [(&mut point.x, by.x), (&mut point.y, by.y), (&mut point.z, by.z)] {
-                *axis.value_mut() += by;
+                axis.set_value(axis.value() + by);
             }
             point
         };
@@ -345,6 +345,10 @@ impl FeatureTrait for EditorStairs {
 
     fn point_refs(&self) -> Vec<&PointRef> {
         self.points().to_vec()
+    }
+
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        self.points_mut().into_iter().collect()
     }
 
     fn get_point_ref(&self, key: &str) -> Option<&PointRef> {

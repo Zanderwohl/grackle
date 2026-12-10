@@ -189,11 +189,16 @@ pub trait FeatureTrait: Send + Sync {
     /// So one that stops resolving is reported. `every_point_ref_is_listed` checks it.
     fn point_refs(&self) -> Vec<&PointRef> { Vec::new() }
 
+    /// The same points as `point_refs`, so their axes resolve as fields.
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> { Vec::new() }
+
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> { None }
 
     /// So the plan orders the feature below every variable its fields read. `every_field_is_listed`
     /// checks it.
-    fn fields(&self) -> Vec<&dyn crate::common::field::AnyField> { Vec::new() }
+    fn fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        self.point_refs().into_iter().flat_map(PointRef::fields).collect()
+    }
 
     /// The rows it defines, each a node of its own in the plan.
     fn variables(&self) -> Option<&crate::editor::variables::Variables> { None }
@@ -202,7 +207,15 @@ pub trait FeatureTrait: Send + Sync {
 
     /// Resolves every field against the variables in `scope`, keeping the values for
     /// `resolve_references` to use. On an error the feature keeps what it last resolved.
-    fn resolve_fields(&mut self, _scope: &birdbrain::Scope) -> Result<(), crate::common::field::FieldError> { Ok(()) }
+    fn resolve_fields(&mut self, scope: &birdbrain::Scope) -> Result<(), crate::common::field::FieldError> {
+        let mut result = Ok(());
+        for point in self.point_refs_mut() {
+            if let Err(error) = point.update_fields(scope) {
+                result = result.and(Err(error));
+            }
+        }
+        result
+    }
 
     /// Keys: GlobalPoint/GracklePointLight use "location" (or ""), EditorRoom uses "min" / "max".
     fn get_point_ref_mut(&mut self, _key: &str) -> Option<&mut PointRef> { None }
@@ -1142,6 +1155,7 @@ impl FeatureTimeline {
 
             if is_active {
                 let selected_idx = selected_idx.unwrap();
+                let field_problem = features.field_problem(selected_id).map(str::to_owned);
                 let prior_order = &features.feature_order[..selected_idx];
 
                 // Resizable, opening at half the tab; bounds are relative to the tab so neither half can vanish.
@@ -1158,6 +1172,9 @@ impl FeatureTimeline {
                             // Padded here rather than in each `editor_ui`, so every feature type's panel looks the same.
                             let (edited, into) = feature_editor_frame(ui, |ui| {
                                 ui.heading(feature.label());
+                                if let Some(problem) = &field_problem {
+                                    ui.colored_label(BROKEN, problem);
+                                }
                                 ui.add_space(FEATURE_EDITOR_PADDING * 0.5);
                                 let edited = feature.object_mut().editor_ui(ui, &features.features, prior_order, &mut retarget_request);
                                 (edited, crate::editor::transmogrify::section(ui, feature.object()))
@@ -1560,32 +1577,59 @@ impl Feature {
     }
 }
 
+/// One axis of a point: a coordinate, or an offset from the referenced point, in meters. Either may
+/// be an expression; a literal is written to the file as the number it always was.
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 pub enum AxisRef {
-    Absolute(f32),
-    Relative(f32),
+    Absolute(crate::common::field::Field<f32>),
+    Relative(crate::common::field::Field<f32>),
 }
 
 impl AxisRef {
+    pub fn absolute(value: f32) -> Self {
+        AxisRef::Absolute(crate::common::field::Field::of(&value))
+    }
+
+    pub fn relative(value: f32) -> Self {
+        AxisRef::Relative(crate::common::field::Field::of(&value))
+    }
+
     pub fn resolve_with_base(&self, base: Option<f32>) -> Result<f32, PointResolutionError> {
         match self {
-            AxisRef::Absolute(v) => Ok(*v),
-            AxisRef::Relative(offset) => Ok(base.ok_or(PointResolutionError::NoSuchReferent)? + offset),
+            AxisRef::Absolute(_) => Ok(self.value()),
+            AxisRef::Relative(_) => Ok(base.ok_or(PointResolutionError::NoSuchReferent)? + self.value()),
         }
     }
 
-    pub fn value_mut(&mut self) -> &mut f32 {
+    pub fn field(&self) -> &crate::common::field::Field<f32> {
         match self {
-            AxisRef::Absolute(v) => v,
-            AxisRef::Relative(offset) => offset,
+            AxisRef::Absolute(field) | AxisRef::Relative(field) => field,
         }
     }
 
+    pub fn field_mut(&mut self) -> &mut crate::common::field::Field<f32> {
+        match self {
+            AxisRef::Absolute(field) | AxisRef::Relative(field) => field,
+        }
+    }
+
+    /// An expression that has never resolved counts as 0.
     pub fn value(&self) -> f32 {
-        match self {
-            AxisRef::Absolute(v) => *v,
-            AxisRef::Relative(offset) => *offset,
-        }
+        self.field().value().unwrap_or(0.0)
+    }
+
+    /// Replaces an expression with the number, as a drag does.
+    pub fn set_value(&mut self, value: f32) {
+        *self.field_mut() = crate::common::field::Field::of(&value);
+    }
+
+    /// Writes `world` as a coordinate, or as an offset from `base`.
+    pub fn set_world(&mut self, world: f32, base: Option<f32>) {
+        let value = match self {
+            AxisRef::Absolute(_) => world,
+            AxisRef::Relative(_) => world - base.unwrap_or(0.0),
+        };
+        self.set_value(value);
     }
 
     pub fn is_relative(&self) -> bool {
@@ -1632,9 +1676,9 @@ impl PointRef {
         Self {
             reference: None,
             point_key: String::new(),
-            x: AxisRef::Absolute(x),
-            y: AxisRef::Absolute(y),
-            z: AxisRef::Absolute(z),
+            x: AxisRef::absolute(x),
+            y: AxisRef::absolute(y),
+            z: AxisRef::absolute(z),
             resolved_reference: None,
             unresolved: None,
         }
@@ -1648,9 +1692,9 @@ impl PointRef {
         Self {
             reference: Some(feature),
             point_key: String::new(),
-            x: AxisRef::Relative(dx),
-            y: AxisRef::Relative(dy),
-            z: AxisRef::Relative(dz),
+            x: AxisRef::relative(dx),
+            y: AxisRef::relative(dy),
+            z: AxisRef::relative(dz),
             resolved_reference: None,
             unresolved: None,
         }
@@ -1703,11 +1747,24 @@ impl PointRef {
             2 => &mut self.z,
             _ => return false,
         };
-        match axis_ref {
-            AxisRef::Absolute(v) => *v = world,
-            AxisRef::Relative(offset) => *offset = world - base.unwrap_or(0.0),
-        }
+        axis_ref.set_world(world, base);
         true
+    }
+
+    pub fn fields(&self) -> [&dyn crate::common::field::AnyField; 3] {
+        [self.x.field(), self.y.field(), self.z.field()]
+    }
+
+    pub fn carry_values(&mut self, from: &PointRef) {
+        self.x.field_mut().carry_value(from.x.field());
+        self.y.field_mut().carry_value(from.y.field());
+        self.z.field_mut().carry_value(from.z.field());
+    }
+
+    /// Every axis is updated; the first error is returned.
+    pub fn update_fields(&mut self, scope: &birdbrain::Scope) -> Result<(), crate::common::field::FieldError> {
+        let results = [self.x.field_mut().update(scope), self.y.field_mut().update(scope), self.z.field_mut().update(scope)];
+        results.into_iter().collect()
     }
 
     pub fn referenced_features(&self) -> Vec<FeatureId> {
@@ -1818,14 +1875,14 @@ impl PointRef {
                 None => {
                     for (axis, base_val) in [(&mut self.x, old_base.x), (&mut self.y, old_base.y), (&mut self.z, old_base.z)] {
                         if axis.is_relative() {
-                            *axis = AxisRef::Absolute(base_val + axis.value());
+                            *axis = AxisRef::absolute(base_val + axis.value());
                         }
                     }
                 }
                 Some(new_base) => {
                     for (axis, old_b, new_b) in [(&mut self.x, old_base.x, new_base.x), (&mut self.y, old_base.y, new_base.y), (&mut self.z, old_base.z, new_base.z)] {
                         if axis.is_relative() {
-                            *axis = AxisRef::Relative(axis.value() + old_b - new_b);
+                            *axis = AxisRef::relative(axis.value() + old_b - new_b);
                         }
                     }
                 }
@@ -1877,7 +1934,7 @@ impl PointRef {
                         let new_base = ref_feature.object.get_point(&new_key).unwrap_or(Vec3::ZERO);
                         for (axis, old_b, new_b) in [(&mut self.x, old_base.x, new_base.x), (&mut self.y, old_base.y, new_base.y), (&mut self.z, old_base.z, new_base.z)] {
                             if axis.is_relative() {
-                                *axis = AxisRef::Relative(axis.value() + old_b - new_b);
+                                *axis = AxisRef::relative(axis.value() + old_b - new_b);
                             }
                         }
                         self.point_key = new_key;
@@ -1911,9 +1968,10 @@ impl PointRef {
 
         let mut cursor = base;
         for (axis_ref, unit, color) in segments {
-            if let AxisRef::Relative(offset) = axis_ref {
+            if axis_ref.is_relative() {
+                let offset = axis_ref.value();
                 if offset.abs() < f32::EPSILON { continue; }
-                let next = cursor + unit * *offset;
+                let next = cursor + unit * offset;
                 dashed_line(gizmos, cursor, next, color, DASH, GAP);
                 cursor = next;
             }
@@ -1978,18 +2036,41 @@ fn axis_row(ui: &mut egui::Ui, axis_ref: &mut AxisRef, label: &str, has_ref: boo
         if ui.add_enabled(has_ref, egui::Checkbox::new(&mut is_rel, "")).changed() {
             if is_rel {
                 let abs_val = axis_ref.value();
-                *axis_ref = AxisRef::Relative(abs_val - base_val);
+                *axis_ref = AxisRef::relative(abs_val - base_val);
             } else {
                 let offset = axis_ref.value();
-                *axis_ref = AxisRef::Absolute(base_val + offset);
+                *axis_ref = AxisRef::absolute(base_val + offset);
             }
             changed = true;
         }
-        changed |= ui.add(egui::Slider::new(axis_ref.value_mut(), -100.0..=100.0)
-            .text(label)
-            .clamping(egui::SliderClamping::Never)
-            .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.0 })
-        ).changed();
+        // A number is dragged; `=` turns it into an expression of itself, and an expression is typed.
+        if axis_ref.field().expression().is_none() {
+            if ui.small_button("=").clicked() {
+                let text = format!("={}", axis_ref.field().source());
+                axis_ref.field_mut().set_source(text);
+                changed = true;
+            }
+            let mut value = axis_ref.value();
+            if ui.add(egui::Slider::new(&mut value, -100.0..=100.0)
+                .text(label)
+                .clamping(egui::SliderClamping::Never)
+                .handle_shape(egui::style::HandleShape::Rect { aspect_ratio: 1.0 })
+            ).changed() {
+                axis_ref.set_value(value);
+                changed = true;
+            }
+        } else {
+            let mut text = axis_ref.field().source().to_string();
+            let edit = egui::TextEdit::singleline(&mut text).font(egui::TextStyle::Monospace).desired_width(ui.spacing().slider_width);
+            if ui.add(edit).changed() {
+                axis_ref.field_mut().set_source(text);
+                changed = true;
+            }
+            if let Some(value) = axis_ref.field().value() {
+                ui.label(egui::RichText::new(crate::common::expression::show(&birdbrain::Value::Number(value as f64))).monospace().weak());
+            }
+            ui.label(label);
+        }
     }));
     changed
 }
@@ -2032,7 +2113,7 @@ mod tests {
 
     fn move_to_x(timeline: &mut FeatureTimeline, id: FeatureId, x: f32) {
         let feature = timeline.features_mut().get_mut(&id).unwrap();
-        feature.object_mut().get_point_ref_mut("location").unwrap().x = AxisRef::Absolute(x);
+        feature.object_mut().get_point_ref_mut("location").unwrap().x = AxisRef::absolute(x);
         feature.object_mut().resolve_references(&HashMap::new());
     }
 
@@ -2238,6 +2319,55 @@ mod tests {
 
         timeline.delete_feature(vars);
         assert!(timeline.field_problem(typo).is_some(), "deleting the rows left their readers resolved");
+    }
+
+    #[test]
+    fn a_point_axis_reads_a_variable() {
+        use crate::common::field::Field;
+        use crate::editor::variables::Variables;
+        let mut timeline = FeatureTimeline::default();
+        let vars = timeline.apply_feature(Box::new(Variables::default().with_row("story", "4")));
+        let mut point = GlobalPoint::new(1.0, 0.0, 2.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=story * 2"));
+        let point = timeline.apply_feature(Box::new(point));
+        timeline.resolve_all();
+        let at = |timeline: &FeatureTimeline| timeline.get_feature(&point).unwrap().object().get_point("").unwrap();
+        assert_eq!(at(&timeline), Vec3::new(1.0, 8.0, 2.0));
+        assert_eq!(timeline.reorder_bounds(point).unwrap().0, 1..=1, "it stays under the variable it reads");
+
+        timeline.features_mut().get_mut(&vars).unwrap().object = Box::new(Variables::default().with_row("story", "nope"));
+        timeline.resolve_all();
+        assert_eq!(at(&timeline), Vec3::new(1.0, 8.0, 2.0), "a failed axis keeps where the point last stood");
+        assert!(timeline.field_problem(point).is_some());
+    }
+
+    #[test]
+    fn an_idle_point_editor_with_an_expression_reports_no_change() {
+        use crate::common::field::Field;
+        let mut point = GlobalPoint::new(1.0, 0.0, 2.0);
+        point.get_point_ref_mut("location").unwrap().y = AxisRef::Absolute(Field::new("=4 * 2"));
+        let ctx = egui::Context::default();
+        for frame in 0..3 {
+            let mut touched = true;
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                touched = point.editor_ui(ui, &HashMap::new(), &[], &mut None);
+            });
+            output.textures_delta.clear();
+            assert!(!touched, "frame {frame}");
+        }
+    }
+
+    #[test]
+    fn an_axis_is_written_as_a_number_or_its_expression() {
+        use crate::common::field::Field;
+        assert_eq!(ron::to_string(&AxisRef::relative(101.0)).unwrap(), "Relative(101.0)");
+        let expression = AxisRef::Absolute(Field::new("=story"));
+        let text = ron::to_string(&expression).unwrap();
+        assert_eq!(text, r#"Absolute("=story")"#);
+        let read: AxisRef = ron::from_str(&text).unwrap();
+        assert_eq!(read.field().source(), "=story");
+        let read: AxisRef = ron::from_str("Relative(101.0)").unwrap();
+        assert_eq!(read.value(), 101.0);
     }
 
     #[test]

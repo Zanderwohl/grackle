@@ -151,6 +151,10 @@ impl FeatureTrait for EditorTrigger {
         self.volume.point_refs()
     }
 
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        self.volume.point_refs_mut()
+    }
+
     fn get_point_ref(&self, key: &str) -> Option<&PointRef> {
         self.volume.get_point_ref(key)
     }

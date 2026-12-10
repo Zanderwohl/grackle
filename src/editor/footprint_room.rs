@@ -48,12 +48,13 @@ impl Corner {
             return;
         }
         for (axis, from) in [(&mut self.at.x, origin.x), (&mut self.at.z, origin.z)] {
-            if let AxisRef::Absolute(world) = *axis {
-                *axis = AxisRef::Relative(world - from);
+            // An expression stays absolute: as an offset it would mean another place.
+            if !axis.is_relative() && axis.field().literal().is_some() {
+                *axis = AxisRef::relative(axis.value() - from);
             }
         }
         if !self.at.y.is_relative() {
-            self.at.y = AxisRef::Relative(0.0);
+            self.at.y = AxisRef::relative(0.0);
         }
     }
 }
@@ -163,8 +164,8 @@ impl From<FootprintFile> for FootprintRoom {
             (Some(origin), _) => origin,
             (None, floor) => {
                 let mut origin = floor.unwrap_or_else(|| PointRef::absolute(0.0, 0.0, 0.0));
-                origin.x = AxisRef::Absolute(0.0);
-                origin.z = AxisRef::Absolute(0.0);
+                origin.x = AxisRef::absolute(0.0);
+                origin.z = AxisRef::absolute(0.0);
                 for corner in &mut corners {
                     corner.measure_from(Vec3::ZERO);
                 }
@@ -219,9 +220,9 @@ impl FootprintRoom {
     pub fn add_local_corner(&mut self, offset: Vec2) -> SketchId {
         let id = self.take_id();
         let at = PointRef {
-            x: AxisRef::Relative(offset.x),
-            y: AxisRef::Relative(0.0),
-            z: AxisRef::Relative(offset.y),
+            x: AxisRef::relative(offset.x),
+            y: AxisRef::relative(0.0),
+            z: AxisRef::relative(offset.y),
             // So a drag before the next resolve is measured from the origin.
             resolved_reference: Some(self.resolved_origin),
             ..PointRef::absolute(0.0, 0.0, 0.0)
@@ -406,9 +407,9 @@ impl FootprintRoom {
         let Some(corner) = self.corners.iter_mut().find(|corner| corner.id == id) else { return false };
         corner.at.reference = None;
         corner.at.point_key.clear();
-        corner.at.x = AxisRef::Relative(at.x - origin.x);
-        corner.at.y = AxisRef::Relative(0.0);
-        corner.at.z = AxisRef::Relative(at.y - origin.z);
+        corner.at.x = AxisRef::relative(at.x - origin.x);
+        corner.at.y = AxisRef::relative(0.0);
+        corner.at.z = AxisRef::relative(at.y - origin.z);
         corner.at.resolved_reference = Some(origin);
         true
     }
@@ -776,6 +777,10 @@ impl FeatureTrait for FootprintRoom {
 
     fn point_refs(&self) -> Vec<&PointRef> {
         std::iter::once(&self.origin).chain(self.corners.iter().map(|corner| &corner.at)).collect()
+    }
+
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        std::iter::once(&mut self.origin).chain(self.corners.iter_mut().map(|corner| &mut corner.at)).collect()
     }
 
     fn get_point_ref(&self, key: &str) -> Option<&PointRef> {

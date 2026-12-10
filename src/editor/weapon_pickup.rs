@@ -247,6 +247,10 @@ impl FeatureTrait for WeaponPickup {
         vec![&self.location]
     }
 
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        vec![&mut self.location]
+    }
+
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> {
         Some(&self.location)
     }
@@ -267,10 +271,7 @@ impl FeatureTrait for WeaponPickup {
             1 => b.y,
             _ => b.z,
         });
-        match axis_ref {
-            AxisRef::Absolute(v) => *v = new_world_value,
-            AxisRef::Relative(offset) => *offset = new_world_value - base.unwrap_or(0.0),
-        }
+        axis_ref.set_world(new_world_value, base);
         match axis {
             0 => self.resolved_location.x = new_world_value,
             1 => self.resolved_location.y = new_world_value,

@@ -73,9 +73,9 @@ impl EditorRoom {
     /// A room whose far corner is `size` from `min`, and follows it.
     pub fn from_min_and_size(min: PointRef, size: Vec3) -> Self {
         let mut max = PointRef::absolute(0.0, 0.0, 0.0);
-        max.x = AxisRef::Relative(size.x);
-        max.y = AxisRef::Relative(size.y);
-        max.z = AxisRef::Relative(size.z);
+        max.x = AxisRef::relative(size.x);
+        max.y = AxisRef::relative(size.y);
+        max.z = AxisRef::relative(size.z);
         Self {
             min,
             max,
@@ -293,6 +293,10 @@ impl FeatureTrait for EditorRoom {
         vec![&self.min, &self.max]
     }
 
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        vec![&mut self.min, &mut self.max]
+    }
+
     fn get_point_ref(&self, key: &str) -> Option<&PointRef> {
         match key {
             "Min" | "min" => Some(&self.min),
@@ -325,12 +329,7 @@ impl FeatureTrait for EditorRoom {
             _ => &mut point_ref.z,
         };
         let base = point_ref.resolved_reference.map(|b| b[i]);
-        match axis_ref {
-            AxisRef::Absolute(v) => *v = new_world_value,
-            AxisRef::Relative(offset) => {
-                *offset = new_world_value - base.unwrap_or(0.0);
-            }
-        }
+        axis_ref.set_world(new_world_value, base);
         if is_max {
             self.resolved_max[i] = new_world_value;
         } else {
@@ -339,8 +338,8 @@ impl FeatureTrait for EditorRoom {
             if self.max_base == MaxBase::OwnMin {
                 let moved_by = new_world_value - self.resolved_min[i];
                 let max_axis = match axis { 0 => &mut self.max.x, 1 => &mut self.max.y, _ => &mut self.max.z };
-                if let AxisRef::Relative(offset) = max_axis {
-                    *offset -= moved_by;
+                if max_axis.is_relative() {
+                    max_axis.set_value(max_axis.value() - moved_by);
                 }
                 if let Some(base) = &mut self.max.resolved_reference {
                     base[i] = new_world_value;
@@ -365,9 +364,9 @@ impl FeatureTrait for EditorRoom {
         let offset = self.resolved_max - self.resolved_min;
         self.max.reference = None;
         self.max.point_key.clear();
-        self.max.x = AxisRef::Relative(offset.x);
-        self.max.y = AxisRef::Relative(offset.y);
-        self.max.z = AxisRef::Relative(offset.z);
+        self.max.x = AxisRef::relative(offset.x);
+        self.max.y = AxisRef::relative(offset.y);
+        self.max.z = AxisRef::relative(offset.z);
         self.max.resolved_reference = Some(self.resolved_min);
         self.max_base = MaxBase::OwnMin;
         true

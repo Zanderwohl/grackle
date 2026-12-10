@@ -798,9 +798,9 @@ fn retarget(
         pr.reference = Some(reference);
         pr.point_key = point.point_key.clone();
         pr.resolved_reference = Some(at);
-        pr.x = AxisRef::Relative(current.x - at.x);
-        pr.y = AxisRef::Relative(current.y - at.y);
-        pr.z = AxisRef::Relative(current.z - at.z);
+        pr.x = AxisRef::relative(current.x - at.x);
+        pr.y = AxisRef::relative(current.y - at.y);
+        pr.z = AxisRef::relative(current.z - at.z);
     }
     feature.object_mut().resolve_references(features.features_map());
     if let Some(entity) = feature.object().entity() {

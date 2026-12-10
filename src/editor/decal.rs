@@ -182,6 +182,10 @@ impl FeatureTrait for EditorDecal {
         vec![&self.location]
     }
 
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        vec![&mut self.location]
+    }
+
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> {
         Some(&self.location)
     }
@@ -202,10 +206,7 @@ impl FeatureTrait for EditorDecal {
             1 => b.y,
             _ => b.z,
         });
-        match axis_ref {
-            AxisRef::Absolute(v) => *v = new_world_value,
-            AxisRef::Relative(offset) => *offset = new_world_value - base.unwrap_or(0.0),
-        }
+        axis_ref.set_world(new_world_value, base);
         self.resolved_location[axis as usize] = new_world_value;
         true
     }

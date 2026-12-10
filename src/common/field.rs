@@ -35,6 +35,8 @@ pub enum FieldError {
 #[derive(Debug, Clone)]
 pub struct Field<T> {
     source: String,
+    /// An expression's value from its last [`Field::update`] that succeeded. Not saved.
+    resolved: Option<T>,
     wants: PhantomData<fn() -> T>,
 }
 
@@ -59,7 +61,7 @@ where
 
 impl<T: Wants> Field<T> {
     pub fn new(source: impl Into<String>) -> Self {
-        Field { source: source.into(), wants: PhantomData }
+        Field { source: source.into(), resolved: None, wants: PhantomData }
     }
 
     pub fn of(value: &T) -> Self {
@@ -79,6 +81,41 @@ impl<T: Wants> Field<T> {
             Some(_) => None,
             None => T::literal(&self.source),
         }
+    }
+
+    /// The literal, or the expression's value when it last resolved; `None` for an expression that
+    /// never has.
+    pub fn value(&self) -> Option<T>
+    where
+        T: Clone,
+    {
+        self.literal().or_else(|| self.resolved.clone())
+    }
+
+    /// New text, keeping the last value until the next [`Field::update`], so a feature drawn from it
+    /// does not jump while an expression is typed.
+    pub fn set_source(&mut self, source: impl Into<String>) {
+        self.source = source.into();
+    }
+
+    /// Takes `other`'s last value when both hold the same text, for a copy made through serde,
+    /// which does not carry it.
+    pub fn carry_value(&mut self, other: &Field<T>)
+    where
+        T: Clone,
+    {
+        if self.source == other.source {
+            self.resolved = other.resolved.clone();
+        }
+    }
+
+    /// Resolves it and keeps the value. On an error the value from before stays.
+    pub fn update(&mut self, env: &impl Env) -> Result<(), FieldError> {
+        let value = self.resolve(env)?;
+        if self.expression().is_some() {
+            self.resolved = Some(value);
+        }
+        Ok(())
     }
 
     /// None for a literal or an expression that does not parse.

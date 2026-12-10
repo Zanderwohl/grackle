@@ -122,6 +122,10 @@ impl FeatureTrait for EditorBlock {
         self.volume.point_refs()
     }
 
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        self.volume.point_refs_mut()
+    }
+
     fn own_bases(&self, point_ref_key: &str) -> Vec<(String, Vec3)> {
         self.volume.own_bases(point_ref_key)
     }

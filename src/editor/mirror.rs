@@ -387,6 +387,10 @@ fn mirrored_copy(
     }
     let value = serde_json::to_value(source.object()).ok()?;
     let mut copy: Box<dyn FeatureTrait> = serde_json::from_value(value).ok()?;
+    // An expression's value is not serialized, so the copy would stand at 0.
+    for (to, from) in copy.point_refs_mut().into_iter().zip(source.object().point_refs()) {
+        to.carry_values(from);
+    }
     COPYING.with_borrow_mut(|copying| copying.push(source.id()));
     copy.resolve_references(features);
     COPYING.with_borrow_mut(|copying| copying.pop());
@@ -764,6 +768,10 @@ impl FeatureTrait for Mirror {
 
     fn point_refs(&self) -> Vec<&PointRef> {
         vec![&self.center]
+    }
+
+    fn point_refs_mut(&mut self) -> Vec<&mut PointRef> {
+        vec![&mut self.center]
     }
 
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> {
