@@ -187,7 +187,7 @@ Grackle, shared
 - [x] `expression.error.*` lang keys and the `ErrorKind` mapping.
 
 Map editor
-- [ ] `FeatureTimeline` ordering on birdbrain's `Plan`.
+- [x] `FeatureTimeline` ordering on birdbrain's `Plan`.
 - [ ] `FeatureTrait::fields` and its counting test.
 - [ ] The Variables feature, its inspector table and row reordering.
 - [ ] `resolve_all` through a `BestEffort` `Store`; a failed field keeps the

@@ -265,7 +265,7 @@ pub struct EditEvent {
     pub entity: Entity,
 }
 
-#[derive(Serialize, Deserialize, Eq, PartialEq, Debug, Clone, Copy)]
+#[derive(Serialize, Deserialize, Eq, PartialEq, Ord, PartialOrd, Debug, Clone, Copy)]
 #[derive(Hash)]
 pub struct FeatureId {
     _id: u64,
@@ -438,27 +438,25 @@ impl FeatureTimeline {
         self.forget_a_missing_bar();
     }
 
+    /// The list as birdbrain orders it: each feature a node depending on its parents.
+    pub fn plan(&self) -> birdbrain::Plan<FeatureId> {
+        let nodes = self.feature_order.iter().map(|&id| {
+            let parents = self.features.get(&id).map(Feature::parents).unwrap_or_default();
+            birdbrain::Node::new(id).depending_on(parents)
+        });
+        birdbrain::Plan::new(nodes).expect("a feature id is in the list once")
+    }
+
     pub fn dependants(&self, id: FeatureId) -> Vec<FeatureId> {
-        self.feature_order
-            .iter()
-            .copied()
-            .filter(|candidate| self.features.get(candidate).is_some_and(|f| f.parents().contains(&id)))
-            .collect()
+        self.plan().dependants(&id)
     }
 
     /// The legal range for a move, and the parents and dependants that bound it.
     pub fn reorder_bounds(&self, id: FeatureId) -> Option<(std::ops::RangeInclusive<usize>, Vec<FeatureId>)> {
-        let position = |target: FeatureId| self.feature_order.iter().position(|candidate| *candidate == target);
-        let at = position(id)?;
-        let parents = self.features.get(&id)?.parents();
-        let dependants = self.dependants(id);
-        let legal = reorder::legal_range(
-            self.feature_order.len(),
-            at,
-            parents.iter().copied().filter_map(position),
-            dependants.iter().copied().filter_map(position),
-        );
-        Some((legal, parents.into_iter().chain(dependants).collect()))
+        let plan = self.plan();
+        let legal = plan.legal_range(&id)?;
+        let pins = plan.get(&id)?.deps.iter().copied().chain(plan.dependants(&id)).collect();
+        Some((legal, pins))
     }
 
     /// Clamped rather than refused, so a drag stops at the last legal place. The bar stays between the
@@ -593,18 +591,8 @@ impl FeatureTimeline {
         });
     }
 
-    /// In list order, which is parents first: a feature can only name features above it.
     fn with_descendants(&self, roots: impl IntoIterator<Item = FeatureId>) -> Vec<FeatureId> {
-        let mut reached: HashSet<FeatureId> = roots.into_iter().collect();
-        self.feature_order
-            .iter()
-            .copied()
-            .filter(|id| {
-                reached.contains(id)
-                    || self.features.get(id).is_some_and(|feature| feature.parents().iter().any(|p| reached.contains(p)))
-                        && reached.insert(*id)
-            })
-            .collect()
+        self.plan().downstream(roots)
     }
 
     pub fn selection_affected(&self) -> Option<&[FeatureId]> {
@@ -887,7 +875,10 @@ impl FeatureTimeline {
         self.refresh_selection();
     }
 
+    /// Follows readers whatever their place, so a list out of order still refreshes everything
+    /// built on `root`.
     fn queue_refresh_for_feature_and_descendants(&mut self, root: FeatureId) {
+        let readers = self.plan().readers();
         let mut stack = vec![root];
         let mut visited: HashSet<FeatureId> = HashSet::new();
 
@@ -904,11 +895,7 @@ impl FeatureTimeline {
                 self.features.insert(current, feature);
             }
 
-            for (child_id, child) in self.features.iter() {
-                if child.parents().contains(&current) {
-                    stack.push(*child_id);
-                }
-            }
+            stack.extend(readers.get(&current).into_iter().flatten().copied());
         }
     }
 
