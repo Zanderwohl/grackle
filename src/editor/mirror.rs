@@ -397,7 +397,7 @@ fn mirrored_copy(
     for (to, from) in to.zip(&from) {
         to.carry_from(*from);
     }
-    let own = source.object().point_refs().len() * 3;
+    let own: usize = source.object().point_refs().iter().map(|point| point.fields().len()).sum();
     for (to, from) in copy.own_fields_mut().into_iter().zip(from.iter().skip(own)) {
         to.carry_from(*from);
     }
@@ -730,6 +730,18 @@ impl FeatureTrait for Mirror {
             }
         }
         keys
+    }
+
+    /// A copy's points are read under its source's name and its image's number as the inspector
+    /// shows it: `hall[1].min`.
+    fn member_chain(&self, key: &str) -> Option<Vec<birdbrain::Member>> {
+        if key.is_empty() {
+            return crate::editor::editable::key_chain(key);
+        }
+        let (copy, rest) = self.copy_for_key(key)?;
+        let mut chain = vec![birdbrain::Member::Name(copy.label.clone()), birdbrain::Member::Index(copy.image as u32 + 1)];
+        chain.extend(copy.object.member_chain(rest)?);
+        Some(chain)
     }
 
     fn point_label(&self, key: &str) -> Option<String> {

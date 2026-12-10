@@ -23,6 +23,7 @@ Blueprint(
             sky: 600.0,
         ),
         music: [],
+        postcards: (None, None, None),
     ),
     next_id: 215,
     features: [
@@ -30,7 +31,7 @@ Blueprint(
             id: FeatureId(
                 _id: 0,
             ),
-            name: Some("Map Origin"),
+            name: "Map Origin",
             object: {
                 "global_point": GlobalPoint(
                     location: PointRef(
@@ -47,7 +48,7 @@ Blueprint(
             id: FeatureId(
                 _id: 1,
             ),
-            name: Some("Plaza"),
+            name: "Plaza",
             object: {
                 "footprint_room": FootprintRoom(
                     origin: PointRef(
@@ -243,7 +244,7 @@ Blueprint(
             id: FeatureId(
                 _id: 2,
             ),
-            name: Some("Water Tower"),
+            name: "Water Tower",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -272,7 +273,7 @@ Blueprint(
             id: FeatureId(
                 _id: 3,
             ),
-            name: Some("Pump House"),
+            name: "Pump House",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -301,7 +302,7 @@ Blueprint(
             id: FeatureId(
                 _id: 4,
             ),
-            name: Some("Plaza Pillar -12 +1"),
+            name: "Plaza Pillar -12 +1",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -330,7 +331,7 @@ Blueprint(
             id: FeatureId(
                 _id: 5,
             ),
-            name: Some("Plaza Pillar -12 +5"),
+            name: "Plaza Pillar -12 +5",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -359,7 +360,7 @@ Blueprint(
             id: FeatureId(
                 _id: 6,
             ),
-            name: Some("Plaza Pillar -2 +11"),
+            name: "Plaza Pillar -2 +11",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -388,7 +389,7 @@ Blueprint(
             id: FeatureId(
                 _id: 7,
             ),
-            name: Some("Plaza Pillar -9 -6"),
+            name: "Plaza Pillar -9 -6",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -417,7 +418,7 @@ Blueprint(
             id: FeatureId(
                 _id: 8,
             ),
-            name: Some("Dais"),
+            name: "Dais",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -446,7 +447,7 @@ Blueprint(
             id: FeatureId(
                 _id: 9,
             ),
-            name: Some("Dais North Step"),
+            name: "Dais North Step",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -475,7 +476,7 @@ Blueprint(
             id: FeatureId(
                 _id: 10,
             ),
-            name: Some("Dais South Step"),
+            name: "Dais South Step",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -504,7 +505,7 @@ Blueprint(
             id: FeatureId(
                 _id: 11,
             ),
-            name: Some("Plaza Low Wall East"),
+            name: "Plaza Low Wall East",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -533,7 +534,7 @@ Blueprint(
             id: FeatureId(
                 _id: 12,
             ),
-            name: Some("Arcade Screen"),
+            name: "Arcade Screen",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -562,7 +563,7 @@ Blueprint(
             id: FeatureId(
                 _id: 13,
             ),
-            name: Some("Plaza Crates"),
+            name: "Plaza Crates",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -591,7 +592,7 @@ Blueprint(
             id: FeatureId(
                 _id: 14,
             ),
-            name: Some("Cistern Stairwell"),
+            name: "Cistern Stairwell",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -623,7 +624,7 @@ Blueprint(
             id: FeatureId(
                 _id: 15,
             ),
-            name: Some("Cistern Stairwell Step 1"),
+            name: "Cistern Stairwell Step 1",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -652,7 +653,7 @@ Blueprint(
             id: FeatureId(
                 _id: 16,
             ),
-            name: Some("Cistern Stairwell Step 2"),
+            name: "Cistern Stairwell Step 2",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -681,7 +682,7 @@ Blueprint(
             id: FeatureId(
                 _id: 17,
             ),
-            name: Some("Cistern Stairwell Step 3"),
+            name: "Cistern Stairwell Step 3",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -710,7 +711,7 @@ Blueprint(
             id: FeatureId(
                 _id: 18,
             ),
-            name: Some("Cistern Stairwell Step 4"),
+            name: "Cistern Stairwell Step 4",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -739,7 +740,7 @@ Blueprint(
             id: FeatureId(
                 _id: 19,
             ),
-            name: Some("Cistern Stairwell Step 5"),
+            name: "Cistern Stairwell Step 5",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -768,7 +769,7 @@ Blueprint(
             id: FeatureId(
                 _id: 20,
             ),
-            name: Some("Cistern Stairwell Step 6"),
+            name: "Cistern Stairwell Step 6",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -797,7 +798,7 @@ Blueprint(
             id: FeatureId(
                 _id: 21,
             ),
-            name: Some("Cistern Stairwell Step 7"),
+            name: "Cistern Stairwell Step 7",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -826,7 +827,7 @@ Blueprint(
             id: FeatureId(
                 _id: 22,
             ),
-            name: Some("Cistern Stairwell Step 8"),
+            name: "Cistern Stairwell Step 8",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -855,7 +856,7 @@ Blueprint(
             id: FeatureId(
                 _id: 23,
             ),
-            name: Some("Cistern Stairwell Step 9"),
+            name: "Cistern Stairwell Step 9",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -884,7 +885,7 @@ Blueprint(
             id: FeatureId(
                 _id: 24,
             ),
-            name: Some("Cistern Stairwell Step 10"),
+            name: "Cistern Stairwell Step 10",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -913,7 +914,7 @@ Blueprint(
             id: FeatureId(
                 _id: 25,
             ),
-            name: Some("Cistern Stairwell Step 11"),
+            name: "Cistern Stairwell Step 11",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -942,7 +943,7 @@ Blueprint(
             id: FeatureId(
                 _id: 26,
             ),
-            name: Some("Stairwell Rail West"),
+            name: "Stairwell Rail West",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -971,7 +972,7 @@ Blueprint(
             id: FeatureId(
                 _id: 27,
             ),
-            name: Some("Stairwell Rail East"),
+            name: "Stairwell Rail East",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1000,7 +1001,7 @@ Blueprint(
             id: FeatureId(
                 _id: 28,
             ),
-            name: Some("Stairwell Rail North"),
+            name: "Stairwell Rail North",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1029,7 +1030,7 @@ Blueprint(
             id: FeatureId(
                 _id: 29,
             ),
-            name: Some("Cistern"),
+            name: "Cistern",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1061,7 +1062,7 @@ Blueprint(
             id: FeatureId(
                 _id: 30,
             ),
-            name: Some("Cistern Pillar -1 -4"),
+            name: "Cistern Pillar -1 -4",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1090,7 +1091,7 @@ Blueprint(
             id: FeatureId(
                 _id: 31,
             ),
-            name: Some("Cistern Pillar -1 +2"),
+            name: "Cistern Pillar -1 +2",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1119,7 +1120,7 @@ Blueprint(
             id: FeatureId(
                 _id: 32,
             ),
-            name: Some("Cistern Pillar -1 +7"),
+            name: "Cistern Pillar -1 +7",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1148,7 +1149,7 @@ Blueprint(
             id: FeatureId(
                 _id: 33,
             ),
-            name: Some("Cistern Pillar +4 -4"),
+            name: "Cistern Pillar +4 -4",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1177,7 +1178,7 @@ Blueprint(
             id: FeatureId(
                 _id: 34,
             ),
-            name: Some("Cistern Pillar +4 +2"),
+            name: "Cistern Pillar +4 +2",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1206,7 +1207,7 @@ Blueprint(
             id: FeatureId(
                 _id: 35,
             ),
-            name: Some("Cistern Pillar +4 +7"),
+            name: "Cistern Pillar +4 +7",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1235,7 +1236,7 @@ Blueprint(
             id: FeatureId(
                 _id: 36,
             ),
-            name: Some("Garden Tunnel"),
+            name: "Garden Tunnel",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1267,7 +1268,7 @@ Blueprint(
             id: FeatureId(
                 _id: 37,
             ),
-            name: Some("Garden Stairwell"),
+            name: "Garden Stairwell",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1299,7 +1300,7 @@ Blueprint(
             id: FeatureId(
                 _id: 38,
             ),
-            name: Some("Garden Stairwell Step 1"),
+            name: "Garden Stairwell Step 1",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1328,7 +1329,7 @@ Blueprint(
             id: FeatureId(
                 _id: 39,
             ),
-            name: Some("Garden Stairwell Step 2"),
+            name: "Garden Stairwell Step 2",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1357,7 +1358,7 @@ Blueprint(
             id: FeatureId(
                 _id: 40,
             ),
-            name: Some("Garden Stairwell Step 3"),
+            name: "Garden Stairwell Step 3",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1386,7 +1387,7 @@ Blueprint(
             id: FeatureId(
                 _id: 41,
             ),
-            name: Some("Garden Stairwell Step 4"),
+            name: "Garden Stairwell Step 4",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1415,7 +1416,7 @@ Blueprint(
             id: FeatureId(
                 _id: 42,
             ),
-            name: Some("Garden Stairwell Step 5"),
+            name: "Garden Stairwell Step 5",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1444,7 +1445,7 @@ Blueprint(
             id: FeatureId(
                 _id: 43,
             ),
-            name: Some("Garden Stairwell Step 6"),
+            name: "Garden Stairwell Step 6",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1473,7 +1474,7 @@ Blueprint(
             id: FeatureId(
                 _id: 44,
             ),
-            name: Some("Garden Stairwell Step 7"),
+            name: "Garden Stairwell Step 7",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1502,7 +1503,7 @@ Blueprint(
             id: FeatureId(
                 _id: 45,
             ),
-            name: Some("Garden Stairwell Step 8"),
+            name: "Garden Stairwell Step 8",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1531,7 +1532,7 @@ Blueprint(
             id: FeatureId(
                 _id: 46,
             ),
-            name: Some("Garden Stairwell Step 9"),
+            name: "Garden Stairwell Step 9",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1560,7 +1561,7 @@ Blueprint(
             id: FeatureId(
                 _id: 47,
             ),
-            name: Some("Garden Stairwell Step 10"),
+            name: "Garden Stairwell Step 10",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1589,7 +1590,7 @@ Blueprint(
             id: FeatureId(
                 _id: 48,
             ),
-            name: Some("Garden Stairwell Step 11"),
+            name: "Garden Stairwell Step 11",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1618,7 +1619,7 @@ Blueprint(
             id: FeatureId(
                 _id: 49,
             ),
-            name: Some("Garden Rail West"),
+            name: "Garden Rail West",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1647,7 +1648,7 @@ Blueprint(
             id: FeatureId(
                 _id: 50,
             ),
-            name: Some("Garden Rail East"),
+            name: "Garden Rail East",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1676,7 +1677,7 @@ Blueprint(
             id: FeatureId(
                 _id: 51,
             ),
-            name: Some("Garden Rail South"),
+            name: "Garden Rail South",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -1705,7 +1706,7 @@ Blueprint(
             id: FeatureId(
                 _id: 52,
             ),
-            name: Some("Canal Tunnel West"),
+            name: "Canal Tunnel West",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1737,7 +1738,7 @@ Blueprint(
             id: FeatureId(
                 _id: 53,
             ),
-            name: Some("Canal Tunnel Jog"),
+            name: "Canal Tunnel Jog",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1769,7 +1770,7 @@ Blueprint(
             id: FeatureId(
                 _id: 54,
             ),
-            name: Some("Canal Tunnel Nook Door"),
+            name: "Canal Tunnel Nook Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1801,7 +1802,7 @@ Blueprint(
             id: FeatureId(
                 _id: 55,
             ),
-            name: Some("Canal Tunnel Nook"),
+            name: "Canal Tunnel Nook",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1833,7 +1834,7 @@ Blueprint(
             id: FeatureId(
                 _id: 56,
             ),
-            name: Some("Canal Tunnel East"),
+            name: "Canal Tunnel East",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1865,7 +1866,7 @@ Blueprint(
             id: FeatureId(
                 _id: 57,
             ),
-            name: Some("Canal"),
+            name: "Canal",
             object: {
                 "footprint_room": FootprintRoom(
                     origin: PointRef(
@@ -2137,7 +2138,7 @@ Blueprint(
             id: FeatureId(
                 _id: 58,
             ),
-            name: Some("North Sluice"),
+            name: "North Sluice",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2166,7 +2167,7 @@ Blueprint(
             id: FeatureId(
                 _id: 59,
             ),
-            name: Some("South Sluice"),
+            name: "South Sluice",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2195,7 +2196,7 @@ Blueprint(
             id: FeatureId(
                 _id: 60,
             ),
-            name: Some("Upper Middle Sluice"),
+            name: "Upper Middle Sluice",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2224,7 +2225,7 @@ Blueprint(
             id: FeatureId(
                 _id: 61,
             ),
-            name: Some("Middle Sluice"),
+            name: "Middle Sluice",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2253,7 +2254,7 @@ Blueprint(
             id: FeatureId(
                 _id: 62,
             ),
-            name: Some("Canal North Nook Door"),
+            name: "Canal North Nook Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2285,7 +2286,7 @@ Blueprint(
             id: FeatureId(
                 _id: 63,
             ),
-            name: Some("Canal North Nook"),
+            name: "Canal North Nook",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2317,7 +2318,7 @@ Blueprint(
             id: FeatureId(
                 _id: 64,
             ),
-            name: Some("Spawn Tunnel"),
+            name: "Spawn Tunnel",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2349,7 +2350,7 @@ Blueprint(
             id: FeatureId(
                 _id: 65,
             ),
-            name: Some("Tunnel Nook Door"),
+            name: "Tunnel Nook Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2381,7 +2382,7 @@ Blueprint(
             id: FeatureId(
                 _id: 66,
             ),
-            name: Some("Tunnel Nook"),
+            name: "Tunnel Nook",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2413,7 +2414,7 @@ Blueprint(
             id: FeatureId(
                 _id: 67,
             ),
-            name: Some("Garden"),
+            name: "Garden",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2445,7 +2446,7 @@ Blueprint(
             id: FeatureId(
                 _id: 68,
             ),
-            name: Some("Garden Gate South"),
+            name: "Garden Gate South",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2477,7 +2478,7 @@ Blueprint(
             id: FeatureId(
                 _id: 69,
             ),
-            name: Some("Garden Gate Cross"),
+            name: "Garden Gate Cross",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2509,7 +2510,7 @@ Blueprint(
             id: FeatureId(
                 _id: 70,
             ),
-            name: Some("Garden Gate North"),
+            name: "Garden Gate North",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2541,7 +2542,7 @@ Blueprint(
             id: FeatureId(
                 _id: 71,
             ),
-            name: Some("Hedge North West"),
+            name: "Hedge North West",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2570,7 +2571,7 @@ Blueprint(
             id: FeatureId(
                 _id: 72,
             ),
-            name: Some("Hedge North"),
+            name: "Hedge North",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2599,7 +2600,7 @@ Blueprint(
             id: FeatureId(
                 _id: 73,
             ),
-            name: Some("Hedge Middle"),
+            name: "Hedge Middle",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2628,7 +2629,7 @@ Blueprint(
             id: FeatureId(
                 _id: 74,
             ),
-            name: Some("Hedge East"),
+            name: "Hedge East",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2657,7 +2658,7 @@ Blueprint(
             id: FeatureId(
                 _id: 75,
             ),
-            name: Some("Hedge North East"),
+            name: "Hedge North East",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2686,7 +2687,7 @@ Blueprint(
             id: FeatureId(
                 _id: 76,
             ),
-            name: Some("Hedge Gate Screen"),
+            name: "Hedge Gate Screen",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2715,7 +2716,7 @@ Blueprint(
             id: FeatureId(
                 _id: 77,
             ),
-            name: Some("Hedge South East"),
+            name: "Hedge South East",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2744,7 +2745,7 @@ Blueprint(
             id: FeatureId(
                 _id: 78,
             ),
-            name: Some("Canal Steps Door"),
+            name: "Canal Steps Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2776,7 +2777,7 @@ Blueprint(
             id: FeatureId(
                 _id: 79,
             ),
-            name: Some("Canal Steps Landing"),
+            name: "Canal Steps Landing",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2805,7 +2806,7 @@ Blueprint(
             id: FeatureId(
                 _id: 80,
             ),
-            name: Some("Canal Steps Step 1"),
+            name: "Canal Steps Step 1",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2834,7 +2835,7 @@ Blueprint(
             id: FeatureId(
                 _id: 81,
             ),
-            name: Some("Canal Steps Step 2"),
+            name: "Canal Steps Step 2",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2863,7 +2864,7 @@ Blueprint(
             id: FeatureId(
                 _id: 82,
             ),
-            name: Some("Canal Steps Step 3"),
+            name: "Canal Steps Step 3",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2892,7 +2893,7 @@ Blueprint(
             id: FeatureId(
                 _id: 83,
             ),
-            name: Some("Canal Steps Step 4"),
+            name: "Canal Steps Step 4",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2921,7 +2922,7 @@ Blueprint(
             id: FeatureId(
                 _id: 84,
             ),
-            name: Some("Canal Steps Step 5"),
+            name: "Canal Steps Step 5",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2950,7 +2951,7 @@ Blueprint(
             id: FeatureId(
                 _id: 85,
             ),
-            name: Some("Canal Steps Step 6"),
+            name: "Canal Steps Step 6",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -2979,7 +2980,7 @@ Blueprint(
             id: FeatureId(
                 _id: 86,
             ),
-            name: Some("Canal Steps Step 7"),
+            name: "Canal Steps Step 7",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3008,7 +3009,7 @@ Blueprint(
             id: FeatureId(
                 _id: 87,
             ),
-            name: Some("Canal Steps Step 8"),
+            name: "Canal Steps Step 8",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3037,7 +3038,7 @@ Blueprint(
             id: FeatureId(
                 _id: 88,
             ),
-            name: Some("Canal Steps Step 9"),
+            name: "Canal Steps Step 9",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3066,7 +3067,7 @@ Blueprint(
             id: FeatureId(
                 _id: 89,
             ),
-            name: Some("Canal Steps Step 10"),
+            name: "Canal Steps Step 10",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3095,7 +3096,7 @@ Blueprint(
             id: FeatureId(
                 _id: 90,
             ),
-            name: Some("Canal Steps Step 11"),
+            name: "Canal Steps Step 11",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3124,7 +3125,7 @@ Blueprint(
             id: FeatureId(
                 _id: 91,
             ),
-            name: Some("Warehouse"),
+            name: "Warehouse",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3156,7 +3157,7 @@ Blueprint(
             id: FeatureId(
                 _id: 92,
             ),
-            name: Some("Mezzanine North"),
+            name: "Mezzanine North",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3185,7 +3186,7 @@ Blueprint(
             id: FeatureId(
                 _id: 93,
             ),
-            name: Some("Mezzanine West"),
+            name: "Mezzanine West",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3214,7 +3215,7 @@ Blueprint(
             id: FeatureId(
                 _id: 94,
             ),
-            name: Some("Mezzanine Step 1"),
+            name: "Mezzanine Step 1",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3243,7 +3244,7 @@ Blueprint(
             id: FeatureId(
                 _id: 95,
             ),
-            name: Some("Mezzanine Step 2"),
+            name: "Mezzanine Step 2",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3272,7 +3273,7 @@ Blueprint(
             id: FeatureId(
                 _id: 96,
             ),
-            name: Some("Mezzanine Step 3"),
+            name: "Mezzanine Step 3",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3301,7 +3302,7 @@ Blueprint(
             id: FeatureId(
                 _id: 97,
             ),
-            name: Some("Mezzanine Step 4"),
+            name: "Mezzanine Step 4",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3330,7 +3331,7 @@ Blueprint(
             id: FeatureId(
                 _id: 98,
             ),
-            name: Some("Mezzanine Step 5"),
+            name: "Mezzanine Step 5",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3359,7 +3360,7 @@ Blueprint(
             id: FeatureId(
                 _id: 99,
             ),
-            name: Some("Mezzanine Step 6"),
+            name: "Mezzanine Step 6",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3388,7 +3389,7 @@ Blueprint(
             id: FeatureId(
                 _id: 100,
             ),
-            name: Some("Mezzanine Step 7"),
+            name: "Mezzanine Step 7",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3417,7 +3418,7 @@ Blueprint(
             id: FeatureId(
                 _id: 101,
             ),
-            name: Some("Mezzanine Step 8"),
+            name: "Mezzanine Step 8",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3446,7 +3447,7 @@ Blueprint(
             id: FeatureId(
                 _id: 102,
             ),
-            name: Some("Mezzanine Step 9"),
+            name: "Mezzanine Step 9",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3475,7 +3476,7 @@ Blueprint(
             id: FeatureId(
                 _id: 103,
             ),
-            name: Some("Mezzanine Landing"),
+            name: "Mezzanine Landing",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3504,7 +3505,7 @@ Blueprint(
             id: FeatureId(
                 _id: 104,
             ),
-            name: Some("Mezzanine Wall"),
+            name: "Mezzanine Wall",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3533,7 +3534,7 @@ Blueprint(
             id: FeatureId(
                 _id: 105,
             ),
-            name: Some("Mezzanine Partition"),
+            name: "Mezzanine Partition",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3562,7 +3563,7 @@ Blueprint(
             id: FeatureId(
                 _id: 106,
             ),
-            name: Some("Warehouse Shelf"),
+            name: "Warehouse Shelf",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3591,7 +3592,7 @@ Blueprint(
             id: FeatureId(
                 _id: 107,
             ),
-            name: Some("Warehouse Crates North"),
+            name: "Warehouse Crates North",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3620,7 +3621,7 @@ Blueprint(
             id: FeatureId(
                 _id: 108,
             ),
-            name: Some("Warehouse Crates South"),
+            name: "Warehouse Crates South",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -3649,7 +3650,7 @@ Blueprint(
             id: FeatureId(
                 _id: 109,
             ),
-            name: Some("Office Door"),
+            name: "Office Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3681,7 +3682,7 @@ Blueprint(
             id: FeatureId(
                 _id: 110,
             ),
-            name: Some("Office"),
+            name: "Office",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3713,7 +3714,7 @@ Blueprint(
             id: FeatureId(
                 _id: 111,
             ),
-            name: Some("Garden Lane West"),
+            name: "Garden Lane West",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3745,7 +3746,7 @@ Blueprint(
             id: FeatureId(
                 _id: 112,
             ),
-            name: Some("Lane Nook Door"),
+            name: "Lane Nook Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3777,7 +3778,7 @@ Blueprint(
             id: FeatureId(
                 _id: 113,
             ),
-            name: Some("Lane Nook"),
+            name: "Lane Nook",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3809,7 +3810,7 @@ Blueprint(
             id: FeatureId(
                 _id: 114,
             ),
-            name: Some("Garden Lane East"),
+            name: "Garden Lane East",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3841,7 +3842,7 @@ Blueprint(
             id: FeatureId(
                 _id: 115,
             ),
-            name: Some("Arcade North"),
+            name: "Arcade North",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3873,7 +3874,7 @@ Blueprint(
             id: FeatureId(
                 _id: 116,
             ),
-            name: Some("Arcade South"),
+            name: "Arcade South",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3905,7 +3906,7 @@ Blueprint(
             id: FeatureId(
                 _id: 117,
             ),
-            name: Some("Market Link"),
+            name: "Market Link",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3937,7 +3938,7 @@ Blueprint(
             id: FeatureId(
                 _id: 118,
             ),
-            name: Some("Loading Passage North"),
+            name: "Loading Passage North",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -3969,7 +3970,7 @@ Blueprint(
             id: FeatureId(
                 _id: 119,
             ),
-            name: Some("Loading Nook Door"),
+            name: "Loading Nook Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4001,7 +4002,7 @@ Blueprint(
             id: FeatureId(
                 _id: 120,
             ),
-            name: Some("Loading Nook"),
+            name: "Loading Nook",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4033,7 +4034,7 @@ Blueprint(
             id: FeatureId(
                 _id: 121,
             ),
-            name: Some("Loading Passage Jog"),
+            name: "Loading Passage Jog",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4065,7 +4066,7 @@ Blueprint(
             id: FeatureId(
                 _id: 122,
             ),
-            name: Some("Loading Passage South"),
+            name: "Loading Passage South",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4097,7 +4098,7 @@ Blueprint(
             id: FeatureId(
                 _id: 123,
             ),
-            name: Some("Market"),
+            name: "Market",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4129,7 +4130,7 @@ Blueprint(
             id: FeatureId(
                 _id: 124,
             ),
-            name: Some("Market Gate"),
+            name: "Market Gate",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4161,7 +4162,7 @@ Blueprint(
             id: FeatureId(
                 _id: 125,
             ),
-            name: Some("Market Wall West"),
+            name: "Market Wall West",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4190,7 +4191,7 @@ Blueprint(
             id: FeatureId(
                 _id: 126,
             ),
-            name: Some("Market Wall East"),
+            name: "Market Wall East",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4219,7 +4220,7 @@ Blueprint(
             id: FeatureId(
                 _id: 127,
             ),
-            name: Some("Market Stall West"),
+            name: "Market Stall West",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4248,7 +4249,7 @@ Blueprint(
             id: FeatureId(
                 _id: 128,
             ),
-            name: Some("Market Stall Middle"),
+            name: "Market Stall Middle",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4277,7 +4278,7 @@ Blueprint(
             id: FeatureId(
                 _id: 129,
             ),
-            name: Some("Market Nook Door"),
+            name: "Market Nook Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4309,7 +4310,7 @@ Blueprint(
             id: FeatureId(
                 _id: 130,
             ),
-            name: Some("Market Nook"),
+            name: "Market Nook",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4341,7 +4342,7 @@ Blueprint(
             id: FeatureId(
                 _id: 131,
             ),
-            name: Some("Yard"),
+            name: "Yard",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4373,7 +4374,7 @@ Blueprint(
             id: FeatureId(
                 _id: 132,
             ),
-            name: Some("Yard Gate"),
+            name: "Yard Gate",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4405,7 +4406,7 @@ Blueprint(
             id: FeatureId(
                 _id: 133,
             ),
-            name: Some("Yard Screen"),
+            name: "Yard Screen",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4434,7 +4435,7 @@ Blueprint(
             id: FeatureId(
                 _id: 134,
             ),
-            name: Some("Tower"),
+            name: "Tower",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4463,7 +4464,7 @@ Blueprint(
             id: FeatureId(
                 _id: 135,
             ),
-            name: Some("Tower Parapet"),
+            name: "Tower Parapet",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4492,7 +4493,7 @@ Blueprint(
             id: FeatureId(
                 _id: 136,
             ),
-            name: Some("Tower Step 1"),
+            name: "Tower Step 1",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4521,7 +4522,7 @@ Blueprint(
             id: FeatureId(
                 _id: 137,
             ),
-            name: Some("Tower Step 2"),
+            name: "Tower Step 2",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4550,7 +4551,7 @@ Blueprint(
             id: FeatureId(
                 _id: 138,
             ),
-            name: Some("Tower Step 3"),
+            name: "Tower Step 3",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4579,7 +4580,7 @@ Blueprint(
             id: FeatureId(
                 _id: 139,
             ),
-            name: Some("Tower Step 4"),
+            name: "Tower Step 4",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4608,7 +4609,7 @@ Blueprint(
             id: FeatureId(
                 _id: 140,
             ),
-            name: Some("Tower Step 5"),
+            name: "Tower Step 5",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4637,7 +4638,7 @@ Blueprint(
             id: FeatureId(
                 _id: 141,
             ),
-            name: Some("Tower Step 6"),
+            name: "Tower Step 6",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4666,7 +4667,7 @@ Blueprint(
             id: FeatureId(
                 _id: 142,
             ),
-            name: Some("Tower Step 7"),
+            name: "Tower Step 7",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4695,7 +4696,7 @@ Blueprint(
             id: FeatureId(
                 _id: 143,
             ),
-            name: Some("Tower Step 8"),
+            name: "Tower Step 8",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4724,7 +4725,7 @@ Blueprint(
             id: FeatureId(
                 _id: 144,
             ),
-            name: Some("Tower Step 9"),
+            name: "Tower Step 9",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4753,7 +4754,7 @@ Blueprint(
             id: FeatureId(
                 _id: 145,
             ),
-            name: Some("Tower Step 10"),
+            name: "Tower Step 10",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4782,7 +4783,7 @@ Blueprint(
             id: FeatureId(
                 _id: 146,
             ),
-            name: Some("Tower Step 11"),
+            name: "Tower Step 11",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4811,7 +4812,7 @@ Blueprint(
             id: FeatureId(
                 _id: 147,
             ),
-            name: Some("Tower Step 12"),
+            name: "Tower Step 12",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4840,7 +4841,7 @@ Blueprint(
             id: FeatureId(
                 _id: 148,
             ),
-            name: Some("Canal Yard Door"),
+            name: "Canal Yard Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -4872,7 +4873,7 @@ Blueprint(
             id: FeatureId(
                 _id: 149,
             ),
-            name: Some("Canal Yard Landing"),
+            name: "Canal Yard Landing",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4901,7 +4902,7 @@ Blueprint(
             id: FeatureId(
                 _id: 150,
             ),
-            name: Some("Canal Yard Steps Step 1"),
+            name: "Canal Yard Steps Step 1",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4930,7 +4931,7 @@ Blueprint(
             id: FeatureId(
                 _id: 151,
             ),
-            name: Some("Canal Yard Steps Step 2"),
+            name: "Canal Yard Steps Step 2",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4959,7 +4960,7 @@ Blueprint(
             id: FeatureId(
                 _id: 152,
             ),
-            name: Some("Canal Yard Steps Step 3"),
+            name: "Canal Yard Steps Step 3",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -4988,7 +4989,7 @@ Blueprint(
             id: FeatureId(
                 _id: 153,
             ),
-            name: Some("Canal Yard Steps Step 4"),
+            name: "Canal Yard Steps Step 4",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -5017,7 +5018,7 @@ Blueprint(
             id: FeatureId(
                 _id: 154,
             ),
-            name: Some("Canal Yard Steps Step 5"),
+            name: "Canal Yard Steps Step 5",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -5046,7 +5047,7 @@ Blueprint(
             id: FeatureId(
                 _id: 155,
             ),
-            name: Some("Canal Yard Steps Step 6"),
+            name: "Canal Yard Steps Step 6",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -5075,7 +5076,7 @@ Blueprint(
             id: FeatureId(
                 _id: 156,
             ),
-            name: Some("Canal Yard Steps Step 7"),
+            name: "Canal Yard Steps Step 7",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -5104,7 +5105,7 @@ Blueprint(
             id: FeatureId(
                 _id: 157,
             ),
-            name: Some("Canal Yard Steps Step 8"),
+            name: "Canal Yard Steps Step 8",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -5133,7 +5134,7 @@ Blueprint(
             id: FeatureId(
                 _id: 158,
             ),
-            name: Some("Canal Yard Steps Step 9"),
+            name: "Canal Yard Steps Step 9",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -5162,7 +5163,7 @@ Blueprint(
             id: FeatureId(
                 _id: 159,
             ),
-            name: Some("Canal Yard Steps Step 10"),
+            name: "Canal Yard Steps Step 10",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -5191,7 +5192,7 @@ Blueprint(
             id: FeatureId(
                 _id: 160,
             ),
-            name: Some("Canal Yard Steps Step 11"),
+            name: "Canal Yard Steps Step 11",
             object: {
                 "block": EditorBlock(
                     volume: EditorRoom(
@@ -5220,7 +5221,7 @@ Blueprint(
             id: FeatureId(
                 _id: 161,
             ),
-            name: Some("Spawn Office"),
+            name: "Spawn Office",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -5240,7 +5241,7 @@ Blueprint(
             id: FeatureId(
                 _id: 162,
             ),
-            name: Some("Spawn Loading Nook"),
+            name: "Spawn Loading Nook",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -5260,7 +5261,7 @@ Blueprint(
             id: FeatureId(
                 _id: 163,
             ),
-            name: Some("Spawn Canal North"),
+            name: "Spawn Canal North",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -5280,7 +5281,7 @@ Blueprint(
             id: FeatureId(
                 _id: 164,
             ),
-            name: Some("Spawn Lane"),
+            name: "Spawn Lane",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -5300,7 +5301,7 @@ Blueprint(
             id: FeatureId(
                 _id: 165,
             ),
-            name: Some("Spawn Tunnel"),
+            name: "Spawn Tunnel",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -5320,7 +5321,7 @@ Blueprint(
             id: FeatureId(
                 _id: 166,
             ),
-            name: Some("Spawn Market"),
+            name: "Spawn Market",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -5340,7 +5341,7 @@ Blueprint(
             id: FeatureId(
                 _id: 167,
             ),
-            name: Some("Spawn Canal Tunnel"),
+            name: "Spawn Canal Tunnel",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -5360,7 +5361,7 @@ Blueprint(
             id: FeatureId(
                 _id: 168,
             ),
-            name: Some("Spawn Loading"),
+            name: "Spawn Loading",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -5380,6 +5381,7 @@ Blueprint(
             id: FeatureId(
                 _id: 169,
             ),
+            name: "prop_169",
             object: {
                 "prop": Prop(
                     location: PointRef(
@@ -5400,6 +5402,7 @@ Blueprint(
             id: FeatureId(
                 _id: 170,
             ),
+            name: "prop_170",
             object: {
                 "prop": Prop(
                     location: PointRef(
@@ -5420,6 +5423,7 @@ Blueprint(
             id: FeatureId(
                 _id: 171,
             ),
+            name: "prop_171",
             object: {
                 "prop": Prop(
                     location: PointRef(
@@ -5440,6 +5444,7 @@ Blueprint(
             id: FeatureId(
                 _id: 172,
             ),
+            name: "prop_172",
             object: {
                 "prop": Prop(
                     location: PointRef(
@@ -5460,6 +5465,7 @@ Blueprint(
             id: FeatureId(
                 _id: 173,
             ),
+            name: "prop_173",
             object: {
                 "prop": Prop(
                     location: PointRef(
@@ -5480,6 +5486,7 @@ Blueprint(
             id: FeatureId(
                 _id: 174,
             ),
+            name: "prop_174",
             object: {
                 "prop": Prop(
                     location: PointRef(
@@ -5500,6 +5507,7 @@ Blueprint(
             id: FeatureId(
                 _id: 175,
             ),
+            name: "weapon_pickup_175",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5523,6 +5531,7 @@ Blueprint(
             id: FeatureId(
                 _id: 176,
             ),
+            name: "weapon_pickup_176",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5546,6 +5555,7 @@ Blueprint(
             id: FeatureId(
                 _id: 177,
             ),
+            name: "weapon_pickup_177",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5569,6 +5579,7 @@ Blueprint(
             id: FeatureId(
                 _id: 178,
             ),
+            name: "weapon_pickup_178",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5592,6 +5603,7 @@ Blueprint(
             id: FeatureId(
                 _id: 179,
             ),
+            name: "weapon_pickup_179",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5615,6 +5627,7 @@ Blueprint(
             id: FeatureId(
                 _id: 180,
             ),
+            name: "weapon_pickup_180",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5638,6 +5651,7 @@ Blueprint(
             id: FeatureId(
                 _id: 181,
             ),
+            name: "weapon_pickup_181",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5661,6 +5675,7 @@ Blueprint(
             id: FeatureId(
                 _id: 182,
             ),
+            name: "weapon_pickup_182",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5684,6 +5699,7 @@ Blueprint(
             id: FeatureId(
                 _id: 183,
             ),
+            name: "weapon_pickup_183",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5707,6 +5723,7 @@ Blueprint(
             id: FeatureId(
                 _id: 184,
             ),
+            name: "weapon_pickup_184",
             object: {
                 "weapon_pickup": WeaponPickup(
                     location: PointRef(
@@ -5730,6 +5747,7 @@ Blueprint(
             id: FeatureId(
                 _id: 185,
             ),
+            name: "point_light_185",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5751,6 +5769,7 @@ Blueprint(
             id: FeatureId(
                 _id: 186,
             ),
+            name: "point_light_186",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5772,6 +5791,7 @@ Blueprint(
             id: FeatureId(
                 _id: 187,
             ),
+            name: "point_light_187",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5793,6 +5813,7 @@ Blueprint(
             id: FeatureId(
                 _id: 188,
             ),
+            name: "point_light_188",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5814,6 +5835,7 @@ Blueprint(
             id: FeatureId(
                 _id: 189,
             ),
+            name: "point_light_189",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5835,6 +5857,7 @@ Blueprint(
             id: FeatureId(
                 _id: 190,
             ),
+            name: "point_light_190",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5856,6 +5879,7 @@ Blueprint(
             id: FeatureId(
                 _id: 191,
             ),
+            name: "point_light_191",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5877,6 +5901,7 @@ Blueprint(
             id: FeatureId(
                 _id: 192,
             ),
+            name: "point_light_192",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5898,6 +5923,7 @@ Blueprint(
             id: FeatureId(
                 _id: 193,
             ),
+            name: "point_light_193",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5919,6 +5945,7 @@ Blueprint(
             id: FeatureId(
                 _id: 194,
             ),
+            name: "point_light_194",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5940,6 +5967,7 @@ Blueprint(
             id: FeatureId(
                 _id: 195,
             ),
+            name: "point_light_195",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5961,6 +5989,7 @@ Blueprint(
             id: FeatureId(
                 _id: 196,
             ),
+            name: "point_light_196",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -5982,6 +6011,7 @@ Blueprint(
             id: FeatureId(
                 _id: 197,
             ),
+            name: "point_light_197",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6003,6 +6033,7 @@ Blueprint(
             id: FeatureId(
                 _id: 198,
             ),
+            name: "point_light_198",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6024,6 +6055,7 @@ Blueprint(
             id: FeatureId(
                 _id: 199,
             ),
+            name: "point_light_199",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6045,6 +6077,7 @@ Blueprint(
             id: FeatureId(
                 _id: 200,
             ),
+            name: "point_light_200",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6066,6 +6099,7 @@ Blueprint(
             id: FeatureId(
                 _id: 201,
             ),
+            name: "point_light_201",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6087,6 +6121,7 @@ Blueprint(
             id: FeatureId(
                 _id: 202,
             ),
+            name: "point_light_202",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6108,6 +6143,7 @@ Blueprint(
             id: FeatureId(
                 _id: 203,
             ),
+            name: "point_light_203",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6129,6 +6165,7 @@ Blueprint(
             id: FeatureId(
                 _id: 204,
             ),
+            name: "point_light_204",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6150,6 +6187,7 @@ Blueprint(
             id: FeatureId(
                 _id: 205,
             ),
+            name: "point_light_205",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6171,6 +6209,7 @@ Blueprint(
             id: FeatureId(
                 _id: 206,
             ),
+            name: "point_light_206",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6192,6 +6231,7 @@ Blueprint(
             id: FeatureId(
                 _id: 207,
             ),
+            name: "point_light_207",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6213,6 +6253,7 @@ Blueprint(
             id: FeatureId(
                 _id: 208,
             ),
+            name: "point_light_208",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6234,6 +6275,7 @@ Blueprint(
             id: FeatureId(
                 _id: 209,
             ),
+            name: "point_light_209",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6255,6 +6297,7 @@ Blueprint(
             id: FeatureId(
                 _id: 210,
             ),
+            name: "point_light_210",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6276,6 +6319,7 @@ Blueprint(
             id: FeatureId(
                 _id: 211,
             ),
+            name: "point_light_211",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -6297,7 +6341,7 @@ Blueprint(
             id: FeatureId(
                 _id: 212,
             ),
-            name: Some("Plaza Camera"),
+            name: "Plaza Camera",
             object: {
                 "spectator_camera": SpectatorCamera(
                     location: PointRef(
@@ -6328,7 +6372,7 @@ Blueprint(
             id: FeatureId(
                 _id: 213,
             ),
-            name: Some("Canal Camera"),
+            name: "Canal Camera",
             object: {
                 "spectator_camera": SpectatorCamera(
                     location: PointRef(
@@ -6359,7 +6403,7 @@ Blueprint(
             id: FeatureId(
                 _id: 214,
             ),
-            name: Some("Warehouse Camera"),
+            name: "Warehouse Camera",
             object: {
                 "spectator_camera": SpectatorCamera(
                     location: PointRef(
@@ -6385,6 +6429,483 @@ Blueprint(
                     ),
                 ),
             },
+        ),
+    ],
+    requires: [
+        Required(
+            path: "animations/airborne.gpa",
+            hash: "fb3e56894569565c88e189e555c96a23dc5b5a894e85ed540b518e1fcae7d313",
+            size: 15059,
+        ),
+        Required(
+            path: "animations/crouch.gpa",
+            hash: "e1560d52f3fdfb95693db7e0f8d68c99f8c61f649d30c998344495a7d9b7ed12",
+            size: 1834,
+        ),
+        Required(
+            path: "animations/crouch_airborne.gpa",
+            hash: "9393fa008ad8268f0587eb4f22bd2de6046d4ddb232b24a05ea8d39aa182436e",
+            size: 11723,
+        ),
+        Required(
+            path: "animations/crouch_strafe_left.gpa",
+            hash: "7f41f15833f274fe58ddd2959e7e058b6026789993e0fe56b156d46c7b932a69",
+            size: 12822,
+        ),
+        Required(
+            path: "animations/crouch_strafe_right.gpa",
+            hash: "a8cae720622b78fbb6aa7d754eda159ff6e0f304fb19eb89fd82a232e2a5cbf7",
+            size: 12806,
+        ),
+        Required(
+            path: "animations/crouch_walk.gpa",
+            hash: "265794b77d12b14f5fe096a10a9be33192a26f6d494090c3205d8bb7a737fc61",
+            size: 44965,
+        ),
+        Required(
+            path: "animations/crouch_walk_backward.gpa",
+            hash: "eb31ac01938cbd60e968989f0a54162ba789377aa360b057dc5335aa97ad2a7f",
+            size: 44160,
+        ),
+        Required(
+            path: "animations/flinch_back.gpa",
+            hash: "8252eb008a349edd2d58f7ac7a260b62a0f6a9d0f897faacf4c1b6b64517fe67",
+            size: 1070,
+        ),
+        Required(
+            path: "animations/flinch_forward.gpa",
+            hash: "c063d712ac1d826372646db0f99b136f398201171bd147fb1ee4ddd60f556ef5",
+            size: 1071,
+        ),
+        Required(
+            path: "animations/flinch_left.gpa",
+            hash: "20b146750190725640f25fbff8e6f7a683c212cf2e71678eae30ed44a932f0b6",
+            size: 1059,
+        ),
+        Required(
+            path: "animations/flinch_right.gpa",
+            hash: "59758d30ad78c869e78db12d8a48b67fa26c5d7a743837ca52d927b5ccb31031",
+            size: 1059,
+        ),
+        Required(
+            path: "animations/humiliated.gpa",
+            hash: "1daeecbafff8d0f392baaae6d0ddae9474e3b2b4b0de438bfba335400b1de522",
+            size: 1818,
+        ),
+        Required(
+            path: "animations/idle.gpa",
+            hash: "cee41f8d4798b169b123240cd42adff36a6e47eff0e64397499479cff9dc0252",
+            size: 6453,
+        ),
+        Required(
+            path: "animations/pushing_wall.gpa",
+            hash: "154222c3cc9ff106f93f1d396fca17c6392ef36d01717ec5f02f46337afef956",
+            size: 168927,
+        ),
+        Required(
+            path: "animations/raptor/airborne.gpa",
+            hash: "82561708073559426ab3c6a4afd2023aea533463de0c986a0de13635ef884a04",
+            size: 27938,
+        ),
+        Required(
+            path: "animations/raptor/crouch.gpa",
+            hash: "60152cf61b54cda4519ff7ba02d63007c86e241c87d5beb92c0083a265b6ffdf",
+            size: 12940,
+        ),
+        Required(
+            path: "animations/raptor/crouch_airborne.gpa",
+            hash: "ea8ff928c80967125053beb948ad068873aeef6490c5200a05f8986bd252a0e0",
+            size: 23558,
+        ),
+        Required(
+            path: "animations/raptor/crouch_walk.gpa",
+            hash: "6120a65b769f134ff75b11ca6b64c4bbc0f86b2060dad0c49c53f89e0181d9c2",
+            size: 14188,
+        ),
+        Required(
+            path: "animations/raptor/crouch_walk_backward.gpa",
+            hash: "0e114779aa5d26f535a0310b90f19a3d56d524ab56ae81bb30dd99aa34bc3c63",
+            size: 13720,
+        ),
+        Required(
+            path: "animations/raptor/flinch_back.gpa",
+            hash: "4d06c8a4edbd2c608bbc4d3262abd5d2ef20e63031a79f8d465ad56b0290d94e",
+            size: 3732,
+        ),
+        Required(
+            path: "animations/raptor/flinch_forward.gpa",
+            hash: "e63169a97d84ed34649960f90c1262e5ca4f33eae871367e13415b4f5118b24a",
+            size: 3739,
+        ),
+        Required(
+            path: "animations/raptor/flinch_left.gpa",
+            hash: "d0d8e43e3e3617979abdb7867d92e5f0eec4445cf7f99df9a085d4e900c1fdb3",
+            size: 3879,
+        ),
+        Required(
+            path: "animations/raptor/flinch_right.gpa",
+            hash: "a5bcd03959585e0ec66ed8df1e9205efe753b32bb67e5d030be8dbbcb2be20c0",
+            size: 3880,
+        ),
+        Required(
+            path: "animations/raptor/idle.gpa",
+            hash: "83479cb029d83de58858b2c1e5bca7d5098787b8c11c69c3c60605d8ac38b4ad",
+            size: 12905,
+        ),
+        Required(
+            path: "animations/raptor/pushing_wall.gpa",
+            hash: "624e9bc2b12b5308d1b16770d28a64581c14fbd50ac274cbf2e428c61afd2d16",
+            size: 22114,
+        ),
+        Required(
+            path: "animations/raptor/run_backward.gpa",
+            hash: "afbf84cab37ef916b41967007484a15a10e8276233bcacbb0891cca8e3c9bfe7",
+            size: 22247,
+        ),
+        Required(
+            path: "animations/raptor/run_forward.gpa",
+            hash: "cc17080c78a4d1970721a09d1f62feb76d2a5220eb9027c49b650f6bf4d1a631",
+            size: 22113,
+        ),
+        Required(
+            path: "animations/raptor/taunt_lunge.gpa",
+            hash: "aa385a388524246cb7ed350d4a673608d000a3f03f30bd369619b567b31c456c",
+            size: 133177,
+        ),
+        Required(
+            path: "animations/raptor/taunt_wag.gpa",
+            hash: "f014e906130a308ccad27a6ac388695d17e9f93ec08da63a8ac781bcfa43ef66",
+            size: 45043,
+        ),
+        Required(
+            path: "animations/recoil.gpa",
+            hash: "ec3c542c0105103bb8edfd57e154760a53ac34a5b8d267ca8b8df32578bc91b7",
+            size: 1168,
+        ),
+        Required(
+            path: "animations/reload.gpa",
+            hash: "66fb80a93f7c594618a9afd0b72fd8df1d18a5ba949220290e9988ef40ac292c",
+            size: 2355,
+        ),
+        Required(
+            path: "animations/run_backward.gpa",
+            hash: "cee59f6102ef898449c72e2b87a454cf1e4a0853cc86971a21772b28175f7663",
+            size: 171604,
+        ),
+        Required(
+            path: "animations/run_forward.gpa",
+            hash: "523c430224913274079f654099d74b8409cb795c0bfe1ba4f4d24204892499dc",
+            size: 168922,
+        ),
+        Required(
+            path: "animations/strafe_left.gpa",
+            hash: "dfb70735f76ffccf91d4650a57738c0a5f580abb7a24480ce28616641221bdad",
+            size: 15926,
+        ),
+        Required(
+            path: "animations/strafe_right.gpa",
+            hash: "9a0f07a3a64da645dca34c3dcfca33f3280ca87718f723d405f82166dbc9ef74",
+            size: 15908,
+        ),
+        Required(
+            path: "animations/taunt_shadowbox.gpa",
+            hash: "7afce91589087939305e44c56eccb783f7af98e5a1c08424da39f3a8f66c68a1",
+            size: 306473,
+        ),
+        Required(
+            path: "animations/taunt_twirl.gpa",
+            hash: "3499cd8043daf673326f80a41e395df5ef48d97803ea823b12e333eb91736169",
+            size: 88924,
+        ),
+        Required(
+            path: "animations/taunt_wave.gpa",
+            hash: "67a927cb3df5ceaf264e6b5683de6808bd3df1b161cd7e1865c78eceba17036e",
+            size: 160970,
+        ),
+        Required(
+            path: "bodies/civilian.toml",
+            hash: "6893b9367d67b314492b1099707e134febc1456476a6b69b359308af6082b208",
+            size: 566,
+        ),
+        Required(
+            path: "bodies/demoman.toml",
+            hash: "1d8123247f098138029cb35c6d20c9249a3269ea801a975c59ec499118a06622",
+            size: 556,
+        ),
+        Required(
+            path: "bodies/engineer.toml",
+            hash: "b5227bdf92edb8950726b7abab2a0568f760d59d2d01b491106244ae1dc19780",
+            size: 552,
+        ),
+        Required(
+            path: "bodies/heavy.toml",
+            hash: "52f1deb40de5358b0c7bcd8ac718ea552dbdb91406a7bbad3374df57f9adf0d1",
+            size: 552,
+        ),
+        Required(
+            path: "bodies/medic.toml",
+            hash: "6e26df65ae82319f017ef70b7a02e62eae82db8c9fd5908bbce2eed3313819a1",
+            size: 553,
+        ),
+        Required(
+            path: "bodies/mercenary.toml",
+            hash: "56a8de3244e21c8d3ec1af2e69935ee5f98bcfe0756ae4066cbd4ab1d9cbcf59",
+            size: 435,
+        ),
+        Required(
+            path: "bodies/pyro.toml",
+            hash: "7064e23d7d6819b54dfd59a81e6a042dda9cf3bff6c9b3d18c16daef53384ec6",
+            size: 573,
+        ),
+        Required(
+            path: "bodies/raptor.toml",
+            hash: "15e4e72ae7c80ec799fdbbdcb89715344040156b77663859cf7b7717d7e3e47d",
+            size: 446,
+        ),
+        Required(
+            path: "bodies/scout.toml",
+            hash: "a7b4786e58c34711aa1048c96f25e3146748c02c716d2d5949033f8ef5d107da",
+            size: 564,
+        ),
+        Required(
+            path: "bodies/sniper.toml",
+            hash: "88dbbd892749a5b3449eb62af50938b83fe395d6ffadb8739b4df4e66f53a5de",
+            size: 566,
+        ),
+        Required(
+            path: "bodies/soldier.toml",
+            hash: "9eff4d725f53b265aa40f4d64083365c2f3452df0d8fe97837c31ed4f5547bb4",
+            size: 557,
+        ),
+        Required(
+            path: "bodies/spy.toml",
+            hash: "b0ba10bcf9bbbd2e1d4d40164db107343290cee9c5fe9b6329c73d05cc3ce98c",
+            size: 541,
+        ),
+        Required(
+            path: "icons/kill_flamethrower.svg",
+            hash: "cd14354a0af5a7ca882440b26c1de37bfc2ecc1fe3660d9bd5fbecffabcfd2d8",
+            size: 459,
+        ),
+        Required(
+            path: "icons/kill_grenade.svg",
+            hash: "dce7d071f29ca84c0ada35f91308c273cd4ca33f99b368184f2acf5f5a5031c8",
+            size: 388,
+        ),
+        Required(
+            path: "icons/kill_pistol.svg",
+            hash: "db76807b00f792f742d78be776130b52e0bc8ab3c3e597d22b6ede15d4119d9e",
+            size: 549,
+        ),
+        Required(
+            path: "icons/kill_rocket.svg",
+            hash: "01ea48456d445eca1fd748e74f3f8da296f62e303e21e644cec802a9894b69f5",
+            size: 446,
+        ),
+        Required(
+            path: "icons/kill_rpg.svg",
+            hash: "9b4a1aa649617286986a06467c812c4a24d1142e6a30bb51c4e19630d4ab142e",
+            size: 626,
+        ),
+        Required(
+            path: "icons/kill_shotgun.svg",
+            hash: "d3d223c7ab4258aed4639c84376ebf8745f67b5b872e6d7c1d60e21e2a5a5116",
+            size: 373,
+        ),
+        Required(
+            path: "icons/kill_sniper_rifle.svg",
+            hash: "b1a8b5d134dd614d521c5c9a8f7e2d47cfcb76ba9fbee06cffc976997e2a85c6",
+            size: 590,
+        ),
+        Required(
+            path: "icons/taunt_spar.svg",
+            hash: "557b468052270406347b31c115c840e1dd68a0d1ee6c9dee88b7d3db03279f48",
+            size: 755,
+        ),
+        Required(
+            path: "icons/taunt_twirl.svg",
+            hash: "071aa87ed477191c3f82d84875784cbd3d081ff066d29668589c24a3cc7221ac",
+            size: 1039,
+        ),
+        Required(
+            path: "icons/taunt_wave.svg",
+            hash: "8b1ebcf07b4c3f990057f840c8f2fdd6a1b55eb9403478023ed9d74969ba7fca",
+            size: 684,
+        ),
+        Required(
+            path: "layers.toml",
+            hash: "7179079a0d05e0771f8f26ff609b7d128a029f2099115e1ab0695303ebcc6b15",
+            size: 576,
+        ),
+        Required(
+            path: "loadouts.toml",
+            hash: "8040857d5fb5dcaa2d45ed52d4200aa1f0b19f96317393d2ec14fa09ce911505",
+            size: 2834,
+        ),
+        Required(
+            path: "materials/board_formed_concrete.tgraph",
+            hash: "9cf1a5d764567b7a3dc36e74ce67b5ffa5fb9816bb7eb67eacaf7399e9426311",
+            size: 35834,
+        ),
+        Required(
+            path: "materials/concrete.tgraph",
+            hash: "59108d97e83cc2f1a79dd615d7da998a2a3f071762143097282dc880224a6e75",
+            size: 13942,
+        ),
+        Required(
+            path: "materials/grid_gray.tgraph",
+            hash: "c39e20deffad45e1725e4787b8b7b7a72abd1f7abe73501a91a27a3344c29b96",
+            size: 11809,
+        ),
+        Required(
+            path: "materials/grid_green.tgraph",
+            hash: "3e43d25b7041b631916494ba8e1c0d5e5d07ad95c703fdf9f8635c9355ad4f36",
+            size: 11807,
+        ),
+        Required(
+            path: "materials/grid_light.tgraph",
+            hash: "0de14337ff4a5ad215d96ea4e2d909cf5da59f52b66ce99e426a24cf6f62322b",
+            size: 11800,
+        ),
+        Required(
+            path: "materials/orange.tgraph",
+            hash: "05b3c6cee30257f78f0978437e06c6f5ea09cadd1f7a0a3dc6697ab64d172eb1",
+            size: 11805,
+        ),
+        Required(
+            path: "materials/plaster.tgraph",
+            hash: "0749176f9cb955fda6ab95122e7b660399bba0a5e8a31f2cc56cd2a9e3379bec",
+            size: 9367,
+        ),
+        Required(
+            path: "materials/plaster_blue.tgraph",
+            hash: "ebf7e38be60c3237dfdc2bbbc60d255bf078366a708e136c797f6192ca0338c7",
+            size: 9307,
+        ),
+        Required(
+            path: "materials/tread_plate.tgraph",
+            hash: "c7abc70e840b3827ea3e910f893d95e4d8328cdb6ef77e89a1e013e1e12b6911",
+            size: 18934,
+        ),
+        Required(
+            path: "modes.toml",
+            hash: "b11aefcf5309d9ce406afb0a321bd2bce0f66bdf4d9d9b9e32df8a333c99859b",
+            size: 1878,
+        ),
+        Required(
+            path: "props/armor_pack.gpp",
+            hash: "a3bb345f24abdc96633e90d25f7fd91b0b4fd18578d24924d674232b50fd080d",
+            size: 7762,
+        ),
+        Required(
+            path: "props/flamethrower.gpp",
+            hash: "d17476498813f509032ec2cfd1d947cc397791704b9bd8a3600c11c1df707ce5",
+            size: 5379,
+        ),
+        Required(
+            path: "props/flash.gpp",
+            hash: "67745ef567d9a599ad6fa52f99052e738c4a68fb959f8b1662eb70d267e87b77",
+            size: 69245,
+        ),
+        Required(
+            path: "props/health_pack.gpp",
+            hash: "4cf96ac2bb59fe588c8d2c5204a126a31f2c28e235d763dfb02c9a4a9cec23ff",
+            size: 8102,
+        ),
+        Required(
+            path: "props/medi_wrench.gpp",
+            hash: "0b80490bfdc4f803545ca0d9f507d8f77bc9f2cd642d322e6abcf115349e9d20",
+            size: 2767,
+        ),
+        Required(
+            path: "props/pill_launcher.gpp",
+            hash: "05fe872550f6fb29e8ce1b4600ce661e9454b23d5444a0901c47860f00aad436",
+            size: 5460,
+        ),
+        Required(
+            path: "props/pistol.gpp",
+            hash: "00839c03ab395bb1076aa289176b8321090e768814e9f9277a9b5042c83ef9e8",
+            size: 16449,
+        ),
+        Required(
+            path: "props/rpg.gpp",
+            hash: "38b15021a4492c858bc8ab3b85c5b663f6bd04fb6917864460bea7dc3802eadc",
+            size: 18699,
+        ),
+        Required(
+            path: "props/shotgun.gpp",
+            hash: "d85a9e940223deaa9c5d5f1a88783aa063fd242efb3978406c829c5d08c53f0a",
+            size: 17329,
+        ),
+        Required(
+            path: "props/sniper_rifle.gpp",
+            hash: "fa4e711ed1c6f11f23d6eba5ccd87403f6c7e729b160ae10543d5613046e7fc1",
+            size: 3045,
+        ),
+        Required(
+            path: "props/stop_sign_held.gpp",
+            hash: "aedb256d5b2dad63c72efabcc6adcf4be2eac91cdb4b7890e6577b65be9442ce",
+            size: 12157,
+        ),
+        Required(
+            path: "rigs/humanoid.toml",
+            hash: "1b0379100c06688965ec4dccf877334c78be6485a81080dcaeb09ac3e68afdd9",
+            size: 10472,
+        ),
+        Required(
+            path: "rigs/raptor.toml",
+            hash: "805d632addfe44de2b96a2d244c3f6be4d34eeed1287635649086f1318fded0a",
+            size: 11515,
+        ),
+        Required(
+            path: "taunts.toml",
+            hash: "5985128e45e86580216614cb66def75f2c3c7ba034109adc2d99fbe7c69ddb3c",
+            size: 2140,
+        ),
+        Required(
+            path: "weapons/flamethrower.toml",
+            hash: "aa9ce9f8e7f41271e29df41d42800bf0e25c9c2ab79143eb6ab3d31889bb961e",
+            size: 1210,
+        ),
+        Required(
+            path: "weapons/medi_wrench.toml",
+            hash: "29c00d2c9d196d5b82c5c867f8bc1a975266272f368edba168c463cf3cc403f6",
+            size: 438,
+        ),
+        Required(
+            path: "weapons/pill_launcher.toml",
+            hash: "49c7ce117a5b28cb867725c858047fe599427629855318e165c5f1176f2c1523",
+            size: 1442,
+        ),
+        Required(
+            path: "weapons/pistol.toml",
+            hash: "54de636340be8ffaa938e924121d6d892362d17f77a990e20db30de569c87040",
+            size: 880,
+        ),
+        Required(
+            path: "weapons/rocket_launcher.toml",
+            hash: "bfc6f61542297cc54c46ea4b04fee8cbe45da188f5ebd625267ec09d5223fe88",
+            size: 1215,
+        ),
+        Required(
+            path: "weapons/rpg.toml",
+            hash: "b30abbc45f8b956177c5fb048aac843868633be6ed0e2187116bf64c751d5580",
+            size: 1132,
+        ),
+        Required(
+            path: "weapons/shotgun.toml",
+            hash: "4781c41dc3247c5ac54fb378dc34794683ac8f89c960c48eb974018879509ede",
+            size: 1301,
+        ),
+        Required(
+            path: "weapons/sniper_rifle.toml",
+            hash: "d9be0b326f302a59cc5526d754a2f1cb6277baba567e65f80a11023e97c6bfc6",
+            size: 1426,
+        ),
+        Required(
+            path: "weapons/stop_sign.toml",
+            hash: "68c4cb471f0b864a17dad4a31482748698f248c19eea17eab1427ad71b5a96d5",
+            size: 594,
         ),
     ],
 )

@@ -35,13 +35,13 @@ Blueprint(
         music: [],
         postcards: (None, None, None),
     ),
-    next_id: 109,
+    next_id: 112,
     features: [
         Feature(
             id: FeatureId(
                 _id: 0,
             ),
-            name: Some("Map Origin"),
+            name: "Map Origin",
             object: {
                 "global_point": GlobalPoint(
                     location: PointRef(
@@ -58,7 +58,7 @@ Blueprint(
             id: FeatureId(
                 _id: 1,
             ),
-            name: Some("Hub"),
+            name: "Hub",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -90,6 +90,7 @@ Blueprint(
             id: FeatureId(
                 _id: 2,
             ),
+            name: "point_light_2",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -111,7 +112,7 @@ Blueprint(
             id: FeatureId(
                 _id: 3,
             ),
-            name: Some("Hub Spawn"),
+            name: "Hub Spawn",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -131,7 +132,7 @@ Blueprint(
             id: FeatureId(
                 _id: 4,
             ),
-            name: Some("Hub Camera"),
+            name: "Hub Camera",
             object: {
                 "spectator_camera": SpectatorCamera(
                     location: PointRef(
@@ -162,7 +163,7 @@ Blueprint(
             id: FeatureId(
                 _id: 5,
             ),
-            name: Some("Arm"),
+            name: "Arm",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -194,7 +195,7 @@ Blueprint(
             id: FeatureId(
                 _id: 6,
             ),
-            name: Some("Bay: team_plaster"),
+            name: "Bay: team_plaster",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -226,6 +227,7 @@ Blueprint(
             id: FeatureId(
                 _id: 7,
             ),
+            name: "point_light_7",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -247,7 +249,7 @@ Blueprint(
             id: FeatureId(
                 _id: 8,
             ),
-            name: Some("Bay: team_brick"),
+            name: "Bay: team_brick",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -279,6 +281,7 @@ Blueprint(
             id: FeatureId(
                 _id: 9,
             ),
+            name: "point_light_9",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -300,7 +303,7 @@ Blueprint(
             id: FeatureId(
                 _id: 10,
             ),
-            name: Some("Bay: team_cladding"),
+            name: "Bay: team_cladding",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -332,6 +335,7 @@ Blueprint(
             id: FeatureId(
                 _id: 11,
             ),
+            name: "point_light_11",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -353,7 +357,7 @@ Blueprint(
             id: FeatureId(
                 _id: 12,
             ),
-            name: Some("Bay: team_grid"),
+            name: "Bay: team_grid",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -385,6 +389,7 @@ Blueprint(
             id: FeatureId(
                 _id: 13,
             ),
+            name: "point_light_13",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -406,7 +411,7 @@ Blueprint(
             id: FeatureId(
                 _id: 14,
             ),
-            name: Some("Bay: team_linoleum"),
+            name: "Bay: team_linoleum",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -438,6 +443,7 @@ Blueprint(
             id: FeatureId(
                 _id: 15,
             ),
+            name: "point_light_15",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -459,7 +465,7 @@ Blueprint(
             id: FeatureId(
                 _id: 16,
             ),
-            name: Some("Bay: team_linoleum_large"),
+            name: "Bay: team_linoleum_large",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -491,6 +497,7 @@ Blueprint(
             id: FeatureId(
                 _id: 17,
             ),
+            name: "point_light_17",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -512,7 +519,7 @@ Blueprint(
             id: FeatureId(
                 _id: 18,
             ),
-            name: Some("Bay: team_tiles"),
+            name: "Bay: team_tiles",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -544,6 +551,7 @@ Blueprint(
             id: FeatureId(
                 _id: 19,
             ),
+            name: "point_light_19",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -565,6 +573,7 @@ Blueprint(
             id: FeatureId(
                 _id: 20,
             ),
+            name: "point_light_20",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -586,6 +595,7 @@ Blueprint(
             id: FeatureId(
                 _id: 21,
             ),
+            name: "point_light_21",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -607,6 +617,7 @@ Blueprint(
             id: FeatureId(
                 _id: 22,
             ),
+            name: "point_light_22",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -628,6 +639,7 @@ Blueprint(
             id: FeatureId(
                 _id: 23,
             ),
+            name: "point_light_23",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -649,7 +661,7 @@ Blueprint(
             id: FeatureId(
                 _id: 24,
             ),
-            name: Some("Arm Spawn"),
+            name: "Arm Spawn",
             object: {
                 "spawn_point": SpawnPoint(
                     location: PointRef(
@@ -669,7 +681,7 @@ Blueprint(
             id: FeatureId(
                 _id: 25,
             ),
-            name: Some("Four Arms"),
+            name: "Four Arms",
             object: {
                 "mirror": Mirror(
                     center: PointRef(
@@ -753,7 +765,7 @@ Blueprint(
             id: FeatureId(
                 _id: 26,
             ),
-            name: Some("Gallery Door"),
+            name: "Gallery Door",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -785,7 +797,7 @@ Blueprint(
             id: FeatureId(
                 _id: 27,
             ),
-            name: Some("Gallery"),
+            name: "Gallery",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -800,7 +812,7 @@ Blueprint(
                     max: PointRef(
                         reference: None,
                         point_key: "",
-                        x: Relative(101.0),
+                        x: Relative(107.0),
                         y: Relative(5.0),
                         z: Relative(6.0),
                     ),
@@ -812,7 +824,7 @@ Blueprint(
             id: FeatureId(
                 _id: 28,
             ),
-            name: Some("Alcove: board_formed_concrete"),
+            name: "Alcove: board_formed_concrete",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -844,6 +856,7 @@ Blueprint(
             id: FeatureId(
                 _id: 29,
             ),
+            name: "point_light_29",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -865,7 +878,7 @@ Blueprint(
             id: FeatureId(
                 _id: 30,
             ),
-            name: Some("Alcove: bright_angel_sandstone"),
+            name: "Alcove: bright_angel_sandstone",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -897,6 +910,7 @@ Blueprint(
             id: FeatureId(
                 _id: 31,
             ),
+            name: "point_light_31",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -918,7 +932,7 @@ Blueprint(
             id: FeatureId(
                 _id: 32,
             ),
-            name: Some("Alcove: bright_angel_sandstone_floor"),
+            name: "Alcove: bright_angel_sandstone_floor",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -950,6 +964,7 @@ Blueprint(
             id: FeatureId(
                 _id: 33,
             ),
+            name: "point_light_33",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -971,7 +986,7 @@ Blueprint(
             id: FeatureId(
                 _id: 34,
             ),
-            name: Some("Alcove: concrete"),
+            name: "Alcove: cinder_block",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -992,8 +1007,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("concrete"),
-                        walls: Some("concrete"),
+                        floor: Some("cinder_block"),
+                        walls: Some("cinder_block"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1003,6 +1018,7 @@ Blueprint(
             id: FeatureId(
                 _id: 35,
             ),
+            name: "point_light_35",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1024,7 +1040,7 @@ Blueprint(
             id: FeatureId(
                 _id: 36,
             ),
-            name: Some("Alcove: desert_sand"),
+            name: "Alcove: concrete",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1045,8 +1061,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("desert_sand"),
-                        walls: Some("desert_sand"),
+                        floor: Some("concrete"),
+                        walls: Some("concrete"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1056,6 +1072,7 @@ Blueprint(
             id: FeatureId(
                 _id: 37,
             ),
+            name: "point_light_37",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1077,7 +1094,7 @@ Blueprint(
             id: FeatureId(
                 _id: 38,
             ),
-            name: Some("Alcove: desert_stripes"),
+            name: "Alcove: desert_sand",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1098,8 +1115,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("desert_stripes"),
-                        walls: Some("desert_stripes"),
+                        floor: Some("desert_sand"),
+                        walls: Some("desert_sand"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1109,6 +1126,7 @@ Blueprint(
             id: FeatureId(
                 _id: 39,
             ),
+            name: "point_light_39",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1130,7 +1148,7 @@ Blueprint(
             id: FeatureId(
                 _id: 40,
             ),
-            name: Some("Alcove: dirt_path"),
+            name: "Alcove: desert_stripes",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1151,8 +1169,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("dirt_path"),
-                        walls: Some("dirt_path"),
+                        floor: Some("desert_stripes"),
+                        walls: Some("desert_stripes"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1162,6 +1180,7 @@ Blueprint(
             id: FeatureId(
                 _id: 41,
             ),
+            name: "point_light_41",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1183,7 +1202,7 @@ Blueprint(
             id: FeatureId(
                 _id: 42,
             ),
-            name: Some("Alcove: grid_gray"),
+            name: "Alcove: dirt_path",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1204,8 +1223,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("grid_gray"),
-                        walls: Some("grid_gray"),
+                        floor: Some("dirt_path"),
+                        walls: Some("dirt_path"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1215,6 +1234,7 @@ Blueprint(
             id: FeatureId(
                 _id: 43,
             ),
+            name: "point_light_43",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1236,7 +1256,7 @@ Blueprint(
             id: FeatureId(
                 _id: 44,
             ),
-            name: Some("Alcove: grid_light"),
+            name: "Alcove: grid_gray",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1257,8 +1277,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("grid_light"),
-                        walls: Some("grid_light"),
+                        floor: Some("grid_gray"),
+                        walls: Some("grid_gray"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1268,6 +1288,7 @@ Blueprint(
             id: FeatureId(
                 _id: 45,
             ),
+            name: "point_light_45",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1289,7 +1310,7 @@ Blueprint(
             id: FeatureId(
                 _id: 46,
             ),
-            name: Some("Alcove: hardwood_floor"),
+            name: "Alcove: grid_light",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1310,8 +1331,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("hardwood_floor"),
-                        walls: Some("hardwood_floor"),
+                        floor: Some("grid_light"),
+                        walls: Some("grid_light"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1321,6 +1342,7 @@ Blueprint(
             id: FeatureId(
                 _id: 47,
             ),
+            name: "point_light_47",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1342,7 +1364,7 @@ Blueprint(
             id: FeatureId(
                 _id: 48,
             ),
-            name: Some("Alcove: hardwood_floor_worn"),
+            name: "Alcove: hardwood_floor",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1363,8 +1385,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("hardwood_floor_worn"),
-                        walls: Some("hardwood_floor_worn"),
+                        floor: Some("hardwood_floor"),
+                        walls: Some("hardwood_floor"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1374,6 +1396,7 @@ Blueprint(
             id: FeatureId(
                 _id: 49,
             ),
+            name: "point_light_49",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1395,7 +1418,7 @@ Blueprint(
             id: FeatureId(
                 _id: 50,
             ),
-            name: Some("Alcove: linoleum_gray"),
+            name: "Alcove: hardwood_floor_worn",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1416,8 +1439,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("linoleum_gray"),
-                        walls: Some("linoleum_gray"),
+                        floor: Some("hardwood_floor_worn"),
+                        walls: Some("hardwood_floor_worn"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1427,6 +1450,7 @@ Blueprint(
             id: FeatureId(
                 _id: 51,
             ),
+            name: "point_light_51",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1448,7 +1472,7 @@ Blueprint(
             id: FeatureId(
                 _id: 52,
             ),
-            name: Some("Alcove: linoleum_large_gray"),
+            name: "Alcove: linoleum_gray",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1469,8 +1493,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("linoleum_large_gray"),
-                        walls: Some("linoleum_large_gray"),
+                        floor: Some("linoleum_gray"),
+                        walls: Some("linoleum_gray"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1480,6 +1504,7 @@ Blueprint(
             id: FeatureId(
                 _id: 53,
             ),
+            name: "point_light_53",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1501,7 +1526,7 @@ Blueprint(
             id: FeatureId(
                 _id: 54,
             ),
-            name: Some("Alcove: linoleum_tiles"),
+            name: "Alcove: linoleum_large_gray",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1522,8 +1547,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("linoleum_tiles"),
-                        walls: Some("linoleum_tiles"),
+                        floor: Some("linoleum_large_gray"),
+                        walls: Some("linoleum_large_gray"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1533,6 +1558,7 @@ Blueprint(
             id: FeatureId(
                 _id: 55,
             ),
+            name: "point_light_55",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1554,7 +1580,7 @@ Blueprint(
             id: FeatureId(
                 _id: 56,
             ),
-            name: Some("Alcove: muav_limestone"),
+            name: "Alcove: linoleum_tiles",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1575,8 +1601,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("muav_limestone"),
-                        walls: Some("muav_limestone"),
+                        floor: Some("linoleum_tiles"),
+                        walls: Some("linoleum_tiles"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1586,6 +1612,7 @@ Blueprint(
             id: FeatureId(
                 _id: 57,
             ),
+            name: "point_light_57",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1607,7 +1634,7 @@ Blueprint(
             id: FeatureId(
                 _id: 58,
             ),
-            name: Some("Alcove: muav_limestone_floor"),
+            name: "Alcove: muav_limestone",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1628,8 +1655,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("muav_limestone_floor"),
-                        walls: Some("muav_limestone_floor"),
+                        floor: Some("muav_limestone"),
+                        walls: Some("muav_limestone"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1639,6 +1666,7 @@ Blueprint(
             id: FeatureId(
                 _id: 59,
             ),
+            name: "point_light_59",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1660,7 +1688,7 @@ Blueprint(
             id: FeatureId(
                 _id: 60,
             ),
-            name: Some("Alcove: osb"),
+            name: "Alcove: muav_limestone_floor",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1681,8 +1709,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("osb"),
-                        walls: Some("osb"),
+                        floor: Some("muav_limestone_floor"),
+                        walls: Some("muav_limestone_floor"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1692,6 +1720,7 @@ Blueprint(
             id: FeatureId(
                 _id: 61,
             ),
+            name: "point_light_61",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1713,7 +1742,7 @@ Blueprint(
             id: FeatureId(
                 _id: 62,
             ),
-            name: Some("Alcove: painted_brick_gray"),
+            name: "Alcove: osb",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1734,8 +1763,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("painted_brick_gray"),
-                        walls: Some("painted_brick_gray"),
+                        floor: Some("osb"),
+                        walls: Some("osb"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1745,6 +1774,7 @@ Blueprint(
             id: FeatureId(
                 _id: 63,
             ),
+            name: "point_light_63",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1766,7 +1796,7 @@ Blueprint(
             id: FeatureId(
                 _id: 64,
             ),
-            name: Some("Alcove: painted_brick_white"),
+            name: "Alcove: painted_brick_gray",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1787,8 +1817,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("painted_brick_white"),
-                        walls: Some("painted_brick_white"),
+                        floor: Some("painted_brick_gray"),
+                        walls: Some("painted_brick_gray"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1798,6 +1828,7 @@ Blueprint(
             id: FeatureId(
                 _id: 65,
             ),
+            name: "point_light_65",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1819,7 +1850,7 @@ Blueprint(
             id: FeatureId(
                 _id: 66,
             ),
-            name: Some("Alcove: pine_brown"),
+            name: "Alcove: painted_brick_white",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1840,8 +1871,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("pine_brown"),
-                        walls: Some("pine_brown"),
+                        floor: Some("painted_brick_white"),
+                        walls: Some("painted_brick_white"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1851,6 +1882,7 @@ Blueprint(
             id: FeatureId(
                 _id: 67,
             ),
+            name: "point_light_67",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1872,7 +1904,7 @@ Blueprint(
             id: FeatureId(
                 _id: 68,
             ),
-            name: Some("Alcove: pine_gray"),
+            name: "Alcove: pine_brown",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1893,8 +1925,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("pine_gray"),
-                        walls: Some("pine_gray"),
+                        floor: Some("pine_brown"),
+                        walls: Some("pine_brown"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1904,6 +1936,7 @@ Blueprint(
             id: FeatureId(
                 _id: 69,
             ),
+            name: "point_light_69",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1925,7 +1958,7 @@ Blueprint(
             id: FeatureId(
                 _id: 70,
             ),
-            name: Some("Alcove: pine_honey"),
+            name: "Alcove: pine_gray",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1946,8 +1979,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("pine_honey"),
-                        walls: Some("pine_honey"),
+                        floor: Some("pine_gray"),
+                        walls: Some("pine_gray"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -1957,6 +1990,7 @@ Blueprint(
             id: FeatureId(
                 _id: 71,
             ),
+            name: "point_light_71",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -1978,7 +2012,7 @@ Blueprint(
             id: FeatureId(
                 _id: 72,
             ),
-            name: Some("Alcove: pine_pale"),
+            name: "Alcove: pine_honey",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -1999,8 +2033,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("pine_pale"),
-                        walls: Some("pine_pale"),
+                        floor: Some("pine_honey"),
+                        walls: Some("pine_honey"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2010,6 +2044,7 @@ Blueprint(
             id: FeatureId(
                 _id: 73,
             ),
+            name: "point_light_73",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2031,7 +2066,7 @@ Blueprint(
             id: FeatureId(
                 _id: 74,
             ),
-            name: Some("Alcove: pine_silvering"),
+            name: "Alcove: pine_pale",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2052,8 +2087,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("pine_silvering"),
-                        walls: Some("pine_silvering"),
+                        floor: Some("pine_pale"),
+                        walls: Some("pine_pale"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2063,6 +2098,7 @@ Blueprint(
             id: FeatureId(
                 _id: 75,
             ),
+            name: "point_light_75",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2084,7 +2120,7 @@ Blueprint(
             id: FeatureId(
                 _id: 76,
             ),
-            name: Some("Alcove: red_brick"),
+            name: "Alcove: pine_silvering",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2105,8 +2141,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("red_brick"),
-                        walls: Some("red_brick"),
+                        floor: Some("pine_silvering"),
+                        walls: Some("pine_silvering"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2116,6 +2152,7 @@ Blueprint(
             id: FeatureId(
                 _id: 77,
             ),
+            name: "point_light_77",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2137,7 +2174,7 @@ Blueprint(
             id: FeatureId(
                 _id: 78,
             ),
-            name: Some("Alcove: redwall_sandstone"),
+            name: "Alcove: red_brick",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2158,8 +2195,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("redwall_sandstone"),
-                        walls: Some("redwall_sandstone"),
+                        floor: Some("red_brick"),
+                        walls: Some("red_brick"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2169,6 +2206,7 @@ Blueprint(
             id: FeatureId(
                 _id: 79,
             ),
+            name: "point_light_79",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2190,7 +2228,7 @@ Blueprint(
             id: FeatureId(
                 _id: 80,
             ),
-            name: Some("Alcove: redwall_sandstone_floor"),
+            name: "Alcove: redwall_sandstone",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2211,8 +2249,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("redwall_sandstone_floor"),
-                        walls: Some("redwall_sandstone_floor"),
+                        floor: Some("redwall_sandstone"),
+                        walls: Some("redwall_sandstone"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2222,6 +2260,7 @@ Blueprint(
             id: FeatureId(
                 _id: 81,
             ),
+            name: "point_light_81",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2243,7 +2282,7 @@ Blueprint(
             id: FeatureId(
                 _id: 82,
             ),
-            name: Some("Alcove: steel_plate"),
+            name: "Alcove: redwall_sandstone_floor",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2264,8 +2303,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("steel_plate"),
-                        walls: Some("steel_plate"),
+                        floor: Some("redwall_sandstone_floor"),
+                        walls: Some("redwall_sandstone_floor"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2275,6 +2314,7 @@ Blueprint(
             id: FeatureId(
                 _id: 83,
             ),
+            name: "point_light_83",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2296,7 +2336,7 @@ Blueprint(
             id: FeatureId(
                 _id: 84,
             ),
-            name: Some("Alcove: tiles_white"),
+            name: "Alcove: steel_plate",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2317,8 +2357,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("tiles_white"),
-                        walls: Some("tiles_white"),
+                        floor: Some("steel_plate"),
+                        walls: Some("steel_plate"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2328,6 +2368,7 @@ Blueprint(
             id: FeatureId(
                 _id: 85,
             ),
+            name: "point_light_85",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2349,7 +2390,7 @@ Blueprint(
             id: FeatureId(
                 _id: 86,
             ),
-            name: Some("Alcove: tread_plate"),
+            name: "Alcove: tiles_white",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2370,8 +2411,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("tread_plate"),
-                        walls: Some("tread_plate"),
+                        floor: Some("tiles_white"),
+                        walls: Some("tiles_white"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2381,6 +2422,7 @@ Blueprint(
             id: FeatureId(
                 _id: 87,
             ),
+            name: "point_light_87",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2402,7 +2444,7 @@ Blueprint(
             id: FeatureId(
                 _id: 88,
             ),
-            name: Some("Alcove: weathered_wood"),
+            name: "Alcove: tread_plate",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2423,8 +2465,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("weathered_wood"),
-                        walls: Some("weathered_wood"),
+                        floor: Some("tread_plate"),
+                        walls: Some("tread_plate"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2434,6 +2476,7 @@ Blueprint(
             id: FeatureId(
                 _id: 89,
             ),
+            name: "point_light_89",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2455,7 +2498,7 @@ Blueprint(
             id: FeatureId(
                 _id: 90,
             ),
-            name: Some("Alcove: wood_grain_laminate"),
+            name: "Alcove: weathered_wood",
             object: {
                 "editor_room": EditorRoom(
                     min: PointRef(
@@ -2476,8 +2519,8 @@ Blueprint(
                     ),
                     max_base: OwnMin,
                     surfaces: RoomSurfaces(
-                        floor: Some("wood_grain_laminate"),
-                        walls: Some("wood_grain_laminate"),
+                        floor: Some("weathered_wood"),
+                        walls: Some("weathered_wood"),
                         ceiling: Some("plaster"),
                     ),
                 ),
@@ -2487,6 +2530,7 @@ Blueprint(
             id: FeatureId(
                 _id: 91,
             ),
+            name: "point_light_91",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2508,6 +2552,61 @@ Blueprint(
             id: FeatureId(
                 _id: 92,
             ),
+            name: "Alcove: wood_grain_laminate",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        reference: Some(FeatureId(
+                            _id: 0,
+                        )),
+                        point_key: "",
+                        x: Relative(110.0),
+                        y: Relative(0.0),
+                        z: Relative(22.0),
+                    ),
+                    max: PointRef(
+                        reference: None,
+                        point_key: "",
+                        x: Relative(5.0),
+                        y: Relative(4.0),
+                        z: Relative(4.0),
+                    ),
+                    max_base: OwnMin,
+                    surfaces: RoomSurfaces(
+                        floor: Some("wood_grain_laminate"),
+                        walls: Some("wood_grain_laminate"),
+                        ceiling: Some("plaster"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 93,
+            ),
+            name: "point_light_93",
+            object: {
+                "grackle_point_light": GracklePointLight(
+                    location: PointRef(
+                        reference: Some(FeatureId(
+                            _id: 0,
+                        )),
+                        point_key: "",
+                        x: Relative(112.5),
+                        y: Relative(3.4),
+                        z: Relative(24.0),
+                    ),
+                    intensity: 40000.0,
+                    radius: 0.1,
+                    range: 8.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 94,
+            ),
+            name: "point_light_94",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2527,8 +2626,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 93,
+                _id: 95,
             ),
+            name: "point_light_95",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2548,8 +2648,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 94,
+                _id: 96,
             ),
+            name: "point_light_96",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2569,8 +2670,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 95,
+                _id: 97,
             ),
+            name: "point_light_97",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2590,8 +2692,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 96,
+                _id: 98,
             ),
+            name: "point_light_98",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2611,8 +2714,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 97,
+                _id: 99,
             ),
+            name: "point_light_99",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2632,8 +2736,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 98,
+                _id: 100,
             ),
+            name: "point_light_100",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2653,8 +2758,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 99,
+                _id: 101,
             ),
+            name: "point_light_101",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2674,8 +2780,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 100,
+                _id: 102,
             ),
+            name: "point_light_102",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2695,8 +2802,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 101,
+                _id: 103,
             ),
+            name: "point_light_103",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2716,8 +2824,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 102,
+                _id: 104,
             ),
+            name: "point_light_104",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2737,8 +2846,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 103,
+                _id: 105,
             ),
+            name: "point_light_105",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2758,8 +2868,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 104,
+                _id: 106,
             ),
+            name: "point_light_106",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2779,8 +2890,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 105,
+                _id: 107,
             ),
+            name: "point_light_107",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2800,8 +2912,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 106,
+                _id: 108,
             ),
+            name: "point_light_108",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2821,8 +2934,9 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 107,
+                _id: 109,
             ),
+            name: "point_light_109",
             object: {
                 "grackle_point_light": GracklePointLight(
                     location: PointRef(
@@ -2842,9 +2956,31 @@ Blueprint(
         ),
         Feature(
             id: FeatureId(
-                _id: 108,
+                _id: 110,
             ),
-            name: Some("Gallery Camera"),
+            name: "point_light_110",
+            object: {
+                "grackle_point_light": GracklePointLight(
+                    location: PointRef(
+                        reference: Some(FeatureId(
+                            _id: 0,
+                        )),
+                        point_key: "",
+                        x: Relative(112.5),
+                        y: Relative(4.4),
+                        z: Relative(19.0),
+                    ),
+                    intensity: 30000.0,
+                    radius: 0.1,
+                    range: 9.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 111,
+            ),
+            name: "Gallery Camera",
             object: {
                 "spectator_camera": SpectatorCamera(
                     location: PointRef(
@@ -2852,11 +2988,11 @@ Blueprint(
                             _id: 0,
                         )),
                         point_key: "",
-                        x: Relative(110.0),
+                        x: Relative(116.0),
                         y: Relative(4.0),
                         z: Relative(19.0),
                     ),
-                    rotation: Vec3(-0.039978687, 1.5707964, 0.0),
+                    rotation: Vec3(-0.037717953, 1.5707964, 0.0),
                     fov: 90.0,
                     order: 1000,
                     viewers: Viewers(
@@ -2870,6 +3006,768 @@ Blueprint(
                     ),
                 ),
             },
+        ),
+    ],
+    requires: [
+        Required(
+            path: "animations/airborne.gpa",
+            hash: "fb3e56894569565c88e189e555c96a23dc5b5a894e85ed540b518e1fcae7d313",
+            size: 15059,
+        ),
+        Required(
+            path: "animations/crouch.gpa",
+            hash: "e1560d52f3fdfb95693db7e0f8d68c99f8c61f649d30c998344495a7d9b7ed12",
+            size: 1834,
+        ),
+        Required(
+            path: "animations/crouch_airborne.gpa",
+            hash: "9393fa008ad8268f0587eb4f22bd2de6046d4ddb232b24a05ea8d39aa182436e",
+            size: 11723,
+        ),
+        Required(
+            path: "animations/crouch_strafe_left.gpa",
+            hash: "7f41f15833f274fe58ddd2959e7e058b6026789993e0fe56b156d46c7b932a69",
+            size: 12822,
+        ),
+        Required(
+            path: "animations/crouch_strafe_right.gpa",
+            hash: "a8cae720622b78fbb6aa7d754eda159ff6e0f304fb19eb89fd82a232e2a5cbf7",
+            size: 12806,
+        ),
+        Required(
+            path: "animations/crouch_walk.gpa",
+            hash: "265794b77d12b14f5fe096a10a9be33192a26f6d494090c3205d8bb7a737fc61",
+            size: 44965,
+        ),
+        Required(
+            path: "animations/crouch_walk_backward.gpa",
+            hash: "eb31ac01938cbd60e968989f0a54162ba789377aa360b057dc5335aa97ad2a7f",
+            size: 44160,
+        ),
+        Required(
+            path: "animations/flinch_back.gpa",
+            hash: "8252eb008a349edd2d58f7ac7a260b62a0f6a9d0f897faacf4c1b6b64517fe67",
+            size: 1070,
+        ),
+        Required(
+            path: "animations/flinch_forward.gpa",
+            hash: "c063d712ac1d826372646db0f99b136f398201171bd147fb1ee4ddd60f556ef5",
+            size: 1071,
+        ),
+        Required(
+            path: "animations/flinch_left.gpa",
+            hash: "20b146750190725640f25fbff8e6f7a683c212cf2e71678eae30ed44a932f0b6",
+            size: 1059,
+        ),
+        Required(
+            path: "animations/flinch_right.gpa",
+            hash: "59758d30ad78c869e78db12d8a48b67fa26c5d7a743837ca52d927b5ccb31031",
+            size: 1059,
+        ),
+        Required(
+            path: "animations/humiliated.gpa",
+            hash: "1daeecbafff8d0f392baaae6d0ddae9474e3b2b4b0de438bfba335400b1de522",
+            size: 1818,
+        ),
+        Required(
+            path: "animations/idle.gpa",
+            hash: "cee41f8d4798b169b123240cd42adff36a6e47eff0e64397499479cff9dc0252",
+            size: 6453,
+        ),
+        Required(
+            path: "animations/pushing_wall.gpa",
+            hash: "154222c3cc9ff106f93f1d396fca17c6392ef36d01717ec5f02f46337afef956",
+            size: 168927,
+        ),
+        Required(
+            path: "animations/raptor/airborne.gpa",
+            hash: "82561708073559426ab3c6a4afd2023aea533463de0c986a0de13635ef884a04",
+            size: 27938,
+        ),
+        Required(
+            path: "animations/raptor/crouch.gpa",
+            hash: "60152cf61b54cda4519ff7ba02d63007c86e241c87d5beb92c0083a265b6ffdf",
+            size: 12940,
+        ),
+        Required(
+            path: "animations/raptor/crouch_airborne.gpa",
+            hash: "ea8ff928c80967125053beb948ad068873aeef6490c5200a05f8986bd252a0e0",
+            size: 23558,
+        ),
+        Required(
+            path: "animations/raptor/crouch_walk.gpa",
+            hash: "6120a65b769f134ff75b11ca6b64c4bbc0f86b2060dad0c49c53f89e0181d9c2",
+            size: 14188,
+        ),
+        Required(
+            path: "animations/raptor/crouch_walk_backward.gpa",
+            hash: "0e114779aa5d26f535a0310b90f19a3d56d524ab56ae81bb30dd99aa34bc3c63",
+            size: 13720,
+        ),
+        Required(
+            path: "animations/raptor/flinch_back.gpa",
+            hash: "4d06c8a4edbd2c608bbc4d3262abd5d2ef20e63031a79f8d465ad56b0290d94e",
+            size: 3732,
+        ),
+        Required(
+            path: "animations/raptor/flinch_forward.gpa",
+            hash: "e63169a97d84ed34649960f90c1262e5ca4f33eae871367e13415b4f5118b24a",
+            size: 3739,
+        ),
+        Required(
+            path: "animations/raptor/flinch_left.gpa",
+            hash: "d0d8e43e3e3617979abdb7867d92e5f0eec4445cf7f99df9a085d4e900c1fdb3",
+            size: 3879,
+        ),
+        Required(
+            path: "animations/raptor/flinch_right.gpa",
+            hash: "a5bcd03959585e0ec66ed8df1e9205efe753b32bb67e5d030be8dbbcb2be20c0",
+            size: 3880,
+        ),
+        Required(
+            path: "animations/raptor/idle.gpa",
+            hash: "83479cb029d83de58858b2c1e5bca7d5098787b8c11c69c3c60605d8ac38b4ad",
+            size: 12905,
+        ),
+        Required(
+            path: "animations/raptor/pushing_wall.gpa",
+            hash: "624e9bc2b12b5308d1b16770d28a64581c14fbd50ac274cbf2e428c61afd2d16",
+            size: 22114,
+        ),
+        Required(
+            path: "animations/raptor/run_backward.gpa",
+            hash: "afbf84cab37ef916b41967007484a15a10e8276233bcacbb0891cca8e3c9bfe7",
+            size: 22247,
+        ),
+        Required(
+            path: "animations/raptor/run_forward.gpa",
+            hash: "cc17080c78a4d1970721a09d1f62feb76d2a5220eb9027c49b650f6bf4d1a631",
+            size: 22113,
+        ),
+        Required(
+            path: "animations/raptor/taunt_lunge.gpa",
+            hash: "aa385a388524246cb7ed350d4a673608d000a3f03f30bd369619b567b31c456c",
+            size: 133177,
+        ),
+        Required(
+            path: "animations/raptor/taunt_wag.gpa",
+            hash: "f014e906130a308ccad27a6ac388695d17e9f93ec08da63a8ac781bcfa43ef66",
+            size: 45043,
+        ),
+        Required(
+            path: "animations/recoil.gpa",
+            hash: "ec3c542c0105103bb8edfd57e154760a53ac34a5b8d267ca8b8df32578bc91b7",
+            size: 1168,
+        ),
+        Required(
+            path: "animations/reload.gpa",
+            hash: "66fb80a93f7c594618a9afd0b72fd8df1d18a5ba949220290e9988ef40ac292c",
+            size: 2355,
+        ),
+        Required(
+            path: "animations/run_backward.gpa",
+            hash: "cee59f6102ef898449c72e2b87a454cf1e4a0853cc86971a21772b28175f7663",
+            size: 171604,
+        ),
+        Required(
+            path: "animations/run_forward.gpa",
+            hash: "523c430224913274079f654099d74b8409cb795c0bfe1ba4f4d24204892499dc",
+            size: 168922,
+        ),
+        Required(
+            path: "animations/strafe_left.gpa",
+            hash: "dfb70735f76ffccf91d4650a57738c0a5f580abb7a24480ce28616641221bdad",
+            size: 15926,
+        ),
+        Required(
+            path: "animations/strafe_right.gpa",
+            hash: "9a0f07a3a64da645dca34c3dcfca33f3280ca87718f723d405f82166dbc9ef74",
+            size: 15908,
+        ),
+        Required(
+            path: "animations/taunt_shadowbox.gpa",
+            hash: "7afce91589087939305e44c56eccb783f7af98e5a1c08424da39f3a8f66c68a1",
+            size: 306473,
+        ),
+        Required(
+            path: "animations/taunt_twirl.gpa",
+            hash: "3499cd8043daf673326f80a41e395df5ef48d97803ea823b12e333eb91736169",
+            size: 88924,
+        ),
+        Required(
+            path: "animations/taunt_wave.gpa",
+            hash: "67a927cb3df5ceaf264e6b5683de6808bd3df1b161cd7e1865c78eceba17036e",
+            size: 160970,
+        ),
+        Required(
+            path: "bodies/civilian.toml",
+            hash: "6893b9367d67b314492b1099707e134febc1456476a6b69b359308af6082b208",
+            size: 566,
+        ),
+        Required(
+            path: "bodies/demoman.toml",
+            hash: "1d8123247f098138029cb35c6d20c9249a3269ea801a975c59ec499118a06622",
+            size: 556,
+        ),
+        Required(
+            path: "bodies/engineer.toml",
+            hash: "b5227bdf92edb8950726b7abab2a0568f760d59d2d01b491106244ae1dc19780",
+            size: 552,
+        ),
+        Required(
+            path: "bodies/heavy.toml",
+            hash: "52f1deb40de5358b0c7bcd8ac718ea552dbdb91406a7bbad3374df57f9adf0d1",
+            size: 552,
+        ),
+        Required(
+            path: "bodies/medic.toml",
+            hash: "6e26df65ae82319f017ef70b7a02e62eae82db8c9fd5908bbce2eed3313819a1",
+            size: 553,
+        ),
+        Required(
+            path: "bodies/mercenary.toml",
+            hash: "56a8de3244e21c8d3ec1af2e69935ee5f98bcfe0756ae4066cbd4ab1d9cbcf59",
+            size: 435,
+        ),
+        Required(
+            path: "bodies/pyro.toml",
+            hash: "7064e23d7d6819b54dfd59a81e6a042dda9cf3bff6c9b3d18c16daef53384ec6",
+            size: 573,
+        ),
+        Required(
+            path: "bodies/raptor.toml",
+            hash: "15e4e72ae7c80ec799fdbbdcb89715344040156b77663859cf7b7717d7e3e47d",
+            size: 446,
+        ),
+        Required(
+            path: "bodies/scout.toml",
+            hash: "a7b4786e58c34711aa1048c96f25e3146748c02c716d2d5949033f8ef5d107da",
+            size: 564,
+        ),
+        Required(
+            path: "bodies/sniper.toml",
+            hash: "88dbbd892749a5b3449eb62af50938b83fe395d6ffadb8739b4df4e66f53a5de",
+            size: 566,
+        ),
+        Required(
+            path: "bodies/soldier.toml",
+            hash: "9eff4d725f53b265aa40f4d64083365c2f3452df0d8fe97837c31ed4f5547bb4",
+            size: 557,
+        ),
+        Required(
+            path: "bodies/spy.toml",
+            hash: "b0ba10bcf9bbbd2e1d4d40164db107343290cee9c5fe9b6329c73d05cc3ce98c",
+            size: 541,
+        ),
+        Required(
+            path: "icons/kill_flamethrower.svg",
+            hash: "cd14354a0af5a7ca882440b26c1de37bfc2ecc1fe3660d9bd5fbecffabcfd2d8",
+            size: 459,
+        ),
+        Required(
+            path: "icons/kill_grenade.svg",
+            hash: "dce7d071f29ca84c0ada35f91308c273cd4ca33f99b368184f2acf5f5a5031c8",
+            size: 388,
+        ),
+        Required(
+            path: "icons/kill_pistol.svg",
+            hash: "db76807b00f792f742d78be776130b52e0bc8ab3c3e597d22b6ede15d4119d9e",
+            size: 549,
+        ),
+        Required(
+            path: "icons/kill_rocket.svg",
+            hash: "01ea48456d445eca1fd748e74f3f8da296f62e303e21e644cec802a9894b69f5",
+            size: 446,
+        ),
+        Required(
+            path: "icons/kill_rpg.svg",
+            hash: "9b4a1aa649617286986a06467c812c4a24d1142e6a30bb51c4e19630d4ab142e",
+            size: 626,
+        ),
+        Required(
+            path: "icons/kill_shotgun.svg",
+            hash: "d3d223c7ab4258aed4639c84376ebf8745f67b5b872e6d7c1d60e21e2a5a5116",
+            size: 373,
+        ),
+        Required(
+            path: "icons/kill_sniper_rifle.svg",
+            hash: "b1a8b5d134dd614d521c5c9a8f7e2d47cfcb76ba9fbee06cffc976997e2a85c6",
+            size: 590,
+        ),
+        Required(
+            path: "icons/taunt_spar.svg",
+            hash: "557b468052270406347b31c115c840e1dd68a0d1ee6c9dee88b7d3db03279f48",
+            size: 755,
+        ),
+        Required(
+            path: "icons/taunt_twirl.svg",
+            hash: "071aa87ed477191c3f82d84875784cbd3d081ff066d29668589c24a3cc7221ac",
+            size: 1039,
+        ),
+        Required(
+            path: "icons/taunt_wave.svg",
+            hash: "8b1ebcf07b4c3f990057f840c8f2fdd6a1b55eb9403478023ed9d74969ba7fca",
+            size: 684,
+        ),
+        Required(
+            path: "layers.toml",
+            hash: "7179079a0d05e0771f8f26ff609b7d128a029f2099115e1ab0695303ebcc6b15",
+            size: 576,
+        ),
+        Required(
+            path: "loadouts.toml",
+            hash: "8040857d5fb5dcaa2d45ed52d4200aa1f0b19f96317393d2ec14fa09ce911505",
+            size: 2834,
+        ),
+        Required(
+            path: "materials/board_formed_concrete.tgraph",
+            hash: "9cf1a5d764567b7a3dc36e74ce67b5ffa5fb9816bb7eb67eacaf7399e9426311",
+            size: 35834,
+        ),
+        Required(
+            path: "materials/bright_angel_sandstone.tgraph",
+            hash: "2d80a8e5bda5d02a8cc3ba5995fa6fa7864abd317d746ae8e1926b3a524c71d7",
+            size: 58823,
+        ),
+        Required(
+            path: "materials/bright_angel_sandstone_floor.tgraph",
+            hash: "9c812316c85ecf43ef51303ef4ca69276aed3002a45fde02b8191f1f29b3201c",
+            size: 55696,
+        ),
+        Required(
+            path: "materials/cinder_block.tgraph",
+            hash: "6a86c1516f1fc2ceb7a70a8fac991ab0f3c1508aa7e52e4a9d18f9b7f2ce8e7f",
+            size: 48524,
+        ),
+        Required(
+            path: "materials/concrete.tgraph",
+            hash: "59108d97e83cc2f1a79dd615d7da998a2a3f071762143097282dc880224a6e75",
+            size: 13942,
+        ),
+        Required(
+            path: "materials/corrugated_steel.tgraph",
+            hash: "4251efcfac98ea2c2431277ca3fe783512519686ddd3b80581791dc19d96b837",
+            size: 34493,
+        ),
+        Required(
+            path: "materials/desert_sand.tgraph",
+            hash: "951fe2784c30fe13aa270ad28dba4caf16239f8687173c727079f5868579a76d",
+            size: 25976,
+        ),
+        Required(
+            path: "materials/desert_stripes.tgraph",
+            hash: "e3e1e2a134ee16ee2abd1d7e4d2ef2fc22392877c113d329db11c73f22c8dcae",
+            size: 31743,
+        ),
+        Required(
+            path: "materials/dirt_path.tgraph",
+            hash: "8ec1a93a2a531bf914c8fc4c846be3d2654c6601a5ed837f5978093cc1b387bd",
+            size: 38462,
+        ),
+        Required(
+            path: "materials/grid_blue.tgraph",
+            hash: "4098c734e24af211ef113e7287613c07b7b65152024517692f4f3767f2d6ff8a",
+            size: 11801,
+        ),
+        Required(
+            path: "materials/grid_gray.tgraph",
+            hash: "c39e20deffad45e1725e4787b8b7b7a72abd1f7abe73501a91a27a3344c29b96",
+            size: 11809,
+        ),
+        Required(
+            path: "materials/grid_green.tgraph",
+            hash: "3e43d25b7041b631916494ba8e1c0d5e5d07ad95c703fdf9f8635c9355ad4f36",
+            size: 11807,
+        ),
+        Required(
+            path: "materials/grid_light.tgraph",
+            hash: "0de14337ff4a5ad215d96ea4e2d909cf5da59f52b66ce99e426a24cf6f62322b",
+            size: 11800,
+        ),
+        Required(
+            path: "materials/grid_red.tgraph",
+            hash: "29cc4ca5f22e635a231efd9db1eeca0452680edaf2c048854688018354ea769c",
+            size: 11797,
+        ),
+        Required(
+            path: "materials/grid_yellow.tgraph",
+            hash: "0d5c7c09f4fef47ff938a144beb2a016149bc6ecf23ae0c504a23a3aa5edbbf7",
+            size: 11799,
+        ),
+        Required(
+            path: "materials/hardwood_floor.tgraph",
+            hash: "e88056480fdfb6c4b5757fd83c24879485917a90ace68b9febb2501efbd2db76",
+            size: 60387,
+        ),
+        Required(
+            path: "materials/hardwood_floor_worn.tgraph",
+            hash: "387b00dd06a9bf52a0d061d315c8a5194b557f0d835e109a3298a55067957a52",
+            size: 107406,
+        ),
+        Required(
+            path: "materials/linoleum_blue.tgraph",
+            hash: "85d46467299abb7d53e868ab5722a9795ede714b1c8f31e71bd827acf2541ba1",
+            size: 47260,
+        ),
+        Required(
+            path: "materials/linoleum_gray.tgraph",
+            hash: "5c69fef8ed4ff0c879f9b9d485811ea2834908cd1b6eb9df838a4ee975c7056a",
+            size: 47249,
+        ),
+        Required(
+            path: "materials/linoleum_green.tgraph",
+            hash: "348f85753b09fc08f3d769bd8299a6d64d8b95ada3b51ac392f45e62f5d3f8d8",
+            size: 47279,
+        ),
+        Required(
+            path: "materials/linoleum_large_blue.tgraph",
+            hash: "db09008883c317a688a4f5c8e4a27eff2dd398f254c6ddeb5093d9d82cd67db3",
+            size: 47248,
+        ),
+        Required(
+            path: "materials/linoleum_large_gray.tgraph",
+            hash: "43905a7d0bfa129de702b8f2375d24581f55aaddcfc9e46b3d7b75b2f055efbe",
+            size: 47237,
+        ),
+        Required(
+            path: "materials/linoleum_large_green.tgraph",
+            hash: "a7e3289e08d12f4ab6d3c3eb7173c494343719b9e53ed533ba1936deaf0fd418",
+            size: 47267,
+        ),
+        Required(
+            path: "materials/linoleum_large_orange.tgraph",
+            hash: "4a3bd94d0a54350e8ee01de70493016d17b119d6f5651206c29b5c9b8a0f06a4",
+            size: 47281,
+        ),
+        Required(
+            path: "materials/linoleum_large_red.tgraph",
+            hash: "1a5c4a3aad25a23e6bc34f90804e3104516d111ddb70715a58ef5238d4222389",
+            size: 47286,
+        ),
+        Required(
+            path: "materials/linoleum_large_yellow.tgraph",
+            hash: "5b619696c00d01cd4138740a53247787303c59c0021049f55a94142dad936605",
+            size: 47254,
+        ),
+        Required(
+            path: "materials/linoleum_orange.tgraph",
+            hash: "c64388890392787b48374697c7082b94d17afbe483b7bc060d968f80a207244f",
+            size: 47293,
+        ),
+        Required(
+            path: "materials/linoleum_red.tgraph",
+            hash: "27858fe32c3a5555132a49707503bbe0d875f0dbc98a996950bdd511635a20b3",
+            size: 47298,
+        ),
+        Required(
+            path: "materials/linoleum_tiles.tgraph",
+            hash: "af81c20782b2ebb6cf8a2c00a0b8b07f383ffe6d204900390e922db23cc0ee22",
+            size: 48566,
+        ),
+        Required(
+            path: "materials/linoleum_yellow.tgraph",
+            hash: "6b853f65b4471642cc296ca620f654d6ab5b37ea115945e762ef91bfe1e15184",
+            size: 47266,
+        ),
+        Required(
+            path: "materials/muav_limestone.tgraph",
+            hash: "577966ca882b6733482c80211103bb62ce47951aa0b185daba499126f65e3b88",
+            size: 56453,
+        ),
+        Required(
+            path: "materials/muav_limestone_floor.tgraph",
+            hash: "ddf10035445424952053da9b89c1fa02a35e792384f36734261c90fee9a2b27e",
+            size: 53355,
+        ),
+        Required(
+            path: "materials/orange.tgraph",
+            hash: "05b3c6cee30257f78f0978437e06c6f5ea09cadd1f7a0a3dc6697ab64d172eb1",
+            size: 11805,
+        ),
+        Required(
+            path: "materials/osb.tgraph",
+            hash: "a901cab37c377d823eeff05d3a5705370b576f15f85dad6000c477bf85a031ee",
+            size: 519065,
+        ),
+        Required(
+            path: "materials/painted_brick_blue.tgraph",
+            hash: "ffbe2449412a88721d5a5ce241f2a7f84b0370fd2c7d3a6fb1b438bdb4525b27",
+            size: 40009,
+        ),
+        Required(
+            path: "materials/painted_brick_gray.tgraph",
+            hash: "4ac382f02ac793ca933b9343c2606b815a195d354307cea89991ae71b74f1528",
+            size: 40014,
+        ),
+        Required(
+            path: "materials/painted_brick_green.tgraph",
+            hash: "6ff613f8290147221378e96155bd14de001e754a22ab70093266265b0967178d",
+            size: 40011,
+        ),
+        Required(
+            path: "materials/painted_brick_orange.tgraph",
+            hash: "6a054cb18c24dda754c0c789809b3a49eb8dd5ad9b12e1b4382e7e8bd6fa32b4",
+            size: 40008,
+        ),
+        Required(
+            path: "materials/painted_brick_red.tgraph",
+            hash: "0c16650886a7bf1cfb8e9c9b6863db389b3047f920a1b5339176533ab89a8849",
+            size: 40004,
+        ),
+        Required(
+            path: "materials/painted_brick_white.tgraph",
+            hash: "48059befabab4ca5dd87d907a132875e04ac29686ad94f192f210e96812a7dbc",
+            size: 40011,
+        ),
+        Required(
+            path: "materials/painted_brick_yellow.tgraph",
+            hash: "99f867a1f7c8fd2f0a2e9aa507b56341472c4fbac06d551774cd199d5aff5792",
+            size: 40012,
+        ),
+        Required(
+            path: "materials/pine_brown.tgraph",
+            hash: "51b87d09c72805a9a01a038b53856aeb40dd80d50623abbd3812ee9327e8dfe2",
+            size: 30659,
+        ),
+        Required(
+            path: "materials/pine_gray.tgraph",
+            hash: "69463536d38af01487bde51e2dce3324c3214d59d38534ae3c891e256455a09c",
+            size: 30670,
+        ),
+        Required(
+            path: "materials/pine_honey.tgraph",
+            hash: "b1fae13e13a90152abfa427cc085811c64ca238a7503b8f751c84c24e4259689",
+            size: 30671,
+        ),
+        Required(
+            path: "materials/pine_pale.tgraph",
+            hash: "e40cd05a2788456772dcbaa2969e6bf8680f4f1d0612dd95288ad53a637c636b",
+            size: 30660,
+        ),
+        Required(
+            path: "materials/pine_silvering.tgraph",
+            hash: "fc679397b7311be0020553233d30ce237dd9e71539d86c3eff64a03ca692878f",
+            size: 30677,
+        ),
+        Required(
+            path: "materials/plaster.tgraph",
+            hash: "0749176f9cb955fda6ab95122e7b660399bba0a5e8a31f2cc56cd2a9e3379bec",
+            size: 9367,
+        ),
+        Required(
+            path: "materials/plaster_blue.tgraph",
+            hash: "ebf7e38be60c3237dfdc2bbbc60d255bf078366a708e136c797f6192ca0338c7",
+            size: 9307,
+        ),
+        Required(
+            path: "materials/plaster_green.tgraph",
+            hash: "44b5d3bdd8c19dbbda0cb826b9ebedf60dbda729e0d79fc3ad2e39da973cb858",
+            size: 9307,
+        ),
+        Required(
+            path: "materials/plaster_red.tgraph",
+            hash: "d8dfb9aa58f3f8a9b448b13af3931a03136948317700d7733a0fd0fb800f26f2",
+            size: 9308,
+        ),
+        Required(
+            path: "materials/plaster_yellow.tgraph",
+            hash: "17ddca31bb41f2f7181358065ba3b69755ef383d534a6207c299ffc4210f5798",
+            size: 9312,
+        ),
+        Required(
+            path: "materials/red_brick.tgraph",
+            hash: "06f7013d8a21ae4071bd4420586245f2a4994e9ee314b552c7d20cb7129e5d11",
+            size: 50305,
+        ),
+        Required(
+            path: "materials/redwall_sandstone.tgraph",
+            hash: "bfc1c5fa66a1b801dcd1ab7e9be7e1f052e75b6d411dcc68793a6378c33ba4ec",
+            size: 62486,
+        ),
+        Required(
+            path: "materials/redwall_sandstone_floor.tgraph",
+            hash: "7795737b53a39872d9d01f054cac2c3a605cac88cdd8b97d951fbc1108062e78",
+            size: 59269,
+        ),
+        Required(
+            path: "materials/steel_plate.tgraph",
+            hash: "e72b29348ea82e95e6cd2d8a465d9d5cd10b219fe1ca9ee4d625b71c5207b809",
+            size: 5005,
+        ),
+        Required(
+            path: "materials/stripes_green.tgraph",
+            hash: "5df615a9ad29a5af6f47f5099eca26eaf1b4a73591e88407372af238e44e2b11",
+            size: 12214,
+        ),
+        Required(
+            path: "materials/stripes_orange.tgraph",
+            hash: "15121197c6bdc82809fc608a1507bd3e301bc20d64c0428d7a8e81c6c88e9f9e",
+            size: 12219,
+        ),
+        Required(
+            path: "materials/stripes_yellow.tgraph",
+            hash: "5a8fb95087a53717698b3ea7bd25bc82cce96a50b4a2fc1b17dc7b813b1acb0f",
+            size: 12215,
+        ),
+        Required(
+            path: "materials/tiles_blue.tgraph",
+            hash: "d80ebe50dbf549bf4a8b6b2ce5d38c9200a4c0cd9a542b268ef4de11aa3236d4",
+            size: 27274,
+        ),
+        Required(
+            path: "materials/tiles_green.tgraph",
+            hash: "89962f1dd1800beb4ade7fbd26dcd057ae8434e81ce465068bc291fd58666fd1",
+            size: 27280,
+        ),
+        Required(
+            path: "materials/tiles_orange.tgraph",
+            hash: "60985bc27fb8174955b8a4d830c0700a8968bf264d63a3c141c1a971cf1121d1",
+            size: 27279,
+        ),
+        Required(
+            path: "materials/tiles_red.tgraph",
+            hash: "22db7eaf5b0057b30df4d35e8dd3f410a2da15416c500e2ea2619c11f604a341",
+            size: 27271,
+        ),
+        Required(
+            path: "materials/tiles_white.tgraph",
+            hash: "bc1f78ece0d0d50aea5dde51d5282b45d497936b0dab6496c51573fffe947500",
+            size: 27275,
+        ),
+        Required(
+            path: "materials/tiles_yellow.tgraph",
+            hash: "aecee320c4040b169ad5529294bb08a4c12f504be1375217c3a16c47f65de920",
+            size: 27281,
+        ),
+        Required(
+            path: "materials/tread_plate.tgraph",
+            hash: "c7abc70e840b3827ea3e910f893d95e4d8328cdb6ef77e89a1e013e1e12b6911",
+            size: 18934,
+        ),
+        Required(
+            path: "materials/weathered_wood.tgraph",
+            hash: "54f7c469259eeafc177417085985efaaede3e69a3a149d384de39a81ba2d1363",
+            size: 88100,
+        ),
+        Required(
+            path: "materials/wood_grain_laminate.tgraph",
+            hash: "a6768bb3b33e4f864793a9adcc7985f2548b82431900fc264740d31bf00f59bc",
+            size: 42239,
+        ),
+        Required(
+            path: "materials/wooden_fence.tgraph",
+            hash: "a729bdc1f2cf57e2135b9729935182cedb234c42eb03de42293b8f3a933fc213",
+            size: 60716,
+        ),
+        Required(
+            path: "modes.toml",
+            hash: "b11aefcf5309d9ce406afb0a321bd2bce0f66bdf4d9d9b9e32df8a333c99859b",
+            size: 1878,
+        ),
+        Required(
+            path: "props/flamethrower.gpp",
+            hash: "d17476498813f509032ec2cfd1d947cc397791704b9bd8a3600c11c1df707ce5",
+            size: 5379,
+        ),
+        Required(
+            path: "props/flash.gpp",
+            hash: "67745ef567d9a599ad6fa52f99052e738c4a68fb959f8b1662eb70d267e87b77",
+            size: 69245,
+        ),
+        Required(
+            path: "props/medi_wrench.gpp",
+            hash: "0b80490bfdc4f803545ca0d9f507d8f77bc9f2cd642d322e6abcf115349e9d20",
+            size: 2767,
+        ),
+        Required(
+            path: "props/pill_launcher.gpp",
+            hash: "05fe872550f6fb29e8ce1b4600ce661e9454b23d5444a0901c47860f00aad436",
+            size: 5460,
+        ),
+        Required(
+            path: "props/pistol.gpp",
+            hash: "00839c03ab395bb1076aa289176b8321090e768814e9f9277a9b5042c83ef9e8",
+            size: 16449,
+        ),
+        Required(
+            path: "props/rpg.gpp",
+            hash: "38b15021a4492c858bc8ab3b85c5b663f6bd04fb6917864460bea7dc3802eadc",
+            size: 18699,
+        ),
+        Required(
+            path: "props/shotgun.gpp",
+            hash: "d85a9e940223deaa9c5d5f1a88783aa063fd242efb3978406c829c5d08c53f0a",
+            size: 17329,
+        ),
+        Required(
+            path: "props/sniper_rifle.gpp",
+            hash: "fa4e711ed1c6f11f23d6eba5ccd87403f6c7e729b160ae10543d5613046e7fc1",
+            size: 3045,
+        ),
+        Required(
+            path: "props/stop_sign_held.gpp",
+            hash: "aedb256d5b2dad63c72efabcc6adcf4be2eac91cdb4b7890e6577b65be9442ce",
+            size: 12157,
+        ),
+        Required(
+            path: "rigs/humanoid.toml",
+            hash: "1b0379100c06688965ec4dccf877334c78be6485a81080dcaeb09ac3e68afdd9",
+            size: 10472,
+        ),
+        Required(
+            path: "rigs/raptor.toml",
+            hash: "805d632addfe44de2b96a2d244c3f6be4d34eeed1287635649086f1318fded0a",
+            size: 11515,
+        ),
+        Required(
+            path: "taunts.toml",
+            hash: "5985128e45e86580216614cb66def75f2c3c7ba034109adc2d99fbe7c69ddb3c",
+            size: 2140,
+        ),
+        Required(
+            path: "weapons/flamethrower.toml",
+            hash: "aa9ce9f8e7f41271e29df41d42800bf0e25c9c2ab79143eb6ab3d31889bb961e",
+            size: 1210,
+        ),
+        Required(
+            path: "weapons/medi_wrench.toml",
+            hash: "29c00d2c9d196d5b82c5c867f8bc1a975266272f368edba168c463cf3cc403f6",
+            size: 438,
+        ),
+        Required(
+            path: "weapons/pill_launcher.toml",
+            hash: "49c7ce117a5b28cb867725c858047fe599427629855318e165c5f1176f2c1523",
+            size: 1442,
+        ),
+        Required(
+            path: "weapons/pistol.toml",
+            hash: "54de636340be8ffaa938e924121d6d892362d17f77a990e20db30de569c87040",
+            size: 880,
+        ),
+        Required(
+            path: "weapons/rocket_launcher.toml",
+            hash: "bfc6f61542297cc54c46ea4b04fee8cbe45da188f5ebd625267ec09d5223fe88",
+            size: 1215,
+        ),
+        Required(
+            path: "weapons/rpg.toml",
+            hash: "b30abbc45f8b956177c5fb048aac843868633be6ed0e2187116bf64c751d5580",
+            size: 1132,
+        ),
+        Required(
+            path: "weapons/shotgun.toml",
+            hash: "4781c41dc3247c5ac54fb378dc34794683ac8f89c960c48eb974018879509ede",
+            size: 1301,
+        ),
+        Required(
+            path: "weapons/sniper_rifle.toml",
+            hash: "d9be0b326f302a59cc5526d754a2f1cb6277baba567e65f80a11023e97c6bfc6",
+            size: 1426,
+        ),
+        Required(
+            path: "weapons/stop_sign.toml",
+            hash: "68c4cb471f0b864a17dad4a31482748698f248c19eea17eab1427ad71b5a96d5",
+            size: 594,
         ),
     ],
 )

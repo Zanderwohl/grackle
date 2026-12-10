@@ -171,6 +171,20 @@ pub trait FeatureTrait: Send + Sync {
     fn point_count(&self) -> usize {
         self.available_point_keys().len()
     }
+
+    /// How an expression reads the point `key` from this feature: `min`, `bottom_center`, `[3]`.
+    /// `None` for a key that is another name for a point already listed.
+    fn member_chain(&self, key: &str) -> Option<Vec<birdbrain::Member>> {
+        key_chain(key)
+    }
+
+    /// Every point an expression can read from this feature, bound under its name.
+    fn members(&self) -> std::collections::BTreeMap<Vec<birdbrain::Member>, birdbrain::Value> {
+        self.available_point_keys()
+            .into_iter()
+            .filter_map(|(key, _)| Some((self.member_chain(&key)?, crate::common::field::vec3_value(self.get_point(&key).ok()?))))
+            .collect()
+    }
     /// Point-like objects always return their location; volumetric ones test the ray against their AABB
     /// first.
     fn reference_points_for_ray(&self, ray: &Ray3d) -> Vec<(String, Vec3)>;
@@ -483,10 +497,13 @@ impl Default for FeatureTimeline {
 impl FeatureTimeline {
     /// No rollback and no history: what loading a file and adopting a server's map both mean.
     pub fn from_parts(
-        features: HashMap<FeatureId, Feature>,
+        mut features: HashMap<FeatureId, Feature>,
         feature_order: Vec<FeatureId>,
         id_counter: u64,
     ) -> Self {
+        for feature in features.values_mut().filter(|feature| feature.name.trim().is_empty()) {
+            feature.name = default_name(feature.object.type_key(), feature.id);
+        }
         let mut timeline = Self {
             features,
             feature_order,
@@ -535,10 +552,10 @@ impl FeatureTimeline {
     pub fn rename(&mut self, id: FeatureId, name: &str) -> bool {
         let name = name.trim();
         let Some(feature) = self.features.get_mut(&id) else { return false };
-        if name.is_empty() || feature.label() == name {
+        if name.is_empty() || feature.name == name {
             return false;
         }
-        feature.name = Some(name.to_owned());
+        feature.name = name.to_owned();
         true
     }
 
@@ -578,7 +595,7 @@ impl FeatureTimeline {
                 }
                 continue;
             }
-            let node = birdbrain::Node::new(PlanKey::Feature(id));
+            let node = birdbrain::Node::new(PlanKey::Feature(id)).defining(feature.name());
             nodes.push(match ordering {
                 true => {
                     let parents = feature.parents().into_iter().filter(|parent| *parent != id).map(PlanKey::Feature);
@@ -817,11 +834,8 @@ impl FeatureTimeline {
     /// Add at the rollback bar and move the bar past it, or at the end with no bar.
     pub fn apply_feature(&mut self, feature_object: Box<dyn FeatureTrait>) -> FeatureId {
         let new_id = self.next_id();
-        let new_feature = Feature {
-            id: new_id,
-            name: None,
-            object: feature_object,
-        };
+        let name = default_name(feature_object.type_key(), new_id);
+        let new_feature = Feature { id: new_id, name, object: feature_object };
         self.features.insert(new_feature.id, new_feature);
         let at = self.shown_len();
         self.feature_order.insert(at, new_id);
@@ -1059,16 +1073,19 @@ impl FeatureTimeline {
                     Ok(birdbrain::Done::new(()).value(value))
                 }
                 PlanKey::Feature(id) => {
+                    let members = |feature: &Feature| birdbrain::Done::new(()).binding(birdbrain::Bound::Object(feature.object.members()));
+                    // Bound though not evaluated again, so what reads it after still finds it.
                     if only.is_some_and(|only| !only.contains(&id)) {
-                        return Ok(birdbrain::Done::new(()));
+                        return Ok(features.get(&id).map_or_else(|| birdbrain::Done::new(()), members));
                     }
                     let Some(mut feature) = features.remove(&id) else { return Ok(birdbrain::Done::new(())) };
                     let fields = feature.object.resolve_fields(&ctx.scope());
                     if fields.is_ok() {
                         feature.object.resolve_references(features);
                     }
+                    let done = members(&feature);
                     features.insert(id, feature);
-                    fields.map(|()| birdbrain::Done::new(())).map_err(Failure::Field)
+                    fields.map(|()| done).map_err(Failure::Field)
                 }
             }
         };
@@ -1561,16 +1578,63 @@ impl std::fmt::Display for FeatureId {
 #[derive(Serialize, Deserialize)]
 pub struct Feature {
     id: FeatureId,
-    /// What the mapper called it; `None` shows the type and id.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    name: Option<String>,
+    /// What expressions read it by. Never empty: a feature made or read without one is given
+    /// [`default_name`].
+    #[serde(default)]
+    name: String,
     object: Box<dyn FeatureTrait>,
+}
+
+/// A point key as a member chain. The cuboid keys lose their suffixes (`bottom_plane_center` is
+/// `bottom_center`, `front_bottom_left_corner` is `front_bottom_left`), and a numbered point
+/// (`node#3`, `corner#3`) is an index.
+pub fn key_chain(key: &str) -> Option<Vec<birdbrain::Member>> {
+    use birdbrain::Member;
+    let named = |name: &str| Member::Name(name.to_string());
+    if key.is_empty() {
+        return Some(vec![named("center")]);
+    }
+    if key == "centroid" {
+        return None;
+    }
+    if let Some((_, rest)) = key.split_once('#') {
+        let (number, after) = rest.split_once('.').map_or((rest, None), |(number, after)| (number, Some(after)));
+        let mut chain = vec![Member::Index(number.parse().ok()?)];
+        chain.extend(after.map(named));
+        return Some(chain);
+    }
+    let name = key
+        .strip_suffix("_plane_center")
+        .map(|side| format!("{side}_center"))
+        .or_else(|| key.strip_suffix("_edge_center").map(|edge| format!("{edge}_edge")))
+        .or_else(|| key.strip_suffix("_corner").map(str::to_string))
+        .unwrap_or_else(|| key.to_string());
+    Some(vec![Member::Name(name)])
+}
+
+/// A feature's kind and id, as an expression can write it plainly: `room_12`, `point_light_3`.
+pub fn default_name(type_key: &str, id: FeatureId) -> String {
+    let kind = match type_key {
+        "global_point" => "point",
+        key => key.strip_prefix("editor_").or_else(|| key.strip_prefix("grackle_")).unwrap_or(key),
+    };
+    format!("{kind}_{id}")
 }
 
 impl Feature {
 
     pub fn label(&self) -> String {
-        self.name.clone().unwrap_or_else(|| self.type_name_with_id())
+        self.name.clone()
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// How an expression reads its point `key`: `hall.min`, `` `Main Hall`.max ``, `route[3]`.
+    pub fn member_expression(&self, key: &str) -> Option<String> {
+        let chain = self.object.member_chain(key)?;
+        Some(format!("{}{}", birdbrain::written_name(&self.name), birdbrain::chain_text(&chain)))
     }
 
     /// It stands where it last resolved.
@@ -1718,6 +1782,10 @@ pub enum PickedBy {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 pub struct PointRef {
+    /// A point of another feature read by name, such as `=hall.bottom_center`, which the relative
+    /// axes are measured from. Wins over `reference`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<Box<crate::common::field::Field<Vec3>>>,
     pub reference: Option<FeatureId>,
     pub point_key: String,
     pub x: AxisRef,
@@ -1733,6 +1801,7 @@ pub struct PointRef {
 impl PointRef {
     pub fn absolute(x: f32, y: f32, z: f32) -> Self {
         Self {
+            base: None,
             reference: None,
             point_key: String::new(),
             x: AxisRef::absolute(x),
@@ -1749,6 +1818,7 @@ impl PointRef {
 
     pub fn reference_with_offset(feature: FeatureId, dx: f32, dy: f32, dz: f32) -> Self {
         Self {
+            base: None,
             reference: Some(feature),
             point_key: String::new(),
             x: AxisRef::relative(dx),
@@ -1757,6 +1827,21 @@ impl PointRef {
             resolved_reference: None,
             unresolved: None,
         }
+    }
+
+    /// On the point `key` of `feature`, read by name, with every axis relative and no offset. Falls
+    /// back to the feature's id for a key no expression reads.
+    pub fn on(features: &HashMap<FeatureId, Feature>, feature: FeatureId, key: &str) -> Self {
+        let mut point = Self::reference(feature);
+        point.point_key = key.to_string();
+        if let Some(found) = features.get(&feature)
+            && let Some(expression) = found.member_expression(key)
+            && let Ok(at) = found.object.get_point(key)
+        {
+            point.resolved_reference = Some(at);
+            point.set_base(&expression, at);
+        }
+        point
     }
 
     /// A reference to a deleted feature is recorded as unresolved even when every axis is absolute.
@@ -1782,10 +1867,14 @@ impl PointRef {
     }
 
     fn resolve_against(&mut self, features: &HashMap<FeatureId, Feature>) -> Result<Vec3, PointResolutionError> {
-        let base = self.reference
-            .and_then(|id| features.get(&id))
-            .map(|a| a.object.get_point(&self.point_key))
-            .transpose()?;
+        let base = match &self.base {
+            Some(base) => Some(base.value().ok_or(PointResolutionError::NoSuchPoint)?),
+            None => self
+                .reference
+                .and_then(|id| features.get(&id))
+                .map(|a| a.object.get_point(&self.point_key))
+                .transpose()?,
+        };
         self.resolved_reference = base;
         Ok(Vec3::new(
             self.x.resolve_with_base(base.map(|b| b.x))?,
@@ -1810,12 +1899,30 @@ impl PointRef {
         true
     }
 
-    pub fn fields(&self) -> [&dyn crate::common::field::AnyField; 3] {
-        [self.x.field(), self.y.field(), self.z.field()]
+    /// The base, if any, then the three axes.
+    pub fn fields(&self) -> Vec<&dyn crate::common::field::AnyField> {
+        let base = self.base.iter().map(|base| &**base as &dyn crate::common::field::AnyField);
+        let axes: [&dyn crate::common::field::AnyField; 3] = [self.x.field(), self.y.field(), self.z.field()];
+        base.chain(axes).collect()
     }
 
-    pub fn fields_mut(&mut self) -> [&mut dyn crate::common::field::AnyField; 3] {
-        [self.x.field_mut(), self.y.field_mut(), self.z.field_mut()]
+    pub fn fields_mut(&mut self) -> Vec<&mut dyn crate::common::field::AnyField> {
+        let base = self.base.iter_mut().map(|base| &mut **base as &mut dyn crate::common::field::AnyField);
+        let axes: [&mut dyn crate::common::field::AnyField; 3] = [self.x.field_mut(), self.y.field_mut(), self.z.field_mut()];
+        base.chain(axes).collect()
+    }
+
+    /// Measures the relative axes from `expression`, a whole point such as `hall.min`, keeping
+    /// where the point stands as long as `at` is where that expression is now.
+    pub fn set_base(&mut self, expression: &str, at: Vec3) {
+        let old = self.resolved_reference.unwrap_or(Vec3::ZERO);
+        for (axis, old, new) in [(&mut self.x, old.x, at.x), (&mut self.y, old.y, at.y), (&mut self.z, old.z, at.z)] {
+            if axis.is_relative() {
+                axis.shift(old - new);
+            }
+        }
+        self.base = Some(Box::new(crate::common::field::Field::known(format!("={expression}"), at)));
+        self.resolved_reference = Some(at);
     }
 
     pub fn referenced_features(&self) -> Vec<FeatureId> {
@@ -1996,7 +2103,31 @@ impl PointRef {
             }
         }
 
-        let has_ref = self.reference.is_some() || own.as_ref().is_some_and(|own| *own.active);
+        // A choice in the drop-downs is written as the base, so the point is read by name.
+        if changed {
+            self.base = self
+                .reference
+                .and_then(|id| features.get(&id))
+                .and_then(|feature| Some((feature.member_expression(&self.point_key)?, self.resolved_reference?)))
+                .map(|(expression, at)| Box::new(crate::common::field::Field::known(format!("={expression}"), at)));
+        }
+        if let Some(base) = &mut self.base {
+            ui.horizontal(|ui| {
+                ui.label(get!("editor.point_ref.base"));
+                let mut text = base.source().to_owned();
+                let edit = egui::TextEdit::singleline(&mut text).id(ui.id().with("base")).font(egui::TextStyle::Monospace).desired_width(160.0);
+                if ui.add(edit).changed() {
+                    base.set_source(text);
+                    changed = true;
+                }
+                if let Some(at) = base.value() {
+                    let shown = format!("({}, {}, {})", crate::common::expression::short(at.x as f64), crate::common::expression::short(at.y as f64), crate::common::expression::short(at.z as f64));
+                    ui.label(egui::RichText::new(shown).monospace().weak());
+                }
+            });
+        }
+
+        let has_ref = self.reference.is_some() || self.base.is_some() || own.as_ref().is_some_and(|own| *own.active);
         let base = self.resolved_reference.unwrap_or(Vec3::ZERO);
         changed |= axis_row(ui, &mut self.x, "X", has_ref, base.x);
         changed |= axis_row(ui, &mut self.y, "Y", has_ref, base.y);
@@ -2316,6 +2447,62 @@ mod tests {
         timeline.resolve_all();
         assert_eq!(height(&timeline), Some(8.0), "a failed field keeps what it last resolved");
         assert!(timeline.field_problem(tall).is_some_and(|problem| problem.contains("story")));
+    }
+
+    /// Fails if a feature's points cannot be read by its name, quoted or plain, or a reader is not
+    /// held below the feature it reads.
+    #[test]
+    fn a_field_reads_another_features_points_by_name() {
+        use crate::common::field::Field;
+        use crate::editor::editor_room::EditorRoom;
+        let mut timeline = FeatureTimeline::default();
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(
+            PointRef::absolute(0.0, 0.0, 0.0),
+            PointRef::absolute(4.0, 3.0, 8.0),
+        )));
+        assert_eq!(timeline.get_feature(&room).unwrap().name(), format!("room_{room}"));
+        let tall = timeline.apply_feature(Box::new(Tall { height: Field::new(format!("=room_{room}.max.y + room_{room}.bottom_center.z")), resolved: None }));
+        let height = |timeline: &FeatureTimeline| timeline.get_feature(&tall).unwrap().object().get_point("").ok().map(|at| at.y);
+        timeline.resolve_all();
+        assert_eq!((height(&timeline), timeline.field_problem(tall)), (Some(7.0), None));
+        assert_eq!(timeline.reorder_bounds(tall).unwrap().0, 1..=1, "it stays under the room it reads");
+
+        assert!(timeline.rename(room, "Main Hall"));
+        timeline.features_mut().get_mut(&tall).unwrap().object = Box::new(Tall { height: Field::new("=`Main Hall`.front_bottom_left.z"), resolved: None });
+        timeline.resolve_all();
+        assert_eq!(height(&timeline), Some(8.0));
+    }
+
+    /// Fails if a picked point does not read its feature by name, stop following it, or stop
+    /// dragging by its offsets.
+    #[test]
+    fn a_picked_point_reads_its_feature_by_name_and_drags_by_its_offsets() {
+        use crate::editor::editor_room::EditorRoom;
+        let mut timeline = FeatureTimeline::default();
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(
+            PointRef::absolute(0.0, 0.0, 0.0),
+            PointRef::absolute(4.0, 3.0, 8.0),
+        )));
+        assert!(timeline.rename(room, "Main Hall"));
+        timeline.resolve_all();
+        let mut point = PointRef::on(timeline.features_map(), room, "bottom_plane_center");
+        assert_eq!(point.base.as_ref().unwrap().source(), "=`Main Hall`.bottom_center");
+        point.y = AxisRef::relative(1.0);
+        let light = timeline.apply_feature(Box::new(GlobalPoint::from_point_ref(point)));
+        let at = |timeline: &FeatureTimeline| timeline.get_feature(&light).unwrap().object().get_point("").unwrap();
+        timeline.resolve_all();
+        assert_eq!(at(&timeline), Vec3::new(2.0, 1.0, 4.0));
+
+        let moved = EditorRoom::from_point_refs(PointRef::absolute(10.0, 0.0, 0.0), PointRef::absolute(14.0, 3.0, 8.0));
+        timeline.features_mut().get_mut(&room).unwrap().object = Box::new(moved);
+        timeline.resolve_all();
+        assert_eq!(at(&timeline), Vec3::new(12.0, 1.0, 4.0), "it follows the room");
+
+        let point = timeline.features_mut().get_mut(&light).unwrap().object_mut().get_point_ref_mut("").unwrap();
+        assert!(point.drag_axis(0, 13.0));
+        assert_eq!(point.base.as_ref().unwrap().source(), "=`Main Hall`.bottom_center", "a drag leaves the base");
+        timeline.resolve_all();
+        assert_eq!(at(&timeline), Vec3::new(13.0, 1.0, 4.0));
     }
 
     /// Fails if a placed prop's parameter is not resolved in the map's scope, or keeps no value
@@ -2850,7 +3037,7 @@ mod tests {
     #[test]
     fn enter_and_clicking_away_save_a_rename_and_escape_reverts_it() {
         let (mut timeline, [a, b, c, _]) = four_points();
-        let original = |timeline: &FeatureTimeline, id| timeline.get_feature(&id).unwrap().type_name_with_id();
+        let original = |timeline: &FeatureTimeline, id| timeline.get_feature(&id).unwrap().name().to_string();
 
         rename_in_the_panel(&mut timeline, a, "Entered", Some(egui::Key::Enter));
         assert_eq!(timeline.get_feature(&a).unwrap().label(), "Entered");

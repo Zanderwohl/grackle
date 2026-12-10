@@ -81,6 +81,11 @@ impl<T: Wants> Field<T> {
         Field::new(value.write())
     }
 
+    /// An expression whose value is already known, as a pick's is, so it stands before it resolves.
+    pub fn known(source: impl Into<String>, value: T) -> Self {
+        Field { source: source.into(), resolved: Some(value), wants: PhantomData }
+    }
+
     pub fn source(&self) -> &str {
         &self.source
     }
@@ -217,6 +222,14 @@ impl<E: Env> Env for InDegrees<'_, E> {
     fn function(&self, name: &str) -> Option<&std::sync::Arc<Program>> {
         self.0.function(name)
     }
+
+    fn is_object(&self, name: &str) -> bool {
+        self.0.is_object(name)
+    }
+
+    fn member(&self, name: &str, chain: &[birdbrain::Member]) -> Option<&Value> {
+        self.0.member(name, chain)
+    }
 }
 
 impl<E: Types> Types for InDegrees<'_, E> {
@@ -230,6 +243,14 @@ impl<E: Types> Types for InDegrees<'_, E> {
 
     fn ty(&self, name: &str) -> Option<Type> {
         self.0.ty(name)
+    }
+
+    fn is_object(&self, name: &str) -> bool {
+        self.0.is_object(name)
+    }
+
+    fn member_ty(&self, name: &str, chain: &[birdbrain::Member]) -> Option<Type> {
+        self.0.member_ty(name, chain)
     }
 }
 
@@ -615,6 +636,11 @@ impl Wants for Vec2 {
     fn serialize_literal<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serialize_point("Vec2", &self.to_array(), serializer)
     }
+}
+
+/// A point as an expression reads it: a tuple of three numbers.
+pub fn vec3_value(point: Vec3) -> Value {
+    Value::Tuple(point.to_array().iter().map(|component| Value::Number(*component as f64)).collect())
 }
 
 impl Wants for Vec3 {

@@ -454,8 +454,7 @@ fn start_on_a_new_tool(
     let Some(entry) = entry_for(tool.get()).filter(|entry| entry.tool != Tools::Retarget) else { return };
     // A Shift-picked point comes first, and is used up by the tool it starts.
     let named = selection.and_then(|mut selection| selection.point.take()).and_then(|id| {
-        let mut point = PointRef::reference(id.feature);
-        point.point_key = id.key;
+        let mut point = PointRef::on(features.features_map(), id.feature, &id.key);
         let at = point.resolve(features.features_map()).ok()?;
         Some(MapPick::Point { point, at, absolute: false })
     });
@@ -467,7 +466,7 @@ fn start_on_a_new_tool(
             let feature = features.features_map().get(id)?;
             match feature.object().picked_by() == crate::editor::editable::PickedBy::Marker {
                 true => {
-                    let mut point = PointRef::reference(*id);
+                    let mut point = PointRef::on(features.features_map(), *id, "");
                     let at = point.resolve(features.features_map()).ok()?;
                     Some(MapPick::Point { point, at, absolute: false })
                 }
@@ -676,8 +675,7 @@ fn pick_a_named_point(wizard: &mut MapWizard, mouse: &CurrentMouseInput, actions
     });
     match (mouse.released == Some(MouseButton::Left), wizard.hovered_point.clone()) {
         (true, Some((feature, point_key, at))) => {
-            let mut point = PointRef::reference(feature);
-            point.point_key = point_key;
+            let point = PointRef::on(features.features_map(), feature, &point_key);
             Taken::Pick(MapPick::Point { point, at, absolute: false })
         }
         _ => Taken::Nothing,
@@ -797,6 +795,7 @@ fn retarget(
         );
         pr.reference = Some(reference);
         pr.point_key = point.point_key.clone();
+        pr.base = point.base.clone();
         pr.resolved_reference = Some(at);
         pr.x = AxisRef::relative(current.x - at.x);
         pr.y = AxisRef::relative(current.y - at.y);

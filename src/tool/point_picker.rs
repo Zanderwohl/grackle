@@ -103,9 +103,12 @@ impl PointPicker {
                 };
                 if let Some(at) = target.and_then(&place) {
                     self.mode = Mode::Normal;
-                    let offset = at - reference;
-                    let mut point = PointRef::reference_with_offset(feature, offset.x, offset.y, offset.z);
-                    point.point_key = key;
+                    let mut point = PointRef::on(features.features_map(), feature, &key);
+                    // From the point itself, not its snapped place, since the base reads the point.
+                    let offset = at - point.resolved_reference.unwrap_or(reference);
+                    point.x = crate::editor::editable::AxisRef::relative(offset.x);
+                    point.y = crate::editor::editable::AxisRef::relative(offset.y);
+                    point.z = crate::editor::editable::AxisRef::relative(offset.z);
                     return Picked::Relative(point, at);
                 }
             }
