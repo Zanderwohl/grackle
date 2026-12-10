@@ -20,14 +20,14 @@ pub trait Wants: Sized {
     fn write(&self) -> String;
     fn from_value(value: Value) -> Result<Self, FieldError>;
     fn serialize_literal<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
-    /// As an expression gives it: the same as [`Wants::write`] but for angles, in degrees.
+    /// The source an expression would give: [`Wants::write`], but degrees for an angle.
     fn shown(&self) -> String {
         self.write()
     }
 }
 
-/// An angle stored as radians. A literal is radians, as the file always held; an expression gives
-/// degrees, as the inspector shows.
+/// An angle in radians. A literal is radians; an expression gives degrees, which the inspector
+/// shows.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Radians(pub f32);
 
@@ -89,8 +89,7 @@ impl<T: Wants> Field<T> {
         self.source.strip_prefix('=')
     }
 
-    /// [`Field::value`], or the default for an expression that never resolved. A feature whose
-    /// field never resolved is not stood up, so this is only a fallback.
+    /// The default stands in for an expression that never resolved; such a feature is not stood up.
     pub fn get(&self) -> T
     where
         T: Clone + Default,
@@ -105,8 +104,7 @@ impl<T: Wants> Field<T> {
         }
     }
 
-    /// The literal, or the expression's value when it last resolved; `None` for an expression that
-    /// never has.
+    /// `None` for an expression that has never resolved.
     pub fn value(&self) -> Option<T>
     where
         T: Clone,
@@ -114,8 +112,8 @@ impl<T: Wants> Field<T> {
         self.literal().or_else(|| self.resolved.clone())
     }
 
-    /// New text, keeping the last value until the next [`Field::update`], so a feature drawn from it
-    /// does not jump while an expression is typed.
+    /// Keeps the last value until the next [`Field::update`], so a feature does not jump while an
+    /// expression is typed.
     pub fn set_source(&mut self, source: impl Into<String>) {
         self.source = source.into();
     }
@@ -131,7 +129,7 @@ impl<T: Wants> Field<T> {
         }
     }
 
-    /// Resolves it and keeps the value. On an error the value from before stays.
+    /// On an error the value from before stays.
     pub fn update(&mut self, env: &impl Env) -> Result<(), FieldError> {
         let value = self.resolve(env)?;
         if self.expression().is_some() {

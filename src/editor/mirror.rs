@@ -385,7 +385,7 @@ fn mirrored_copy(
     if cyclic {
         return None;
     }
-    // A source held back by `sync_entities` for a field with no value is not copied either.
+    // A source not stood up for a field with no value (`sync_entities`) is not copied either.
     if !source.object().fields().iter().all(|field| field.has_value()) {
         return None;
     }

@@ -189,7 +189,7 @@ pub trait FeatureTrait: Send + Sync {
     /// So one that stops resolving is reported. `every_point_ref_is_listed` checks it.
     fn point_refs(&self) -> Vec<&PointRef> { Vec::new() }
 
-    /// The same points as `point_refs`, so their axes resolve as fields.
+    /// The points `point_refs` lists, in the same order.
     fn point_refs_mut(&mut self) -> Vec<&mut PointRef> { Vec::new() }
 
     fn get_point_ref(&self, _key: &str) -> Option<&PointRef> { None }
@@ -319,8 +319,7 @@ pub enum RowShown {
     Problem(String),
 }
 
-/// A name the field could not find is often one a row defines but could not bind, or one only a
-/// row below defines; the message names which.
+/// For an unknown name, names the row it points to: a failed row above, or a row below.
 fn field_problem_text(plan: &birdbrain::Plan<PlanKey>, key: &PlanKey, error: &crate::common::field::FieldError) -> String {
     use crate::common::field::FieldError;
     let unknown = match error {
@@ -1614,7 +1613,7 @@ impl Feature {
 }
 
 /// One axis of a point: a coordinate, or an offset from the referenced point, in meters. Either may
-/// be an expression; a literal is written to the file as the number it always was.
+/// be an expression; a literal is written to the file as a number.
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 pub enum AxisRef {
     Absolute(crate::common::field::Field<f32>),
