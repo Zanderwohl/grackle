@@ -87,6 +87,7 @@ pub fn simulation(app: &mut App) {
             crate::game::net_bodies::NetBodiesPlugin,
             crate::game::bot::BotPlugin,
             crate::game::path_walker::PathWalkerPlugin,
+            crate::game::creep::CreepPlugin,
             crate::game::bot_sense::BotSensePlugin,
             crate::game::bot_think::BotThinkPlugin,
             crate::game::bot_fight::BotFightPlugin,

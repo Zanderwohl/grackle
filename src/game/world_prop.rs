@@ -114,6 +114,10 @@ pub struct GivesWeapon {
     pub style: PickupStyle,
 }
 
+/// On a body that walks through every pickup without taking it.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct NoPickups;
+
 /// Which feature an instance stands for. On the authority only.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct OfPropFeature(pub Entity);
@@ -833,7 +837,7 @@ fn take_pickups(
             Option<&PlayerId>,
             Option<&crate::game::condition::Condition>,
         ),
-        With<Player>,
+        (With<Player>, Without<NoPickups>),
     >,
     mut healed: MessageWriter<Healed>,
     mut taken: MessageWriter<PickupTaken>,
@@ -1649,6 +1653,38 @@ mod tests {
         world.run_system_once(sync_weapon_pickups).unwrap();
         world.flush();
         assert_eq!(world.query::<&WorldProp>().iter(&world).count(), 0);
+    }
+
+    /// Breaks if a body marked [`NoPickups`] takes a pickup it stands in, or one without the mark
+    /// does not.
+    #[test]
+    fn a_body_with_no_pickups_walks_through_one() {
+        let (mut catalog, equipped) = rifle();
+        let launcher = with_launcher(&mut catalog);
+        let mut world = World::new();
+        world.insert_resource(catalog);
+        world.init_resource::<PropCache>();
+        world.init_resource::<Time>();
+        world.init_resource::<Messages<Healed>>();
+        world.init_resource::<Messages<PickupTaken>>();
+        let at = Vec3::new(1.0, 0.0, 2.0);
+        let pickup = world.spawn((WorldProp { model: "rocket_launcher".into(), at, rotation: Quat::IDENTITY }, Pickup::default(), gives(launcher))).id();
+        let body = |world: &mut World| {
+            let stance = Stance::Standing;
+            world.spawn((Player::default(), PhysicsBody::at(crate::common::class::body_center_from_feet(at)), stance, equipped.clone(), Ammo::default(), Trigger::default())).id()
+        };
+        let creep = body(&mut world);
+        world.entity_mut(creep).insert(NoPickups);
+        // The first run works out where the pickup reaches.
+        world.run_system_once(take_pickups).unwrap();
+        world.run_system_once(take_pickups).unwrap();
+        assert!(!world.get::<Pickup>(pickup).unwrap().taken, "the marked body took it");
+        assert!(!world.get::<Equipped>(creep).unwrap().carries(launcher));
+
+        let person = body(&mut world);
+        world.run_system_once(take_pickups).unwrap();
+        assert!(world.get::<Pickup>(pickup).unwrap().taken);
+        assert!(world.get::<Equipped>(person).unwrap().carries(launcher));
     }
 
     #[test]

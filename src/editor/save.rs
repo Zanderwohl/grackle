@@ -449,6 +449,7 @@ mod tests {
             let kinds = [SpanKind::Line, SpanKind::Arc, SpanKind::Bezier, SpanKind::BSpline];
             let path = timeline.apply_feature(Box::new(EditorPath::from_chain(&points, &kinds, false).unwrap()));
             timeline.apply_feature(Box::new(crate::editor::path_walkers::PathWalkers::new(path)));
+            timeline.apply_feature(Box::new(crate::editor::creeps::Creeps::new(path)));
         }
         timeline
     }

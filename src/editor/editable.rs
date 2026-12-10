@@ -210,8 +210,8 @@ pub trait FeatureTrait: Send + Sync {
     /// [`Mirror`]: crate::editor::mirror::Mirror
     fn mirror(&mut self, _mirroring: &Mirroring) -> bool { false }
 
-    /// The weapon this feature names by key, so renaming or deleting one can say what it breaks.
-    fn weapon_named(&self) -> Option<&str> { None }
+    /// Weapon keys this feature references, so renaming or deleting one can say what it breaks.
+    fn weapons_named(&self) -> Vec<&str> { Vec::new() }
 
     /// The pack files this feature names, for what a map needs sent with it
     /// ([`crate::common::resource`]). A material here may be a palette role.

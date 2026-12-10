@@ -18,6 +18,7 @@ use crate::game::bot::{BotOf, ShowBots};
 use crate::game::bot_fight::{Aim, Footwork, Reflexes};
 use crate::game::bot_think::Drives;
 use crate::game::collision::CollisionWorld;
+use crate::game::creep::Creep;
 use crate::game::damage::DamageSystems;
 use crate::game::death::Dying;
 use crate::game::hitbox::update_hitboxes;
@@ -250,8 +251,8 @@ pub fn sense(
     catalog: Option<Res<WeaponCatalog>>,
     mut effects: MessageReader<Effect>,
     mut dealt: MessageReader<DamageDealt>,
-    mut bots: Query<(Entity, &PhysicsBody, &Stance, &Player, (&Sights, &Equipped), Option<&Team>, Option<&PlayerId>, &mut BotSenses), With<BotOf>>,
-    bodies: Query<(Entity, &PlayerId, &PhysicsBody, &Stance, &Hitboxes, Option<&Team>), (With<Player>, Without<Dying>)>,
+    mut bots: Query<(Entity, &PhysicsBody, &Stance, &Player, (&Sights, &Equipped), (Option<&Team>, Option<&Creep>), Option<&PlayerId>, &mut BotSenses), With<BotOf>>,
+    bodies: Query<(Entity, &PlayerId, &PhysicsBody, &Stance, &Hitboxes, (Option<&Team>, Option<&Creep>)), (With<Player>, Without<Dying>)>,
 ) {
     let now = time.elapsed_secs();
     let graph = nav.as_deref().map(NavBake::graph);
@@ -271,7 +272,7 @@ pub fn sense(
     // Each body's place, looked up once for every bot that might see it.
     let targets: Vec<Target> = bodies
         .iter()
-        .map(|(entity, who, their, their_stance, boxes, team)| {
+        .map(|(entity, who, their, their_stance, boxes, (team, creep))| {
             let half = their_stance.half_extents().y;
             Target {
                 entity,
@@ -280,11 +281,12 @@ pub fn sense(
                 cell: sight_cell(graph, their.current - Vec3::Y * half),
                 points: [boxes.head.map_or(their.current + Vec3::Y * half * 0.8, |head| head.center), boxes.body.center],
                 team: team.copied(),
+                creep: creep.copied(),
             }
         })
         .collect();
 
-    for (bot, body, stance, player, (sights, equipped), team, id, mut senses) in &mut bots {
+    for (bot, body, stance, player, (sights, equipped), (team, creep), id, mut senses) in &mut bots {
         senses.forget(now);
         let view = View::of(sights, equipped, catalog.as_deref());
         let center = body.current;
@@ -293,7 +295,7 @@ pub fn sense(
         let mut own_cell = None;
 
         for target in &targets {
-            if target.entity == bot || !hostile(team.copied(), target.team) {
+            if target.entity == bot || !hostile(team.copied(), target.team) || Creep::comrades(creep, target.creep.as_ref()) {
                 continue;
             }
             // Both must hold, so the cheap test goes first.
@@ -345,6 +347,7 @@ struct Target {
     /// Head, then body.
     points: [Vec3; 2],
     team: Option<Team>,
+    creep: Option<Creep>,
 }
 
 /// Meters out from the eye the view is drawn.

@@ -174,7 +174,7 @@ fn panels(
         true => timeline
             .features_map()
             .values()
-            .filter_map(|feature| Some((feature.label(), feature.object().weapon_named()?.to_owned())))
+            .flat_map(|feature| feature.object().weapons_named().into_iter().map(|weapon| (feature.label(), weapon.to_owned())).collect::<Vec<_>>())
             .collect(),
         false => Vec::new(),
     };

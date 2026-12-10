@@ -63,16 +63,55 @@ pub struct PathWalker {
 }
 
 #[derive(Component, Clone, Debug, Default)]
-struct Dispatched {
-    until_next: f32,
+pub(crate) struct Dispatched {
+    pub(crate) until_next: f32,
     /// Walkers sent, for [`ClassOrder::All`].
     sent: usize,
     /// Classes still to send this time round, for [`ClassOrder::Shuffle`].
     deck: Vec<Class>,
 }
 
+impl PathWalker {
+    pub fn new(points: Vec<Vec3>) -> Self {
+        PathWalker { points, next: 1, straight_to: None }
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.next >= self.points.len()
+    }
+
+    pub fn points(&self) -> &[Vec3] {
+        &self.points
+    }
+
+    /// Meters from `at` to the nearest of its points, across the floor, counting only points
+    /// within `LEVEL_WITHIN` of its height.
+    pub fn off_the_path(&self, at: Vec3) -> f32 {
+        self.nearest(at, 0).map_or(f32::INFINITY, |(_, distance)| distance)
+    }
+
+    fn nearest(&self, at: Vec3, from: usize) -> Option<(usize, f32)> {
+        self.points
+            .iter()
+            .enumerate()
+            .skip(from)
+            .filter(|(_, point)| (point.y - at.y).abs() <= LEVEL_WITHIN)
+            .map(|(index, point)| (index, point.xz().distance(at.xz())))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
+    /// Goes on from the point nearest `feet`, at most one behind where it was, so a chase that ran
+    /// ahead is not walked again.
+    pub fn rejoin(&mut self, feet: Vec3) {
+        if let Some((index, _)) = self.nearest(feet, self.next.saturating_sub(1).max(1)) {
+            self.next = index;
+            self.straight_to = None;
+        }
+    }
+}
+
 impl Dispatched {
-    fn next_class(&mut self, order: ClassOrder) -> Option<Class> {
+    pub(crate) fn next_class(&mut self, order: ClassOrder) -> Option<Class> {
         let classes = Class::known();
         let class = match order {
             ClassOrder::All => classes.get(self.sent % classes.len().max(1)).copied(),
@@ -91,7 +130,7 @@ impl Dispatched {
 }
 
 /// Spaced across the floor, ignoring height; the end is always included.
-fn every_meter(run: &[Vec3]) -> Vec<Vec3> {
+pub(crate) fn every_meter(run: &[Vec3]) -> Vec<Vec3> {
     let mut points: Vec<Vec3> = run.first().copied().into_iter().collect();
     let mut since = 0.0;
     for pair in run.windows(2) {
@@ -154,7 +193,7 @@ fn dispatch_walkers(
             BotIntent::default(),
             BotRoute::default(),
             BotStride::default(),
-            PathWalker { points, next: 1, straight_to: None },
+            PathWalker::new(points),
             Name::new("Path walker"),
         ));
     }
@@ -170,66 +209,73 @@ fn gap_from(graph: &crate::game::nav::NavGraph, points: &[Vec3], next: usize) ->
     before[takeoff + 1..].iter().any(|point| point.y < floor).then_some(before[takeoff])
 }
 
+/// What a walker on its path is after this tick: where to go, look and press, with every
+/// field `fight` writes left at its default. `None` once it is past its last point.
+pub fn march(walker: &mut PathWalker, graph: Option<&crate::game::nav::NavGraph>, world: Option<&CollisionWorld>, physics: &PhysicsBody, stance: Stance, player: &Player, route: &BotRoute) -> Option<BotIntent> {
+    let feet = feet_of(physics, stance);
+    // A route ends on the goal's cell, which may be farther than `REACHED` from the point. In
+    // the air the cell under the feet may already be the goal's.
+    while let Some(target) = walker.points.get(walker.next).copied() {
+        let routed = player.on_ground() && route.planned_goal() == Some(Goal::Place(target)) && route.is_done() && !route.is_lost();
+        let away = (feet - target).xz();
+        let along = (target - walker.points[walker.next - 1]).xz();
+        let level = (feet.y - target.y).abs() <= LEVEL_WITHIN;
+        let passed = level && away.dot(along) >= 0.0 && away.length() <= PASSED_WITHIN;
+        if !(level && away.length() <= REACHED) && !routed && !passed {
+            break;
+        }
+        walker.next += 1;
+    }
+    if let Some(graph) = graph
+        && let Some(standing) = (walker.next..walker.points.len()).find(|&index| graph.cell_at(walker.points[index]).is_some())
+    {
+        walker.next = standing;
+    }
+    let target = walker.points.get(walker.next).copied()?;
+    if route.planned_goal() == Some(Goal::Place(target)) && route.is_lost() {
+        walker.straight_to = Some(walker.next);
+    }
+    let on_the_graph = graph.is_some_and(|graph| graph.cell_at(feet).is_some());
+    let takeoff = graph.and_then(|graph| gap_from(graph, &walker.points, walker.next));
+    let jumpable = takeoff.filter(|from| (target - *from).xz().length() <= JUMP_ACROSS && target.y - from.y <= JUMP_UP);
+    // Knocked away from the edge, it is routed back to it rather than sent straight across.
+    let at_the_edge = jumpable.is_some_and(|from| !player.on_ground() || ((feet - from).xz().length() <= PASSED_WITHIN && (feet.y - from.y).abs() <= STEP_HEIGHT));
+    Some(if let Some(from) = jumpable.filter(|_| !at_the_edge) {
+        if on_the_graph && !(route.planned_goal() == Some(Goal::Place(from)) && route.is_lost()) {
+            BotIntent { goal: Some(Goal::Place(from)), sprint: true, rush: true, ..default() }
+        } else {
+            BotIntent { look_at: Some(from + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, ..default() }
+        }
+    } else if jumpable.is_some() {
+        let ahead = (target - feet).xz().normalize_or_zero() * EDGE_AHEAD;
+        let edge = world.is_some_and(|world| world.ground(physics.current + Vec3::new(ahead.x, 0.0, ahead.y), stance.half_extents(), STEP_HEIGHT, WALKABLE).is_none());
+        BotIntent { look_at: Some(target + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, jump: edge && player.on_ground(), ..default() }
+    } else if on_the_graph && walker.straight_to != Some(walker.next) {
+        BotIntent { goal: Some(Goal::Place(target)), sprint: true, rush: true, ..default() }
+    } else {
+        BotIntent { look_at: Some(target + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, ..default() }
+    })
+}
+
+pub fn end_of_the_path(body: Entity, physics: &PhysicsBody) -> Damage {
+    Damage { target: body, source: DamageSource::World, amount: END_DAMAGE, point: physics.current, from: None, kill_shove: None, cause: Cause::of(None, How::Other) }
+}
+
 #[allow(clippy::type_complexity)]
 fn walk_paths(
     nav: Option<Res<NavBake>>,
     world: Option<Res<CollisionWorld>>,
-    mut walkers: Query<(Entity, &mut PathWalker, &PhysicsBody, &Stance, &Player, &BotRoute, &Damageable, &mut BotIntent)>,
+    mut walkers: Query<(Entity, &mut PathWalker, &PhysicsBody, &Stance, &Player, &BotRoute, &Damageable, &mut BotIntent), Without<crate::game::creep::Creep>>,
     mut damage: MessageWriter<Damage>,
 ) {
     for (body, mut walker, physics, stance, player, route, health, mut intent) in &mut walkers {
         // Mid-leap there is no cell underfoot, and any new intent would replan and cut it off.
-        if !health.is_alive() || walker.next >= walker.points.len() || route.is_leaping() {
+        if !health.is_alive() || walker.is_done() || route.is_leaping() {
             continue;
         }
-        let feet = feet_of(physics, *stance);
-        let graph = nav.as_deref().map(NavBake::graph);
-        // A route ends on the goal's cell, which may be farther than `REACHED` from the point. In
-        // the air the cell under the feet may already be the goal's.
-        while let Some(target) = walker.points.get(walker.next).copied() {
-            let routed = player.on_ground() && route.planned_goal() == Some(Goal::Place(target)) && route.is_done() && !route.is_lost();
-            let away = (feet - target).xz();
-            let along = (target - walker.points[walker.next - 1]).xz();
-            let level = (feet.y - target.y).abs() <= LEVEL_WITHIN;
-            let passed = level && away.dot(along) >= 0.0 && away.length() <= PASSED_WITHIN;
-            if !(level && away.length() <= REACHED) && !routed && !passed {
-                break;
-            }
-            walker.next += 1;
-        }
-        if let Some(graph) = graph
-            && let Some(standing) = (walker.next..walker.points.len()).find(|&index| graph.cell_at(walker.points[index]).is_some())
-        {
-            walker.next = standing;
-        }
-        let Some(target) = walker.points.get(walker.next).copied() else {
-            damage.write(Damage { target: body, source: DamageSource::World, amount: END_DAMAGE, point: physics.current, from: None, kill_shove: None, cause: Cause::of(None, How::Other) });
+        let Some(wanted) = march(&mut walker, nav.as_deref().map(NavBake::graph), world.as_deref(), physics, *stance, player, route) else {
+            damage.write(end_of_the_path(body, physics));
             continue;
-        };
-        if route.planned_goal() == Some(Goal::Place(target)) && route.is_lost() {
-            walker.straight_to = Some(walker.next);
-        }
-        let on_the_graph = graph.is_some_and(|graph| graph.cell_at(feet).is_some());
-        let takeoff = graph.and_then(|graph| gap_from(graph, &walker.points, walker.next));
-        let jumpable = takeoff.filter(|from| (target - *from).xz().length() <= JUMP_ACROSS && target.y - from.y <= JUMP_UP);
-        // Knocked away from the edge, it is routed back to it rather than sent straight across.
-        let at_the_edge = jumpable.is_some_and(|from| !player.on_ground() || ((feet - from).xz().length() <= PASSED_WITHIN && (feet.y - from.y).abs() <= STEP_HEIGHT));
-        let wanted = if let Some(from) = jumpable.filter(|_| !at_the_edge) {
-            if on_the_graph && !(route.planned_goal() == Some(Goal::Place(from)) && route.is_lost()) {
-                BotIntent { goal: Some(Goal::Place(from)), sprint: true, rush: true, ..default() }
-            } else {
-                BotIntent { look_at: Some(from + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, ..default() }
-            }
-        } else if jumpable.is_some() {
-            let ahead = (target - feet).xz().normalize_or_zero() * EDGE_AHEAD;
-            let edge = world.as_deref().is_some_and(|world| {
-                world.ground(physics.current + Vec3::new(ahead.x, 0.0, ahead.y), stance.half_extents(), STEP_HEIGHT, WALKABLE).is_none()
-            });
-            BotIntent { look_at: Some(target + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, jump: edge && player.on_ground(), ..default() }
-        } else if on_the_graph && walker.straight_to != Some(walker.next) {
-            BotIntent { goal: Some(Goal::Place(target)), sprint: true, rush: true, ..default() }
-        } else {
-            BotIntent { look_at: Some(target + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, ..default() }
         };
         if *intent != wanted {
             *intent = wanted;

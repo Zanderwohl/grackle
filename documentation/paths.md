@@ -134,6 +134,55 @@ sprints. At the last point it takes 1000 damage from the map. Where no nav
 cell is under it (bots switched off, or off the graph's edge) it runs straight
 at each point, and it runs straight at a point no route reaches.
 
+## Creeps
+
+The **Creeps** tool, beside Path Walkers, makes a `Creeps` feature on a path
+([`src/editor/creeps.rs`](../src/editor/creeps.rs)). Its inspector picks the
+path, the **team** (Neutral, Red, Blue, Yellow or Green), the **spawn
+interval** in seconds, the **group size** (1 to 10, sent at once), how many may
+be alive at once (1 to 40), the **detour limit** in meters (0 to 50), the
+classes as Path Walkers' are picked, and a **weapon table**: rows of a weight
+and a weapon, picked as a weapon pickup's is, with an x to remove a row. A
+creep's chance of a row's weapon is its weight over the total of all weights,
+shown beside each row. Rows with no weight or no weapon are left out. Its
+entity carries a `CreepDispatch`.
+
+In a round, while the match is live, the authority sends a group whenever the
+interval is up, as many of the group as fit under the most alive
+(`dispatch_creeps` in [`src/game/creep.rs`](../src/game/creep.rs)). A group
+stands in rows of three across the path's start, each row 1.2 m further back,
+each place falling back to the start where a body does not fit. A creep is a
+bot body with a `CreepSeat` holding its `Identity`, seated on its team. It
+carries only the weapon the table chose, never its class's loadout; with an
+empty table it carries nothing. Its `BotMind` is rolled at the server's bot
+skill. It takes no pickups of any kind: its body carries `NoPickups`, which
+`take_pickups` leaves out.
+
+A creep walks its path with the path walker's `march` and takes 1000 damage at
+its end. Unlike a walker it has senses, aim and a `BotAim`, so `sense` and
+`fight` run for it: it shoots at any enemy it sees, wherever it is. It has no
+`BotThought`, so `think` skips it, and `drive_creeps` sets its goal instead.
+An armed creep leaves the path for the nearest enemy it has noticed whose
+place is within the detour limit of the path, routed to that place while the
+enemy is out of sight, and holding no route while in sight, so `fight` walks
+in or backs off to its standoff and strafes; with no standoff for what it
+holds, it is routed to the enemy in sight too. An unarmed creep never leaves
+its path. A chase whose route is lost is given up, and that enemy is left alone
+for 5 s unless the creep sees them. While marching it routes past enemies as if
+they were not there (`crowd` is filled only while detouring). It gives up the chase once it is more than 2 m past
+the limit, and on coming back rejoins the path at the point nearest it, no more
+than one point behind where it left. A neutral creep is hostile to everybody
+but other neutral creeps, which it never targets; splash still hurts them,
+since damage goes by team alone. A creep has a `Standing`, so it is named in
+the kill feed and on the scoreboard, but its `scores` is false: its frags reach
+no frag limit and count toward no winner, its team's included.
+
+**Each creep keeps a meter from its comrades**, the creeps on its team (or
+neutral, for a neutral creep): `separation` adds a push away from each one
+nearer than 1 m and within 1.5 m up or down, stronger the nearer, as
+`BotIntent::nudge`, which `steer_bots` adds to the legs after the route and
+its easing.
+
 ## Checklist
 
 - [x] Feature, serialization, curves, height interpolation.
@@ -148,5 +197,6 @@ at each point, and it runs straight at a point no route reaches.
 - [ ] Width per path, and height above the floor per path, once a consumer
   needs them.
 - [x] Path walkers, for watching bots run a path.
+- [x] Creeps: armed groups that walk a path and leave it to fight within a detour limit.
 - [ ] A gamemode consumer: payload, tower defense lanes.
 - [ ] Postcards and `map_stats` drawing paths.

@@ -96,6 +96,9 @@ pub struct BotIntent {
     pub rush: bool,
     /// Jumps this tick, unless it is replaying a leap of its route's.
     pub jump: bool,
+    /// A push across the floor in world axes, length 0 to 1, added to the legs after the route
+    /// and its easing so it takes effect at once.
+    pub nudge: Vec2,
 }
 
 /// What [`steer_bots`] last put on a bot's legs, so the next move eases from it instead of
@@ -623,6 +626,9 @@ pub fn steer_bots(
             }
             stride.leapt = leaping || leap_next;
         }
+        if intent.nudge != Vec2::ZERO && !leaping && !leap_next && !intent.hold {
+            world = (world + intent.nudge).clamp_length_max(1.0);
+        }
         // A leap's own facing is part of what makes it land, so looking elsewhere waits for it.
         if let Some(target) = intent.look_at.filter(|_| !leaping) {
             let eye = body.current + Vec3::Y * player.duck.eye_from_center(*stance, player.eye);
@@ -669,7 +675,7 @@ pub fn steer_bots(
 
 /// Bodies whose seat is gone go with it.
 #[allow(clippy::type_complexity)]
-fn retire_bots(mut commands: Commands, bodies: Query<(Entity, &BotOf)>, seats: Query<(), Or<(With<BotSeat>, With<crate::game::path_walker::PathWalkerSeat>)>>) {
+fn retire_bots(mut commands: Commands, bodies: Query<(Entity, &BotOf)>, seats: Query<(), Or<(With<BotSeat>, With<crate::game::path_walker::PathWalkerSeat>, With<crate::game::creep::CreepSeat>)>>) {
     for (body, seat) in &bodies {
         if !seats.contains(seat.0) {
             commands.entity(body).despawn();

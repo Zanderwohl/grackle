@@ -317,6 +317,7 @@ mod tests {
             damage_taken: 0,
             healing: 0,
             streak: 0,
+            scores: true,
             kill_times: Vec::new(),
         }
     }

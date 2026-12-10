@@ -138,7 +138,8 @@ mode's own `frag_limit` in `modes.toml` still decides whether it keeps a
 scoreboard — into the post-game, not back to the editor.
 All of it is kept in `assets/user/server.toml` (`USER_SERVER_CONFIG`), which
 the Server tab writes back to half a second after its last change, editing the
-file in place so comments and `bots` survive (`RoundSettingsFilePlugin`, the app
+file in place so comments and `bots` survive, and dropping any key no setting reads, since one
+such key makes the whole file unreadable (`RoundSettingsFilePlugin`, `written_into`, the app
 binaries only, not tests). `--server-config PATH` reads all of it, and bots to seat by hand,
 from another TOML file for the run (`ServerConfig`;
 [`assets/default/servers/bot_arena.toml`](assets/default/servers/bot_arena.toml)
@@ -2012,7 +2013,7 @@ The plan and what is left is
 - **A rename can carry into the loadouts.** It is staged in the draft (so undo
   takes it back) and written to every pack's `loadouts.toml` only after the
   weapons save. Rename and delete list what names the key: loadouts and the
-  open map's pickups (`FeatureTrait::weapon_named`); blueprints on disk are not
+  open map's pickups and creeps (`FeatureTrait::weapons_named`); blueprints on disk are not
   read.
 
 ## The developer console
@@ -3388,6 +3389,19 @@ pass it over; `walk_paths` routes it over the nav graph to one point after anoth
 apart, with `BotIntent::rush` so it never eases in, and walks straight at each without a graph.
 A point with no nav cell under it (one draped onto a pit's floor) is passed over, and a gap that
 skips is jumped at its edge (`BotIntent::jump`).
+
+**Creeps** ([`src/editor/creeps.rs`](src/editor/creeps.rs), [`src/game/creep.rs`](src/game/creep.rs)),
+beside Path Walkers, send armed bots down a path in groups (`group_size` every `spawn_interval`
+seconds, up to a most alive), on a team or neutral, each carrying only a weapon drawn from a weighted
+table, never its class's loadout, and takes no pickups (`NoPickups`, left out of `take_pickups`). A creep walks the path with the walker's `march` and dies at its end,
+but it has senses and a `BotAim`, so `fight` shoots at whatever it sees; it has no `BotThought`,
+so `think` skips it and `drive_creeps` writes its goal over `fight`'s look and trigger. An armed one
+leaves the path for a noticed enemy within `detour_limit` of the path, gives up 2 m past it or
+when no route reaches the enemy, and rejoins at the nearest point. Its `Standing` has `scores`
+false, so its frags reach no frag limit and win nothing (`winners`). Neutral creeps never target each other (`Creep::comrades`, in `sense`).
+Every creep is pushed away from comrades on its team nearer than 1 m (`separation`), as
+`BotIntent::nudge`, which `steer_bots` adds to the legs after the route. See
+[documentation/paths.md](documentation/paths.md).
 
 ## Mirroring half a map
 

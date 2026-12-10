@@ -77,9 +77,9 @@ pub fn owed_a_body(phase: Option<MatchPhase>, winners: Option<&Winners>, id: Pla
 }
 
 /// The most frags win; with teams, every player on the team with the most frags. Ties all win.
-/// A player on no team in a team mode is judged alone.
+/// A player on no team in a team mode is judged alone. A creep's standing counts for nothing.
 pub fn winners<'a>(standings: impl IntoIterator<Item = &'a Standing>, teams: bool) -> Vec<PlayerId> {
-    let standings: Vec<&Standing> = standings.into_iter().collect();
+    let standings: Vec<&Standing> = standings.into_iter().filter(|standing| standing.scores).collect();
     let score = |standing: &Standing| -> i32 {
         match (teams, standing.team) {
             (true, Some(team)) => standings.iter().filter(|other| other.team == Some(team)).map(|other| other.frags).sum(),
@@ -464,6 +464,7 @@ mod tests {
             damage_taken: 0,
             healing: 0,
             streak: 0,
+            scores: true,
             kill_times: Vec::new(),
         }
     }
@@ -684,6 +685,15 @@ mod tests {
         let standings = [standing(1, None, 4), standing(2, None, 9), standing(3, None, 9)];
         assert_eq!(winners(&standings, false), vec![PlayerId(2), PlayerId(3)]);
         assert!(winners(&[], false).is_empty());
+    }
+
+    /// Breaks if a creep's frags win it, or its team, the match.
+    #[test]
+    fn a_creep_wins_nothing() {
+        let creep = Standing { scores: false, ..standing(1, Some(Team::Red), 30) };
+        let standings = [creep, standing(2, Some(Team::Blue), 2), standing(3, Some(Team::Red), 1)];
+        assert_eq!(winners(&standings, true), vec![PlayerId(2)]);
+        assert_eq!(winners(&standings, false), vec![PlayerId(2)]);
     }
 
     /// Breaks if a team mode crowns the best player rather than the best team.
