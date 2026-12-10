@@ -2681,6 +2681,7 @@ nav_overlay = "Nav overlay"
 bot_routes = "Bot routes and senses"
 safe_zone = "Safe zone outlines"
 console = "Developer console"
+histogram = "Histogram"
 next_filter = "Next filter"
 previous_filter = "Previous filter"
 
@@ -2780,6 +2781,10 @@ tips = [
 
 [dedicated]
 default_name = "Grackle Server"
+
+[histogram]
+title = "Histogram"
+no_view = "No view to measure."
 
 [console]
 title = "Console"

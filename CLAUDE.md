@@ -1010,7 +1010,7 @@ its hitboxes are hidden from inside your own head, nobody else's are),
 the Bakes panel, and **`F8`** draws each bot's route over the floor, its view
 and what it senses, in its color, and puts its name tag up with its goal. All four are off by default: they are debug
 views, and now that bodies have geometry none is what a player sees. `F3`
-is the perf overlay in both modes.
+is the perf overlay in both modes. **Histogram**, unbound by default, toggles an egui window of the view's luminance, red, green and blue, 256 bins each, every column's bars drawn tallest first ([`src/game/histogram.rs`](src/game/histogram.rs)): counted on the GPU from the play camera, else the free view, after tonemapping and before a camera filter's pass (`FilterPass`), and read back with Bevy's `Readback` only while the window is open.
 
 Weapons are drawn by **bucket** on **`1`–`9`** and the **wheel** (see
 "Choosing a weapon" below), the left mouse button fires the weapon's

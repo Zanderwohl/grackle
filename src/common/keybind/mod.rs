@@ -200,6 +200,7 @@ actions! {
 
     Console => "console", Everywhere, false, true;
     PerfOverlay => "perf_overlay", Everywhere, false, true;
+    Histogram => "histogram", Everywhere, false, true;
     ShowHitboxes => "show_hitboxes", Everywhere, false, true;
     ShowBones => "show_bones", Everywhere, false, true;
     Humiliate => "humiliate", Play, false, true;

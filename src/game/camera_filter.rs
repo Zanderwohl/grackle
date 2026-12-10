@@ -67,9 +67,13 @@ impl Plugin for CameraFilterPlugin {
         render_app
             .add_systems(RenderStartup, init_pipeline)
             .add_systems(Render, prepare_the_filter.in_set(RenderSystems::Prepare))
-            .add_systems(Core3d, draw_the_filter.in_set(Core3dSystems::PostProcess).after(tonemapping));
+            .add_systems(Core3d, draw_the_filter.in_set(Core3dSystems::PostProcess).in_set(FilterPass).after(tonemapping));
     }
 }
+
+/// The pass that draws a post-process filter, which a measurement of the unfiltered view runs before.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct FilterPass;
 
 /// On the play camera while a filter drawn as a pass is in force.
 #[derive(Component, Clone, Copy, ExtractComponent)]
