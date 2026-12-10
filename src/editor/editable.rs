@@ -1646,11 +1646,9 @@ pub struct Feature {
 pub fn key_chain(key: &str) -> Option<Vec<birdbrain::Member>> {
     use birdbrain::Member;
     let named = |name: &str| Member::Name(name.to_string());
-    if key.is_empty() {
+    // A box's centroid is its center, which its empty key also gives.
+    if key.is_empty() || key == "centroid" {
         return Some(vec![named("center")]);
-    }
-    if key == "centroid" {
-        return None;
     }
     if let Some((_, rest)) = key.split_once('#') {
         let (number, after) = rest.split_once('.').map_or((rest, None), |(number, after)| (number, Some(after)));

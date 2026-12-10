@@ -416,7 +416,7 @@ pub fn jump(active: &mut ActiveTool, editor: &mut PropEditor, evaluated: &Evalua
         Some(task @ Task::Repick { feature, field }) if field != to => {
             let filled = fill(task, editor.picks(), &active.marks, editor.doc(), evaluated);
             let references_now: Option<Vec<Pick>> =
-                repicked(editor.doc(), feature, field).map(|field| field.refs.iter().flat_map(picks_of).collect());
+                repicked(editor.doc(), feature, field).map(|field| field.refs.iter().flat_map(|reference| picks_of(editor.doc(), feature, reference)).collect());
             let changed = references_now.as_ref() != filled.has.first();
             if changed && is_ready(task, &filled, editor.doc(), evaluated) {
                 finish(task, &filled, editor, evaluated, session);
@@ -505,7 +505,7 @@ pub fn sections(task: Task, filled: &Filled, marks: &Marks, doc: &PropDoc, evalu
                         title: get!(f.label),
                         picks: match live {
                             true => filled.has.first().cloned().unwrap_or_default(),
-                            false => f.refs.iter().flat_map(picks_of).collect(),
+                            false => f.refs.iter().flat_map(|reference| picks_of(doc, feature, reference)).collect(),
                         },
                         live,
                         current: live,
@@ -559,7 +559,7 @@ pub fn start(
         Task::Repick { feature, field } => {
             let preloaded = repicked(editor.doc(), feature, field)
                 .filter(|field| matches!(field.slot.kind, slot::Kind::Bodies(_) | slot::Kind::Path))
-                .map(|field| field.refs.iter().flat_map(picks_of).collect())
+                .map(|field| field.refs.iter().flat_map(|reference| picks_of(editor.doc(), feature, reference)).collect())
                 .unwrap_or_default();
             editor.set_picks(preloaded);
             active.set(Some(task));
@@ -602,10 +602,11 @@ pub fn would_make(active: &ActiveTool, editor: &PropEditor, evaluated: &Evaluate
     Some((draft.features, id))
 }
 
-/// The picks that name `reference`.
-fn picks_of(reference: &AnyRef) -> Vec<Pick> {
+/// The picks that name `reference`, a field of feature `of`.
+fn picks_of(doc: &PropDoc, of: PropFeatureId, reference: &AnyRef) -> Vec<Pick> {
     match reference {
         AnyRef::Path(path) => path.curves.iter().map(Pick::of_curve).collect(),
+        AnyRef::Point(crate::prop::refs::PointRef::Expression { base }) => doc.pick_of_expression(of, base.source()).into_iter().collect(),
         other => Pick::of_any(other).into_iter().collect(),
     }
 }

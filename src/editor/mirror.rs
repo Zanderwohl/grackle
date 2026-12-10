@@ -734,7 +734,11 @@ impl FeatureTrait for Mirror {
         }
         let (copy, rest) = self.copy_for_key(key)?;
         let mut chain = vec![birdbrain::Member::Name(copy.label.clone()), birdbrain::Member::Index(copy.image as u32 + 1)];
-        chain.extend(copy.object.member_chain(rest)?);
+        // A copy of a feature whose one point is its center is that point, as its source is.
+        let one_point = matches!(copy.object.available_point_keys().as_slice(), [(only, _)] if only.is_empty());
+        if !(rest.is_empty() && one_point) {
+            chain.extend(copy.object.member_chain(rest)?);
+        }
         Some(chain)
     }
 
@@ -1344,6 +1348,25 @@ mod tests {
         cyclic.resolve_references(timeline.features_map());
         timeline.features_mut().get_mut(&first).unwrap().object_mut().mirror_mut().unwrap().sources = vec![second];
         cyclic.resolve_references(timeline.features_map());
+    }
+
+    /// Fails if a copy of a one-point feature is read as `.center` while its source is read bare.
+    #[test]
+    fn a_copy_of_a_point_is_read_as_its_source_is() {
+        use crate::editor::global_point::GlobalPoint;
+        let mut timeline = FeatureTimeline::default();
+        let source = timeline.apply_feature(Box::new(GlobalPoint::new(3.0, 1.0, 2.0)));
+        let mirror = timeline.apply_feature(Box::new(Mirror::new(PointRef::absolute(0.0, 0.0, 0.0)).with_sources(vec![source])));
+        timeline.resolve_all();
+        let mirrored = timeline.get_feature(&mirror).unwrap().object().available_point_keys();
+        let key = mirrored.into_iter().map(|(key, _)| key).find(|key| !key.is_empty()).expect("the copy offers its point");
+        let point = timeline.point(mirror, &key, Vec3::ZERO);
+        assert_eq!(point.base.as_ref().unwrap().source(), "=mirror_1.point_0[1]");
+        let reader = timeline.apply_feature(Box::new(GlobalPoint::from_point_ref(point)));
+        timeline.resolve_all();
+        assert_eq!(timeline.field_problem(reader), None);
+        let at = timeline.get_feature(&reader).unwrap().object().get_point("").unwrap();
+        assert!(at.abs_diff_eq(timeline.get_feature(&mirror).unwrap().object().get_point(&key).unwrap(), 1e-6), "{at}");
     }
 
     /// A point on a copy's corner follows the source, and one on a removed copy does not resolve.

@@ -87,8 +87,8 @@ overrides. The members, by feature:
 so inserting a node does not move what `route[3]` reads.
 
 The cuboid names drop the old keys' suffixes (`bottom_plane_center` is
-`bottom_center`, `front_bottom_left_corner` is `front_bottom_left`); `centroid`
-is gone, since it was `center`.
+`bottom_center`, `front_bottom_left_corner` is `front_bottom_left`), and
+`centroid` is read as `center`.
 
 ## Grackle: a point is a base and offsets
 

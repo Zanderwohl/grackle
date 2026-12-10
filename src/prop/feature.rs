@@ -3108,10 +3108,16 @@ mod tests {
         assert!(base.value().unwrap().abs_diff_eq(Vec3::new(0.1, 0.2, 0.0), 1e-6));
 
         doc.features.push(PropFeature::new(PropFeatureId(3), op));
+        assert_eq!(doc.dependants(PropFeatureId(1)), vec![PropFeatureId(5), PropFeatureId(3)], "a read by name is a dependency");
+        assert_eq!(doc.legal_range(PropFeatureId(3)), Some(1..=3), "kept below the sketch it reads");
         assert!(doc.rename(PropFeatureId(1), "Outline"));
         let FeatureOp::Axis { def: AxisDef::Through { a: PointRef::Expression { base }, .. } } = &doc.features[3].op else { panic!() };
         assert_eq!(base.source(), format!("=Outline[{}]", corner.0), "a rename carries to what reads it");
+        let read = base.source().to_owned();
         assert!(!doc.rename(PropFeatureId(1), "Sketch"), "a name another feature has is refused");
+        let picked = Some(crate::prop::document::Pick::SketchPoint { sketch: PropFeatureId(1), point: corner });
+        assert_eq!(doc.pick_of_expression(PropFeatureId(3), &read), picked, "a re-pick starts from the point it reads");
+        assert_eq!(doc.pick_of_expression(PropFeatureId(3), "=Outline"), None, "a sketch is read by its points");
 
         let text = crate::prop::document::to_text(&doc).unwrap();
         assert_eq!(crate::prop::document::parse(&text).unwrap().features, doc.features, "{text}");

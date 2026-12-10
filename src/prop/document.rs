@@ -405,6 +405,24 @@ impl PropDoc {
         }
     }
 
+    /// The pick an expression point stands for, if it reads a sketch's point (`Sketch[4]`) or a
+    /// datum point (`Point`) by the name it has above feature `before`, as tools write them.
+    pub fn pick_of_expression(&self, before: PropFeatureId, expression: &str) -> Option<Pick> {
+        let expression = expression.strip_prefix('=')?.trim();
+        let at = self.index_of(before)?;
+        self.features[..at].iter().rev().filter(|feature| feature.enabled).find_map(|feature| {
+            let rest = expression.strip_prefix(birdbrain::written_name(&feature.name).as_str())?;
+            match &feature.op {
+                FeatureOp::Point { .. } if rest.is_empty() => Some(Pick::DatumPoint(feature.id)),
+                FeatureOp::Sketch { .. } => {
+                    let id = rest.strip_prefix('[')?.strip_suffix(']')?.trim().parse().ok()?;
+                    Some(Pick::SketchPoint { sketch: feature.id, point: SketchId(id) })
+                }
+                _ => None,
+            }
+        })
+    }
+
     /// Writes the sketch and datum points `op` holds as expressions reading those features by name,
     /// first giving each a name no other feature has. Call it on a copy taken after any renames,
     /// since a rename rewrites the features in the document.
@@ -500,7 +518,12 @@ impl PropDoc {
             }
             let named = feature.op.depends_on().into_iter().filter(|named| *named != id).map(PlanKey::Feature);
             let reads = feature.op.expression_fields().into_iter().flat_map(|field| field.reads());
-            nodes.push(birdbrain::Node::new(PlanKey::Feature(id)).depending_on(named).reading(reads));
+            let node = birdbrain::Node::new(PlanKey::Feature(id)).depending_on(named).reading(reads);
+            // The features whose points an expression can read by name; see `members_of`.
+            nodes.push(match &feature.op {
+                FeatureOp::Sketch { .. } | FeatureOp::Point { .. } => node.defining(feature.name.clone()),
+                _ => node,
+            });
         }
         birdbrain::Plan::new(nodes).expect("repeated ids are left out")
     }

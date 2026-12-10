@@ -508,6 +508,24 @@ mod tests {
     }
 
     /// A wrongly skipped field fails here.
+    /// Fails if a point a picker offers has no expression to read it by, since a pick of it would
+    /// be written with no base and land at the world origin.
+    #[test]
+    fn every_offered_point_can_be_read_by_name() {
+        let mut timeline = one_of_every_feature();
+        timeline.resolve_all();
+        for (id, feature) in timeline.features_map() {
+            for (key, _) in feature.object().available_point_keys() {
+                if feature.object().get_point(&key).is_err() {
+                    continue;
+                }
+                let point = PointRef::on(timeline.features_map(), *id, &key);
+                assert!(point.base.is_some(), "{} offers {key:?} with no expression", feature.name());
+                assert_eq!(point.reads_point(timeline.features_map(), &[*id]).map(|(read, _)| read), Some(*id), "{} {key:?}", feature.name());
+            }
+        }
+    }
+
     #[test]
     fn every_feature_type_survives_a_save_and_load() {
         let timeline = one_of_every_feature();
