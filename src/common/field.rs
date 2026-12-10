@@ -1,7 +1,5 @@
-//! A number, flag, text or point written as a literal, or after a leading `=` as a birdbrain
-//! expression that gives it ([documentation/variables.md](../../documentation/variables.md)). It
-//! is checked against the types of the variables above it without running, and resolved when its
-//! feature resolves.
+//! A literal, or after a leading `=` a birdbrain expression
+//! ([documentation/variables.md](../../documentation/variables.md)).
 //!
 //! A literal is written to the file as the value it always was, so a file of plain numbers reads
 //! and diffs as it did before fields existed; only an expression is written as text.
@@ -15,10 +13,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::prop::nice_f32::widen;
 
-/// A Rust type a field may hold, how its literals are written, and how an expression's value
-/// becomes one.
 pub trait Wants: Sized {
-    /// The type an expression must give.
     const TYPE: Type;
     fn literal(text: &str) -> Option<Self>;
     /// The source that reads back as `self`.
@@ -27,17 +22,13 @@ pub trait Wants: Sized {
     fn serialize_literal<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
 }
 
-/// Why a field has no value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FieldError {
-    /// The source is no literal of the type the field wants.
     NotLiteral(Type),
-    /// The expression does not parse, check or run. `at` counts characters from 1 at the start of
-    /// the source, the `=` being character 1.
+    /// `at` counts characters from 1, the `=` being character 1.
     Expression { error: Error, at: Option<usize> },
-    /// A count given a fraction. `round` is in the library for an expression that means it.
     NotWhole(f64),
-    /// A number past what the field can hold: a negative or too large count, or past an `f32`.
+    /// A negative or too large count, or a number an `f32` cannot hold.
     OutOfRange(f64),
 }
 
@@ -83,7 +74,6 @@ impl<T: Wants> Field<T> {
         self.source.strip_prefix('=')
     }
 
-    /// The literal it holds, if it holds one.
     pub fn literal(&self) -> Option<T> {
         match self.expression() {
             Some(_) => None,
@@ -91,14 +81,14 @@ impl<T: Wants> Field<T> {
         }
     }
 
-    /// The names its expression reads; none for a literal or an expression that does not parse.
+    /// None for a literal or an expression that does not parse.
     pub fn reads(&self) -> BTreeSet<String> {
         self.expression()
             .map(|expression| birdbrain::names_read(expression, &[]))
             .unwrap_or_default()
     }
 
-    /// By the types of the names it reads alone, without running anything.
+    /// By types alone, without running anything.
     pub fn check(&self, types: &impl Types) -> Result<(), FieldError> {
         let Some(expression) = self.expression() else {
             return self.literal().map(|_| ()).ok_or(FieldError::NotLiteral(T::TYPE));
@@ -109,7 +99,6 @@ impl<T: Wants> Field<T> {
         wanted::<T>(found)
     }
 
-    /// Its value, with `env` binding the names it reads.
     pub fn resolve(&self, env: &impl Env) -> Result<T, FieldError> {
         let Some(expression) = self.expression() else {
             return self.literal().ok_or(FieldError::NotLiteral(T::TYPE));
@@ -184,7 +173,6 @@ impl<T: Wants> Serialize for Field<T> {
     }
 }
 
-/// What a field reads from a file: the shapes its literals are written in, or text.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Written {
@@ -218,8 +206,8 @@ fn number(value: Value) -> Result<f64, FieldError> {
     }
 }
 
-/// `f64` to `f32` rounds to nearest on every platform; a value past `f32`, or too small to be
-/// anything but zero, is refused rather than made infinite or zero.
+/// Rounds to nearest on every platform. A value that would become infinite, or zero when it is
+/// not, is refused.
 fn narrow(n: f64) -> Result<f32, FieldError> {
     let narrowed = n as f32;
     match narrowed.is_finite() && (narrowed != 0.0 || n == 0.0) {
@@ -357,7 +345,7 @@ fn point<const N: usize>(value: Value) -> Result<[f32; N], FieldError> {
     Ok(out)
 }
 
-/// As glam writes a vector: a tuple struct, so a map's RON and a prop's TOML read as before.
+/// As glam writes a vector, a tuple struct, so existing maps and props read unchanged.
 fn serialize_point<S: Serializer>(name: &'static str, components: &[f32], serializer: S) -> Result<S::Ok, S::Error> {
     use serde::ser::SerializeTupleStruct;
     let mut tuple = serializer.serialize_tuple_struct(name, components.len())?;

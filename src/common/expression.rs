@@ -14,7 +14,6 @@ pub fn type_name(ty: Type) -> String {
     }
 }
 
-/// With the character it is at, when there is one.
 pub fn field_message(error: &FieldError) -> String {
     match error {
         FieldError::NotLiteral(ty) => get!("field.problem.not_literal", "type", type_name(*ty)),
@@ -25,8 +24,8 @@ pub fn field_message(error: &FieldError) -> String {
     }
 }
 
-/// Three decimals at most, trailing zeros dropped: `1.333`, `400`. Very large or small numbers in
-/// exponent form, which three decimals would show as 0 or as dozens of digits.
+/// `1.333`, `400`. Outside 1e-3 to 1e9, three decimals would show 0 or dozens of digits, so those
+/// are in exponent form.
 fn short(n: f64) -> String {
     if n != 0.0 && !(1e-3..1e9).contains(&n.abs()) {
         return format!("{n:.3e}");
