@@ -438,13 +438,18 @@ impl FeatureTimeline {
         self.forget_a_missing_bar();
     }
 
-    /// The list as birdbrain orders it: each feature a node depending on its parents.
+    /// The list as birdbrain orders it: each feature a node depending on its parents. A hand-edited
+    /// file can repeat an id or name a feature as its own parent; the repeat is left out and the
+    /// self-reference dropped, since `Plan` refuses the first and the drag bounds underflow on the
+    /// second.
     pub fn plan(&self) -> birdbrain::Plan<FeatureId> {
-        let nodes = self.feature_order.iter().map(|&id| {
-            let parents = self.features.get(&id).map(Feature::parents).unwrap_or_default();
+        let mut seen = HashSet::new();
+        let nodes = self.feature_order.iter().filter(|&&id| seen.insert(id)).map(|&id| {
+            let mut parents = self.features.get(&id).map(Feature::parents).unwrap_or_default();
+            parents.retain(|parent| *parent != id);
             birdbrain::Node::new(id).depending_on(parents)
         });
-        birdbrain::Plan::new(nodes).expect("a feature id is in the list once")
+        birdbrain::Plan::new(nodes).expect("repeated ids are left out")
     }
 
     pub fn dependants(&self, id: FeatureId) -> Vec<FeatureId> {
@@ -662,7 +667,7 @@ impl FeatureTimeline {
         if let Some(feature) = self.features.get_mut(&id) {
             feature.object = object;
         }
-        self.queue_refresh_for_feature_and_descendants(id);
+        self.queue_refresh_for([id]);
         true
     }
 
@@ -843,9 +848,7 @@ impl FeatureTimeline {
         self.features = next;
         self.feature_order = order;
         self.id_counter = target.id_counter;
-        for id in changed {
-            self.queue_refresh_for_feature_and_descendants(id);
-        }
+        self.queue_refresh_for(changed);
         // Resolved now rather than by `sync_entities`, or a gizmo or the panel would read the origin for a
         // frame.
         self.resolve_all();
@@ -875,11 +878,11 @@ impl FeatureTimeline {
         self.refresh_selection();
     }
 
-    /// Follows readers whatever their place, so a list out of order still refreshes everything
-    /// built on `root`.
-    fn queue_refresh_for_feature_and_descendants(&mut self, root: FeatureId) {
+    /// `roots` and everything built on them. Follows readers whatever their place, so a list out of
+    /// order still refreshes everything built on a root.
+    fn queue_refresh_for(&mut self, roots: impl IntoIterator<Item = FeatureId>) {
         let readers = self.plan().readers();
-        let mut stack = vec![root];
+        let mut stack: Vec<FeatureId> = roots.into_iter().collect();
         let mut visited: HashSet<FeatureId> = HashSet::new();
 
         while let Some(current) = stack.pop() {
@@ -907,7 +910,7 @@ impl FeatureTimeline {
     /// The caller must call `forget_a_missing_bar` after.
     fn unlink_feature(&mut self, feature_id: FeatureId) {
         // Rebuilt rather than left standing on a parent that is gone: a Mirror would keep the copy.
-        self.queue_refresh_for_feature_and_descendants(feature_id);
+        self.queue_refresh_for([feature_id]);
         if let Some(order_index) = self.feature_order.iter().position(|id| *id == feature_id) {
             self.feature_order.remove(order_index);
         }
@@ -1920,6 +1923,33 @@ mod tests {
 
         assert!(timeline.move_to(d, 0), "nothing pins an unrelated feature");
         assert_eq!(timeline.feature_order(), &[d, a, b, c, room]);
+    }
+
+    #[test]
+    fn a_refresh_reaches_a_feature_listed_above_its_parent() {
+        use crate::editor::editor_room::EditorRoom;
+        let (mut timeline, [a, b, c, d]) = four_points();
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_points(b, c)));
+        timeline.feature_order = vec![room, a, b, c, d];
+        timeline.features_mut().get_mut(&room).unwrap().object_mut().set_entity(Some(Entity::PLACEHOLDER));
+
+        timeline.queue_refresh_for([c]);
+        assert_eq!(timeline.get_feature(&room).unwrap().object().entity(), None);
+        assert_eq!(timeline.pending_despawns, vec![Entity::PLACEHOLDER]);
+    }
+
+    #[test]
+    fn a_repeated_id_or_a_self_parent_does_not_break_the_plan() {
+        let (mut timeline, [a, b, c, d]) = four_points();
+        timeline.feature_order = vec![a, b, a, c, d];
+        assert_eq!(timeline.plan().len(), 4);
+        assert!(timeline.reorder_bounds(a).is_some());
+
+        use crate::editor::editor_room::EditorRoom;
+        let room = timeline.apply_feature(Box::new(EditorRoom::from_points(b, c)));
+        timeline.features_mut().get_mut(&room).unwrap().object = Box::new(EditorRoom::from_points(room, c));
+        timeline.feature_order = vec![room, a, b, c, d];
+        assert!(timeline.reorder_bounds(room).is_some(), "a self-parent at the top underflowed");
     }
 
     #[derive(Clone, Copy)]
