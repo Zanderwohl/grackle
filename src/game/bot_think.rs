@@ -378,7 +378,7 @@ impl PickupIndex {
         }
         Some(match gives {
             Some(gives) => Live::Weapon(gives.weapon),
-            None => Live::Kind(cache?.get(&prop.model)?.pickup.kind),
+            None => Live::Kind(cache?.get_given(&prop.model, &prop.given)?.pickup.kind),
         })
     }
 }

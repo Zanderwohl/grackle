@@ -24,6 +24,11 @@ pub struct PropMarker;
 #[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
 pub struct PropModel(pub String);
 
+/// The values a [`Prop`]'s parameters were given, as resolved in the map's scope. On the feature's
+/// entity beside [`PropModel`].
+#[derive(Component, Debug, Clone, Default, PartialEq)]
+pub struct PropParameters(pub crate::prop::baked::Given);
+
 /// A placed piece of map furniture. Its point is the center of the box, so rotating does not slide
 /// it across the floor.
 #[derive(Serialize, Deserialize)]
@@ -125,6 +130,7 @@ impl FeatureTrait for Prop {
                 .with_rotation(quat_from_euler(self.rotation.get().0)),
             PropMarker,
             PropModel(self.model.clone()),
+            PropParameters(crate::prop::baked::Given::new(self.given())),
         ));
     }
 

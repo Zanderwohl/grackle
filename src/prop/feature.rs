@@ -1715,7 +1715,12 @@ pub fn evaluate(features: &[PropFeature]) -> Evaluated {
 /// As [`evaluate`], an expression that fails taking its value from `previous`, the last
 /// evaluation's [`Evaluated::resolved`], so a typo mid-edit leaves the feature where it stood.
 pub fn evaluate_after(features: &[PropFeature], previous: &[PropFeature]) -> Evaluated {
-    let resolution = resolve(features, previous);
+    evaluate_with(features, previous, &BTreeMap::new())
+}
+
+/// As [`evaluate_after`], with parameters given values as [`resolve_with`] binds them.
+pub fn evaluate_with(features: &[PropFeature], previous: &[PropFeature], given: &BTreeMap<String, birdbrain::Value>) -> Evaluated {
+    let resolution = resolve_with(features, previous, given);
     let mut evaluated = build(&resolution.features);
     evaluated.problems.splice(0..0, resolution.problems);
     evaluated.rows = resolution.rows;

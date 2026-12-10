@@ -242,4 +242,10 @@ Prop parameters
       it), each empty for its default, shown as the hint; a value of another
       type than the default's is marked. A value for a name the model lacks is
       kept and marked.
-- [ ] `PropCache` keyed by parameter values; colliders per instance's bake.
+- [x] `PropCache` keyed by parameter values; colliders per instance's bake.
+      The map's `Prop` puts its resolved values on its entity
+      (`PropParameters`), `WorldProp` carries them as a `Given`, and every
+      machine bakes that instance from the name's kept document
+      (`PropCache::ensure_given`); two placements giving equal values share a
+      bake. Drawing, colliders, hitboxes, pickups and the bots' reading of a
+      pickup's kind all read the instance's bake.
