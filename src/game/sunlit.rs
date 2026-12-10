@@ -95,6 +95,10 @@ fn tag_at(probe: Vec3, toward: Vec3, open_sky: &OpenSky, sun_bake: &SunBake, bas
     air_light::pack(ambient, !sun_bake.skips_the_bake() && open_sky.sees_sun(probe, toward))
 }
 
+/// A root lit where it stands, as a body or a placed prop is.
+#[derive(Component, Default)]
+pub struct LitWhereItStands;
+
 /// Where a thing was last probed and what its meshes were tagged with then.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct SunProbe {
@@ -118,7 +122,7 @@ fn light_what_moves(
     brightness: Res<Brightness>,
     mut roots: Query<
         (Entity, &GlobalTransform, Has<Skeleton>, Has<LocalPlayer>, Has<Watched>, Option<Mut<SunProbe>>),
-        Or<(With<Skeleton>, With<WorldProp>, With<Projectile>)>,
+        Or<(With<Skeleton>, With<WorldProp>, With<Projectile>, With<LitWhereItStands>)>,
     >,
     arrived: Query<Entity, Or<(Added<Mesh3d>, Changed<ChildOf>)>>,
     parents: Query<&ChildOf>,

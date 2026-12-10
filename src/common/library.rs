@@ -367,6 +367,9 @@ struct Showing {
     entries: Vec<LibraryEntry>,
     search: String,
     new: Option<NewDialog>,
+    /// For a file picked for something else, such as the map's Prop tool: no New button.
+    choosing: bool,
+    plain: Option<String>,
 }
 
 #[derive(Resource, Default)]
@@ -380,8 +383,18 @@ pub struct Library {
 impl Library {
     /// Reads the packs again, so a file saved since is there.
     pub fn open(&mut self, kind: DocumentKind) {
-        self.showing = Some(Showing { kind, entries: scan(kind), search: String::new(), new: None });
+        self.showing = Some(Showing { kind, entries: scan(kind), search: String::new(), new: None, choosing: false, plain: None });
         self.opened += 1;
+    }
+
+    /// As [`Library::open`], without the New button. `plain` labels a first tile that chooses no
+    /// file, taken as an `OpenPath` of an empty path.
+    pub fn choose(&mut self, kind: DocumentKind, plain: Option<String>) {
+        self.open(kind);
+        if let Some(showing) = self.showing.as_mut() {
+            showing.choosing = true;
+            showing.plain = plain;
+        }
     }
 
     pub fn close(&mut self) {
@@ -402,6 +415,12 @@ impl Library {
             Some((of, _)) if *of == kind => self.chosen.take().map(|(_, action)| action),
             _ => None,
         }
+    }
+
+    #[cfg(test)]
+    pub fn choose_for_test(&mut self, kind: DocumentKind, action: FileAction) {
+        self.showing = None;
+        self.chosen = Some((kind, action));
     }
 
     /// `preview` is an entry's picture, if its kind has one.
@@ -427,7 +446,7 @@ impl Library {
                 ui.heading(get!(kind.library_key()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     close = ui.button(get!("library.close")).clicked();
-                    if ui.button(get!("library.new.button")).clicked() {
+                    if !showing.choosing && ui.button(get!("library.new.button")).clicked() {
                         showing.new = Some(NewDialog::new(kind));
                     }
                 });
@@ -443,6 +462,12 @@ impl Library {
             let tile_size = kind.tile_size();
             let columns = ((width + spacing) / (tile_size.x + spacing)).floor().max(1.0) as usize;
             egui::ScrollArea::vertical().max_height(ui.available_height()).auto_shrink([false, false]).show(ui, |ui| {
+                if let Some(plain) = showing.plain.as_deref() {
+                    let tile = Tile { label: plain, face: Face::Text(plain), badge: None, tooltip: plain, selected: false };
+                    if preview_grid::tile(ui, tile_size, true, &tile).clicked() {
+                        chosen = Some(FileAction::OpenPath(PathBuf::new()));
+                    }
+                }
                 for row in shown.chunks(columns) {
                     ui.horizontal(|ui| {
                         for entry in row {
@@ -482,7 +507,7 @@ pub fn showing(kind: DocumentKind) -> impl FnMut(Res<Library>) -> bool + Clone {
 }
 
 /// A Library left open when its mode is left would come back over the next.
-fn close_on_leaving_the_mode(mut library: ResMut<Library>) {
+pub(crate) fn close_on_leaving_the_mode(mut library: ResMut<Library>) {
     library.close();
 }
 

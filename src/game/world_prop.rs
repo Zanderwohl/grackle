@@ -211,6 +211,14 @@ pub const WEAPON_HOVER: f32 = 1.0;
 const HOVER: f32 = 0.15;
 const SPIN_DEGREES_PER_SECOND: f32 = 90.0;
 
+/// Meters a placed prop's parts are lifted while authoring. Must match [`place_world_prop_parts`].
+pub fn authoring_lift(baked: &BakedProp) -> f32 {
+    match baked.archetype == Archetype::Pickup && baked.pickup.style == PickupStyle::Tf2 {
+        true => HOVER,
+        false => 0.0,
+    }
+}
+
 /// Added beside the game rather than inside `GamePlugin`, because it bakes
 /// models and so needs the asset plugins the game's own tests run without.
 pub struct WorldPropPlugin;

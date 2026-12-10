@@ -325,6 +325,8 @@ pub struct MapWizard {
     path_kinds: Vec<SpanKind>,
     /// The path the path tool draws more spans on, from its end.
     extending: Option<FeatureId>,
+    /// The Prop tool's model, chosen in the Library before any point is taken. Empty is the stand-in.
+    pub prop_model: Option<String>,
 }
 
 impl Default for MapWizard {
@@ -343,6 +345,7 @@ impl Default for MapWizard {
             path_kind: SpanKind::default(),
             path_kinds: vec![],
             extending: None,
+            prop_model: None,
         }
     }
 }
@@ -393,6 +396,16 @@ impl MapWizard {
         self.retarget.as_ref().map(|(feature, _)| *feature).or(self.sources_of)
     }
 
+    /// `None` while no point is asked for.
+    pub fn cursor(&self) -> Option<Vec3> {
+        self.cursor
+    }
+
+    #[cfg(test)]
+    pub fn set_cursor(&mut self, at: Option<Vec3>) {
+        self.cursor = at;
+    }
+
     fn points(&self) -> Vec<Vec3> {
         self.picks.iter().filter_map(MapPick::at).collect()
     }
@@ -411,6 +424,10 @@ impl MapWizard {
 #[derive(Default, Reflect, GizmoConfigGroup)]
 pub struct PickedGizmos;
 
+/// Before [`run_map_wizard`], so a model chosen in the Library is in hand when it runs.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct MapWizardRuns;
+
 pub struct MapWizardPlugin;
 
 impl Plugin for MapWizardPlugin {
@@ -419,7 +436,7 @@ impl Plugin for MapWizardPlugin {
         app.insert_gizmo_config(PickedGizmos, GizmoConfig { depth_bias: -1.0, ..default() });
         app.init_resource::<MapWizard>().add_systems(
             Update,
-            (start_on_a_new_tool.run_if(state_changed::<Tools>), run_map_wizard, draw_map_wizard)
+            (start_on_a_new_tool.run_if(state_changed::<Tools>), run_map_wizard.in_set(MapWizardRuns), draw_map_wizard)
                 .chain()
                 .run_if(in_state(AppMode::Editor)),
         );
@@ -500,6 +517,11 @@ fn run_map_wizard(
 ) {
     let Some(entry) = entry_for(tool.get()) else { return };
     let wizard = &mut *wizard;
+    // The Library is up until a model is chosen.
+    if entry.tool == Tools::Prop && wizard.prop_model.is_none() {
+        wizard.cursor = None;
+        return;
+    }
     // Each new pick takes the kind chosen as it was made; one taken back takes its kind with it.
     let kinds = wizard.picks.len();
     wizard.path_kinds.resize(kinds, wizard.path_kind);
@@ -720,7 +742,10 @@ fn finish(
             let id = features.apply_feature(Box::new(path));
             features.select(Some(id));
         }
-    } else if let Some(feature) = (entry.build)(&entry.tool, &filled.has, features) {
+    } else if let Some(feature) = match entry.tool {
+        Tools::Prop => crate::tool::prop::placed(&filled.has, wizard.prop_model.clone().unwrap_or_default()),
+        _ => (entry.build)(&entry.tool, &filled.has, features),
+    } {
         let id = features.apply_feature(feature);
         // So a new feature's fields, or a new Variables feature's rows, have values at once.
         features.resolve_all();
@@ -993,6 +1018,9 @@ fn describe(pick: &MapPick, features: &FeatureTimeline) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::file_menu::FileAction;
+    use crate::common::library::Library;
+    use crate::common::recent_files::DocumentKind;
     use crate::editor::global_point::GlobalPoint;
 
     fn point(at: Vec3) -> MapPick {
@@ -1156,6 +1184,51 @@ mod tests {
             .add_message::<EditEvent>()
             .add_systems(Update, (start_on_a_new_tool.run_if(state_changed::<Tools>), run_map_wizard).chain());
         app
+    }
+
+    fn placing_a_prop() -> App {
+        let mut app = App::new();
+        crate::common::library::ensure(&mut app);
+        let mut app = driven_with(app, Tools::Select, FeatureTimeline::default());
+        app.add_systems(Update, crate::tool::prop::choose_a_prop.before(run_map_wizard));
+        app.update();
+        app.world_mut().resource_mut::<NextState<Tools>>().set(Tools::Prop);
+        app.update();
+        app
+    }
+
+    #[test]
+    fn the_prop_tool_asks_the_library_then_places_the_chosen_model() {
+        let mut app = placing_a_prop();
+        assert_eq!(app.world().resource::<Library>().showing(), Some(DocumentKind::Prop));
+        app.world_mut().resource_mut::<MapWizard>().picks.push(point(Vec3::new(1.0, 0.0, 2.0)));
+        app.update();
+        assert!(app.world().resource::<FeatureTimeline>().features_map().is_empty(), "placed before a model was chosen");
+        app.world_mut().resource_mut::<MapWizard>().picks.clear();
+
+        app.world_mut()
+            .resource_mut::<Library>()
+            .choose_for_test(DocumentKind::Prop, FileAction::OpenPath("assets/default/props/crate.gpp".into()));
+        app.update();
+        assert_eq!(app.world().resource::<MapWizard>().prop_model.as_deref(), Some("crate"));
+
+        app.world_mut().resource_mut::<MapWizard>().picks.push(point(Vec3::new(1.0, 0.0, 2.0)));
+        app.update();
+        let features = app.world().resource::<FeatureTimeline>();
+        let made = features.selection().first().and_then(|id| features.get_feature(id)).expect("nothing selected");
+        assert_eq!(made.object().resources_named(), vec![crate::common::resource::Named::Prop("crate".into())]);
+        app.update();
+        assert_eq!(app.world().resource::<State<Tools>>().get(), &Tools::Select);
+    }
+
+    #[test]
+    fn closing_the_library_with_nothing_chosen_puts_the_prop_tool_down() {
+        let mut app = placing_a_prop();
+        app.world_mut().resource_mut::<Library>().close();
+        app.update();
+        app.update();
+        assert_eq!(app.world().resource::<State<Tools>>().get(), &Tools::Select);
+        assert!(app.world().resource::<FeatureTimeline>().features_map().is_empty());
     }
 
     #[test]

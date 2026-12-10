@@ -1906,6 +1906,15 @@ an instance's colliders by role in `PlacedColliders`; `CollisionWorld` keeps the
 except a ray that starts inside or on one. A breakable is damaged through the box round its shot
 colliders (`Hitboxes`). A file's old `colliders` section is read as collider features.
 
+**The map editor's Prop tool starts in the prop Library** ([`src/tool/prop.rs`](src/tool/prop.rs)),
+opened by `Library::choose`, which leaves out the New button and puts a Stand-in tile first (no
+model, the teal cube). It opens again on coming back to the map editor before a choice. Closing it
+with nothing chosen puts the tool down. A choice becomes `MapWizard::prop_model`, and only then
+does the wizard take a point: the chosen model is drawn at the cursor at half opacity
+(`show_the_ghost`, translucent copies of the baked parts' materials, lifted as a placed pickup's
+are and lit where it stands through `sunlit::LitWhereItStands`, editor viewports only), and a
+click places a `Prop` naming it and selects it.
+
 **Placed props follow the carousel rule.** The map `Prop` feature names a
 model; on the authority `sync_world_props`
 ([`src/game/world_prop.rs`](src/game/world_prop.rs)) stands one replicated
