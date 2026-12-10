@@ -288,7 +288,7 @@ App                         Browser                     Auth service            
  |                           |--- POST /onboarding/name ->|  create account          |
  |                           |<-- 302 http://127.0.0.1:port/callback?code&state -----|
  |<-- GET /callback?code&state                            |                          |
- |-- 302 to /onboarding/done --> "Return to the game"     |                          |
+ |-- 302 to /onboarding/done --> "Signed in"              |                          |
  |-- POST /api/token {code, code_verifier} -------------->|                          |
  |<-- {session_token, account: {id, name}} ---------------|                          |
 ```
@@ -321,7 +321,7 @@ App                         Browser                     Auth service            
 7. **The service** makes an auth code bound to the PKCE challenge and redirects to
    `http://127.0.0.1:{port}/callback?code={code}&state={state}`.
 8. **The app** checks `state`, replies to the browser with a redirect to `{url}/onboarding/done` (a
-   styled page saying the game has the sign-in and the tab can be closed), closes the listener, and
+   page saying "Signed in"), closes the listener, and
    posts the code and the PKCE verifier to `/api/token`. The answer is the session token and the
    account's id and name.
 
@@ -583,12 +583,12 @@ under another name (`refresh_listed_names`), reading first so an unchanged name 
 | `GET /onboarding` | Starts a flow: checks `port`, `state`, `code_challenge`; sets the flow cookie; provider page |
 | `GET /login/google`, `GET /callback/google` | Google OpenID Connect |
 | `GET /login/steam`, `GET /callback/steam` | Steam OpenID 2.0 |
-| `GET /login/playtest`, `POST /login/playtest` | Playtest: a name, signed in to or made at once |
-| `GET /login/playtest/check?name=` | htmx fragment: new account, existing account, taken, or the rule broken |
+| `GET /login/playtest`, `POST /login/playtest` | Playtest: a name, signed in to, or on to the name page |
+| `GET /login/playtest/check?name=` | htmx fragment: new account, existing account, or the rule broken |
 | `GET /onboarding/name` | Name page, for a new identity |
 | `GET /onboarding/name/check?name=` | htmx fragment: available, taken, or the rule broken |
 | `POST /onboarding/name` | Creates the account, redirects to the app |
-| `GET /onboarding/done` | "You can close this tab" |
+| `GET /onboarding/done` | "Signed in" |
 | `GET /account` | The account page, or its provider buttons with no web session; `?confirm=delete` renders the delete dialog open |
 | `GET /account/enter?code=` | Swaps a one-use `web` code for the account page's cookie |
 | `GET /account/name/check?name=` | htmx fragment, as onboarding's, but the account's own name counts as available |
@@ -695,9 +695,10 @@ Each method is off unless its switch is true, and the service refuses to start w
 **Playtest** is for QA and playtests, so the sign-in can be used by later features without real
 Google or Steam accounts. The player types a name of lowercase ASCII letters, digits and
 underscores, starting with a letter, within the usual 3 to 24 characters and reserved names. That
-name is both the identity's subject and the new account's name, so there is no name page: a name
-with a Playtest identity signs in to its account, a name no account has makes one, and a name
-another account has is refused as taken. Anybody can sign in as any Playtest name, so it proves
+name is the identity's subject: a name with a Playtest identity signs in to its account, and from
+the game a name no Playtest identity has goes on to the name page, as every provider does, with the
+Playtest name filled in. Another account's name does not take a Playtest name; only the account's
+name must be free. Anybody can sign in as any Playtest name, so it proves
 nothing about who is playing; the service warns at startup while it is on.
 
 ## Settings

@@ -54,17 +54,43 @@ async fn a_playtest_name_makes_an_account_and_signs_in_to_it_again() {
     assert_eq!(same, account);
 }
 
+/// Fails if a new Playtest name makes an account without the name page, the page does not offer
+/// the Playtest name, or the name chosen there is not the account's.
 #[tokio::test]
-async fn a_playtest_name_follows_its_rule_and_takes_no_one_elses_name() {
+async fn a_new_playtest_name_chooses_its_accounts_name() {
+    let app = service().await;
+    let mut browser = Browser::new(&app);
+    let first = playtest_login(&mut browser, "qa_tester").await;
+    assert_eq!(first.location.as_deref(), Some("/onboarding/name"));
+    let page = browser.get("/onboarding/name").await;
+    assert!(page.body.contains(r#"value="qa_tester""#) && page.body.contains("Available"), "{}", page.body);
+    let token = csrf(&page.body);
+    let done = browser.post_form("/onboarding/name", &[("csrf", &token), ("name", "Quality Ada")]).await;
+    let (_, account) = session_for(&app, &code_from(done.location.as_deref().expect("a redirect to the game"))).await;
+    assert_eq!(account["name"], "Quality Ada");
+
+    let mut browser = Browser::new(&app);
+    let again = playtest_login(&mut browser, "qa_tester").await;
+    let (_, same) = session_for(&app, &code_from(again.location.as_deref().expect("signed in without the name page"))).await;
+    assert_eq!(same, account);
+}
+
+#[tokio::test]
+async fn a_playtest_name_follows_its_rule_and_its_account_takes_no_one_elses_name() {
     let app = service().await;
     new_account(&app, "76561198000000001", "Ada").await;
     let mut browser = Browser::new(&app);
-    for (name, problem) in [("Ada_x", "Lowercase letters"), ("2fast", "Lowercase letters"), ("ab", "At least 3"), ("ada", "Taken")] {
+    for (name, problem) in [("Ada_x", "Lowercase letters"), ("2fast", "Lowercase letters"), ("ab", "At least 3")] {
         let refused = playtest(&mut browser, name).await;
         assert_eq!(refused.status, StatusCode::OK, "{name}");
         assert!(refused.body.contains(problem), "{name}: {}", refused.body);
     }
-    assert!(browser.get("/login/playtest/check?name=ada").await.body.contains("Taken"));
+    let mut browser = Browser::new(&app);
+    let taken = playtest(&mut browser, "ada").await;
+    assert!(taken.location.is_none() && taken.body.contains("Taken"), "{}", taken.body);
+    let mut browser = Browser::new(&app);
+    browser.get(&start_path()).await;
+    assert!(browser.get("/login/playtest/check?name=ada").await.body.contains("New account"));
     assert!(browser.get("/login/playtest/check?name=grace").await.body.contains("New account"));
     playtest(&mut browser, "grace").await;
     let mut browser = Browser::new(&app);

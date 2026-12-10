@@ -138,14 +138,30 @@ pub fn start_path() -> String {
     format!("/onboarding?port={PORT}&state={STATE}&code_challenge={}", challenge())
 }
 
-/// A Playtest sign-in as `name`, from the game's first request to the service's answer.
+/// A Playtest sign-in as `name`, from the game's first request to the service's answer: for a new
+/// name, after the name page with the Playtest name it offers.
 pub async fn playtest(browser: &mut Browser, name: &str) -> Answer {
+    playtest_named(browser, name, name).await
+}
+
+/// A Playtest sign-in as `login`, naming a new account `name` on the name page.
+pub async fn playtest_named(browser: &mut Browser, login: &str, name: &str) -> Answer {
+    let answer = playtest_login(browser, login).await;
+    if answer.location.as_deref() != Some("/onboarding/name") {
+        return answer;
+    }
+    let page = browser.get("/onboarding/name").await;
+    browser.post_form("/onboarding/name", &[("csrf", &csrf(&page.body)), ("name", name)]).await
+}
+
+/// The Playtest form posted as `login`, and the service's first answer.
+pub async fn playtest_login(browser: &mut Browser, login: &str) -> Answer {
     let start = browser.get(&start_path()).await;
     assert_eq!(start.status, StatusCode::OK);
     assert!(start.body.contains("/login/playtest"), "{}", start.body);
     let form = browser.get("/login/playtest").await;
     let token = csrf(&form.body);
-    browser.post_form("/login/playtest", &[("csrf", &token), ("name", name)]).await
+    browser.post_form("/login/playtest", &[("csrf", &token), ("name", login)]).await
 }
 
 /// A browser back from a provider that named `subject` and found no account: what the provider

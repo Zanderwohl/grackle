@@ -167,7 +167,7 @@ async fn finish(app: &AppState, jar: PrivateCookieJar, mut flow: Flow, identity:
         Intent::Account => match store::account_for_identity(&app.db, identity.provider, &identity.subject).await {
             Ok(Some(found)) => account::enter(app, Flow::clear(jar), &found.id).await,
             Ok(None) => {
-                let message = format!("No Grackle account uses this {} sign-in. Sign in from the game to make one.", identity.provider.title());
+                let message = format!("No Grackle account uses this {} sign-in.", identity.provider.title());
                 (Flow::clear(jar), problem(app, StatusCode::NOT_FOUND, &message)).into_response()
             }
             Err(error) => database_problem(app, error),
@@ -224,7 +224,7 @@ async fn flow_for_login(app: &AppState, jar: &PrivateCookieJar, intent: Option<&
 
 pub(crate) fn database_problem(app: &AppState, error: sqlx::Error) -> Response {
     tracing::error!("Database: {error}");
-    problem(app, StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong on the server. Start the sign-in again.")
+    problem(app, StatusCode::INTERNAL_SERVER_ERROR, "The sign-in could not be finished. Start the sign-in again.")
 }
 
 pub async fn login_google(State(app): State<AppState>, jar: PrivateCookieJar, Query(login): Query<LoginQuery>) -> Response {
@@ -328,7 +328,8 @@ pub async fn playtest_page(State(app): State<AppState>, jar: PrivateCookieJar, Q
 }
 
 /// A Playtest name signs in to the account it made before. From the game, a name no account has
-/// makes one; on the account page it makes nothing.
+/// goes on to the name page; on the account page it makes nothing. The Playtest name is only the
+/// sign-in's subject, so another account's name does not take it.
 async fn playtest_status(app: &AppState, name: &str, may_create: bool) -> Result<Status, sqlx::Error> {
     if name.is_empty() {
         return Ok(Status::default());
@@ -339,10 +340,9 @@ async fn playtest_status(app: &AppState, name: &str, may_create: bool) -> Result
     if store::account_for_identity(&app.db, Provider::Playtest, name).await?.is_some() {
         return Ok(Status { ok: true, text: "Existing account".to_string() });
     }
-    Ok(match (store::name_taken(&app.db, name).await?, may_create) {
-        (true, _) => Status { ok: false, text: "Taken".to_string() },
-        (false, true) => Status { ok: true, text: "New account".to_string() },
-        (false, false) => Status { ok: false, text: "No account".to_string() },
+    Ok(match may_create {
+        true => Status { ok: true, text: "New account".to_string() },
+        false => Status { ok: false, text: "No account".to_string() },
     })
 }
 
@@ -379,26 +379,26 @@ pub async fn playtest_submit(State(app): State<AppState>, jar: PrivateCookieJar,
         Err(error) => return database_problem(&app, error),
     };
     match (&flow.intent, existing) {
-        (Intent::Game { .. }, Some(found)) => return back_to_game(&app, jar, &flow, &found.id).await,
-        (Intent::Game { .. }, None) => {}
-        (Intent::Account, Some(found)) => return account::enter(&app, Flow::clear(jar), &found.id).await,
-        (Intent::Account, None) => return again(Status { ok: false, text: "No account".to_string() }),
-        (Intent::Link { .. }, _) => return expired(&app),
-    }
-    match store::create_account(&app.db, Provider::Playtest, name, name).await {
-        Ok(Created::Account(account)) => {
-            tracing::info!("Created account {} for a playtest sign-in", account.id);
-            back_to_game(&app, jar, &flow, &account.id).await
-        }
-        Ok(Created::IdentityTaken(account)) => back_to_game(&app, jar, &flow, &account.id).await,
-        Ok(Created::NameTaken) => again(Status { ok: false, text: "Taken".to_string() }),
-        Err(error) => database_problem(&app, error),
+        (Intent::Game { .. }, Some(found)) => back_to_game(&app, jar, &flow, &found.id).await,
+        (Intent::Game { .. }, None) => finish(&app, jar, flow.clone(), Identity { provider: Provider::Playtest, subject: name.to_string() }).await,
+        (Intent::Account, Some(found)) => account::enter(&app, Flow::clear(jar), &found.id).await,
+        (Intent::Account, None) => again(Status { ok: false, text: "No account".to_string() }),
+        (Intent::Link { .. }, _) => expired(&app),
     }
 }
 
 pub async fn name_page(State(app): State<AppState>, jar: PrivateCookieJar) -> Response {
     let Some(flow) = Flow::read(&jar).filter(|flow| flow.is_for_the_game() && flow.identity.is_some()) else { return expired(&app) };
-    render(NamePage { layout: layout(), service: service(&app), csrf: flow.csrf, name: String::new(), status: Status::default() })
+    // A Playtest name is offered as the account's name, and may be changed.
+    let name = match &flow.identity {
+        Some(Identity { provider: Provider::Playtest, subject }) => subject.clone(),
+        _ => String::new(),
+    };
+    let status = match name_status(&app, &name).await {
+        Ok(status) => status,
+        Err(error) => return database_problem(&app, error),
+    };
+    render(NamePage { layout: layout(), service: service(&app), csrf: flow.csrf, name, status })
 }
 
 async fn name_status(app: &AppState, name: &str) -> Result<Status, sqlx::Error> {

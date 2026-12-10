@@ -215,7 +215,7 @@ mod listener {
     }
 
     /// The code from a `GET /callback` carrying our `state`; the browser is sent on to the
-    /// service's "you can close this tab" page. Anything else is a 404.
+    /// service's "Signed in" page. Anything else is a 404.
     fn answer(mut stream: TcpStream, state: &str, done: &str) -> Option<String> {
         let _ = stream.set_nonblocking(false);
         let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
@@ -333,7 +333,9 @@ mod tests {
         let form = curl(&[&service.join("/login/playtest")]);
         let csrf = form.split("name=\"csrf\" value=\"").nth(1).and_then(|rest| rest.split('"').next()).expect("a csrf field");
         let name = format!("client_{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() % 1_000_000_000);
-        let done = curl(&["-L", "-o", "/dev/null", "-w", "%{url_effective}", "--data-urlencode", &format!("csrf={csrf}"), "--data-urlencode", &format!("name={name}"), &service.join("/login/playtest")]);
+        let named = curl(&["-L", "--data-urlencode", &format!("csrf={csrf}"), "--data-urlencode", &format!("name={name}"), &service.join("/login/playtest")]);
+        assert!(named.contains("/onboarding/name"), "a new Playtest name goes on to the name page: {named}");
+        let done = curl(&["-L", "-o", "/dev/null", "-w", "%{url_effective}", "--data-urlencode", &format!("csrf={csrf}"), "--data-urlencode", &format!("name={name}"), &service.join("/onboarding/name")]);
         assert_eq!(done, service.join("/onboarding/done"), "the listener sends the browser on to the done page");
         let code = codes.recv_timeout(Duration::from_secs(5)).expect("the listener hands over a code").expect("the listener failed");
         let _ = std::fs::remove_file(&jar);
