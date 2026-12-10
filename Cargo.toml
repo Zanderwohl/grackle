@@ -125,7 +125,7 @@ url = "2.5"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.3.3", features = ["wasm_js"] }
 
-# Not used from Rust at all: a direct dependency purely so feature unification
+# Also a direct dependency so feature unification
 # turns on `relax-sign-encoding` for the copy winit pulls in, which is what
 # stops the macOS 26 beta from tripping objc2's signature assertions. Scoped to
 # macOS because it is an Apple-only crate — declared unconditionally it broke
@@ -143,6 +143,9 @@ ctrlc = { version = "3.4", features = ["termination"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6.1", features = ["relax-sign-encoding"] }
+# The screen's visible area, which the window opens filling (`common::window_fill`). Already in
+# the tree.
+objc2-app-kit = { version = "0.3.1", default-features = false, features = ["std", "NSScreen", "NSWindow", "NSResponder", "objc2-core-foundation"] }
 
 # Belt to that feature's braces: objc2's own debug assertions are what fire.
 # Left unconditional because a profile entry naming a package outside the

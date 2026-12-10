@@ -3,6 +3,7 @@ pub mod assets;
 pub mod auth;
 pub mod cache_path;
 pub mod write_dir;
+pub mod window_fill;
 pub mod host_commands;
 pub mod net_stats;
 pub mod camera_filter;
