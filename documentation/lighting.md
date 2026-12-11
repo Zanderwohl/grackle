@@ -197,6 +197,29 @@ gitignored, so it is copied from the main checkout into a worktree's
 old bake's time on it and F12 screenshots from a fixed set of spectator
 cameras, so each stage is compared with the same views.
 
+The views are the postcard bake's: one through each spectator camera and one
+from above, written to `cache/postcards/user/canyon/` once the light has
+settled. To repeat a run, launch with an empty write folder, so nothing is read
+from a cache:
+
+```bash
+./target/debug/grackle --map assets/user/blueprints/canyon.gmb --write-dir /path/to/empty/folder
+```
+
+and read `Baked sunlight for … in N ms` from its log. Every run is a debug build,
+so the times are slow but comparable with each other.
+
+**Baseline, before stage 1** (2026-12-11, commit `f6a8a47c`, debug build):
+
+| Measure | Value |
+| --- | --- |
+| Rooms | 41 |
+| Texels | 1,245,540 |
+| Rays | 9,022,368 |
+| Bake time (the job's own count) | 89.4 s |
+| Wall clock, launch to bake landed | about 92 s |
+| Views | `top`, six spectator cameras (`camera_10_47`, `camera_100_77`, `camera_500_46`, `camera_1000_43/44/45`) |
+
 ## Later, not in this plan
 
 - Sun shadows cast by things that move.
