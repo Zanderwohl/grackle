@@ -304,6 +304,7 @@ pub enum WeaponProblem {
     Collides { key: String, with: String },
     Bucket { key: String, bucket: u8 },
     Deploy { key: String, deploy: f32 },
+    FiresAt { key: String, fires_at: f32 },
     ScopedPrimary { key: String },
     /// A formula that does not resolve; `field` is its path, such as `primary.action.Hitscan.damage`.
     Formula { key: String, field: String, why: FieldError },
@@ -318,6 +319,9 @@ impl std::fmt::Display for WeaponProblem {
                 write!(f, "{key} is in bucket {bucket}, which no key selects (1–{BUCKETS})")
             }
             WeaponProblem::Deploy { key, deploy } => write!(f, "{key} deploys in {deploy} s"),
+            WeaponProblem::FiresAt { key, fires_at } => {
+                write!(f, "{key} fires at {fires_at} of its barrels' full speed, outside 0–1")
+            }
             WeaponProblem::ScopedPrimary { key } => {
                 write!(f, "{key} has a primary while sighted but no scope on its secondary")
             }
@@ -338,6 +342,9 @@ impl WeaponProblem {
             }
             WeaponProblem::Deploy { key, deploy } => {
                 crate::get!("weapon_editor.problems.deploy", "key", key, "deploy", deploy)
+            }
+            WeaponProblem::FiresAt { key, fires_at } => {
+                crate::get!("weapon_editor.problems.fires_at", "key", key, "fires_at", fires_at)
             }
             WeaponProblem::ScopedPrimary { key } => crate::get!("weapon_editor.problems.scoped_primary", "key", key),
             WeaponProblem::Formula { key, field, why } => crate::get!(
@@ -382,6 +389,11 @@ fn problem(catalog: &WeaponCatalog, weapon: &PackWeapon) -> Option<WeaponProblem
     }
     if !(entry.deploy >= 0.0) {
         return Some(WeaponProblem::Deploy { key: key.clone(), deploy: entry.deploy });
+    }
+    if let Some(rev) = entry.rev
+        && !(0.0..=1.0).contains(&rev.fires_at)
+    {
+        return Some(WeaponProblem::FiresAt { key: key.clone(), fires_at: rev.fires_at });
     }
     if entry.scoped_primary.is_some() && !matches!(entry.secondary.action, crate::common::weapon::WeaponAction::Scope(_)) {
         return Some(WeaponProblem::ScopedPrimary { key: key.clone() });

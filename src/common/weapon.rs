@@ -329,8 +329,8 @@ pub struct RevSpec {
     #[serde(default = "RevSpec::full_walk")]
     #[reflect(@Unit::Fraction)]
     pub walk: f32,
-    /// Share of full speed from which the primary fires, so a spread that narrows with `rev` costs
-    /// the spin-up's shots something.
+    /// Share of full speed, 0 to 1, from which the primary fires. Formulas cannot read it, so a
+    /// spread that narrows from here repeats the number.
     #[serde(default = "RevSpec::default_fires_at")]
     #[reflect(@Unit::Fraction)]
     pub fires_at: f32,

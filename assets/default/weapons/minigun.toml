@@ -4,7 +4,9 @@
 # of full speed, and holding the secondary keeps them spinning without firing.
 # No clip: each round comes straight from the reserve. Each bullet strays inside
 # a circle 0.1 m across per meter ahead on the first shot, at 0.2 of full speed,
-# narrowing to none as the barrels reach full speed (`rev`). Full damage to 10 m, half at 25 m and beyond.
+# narrowing to none as the barrels reach full speed (`rev`). The spread's 0.2
+# repeats `rev.fires_at`, which a formula cannot read, so change both together.
+# Full damage to 10 m, half at 25 m and beyond.
 
 name_key = "weapon.names.minigun"
 bucket = 1
