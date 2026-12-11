@@ -38,6 +38,7 @@ use crate::common::app_mode::AppMode;
 use crate::common::lightmap::{self, daylight, Atlas, LightmapBake, TexelSample};
 use crate::common::sky_light::{self, SkyLightQueue, SkyLightRequest};
 use crate::common::palette::Palette;
+use crate::common::stairs::Stairs;
 use crate::common::sky::{Brightness, SkyTime, SunPosition, SKYBOX};
 use crate::common::stable_hash::Fnv;
 use crate::common::sunlight::{self, Daylight, LitSurface};
@@ -637,19 +638,20 @@ fn lightmap_image(size: UVec2, light: &[Vec3]) -> Image {
 fn carry_light_over(
     mut state: ResMut<SunBake>,
     bakes: Query<&BakedRoomGeometry>,
-    rooms: Query<(), Or<(With<Room>, With<Block>)>>,
+    rooms: Query<(), Or<(With<Room>, With<Block>, With<Stairs>)>>,
     brightness: Res<Brightness>,
     mut images: ResMut<Assets<Image>>,
     rebaked: Query<(), Changed<BakedRoomGeometry>>,
     mut gone_rooms: RemovedComponents<Room>,
     mut gone_blocks: RemovedComponents<Block>,
+    mut gone_stairs: RemovedComponents<Stairs>,
     mut seen: Local<Option<u64>>,
 ) {
     // Going back to the bake bumps the generation, and that pass carries every room over.
     if state.skips_the_bake() {
         return;
     }
-    let gone = gone_rooms.read().count() + gone_blocks.read().count() > 0;
+    let gone = gone_rooms.read().count() + gone_blocks.read().count() + gone_stairs.read().count() > 0;
     if !gone && rebaked.is_empty() && *seen == Some(state.generation) {
         return;
     }
@@ -977,6 +979,35 @@ mod tests {
         let light = &app.world().resource::<SunBake>().lit[&room];
         assert_eq!(light.faces_hash, baked, "the light was not carried onto the new layout");
         assert!(lit_slots(&mut app) > 0, "the room went unlit while it waited for a bake");
+    }
+
+    /// Fails if entering Play, which rebuilds every flight, drops a flight's light.
+    #[test]
+    fn a_flight_of_stairs_keeps_its_light_into_the_round() {
+        use crate::common::stairs::{StairsShape, StairsStyle};
+        let mut app = headless();
+        let shape = StairsShape {
+            start: Vec3::new(1.0, 0.0, 1.0),
+            end: Vec3::new(3.0, 0.0, 1.0),
+            width: Vec3::new(1.0, 0.0, 2.0),
+            height: Vec3::new(3.0, 1.0, 1.0),
+            style: StairsStyle::default(),
+        };
+        let flight = app.world_mut().spawn(Stairs(shape)).id();
+        enter(&mut app, AppMode::Play);
+        assert!(app.world().resource::<SunBake>().lit.contains_key(&flight), "the flight was not baked");
+        enter(&mut app, AppMode::Editor);
+        enter(&mut app, AppMode::Play);
+        app.update();
+        assert!(app.world().resource::<SunBake>().lit.contains_key(&flight), "the flight lost its light");
+        let unlit = app
+            .world_mut()
+            .query_filtered::<&ChildOf, (With<RoomSlotMesh>, Without<Lightmap>)>()
+            .iter(app.world())
+            .map(|parent| parent.parent())
+            .collect::<Vec<_>>();
+        let mut bakes = app.world_mut().query::<&BakedRoomGeometry>();
+        assert!(unlit.iter().all(|baked| bakes.get(app.world(), *baked).ok().is_none_or(|baked| baked.room != flight)), "a stair slot is drawn without its lightmap");
     }
 
     /// The bake runs on the task pool, and the light already standing stays up until it lands.
