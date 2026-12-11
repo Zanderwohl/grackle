@@ -9,7 +9,7 @@
 use bevy::prelude::*;
 
 use crate::common::sky::{Brightness, SkyTime};
-use crate::common::sunlight::{Daylight, LitSurface, GATHER_RAYS, SUN_RAYS};
+use crate::common::sunlight::{Daylight, LitSurface, GATHER_RAYS};
 use crate::common::world_surface::Face;
 
 /// Meters per lightmap texel.
@@ -258,7 +258,6 @@ struct ChartPlan {
     outlines: Vec<Vec<Vec2>>,
     /// Which face each texel is sampled on, if it is near enough one to be read.
     nearest: Vec<Option<u32>>,
-    n_dot_l: f32,
     /// The gather lattice's first sample and width. Sample `k` sits at
     /// `k * AMBIENT_STEP + AMBIENT_STEP / 2`, enough of them that every texel center has one either
     /// side.
@@ -308,24 +307,19 @@ impl LightmapBake {
                 let k_hi = ((last - half) / AMBIENT_STEP).floor().as_ivec2() + 1;
                 let columns = (k_hi.x - k_lo.x + 1) as usize;
                 let samples = columns * (k_hi.y - k_lo.y + 1) as usize;
-                let n_dot_l = chart.normal.dot(light.toward).max(0.0);
-
                 let mut wanted = vec![false; samples];
-                let mut baked = 0;
                 for (at, slot) in nearest.iter().enumerate() {
                     if slot.is_none() {
                         continue;
                     }
-                    baked += 1;
                     let center = chart.origin.as_vec2() + Vec2::new((at % width) as f32, (at / width) as f32) + 0.5;
                     let (x, y) = gather_cell(center, k_lo);
                     for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
                         wanted[(y + dy) * columns + x + dx] = true;
                     }
                 }
-                let sun_rays = if n_dot_l > 0.0 { baked * SUN_RAYS } else { 0 };
-                rays += sun_rays + wanted.iter().filter(|w| **w).count() * GATHER_RAYS;
-                Some(ChartPlan { chart: index, lit, outlines, nearest, n_dot_l, k_lo, columns, samples })
+                rays += wanted.iter().filter(|w| **w).count() * GATHER_RAYS;
+                Some(ChartPlan { chart: index, lit, outlines, nearest, k_lo, columns, samples })
             })
             .collect::<Vec<_>>();
         let texels = vec![Vec3::splat(light.base); (atlas.size.x * atlas.size.y) as usize];
@@ -379,24 +373,19 @@ impl LightmapBake {
                     surface.ambient(sample_on(nearest_face(at), at), chart.normal, light)
                 })
             };
-            let mut sun_rays = 0;
             for (i, slot) in row.iter().enumerate() {
-                let Some(k) = slot else { continue };
+                if slot.is_none() {
+                    continue;
+                }
                 let center = chart.origin.as_vec2() + Vec2::new(i as f32, j as f32) + 0.5;
-                let sun = if plan.n_dot_l > 0.0 {
-                    sun_rays += SUN_RAYS;
-                    surface.sun_reaching(sample_on(*k as usize, center), chart.normal, light.toward)
-                } else {
-                    0.0
-                };
                 let (x, y) = gather_cell(center, plan.k_lo);
                 let t = gather_fraction(center, plan.k_lo);
                 let low = gather(x, y).lerp(gather(x + 1, y), t.x);
                 let high = gather(x, y + 1).lerp(gather(x + 1, y + 1), t.x);
                 let at = (chart.at.y + j) * self.atlas.size.x + chart.at.x + i as u32;
-                self.texels[at as usize] = light.base + light.sun * plan.n_dot_l * sun + low.lerp(high, t.y);
+                // The sun is drawn from the sun map, not baked.
+                self.texels[at as usize] = light.base + low.lerp(high, t.y);
             }
-            self.cast += sun_rays;
             return;
         }
     }
@@ -653,8 +642,9 @@ mod tests {
         let rooms = [Room::new(Vec3::ZERO, Vec3::new(4.0, 3.0, 4.0)), Room::new(Vec3::new(10.0, 0.0, 0.0), Vec3::new(14.0, 3.0, 4.0))];
         let light = day(70.0, 10.0);
         let open = floor_light(&rooms, &[0], &light, 0, 2.0, 2.0);
-        assert!(open > BASE_AMBIENT + SUN_BRIGHTNESS * 0.9, "{open}");
-        // Nothing gets into a closed room: no sun, no sky, nothing sunlit to bounce off.
+        // Sky and bounce only: the sun itself is drawn from the sun map.
+        assert!(open > BASE_AMBIENT + 50.0 && open < BASE_AMBIENT + SUN_BRIGHTNESS * 0.5, "{open}");
+        // Nothing gets into a closed room: no sky, nothing sunlit to bounce off.
         assert_eq!(floor_light(&rooms, &[0], &light, 1, 12.0, 2.0), BASE_AMBIENT);
     }
 

@@ -30,7 +30,95 @@ struct Sun {
 @group(constants::MATERIAL_BIND_GROUP) @binding(107) var triplanar_normal: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(108) var triplanar_normal_sampler: sampler;
 
+// `common::sun_map::SunMapUniform`.
+struct SunMap {
+    u: vec4<f32>,
+    v: vec4<f32>,
+    t: vec4<f32>,
+    extent: vec4<f32>,
+    flags: vec4<u32>,
+}
+@group(constants::MATERIAL_BIND_GROUP) @binding(109) var<uniform> sun_map: SunMap;
+@group(constants::MATERIAL_BIND_GROUP) @binding(110) var sun_depth: texture_2d<f32>;
+
 const FILTER_LIGHT: u32 = 2u;
+
+// Points in the blocker search and in the filter, on a sunflower, the same every frame.
+const SEARCH_POINTS: u32 = 12u;
+const FILTER_POINTS: u32 = 16u;
+// Meters: how far the blocker search reaches at the most, and how much nearer the sun than the
+// receiver an occluder must be to count. Nothing a lit surface faces is in the map, so this only
+// has to cover a texel's rounding.
+const FARTHEST_SEARCH: f32 = 0.6;
+const DEPTH_EPSILON: f32 = 0.01;
+
+// Meters from the near plane to the first occluder in a column; the far plane where there is
+// none. Outside the map is in shade: light only enters through the sky it covers.
+fn occluder(texel: vec2<i32>) -> f32 {
+    let n = i32(sun_map.extent.z);
+    if any(texel < vec2(0)) || any(texel >= vec2(n)) {
+        return 0.0;
+    }
+    let encoded = textureLoad(sun_depth, texel, 0);
+    if encoded.r >= 1.0 {
+        return 3.0e38;
+    }
+    return (encoded.r + encoded.g / 1024.0) * sun_map.extent.y;
+}
+
+// How much of a point at `depth` is lit, comparing against the four texels round `at` and
+// blending the four answers, so an edge moves smoothly rather than a texel at a time.
+fn lit_at(at: vec2<f32>, depth: f32) -> f32 {
+    let corner = at - 0.5;
+    let base = vec2<i32>(floor(corner));
+    let f = fract(corner);
+    let lit = vec4<f32>(
+        select(0.0, 1.0, depth <= occluder(base) + DEPTH_EPSILON),
+        select(0.0, 1.0, depth <= occluder(base + vec2(1, 0)) + DEPTH_EPSILON),
+        select(0.0, 1.0, depth <= occluder(base + vec2(0, 1)) + DEPTH_EPSILON),
+        select(0.0, 1.0, depth <= occluder(base + vec2(1, 1)) + DEPTH_EPSILON),
+    );
+    return mix(mix(lit.x, lit.y, f.x), mix(lit.z, lit.w, f.x), f.y);
+}
+
+fn sunflower(i: u32, n: u32) -> vec2<f32> {
+    let radius = sqrt((f32(i) + 0.5) / f32(n));
+    let angle = f32(i) * 2.399963;
+    return radius * vec2(cos(angle), sin(angle));
+}
+
+// 0 to 1: how much of the sun's disc `p` sees. `normal` is the surface's own, unbumped, pointing
+// into the air. The penumbra widens with the distance to whatever casts it, as a real one does.
+fn sun_visibility(p: vec3<f32>, normal: vec3<f32>) -> f32 {
+    if sun_map.flags.x == 0u {
+        return 0.0;
+    }
+    let texel = sun_map.extent.x / sun_map.extent.z;
+    let q = p + normal * (0.5 * texel + 0.005);
+    let at = vec2(dot(q, sun_map.u.xyz) + sun_map.u.w, sun_map.v.w - dot(q, sun_map.v.xyz)) / texel;
+    let depth = sun_map.t.w - dot(q, sun_map.t.xyz);
+    let tan_radius = sun_map.extent.w;
+
+    let search = clamp(depth * tan_radius, texel, FARTHEST_SEARCH) / texel;
+    var blockers = 0.0;
+    var found = 0.0;
+    for (var i = 0u; i < SEARCH_POINTS; i++) {
+        let d = occluder(vec2<i32>(floor(at + sunflower(i, SEARCH_POINTS) * search)));
+        if d + DEPTH_EPSILON < depth {
+            blockers += d;
+            found += 1.0;
+        }
+    }
+    if found == 0.0 {
+        return 1.0;
+    }
+    let penumbra = max((depth - blockers / found) * tan_radius / texel, 0.75);
+    var lit = 0.0;
+    for (var i = 0u; i < FILTER_POINTS; i++) {
+        lit += lit_at(at + sunflower(i, FILTER_POINTS) * penumbra, depth);
+    }
+    return lit / f32(FILTER_POINTS);
+}
 
 // Higher is a narrower blend between planes; at 4 a 45° edge still blends but a face square to an
 // axis shows one plane alone.
@@ -124,12 +212,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     if (pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         out.color = apply_pbr_lighting(pbr_input);
-        if (tag >> 31u) == 1u {
+        let n_dot_l = max(dot(pbr_input.N, sun.toward.xyz), 0.0);
+        if (sun_map.flags.y == 1u || (tag >> 31u) == 1u) && n_dot_l > 0.0 {
             // Lambertian, as Bevy's diffuse is. Not scaled by (1 - metallic): with no specular term
             // that would leave metal unlit in the sun.
             let diffuse = pbr_input.material.base_color.rgb;
-            let n_dot_l = max(dot(pbr_input.N, sun.toward.xyz), 0.0);
-            out.color += vec4<f32>(diffuse / PI * sun.toward.w * n_dot_l * view.exposure, 0.0);
+            let seen = sun_visibility(in.world_position.xyz, normalize(in.world_normal));
+            out.color += vec4<f32>(diffuse / PI * sun.toward.w * n_dot_l * seen * view.exposure, 0.0);
         }
     } else {
         out.color = pbr_input.material.base_color;

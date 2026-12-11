@@ -113,7 +113,6 @@ pub(super) fn texture_prop_surfaces(
     surfaces: Option<Res<SurfaceMaterials>>,
     mut lit: ResMut<Assets<LitMaterial>>,
     mut library: ResMut<MaterialLibrary>,
-    standard: Res<Assets<StandardMaterial>>,
     // The color map each material was last given.
     mut given: Local<HashMap<AssetId<LitMaterial>, AssetId<Image>>>,
 ) {
@@ -125,13 +124,14 @@ pub(super) fn texture_prop_surfaces(
         if given.get(&handle.id()) == Some(&entry.color_map()) {
             continue;
         }
-        let (Some(maps), Some(mut material)) = (standard.get(&entry.material), lit.get_mut(handle)) else { continue };
+        let Some(maps) = lit.get(&entry.material).map(|maps| maps.base.clone()) else { continue };
+        let Some(mut material) = lit.get_mut(handle) else { continue };
         material.extension.set_triplanar(Triplanar {
             tile: texture.tile.max(PropTexture::MIN_TILE),
             turns: texture.turns.packed(),
-            color: maps.base_color_texture.clone(),
-            metallic_roughness: maps.metallic_roughness_texture.clone(),
-            normal: maps.normal_map_texture.clone(),
+            color: maps.base_color_texture,
+            metallic_roughness: maps.metallic_roughness_texture,
+            normal: maps.normal_map_texture,
         });
         given.insert(handle.id(), entry.color_map());
     }

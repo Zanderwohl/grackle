@@ -10,6 +10,7 @@ use bevy::light::NotShadowCaster;
 use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 
+use crate::common::air_lit::LitMaterial;
 use crate::common::decal;
 use crate::common::lightmap::Atlas;
 use crate::common::palette::Palette;
@@ -184,18 +185,21 @@ fn cut_stamps(
 
 /// The blended copy of each library material a stamp is drawn in, by the library's own handle.
 #[derive(Default)]
-struct Blended(HashMap<AssetId<StandardMaterial>, Handle<StandardMaterial>>);
+struct Blended(HashMap<AssetId<LitMaterial>, Handle<LitMaterial>>);
 
 /// Bevy sorts blended meshes by camera distance plus this, so a stamp draws before any decal or
 /// particle over it. In the depth test it also keeps the stamp in front of its floor.
 const STAMP_DEPTH_BIAS: f32 = 1000.0;
 
-pub(crate) fn blended(source: &StandardMaterial) -> StandardMaterial {
-    StandardMaterial { alpha_mode: AlphaMode::Blend, depth_bias: STAMP_DEPTH_BIAS, ..source.clone() }
+pub(crate) fn blended(source: &LitMaterial) -> LitMaterial {
+    LitMaterial {
+        base: StandardMaterial { alpha_mode: AlphaMode::Blend, depth_bias: STAMP_DEPTH_BIAS, ..source.base.clone() },
+        extension: source.extension.clone(),
+    }
 }
 
 enum Wanted {
-    Material(Handle<StandardMaterial>),
+    Material(Handle<LitMaterial>),
     /// Nothing to draw: no material, one that refuses, or one no pack has.
     Nothing,
     /// The material is baking: whatever the pieces show stays until it lands.
@@ -208,10 +212,10 @@ enum Wanted {
 fn dress_stamps(
     mut commands: Commands,
     stamps: Query<(&PathTextureSpec, Option<&Side>, Option<&StampPieces>)>,
-    pieces: Query<Option<&MeshMaterial3d<StandardMaterial>>, With<StampPiece>>,
+    pieces: Query<Option<&MeshMaterial3d<LitMaterial>>, With<StampPiece>>,
     palette: Option<Res<Palette>>,
     mut library: Option<ResMut<MaterialLibrary>>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
+    mut standard: ResMut<Assets<LitMaterial>>,
     mut light_only: crate::common::camera_filter::LightOnly,
     mut blends: Local<Blended>,
 ) {
@@ -259,7 +263,7 @@ fn dress_stamps(
                     commands.entity(piece).insert(MeshMaterial3d(wanted.clone()));
                 }
                 (Wanted::Nothing, Some(_)) => {
-                    commands.entity(piece).remove::<MeshMaterial3d<StandardMaterial>>();
+                    commands.entity(piece).remove::<MeshMaterial3d<LitMaterial>>();
                 }
                 (Wanted::Nothing, None) | (Wanted::Keep, _) => {}
             }
@@ -294,7 +298,7 @@ mod tests {
     fn app() -> App {
         let mut app = App::new();
         app.init_resource::<Assets<Mesh>>()
-            .init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<Assets<LitMaterial>>()
             .init_resource::<Time<Real>>()
             .add_systems(Update, (notice_changes, cut_stamps, dress_stamps).chain());
         // The clock's first update is its start and moves nothing.
@@ -415,11 +419,12 @@ mod tests {
 
     #[test]
     fn a_blend_keeps_the_library_materials_maps() {
-        let source = StandardMaterial { perceptual_roughness: 0.3, normal_map_texture: Some(Handle::default()), ..default() };
+        let source = crate::common::air_lit::map_lit(StandardMaterial { perceptual_roughness: 0.3, normal_map_texture: Some(Handle::default()), ..default() });
         let blend = blended(&source);
-        assert_eq!(blend.alpha_mode, AlphaMode::Blend);
-        assert!(blend.depth_bias > crate::game::decal::DEPTH_BIAS, "a stamp would sort over a decal");
-        assert_eq!(blend.perceptual_roughness, 0.3);
-        assert!(blend.normal_map_texture.is_some());
+        assert_eq!(blend.base.alpha_mode, AlphaMode::Blend);
+        assert!(blend.base.depth_bias > crate::game::decal::DEPTH_BIAS, "a stamp would sort over a decal");
+        assert_eq!(blend.base.perceptual_roughness, 0.3);
+        assert!(blend.base.normal_map_texture.is_some());
+        assert_eq!(blend.extension.sun_map.flags.y, 1, "a stamp is not lit by the sun map");
     }
 }

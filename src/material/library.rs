@@ -22,6 +22,7 @@ use super::pit::{Pit, PIT};
 use super::sky::{Sky, SkyMaterial};
 use crate::common::sky::SKYBOX;
 use super::{FILE_EXTENSION, MATERIALS_DIR};
+use crate::common::air_lit::{map_lit, LitMaterial};
 use crate::common::assets::{Assets as PackAssets};
 use crate::tool::bakes::{RoomBake, RoomSlotMesh};
 use crate::common::palette::Palette;
@@ -48,7 +49,7 @@ pub fn default_material(slot: RoomSlot) -> &'static str {
 pub(crate) const FLIP_NORMAL_MAP_Y: bool = true;
 
 pub struct LibraryEntry {
-    pub material: Handle<StandardMaterial>,
+    pub material: Handle<LitMaterial>,
     maps: [AssetId<Image>; 3],
     /// The file it was baked from, the last pack's.
     pub file: PathBuf,
@@ -133,7 +134,7 @@ impl MaterialLibrary {
     }
 
     /// Every material, as after the packs changed.
-    pub fn forget_all(&mut self, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
+    pub fn forget_all(&mut self, baked: &mut BakedTextures, standard: &mut Assets<LitMaterial>) {
         let names: Vec<String> = self.entries.keys().map(|key| key.name.clone()).collect();
         for name in names {
             self.forget(&name, baked, standard);
@@ -144,7 +145,7 @@ impl MaterialLibrary {
     }
 
     /// Every bake of `name`, whatever its values.
-    pub fn forget(&mut self, name: &str, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
+    pub fn forget(&mut self, name: &str, baked: &mut BakedTextures, standard: &mut Assets<LitMaterial>) {
         let keys: Vec<MaterialRef> = self.entries.keys().filter(|key| key.name == name).cloned().collect();
         for key in keys {
             if let Some(Some(entry)) = self.entries.remove(&key) {
@@ -155,7 +156,7 @@ impl MaterialLibrary {
         self.generation += 1;
     }
 
-    fn finish(&mut self, done: Baked, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
+    fn finish(&mut self, done: Baked, baked: &mut BakedTextures, standard: &mut Assets<LitMaterial>) {
         self.baker = Some(done.baker);
         if std::mem::take(&mut self.stale) {
             self.request_first(&done.name);
@@ -167,7 +168,7 @@ impl MaterialLibrary {
                 baked.insert(&maps.metallic_roughness, Sampling::Repeat, Encoding::Data),
                 baked.insert(&maps.normal, Sampling::Repeat, Encoding::Data),
             ];
-            let material = standard.add(StandardMaterial {
+            let material = standard.add(map_lit(StandardMaterial {
                 base_color_texture: Some(BakedTextures::handle(maps[0])),
                 // Both multiply the texture's value, so 1 lets the map decide.
                 perceptual_roughness: 1.0,
@@ -176,7 +177,7 @@ impl MaterialLibrary {
                 normal_map_texture: Some(BakedTextures::handle(maps[2])),
                 flip_normal_map_y: FLIP_NORMAL_MAP_Y,
                 ..default()
-            });
+            }));
             info!("Baked material {} from {}", done.name.name, file.display());
             LibraryEntry { material, maps, file }
         });
@@ -187,7 +188,7 @@ impl MaterialLibrary {
     }
 }
 
-fn drop_entry(entry: LibraryEntry, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
+fn drop_entry(entry: LibraryEntry, baked: &mut BakedTextures, standard: &mut Assets<LitMaterial>) {
     for map in entry.maps {
         baked.remove(map);
     }
@@ -195,7 +196,7 @@ fn drop_entry(entry: LibraryEntry, baked: &mut BakedTextures, standard: &mut Ass
 }
 
 /// A mesh still draws with it, and would have no material until its replacement lands.
-fn held_elsewhere(material: &Handle<StandardMaterial>) -> bool {
+fn held_elsewhere(material: &Handle<LitMaterial>) -> bool {
     match material {
         Handle::Strong(strong) => std::sync::Arc::strong_count(strong) > 1,
         Handle::Uuid(..) => true,
@@ -209,7 +210,7 @@ fn held_elsewhere(material: &Handle<StandardMaterial>) -> bool {
 pub fn evict_unwanted_bakes(
     mut library: ResMut<MaterialLibrary>,
     mut baked: ResMut<BakedTextures>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
+    mut standard: ResMut<Assets<LitMaterial>>,
     palette: Res<Palette>,
     rooms: Query<(&RoomSurfaces, Option<&Side>)>,
     stamps: Query<(&crate::editor::path_texture::PathTextureSpec, Option<&Side>)>,
@@ -280,7 +281,7 @@ fn parse_last(copies: Vec<(PathBuf, Vec<u8>)>) -> Option<(Graph, PathBuf)> {
 pub fn run_bakes(
     mut library: ResMut<MaterialLibrary>,
     mut baked: ResMut<BakedTextures>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
+    mut standard: ResMut<Assets<LitMaterial>>,
     packs: Res<PackAssets>,
     device: BevyDevice,
 ) {
@@ -354,31 +355,31 @@ pub struct Painted {
 }
 
 /// Runs on a frame where something a slot's paint depends on changed, and on every frame while a
-/// slot waits for a bake. A slot painted [`SKYBOX`] swaps its `StandardMaterial` for the [`Sky`];
+/// slot waits for a bake. A slot painted [`SKYBOX`] swaps its `LitMaterial` for the [`Sky`];
 /// one painted [`PIT`] takes the [`Pit`].
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn paint_rooms(
     mut commands: Commands,
     mut library: ResMut<MaterialLibrary>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
+    mut standard: ResMut<Assets<LitMaterial>>,
     mut bake: ResMut<RoomBake>,
     palette: Res<Palette>,
     sky: Res<Sky>,
     pit: Res<Pit>,
     rooms: Query<(&RoomSurfaces, Option<&Side>)>,
-    parts: Query<(Entity, &RoomSlotMesh, Option<&MeshMaterial3d<StandardMaterial>>, Has<MeshMaterial3d<SkyMaterial>>)>,
+    parts: Query<(Entity, &RoomSlotMesh, Option<&MeshMaterial3d<LitMaterial>>, Has<MeshMaterial3d<SkyMaterial>>)>,
     changed_rooms: Query<(), (With<RoomSurfaces>, Or<(Changed<RoomSurfaces>, Changed<Side>)>)>,
     changed_parts: Query<
         (),
         (
             With<RoomSlotMesh>,
-            Or<(Changed<RoomSlotMesh>, Changed<MeshMaterial3d<StandardMaterial>>, Changed<MeshMaterial3d<SkyMaterial>>)>,
+            Or<(Changed<RoomSlotMesh>, Changed<MeshMaterial3d<LitMaterial>>, Changed<MeshMaterial3d<SkyMaterial>>)>,
         ),
     >,
     (mut lost_sides, mut lost_surfaces, mut lost_materials, mut lost_skies): (
         RemovedComponents<Side>,
         RemovedComponents<RoomSurfaces>,
-        RemovedComponents<MeshMaterial3d<StandardMaterial>>,
+        RemovedComponents<MeshMaterial3d<LitMaterial>>,
         RemovedComponents<MeshMaterial3d<SkyMaterial>>,
     ),
     mut light_only: crate::common::camera_filter::LightOnly,
@@ -412,7 +413,7 @@ pub fn paint_rooms(
             if !drawn_as_sky {
                 commands
                     .entity(entity)
-                    .remove::<(MeshMaterial3d<StandardMaterial>, Lightmap)>()
+                    .remove::<(MeshMaterial3d<LitMaterial>, Lightmap)>()
                     .insert((MeshMaterial3d(sky.material.clone()), NotShadowCaster));
             }
             continue;

@@ -95,6 +95,7 @@ pub mod sunlight;
 pub mod lightmap;
 pub mod air_light;
 pub mod air_lit;
+pub mod sun_map;
 pub mod render_layers;
 pub mod shortcuts;
 pub mod keybind;

@@ -68,6 +68,10 @@ pub const CHARACTER_MARKS: usize = 17;
 /// which are on [`WORLD`] too. See [`crate::prop::first_person`].
 pub const FIRST_PERSON: usize = 18;
 
+/// The faces that can shade the sun, drawn by the sun map's camera and nothing else. See
+/// [`crate::game::sun_map`].
+pub const SUN_MAP: usize = 19;
+
 /// The editor's 2D shape painter and the egui camera.
 pub const PAINTER: usize = 31;
 

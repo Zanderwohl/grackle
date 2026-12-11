@@ -32,6 +32,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use crate::common::air_light::{AirBake, AirLight};
+use crate::common::air_lit::LitMaterial;
 use crate::common::app_mode::AppMode;
 use crate::common::lightmap::{self, daylight, Atlas, LightmapBake};
 use crate::common::palette::Palette;
@@ -46,7 +47,7 @@ use crate::tool::bake_job::{self, BackgroundBake, BakeJob, BakeKind, BakeProgres
 use crate::tool::bakes::{BakePlugin, BakeSystems, BakedRoomGeometry, RoomBake, RoomSlotMesh};
 use crate::tool::room::{Block, Room, RoomSlot, RoomSurfaces};
 
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
 
 pub const CACHE_FOLDER: &str = "lightmap";
 
@@ -230,46 +231,13 @@ impl SunBake {
     }
 }
 
-/// The map's surface for the sun on things that move, rebuilt when the faces or the sky paint
-/// change rather than waiting for a bake.
-#[derive(Resource, Default)]
-pub struct OpenSky {
-    surface: Option<LitSurface>,
-    /// What `surface` was built from: every room's faces hash and sky slots.
-    built_from: Option<u64>,
+/// Which of a room's slots are painted sky, in [`RoomSlot::ALL`] order.
+pub fn sky_slots(palette: &Palette, surfaces: Option<&RoomSurfaces>, side: Option<Side>) -> [bool; 3] {
+    palette.paint_slots(surfaces, side).map(|paint| paint.is_some_and(|paint| paint.name == SKYBOX))
 }
 
-impl OpenSky {
-    #[cfg(test)]
-    pub(crate) fn of(surface: LitSurface) -> Self {
-        Self { surface: Some(surface), built_from: None }
-    }
-
-    pub fn sees_sun(&self, point: Vec3, toward: Vec3) -> bool {
-        self.surface.as_ref().is_some_and(|surface| surface.sees_sun(point, toward))
-    }
-
-    fn refresh(&mut self, snapshot: &Snapshot, bakes: &Query<(Entity, &BakedRoomGeometry)>) {
-        let mut hasher = Fnv::default();
-        for (_, _, faces_hash, is_sky) in &snapshot.rooms {
-            (faces_hash, is_sky).hash(&mut hasher);
-        }
-        let built_from = hasher.finish();
-        if self.built_from == Some(built_from) {
-            return;
-        }
-        let (mut faces, mut sky) = (Vec::new(), Vec::new());
-        for (entity, _, _, is_sky) in &snapshot.rooms {
-            let Ok((_, baked)) = bakes.get(*entity) else { continue };
-            sky.extend(sky_per_face(&baked.faces, *is_sky));
-            faces.extend(baked.faces.iter().cloned());
-        }
-        self.surface = Some(LitSurface::from_faces(faces, sky));
-        self.built_from = Some(built_from);
-    }
-}
-
-fn sky_per_face(faces: &[Face], is_sky: [bool; 3]) -> Vec<bool> {
+/// Whether each of `faces` is sky, by the slot its normal sorts it into.
+pub fn sky_per_face(faces: &[Face], is_sky: [bool; 3]) -> Vec<bool> {
     faces
         .iter()
         .map(|face| {
@@ -344,7 +312,7 @@ impl Snapshot {
             .iter()
             .map(|(entity, baked)| {
                 let (surfaces, side) = paint.get(baked.room).unwrap_or((None, None));
-                let is_sky = palette.paint_slots(surfaces, side.copied()).map(|paint| paint.is_some_and(|paint| paint.name == SKYBOX));
+                let is_sky = sky_slots(palette, surfaces, side.copied());
                 (entity, baked.room, baked.faces_hash, is_sky)
             })
             .collect();
@@ -626,7 +594,6 @@ fn auto_bake_sunlight(
         RemovedComponents<Side>,
     ),
     mut images: ResMut<Assets<Image>>,
-    mut open_sky: ResMut<OpenSky>,
 ) {
     let state = &mut *state;
     let rooms_rebuilt = rebuilt.read().count() > 0 || !rebaked.is_empty();
@@ -655,12 +622,10 @@ fn auto_bake_sunlight(
     if let Some(baked) = state.bake.poll() {
         state.landed(baked, &mut images);
     }
-    // Half-rebuilt rooms leave holes for light to come through, so the bake waits for them. The sun
-    // on things that move is drawn live and does not wait. While the bake is skipped nothing reads either.
+    // Half-rebuilt rooms leave holes for light to come through, so the bake waits for them. While
+    // the bake is skipped nothing reads it.
     if inputs_changed && !state.skips_the_bake() {
-        let snapshot = Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness);
-        open_sky.refresh(&snapshot, &bakes);
-        state.snapshot = Some(snapshot);
+        state.snapshot = Some(Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness));
     }
     if !rooms.is_settled() || state.skips_the_bake() {
         return;
@@ -671,11 +636,7 @@ fn auto_bake_sunlight(
     }
     let snapshot = match state.snapshot.take() {
         Some(snapshot) => snapshot,
-        None => {
-            let snapshot = Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness);
-            open_sky.refresh(&snapshot, &bakes);
-            snapshot
-        }
+        None => Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness),
     };
     state.take_from_cache(&snapshot, &bakes, &mut images);
     // The rooms waited for the map to settle before rebuilding, so their part of the wait is
@@ -699,13 +660,11 @@ fn bake_sunlight_for_the_round(
     sky: Res<SkyTime>,
     brightness: Res<Brightness>,
     mut images: ResMut<Assets<Image>>,
-    mut open_sky: ResMut<OpenSky>,
 ) {
     if state.skips_the_bake() {
         return;
     }
     let snapshot = Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness);
-    open_sky.refresh(&snapshot, &bakes);
     state.take_from_cache(&snapshot, &bakes, &mut images);
     if let Some(baked) = state.bake.for_the_round(snapshot.hash, || snapshot.job(&bakes, &labels)) {
         state.landed(baked, &mut images);
@@ -717,16 +676,16 @@ fn report_sunlight(state: Res<SunBake>, mut progress: ResMut<BakeProgress>) {
 }
 
 /// Every frame, as `paint_rooms` is: a slot takes its room's lightmap while it is drawn with a
-/// `StandardMaterial`, which is the only material that reads one, and while that light is for the
+/// `LitMaterial`, the only material here that reads one, and while that light is for the
 /// layout its `UV_1` is. A sky slot never has one.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn attach_lightmaps(
     mut commands: Commands,
     state: Res<SunBake>,
-    mut slots: Query<(Entity, Ref<ChildOf>, Option<Mut<MeshMaterial3d<StandardMaterial>>>, Option<Ref<Lightmap>>), With<RoomSlotMesh>>,
+    mut slots: Query<(Entity, Ref<ChildOf>, Option<Mut<MeshMaterial3d<LitMaterial>>>, Option<Ref<Lightmap>>), With<RoomSlotMesh>>,
     bakes: Query<&BakedRoomGeometry>,
     rebaked: Query<(), Changed<BakedRoomGeometry>>,
-    mut unmaterialed: RemovedComponents<MeshMaterial3d<StandardMaterial>>,
+    mut unmaterialed: RemovedComponents<MeshMaterial3d<LitMaterial>>,
     mut unlit: RemovedComponents<Lightmap>,
     mut seen: Local<Option<u64>>,
 ) {
@@ -754,7 +713,7 @@ fn attach_lightmaps(
 }
 
 /// Gives `entity` the lightmap `wanted`, or takes its own away, for anything drawn with a
-/// `StandardMaterial` that takes a room's light: wall slots and decal pieces.
+/// `LitMaterial` that takes a room's light: wall slots and decal pieces.
 ///
 /// Two things about Bevy 0.20 shape this. Adding or removing a `Lightmap` does not re-specialize
 /// the mesh's pipeline, so the bind group and pipeline disagree and wgpu stops the frame; marking
@@ -765,7 +724,7 @@ pub fn keep_lightmap(
     entity: Entity,
     wanted: Option<&Handle<Image>>,
     drawn: Option<&Lightmap>,
-    material: &mut Mut<MeshMaterial3d<StandardMaterial>>,
+    material: &mut Mut<MeshMaterial3d<LitMaterial>>,
 ) {
     match (wanted, drawn) {
         (Some(image), Some(drawn)) if drawn.image == *image => return,
@@ -785,7 +744,6 @@ pub struct SunBakePlugin;
 impl Plugin for SunBakePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SunBake>()
-            .init_resource::<OpenSky>()
             .add_message::<BakeSunlight>()
             .add_message::<ClearSunlight>()
             // Ungated, as the room bake is: the map can change during a round.
@@ -823,6 +781,7 @@ mod tests {
         ));
         app.init_asset::<Mesh>();
         app.init_asset::<StandardMaterial>();
+        app.init_asset::<crate::common::air_lit::LitMaterial>();
         app.init_asset::<Image>();
         app.init_resource::<Palette>().init_resource::<SunPosition>().init_resource::<SkyTime>().init_resource::<Brightness>();
         app.add_plugins((GamePlugin, BakePlugin, SunBakePlugin));

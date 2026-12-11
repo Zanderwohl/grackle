@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use bevy::diagnostic::FrameCount;
 use bevy::prelude::*;
 
+use crate::common::air_lit::{map_lit, LitMaterial};
 use crate::common::lightmap;
 use crate::common::stairs::{Stairs, StairsShape};
 use crate::common::world_surface;
@@ -98,7 +99,7 @@ pub struct RoomBake {
     last_edit: f32,
     /// Queue what changed without waiting for it to settle.
     asked: bool,
-    material: Option<Handle<StandardMaterial>>,
+    material: Option<Handle<LitMaterial>>,
     /// Stairs are baked whole, a handful of faces each, so they skip the queue and the budget.
     stairs: StairsBake,
 }
@@ -198,17 +199,17 @@ impl RoomBake {
         }
     }
 
-    pub fn existing_material(&self) -> Option<&Handle<StandardMaterial>> {
+    pub fn existing_material(&self) -> Option<&Handle<LitMaterial>> {
         self.material.as_ref()
     }
 
     /// What a slot is drawn with when not even the default material can be baked.
-    pub fn material(&mut self, materials: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
+    pub fn material(&mut self, materials: &mut Assets<LitMaterial>) -> Handle<LitMaterial> {
         self.material
-            .get_or_insert_with(|| materials.add(StandardMaterial {
+            .get_or_insert_with(|| materials.add(map_lit(StandardMaterial {
                 base_color: Color::srgb_u8(255, 255, 255),
                 ..Default::default()
-            }))
+            })))
             .clone()
     }
 
@@ -338,7 +339,7 @@ impl BakePlugin {
         existing_bakes: Query<Entity, With<BakedRoomGeometry>>,
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
-        mut materials: ResMut<Assets<StandardMaterial>>,
+        mut materials: ResMut<Assets<LitMaterial>>,
     ) {
         if events.read().next().is_none() { return; }
         events.clear();
@@ -358,7 +359,7 @@ impl BakePlugin {
         bakes: Query<(Entity, &BakedRoomGeometry), Without<BakedStairs>>,
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
-        mut materials: ResMut<Assets<StandardMaterial>>,
+        mut materials: ResMut<Assets<LitMaterial>>,
         edited: Query<(), Or<(Changed<Room>, Changed<Block>, Changed<VolumeOrder>)>>,
         new_bakes: Query<(), Added<BakedRoomGeometry>>,
         mut removed_rooms: RemovedComponents<Room>,
@@ -481,7 +482,7 @@ impl BakePlugin {
         existing_bakes: Query<Entity, With<BakedRoomGeometry>>,
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
-        mut materials: ResMut<Assets<StandardMaterial>>,
+        mut materials: ResMut<Assets<LitMaterial>>,
     ) {
         bake_rooms(&mut bake, &rooms, &stairs, &existing_bakes, &mut commands, &mut meshes, &mut materials);
     }
@@ -495,7 +496,7 @@ impl BakePlugin {
         bakes: Query<(Entity, &BakedRoomGeometry), With<BakedStairs>>,
         mut commands: Commands,
         mut meshes: ResMut<Assets<Mesh>>,
-        mut materials: ResMut<Assets<StandardMaterial>>,
+        mut materials: ResMut<Assets<LitMaterial>>,
         time: Res<Time<Real>>,
         changed: Query<(), Changed<Stairs>>,
         mut removed: RemovedComponents<Stairs>,
@@ -678,7 +679,7 @@ fn bake_rooms(
     existing_bakes: &Query<Entity, With<BakedRoomGeometry>>,
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    materials: &mut Assets<LitMaterial>,
 ) {
     for entity in existing_bakes {
         commands.entity(entity).despawn();
@@ -713,7 +714,7 @@ fn bake_flight(
     entity: Entity,
     flight: &StairsShape,
     existing: Option<Entity>,
-    material: &Handle<StandardMaterial>,
+    material: &Handle<LitMaterial>,
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
 ) {
@@ -740,7 +741,7 @@ fn bake_one(
     entities: &[Entity],
     volumes: &[Volume],
     existing: Option<Entity>,
-    material: &Handle<StandardMaterial>,
+    material: &Handle<LitMaterial>,
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
 ) {
@@ -759,7 +760,7 @@ fn stand_up_bake(
     grain: Option<world_surface::Grain>,
     air: Option<(Vec3, Vec3)>,
     existing: Option<Entity>,
-    material: &Handle<StandardMaterial>,
+    material: &Handle<LitMaterial>,
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
 ) -> Entity {
@@ -827,6 +828,7 @@ mod tests {
         ));
         app.init_asset::<Mesh>();
         app.init_asset::<StandardMaterial>();
+        app.init_asset::<crate::common::air_lit::LitMaterial>();
         app.add_plugins(GamePlugin);
         app.add_plugins(BakePlugin);
         app.insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));

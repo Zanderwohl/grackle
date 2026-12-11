@@ -1,6 +1,7 @@
-//! The material for things with no lightmap: standard, with the ambient scaled and the sun added
-//! from the mesh's `MeshTag` ([`crate::common::air_light::pack`]). A mesh with no tag draws as plain
-//! standard. See documentation/sun.md.
+//! The material that the sun map lights: standard, with the sun added where the map says it
+//! reaches, and the ambient scaled by the mesh's `MeshTag` ([`crate::common::air_light::pack`]).
+//! A mesh with no tag draws as plain standard unless its material is [`map_lit`], as a wall's is.
+//! See documentation/lighting.md.
 //!
 //! A material with a [`Triplanar`] texture samples it on the three planes of the mesh's own space,
 //! blended by the normal, rather than through the mesh's UVs; prop surfaces are drawn this way.
@@ -10,6 +11,8 @@ use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
 use bevy::render::render_resource::AsBindGroup;
 use bevy::shader::ShaderRef;
+
+use crate::common::sun_map::SunMapUniform;
 
 pub type LitMaterial = ExtendedMaterial<StandardMaterial, AirLit>;
 
@@ -38,6 +41,12 @@ pub struct AirLit {
     #[texture(107)]
     #[sampler(108)]
     pub triplanar_normal: Option<Handle<Image>>,
+    /// Where the sun map is; `flags.y` is this material's own, the rest the map's.
+    #[uniform(109)]
+    pub sun_map: SunMapUniform,
+    /// [`crate::common::sun_map::encode`]d depths, read texel by texel.
+    #[texture(110, sample_type = "float", filterable = false)]
+    pub sun_depth: Option<Handle<Image>>,
 }
 
 /// A texture-graph material's three maps, laid on by [`AirLit::set_triplanar`].
@@ -68,6 +77,13 @@ impl MaterialExtension for AirLit {
 
 pub fn lit(base: StandardMaterial) -> LitMaterial {
     ExtendedMaterial { base, extension: AirLit::default() }
+}
+
+/// A material lit by the sun map whatever its mesh's tag: a wall, a decal on one.
+pub fn map_lit(base: StandardMaterial) -> LitMaterial {
+    let mut material = lit(base);
+    material.extension.sun_map.flags.y = 1;
+    material
 }
 
 /// Added through [`ensure`] by every plugin that makes the material, since those plugins also run

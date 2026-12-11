@@ -820,6 +820,7 @@ mod tests {
         ));
         app.init_asset::<Mesh>();
         app.init_asset::<StandardMaterial>();
+        app.init_asset::<crate::common::air_lit::LitMaterial>();
         app.add_plugins((GamePlugin, BakePlugin, NavBakePlugin));
         app.world_mut().resource_mut::<RoomBake>().set_auto(false);
         app.world_mut().spawn(Room::new(Vec3::ZERO, Vec3::new(6.0, 3.0, 6.0)));

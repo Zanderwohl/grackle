@@ -198,7 +198,11 @@ fn whiten_the_world(
     mode: Res<State<AppMode>>,
     mut twins: ResMut<WhiteTwins>,
     mut materials: ResMut<Assets<LitMaterial>>,
-    meshes: Query<(Entity, Ref<MeshMaterial3d<LitMaterial>>, Option<&RenderLayers>)>,
+    // Walls and what is painted on them are whitened where they are painted (`LightOnly`).
+    meshes: Query<
+        (Entity, Ref<MeshMaterial3d<LitMaterial>>, Option<&RenderLayers>),
+        (Without<crate::tool::bakes::RoomSlotMesh>, Without<crate::game::decal::Lit>),
+    >,
     whitened: Query<(Entity, &OwnMaterial, &MeshMaterial3d<LitMaterial>)>,
 ) {
     let everything = filter.is_changed() || mode.is_changed();

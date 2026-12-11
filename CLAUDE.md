@@ -2600,15 +2600,24 @@ whose snapshot hashes the same, as the nav graph is from `cache/nav/`
 keys are FNV (`common::stable_hash`), never `DefaultHasher`; after changing how
 either bakes, bump its `FORMAT`.
 The bake runs on the async compute pool from a copy of the faces; entering Play
-waits only when the light is stale. Each texel is the base ambient, the sun, and sky
-light plus one bounce gathered every meter (`LitSurface::ambient`). The
-lightmap replaces the ambient on walls, so `GlobalAmbientLight` lights only
-what moves. **Things that move are lit where they stand** ([`src/game/sunlit.rs`](src/game/sunlit.rs)):
-each one's meshes get a `MeshTag` packing whether one ray from it reaches sky
-in `OpenSky` and the bake's `AirLight` (the gather on a 2 m world lattice) at
-that point, and their `LitMaterial` ([`src/common/air_lit.rs`](src/common/air_lit.rs)) —
-body parts, every prop surface, projectiles — adds the sun and scales its
-ambient by it. A plugin that makes one calls `air_lit::ensure`, since those
+waits only when the light is stale. Each texel is the base ambient and sky
+light plus one bounce gathered every meter (`LitSurface::ambient`); **the sun
+itself is not baked**. The lightmap replaces the ambient on walls, so
+`GlobalAmbientLight` lights only what moves. **The sun is drawn from a sun map**
+([`src/common/sun_map.rs`](src/common/sun_map.rs), [`src/game/sun_map.rs`](src/game/sun_map.rs),
+[documentation/lighting.md](documentation/lighting.md)): an orthographic camera
+on `render_layers::SUN_MAP` draws the depth, seen from the sun, of every solid
+face turned away from it into an image covering the sky faces' footprint, and
+every `LitMaterial` ([`src/common/air_lit.rs`](src/common/air_lit.rs)) reads it
+per pixel with a soft edge (`sun_visibility` in `air_lit.wesl`). A point outside
+the map, or behind a caster, is shade, which matches the old rule that the
+first face toward the sun must be sky. Walls, sprays, map decals and path
+textures are `LitMaterial` too (`air_lit::map_lit`, which marks them lit by the
+map whatever their tag). **Things that move are lit where they stand** ([`src/game/sunlit.rs`](src/game/sunlit.rs)):
+each one's meshes get a `MeshTag` packing whether the sun map applies and the
+bake's `AirLight` (the gather on a 2 m world lattice) at that point, and their
+`LitMaterial` — body parts, every prop surface, projectiles — adds the sun and
+scales its ambient by it. A plugin that makes one calls `air_lit::ensure`, since those
 plugins also stand alone in tests. **Not a `DirectionalLight`**: Bevy applies one to every mesh a camera
 draws whatever the mesh's render layers, so it lit every wall unshadowed and
 washed the lightmaps out.

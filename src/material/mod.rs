@@ -278,7 +278,7 @@ fn forget_materials_for_new_packs(
     mut changed: MessageReader<crate::common::assets::PacksChanged>,
     mut library: ResMut<library::MaterialLibrary>,
     mut baked: ResMut<gpu::BakedTextures>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
+    mut standard: ResMut<Assets<crate::common::air_lit::LitMaterial>>,
 ) {
     for changed in changed.read() {
         match &changed.only {
@@ -297,7 +297,7 @@ fn publish_saved_materials(
     mut material: NonSendMut<MaterialEditor>,
     mut library: ResMut<library::MaterialLibrary>,
     mut baked: ResMut<gpu::BakedTextures>,
-    mut standard: ResMut<Assets<StandardMaterial>>,
+    mut standard: ResMut<Assets<crate::common::air_lit::LitMaterial>>,
 ) {
     if material.saved_names.is_empty() {
         return;

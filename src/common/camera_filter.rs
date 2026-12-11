@@ -78,23 +78,23 @@ pub fn in_force(filter: Option<&CameraFilter>, mode: Option<&State<AppMode>>) ->
 pub struct LightOnly<'w, 's> {
     filter: Option<Res<'w, CameraFilter>>,
     mode: Option<Res<'w, State<AppMode>>>,
-    white: Local<'s, Option<Handle<StandardMaterial>>>,
+    white: Local<'s, Option<Handle<crate::common::air_lit::LitMaterial>>>,
 }
 
 impl LightOnly<'_, '_> {
     /// Takes the `ResMut` rather than the assets, so a frame that makes nothing marks nothing changed.
-    pub fn white(&mut self, standard: &mut ResMut<Assets<StandardMaterial>>) -> Option<Handle<StandardMaterial>> {
+    pub fn white(&mut self, standard: &mut ResMut<Assets<crate::common::air_lit::LitMaterial>>) -> Option<Handle<crate::common::air_lit::LitMaterial>> {
         if in_force(self.filter.as_deref(), self.mode.as_deref()) != CameraFilter::Light {
             return None;
         }
         let white = self.white.get_or_insert_with(|| {
-            standard.add(StandardMaterial {
+            standard.add(crate::common::air_lit::map_lit(StandardMaterial {
                 base_color: Color::WHITE,
                 perceptual_roughness: 1.0,
                 metallic: 0.0,
                 reflectance: 0.0,
                 ..default()
-            })
+            }))
         });
         Some(white.clone())
     }

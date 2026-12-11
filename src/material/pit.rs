@@ -12,15 +12,15 @@ pub const PIT: &str = "pit";
 /// The one pit material, and a picture of it for the material picker.
 #[derive(Resource)]
 pub struct Pit {
-    pub material: Handle<StandardMaterial>,
+    pub material: Handle<crate::common::air_lit::LitMaterial>,
     pub preview: Handle<Image>,
 }
 
 impl FromWorld for Pit {
     fn from_world(world: &mut World) -> Self {
         let material = world
-            .resource_mut::<Assets<StandardMaterial>>()
-            .add(StandardMaterial { base_color: Color::BLACK, unlit: true, ..default() });
+            .resource_mut::<Assets<crate::common::air_lit::LitMaterial>>()
+            .add(crate::common::air_lit::lit(StandardMaterial { base_color: Color::BLACK, unlit: true, ..default() }));
         let preview = world.resource_mut::<Assets<Image>>().add(Image::new_fill(
             Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
             TextureDimension::D2,

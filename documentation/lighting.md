@@ -57,10 +57,9 @@ points away from the sun, and nothing else:
   into the map it is tested against. The only self-comparison is at the line
   where a wall turned away from the sun meets a floor, which a small offset
   along the receiver's normal covers.
-- **The mesh does not depend on the sun's direction.** Seen from the sun, a face
-  turned away from it is a back face, so the pass draws every non-sky face with
-  `cull_mode: Some(Face::Front)` and lets the GPU drop the rest. Moving the sun
-  moves the camera; it rebuilds nothing.
+- **The faces are chosen on the CPU** (`sun_map::casts`) and drawn with culling
+  off, so nothing depends on which way a face's triangles wind. The mesh is
+  rebuilt when the sun moves, which costs a pass over the faces and no rays.
 - **Sky faces are left out of the mesh**, so what is sky is part of what the
   mesh is built from, as it is for `OpenSky` today: the slot by normal, the
   room's `RoomSurfaces`, then the palette (`Palette::paint`).
@@ -85,17 +84,30 @@ zero.
   than 1 cm. The size starts at 2048², so a 50 m courtyard is about 2.5 cm a
   texel. A map with a 200 m sky footprint gets 10 cm; if that looks too coarse,
   the fix is a tile per cluster of sky faces, not a bigger texture.
-- The format starts as `R32Float`, holding the distance along the sun's
-  direction from the bounds' near plane, cleared to "no occluder". At 2048² that
-  is 16 MiB. A 16-bit format is a later saving, once it is checked against
-  WebGL2's render target formats.
+- The image is `Rgba16Float` (see "It is rendered, not baked"), holding the
+  distance along the sun's direction from the near plane, cleared to "no
+  occluder". At 2048² the image is 32 MiB, and the camera's own float main
+  texture and depth buffer add about as much again. A render pass of our own
+  writing straight into an `R32Float` image is the later saving.
 
 ### It is rendered, not baked
 
 The sun map is one orthographic draw on the GPU, on its own render layer
-(`render_layers::SUN_MAP`), into an image. It is drawn again when the mesh,
-the sun's position or the bounds change, and is never drawn per frame.
+(`render_layers::SUN_MAP`), into an image (`game/sun_map.rs`). Its mesh, image
+and camera are rebuilt when the faces, what is sky, the sun's position or the
+light mode change.
 
+- **The camera draws every frame while there is a map.** Drawing once would
+  race the pipeline's compilation, which on some platforms finishes frames
+  later and would leave the map empty, so everything sunlit. It is one draw of
+  a static mesh. Turning the camera off once the pipeline is known to be ready
+  is a later saving.
+- **The depth is encoded in two channels of an `Rgba16Float` image**
+  (`sun_map::encode`): a Bevy camera draws into a float main texture and copies
+  it out, so a single half-float channel would keep only centimeters. `r` holds
+  1024ths of the range and `g` the remainder, about a millimeter over hundreds
+  of meters. The camera has no multisampling, tonemapping or dithering, each of
+  which would change the values.
 - **No settle wait and no disk cache.** It is expected to cost milliseconds.
   Measure that before adding either.
 - **Not in `BakeSystems::All` and not on `BakeProgress`.** A round does not
@@ -220,6 +232,22 @@ so the times are slow but comparable with each other.
 | Wall clock, launch to bake landed | about 92 s |
 | Views | `top`, six spectator cameras (`camera_10_47`, `camera_100_77`, `camera_500_46`, `camera_1000_43/44/45`) |
 
+**After stage 1** (2026-12-11, debug build, same command):
+
+| Measure | Value |
+| --- | --- |
+| Rays | 6,344,896 (the sun's are gone) |
+| Bake time (the job's own count) | 71.8 s, 20% less |
+| Sun map | 2048 texels a side, 3.9 cm a texel, about 2,400 casting triangles |
+
+The remaining bake is the sky and bounce gather and the air lattice, which stage
+2 replaces. The postcards (`screenshots/lighting-baseline/` and
+`screenshots/lighting-stage1/`, gitignored) differ by 0.3% to 1.6% RMS. Shadow
+edges are sharper. A few stair flights that the old bake drew flat dark are lit,
+treads shaded; both bakes read the same faces, so the old lightmap's charting of
+narrow faces is the likely cause, but this was not proven. The sun map's own
+draw time was not measured.
+
 ## Later, not in this plan
 
 - Sun shadows cast by things that move.
@@ -231,22 +259,22 @@ so the times are slow but comparable with each other.
 
 ### Stage 1: the sun map
 
-- [ ] Claim `render_layers::SUN_MAP`
-- [ ] A mesh of every non-sky face of the map's surface (rooms, blocks, stairs), rebuilt when the faces or what is sky change, from what `OpenSky` is built from today
-- [ ] Sun-space bounds from the sky faces' footprint; the texel from the bounds and the map's size; no map when there are no sky faces
-- [ ] An orthographic camera on `SUN_MAP` drawing into an `R32Float` image, front faces culled, writing distance along the sun's direction, cleared to "no occluder"; drawn again only on a change
-- [ ] A `SunMap` resource (image, world-to-sun-space transform, texel, bounds), bound into every material that lights by it
-- [ ] `sun_visibility` in WESL: blocker search, then a filter as wide as the penumbra, on a fixed sunflower pattern; outside the bounds is shade
-- [ ] `LitMaterial` lights by it; `OpenSky`, its probes and the tag's sun bit are removed
-- [ ] Room slot meshes on a material that reads the lightmap and adds the sun term; `attach_lightmaps` and `paint_rooms` follow
-- [ ] Decals and path textures add the sun term
-- [ ] The sun term is dropped from the lightmap bake (`sun_reaching`, `SUN_RAYS`); bump the lightmap cache's `FORMAT`
-- [ ] Fullbright and Halfbright draw no sun term
+- [x] Claim `render_layers::SUN_MAP`
+- [x] A mesh of every solid face turned away from the sun (rooms, blocks, stairs), rebuilt when the faces, what is sky or the sun change (`sun_map::caster_triangles`)
+- [x] Sun-space bounds from the sky faces' footprint; the texel from the bounds and the map's size; no map when there are no sky faces (`SunFrame::of`)
+- [x] An orthographic camera on `SUN_MAP` drawing into an `Rgba16Float` image, culling off, writing encoded distance along the sun's direction, cleared to "no occluder"
+- [x] A `SunMap` resource (image and `SunMapUniform`), bound into every `LitMaterial` by `keep_the_sun_on_lit_materials`
+- [x] `sun_visibility` in WESL: blocker search, then a filter as wide as the penumbra, on a fixed sunflower pattern; outside the bounds is shade
+- [x] `LitMaterial` lights by it; `OpenSky` is removed, and the tag's top bit now means "the map applies"
+- [x] Room slot meshes on `LitMaterial` (`map_lit`, `flags.y`), which reads the lightmap and adds the sun term; the library, the pit, the room bake's plain material, the light filter's white, `paint_rooms` and `attach_lightmaps` follow
+- [x] Decals and path textures add the sun term (`DecalMaterial::Lit`, `path_texture::blended`)
+- [x] The sun term is dropped from the lightmap bake (`sun_reaching`, `SUN_RAYS`); bump the lightmap cache's `FORMAT`
+- [x] Fullbright and Halfbright draw no sun term (`flags.x` is 0)
 - [ ] The startup screen and joining wait for the first draw
 - [ ] The new pipelines join the shared warm-up (`game/warm_up.rs`)
-- [ ] Tests, on the CPU: which faces the mesh keeps, the bounds, and the sun-space transform; a point the old ray rule calls sunlit projects inside the bounds
-- [ ] Measure on Canyon (see "Benchmark"): the sun map's draw time, the remaining CPU bake time against the old bake's, and screenshots of the same views before and after
-- [ ] Update sun.md and CLAUDE.md's sun paragraph to describe the sun map
+- [x] Tests, on the CPU (`common::sun_map`): which faces cast, the bounds, the camera's frame, the encoding, the old rule against the new over a courtyard, and a room above a skylight
+- [x] Measure on Canyon (see "Benchmark"): the remaining CPU bake time against the old bake's, and screenshots of the same views before and after (the sun map's draw time is still unmeasured)
+- [x] Update sun.md and CLAUDE.md's sun paragraph to describe the sun map
 
 ### Stage 2: sky light on the GPU
 

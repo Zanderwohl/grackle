@@ -1,7 +1,9 @@
 //! Lighting for things that carry no lightmap: bodies, corpses, placed props and projectiles. Each
 //! one's meshes get a `MeshTag` ([`air_light::pack`]) with the air's light where it stands and
-//! whether one ray from it reaches sky, which [`LitMaterial`] reads. Not a `DirectionalLight`:
-//! Bevy applies one to every mesh a camera draws, walls included. See documentation/sun.md.
+//! whether the sun map lights it, which [`LitMaterial`] reads; the map itself says, per pixel,
+//! where the sun reaches. Every lit material is kept pointing at the map. Not a
+//! `DirectionalLight`: Bevy applies one to every mesh a camera draws, walls included. See
+//! documentation/lighting.md.
 
 use std::f32::consts::PI;
 
@@ -20,33 +22,49 @@ use crate::game::player::{LocalPlayer, Watched};
 use crate::game::projectile::Projectile;
 use crate::game::viewmodel::{ViewmodelArm, ViewmodelPart};
 use crate::game::world_prop::WorldProp;
-use crate::tool::sun_bake::{OpenSky, SunBake};
+use crate::common::sun_map::SunMap;
+use crate::tool::sun_bake::SunBake;
 
-/// Meters above a body's feet that its sun ray starts.
+/// Meters above a body's feet that the air's light is read at.
 const CHEST: f32 = 1.2;
 
-/// Meters above any other thing's origin, so a prop's ray does not start in the floor.
+/// Meters above any other thing's origin, so a prop's light is not read in the floor.
 const ABOVE_ORIGIN: f32 = 0.1;
 
 /// Read before written, so a material already right is not marked changed.
 fn keep_the_sun_on_lit_materials(
     position: Res<SunPosition>,
     brightness: Res<Brightness>,
+    map: Res<SunMap>,
     mut events: MessageReader<AssetEvent<LitMaterial>>,
     mut materials: ResMut<Assets<LitMaterial>>,
 ) {
     let added = events.read().any(|event| matches!(event, AssetEvent::Added { .. }));
-    if !(added || position.is_changed() || brightness.is_changed()) {
+    if !(added || position.is_changed() || brightness.is_changed() || map.is_changed()) {
         return;
     }
     // Bevy's diffuse is albedo / π × illuminance and a texel is albedo × value, so × π matches a
     // body facing the sun to a wall facing it.
     let sun = position.toward().extend(brightness.sun * PI);
-    let stale: Vec<AssetId<LitMaterial>> =
-        materials.iter().filter(|(_, material)| material.extension.sun != sun).map(|(id, _)| id).collect();
+    let wanted = |own: UVec4| {
+        let mut uniform = map.uniform;
+        uniform.flags.y = own.y;
+        uniform
+    };
+    let stale: Vec<AssetId<LitMaterial>> = materials
+        .iter()
+        .filter(|(_, material)| {
+            let lit = &material.extension;
+            lit.sun != sun || lit.sun_map != wanted(lit.sun_map.flags) || lit.sun_depth != map.image
+        })
+        .map(|(id, _)| id)
+        .collect();
     for id in stale {
         if let Some(mut material) = materials.get_mut(id) {
-            material.extension.sun = sun;
+            let lit = &mut material.extension;
+            lit.sun = sun;
+            lit.sun_map = wanted(lit.sun_map.flags);
+            lit.sun_depth = map.image.clone();
         }
     }
 }
@@ -90,9 +108,9 @@ fn follow_the_map_ambient(
 }
 
 /// The ambient is a multiple of `base`, the global ambient.
-fn tag_at(probe: Vec3, toward: Vec3, open_sky: &OpenSky, sun_bake: &SunBake, base: f32) -> u32 {
+fn tag_at(probe: Vec3, sun_bake: &SunBake, base: f32) -> u32 {
     let ambient = sun_bake.air().at(probe).map_or(Vec3::ONE, |light| light / base);
-    air_light::pack(ambient, !sun_bake.skips_the_bake() && open_sky.sees_sun(probe, toward))
+    air_light::pack(ambient, !sun_bake.skips_the_bake())
 }
 
 /// A root lit where it stands, as a body or a placed prop is.
@@ -116,9 +134,7 @@ const REPROBE_DISTANCE: f32 = 0.02;
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn light_what_moves(
     mode: Res<State<AppMode>>,
-    open_sky: Res<OpenSky>,
     sun_bake: Res<SunBake>,
-    position: Res<SunPosition>,
     brightness: Res<Brightness>,
     mut roots: Query<
         (Entity, &GlobalTransform, Has<Skeleton>, Has<LocalPlayer>, Has<Watched>, Option<Mut<SunProbe>>),
@@ -136,13 +152,10 @@ fn light_what_moves(
     mut seen_bake: Local<Option<u64>>,
     mut commands: Commands,
 ) {
-    let toward = position.toward();
     // The prop editor stands a figure at the origin with the map hidden round it.
     let shows_the_world = mode.get().shows_the_world();
     let stale = mode.is_changed()
-        || open_sky.is_changed()
         || *seen_bake != Some(sun_bake.generation())
-        || position.is_changed()
         || brightness.is_changed();
 
     *seen_bake = Some(sun_bake.generation());
@@ -161,7 +174,7 @@ fn light_what_moves(
         let kept = previous.filter(|probed| !stale && probed.at.distance_squared(probe) <= REPROBE_DISTANCE * REPROBE_DISTANCE);
         let tag = match kept {
             Some(probed) => probed.tag,
-            None => shows_the_world.then(|| tag_at(probe, toward, &open_sky, &sun_bake, brightness.ambient)),
+            None => shows_the_world.then(|| tag_at(probe, &sun_bake, brightness.ambient)),
         };
         // The viewmodel shows ours, or the one being spectated.
         if local || watched {
@@ -198,7 +211,8 @@ pub struct SunlitPlugin;
 impl Plugin for SunlitPlugin {
     fn build(&self, app: &mut App) {
         // Ungated: bodies stand in the editor too.
-        app.add_systems(Update, (follow_the_map_ambient, keep_the_sun_on_lit_materials, light_what_moves));
+        app.init_resource::<SunMap>()
+            .add_systems(Update, (follow_the_map_ambient, keep_the_sun_on_lit_materials, light_what_moves));
     }
 }
 
@@ -207,18 +221,12 @@ mod tests {
     use super::*;
     use crate::common::class::Class;
     use crate::common::skeleton::rig::humanoid;
-    use crate::common::sunlight::LitSurface;
-    use crate::tool::room::{Room, RoomSlot};
 
-    /// A room open to the sky and a closed one far off, a body standing in each, ours in the open
-    /// one, and a viewmodel mesh.
+    /// Two bodies apart, ours one of them, and a viewmodel mesh.
     fn app() -> (App, Entity, Entity, Entity) {
         let mut app = App::new();
         app.add_plugins(bevy::state::app::StatesPlugin).init_state::<AppMode>();
-        let rooms = [Room::new(Vec3::ZERO, Vec3::new(8.0, 4.0, 8.0)), Room::new(Vec3::new(20.0, 0.0, 0.0), Vec3::new(28.0, 4.0, 8.0))];
-        let surface = LitSurface::build(&rooms, |room, slot| room == 0 && slot == RoomSlot::Ceiling);
-        app.insert_resource(OpenSky::of(surface))
-            .init_resource::<SunBake>()
+        app.init_resource::<SunBake>()
             .init_resource::<SunPosition>()
             .init_resource::<Brightness>()
             .add_systems(Update, light_what_moves);
@@ -242,12 +250,12 @@ mod tests {
         app.world().get::<MeshTag>(part).map(|tag| tag.value)
     }
 
+    /// Where the sun reaches is the map's question, per pixel; the tag only says the map applies.
     #[test]
-    fn a_body_under_the_sky_is_sunlit_and_one_indoors_is_not() {
+    fn every_body_in_the_world_is_lit_by_the_map() {
         let (app, outside, inside, viewmodel) = app();
-        let sunlit = |part| tag(&app, part).expect("every part is tagged") >> 31 == 1;
-        assert!(sunlit(outside), "the body under the open sky is not in the sun");
-        assert!(!sunlit(inside), "the body in the closed room is in the sun");
+        let by_the_map = |part| tag(&app, part).expect("every part is tagged") >> 31 == 1;
+        assert!(by_the_map(outside) && by_the_map(inside));
         assert_eq!(tag(&app, viewmodel), tag(&app, outside), "the viewmodel is not lit as our body is");
     }
 

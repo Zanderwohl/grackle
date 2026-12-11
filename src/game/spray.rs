@@ -20,6 +20,7 @@ use crate::common::decal::Projection;
 use crate::common::net::{NetRole, NetSystems};
 use crate::common::swatch::Swatch;
 use crate::game::death::Dying;
+use crate::common::air_lit::LitMaterial;
 use crate::game::decal::{blended_material, decal_image, surface_hit, Decal, DecalMaterial, Lit, Spray, Surfaces, Uncut};
 use crate::game::hitscan::{aim, eye};
 use crate::game::player::{Inputs, LocalPlayer, PhysicsBody, Player};
@@ -77,7 +78,7 @@ pub struct SprayPictureOf {
 #[derive(Resource, Default)]
 pub struct SprayArt {
     pictures: HashMap<u64, Vec<u8>>,
-    materials: HashMap<u64, Handle<StandardMaterial>>,
+    materials: HashMap<u64, Handle<LitMaterial>>,
     next_owner: u64,
     /// Owners whose picture changed since the server last sent pictures out.
     to_send: Vec<u64>,
@@ -86,12 +87,12 @@ pub struct SprayArt {
 }
 
 impl SprayArt {
-    pub fn material(&self, owner: u64) -> Option<&Handle<StandardMaterial>> {
+    pub fn material(&self, owner: u64) -> Option<&Handle<LitMaterial>> {
         self.materials.get(&owner)
     }
 
     /// Holds `png` as `owner`'s picture if it is a PNG of [`PICTURE_SIZE`] on a side.
-    fn adopt(&mut self, owner: u64, png: Vec<u8>, images: &mut Assets<Image>, materials: &mut Assets<StandardMaterial>) -> bool {
+    fn adopt(&mut self, owner: u64, png: Vec<u8>, images: &mut Assets<Image>, materials: &mut Assets<LitMaterial>) -> bool {
         if png.len() > MOST_BYTES {
             warn!("Refused a spray of {} bytes", png.len());
             return false;
@@ -246,7 +247,7 @@ fn share_our_spray(
     spray: Res<OurSpray>,
     mut art: ResMut<SprayArt>,
     mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<LitMaterial>>,
     mut clients: Query<(&mut MessageSender<SprayPicture>, Ref<Connected>), With<Client>>,
 ) {
     let Some(png) = &spray.png else { return };
@@ -268,7 +269,7 @@ fn take_client_pictures(
     mut commands: Commands,
     mut art: ResMut<SprayArt>,
     mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<LitMaterial>>,
     mut links: Query<(Entity, &mut MessageReceiver<SprayPicture>, Option<&SprayOwner>), (With<ClientOf>, With<crate::common::auth::join::Admitted>)>,
 ) {
     for (link, mut receiver, owner) in &mut links {
@@ -328,7 +329,7 @@ fn send_pictures(
 fn take_the_servers_pictures(
     mut art: ResMut<SprayArt>,
     mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<LitMaterial>>,
     mut receivers: Query<&mut MessageReceiver<SprayPictureOf>>,
 ) {
     for mut receiver in &mut receivers {
@@ -392,10 +393,10 @@ fn clear_sprays(mut commands: Commands, sprays: Query<Entity, With<SprayAt>>) {
 fn dress_sprays(mut commands: Commands, sprays: Query<(Entity, Ref<SprayAt>, Option<&DecalMaterial>)>, art: Res<SprayArt>) {
     for (entity, at, drawn) in &sprays {
         let Some(material) = art.material(at.owner) else { continue };
-        if at.is_changed() || drawn.is_none_or(|drawn| drawn.0 != *material) {
+        if at.is_changed() || drawn.is_none_or(|drawn| *drawn != DecalMaterial::Lit(material.clone())) {
             commands
                 .entity(entity)
-                .insert((Decal(at.projection), DecalMaterial(material.clone()), Spray { owner: at.owner }, Lit, Uncut));
+                .insert((Decal(at.projection), DecalMaterial::Lit(material.clone()), Spray { owner: at.owner }, Lit, Uncut));
         }
     }
 }
@@ -489,7 +490,7 @@ mod tests {
     #[test]
     fn a_picture_of_the_wrong_size_is_refused() {
         let mut art = SprayArt::default();
-        let (mut images, mut materials) = (Assets::<Image>::default(), Assets::<StandardMaterial>::default());
+        let (mut images, mut materials) = (Assets::<Image>::default(), Assets::<LitMaterial>::default());
         let small = tiny_skia::Pixmap::new(64, 64).unwrap().encode_png().unwrap();
         assert!(!art.adopt(1, small, &mut images, &mut materials));
         assert!(art.material(1).is_none());

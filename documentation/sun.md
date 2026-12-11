@@ -1,7 +1,8 @@
 # Sun: daylight that comes in through the sky
 
-> The sun's half of this bake is being replaced by a sun map rendered on the
-> GPU; see [lighting.md](lighting.md). This file describes what is built today.
+> The sun's half of this bake has been replaced by a sun map rendered on the
+> GPU; see [lighting.md](lighting.md). The lightmap below now holds only the base
+> ambient, sky light and the bounce, and `OpenSky` and `sun_reaching` are gone.
 
 A map is outdoors where a slot is painted `skybox`. The sun should light what
 it can see through those surfaces and nothing else, and the rooms around a

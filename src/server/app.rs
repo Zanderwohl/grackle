@@ -71,6 +71,7 @@ pub fn headless_base(app: &mut App) {
     ));
     app.init_asset::<Image>()
         .init_asset::<StandardMaterial>()
+        .init_asset::<crate::common::air_lit::LitMaterial>()
         .init_asset::<crate::common::skeleton::clip::Clip>();
 }
 
