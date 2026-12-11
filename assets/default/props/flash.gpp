@@ -4952,9 +4952,9 @@ grip = [
     0.03400000184774399,
 ]
 carry = [
-    0.2800000011920929,
+    0.25,
     -0.23999999463558197,
-    -0.3700000047683716,
+    -0.20999999344348907,
 ]
 
 [viewmodel]
@@ -5070,7 +5070,8 @@ name_key = "anim.clips.deploy"
 length = 0.45
 clock = "seconds"
 looping = false
-note = "Composed onto the carry rather than replacing it, so the hold stays the one description of where this is held."
+blend_in = 0.1
+blend_out = 0.12
 
 [[animations.clips.deploy.tracks]]
 combine = "compose"
@@ -5084,16 +5085,16 @@ channel = "weapon"
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.0
 to = [
-    "free",
-    -0.71,
-    0.35,
+    0.13,
+    -0.19,
+    -0.27,
 ]
 ease = "cubic_out"
 
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.45
 to = [
-    "free",
+    0.0,
     0.0,
     0.0,
 ]
@@ -5111,9 +5112,9 @@ channel = "weapon_rotation"
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.0
 to = [
-    -0.9,
-    "free",
-    "free",
+    -1.579523,
+    0.0,
+    1.5620697,
 ]
 ease = "cubic_out"
 
@@ -5121,8 +5122,8 @@ ease = "cubic_out"
 at = 0.45
 to = [
     0.0,
-    "free",
-    "free",
+    0.0,
+    0.0,
 ]
 ease = "linear"
 
@@ -5289,7 +5290,6 @@ name_key = "anim.clips.reload"
 length = 1.0
 clock = "seconds"
 looping = false
-note = "The rocket launcher's own reload in first person: the tube tips up and rolls to bring its back end round, jolts as the rocket seats, and comes back. Fitted to the reload time; the jolt sits at 65 % of it."
 
 [[animations.clips.reload.tracks]]
 combine = "compose"
@@ -5303,7 +5303,7 @@ channel = "weapon"
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.0
 to = [
-    "free",
+    0.0,
     0.0,
     0.0,
 ]
@@ -5312,34 +5312,16 @@ ease = "smoother_step"
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.2
 to = [
-    "free",
+    0.57,
     -0.18,
     0.02,
 ]
 ease = "linear"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.6
-to = [
-    "free",
-    -0.18,
-    0.02,
-]
-ease = "cubic_out"
-
-[[animations.clips.reload.tracks.channel.keys]]
-at = 0.65
-to = [
-    "free",
-    -0.16,
-    0.07,
-]
-ease = "smoother_step"
-
-[[animations.clips.reload.tracks.channel.keys]]
 at = 0.72
 to = [
-    "free",
+    0.57,
     -0.18,
     0.02,
 ]
@@ -5348,7 +5330,7 @@ ease = "smoother_step"
 [[animations.clips.reload.tracks.channel.keys]]
 at = 1.0
 to = [
-    "free",
+    0.0,
     0.0,
     0.0,
 ]
@@ -5367,7 +5349,7 @@ channel = "weapon_rotation"
 at = 0.0
 to = [
     0.0,
-    "free",
+    0.0,
     0.0,
 ]
 ease = "smoother_step"
@@ -5375,18 +5357,18 @@ ease = "smoother_step"
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.2
 to = [
-    0.35,
-    "free",
-    -0.4,
+    0.2443461,
+    1.2391838,
+    -0.40142572,
 ]
-ease = "linear"
+ease = "smoother_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.72
 to = [
-    0.35,
-    "free",
-    -0.4,
+    0.2443461,
+    1.2391838,
+    -0.40142572,
 ]
 ease = "smoother_step"
 
@@ -5394,7 +5376,18 @@ ease = "smoother_step"
 at = 1.0
 to = [
     0.0,
-    "free",
+    0.0,
     0.0,
 ]
 ease = "linear"
+
+[[animations.clips.reload.tracks]]
+combine = "compose"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload.tracks.channel]
+channel = "rotation"
+bone = "hand.l"
+keys = []
