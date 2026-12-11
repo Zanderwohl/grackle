@@ -329,8 +329,8 @@ pub struct RevSpec {
     #[serde(default = "RevSpec::full_walk")]
     #[reflect(@Unit::Fraction)]
     pub walk: f32,
-    /// Share of full speed from which the primary fires. Firing early, before `revved` starts
-    /// counting, is what lets a spread that narrows with `revved` cost anything.
+    /// Share of full speed from which the primary fires, so a spread that narrows with `rev` costs
+    /// the spin-up's shots something.
     #[serde(default = "RevSpec::default_fires_at")]
     #[reflect(@Unit::Fraction)]
     pub fires_at: f32,

@@ -85,7 +85,7 @@ barrels turn, their speed (0 to 1) and seconds at full speed.
 
 - Holding the primary spins them and fires once they reach `fires_at` of full
   speed (0.2 by default), so the shots of the spin-up pay a spread that
-  narrows with `revved`; a button whose
+  narrows with `rev`; a button whose
   action is `WeaponAction::Spin` spins them without firing. Only the primary
   waits for them: a secondary with an action of its own fires at any speed.
 - A weapon without barrels reads `rev` as 1 and `revved` as settled, the same

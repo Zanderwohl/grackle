@@ -72,5 +72,5 @@ inside a circle 0.05 m in radius per meter.
 spin up and `down` to stop; while they turn at all, the body moves at `walk`
 of its usual speed (absent is 1). A prop bone with `spins` turns with them. Holding the primary spins them and fires once they reach
 `fires_at` of full speed (absent is 0.2), so shots during the spin-up pay any
-spread that narrows with `revved`. A button whose action is `kind = "spin"` spins them without
+spread that narrows with `rev`. A button whose action is `kind = "spin"` spins them without
 firing.

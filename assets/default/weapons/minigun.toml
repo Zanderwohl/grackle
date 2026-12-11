@@ -3,8 +3,8 @@
 # speed. Holding the primary spins them and fires once they reach `rev.fires_at`
 # of full speed, and holding the secondary keeps them spinning without firing.
 # No clip: each round comes straight from the reserve. Each bullet strays inside
-# a circle 0.1 m across per meter ahead until the barrels reach full speed,
-# narrowing to none over the next second at full speed (`revved`). Full damage to 10 m, half at 25 m and beyond.
+# a circle 0.1 m across per meter ahead on the first shot, at 0.2 of full speed,
+# narrowing to none as the barrels reach full speed (`rev`). Full damage to 10 m, half at 25 m and beyond.
 
 name_key = "weapon.names.minigun"
 bucket = 1
@@ -13,5 +13,5 @@ model = "minigun"
 icon = "kill_minigun"
 rev = { up = 0.9, down = 0.5, walk = 0.5, fires_at = 0.2 }
 magazine = { reserve = 200, reload = 0.0 }
-primary = { cadence = { kind = "automatic", interval = 0.05 }, cost = { kind = "ammo", rounds = 1 }, action = { kind = "hitscan", range = 100.0, damage = "=lerp(6, 3, clamp((distance - 10) / 15, 0, 1))", headshot_multiplier = 1, shove_per_damage = 0.1, shove_radius = 0.3, spread = "=random_circle(lerp(0.05, 0, clamp(revved, 0, 1)))", trail = "streak" } }
+primary = { cadence = { kind = "automatic", interval = 0.05 }, cost = { kind = "ammo", rounds = 1 }, action = { kind = "hitscan", range = 100.0, damage = "=lerp(6, 3, clamp((distance - 10) / 15, 0, 1))", headshot_multiplier = 1, shove_per_damage = 0.1, shove_radius = 0.3, spread = "=random_circle(lerp(0.05, 0, clamp((rev - 0.2) / 0.8, 0, 1)))", trail = "streak" } }
 secondary = { cadence = { kind = "automatic", interval = 0.0 }, cost = { kind = "free" }, action = { kind = "spin" } }
