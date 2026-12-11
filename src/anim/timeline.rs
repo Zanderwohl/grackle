@@ -27,8 +27,6 @@ const KEY_SIZE: f32 = 11.0;
 
 const HEAD_SIZE: f32 = 9.0;
 
-/// Unlabeled divisions between labeled gridlines; the eye judges distance by counting them.
-const MINOR_PER_MAJOR: usize = 5;
 
 /// The grab zone is invisible, centered on the line, and wider so it can be hit.
 const PLAYHEAD_WIDTH: f32 = 1.0;
@@ -159,8 +157,9 @@ pub enum Grab {
     Scrub { from_x: f32, from_time: f32 },
     Pan { from_x: f32, from_start: f32 },
     /// `last_by` is the offset last applied. The drag is absolute, so the same
-    /// offset is the same keys, and a pointer held still writes nothing.
-    Keys { from_x: f32, tracks: Vec<DraggedTrack>, last_by: Option<f32> },
+    /// offset is the same keys, and a pointer held still writes nothing. `from_time` is the time of
+    /// the key pressed, which is what snaps to the grid.
+    Keys { from_x: f32, from_time: f32, tracks: Vec<DraggedTrack>, last_by: Option<f32> },
     /// Both corners, so the layout need not know where the pointer is.
     Band { from: Vec2, to: Vec2 },
 }
@@ -510,6 +509,22 @@ pub fn grid_step(pixels_per_second: f32) -> f32 {
     step
 }
 
+/// Unlabeled divisions per labeled step, so each division is itself 1, 2 or 5 of a decade: a 0.2 s
+/// step is cut into 0.05 s, not 0.04 s.
+fn minor_per_major(step: f32) -> i64 {
+    let decade = 10.0_f32.powf(step.log10().floor());
+    match (step / decade).round() as i32 {
+        2 => 4,
+        _ => 5,
+    }
+}
+
+/// What a key snaps to: the finest gridline drawn at this zoom.
+pub fn snap_step(pixels_per_second: f32) -> f32 {
+    let step = grid_step(pixels_per_second);
+    step / minor_per_major(step) as f32
+}
+
 /// Write a pooled node through `write`, marking it changed only if it differs:
 /// a changed `Node` is a UI re-layout, and every pooled node is placed every
 /// frame. These carry no grid tracks, so the copy does not allocate.
@@ -598,7 +613,8 @@ pub fn lay_out_the_timeline(
     // Laid out from the view, so zooming allocates nothing. Drawn at minor divisions, labeled every
     // fifth.
     let step = grid_step(view.pixels_per_second);
-    let minor = step / MINOR_PER_MAJOR as f32;
+    let per_major = minor_per_major(step);
+    let minor = step / per_major as f32;
     // Counted from zero rather than the left edge, so labels land on round numbers however far it is
     // panned.
     let first = (view.start / minor).ceil() as i64;
@@ -607,7 +623,7 @@ pub fn lay_out_the_timeline(
         let time = division as f32 * minor;
         let x = view.x_of(time);
         let (line, tick, label) = pools.grid[slot];
-        let major = division.rem_euclid(MINOR_PER_MAJOR as i64) == 0;
+        let major = division.rem_euclid(per_major) == 0;
 
         if x > rect.max.x || x < view.lanes_left() {
             for entity in [line, tick, label] {
@@ -1160,6 +1176,21 @@ mod tests {
                 view.time_at(view.rect.max.x) >= length,
                 "the end is off-screen at length {length}",
             );
+        }
+    }
+
+    /// A key snaps to a gridline that is drawn, and to a round number.
+    #[test]
+    fn keys_snap_to_round_drawn_divisions() {
+        let mut scale = 8.0_f32;
+        while scale <= 8000.0 {
+            let (step, snap) = (grid_step(scale), snap_step(scale));
+            let per = step / snap;
+            assert!((per - per.round()).abs() < 1e-3, "{snap} does not divide {step}");
+            let decade = 10.0_f32.powf(snap.log10().floor());
+            let mantissa = (snap / decade).round() as i32;
+            assert!([1, 2, 5].contains(&mantissa), "snap {snap} is not a round number at {scale} px/s");
+            scale *= 1.2;
         }
     }
 

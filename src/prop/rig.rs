@@ -10,8 +10,8 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::rotation::quat_from_euler;
-use crate::common::skeleton::clip::{Axis, Channel, Clip, Combine};
-use crate::common::skeleton::play::{angles_for, angles_onto, sample_key, shown_layers, track_time, ClipStack, Regions};
+use crate::common::skeleton::clip::{Axis, Channel, Clip, Combine, Key};
+use crate::common::skeleton::play::{angles_for, angles_onto, sample_key, sample_turn, shown_layers, track_time, ClipStack, Regions};
 use crate::get;
 use crate::prop::feature::{BodyRef, Evaluated, PropFeature, PropFeatureId};
 
@@ -192,14 +192,22 @@ pub fn apply_clip(clip: &Clip, time: f32, rig: &PropRig, pose: &mut PropPose) {
         };
         let Some(index) = rig.index_of(bone) else { continue };
         let time = track_time(track.timing, time, None);
-        let Some(to) = sample_key(keys, time, clip.length, clip.looping) else { continue };
         let Some(local) = pose.0.get_mut(index) else { continue };
         if turns {
+            let beneath = local.rotation;
+            let turned = |key: &Key| {
+                Some(quat_from_euler(match track.combine {
+                    Combine::Replace => angles_for(key.to, beneath),
+                    Combine::Compose => angles_onto(key.to),
+                }))
+            };
+            let Some(turn) = sample_turn(keys, time, clip.length, clip.looping, turned) else { continue };
             local.rotation = match track.combine {
-                Combine::Replace => quat_from_euler(angles_for(to, local.rotation)),
-                Combine::Compose => local.rotation * quat_from_euler(angles_onto(to)),
+                Combine::Replace => turn,
+                Combine::Compose => beneath * turn,
             };
         } else {
+            let Some(to) = sample_key(keys, time, clip.length, clip.looping) else { continue };
             for axis in 0..3 {
                 local.translation[axis] = match (to[axis], track.combine) {
                     (Axis::Value(at), Combine::Replace) => at,

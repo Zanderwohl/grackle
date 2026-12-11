@@ -30,7 +30,7 @@ use crate::prop::figure::FigurePerformance;
 use crate::prop::view::PropSceneSystems;
 
 use timeline::{
-    grab_radius, grid_step, key_at, keys_within, lay_out_the_timeline, over_ruler,
+    grab_radius, key_at, snap_step, keys_within, lay_out_the_timeline, over_ruler,
     spawn_the_strip, take_the_strip_down, DraggedTrack, Grab, KeyAt,
     ShownClip, TimelineCursor, TimelineGrab, TimelinePools, TimelineSelection, TimelineView,
 };
@@ -412,8 +412,14 @@ fn timeline_input(
                     selection.0.insert(hit);
                 }
                 if let Some(clip) = shown.0.as_ref() {
+                    let from_time = clip
+                        .tracks
+                        .get(hit.track)
+                        .and_then(|track| track.channel.keys().get(hit.key))
+                        .map_or(0.0, |key| key.at);
                     grab.0 = Some(Grab::Keys {
                         from_x: at.x,
+                        from_time,
                         tracks: dragged_tracks(clip, &selection),
                         last_by: None,
                     });
@@ -441,13 +447,13 @@ fn timeline_input(
         Some(Grab::Pan { from_x, from_start }) => {
             view.start = *from_start - (at.x - *from_x) / view.pixels_per_second;
         }
-        Some(Grab::Keys { from_x, .. }) => {
+        Some(Grab::Keys { from_x, from_time, .. }) => {
             let mut by = (at.x - *from_x) / view.pixels_per_second;
-            // The offset is snapped rather than each key, so keys dragged together keep their spacing. Alt
-            // disables snapping.
+            // The pressed key lands on a gridline and the rest move by as much, so keys dragged
+            // together keep their spacing. Alt disables snapping.
             if !free && !anim.free_drag {
-                let step = grid_step(view.pixels_per_second);
-                by = (by / step).round() * step;
+                let step = snap_step(view.pixels_per_second);
+                by = ((*from_time + by) / step).round() * step - *from_time;
             }
             let Some(Grab::Keys { tracks, last_by, .. }) = &mut grab.0 else {
                 unreachable!("matched as a key drag just above");

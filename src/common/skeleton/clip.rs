@@ -344,6 +344,10 @@ impl<'de> Deserialize<'de> for Axis {
     }
 }
 
+/// Clip time within which two keys are at one time. A track holds at most one key there, since
+/// the second would make the segment between them a jump.
+pub const SAME_TIME: f32 = 1e-4;
+
 /// One key: a time, three optional axes, and the curve out of it.
 ///
 /// One type for every channel: a rotation's axes are Euler angles and a
@@ -530,56 +534,44 @@ impl Channel {
     /// Move keys in time, re-sort, and return where the moved ones landed.
     ///
     /// Keys are addressed by index rather than id, so a drag that reorders them
-    /// has to report new indices for the selection to follow. The sort is stable,
-    /// so keys dragged onto the same time keep their order.
+    /// has to report new indices for the selection to follow. `by` is narrowed so
+    /// every moved key stays inside `0..=within`, so moved keys keep their spacing
+    /// and never meet each other. A key that stays and that a moved key lands on is
+    /// replaced, as a paste replaces one.
     pub fn nudge(&mut self, held: &[usize], by: f32, within: f32) -> Vec<usize> {
-        fn shuffle<K: Copy>(
-            keys: &mut Vec<K>,
-            held: &[usize],
-            by: f32,
-            within: f32,
-            at: impl Fn(&K) -> f32,
-            set: impl Fn(&mut K, f32),
-        ) -> Vec<usize> {
-            let mut marked: Vec<(K, bool)> = keys
-                .iter()
-                .enumerate()
-                .map(|(index, key)| (*key, held.contains(&index)))
-                .collect();
+        let keys = self.keys_mut();
+        let moving = |index: usize| held.contains(&index);
+        let (earliest, latest) = keys
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| moving(*index))
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), (_, key)| (lo.min(key.at), hi.max(key.at)));
+        if !earliest.is_finite() {
+            return Vec::new();
+        }
+        let by = by.clamp(-earliest, (within - latest).max(-earliest));
 
-            for (key, moving) in &mut marked {
-                if *moving {
-                    set(key, (at(key) + by).clamp(0.0, within));
+        let mut marked: Vec<(Key, bool)> = keys
+            .iter()
+            .enumerate()
+            .map(|(index, key)| {
+                let mut key = *key;
+                if moving(index) {
+                    key.at = (key.at + by).clamp(0.0, within);
                 }
-            }
-            marked.sort_by(|a, b| at(&a.0).total_cmp(&at(&b.0)));
+                (key, moving(index))
+            })
+            .collect();
+        let landed: Vec<f32> = marked.iter().filter(|(_, moved)| *moved).map(|(key, _)| key.at).collect();
+        marked.retain(|(key, moved)| *moved || landed.iter().all(|at| (key.at - at).abs() >= SAME_TIME));
+        marked.sort_by(|a, b| a.0.at.total_cmp(&b.0.at));
 
-            *keys = marked.iter().map(|(key, _)| *key).collect();
-            marked
-                .iter()
-                .enumerate()
-                .filter_map(|(index, (_, moving))| moving.then_some(index))
-                .collect()
-        }
-
-        match self {
-            Channel::Rotation { keys, .. }
-            | Channel::WeaponRotation { keys }
-            | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys }
-            | Channel::Root { keys }
-            | Channel::LookAt { keys, .. }
-            | Channel::Weight { keys, .. }
-            | Channel::PropBone { keys, .. }
-            | Channel::PropBoneOffset { keys, .. } => shuffle(
-                keys,
-                held,
-                by,
-                within,
-                |key| key.at,
-                |key, at| key.at = at,
-            ),
-        }
+        *keys = marked.iter().map(|(key, _)| *key).collect();
+        marked
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (_, moved))| moved.then_some(index))
+            .collect()
     }
 
     /// Removed back to front so a removal does not shift later indices.
@@ -799,9 +791,15 @@ impl Clip {
             if !track.timing.is_default() && self.clock != Clock::Stride {
                 on_track(get!("anim.problem.foot_timing_off_stride"));
             }
-            for at in track.channel.key_times() {
-                if at < 0.0 || at > self.length {
+            let times = track.channel.key_times();
+            for at in &times {
+                if *at < 0.0 || *at > self.length {
                     on_track(get!("anim.problem.outside", "at", at.to_string()));
+                }
+            }
+            for pair in times.windows(2) {
+                if pair[1] - pair[0] < SAME_TIME {
+                    on_track(get!("anim.problem.same_time", "at", pair[0].to_string()));
                 }
             }
         }
@@ -1272,34 +1270,42 @@ mod tests {
         assert_eq!(times(&channel), vec![0.1, 0.3, 0.8]);
     }
 
-    /// A key outside the clip is held forever and the strip cannot show it.
+    /// A key outside the clip is held forever and the strip cannot show it. Keys dragged together
+    /// stop as a group, so none is pressed onto another.
     #[test]
     fn a_drag_stops_at_the_ends() {
-        let mut channel = point_track(&[0.2, 0.5]);
+        let mut channel = point_track(&[0.25, 0.5]);
         channel.nudge(&[0, 1], -10.0, 1.0);
-        assert_eq!(times(&channel), vec![0.0, 0.0]);
+        assert_eq!(times(&channel), vec![0.0, 0.25]);
 
-        let mut channel = point_track(&[0.2, 0.5]);
+        let mut channel = point_track(&[0.25, 0.5]);
         channel.nudge(&[0, 1], 10.0, 1.0);
-        assert_eq!(times(&channel), vec![1.0, 1.0]);
+        assert_eq!(times(&channel), vec![0.75, 1.0]);
     }
 
-    /// An unstable sort swaps tied keys and inverts a segment's easing.
+    /// Two keys at one time make the segment between them a jump nobody can see on the strip.
     #[test]
-    fn keys_landing_together_keep_their_order() {
-        // Quarters, so the tie is exact; 0.1 + 0.8 is 0.90000004 and would not tie.
-        let mut channel = point_track(&[0.25, 0.5]);
+    fn a_key_dropped_on_another_replaces_it() {
+        // Quarters, so the landing is exact.
+        let mut channel = point_track(&[0.25, 0.5, 0.75]);
         let landed = channel.nudge(&[0], 0.25, 1.0);
 
-        let times = times(&channel);
-        assert_eq!(times, vec![0.5, 0.5], "the keys did not land together");
-
+        assert_eq!(times(&channel), vec![0.5, 0.75], "two keys stand at one time");
+        assert_eq!(landed, vec![0]);
         let Channel::Weapon { keys } = &channel else { unreachable!() };
-        assert_eq!(landed, vec![0], "a stable sort should leave the tie as it found it");
-        assert_eq!(
-            keys[landed[0]].to[0],
-            Axis::Value(0.25),
-            "the dragged key is not the one reported",
+        assert_eq!(keys[0].to[0], Axis::Value(0.25), "the key that stayed won over the one dropped on it");
+    }
+
+    #[test]
+    fn two_keys_at_one_time_are_a_problem() {
+        let clip = Clip {
+            length: 1.0,
+            tracks: vec![Track::of(point_track(&[0.5, 0.5]))],
+            ..Clip::default()
+        };
+        assert!(
+            clip.problems(|_| true).iter().any(|problem| problem.track == Some(0)),
+            "two keys at 0.5 were not reported",
         );
     }
 

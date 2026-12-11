@@ -398,7 +398,12 @@ the toes then rather than the ankle (`ik::left_foot_contact`).
 `sample_at` hands it the keys either side (round the seam on a loop), so it
 passes through each key at one speed where every other ease stops or turns a
 corner. The baker keys every looping clip with it (`seed::fit`), and a key
-on an empty track starts as one.
+on an empty track starts as one. **A rotation track is sampled as turns, not angles**
+(`play::sample_turn`): each key's Euler angles become a quaternion and the keys are joined by the
+shortest arc, a spline through the turn vectors either side, so angles written a whole turn apart
+do not spin. A track holds one key per time (`clip::SAME_TIME`): a key dragged onto another replaces
+it, Set Key on a key picks it, and `Clip::problems` reports two in a file. Keys snap to the finest
+gridline drawn (`timeline::snap_step`), always 1, 2 or 5 of a decade.
 
 **In the air the legs pedal** (`AIRBORNE_PERIOD`, on the shared clock, so each
 body by its own phase). Ducked in the air the box keeps its head and loses its

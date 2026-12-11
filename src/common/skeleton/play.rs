@@ -174,6 +174,55 @@ pub fn sample_key(keys: &[Key], time: f32, length: f32, looping: bool) -> Option
     )
 }
 
+/// A rotation track's turn at `time`. Each key is made a turn by `turn`, and the turns are joined
+/// along the shortest arc between them, so keyed angles that wrap past ±π, or a gimbal-locked pair
+/// written two ways, turn the short way rather than spinning each angle round on its own. A
+/// spline segment runs through the turns either side, measured from the key it leaves.
+pub fn sample_turn(
+    keys: &[Key],
+    time: f32,
+    length: f32,
+    looping: bool,
+    turn: impl Fn(&Key) -> Option<Quat>,
+) -> Option<Quat> {
+    let blend = |from: Option<Quat>, to: Option<Quat>, ease: Interpolation, along: f32| match (from, to) {
+        (Some(from), Some(to)) => Some(from.slerp(to, ease.ease(along))),
+        (from, to) => if ease.ease(along) >= 1.0 { to } else { from },
+    };
+    sample_at(
+        keys,
+        time,
+        length,
+        looping,
+        |key| key.at,
+        turn,
+        |key| key.ease,
+        blend,
+        |[before, from, to, after], [before_gap, span, after_gap], along| {
+            let (Some(start), Some(end)) = (from, to) else {
+                return blend(from, to, Interpolation::Linear, along);
+            };
+            // Each neighbor as a rotation vector from `start`, the short way round.
+            let from_start = |turn: Quat| {
+                let relative = start.inverse() * turn;
+                let relative = if relative.w < 0.0 { -relative } else { relative };
+                relative.to_scaled_axis()
+            };
+            let ahead = from_start(end);
+            // A neighbor that cannot be turned is no guide to the slope; the end stands in for it.
+            let (previous, before_gap) = before.map_or((Vec3::ZERO, 0.0), |turn| (from_start(turn), before_gap));
+            let (next, after_gap) = after.map_or((ahead, 0.0), |turn| (from_start(turn), after_gap));
+            let gaps = [before_gap, span, after_gap];
+            let mut vector = Vec3::ZERO;
+            for axis in 0..3 {
+                vector[axis] = super::interpolation::through([previous[axis], 0.0, ahead[axis], next[axis]], gaps, along);
+            }
+            Some((start * Quat::from_scaled_axis(vector)).normalize())
+        },
+    )
+    .flatten()
+}
+
 /// Euler angles for a `Replace` key, with `Free` axes read back from
 /// `beneath`. Decomposition is in [`EULER_ORDER`]; near gimbal lock it is not
 /// unique, so a key that needs certainty should set all three.
@@ -212,10 +261,14 @@ pub(crate) fn angles_onto(to: [Axis; 3]) -> Vec3 {
 /// Insert a key at `at` holding the value the track already has there, so
 /// keying never moves the pose at `at` (a spline either side bends a little to keep its speed
 /// through the new key); an empty track gets three free axes, eased by spline. Returns the new
-/// key's index.
+/// key's index, or that of the key already at `at`.
 pub fn key_the_channel(channel: &mut Channel, at: f32, length: f32, looping: bool) -> usize {
     let at = at.clamp(0.0, length);
     let keys = channel.keys_mut();
+    // A track holds one key at a time; keying where one stands picks that one.
+    if let Some(had) = keys.iter().position(|key| (key.at - at).abs() < super::clip::SAME_TIME) {
+        return had;
+    }
 
     let to = sample_key(keys, at, length, looping).unwrap_or([Axis::Free; 3]);
     let ease = keys.last().map_or(Interpolation::Spline, |key| key.ease);
@@ -801,7 +854,7 @@ pub fn track_handles(
                 let posed = skeleton.posed_bone(after, &frames.body, bone);
                 let now = match track.combine {
                     Combine::Replace => skeleton.joint(after, bone),
-                    Combine::Compose => quat_from_euler(angles_onto(sample_key(keys, time, length, looping)?)),
+                    Combine::Compose => sample_turn(keys, time, length, looping, |key| Some(quat_from_euler(angles_onto(key.to))))?,
                 };
                 Some((HandleKind::Turn { frame: posed.rotation * now.inverse(), now }, posed.head))
             })(),
@@ -812,7 +865,7 @@ pub fn track_handles(
                         let frame = frames.of_on(space, skeleton, before)?;
                         frame.rotation.inverse() * placed.rotation
                     }
-                    Combine::Compose => quat_from_euler(angles_onto(sample_key(keys, time, length, looping)?)),
+                    Combine::Compose => sample_turn(keys, time, length, looping, |key| Some(quat_from_euler(angles_onto(key.to))))?,
                 };
                 Some((HandleKind::Turn { frame: placed.rotation * now.inverse(), now }, placed.translation))
             })(),
@@ -962,9 +1015,6 @@ pub(crate) fn apply_masked_into(
 
         match &track.channel {
             Channel::Rotation { keys, .. } => {
-                let Some(to) = sample_key(keys, time, length, looping) else {
-                    continue;
-                };
                 // `Pose::set` needs the rig's `&'static str`. An unknown bone is
                 // dropped here; `Clip::problems` reports it.
                 let Some(Some(index)) = rotated else {
@@ -972,8 +1022,14 @@ pub(crate) fn apply_masked_into(
                 };
                 let beneath = skeleton.joint(pose, index);
                 let rotation = match track.combine {
-                    Combine::Replace => quat_from_euler(angles_for(to, beneath)),
-                    Combine::Compose => beneath * quat_from_euler(angles_onto(to)),
+                    Combine::Replace => {
+                        sample_turn(keys, time, length, looping, |key| Some(quat_from_euler(angles_for(key.to, beneath))))
+                    }
+                    Combine::Compose => sample_turn(keys, time, length, looping, |key| Some(quat_from_euler(angles_onto(key.to))))
+                        .map(|turn| beneath * turn),
+                };
+                let Some(rotation) = rotation else {
+                    continue;
                 };
                 skeleton.set_joint(pose, index, rotation);
             }
@@ -1058,9 +1114,6 @@ pub(crate) fn apply_masked_into(
                 let Some(placed) = weapon.as_deref_mut() else {
                     continue;
                 };
-                let Some(to) = sample_key(keys, time, length, looping) else {
-                    continue;
-                };
                 match track.combine {
                     // Keys in spaces of their own are turned between in world space, as a point's are.
                     Combine::Replace if keys.iter().any(|key| key.space.is_some()) => {
@@ -1069,23 +1122,7 @@ pub(crate) fn apply_masked_into(
                             let frame = frames.of_on(key.space.unwrap_or(track.space), skeleton, pose)?;
                             Some(frame.rotation * quat_from_euler(angles_for(key.to, frame.rotation.inverse() * beneath)))
                         };
-                        let blend = |from: Option<Quat>, to: Option<Quat>, ease: Interpolation, along: f32| match (from, to) {
-                            (Some(from), Some(to)) => Some(from.slerp(to, ease.ease(along))),
-                            (from, to) => if ease.ease(along) >= 1.0 { to } else { from },
-                        };
-                        let sampled = sample_at(
-                            keys,
-                            time,
-                            length,
-                            looping,
-                            |key| key.at,
-                            turned,
-                            |key| key.ease,
-                            blend,
-                            // No spline through turns: eased straight between the two either side.
-                            |[_, from, to, _], _, along| blend(from, to, Interpolation::Linear, along),
-                        );
-                        if let Some(Some(turn)) = sampled {
+                        if let Some(turn) = sample_turn(keys, time, length, looping, turned) {
                             placed.rotation = turn;
                         }
                     }
@@ -1093,12 +1130,17 @@ pub(crate) fn apply_masked_into(
                     Combine::Replace => {
                         if let Some(frame) = frames.of_on(track.space, skeleton, pose) {
                             let beneath = frame.rotation.inverse() * placed.rotation;
-                            placed.rotation =
-                                frame.rotation * quat_from_euler(angles_for(to, beneath));
+                            let turned = |key: &Key| Some(quat_from_euler(angles_for(key.to, beneath)));
+                            if let Some(turn) = sample_turn(keys, time, length, looping, turned) {
+                                placed.rotation = frame.rotation * turn;
+                            }
                         }
                     }
                     Combine::Compose => {
-                        placed.rotation *= quat_from_euler(angles_onto(to));
+                        let turned = |key: &Key| Some(quat_from_euler(angles_onto(key.to)));
+                        if let Some(turn) = sample_turn(keys, time, length, looping, turned) {
+                            placed.rotation *= turn;
+                        }
                     }
                 }
             }
@@ -2178,5 +2220,45 @@ mod tests {
         let shift = moved[1].at - handles[1].at;
         let wanted = frame * Vec3::X * 0.1 * scale;
         assert!(shift.distance(wanted) < 1e-5, "{shift} is not {wanted}");
+    }
+
+    /// The flash's deploy: keys written with angles a turn apart turn the short way. A spline bends
+    /// through the keys either side, so it may turn a little further, but never round the long way.
+    #[test]
+    fn a_turn_takes_the_shortest_arc() {
+        let angles = [[-1.5620697, -3.1415832, 2.9670596], [-1.5620697, 3.1415927, -2.9680293], [-0.4680066, 0.0, -0.2147676]];
+        for ease in Interpolation::ALL.iter().copied().filter(|ease| *ease != Interpolation::Step) {
+            let keys: Vec<Key> = [0.0, 0.1, 0.25]
+                .into_iter()
+                .zip(angles)
+                .map(|(at, to)| Key::all(at, to, ease))
+                .collect();
+            let turn = |key: &Key| Some(quat_from_euler(angles_onto(key.to)));
+            for (from, to) in [(0, 1), (1, 2)] {
+                let (start, end) = (keys[from].at, keys[to].at);
+                let whole = quat_from_euler(Vec3::from_array(angles[from])).angle_between(quat_from_euler(Vec3::from_array(angles[to])));
+                let mut previous = sample_turn(&keys, start, 0.25, false, turn).expect("a turn");
+                let mut travelled = 0.0;
+                for step in 1..=50 {
+                    let now = sample_turn(&keys, start + (end - start) * step as f32 / 50.0, 0.25, false, turn).expect("a turn");
+                    travelled += previous.angle_between(now);
+                    previous = now;
+                }
+                let allowed = if ease == Interpolation::Spline { 1.25 } else { 1.001 };
+                assert!(
+                    travelled < whole * allowed + 1e-3,
+                    "{ease:?}: keys {from} to {to} turned {travelled} rad where {whole} rad was the way",
+                );
+            }
+        }
+    }
+
+    /// Set Key on a key adds no second key at its time.
+    #[test]
+    fn keying_where_a_key_stands_adds_none() {
+        let mut channel = Channel::Weapon { keys: keys(&[0.0, 0.5, 1.0]) };
+        let index = key_the_channel(&mut channel, 0.5, 1.0, false);
+        assert_eq!(index, 1);
+        assert_eq!(channel.keys().len(), 3);
     }
 }

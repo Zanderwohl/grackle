@@ -1224,7 +1224,7 @@ impl AnimTabs<'_> {
         clipboard: Option<&mut bevy_egui::EguiClipboard>,
     ) -> Option<String> {
         use crate::anim::key_menu::CopiedKeys;
-        use crate::anim::timeline::{grid_step, key_at, over_ruler, row_at};
+        use crate::anim::timeline::{key_at, over_ruler, row_at, snap_step};
         let zoom = ctx.zoom_factor();
         let mut open = None;
         let clicked = ctx.input(|input| input.pointer.secondary_clicked().then(|| input.pointer.interact_pos()).flatten());
@@ -1243,7 +1243,7 @@ impl AnimTabs<'_> {
                         let time = match self.anim.free_drag {
                             true => time,
                             false => {
-                                let step = grid_step(view.pixels_per_second);
+                                let step = snap_step(view.pixels_per_second);
                                 (time / step).round() * step
                             }
                         };
@@ -1270,7 +1270,7 @@ impl AnimTabs<'_> {
             *menu = None;
             return None;
         }
-        let step = grid_step(view.pixels_per_second);
+        let step = snap_step(view.pixels_per_second);
         let fits = target.clipboard.as_ref().is_some_and(|copied| copied.fits(spec));
         let room = target.key.is_some_and(|key| {
             crate::anim::key_menu::free_slot(channel.keys(), target.time, step, clip.length).is_some() && key.key < channel.key_count()
@@ -1590,6 +1590,13 @@ impl AnimTabs<'_> {
                             .max_decimals(3),
                     )
                     .changed()
+                    // A time another key holds is passed over, since the field moves the key a step at a
+                    // time and replacing would delete every key it crossed.
+                    && clip.tracks.get(first.track).is_some_and(|track| {
+                        track.channel.keys().iter().enumerate().all(|(index, other)| {
+                            index == first.key || (other.at - at).abs() >= crate::common::skeleton::clip::SAME_TIME
+                        })
+                    })
                 {
                     let mut landed = None;
                     let by = at - key.at;
