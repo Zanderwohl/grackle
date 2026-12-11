@@ -12,7 +12,13 @@
 
 use bevy::prelude::*;
 
+use bevy::platform::collections::HashSet;
+
+use crate::common::damage::PlayerId;
+use crate::common::formula::{has_expressions, settle_all, ShotInputs};
 use crate::common::net::NetSystems;
+use crate::game::shot_random::ShotRandom;
+use crate::game::spin::Spin;
 use crate::common::weapon::{
     Ammo, Cadence, Cost, Equipped, Magazine, Mounted, WeaponAction, WeaponCatalog, WeaponId,
 };
@@ -50,7 +56,7 @@ impl Button {
 
 /// A body's weapon did something, on this tick. Each weapon system answers for
 /// the actions it knows.
-#[derive(Message, Clone, Copy, Debug, PartialEq)]
+#[derive(Message, Clone, Debug, PartialEq)]
 pub struct WeaponActionFired {
     pub shooter: Entity,
     pub button: Button,
@@ -59,6 +65,10 @@ pub struct WeaponActionFired {
     pub weapon: Option<WeaponId>,
     /// A critical hit, if the action is a hitscan or a projectile; see [`Condition::crit_boosted`].
     pub critical: bool,
+    /// A hitscan's spread for each pellet, in meters across per meter ahead; empty for none.
+    pub spread: Vec<Vec2>,
+    /// What the shot's formulas read, for damage worked out again at each hit's distance.
+    pub inputs: ShotInputs,
 }
 
 /// Seconds until each button may fire again.
@@ -77,6 +87,16 @@ pub struct Trigger {
     /// Seconds since either button was last pressed or held, or a weapon
     /// drawn, for [`AutoReload`].
     idle: f32,
+    /// Each button's run of shots while it stays down, for [`ShotInputs::firing`] and
+    /// [`ShotInputs::shot`].
+    bursts: [Burst; 2],
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Burst {
+    /// Seconds since its first shot.
+    firing: f32,
+    shots: u32,
 }
 
 /// Seconds without firing before [`AutoReload`] tops a short clip up.
@@ -130,6 +150,7 @@ impl Plugin for WeaponPlugin {
             .add_plugins((DamagePlugin, ExplosionPlugin))
             .add_plugins((HitscanPlugin, ProjectilePlugin, FlamePlugin, AirblastPlugin, crate::game::melee::MeleePlugin))
             .add_message::<WeaponActionFired>()
+            .init_resource::<ShotRandom>()
             // Before every weapon and its damage. Switch, then reload, then
             // fire, so a reload finishing this tick feeds this tick's shot.
             .add_systems(
@@ -144,6 +165,16 @@ impl Plugin for WeaponPlugin {
                     .in_set(NetSystems::Authority),
             )
             // Predicted, so not authority-gated.
+            .add_systems(
+                FixedUpdate,
+                crate::game::spin::spin_the_barrels
+                    .after(select_weapons)
+                    .after(crate::game::player::step_player)
+                    .before(pull_trigger)
+                    .run_if(crate::common::app_mode::simulating),
+            )
+            // Drawing, on every machine.
+            .add_systems(Update, crate::game::spin::turn_the_barrels)
             .add_systems(
                 FixedUpdate,
                 crate::game::sights::work_the_sights
@@ -170,18 +201,31 @@ impl Plugin for WeaponPlugin {
 /// Fire every body's held weapon where its cadence asks and it can pay.
 /// Reads both the latched press and the held state in one place, so a press
 /// that was also a hold is one shot, not two.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn pull_trigger(
     time: Res<Time<Fixed>>,
     catalog: Res<WeaponCatalog>,
+    mut random: ResMut<ShotRandom>,
     mut shooters: Query<
-        (Entity, &Equipped, &mut Ammo, &mut Trigger, &Inputs, &Condition, Option<&crate::game::sights::Sights>),
+        (
+            Entity,
+            &Equipped,
+            &mut Ammo,
+            &mut Trigger,
+            &Inputs,
+            &Condition,
+            Option<&crate::game::sights::Sights>,
+            Option<&Spin>,
+            Option<&PlayerId>,
+        ),
         With<Player>,
     >,
     mut fired: MessageWriter<WeaponActionFired>,
+    mut warned: Local<HashSet<(WeaponId, String)>>,
 ) {
     let dt = time.delta_secs();
 
-    for (shooter, equipped, mut ammo, mut trigger, input, condition, sights) in &mut shooters {
+    for (shooter, equipped, mut ammo, mut trigger, input, condition, sights, spin, id) in &mut shooters {
         trigger.tick(dt);
         // A press that fires nothing — empty, drawing, humiliated — still
         // means the player wants to shoot rather than reload.
@@ -190,6 +234,8 @@ pub fn pull_trigger(
         }
         // Dropped, not queued: a click while drawing is not a shot after it.
         if !condition.may_fire() || !trigger.deployed() {
+            // So a weapon drawn with the button down starts its own burst.
+            trigger.bursts = default();
             continue;
         }
 
@@ -208,9 +254,22 @@ pub fn pull_trigger(
                 Button::Secondary => (input.alt_attack, input.alt_attack_held),
             };
 
+            let burst = &mut trigger.bursts[button.index()];
+            if pressed || down {
+                if burst.shots > 0 {
+                    burst.firing += dt;
+                }
+            } else {
+                *burst = Burst::default();
+            }
+
             let mounted = sights.map_or_else(|| button.of(weapon), |sights| sights.mounted(weapon, button));
-            // `work_the_sights` answers a scope, on a client too.
-            if matches!(mounted.action, WeaponAction::None | WeaponAction::Scope(_)) {
+            // `work_the_sights` and `spin_the_barrels` answer these, on a client too.
+            if !mounted.action.fires() {
+                continue;
+            }
+            let spin = spin.copied().unwrap_or_default();
+            if button == Button::Primary && !spin.lets_fire(weapon) {
                 continue;
             }
 
@@ -235,15 +294,66 @@ pub fn pull_trigger(
             // `reload_weapons` because this is the one place a shot happens.
             state.reloading = 0.0;
 
-            trigger.arm(button, mounted.cadence.interval());
+            let burst = trigger.bursts[button.index()];
+            let inputs = ShotInputs { firing: burst.firing, shot: burst.shots, ..spin.inputs(weapon) };
+            let mut stream = random.stream(ShotRandom::shooter(id, shooter));
+            let (resolved, spread) = resolve(mounted, &inputs, &mut stream).unwrap_or_else(|(field, why)| {
+                if warned.insert((held, field.clone())) {
+                    warn!("{}'s {field} does not resolve on a shot ({why:?}); firing it as loaded", weapon.key);
+                }
+                (without_spread(mounted), Vec::new())
+            });
+            trigger.bursts[button.index()].shots += 1;
+            let interval = resolved.cadence.interval();
+            // An expression may give a negative or NaN interval, which would fire every tick.
+            trigger.arm(button, if interval >= 0.0 { interval } else { mounted.cadence.interval().max(0.0) });
 
-            fired.write(WeaponActionFired { shooter, button, action: mounted.action, weapon: Some(held), critical: condition.crit_boosted });
+            fired.write(WeaponActionFired {
+                shooter,
+                button,
+                action: resolved.action,
+                weapon: Some(held),
+                critical: condition.crit_boosted,
+                spread,
+                inputs,
+            });
         }
 
         if ammo.at(held) != Some(&state) {
             *ammo.at_mut(held) = state;
         }
     }
+}
+
+/// A projectile's nominal spread is one fixed offset (every draw at its middle), so a shot that
+/// could not resolve its own flies straight.
+fn without_spread(mut mounted: Mounted) -> Mounted {
+    if let WeaponAction::Projectile(spec) = &mut mounted.action {
+        spec.spread = default();
+    }
+    mounted
+}
+
+/// `mounted` with every formula worked out for this shot, and a hitscan's spread per pellet.
+/// The draws are taken in field order, then pellet by pellet.
+fn resolve(
+    mut mounted: Mounted,
+    inputs: &ShotInputs,
+    random: &mut dyn birdbrain::Random,
+) -> Result<(Mounted, Vec<Vec2>), (String, crate::common::field::FieldError)> {
+    if has_expressions(&mut mounted) {
+        settle_all(&mut mounted, inputs, random)?;
+    }
+    let WeaponAction::Hitscan(spec) = mounted.action else { return Ok((mounted, Vec::new())) };
+    if spec.spread.is_default() {
+        return Ok((mounted, Vec::new()));
+    }
+    let pellets = spec.pellets.map_or(1, |grid| grid.across.max(1) * grid.across.max(1));
+    let spread = (0..pellets)
+        .map(|pellet| spec.spread.resolve(&ShotInputs { pellet, ..*inputs }, random))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|why| ("action.Hitscan.spread".to_owned(), why))?;
+    Ok((mounted, spread))
 }
 
 /// Take what a pull costs, or return false. A weapon with no clip spends its
@@ -416,6 +526,8 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+
+    use crate::common::formula::Formula;
     use crate::common::weapon::Slot;
     use crate::common::weapon::{HitscanSpec, Magazine, Weapon, WeaponId};
     use crate::common::weapon_file::default_catalog;
@@ -423,15 +535,13 @@ mod tests {
     /// Bevy's default 64 Hz.
 
     const LASER: HitscanSpec = HitscanSpec {
-        range_m: 100.0,
-        damage: 30,
-        headshot_multiplier: 3,
-        shove_per_damage: 0.15,
-        shove_radius_m: 0.4,
+        range_m: Formula::of(100.0),
+        damage: Formula::of(30.0),
+        headshot_multiplier: Formula::of(3),
+        shove_per_damage: Formula::of(0.15),
+        shove_radius_m: Formula::of(0.4), spread: Formula::of(Vec2::ZERO),
         pellets: None,
         kill_shove: None,
-        ramp_up: None,
-        falloff: None,
         trail: crate::common::weapon::HitscanTrail::Streak,
     };
 
@@ -439,6 +549,7 @@ mod tests {
         let mut world = World::new();
         world.init_resource::<Messages<WeaponActionFired>>();
         world.insert_resource(catalog);
+        world.insert_resource(crate::game::shot_random::ShotRandom::with_secret(1));
 
         let mut fixed = Time::<Fixed>::default();
         fixed.advance_by(crate::constants::one_tick());
@@ -474,17 +585,18 @@ mod tests {
             secondary,
             scoped_primary: None,
             magazine,
+            rev: None,
         }
     }
 
     fn semi(action: WeaponAction, rounds: u32) -> Mounted {
-        Mounted { action, cadence: Cadence::Semi { interval: 0.0 }, cost: Cost::Ammo { rounds } }
+        Mounted { action, cadence: Cadence::Semi { interval: Formula::of(0.0) }, cost: Cost::Ammo { rounds } }
     }
 
     fn auto(action: WeaponAction, interval: f32, rounds: u32) -> Mounted {
         Mounted {
             action,
-            cadence: Cadence::Automatic { interval },
+            cadence: Cadence::Automatic { interval: Formula::of(interval) },
             cost: Cost::Ammo { rounds },
         }
     }
@@ -513,7 +625,7 @@ mod tests {
     fn shots(world: &mut World) -> Vec<WeaponActionFired> {
         let messages = world.resource::<Messages<WeaponActionFired>>();
         let mut cursor = messages.get_cursor();
-        cursor.read(messages).copied().collect()
+        cursor.read(messages).cloned().collect()
     }
 
     fn step(world: &mut World) {
@@ -661,6 +773,26 @@ mod tests {
         // A tenth of a second rounds up to seven 64 Hz ticks, so the count
         // depends on where the second is cut.
         assert!((9..=11).contains(&fired), "a second of holding it down fired {fired} times");
+    }
+
+    /// Fails if a hitscan's spread is not drawn per pellet from the shooter's stream, or does not
+    /// narrow as the barrels stay at speed.
+    #[test]
+    fn a_spread_is_drawn_per_pellet_and_narrows_at_speed() {
+        let spec = HitscanSpec {
+            spread: Formula::parse("=random_circle(lerp(0.05, 0, clamp(revved, 0, 1)))").unwrap(),
+            pellets: Some(crate::common::weapon::PelletGrid { across: 2, spread: Formula::of(30.0) }),
+            ..LASER
+        };
+        let mounted = semi(WeaponAction::Hitscan(spec), 1);
+        let mut random = ShotRandom::with_secret(5);
+        let mut stream = random.stream(1);
+        let (_, wide) = resolve(mounted, &ShotInputs::default(), &mut stream).unwrap();
+        assert_eq!(wide.len(), 4);
+        assert!(wide.iter().all(|offset| offset.length() <= 0.05), "{wide:?}");
+        assert_ne!(wide[0], wide[1], "every pellet drew the same offset");
+        let (_, narrow) = resolve(mounted, &ShotInputs { revved: 1.0, ..default() }, &mut stream).unwrap();
+        assert!(narrow.iter().all(|offset| *offset == Vec2::ZERO), "{narrow:?}");
     }
 
     /// It stops when the button comes up.
@@ -923,7 +1055,7 @@ mod tests {
             semi(WeaponAction::Hitscan(LASER), 1),
             Mounted {
                 action: WeaponAction::Airblast(crate::common::weapon::AirblastSpec::default()),
-                cadence: Cadence::Semi { interval: 0.0 },
+                cadence: Cadence::Semi { interval: Formula::of(0.0) },
                 cost: Cost::Free,
             },
             Magazine { clip: Some(0), reserve: 0, reload: 1.0, reload_one_at_a_time: false, first_reload: None },
@@ -1038,7 +1170,7 @@ mod tests {
     fn a_semi_weapon_cannot_be_clicked_faster_than_its_interval() {
         let half_a_second = Mounted {
             action: WeaponAction::Hitscan(LASER),
-            cadence: Cadence::Semi { interval: 0.5 },
+            cadence: Cadence::Semi { interval: Formula::of(0.5) },
             cost: Cost::Free,
         };
         let mut world = a_world(one_weapon(weapon(half_a_second, Mounted::EMPTY, Magazine::BOTTOMLESS)));
@@ -1086,7 +1218,7 @@ mod tests {
         const DEPLOY: f32 = 0.25;
         let free = Mounted {
             action: WeaponAction::Hitscan(LASER),
-            cadence: Cadence::Semi { interval: 0.0 },
+            cadence: Cadence::Semi { interval: Formula::of(0.0) },
             cost: Cost::Free,
         };
         let mut catalog = one_weapon(weapon(free, Mounted::EMPTY, Magazine::BOTTOMLESS));

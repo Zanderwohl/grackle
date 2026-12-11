@@ -14,6 +14,8 @@ use bevy::reflect::tuple::DynamicTuple;
 use bevy::reflect::{PartialReflect, ReflectMut, TypeInfo, TypeRegistry};
 use bevy_egui::egui;
 
+use crate::common::field::Radians;
+use crate::common::formula::{halves, Formula, FormulaValue, ShotInputs};
 use crate::common::weapon::Unit;
 use crate::get;
 
@@ -26,6 +28,14 @@ pub struct FormMemory(HashMap<(String, String), Box<dyn PartialReflect>>);
 pub struct Form<'a> {
     pub registry: &'a TypeRegistry,
     pub memory: &'a mut FormMemory,
+    /// The `range_m` of the struct being edited, in meters, for its damage graph.
+    pub reach: f32,
+}
+
+impl<'a> Form<'a> {
+    pub fn new(registry: &'a TypeRegistry, memory: &'a mut FormMemory) -> Self {
+        Form { registry, memory, reach: f32::INFINITY }
+    }
 }
 
 pub fn field_key(name: &str) -> String {
@@ -69,6 +79,12 @@ pub fn is_option(info: &EnumInfo) -> bool {
 /// Whether anything changed.
 pub fn edit_struct(ui: &mut egui::Ui, value: &mut dyn Struct, path: &str, form: &mut Form) -> bool {
     let info = value.get_represented_struct_info();
+    // A projectile has no range: its blast is measured from the shooter, however far it flew.
+    let outer = form.reach;
+    form.reach = value
+        .field("range_m")
+        .and_then(|range| range.try_downcast_ref::<Formula<f32>>())
+        .map_or(f32::INFINITY, |range| range.resolve(&ShotInputs::NOMINAL, &mut halves).unwrap_or(range.get()));
     let mut changed = false;
     for index in 0..value.field_len() {
         let Some(name) = value.name_at(index) else { continue };
@@ -78,6 +94,7 @@ pub fn edit_struct(ui: &mut egui::Ui, value: &mut dyn Struct, path: &str, form: 
         let Some(field) = value.field_at_mut(index) else { continue };
         changed |= edit_field(ui, &label, field, unit, &field_path, form);
     }
+    form.reach = outer;
     changed
 }
 
@@ -90,7 +107,21 @@ fn edit_field(
     form: &mut Form,
 ) -> bool {
     match value.reflect_mut() {
-        ReflectMut::Opaque(value) => row(ui, label, |ui| number(ui, value, unit)),
+        ReflectMut::Opaque(value) => {
+            let mut below = Below::default();
+            let changed = row(ui, label, |ui| number(ui, value, unit, &mut below));
+            // Damage worked out again at each hit's distance is drawn over distance.
+            let per_hit = ["Hitscan.damage", "Flame.damage", "Projectile.damage"].iter().any(|end| path.ends_with(end));
+            if per_hit
+                && let Some(damage) = value.try_downcast_ref::<Formula<f32>>().copied()
+                && super::preview::damage_extent(&damage, form.reach).is_some()
+            {
+                let reach = form.reach;
+                below.draw = Some(Box::new(move |ui| super::preview::damage_over_distance(ui, &damage, reach)));
+            }
+            draw_below(ui, below);
+            changed
+        }
         ReflectMut::Struct(value) => {
             ui.label(label);
             ui.indent(path, |ui| edit_struct(ui, value, path, form)).inner
@@ -109,21 +140,55 @@ fn edit_field(
     }
 }
 
+/// What a number draws on the line under its row: an expression's graph or its error, which are
+/// too wide to share the line with the text.
+#[derive(Default)]
+struct Below {
+    /// Where the expression's text box starts, so what is drawn under it lines up with it.
+    left: f32,
+    draw: Option<Box<dyn FnOnce(&mut egui::Ui)>>,
+}
+
+fn draw_below(ui: &mut egui::Ui, below: Below) {
+    if let Some(draw) = below.draw {
+        ui.horizontal(|ui| {
+            ui.add_space((below.left - ui.cursor().left()).max(0.0));
+            draw(ui);
+        });
+    }
+}
+
 fn row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui) -> bool) -> bool {
     ui.horizontal(|ui| {
-        ui.allocate_ui_with_layout(
-            egui::vec2(LABEL_WIDTH, ui.spacing().interact_size.y),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| ui.add(egui::Label::new(label).truncate()),
-        );
+        label_column(ui, |ui| ui.add(egui::Label::new(label).truncate()));
         add(ui)
     })
     .inner
 }
 
+/// Exactly [`LABEL_WIDTH`] wide whatever `add` draws, so every row's value starts at one place.
+fn label_column(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> egui::Response) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(LABEL_WIDTH, ui.spacing().interact_size.y), egui::Sense::hover());
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)), add);
+}
+
 /// `clamp_existing_to_range(false)`: a value outside the range is shown as the file holds it, not
 /// rewritten by being looked at.
-fn number(ui: &mut egui::Ui, value: &mut dyn PartialReflect, unit: Option<Unit>) -> bool {
+fn number(ui: &mut egui::Ui, value: &mut dyn PartialReflect, unit: Option<Unit>, below: &mut Below) -> bool {
+    if let Some(value) = value.try_downcast_mut::<Formula<f32>>() {
+        return formula(ui, value, unit, below, |ui, literal| number(ui, literal, unit, &mut Below::default()));
+    }
+    if let Some(value) = value.try_downcast_mut::<Formula<u32>>() {
+        return formula(ui, value, unit, below, |ui, literal| number(ui, literal, unit, &mut Below::default()));
+    }
+    if let Some(value) = value.try_downcast_mut::<Formula<Radians>>() {
+        return formula(ui, value, unit, below, |ui, literal| number(ui, &mut literal.0, Some(Unit::Radians), &mut Below::default()));
+    }
+    if let Some(value) = value.try_downcast_mut::<Formula<Vec2>>() {
+        return formula(ui, value, unit, below, |ui, literal| {
+            number(ui, &mut literal.x, unit, &mut Below::default()) | number(ui, &mut literal.y, unit, &mut Below::default())
+        });
+    }
     let suffix = unit.map(|unit| get!(unit_key(unit))).unwrap_or_default();
     if let Some(value) = value.try_downcast_mut::<f32>() {
         if unit == Some(Unit::Radians) {
@@ -177,6 +242,60 @@ fn number(ui: &mut egui::Ui, value: &mut dyn PartialReflect, unit: Option<Unit>)
     false
 }
 
+/// A literal is edited as its value, beside a button that turns it into an expression; an
+/// expression is its text, `=` first, and taking the `=` away turns a number back into a literal.
+fn formula<T: FormulaValue>(
+    ui: &mut egui::Ui,
+    value: &mut Formula<T>,
+    unit: Option<Unit>,
+    below: &mut Below,
+    literal: impl FnOnce(&mut egui::Ui, &mut T) -> bool,
+) -> bool {
+    if let Some(inner) = value.literal_mut() {
+        let mut changed = literal(ui, inner);
+        if ui.small_button("=").clicked() {
+            if let Some(expression) = Formula::parse(&format!("={}", value.get().shown())) {
+                *value = expression;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+    // Committed when the field is left, not per keystroke: every expression parsed is interned for
+    // the process's life.
+    let id = ui.next_auto_id();
+    let mut text = ui.data_mut(|data| data.get_temp::<String>(id)).unwrap_or_else(|| value.text());
+    // Right to left, so the unit sits at the end of the line and the text takes the rest.
+    let response = ui
+        .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if let Some(unit) = unit {
+                ui.label(get!(unit_key(unit)).trim().to_owned());
+            }
+            ui.add(egui::TextEdit::singleline(&mut text).desired_width(ui.available_width()))
+        })
+        .inner;
+    let mut changed = false;
+    if response.lost_focus() {
+        if let Some(parsed) = Formula::parse(&text).filter(|parsed| parsed != value) {
+            *value = parsed;
+            changed = true;
+        }
+        ui.data_mut(|data| data.remove::<String>(id));
+    } else if response.has_focus() {
+        ui.data_mut(|data| data.insert_temp(id, text));
+    }
+    let shown = *value;
+    below.left = response.rect.left();
+    below.draw = match value.resolve(&ShotInputs::NOMINAL, &mut halves) {
+        Ok(_) if super::preview::has_graph(value) => Some(Box::new(move |ui| super::preview::formula_graph(ui, &shown))),
+        Ok(_) => None,
+        Err(why) => Some(Box::new(move |ui| {
+            ui.colored_label(egui::Color32::from_rgb(230, 90, 80), crate::common::expression::field_message(&why));
+        })),
+    };
+    changed
+}
+
 fn option(
     ui: &mut egui::Ui,
     label: &str,
@@ -189,20 +308,18 @@ fn option(
     let was_on = value.variant_name() == "Some";
     let mut on = was_on;
     let inline = value.field_at(0).is_some_and(|inner| !matches!(inner.reflect_ref(), bevy::reflect::ReflectRef::Struct(_)));
+    let mut below = Below::default();
     let mut changed = ui
         .horizontal(|ui| {
             let mut changed = false;
-            ui.allocate_ui_with_layout(
-                egui::vec2(LABEL_WIDTH, ui.spacing().interact_size.y),
-                egui::Layout::left_to_right(egui::Align::Center),
-                |ui| ui.checkbox(&mut on, label),
-            );
+            label_column(ui, |ui| ui.checkbox(&mut on, label));
             if was_on && inline && let Some(inner) = value.field_at_mut(0) {
-                changed |= number(ui, inner, unit);
+                changed |= number(ui, inner, unit, &mut below);
             }
             changed
         })
         .inner;
+    draw_below(ui, below);
 
     if on != was_on {
         switch(value, info, if on { "Some" } else { "None" }, path, form);
@@ -325,6 +442,8 @@ mod tests {
     use bevy::reflect::{Typed, TypeInfo};
 
     use super::*;
+
+    use crate::common::formula::Formula;
     use crate::common::weapon::{Cadence, Magazine, Mounted, WeaponAction};
 
     fn registry() -> TypeRegistry {
@@ -395,6 +514,7 @@ mod tests {
         let (mut fields, mut variants, mut unitless) = (vec![], vec![], vec![]);
         walk(Mounted::type_info(), &mut fields, &mut variants, &mut unitless);
         walk(Magazine::type_info(), &mut fields, &mut variants, &mut unitless);
+        walk(crate::common::weapon::RevSpec::type_info(), &mut fields, &mut variants, &mut unitless);
         (fields, variants, unitless)
     }
 
@@ -456,14 +576,14 @@ mod tests {
     fn switching_back_restores_what_was_there() {
         let registry = registry();
         let mut memory = FormMemory::default();
-        let mut form = Form { registry: &registry, memory: &mut memory };
-        let mut action = WeaponAction::Hitscan(crate::common::weapon::HitscanSpec { damage: 42, ..default() });
+        let mut form = Form::new(&registry, &mut memory);
+        let mut action = WeaponAction::Hitscan(crate::common::weapon::HitscanSpec { damage: Formula::of(42.0), ..default() });
         let TypeInfo::Enum(info) = WeaponAction::type_info() else { panic!() };
         let ReflectMut::Enum(value) = action.reflect_mut() else { panic!() };
         switch(value, info, "Projectile", "primary.action", &mut form);
         assert!(matches!(action, WeaponAction::Projectile(_)));
         let ReflectMut::Enum(value) = action.reflect_mut() else { panic!() };
         switch(value, info, "Hitscan", "primary.action", &mut form);
-        assert!(matches!(action, WeaponAction::Hitscan(spec) if spec.damage == 42), "{action:?}");
+        assert!(matches!(action, WeaponAction::Hitscan(spec) if spec.damage == Formula::of(42.0)), "{action:?}");
     }
 }

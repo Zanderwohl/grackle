@@ -130,11 +130,11 @@ pub fn explode_yourself(
         if let Some(spec) = rocket {
             blasts.write(Explosion {
                 at,
-                radius: spec.explosion_radius,
-                damage: spec.damage,
-                at_edge: spec.splash_at_edge,
+                radius: spec.explosion_radius.get(),
+                damage: spec.base_damage(),
+                at_edge: spec.splash_at_edge.get(),
                 scale: 1.0,
-                knockback: spec.knockback,
+                knockback: spec.knockback.get(),
                 source,
                 direct: None,
                 weapon: None,

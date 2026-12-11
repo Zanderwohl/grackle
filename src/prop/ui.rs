@@ -623,6 +623,9 @@ struct Row {
 /// Points of height the divider between features and products takes.
 const DIVIDER: f32 = 8.0;
 
+/// Turns per second at full speed a bone starts with when it is set to spin.
+const DEFAULT_SPIN_RATE: f32 = 8.0;
+
 /// Neither list is dragged smaller than this share of the tab.
 const LEAST_SHARE: f32 = 0.1;
 
@@ -2619,6 +2622,18 @@ fn bones_ui(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild) {
                 });
                 changed |= vec3_ui(ui, get!("prop.bones.pivot"), &mut bone.pivot, 0.001, "m");
                 changed |= ui.checkbox(&mut bone.round, get!("prop.bones.round")).changed();
+                ui.horizontal(|ui| {
+                    let mut spins = bone.spins.is_some();
+                    if ui.checkbox(&mut spins, get!("prop.bones.spins")).changed() {
+                        bone.spins = spins.then_some(DEFAULT_SPIN_RATE);
+                        changed = true;
+                    }
+                    if let Some(rate) = bone.spins.as_mut() {
+                        changed |= ui
+                            .add(egui::DragValue::new(rate).speed(0.1).suffix(get!("prop.bones.turns_per_second")))
+                            .changed();
+                    }
+                });
                 ui.label(get!("prop.bones.parts"));
                 for (body, (id, name)) in bodies.iter().enumerate() {
                     let mut bound = riding[body] == Some(index);

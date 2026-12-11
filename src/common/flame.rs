@@ -8,7 +8,9 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::common::damage::DamageSource;
-use crate::common::weapon::{distance_scale, DistanceScale, Unit};
+use crate::common::field::Radians;
+use crate::common::formula::Formula;
+use crate::common::weapon::Unit;
 
 /// That a body is alight, for drawing it so. Replicated, so every machine
 /// draws fire the same; [`Burning`], whose timers change every tick, stays on
@@ -22,27 +24,23 @@ pub struct OnFire;
 pub struct FlameSpec {
     #[serde(rename = "range")]
     #[reflect(@Unit::Meters)]
-    pub range_m: f32,
+    pub range_m: Formula<f32>,
     /// Half-angle, radians.
     #[reflect(@Unit::Radians)]
-    pub spread: f32,
+    pub spread: Formula<Radians>,
     /// A sampling rate, not a multiplier: a body hit by several rays takes one
     /// puff.
     pub rays: u32,
-    pub damage: u32,
+    /// Per puff, reading `distance`: meters from the eye to the hit. Not the afterburn's.
+    pub damage: Formula<f32>,
     #[serde(rename = "afterburn_duration")]
     #[reflect(@Unit::Seconds)]
-    pub afterburn_duration_s: f32,
-    pub afterburn_damage: u32,
+    pub afterburn_duration_s: Formula<f32>,
+    pub afterburn_damage: Formula<u32>,
     /// Between afterburn ticks.
     #[serde(rename = "afterburn_interval")]
     #[reflect(@Unit::Seconds)]
-    pub afterburn_interval_s: f32,
-    /// On a puff's damage, by meters from the eye to the hit. Not on the afterburn it leaves.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ramp_up: Option<DistanceScale>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub falloff: Option<DistanceScale>,
+    pub afterburn_interval_s: Formula<f32>,
 }
 
 /// What the weapon editor starts a new one from.
@@ -56,20 +54,14 @@ impl FlameSpec {
     /// The afterburn (twelve ticks of four) is worth more than the direct
     /// damage, so leaving the fire is punished as much as staying.
     pub const FLAMETHROWER: Self = Self {
-        range_m: 6.0,
-        spread: 0.28,
+        range_m: Formula::of(6.0),
+        spread: Formula::of(Radians(0.28)),
         rays: 5,
-        damage: 7,
-        afterburn_duration_s: 6.0,
-        afterburn_damage: 4,
-        afterburn_interval_s: 0.5,
-        ramp_up: None,
-        falloff: None,
+        damage: Formula::of(7.0),
+        afterburn_duration_s: Formula::of(6.0),
+        afterburn_damage: Formula::of(4),
+        afterburn_interval_s: Formula::of(0.5),
     };
-
-    pub fn scale_at(&self, distance: f32) -> f32 {
-        distance_scale(self.ramp_up, self.falloff, distance)
-    }
 }
 
 /// On the burning body rather than the shooter, so the fire outlives a
@@ -91,10 +83,10 @@ impl Burning {
         Self {
             source,
             weapon: None,
-            remaining_s: spec.afterburn_duration_s,
-            damage: spec.afterburn_damage,
-            interval_s: spec.afterburn_interval_s,
-            until_next_s: spec.afterburn_interval_s,
+            remaining_s: spec.afterburn_duration_s.get(),
+            damage: spec.afterburn_damage.get(),
+            interval_s: spec.afterburn_interval_s.get(),
+            until_next_s: spec.afterburn_interval_s.get(),
         }
     }
 
@@ -106,9 +98,9 @@ impl Burning {
     /// tick clock would never tick.
     pub fn relight(&mut self, spec: &FlameSpec, source: DamageSource) {
         self.source = source;
-        self.remaining_s = spec.afterburn_duration_s;
-        self.damage = spec.afterburn_damage;
-        self.interval_s = spec.afterburn_interval_s;
+        self.remaining_s = spec.afterburn_duration_s.get();
+        self.damage = spec.afterburn_damage.get();
+        self.interval_s = spec.afterburn_interval_s.get();
     }
 
     /// Returns how many ticks fell due, possibly several, so a slow frame does
@@ -221,15 +213,15 @@ mod tests {
             ticks += burn.tick(dt);
         }
 
-        let expected = (FlameSpec::FLAMETHROWER.afterburn_duration_s
-            / FlameSpec::FLAMETHROWER.afterburn_interval_s) as u32;
+        let expected = (FlameSpec::FLAMETHROWER.afterburn_duration_s.get()
+            / FlameSpec::FLAMETHROWER.afterburn_interval_s.get()) as u32;
         assert_eq!(ticks, expected, "twelve ticks of four over six seconds");
     }
 
     #[test]
     fn relighting_resets_the_timer_even_when_it_shortens_it() {
-        let long = FlameSpec { afterburn_duration_s: 20.0, ..FlameSpec::FLAMETHROWER };
-        let short = FlameSpec { afterburn_duration_s: 2.0, ..FlameSpec::FLAMETHROWER };
+        let long = FlameSpec { afterburn_duration_s: Formula::of(20.0), ..FlameSpec::FLAMETHROWER };
+        let short = FlameSpec { afterburn_duration_s: Formula::of(2.0), ..FlameSpec::FLAMETHROWER };
 
         let mut burn = Burning::lit(&long, ME);
         burn.relight(&short, YOU);
@@ -260,10 +252,10 @@ mod tests {
     #[test]
     fn an_interval_of_zero_does_not_loop_forever() {
         let mut burn = Burning::lit(
-            &FlameSpec { afterburn_interval_s: 0.0, ..FlameSpec::FLAMETHROWER },
+            &FlameSpec { afterburn_interval_s: Formula::of(0.0), ..FlameSpec::FLAMETHROWER },
             ME,
         );
         assert_eq!(burn.tick(1.0), 0);
-        assert_eq!(burn.remaining_s, FlameSpec::FLAMETHROWER.afterburn_duration_s - 1.0);
+        assert_eq!(burn.remaining_s, FlameSpec::FLAMETHROWER.afterburn_duration_s.get() - 1.0);
     }
 }

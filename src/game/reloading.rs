@@ -120,6 +120,7 @@ mod tests {
             secondary: Mounted::EMPTY,
             scoped_primary: None,
             magazine: Magazine { clip: Some(4), reserve: 8, reload: RELOAD_SECONDS, reload_one_at_a_time: false, first_reload: None },
+            rev: None,
         });
         let mut loadout = Loadout::default();
         loadout.set(Slot::Primary, SlotChoices { permitted: vec![id], default: Some(id) });

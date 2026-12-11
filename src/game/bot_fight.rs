@@ -12,7 +12,7 @@ use crate::common::flame::FlameSpec;
 use crate::common::hitbox::Hitboxes;
 use crate::common::movement_rules::MovementRules;
 use crate::common::net::NetSystems;
-use crate::common::projectile::ProjectileSpec;
+
 use crate::common::rotation::wrap_angle;
 use crate::common::weapon::{Ammo, Equipped, HitscanSpec, Mounted, Weapon, WeaponAction, WeaponCatalog, WeaponId};
 use crate::game::bot::{aim_at, BotIntent, BotOf};
@@ -344,40 +344,46 @@ pub fn worth(mounted: &Mounted, distance: f32) -> f32 {
     worth_aimed(mounted, distance, AIM_FALLOFF)
 }
 
+/// A damage formula at `distance`, every random draw at its middle.
+fn typical(damage: crate::common::formula::Formula<f32>, distance: f32) -> f32 {
+    use crate::common::formula::{halves, ShotInputs};
+    damage.at_distance(&ShotInputs::NOMINAL, distance, &mut halves).max(0.0)
+}
+
 /// [`worth`], with a hitscan shot half as likely to land at `aim_falloff` meters.
 fn worth_aimed(mounted: &Mounted, distance: f32, aim_falloff: f32) -> f32 {
     let interval = mounted.cadence.interval().max(1.0 / 64.0);
     match mounted.action {
-        WeaponAction::Hitscan(spec @ HitscanSpec { range_m, damage, pellets, .. }) => {
-            if distance > range_m {
+        WeaponAction::Hitscan(HitscanSpec { range_m, damage, pellets, .. }) => {
+            if distance > range_m.get() {
                 return 0.0;
             }
             let landed = match pellets {
                 None => 1.0,
                 Some(grid) => {
-                    let pattern = distance / grid.spread;
+                    let pattern = distance / grid.spread.get();
                     let share = (BODY_WIDTH / pattern.max(1e-3)).min(1.0);
                     (grid.across * grid.across) as f32 * share * share
                 }
             };
-            damage as f32 * spec.scale_at(distance) * landed / (1.0 + distance / aim_falloff) / interval
+            typical(damage, distance) * landed / (1.0 + distance / aim_falloff) / interval
         }
         WeaponAction::Projectile(spec) => {
             // Inside its own blast the shooter takes the splash too.
-            if distance < spec.explosion_radius * 1.2 {
+            if distance < spec.explosion_radius.get() * 1.2 {
                 return 0.0;
             }
-            let flight = distance / spec.initial_speed.max(1e-3);
-            spec.damage as f32 * spec.scale_at(distance) / (1.0 + (flight / DODGE_SECONDS).powi(2)) / interval
+            let flight = distance / spec.initial_speed.get().max(1e-3);
+            typical(spec.damage, distance) / (1.0 + (flight / DODGE_SECONDS).powi(2)) / interval
         }
-        WeaponAction::Flame(spec @ FlameSpec { range_m, damage, afterburn_damage, afterburn_interval_s, .. }) => {
-            if distance > range_m {
+        WeaponAction::Flame(FlameSpec { range_m, damage, afterburn_damage, afterburn_interval_s, .. }) => {
+            if distance > range_m.get() {
                 return 0.0;
             }
-            damage as f32 * spec.scale_at(distance) / interval + afterburn_damage as f32 / afterburn_interval_s.max(1e-3)
+            typical(damage, distance) / interval + afterburn_damage.get() as f32 / afterburn_interval_s.get().max(1e-3)
         }
-        WeaponAction::Melee(spec) => match distance <= spec.range {
-            true => spec.damage as f32 / interval,
+        WeaponAction::Melee(spec) => match distance <= spec.range.get() {
+            true => spec.damage.get() as f32 / interval,
             false => 0.0,
         },
         _ => 0.0,
@@ -429,9 +435,10 @@ pub fn best_weapon(carried: &[WeaponId], ammo: &Ammo, catalog: &WeaponCatalog, d
 /// the feet when a splash will reach them and they can be seen.
 #[allow(clippy::too_many_arguments)]
 pub fn aim_point(world: &CollisionWorld, eye: Vec3, center: Vec3, feet: Vec3, velocity: Vec3, action: &WeaponAction, gravity: f32) -> Vec3 {
-    let WeaponAction::Projectile(ProjectileSpec { initial_speed, gravity_factor, explosion_radius, .. }) = *action else {
+    let WeaponAction::Projectile(spec) = *action else {
         return center;
     };
+    let (initial_speed, gravity_factor, explosion_radius) = (spec.initial_speed.get(), spec.gravity_factor.get(), spec.explosion_radius.get());
     let splash = explosion_radius > 0.0 && world.segment_clear(eye, feet + Vec3::Y * 0.1);
     let at = if splash { feet + Vec3::Y * 0.1 } else { center };
     // Two rounds of where it will be when the shot gets there.
@@ -460,8 +467,8 @@ pub fn would_land(world: &CollisionWorld, eye: Vec3, aim: (f32, f32), point: Vec
 fn tolerance(action: &WeaponAction, distance: f32, head: bool) -> f32 {
     let radius = match action {
         _ if head => HEAD_WIDTH * 0.5,
-        WeaponAction::Projectile(spec) => (spec.explosion_radius * 0.5).max(BODY_WIDTH * 0.5),
-        WeaponAction::Flame(spec) => return spec.spread,
+        WeaponAction::Projectile(spec) => (spec.explosion_radius.get() * 0.5).max(BODY_WIDTH * 0.5),
+        WeaponAction::Flame(spec) => return spec.spread.radians(),
         _ => BODY_WIDTH * 0.5,
     };
     (radius / distance.max(0.5)).atan()
@@ -469,7 +476,7 @@ fn tolerance(action: &WeaponAction, distance: f32, head: bool) -> f32 {
 
 fn splash_of(action: &WeaponAction) -> f32 {
     match action {
-        WeaponAction::Projectile(spec) => spec.explosion_radius,
+        WeaponAction::Projectile(spec) => spec.explosion_radius.get(),
         _ => 0.0,
     }
 }
@@ -516,7 +523,7 @@ pub fn fight(
         let reflecting = airblast.is_some_and(|spec| {
             let coming = |entity: Entity, projectile: &Projectile, at: Vec3| {
                 let hostile = projectile.shooter != Some(bot) && allegiances.may_hurt(projectile.source(), bot);
-                hostile.then(|| arriving(eye, at, projectile.velocity, projectile.spec.explosion_radius.max(1.0))).flatten().map(|arrival| (entity, at, arrival))
+                hostile.then(|| arriving(eye, at, projectile.velocity, projectile.spec.explosion_radius.get().max(1.0))).flatten().map(|arrival| (entity, at, arrival))
             };
             let tracked = aim.incoming.and_then(|incoming| {
                 let (entity, projectile, at) = projectiles.get(incoming.projectile).ok()?;
@@ -536,7 +543,7 @@ pub fn fight(
             };
             aim.incoming = meeting.map(|(incoming, _)| incoming);
             meeting.is_some_and(|(incoming, (_, _, (seconds, closing)))| {
-                incoming.tries && now - incoming.seen_at >= mind.reaction && presses(seconds, closing, spec.range, incoming.early)
+                incoming.tries && now - incoming.seen_at >= mind.reaction && presses(seconds, closing, spec.range.get(), incoming.early)
             })
         });
 
@@ -641,7 +648,7 @@ pub fn fight(
         intent.select = choice.filter(|(_, _, _, holding)| !holding && !reflecting).map(|(weapon, ..)| weapon);
 
         let action = choice.map_or(WeaponAction::None, |(_, _, action, _)| action);
-        let pays_for_heads = matches!(action, WeaponAction::Hitscan(spec) if spec.headshot_multiplier > 1);
+        let pays_for_heads = matches!(action, WeaponAction::Hitscan(spec) if spec.headshot_multiplier.get() > 1);
         let head = boxes.head.filter(|_| aim.head && pays_for_heads && aim.tracked < HEAD_PATIENCE).map(|head| head.center);
         let point = head.unwrap_or_else(|| aim_point(&world, eye, center, feet, their.velocity, &action, gravity));
         let true_aim = aim_at(eye, point);
@@ -731,6 +738,7 @@ impl Plugin for BotFightPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::formula::Formula;
     use crate::common::weapon_file::default_catalog;
     use crate::common::world_surface::Volume;
     use crate::tool::room::Room;
@@ -797,7 +805,7 @@ mod tests {
         clear.rebuild_volumes(&[Volume::air(open)]);
         let (eye, point) = (Vec3::new(0.0, 1.6, 0.0), Vec3::new(0.0, 1.0, -10.0));
         let aim = aim_at(eye, point);
-        let rifle = WeaponAction::Hitscan(HitscanSpec { range_m: 100.0, damage: 10, headshot_multiplier: 1, shove_per_damage: 0.0, shove_radius_m: 0.0, pellets: None, kill_shove: None, ramp_up: None, falloff: None, trail: crate::common::weapon::HitscanTrail::Streak });
+        let rifle = WeaponAction::Hitscan(HitscanSpec { range_m: Formula::of(100.0), damage: Formula::of(10.0), headshot_multiplier: Formula::of(1), shove_per_damage: Formula::of(0.0), shove_radius_m: Formula::of(0.0), spread: Formula::default(), pellets: None, kill_shove: None, trail: crate::common::weapon::HitscanTrail::Streak });
         let tolerance = tolerance(&rifle, 10.0, false);
         assert!(!would_land(&walled, eye, aim, point, tolerance, 0.0), "fired into the pillar");
         assert!(would_land(&clear, eye, aim, point, tolerance, 0.0));
@@ -820,7 +828,7 @@ mod tests {
             let error = skill.error * (-tracked / skill.settle).exp();
             current = skill.ease_toward(current, (wanted.0 + error * lean.cos(), wanted.1 + error * lean.sin()), dt);
         }
-        let rifle = WeaponAction::Hitscan(HitscanSpec { range_m: 100.0, damage: 10, headshot_multiplier: 1, shove_per_damage: 0.0, shove_radius_m: 0.0, pellets: None, kill_shove: None, ramp_up: None, falloff: None, trail: crate::common::weapon::HitscanTrail::Streak });
+        let rifle = WeaponAction::Hitscan(HitscanSpec { range_m: Formula::of(100.0), damage: Formula::of(10.0), headshot_multiplier: Formula::of(1), shove_per_damage: Formula::of(0.0), shove_radius_m: Formula::of(0.0), spread: Formula::default(), pellets: None, kill_shove: None, trail: crate::common::weapon::HitscanTrail::Streak });
         assert!(angle_between(current, wanted) <= tolerance(&rifle, eye.distance(point), false), "still off by {}", angle_between(current, wanted));
     }
 

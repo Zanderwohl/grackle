@@ -74,7 +74,9 @@ pub mod projectile;
 pub mod projectile_round;
 pub mod recoil;
 pub mod reloading;
+pub mod shot_random;
 pub mod sights;
+pub mod spin;
 pub mod scope_vignette;
 pub mod remote_time;
 pub mod reset;
@@ -1386,6 +1388,7 @@ mod tests {
         let start = graph.cells()[from as usize].feet;
         app.world_mut().spawn((Transform::from_translation(start).with_rotation(Quat::from_rotation_y(leap.yaw)), SpawnPointMarker));
         app.add_message::<WeaponActionFired>()
+            .init_resource::<crate::game::shot_random::ShotRandom>()
             .add_message::<crate::common::damage::Explosion>()
             .add_plugins(crate::game::damage::DamagePlugin)
             .add_systems(FixedUpdate, (select_weapons, reload_weapons, pull_trigger).chain().after(step_player).before(DamageSystems::Deal))
@@ -1511,7 +1514,7 @@ mod tests {
         // The trigger alone: the rest of `WeaponPlugin` draws, and a headless game has no renderer.
         {
             use crate::game::weapon::{pull_trigger, reload_weapons, select_weapons, WeaponActionFired};
-            app.add_message::<WeaponActionFired>().add_systems(
+            app.add_message::<WeaponActionFired>().init_resource::<crate::game::shot_random::ShotRandom>().add_systems(
                 FixedUpdate,
                 (select_weapons, reload_weapons, pull_trigger)
                     .chain()

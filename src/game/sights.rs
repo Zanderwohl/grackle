@@ -205,6 +205,8 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+
+    use crate::common::formula::Formula;
     use crate::common::weapon::{Cadence, Cost, HitscanSpec, Magazine};
     use crate::common::weapon_file::default_catalog;
 
@@ -281,7 +283,7 @@ mod tests {
     fn the_scoped_primary_fires_only_while_sighted() {
         let laser = |damage| Mounted {
             action: WeaponAction::Hitscan(HitscanSpec { damage, ..default() }),
-            cadence: Cadence::Semi { interval: 0.0 },
+            cadence: Cadence::Semi { interval: Formula::of(0.0) },
             cost: Cost::Free,
         };
         let weapon = Weapon {
@@ -292,20 +294,21 @@ mod tests {
             icon: None,
             bucket: 1,
             deploy: 0.0,
-            primary: laser(1),
+            primary: laser(Formula::of(1.0)),
             secondary: Mounted { action: WeaponAction::Scope(ScopeSpec::default()), ..Mounted::EMPTY },
-            scoped_primary: Some(laser(2)),
+            scoped_primary: Some(laser(Formula::of(2.0))),
             magazine: Magazine::BOTTOMLESS,
+            rev: None,
         };
         let damage = |sights: Sights| match sights.mounted(&weapon, Button::Primary).action {
             WeaponAction::Hitscan(spec) => spec.damage,
-            _ => 0,
+            _ => Formula::of(0.0),
         };
         let up = Sights { up: true, raised: 1.0, weapon: Some(weapon.id), button_down: false };
-        assert_eq!(damage(Sights::default()), 1);
-        assert_eq!(damage(Sights { raised: 0.5, ..up }), 1);
-        assert_eq!(damage(up), 2);
-        assert_eq!(damage(Sights { weapon: Some(WeaponId::of("other")), ..up }), 1);
+        assert_eq!(damage(Sights::default()), Formula::of(1.0));
+        assert_eq!(damage(Sights { raised: 0.5, ..up }), Formula::of(1.0));
+        assert_eq!(damage(up), Formula::of(2.0));
+        assert_eq!(damage(Sights { weapon: Some(WeaponId::of("other")), ..up }), Formula::of(1.0));
     }
 
     /// Fails if a rechamber starts early, is still down as the cooldown ends, or never gets all
@@ -347,6 +350,7 @@ mod tests {
             secondary: Mounted::EMPTY,
             scoped_primary: Some(Mounted { action: WeaponAction::Hitscan(HitscanSpec::default()), ..Mounted::EMPTY }),
             magazine: Magazine::BOTTOMLESS,
+            rev: None,
         };
         let up = Sights { up: true, raised: 1.0, weapon: Some(weapon.id), button_down: false };
         assert!(matches!(up.mounted(&weapon, Button::Primary).action, WeaponAction::Scope(_)));

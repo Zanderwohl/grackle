@@ -30,7 +30,7 @@ health = 150
 armor = 50
 
 [loadouts.mercenary.primary]
-permitted = ["sniper_rifle", "shotgun"]
+permitted = ["sniper_rifle", "shotgun", "minigun"]
 
 [loadouts.mercenary.secondary]
 permitted = ["rocket_launcher", "pistol"]

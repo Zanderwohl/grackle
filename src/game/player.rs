@@ -102,7 +102,7 @@ pub const PITCH_LIMIT: f32 = std::f32::consts::FRAC_PI_2 - 0.01;
 // `Transform` and `Visibility` because a replicated body is built by
 // inserting components rather than through `spawn_player`, and without them
 // its children have nothing to inherit.
-#[require(Hitboxes, Damageable, Armor, Equipped, Ammo, Trigger, crate::game::sights::Sights, AutoReload, Inputs, Condition, Impulse, Transform, Visibility, crate::common::net::Networked)]
+#[require(Hitboxes, Damageable, Armor, Equipped, Ammo, Trigger, crate::game::sights::Sights, crate::game::spin::Spin, AutoReload, Inputs, Condition, Impulse, Transform, Visibility, crate::common::net::Networked)]
 pub struct Player {
     pub velocity: Vec3,
     pub yaw: f32,
@@ -1073,8 +1073,9 @@ pub fn step_player(
     // Absent in tests that build no game; the same table on both ends, since
     // the server sends it.
     taunts: Option<Res<crate::common::taunt::Taunts>>,
+    catalog: Option<Res<crate::common::weapon::WeaponCatalog>>,
     mut players: Query<
-        (&mut Player, &mut PhysicsBody, &mut Stance, &Inputs, &Condition, &mut Impulse),
+        (&mut Player, &mut PhysicsBody, &mut Stance, &Inputs, &Condition, &mut Impulse, Option<&crate::game::spin::Spin>),
         With<Simulated>,
     >,
 ) {
@@ -1083,12 +1084,17 @@ pub fn step_player(
         return;
     }
 
-    for (mut player_slot, mut body_slot, mut stance_slot, input, condition, mut impulse) in &mut players {
+    for (mut player_slot, mut body_slot, mut stance_slot, input, condition, mut impulse, spin) in &mut players {
         // Stepped on copies and written back only if different: all three are
         // replicated, and a still body would otherwise be resent every tick.
         let mut mover = Mover { player: player_slot.clone(), body: *body_slot, stance: *stance_slot };
         let kick = std::mem::take(&mut impulse.0);
-        step(&mut mover, kick, input, condition, taunts.as_deref(), &world, &rules, dt);
+        // Last tick's `Spin`, as `spin_the_barrels` runs after this, on both ends alike.
+        let slowed = spin
+            .zip(catalog.as_deref())
+            .and_then(|(spin, catalog)| Some(catalog.get(spin.weapon?)?.rev?.slowed(spin.speed)))
+            .unwrap_or(1.0);
+        step(&mut mover, kick, input, condition, taunts.as_deref(), &world, &rules, slowed, dt);
         player_slot.set_if_neq(mover.player);
         body_slot.set_if_neq(mover.body);
         stance_slot.set_if_neq(mover.stance);
@@ -1105,7 +1111,8 @@ pub struct Mover {
 
 /// One body's tick, as [`step_player`] runs it, for anything that needs to know where an input
 /// takes a body without a world to run it in: a bot's planning, or the nav bake's jump links.
-/// `kick` is the knockback taken this tick.
+/// `kick` is the knockback taken this tick; `slowed` multiplies the move speed, as spinning
+/// barrels do.
 #[allow(clippy::too_many_arguments)]
 pub fn step(
     mover: &mut Mover,
@@ -1115,6 +1122,7 @@ pub fn step(
     taunts: Option<&crate::common::taunt::Taunts>,
     world: &CollisionWorld,
     rules: &MovementRules,
+    slowed: f32,
     dt: f32,
 ) {
     let Mover { player, body, stance } = mover;
@@ -1160,7 +1168,7 @@ pub fn step(
     let speed = if *stance == Stance::Crouched { CROUCH_SPEED } else { speed.lerp(CROUCH_SPEED, player.duck.amount) };
     // A replicated, unpredicted `Condition`: the tick a taunt starts or
     // stops is a rollback, which is correct and rare.
-    let speed = speed * condition.speed_factor(taunts);
+    let speed = speed * condition.speed_factor(taunts) * slowed;
     let speed = if wishing { speed } else { 0.0 };
 
     // A held jump re-fires on landing, so chaining jumps needs no fresh
@@ -1517,12 +1525,46 @@ mod tests {
         let mut mover = Mover { player: Player::default(), body: PhysicsBody::at(start), stance: Stance::Standing };
         for tick in 0..40 {
             world.run_system_once(step_player).unwrap();
-            step(&mut mover, if tick == 0 { kick } else { Vec3::ZERO }, &input, &Condition::default(), None, &collision, &rules, TICK);
+            step(&mut mover, if tick == 0 { kick } else { Vec3::ZERO }, &input, &Condition::default(), None, &collision, &rules, 1.0, TICK);
         }
 
         assert_eq!(world.get::<Player>(body).unwrap(), &mover.player);
         assert_eq!(world.get::<PhysicsBody>(body).unwrap(), &mover.body);
         assert!(mover.body.current.distance(start) > 1.0, "the body never went anywhere");
+    }
+
+    /// Fails if a body whose barrels turn walks at full speed, or one whose barrels are still is
+    /// slowed.
+    #[test]
+    fn spinning_barrels_slow_the_walk() {
+        use crate::common::weapon::{RevSpec, Weapon, WeaponCatalog};
+        use crate::game::spin::Spin;
+        let mut weapon = Weapon::bare("minigun", None);
+        weapon.rev = Some(RevSpec { walk: 0.5, ..default() });
+        let id = weapon.id;
+        let mut catalog = WeaponCatalog::default();
+        catalog.insert(weapon);
+        let start = body_center_from_feet(Vec3::new(0.0, 0.0, 5.0));
+        let walked = |speed: f32| {
+            let mut world = World::new();
+            world.insert_resource(open_room());
+            world.insert_resource(MovementRules::default());
+            world.insert_resource(catalog.clone());
+            let mut time = Time::<()>::default();
+            time.advance_by(std::time::Duration::from_secs_f32(TICK));
+            world.insert_resource(time);
+            let input = PlayerInput { movement: Vec2::Y, ..default() };
+            let spin = Spin { weapon: Some(id), speed, revved: 0.0 };
+            let body = world
+                .spawn((Player { ground: Some(Vec3::Y), ..default() }, PhysicsBody::at(start), Stance::Standing, ActionState(input), Impulse::default(), Simulated, spin))
+                .id();
+            for _ in 0..64 {
+                world.run_system_once(step_player).unwrap();
+            }
+            world.get::<PhysicsBody>(body).unwrap().current.distance(start)
+        };
+        let (still, turning) = (walked(0.0), walked(0.1));
+        assert!((turning / still - 0.5).abs() < 0.05, "still {still} m, turning {turning} m");
     }
 
     /// Breaks if a body meeting a slope in the air is counted as rising, and so creeps up it.
@@ -1541,7 +1583,7 @@ mod tests {
             let (mut landed, mut checked) = (None, false);
             for tick in 0..jump_at + 64 {
                 let input = PlayerInput { movement: Vec2::Y, jump: tick == jump_at, yaw: -std::f32::consts::FRAC_PI_2, sprint: true, ..default() };
-                step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &collision, &rules, TICK);
+                step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &collision, &rules, 1.0, TICK);
                 if tick > jump_at && landed.is_none() && mover.player.on_ground() {
                     landed = Some(tick);
                 }
@@ -1580,7 +1622,7 @@ mod tests {
             let half = Stance::Standing.half_extents().x;
             let mut highest_off = 0.0f32;
             for _ in 0..(3.0 / TICK) as usize {
-                step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &collision, &rules, TICK);
+                step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &collision, &rules, 1.0, TICK);
                 let feet = mover.body.current.y - Stance::Standing.half_extents().y;
                 let x = mover.body.current.x;
                 let floor = (0..=8).map(|i| floor_at(x - half + 2.0 * half * i as f32 / 8.0)).fold(0.0, f32::max);

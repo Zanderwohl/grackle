@@ -368,6 +368,8 @@ mod tests {
 
     use super::*;
 
+    use crate::common::formula::Formula;
+
     fn path(points: &[(f32, f32)]) -> VecDeque<(f32, Vec3)> {
         points.iter().map(|&(time, x)| (time, Vec3::X * x)).collect()
     }
@@ -387,7 +389,7 @@ mod tests {
     fn rocket_and_trail(world: &mut World, speed: f32, ready: bool) -> (Entity, Entity) {
         world.insert_resource(Time::<()>::default());
         world.insert_resource(Time::<EffectSimulation>::default());
-        let spec = crate::common::projectile::ProjectileSpec { initial_speed: speed, ..default() };
+        let spec = crate::common::projectile::ProjectileSpec { initial_speed: Formula::of(speed), ..default() };
         let projectile = crate::game::projectile::fired(spec, Vec3::ZERO, Dir3::NEG_Z, None, None);
         let rocket = world.spawn((projectile, PhysicsBody::at(Vec3::ZERO), Transform::default())).id();
         let mut trail = world.spawn((RocketTrail::of(rocket, Vec3::ZERO, 0.0), Transform::default(), EffectProperties::default()));

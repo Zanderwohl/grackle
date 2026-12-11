@@ -69,9 +69,9 @@ pub fn airblast(
         let source = id.map_or(DamageSource::World, |id| DamageSource::Player(*id));
         let from = eye(body.current, *stance, player.duck, player.eye);
         let toward = aim(player);
-        effects.write(Effect::Gust { from, toward: *toward, range: spec.range, spread: spec.spread, by: id.copied() });
+        effects.write(Effect::Gust { from, toward: *toward, range: spec.range.get(), spread: spec.spread.radians(), by: id.copied() });
 
-        let caught = |point: Vec3, allowance: f32| in_cone(from, toward, spec.range, spec.spread, point, allowance) && world.segment_clear(from, point);
+        let caught = |point: Vec3, allowance: f32| in_cone(from, toward, spec.range.get(), spec.spread.radians(), point, allowance) && world.segment_clear(from, point);
 
         for (entity, boxes, impulse, burning) in &mut bodies {
             if entity == shot.shooter || !caught(boxes.body.center, BODY_ALLOWANCE) {
@@ -89,19 +89,19 @@ pub fn airblast(
         if spec.reflect {
             for (mut projectile, at) in &mut projectiles {
                 let theirs = projectile.shooter != Some(shot.shooter) && allegiances.may_hurt(projectile.source(), shot.shooter);
-                if theirs && caught(at.current, projectile.spec.radius + PROJECTILE_ALLOWANCE) {
-                    reflect(&mut projectile, at.current, toward, spec.reflect_speed, id.copied(), shot.shooter);
+                if theirs && caught(at.current, projectile.spec.radius.get() + PROJECTILE_ALLOWANCE) {
+                    reflect(&mut projectile, at.current, toward, spec.reflect_speed.get(), id.copied(), shot.shooter);
                     projectile.critical = shot.critical;
                 }
             }
         }
 
         // Corpses have no hitboxes; the middle of the cone is shoved as one.
-        if spec.push > 0.0 {
+        if spec.push.get() > 0.0 {
             shoves.write(RagdollShove {
-                at: from + *toward * spec.range * 0.5,
+                at: from + *toward * spec.range.get() * 0.5,
                 push: Push::Along(push(&spec, toward)),
-                radius: spec.range * 0.5,
+                radius: spec.range.get() * 0.5,
             });
         }
     }
@@ -109,7 +109,7 @@ pub fn airblast(
 
 /// The push a gust gives a body, in meters per second.
 pub fn push(spec: &AirblastSpec, toward: Dir3) -> Vec3 {
-    *toward * spec.push + Vec3::Y * spec.lift
+    *toward * spec.push.get() + Vec3::Y * spec.lift.get()
 }
 
 /// Turns `projectile`, now `at`, along `toward` at `speed` times its speed, as `owner`'s from
@@ -130,6 +130,8 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+
+    use crate::common::formula::Formula;
     use crate::common::class::body_center_from_feet;
     use crate::common::flame::FlameSpec;
     use crate::common::hitbox::Box3;
@@ -137,7 +139,7 @@ mod tests {
     use crate::common::team::Team;
     use crate::game::projectile::fired;
 
-    const SPEC: AirblastSpec = AirblastSpec { range: 5.0, spread: 0.5, push: 9.0, lift: 4.0, reflect: true, reflect_speed: 1.0, extinguish: true };
+    const SPEC: AirblastSpec = AirblastSpec { range: Formula::of(5.0), spread: Formula::of(crate::common::field::Radians(0.5)), push: Formula::of(9.0), lift: Formula::of(4.0), reflect: true, reflect_speed: Formula::of(1.0), extinguish: true };
 
     fn a_world() -> World {
         let mut world = World::new();
@@ -162,7 +164,7 @@ mod tests {
     }
 
     fn gust(world: &mut World, shooter: Entity) {
-        world.write_message(WeaponActionFired { shooter, button: crate::game::weapon::Button::Secondary, action: WeaponAction::Airblast(SPEC), weapon: None, critical: false });
+        world.write_message(WeaponActionFired { shooter, button: crate::game::weapon::Button::Secondary, action: WeaponAction::Airblast(SPEC), weapon: None, critical: false , spread: Vec::new(), inputs: Default::default()});
         world.run_system_once(airblast).unwrap();
         world.flush();
     }
@@ -228,7 +230,7 @@ mod tests {
         assert_eq!(theirs.owner, Some(PlayerId(1)));
         assert_eq!(theirs.shooter, Some(shooter));
         assert_eq!((theirs.age, theirs.launched), (0.0, Vec3::new(0.0, 1.6, -3.0)), "the fuse runs on from the enemy's shot");
-        assert!((theirs.velocity - Vec3::NEG_Z * ProjectileSpec::ROCKET.initial_speed).length() < 1e-3, "{}", theirs.velocity);
+        assert!((theirs.velocity - Vec3::NEG_Z * ProjectileSpec::ROCKET.initial_speed.get()).length() < 1e-3, "{}", theirs.velocity);
         assert_eq!(world.get::<Projectile>(friendly).unwrap().shooter, Some(ally), "reflected a teammate's rocket");
     }
 }

@@ -19,7 +19,7 @@ pub enum TriggerEffect {
 /// The afterburn's damage per second, for the nav bake.
 pub const IGNITE_PER_SECOND: u32 = {
     let spec = crate::common::flame::FlameSpec::FLAMETHROWER;
-    (spec.afterburn_damage as f32 / spec.afterburn_interval_s) as u32
+    (spec.afterburn_damage.get() as f32 / spec.afterburn_interval_s.get()) as u32
 };
 
 pub const IGNITE_SECONDS: std::ops::RangeInclusive<f32> = 0.1..=60.0;

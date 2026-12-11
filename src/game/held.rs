@@ -28,6 +28,7 @@ use crate::game::player::{LocalPlayer, Player, ViewMode};
 use crate::game::skeleton::SkeletonRoot;
 use crate::prop::baked::{PropCache, SurfaceMaterials};
 use crate::game::collision::CollisionWorld;
+use crate::game::spin::BarrelTurn;
 use crate::prop::rig::{place_part, OnPropBone, PropRig};
 use crate::prop::hold::{carry_frame, grip_hands, weapon_transform, HoldSpec, MuzzleFlashSpec, MuzzleSpec, ViewmodelSpec};
 
@@ -822,11 +823,12 @@ fn show_held_weapons(
 pub(crate) fn place_held_weapons(
     clips: Res<Assets<Clip>>,
     catalog: Option<Res<WeaponCatalog>>,
-    bodies: Query<(&HeldModel, &WeaponInHand, &ClipStack, Option<&Ammo>)>,
+    bodies: Query<(&HeldModel, &WeaponInHand, &ClipStack, Option<&Ammo>, Option<&BarrelTurn>)>,
     mut parts: Query<(&mut Transform, Option<&OnPropBone>), With<HeldPart>>,
 ) {
-    for (held, weapon, stack, ammo) in &bodies {
-        let deltas = held.rig.drawn_deltas(stack, &clips, loaded(catalog.as_deref(), held.weapon, ammo));
+    for (held, weapon, stack, ammo, turned) in &bodies {
+        let loaded = loaded(catalog.as_deref(), held.weapon, ammo);
+        let deltas = held.rig.drawn_deltas(stack, &clips, loaded, turned.map_or(0.0, |turned| turned.0));
         for part in &held.parts {
             let Ok((mut transform, bone)) = parts.get_mut(*part) else { continue };
             transform.set_if_neq(place_part(weapon.0, &deltas, bone));
@@ -1303,7 +1305,7 @@ mod tests {
                 );
 
                 // Seated, the hand lets go of it.
-                let deltas = rig.drawn_deltas(&stack, clips, false);
+                let deltas = rig.drawn_deltas(&stack, clips, false, 0.0);
                 if deltas[round].scale == Vec3::ZERO || deltas[round].translation.length() < 1e-3 {
                     continue;
                 }

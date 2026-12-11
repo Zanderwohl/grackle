@@ -10,7 +10,7 @@ use bevy_egui::egui::{self, Id, LayerId, Ui, UiBuilder};
 use egui_dock::{DockArea, DockState, TabViewer};
 
 use super::form::{edit_struct, unit_key, Form, FormMemory};
-use super::preview::{damage_over_distance, pellet_pattern};
+use super::preview::pellet_pattern;
 use super::range::RangeShow;
 use super::{save_one, save_the_draft, KeyProblem, PublishedCatalog, WeaponEditor};
 use crate::common::app_mode::{mode_menu, AppMode};
@@ -183,7 +183,7 @@ fn panels(
         editor: &mut editor,
         browser,
         previews: &mut previews,
-        form: Form { registry: &registry, memory: &mut memory },
+        form: Form::new(&registry, &mut memory),
         packs: &packs,
         pickups: &pickups,
         assets: &assets,
@@ -701,6 +701,16 @@ impl Tabs<'_, '_, '_> {
                 drawings(ui, mounted);
             }
         });
+        egui::CollapsingHeader::new(get!("weapon_editor.rev")).default_open(entry.rev.is_some()).show(ui, |ui| {
+            let mut has = entry.rev.is_some();
+            if ui.checkbox(&mut has, get!("weapon_editor.has_rev")).changed() {
+                entry.rev = has.then(crate::common::weapon::RevSpec::default);
+                changed = true;
+            }
+            if let Some(rev) = entry.rev.as_mut() {
+                changed |= edit_struct(ui, rev, &format!("{root}.rev"), form);
+            }
+        });
         self.changed |= changed;
     }
 
@@ -825,8 +835,10 @@ fn strip(ui: &mut Ui, show: &mut RangeShow) {
     });
 }
 
+/// The draft is never settled, so an expression would draw as its type's default.
 fn drawings(ui: &mut Ui, mounted: &Mounted) {
-    damage_over_distance(ui, &mounted.action);
+    let mut mounted = *mounted;
+    let _ = crate::common::formula::settle_all(&mut mounted, &crate::common::formula::ShotInputs::NOMINAL, &mut crate::common::formula::halves);
     if let WeaponAction::Hitscan(spec) = &mounted.action
         && let Some(grid) = &spec.pellets
     {

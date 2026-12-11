@@ -50,3 +50,26 @@ It deals `damage`, three times that on a
 crit, and is stopped by walls. `kill_shove`, as on a hitscan, throws a body it
 kills away from the swing, level with the floor plus its `lift`. What the swing looks like is the model's own
 `recoil` clip on the body and `fire` clip in first person.
+
+**Most numbers may be formulas.** A number field (damage, range, speeds,
+intervals, spreads) takes either a plain number or a string
+starting with `=`, a [birdbrain](https://github.com/Zanderwohl/birdbrain)
+expression worked out again for every shot. It reads `rev` (0 still to 1 at
+full speed), `revved` (seconds at full speed), `firing` (seconds since the
+first shot of this burst), `shot` (shots in this burst, from 0), `pellet` (which pellet,
+from 0) and `distance` (meters to the hit, which only `damage` reads per hit), and may draw random numbers with `random`, `random_circle`,
+`random_normal` and `random_normal_2d`. A formula that does not resolve leaves
+the weapon out, with the reason in the log and the weapon editor. Bots and the
+editor read a typical value: fully spun up, settled, every random draw at its
+middle. See [weapon-formulas.md](../../../documentation/weapon-formulas.md).
+
+A hitscan's `spread` is where each pellet strays from the aim, as an `(x, y)`
+pair in meters across per meter ahead; a projectile's `spread` is the same for
+its launch direction. Absent is none. `"=random_circle(0.05)"` strays evenly
+inside a circle 0.05 m in radius per meter.
+
+`rev = { up, down, walk }` gives the weapon barrels that take `up` seconds to
+spin up and `down` to stop; while they turn at all, the body moves at `walk`
+of its usual speed (absent is 1). A prop bone with `spins` turns with them. Holding the primary spins them and fires once they are
+at full speed. A button whose action is `kind = "spin"` spins them without
+firing.

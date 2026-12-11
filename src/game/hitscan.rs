@@ -15,6 +15,8 @@ use crate::common::app_mode::AppMode;
 use crate::common::class::Stance;
 use crate::common::effects::Effect;
 use crate::common::damage::{Cause, Damage, DamageSource, How, KillShove, PlayerId, CRIT_MULTIPLIER};
+use crate::common::formula::ShotInputs;
+use crate::game::shot_random::ShotRandom;
 use crate::common::hitbox::Hitboxes;
 use crate::common::hitscan::{trace, Hit, HitZone};
 use crate::game::collision::CollisionWorld;
@@ -41,6 +43,7 @@ pub struct HitscanPlugin;
 
 impl Plugin for HitscanPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<crate::game::shot_random::ShotRandom>();
         app
             .add_systems(
                 FixedUpdate,
@@ -84,7 +87,7 @@ pub(crate) fn aim_along(yaw: f32, pitch: f32) -> Dir3 {
     Dir3::new(looking_along(yaw, pitch) * Vec3::NEG_Z).unwrap_or(Dir3::NEG_Z)
 }
 
-fn looking(player: &Player) -> Quat {
+pub(crate) fn looking(player: &Player) -> Quat {
     looking_along(player.yaw, player.pitch)
 }
 
@@ -120,16 +123,24 @@ pub(crate) fn trace_past_in(
     trace(ray, range, targets.into_iter().filter(|(entity, _)| *entity != shooter))
 }
 
-/// `distance` is meters from the eye. A crit ignores it and the hit zone.
-fn damage_for(zone: HitZone, spec: &HitscanSpec, distance: f32, critical: bool) -> f32 {
+/// `distance` is meters from the eye. A crit ignores it and the hit zone, tripling the damage at
+/// [`crate::common::formula::REFERENCE_DISTANCE`].
+fn damage_for(
+    zone: HitZone,
+    spec: &HitscanSpec,
+    inputs: &ShotInputs,
+    distance: f32,
+    critical: bool,
+    random: &mut dyn birdbrain::Random,
+) -> f32 {
     if critical {
-        return spec.damage as f32 * CRIT_MULTIPLIER;
+        return spec.damage.get() * CRIT_MULTIPLIER;
     }
     let multiplier = match zone {
         HitZone::Body => 1.0,
-        HitZone::Head => spec.headshot_multiplier as f32,
+        HitZone::Head => spec.headshot_multiplier.get() as f32,
     };
-    spec.damage as f32 * multiplier * spec.scale_at(distance)
+    spec.damage.at_distance(inputs, distance, random).max(0.0) * multiplier
 }
 
 /// One shot per [`WeaponActionFired`] carrying a hitscan action, of one ray
@@ -139,6 +150,7 @@ pub fn fire_hitscan(
     world: Res<CollisionWorld>,
     shooters: Query<(&PhysicsBody, &Player, &Stance, Option<&PlayerId>)>,
     rewind: crate::game::remote_time::Rewind,
+    mut random: ResMut<ShotRandom>,
     mut targets: Local<Vec<(Entity, Hitboxes)>>,
     mut damage: MessageWriter<Damage>,
     mut shoves: MessageWriter<RagdollShove>,
@@ -149,6 +161,7 @@ pub fn fire_hitscan(
         // switch in the same tick cannot change this shot.
         let WeaponAction::Hitscan(spec) = shot.action else { continue };
         let Ok((body, player, stance, id)) = shooters.get(shot.shooter) else { continue };
+        let mut stream = random.stream(ShotRandom::shooter(id, shot.shooter));
         rewind.boxes_into(shot.shooter, &mut targets);
 
         // The step's position, not `Transform`, which is interpolated at
@@ -160,8 +173,8 @@ pub fn fire_hitscan(
         // Along the aim rather than any one pellet, so a fatal blast throws a
         // body straight back whichever pellets landed.
         let kill_shove = spec.kill_shove.map(|shove| KillShove {
-            velocity: looking * Vec3::NEG_Z * shove.speed + Vec3::Y * shove.lift,
-            radius: shove.radius_m,
+            velocity: looking * Vec3::NEG_Z * shove.speed.get() + Vec3::Y * shove.lift.get(),
+            radius: shove.radius_m.get(),
         });
 
         // One `Damage` per body per shot, not per pellet, so a blast at point
@@ -170,11 +183,12 @@ pub fn fire_hitscan(
         // Each body's share before rounding, so nine pellets at 3.5 are 32 rather than 36.
         let mut worths: Vec<f32> = Vec::new();
 
-        for offset in offsets {
+        for (pellet, mut offset) in offsets.into_iter().enumerate() {
+            offset += shot.spread.get(pellet).copied().unwrap_or_default();
             let direction =
                 Dir3::new(looking * Vec3::new(offset.x, offset.y, -1.0)).unwrap_or(Dir3::NEG_Z);
             let ray = Ray3d::new(origin, direction);
-            let range = world.ray_distance(&ray, spec.range_m).unwrap_or(spec.range_m);
+            let range = world.ray_distance(&ray, spec.range_m.get()).unwrap_or(spec.range_m.get());
 
             let hit = trace_past_in(&ray, range, shot.shooter, targets.iter().copied());
 
@@ -189,9 +203,11 @@ pub fn fire_hitscan(
 
             let Some(hit) = hit else { continue };
 
-            let worth = damage_for(hit.zone, &spec, ray.origin.distance(hit.point), shot.critical);
+            let inputs = ShotInputs { pellet: pellet as u32, ..shot.inputs };
+            let distance = ray.origin.distance(hit.point);
+            let worth = damage_for(hit.zone, &spec, &inputs, distance, shot.critical, &mut stream);
             // A crit pays no headshot bonus, so it takes no head.
-            let headshot = hit.zone == HitZone::Head && spec.headshot_multiplier > 1 && !shot.critical;
+            let headshot = hit.zone == HitZone::Head && spec.headshot_multiplier.get() > 1 && !shot.critical;
             match dealt.iter().position(|asked| asked.target == hit.target) {
                 Some(index) => {
                     worths[index] += worth;
@@ -217,8 +233,8 @@ pub fn fire_hitscan(
             // and the joints drag the rest.
             shoves.write(RagdollShove {
                 at: hit.point,
-                push: Push::Along(*ray.direction * (worth * spec.shove_per_damage)),
-                radius: spec.shove_radius_m,
+                push: Push::Along(*ray.direction * (worth * spec.shove_per_damage.get())),
+                radius: spec.shove_radius_m.get(),
             });
         }
 
@@ -374,6 +390,8 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+
+    use crate::common::formula::Formula;
     use crate::common::class::{body_center_from_feet, TALLEST_CLASS_EYE_HEIGHT};
     use crate::common::hitbox::Box3;
     use crate::common::projectile::ProjectileSpec;
@@ -382,6 +400,7 @@ mod tests {
     /// so the test fails when firing changes rather than when a rig does.
     fn a_shooter_and_a_target(boxes: Hitboxes) -> (World, Entity, Entity) {
         let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
         world.init_resource::<CollisionWorld>();
         world.init_resource::<Messages<WeaponActionFired>>();
         world.init_resource::<Messages<Damage>>();
@@ -419,15 +438,13 @@ mod tests {
     }
 
     const LASER: HitscanSpec = HitscanSpec {
-        range_m: LASER_RANGE,
-        damage: 30,
-        headshot_multiplier: 3,
-        shove_per_damage: 0.15,
-        shove_radius_m: 0.4,
+        range_m: Formula::of(LASER_RANGE),
+        damage: Formula::of(30.0),
+        headshot_multiplier: Formula::of(3),
+        shove_per_damage: Formula::of(0.15),
+        shove_radius_m: Formula::of(0.4), spread: Formula::of(Vec2::ZERO),
         pellets: None,
         kill_shove: None,
-        ramp_up: None,
-        falloff: None,
         trail: crate::common::weapon::HitscanTrail::Streak,
     };
 
@@ -446,6 +463,7 @@ mod tests {
             action,
             weapon: None,
             critical,
+            spread: Vec::new(), inputs: Default::default(),
         });
         world.run_system_once(fire_hitscan).unwrap();
     }
@@ -485,6 +503,7 @@ mod tests {
         let barrel = Vec3::new(0.3, -0.2, -0.6);
         let theirs = Vec3::new(10.0, 1.0, 0.0);
         let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
         world.init_resource::<Messages<Effect>>();
         world.init_resource::<Messages<ShotPath>>();
         world.insert_resource(crate::game::viewmodel::ApparentMuzzle(Some(barrel)));
@@ -512,6 +531,7 @@ mod tests {
     fn the_debug_line_is_only_spawned_with_the_hitboxes() {
         for shown in [false, true] {
             let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
             world.init_resource::<Messages<Effect>>();
             world.init_resource::<Messages<ShotPath>>();
             world.insert_resource(crate::game::hitbox::ShowHitboxes(shown));
@@ -533,7 +553,7 @@ mod tests {
             panic!("no tracer: {effects:?}");
         };
         assert!(hit, "the shot landed but the tracer says it did not");
-        assert!((to - from).length() < LASER.range_m, "the tracer ran to full range");
+        assert!((to - from).length() < LASER.range_m.get(), "the tracer ran to full range");
         assert!((to.z - from.z).abs() > 1.0, "the tracer went nowhere");
     }
 
@@ -546,7 +566,7 @@ mod tests {
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert_eq!(asked[0].target, target);
         assert_eq!(asked[0].source, DamageSource::Player(PlayerId(7)));
-        assert_eq!(asked[0].amount, LASER.damage);
+        assert_eq!(asked[0].amount, LASER.damage.get() as u32);
     }
 
     #[test]
@@ -558,7 +578,7 @@ mod tests {
 
         fire(&mut world, shooter);
         let asked = asked_for(&mut world);
-        assert_eq!(asked[0].amount, LASER.damage * LASER.headshot_multiplier);
+        assert_eq!(asked[0].amount, LASER.damage.get() as u32 * LASER.headshot_multiplier.get());
         assert!(asked[0].cause.headshot, "not recorded as a headshot");
     }
 
@@ -581,7 +601,7 @@ mod tests {
         let catalog = crate::common::weapon_file::default_catalog();
         let rifle = catalog.get(crate::common::weapon::WeaponId::of("sniper_rifle")).expect("no sniper rifle");
         let multiplier = |action: WeaponAction| match action {
-            WeaponAction::Hitscan(spec) => spec.headshot_multiplier,
+            WeaponAction::Hitscan(spec) => spec.headshot_multiplier.get(),
             other => panic!("not a hitscan: {other:?}"),
         };
         assert_eq!(multiplier(rifle.primary.action), 1);
@@ -643,15 +663,13 @@ mod tests {
     }
 
     const SHOTGUN: HitscanSpec = HitscanSpec {
-        range_m: 100.0,
-        damage: 7,
-        headshot_multiplier: 1,
-        shove_per_damage: 0.15,
-        shove_radius_m: 0.3,
-        pellets: Some(crate::common::weapon::PelletGrid { across: 3, spread: 30.0 }),
+        range_m: Formula::of(100.0),
+        damage: Formula::of(7.0),
+        headshot_multiplier: Formula::of(1),
+        shove_per_damage: Formula::of(0.15),
+        shove_radius_m: Formula::of(0.3), spread: Formula::of(Vec2::ZERO),
+        pellets: Some(crate::common::weapon::PelletGrid { across: 3, spread: Formula::of(30.0) }),
         kill_shove: None,
-        ramp_up: None,
-        falloff: None,
         trail: crate::common::weapon::HitscanTrail::Streak,
     };
 
@@ -675,7 +693,7 @@ mod tests {
 
     #[test]
     fn a_single_pellet_grid_is_one_bullet_down_the_aim() {
-        let grid = crate::common::weapon::PelletGrid { across: 1, spread: 30.0 };
+        let grid = crate::common::weapon::PelletGrid { across: 1, spread: Formula::of(30.0) };
         assert_eq!(grid.offsets(), vec![Vec2::ZERO]);
     }
 
@@ -690,7 +708,7 @@ mod tests {
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert_eq!(asked[0].target, target);
         // At five meters the square is 17 cm wide, inside the body box.
-        assert_eq!(asked[0].amount, 9 * SHOTGUN.damage);
+        assert_eq!(asked[0].amount, 9 * SHOTGUN.damage.get() as u32);
 
         let tracers = effects_of(&mut world)
             .into_iter()
@@ -708,27 +726,30 @@ mod tests {
 
         let asked = asked_for(&mut world);
         assert_eq!(asked.len(), 1, "{asked:?}");
-        assert!(asked[0].amount < 9 * SHOTGUN.damage, "every pellet landed: {asked:?}");
-        assert!(asked[0].amount >= SHOTGUN.damage, "nothing landed: {asked:?}");
+        assert!(asked[0].amount < 9 * SHOTGUN.damage.get() as u32, "every pellet landed: {asked:?}");
+        assert!(asked[0].amount >= SHOTGUN.damage.get() as u32, "nothing landed: {asked:?}");
     }
 
-    const FALLING_SHOTGUN: HitscanSpec = HitscanSpec {
-        ramp_up: Some(crate::common::weapon::DistanceScale { near: 0.0, far: 5.0, scale: 1.5 }),
-        falloff: Some(crate::common::weapon::DistanceScale { near: 5.0, far: 10.0, scale: 0.5 }),
-        ..SHOTGUN
-    };
+    /// The shipped shotgun's curve: half again point blank, full at 5 m, half from 10 m. Settled
+    /// as the loader would, since these shots skip `pull_trigger`.
+    fn falling_shotgun() -> HitscanSpec {
+        let mut damage = Formula::parse(
+            "=7 * (if distance < 5 then lerp(1.5, 1, distance / 5) else lerp(1, 0.5, clamp((distance - 5) / 5, 0, 1)))",
+        )
+        .unwrap();
+        damage.settle(&ShotInputs::NOMINAL, &mut crate::common::formula::halves).unwrap();
+        HitscanSpec { damage, ..SHOTGUN }
+    }
 
-    /// Breaks if either line bends, runs past its ends, or the two stop meeting at full damage.
+    /// Breaks if a hit stops reading its distance.
     #[test]
-    fn ramp_up_and_falloff_are_a_line_each() {
-        let at = |distance| FALLING_SHOTGUN.scale_at(distance);
-        assert_eq!(at(0.0), 1.5);
-        assert!((at(2.5) - 1.25).abs() < 1e-6);
-        assert_eq!(at(5.0), 1.0);
-        assert!((at(7.5) - 0.75).abs() < 1e-6);
-        assert_eq!(at(10.0), 0.5);
-        assert_eq!(at(40.0), 0.5);
-        assert_eq!(SHOTGUN.scale_at(40.0), 1.0, "no lines is flat");
+    fn damage_reads_the_distance_of_the_hit() {
+        let spec = falling_shotgun();
+        let at = |distance| damage_for(HitZone::Body, &spec, &ShotInputs::NOMINAL, distance, false, &mut crate::common::formula::halves);
+        assert!((at(0.0) - 10.5).abs() < 1e-5);
+        assert!((at(5.0) - 7.0).abs() < 1e-5);
+        assert!((at(7.5) - 5.25).abs() < 1e-5);
+        assert!((at(40.0) - 3.5).abs() < 1e-5);
     }
 
     /// Breaks if distance stops reaching the damage, or each pellet is rounded before they are
@@ -736,25 +757,25 @@ mod tests {
     #[test]
     fn a_shot_hurts_more_close_up_and_less_far_off() {
         let (mut world, shooter, _) = a_shooter_and_a_target(target_boxes(1.0));
-        fire_action(&mut world, shooter, WeaponAction::Hitscan(FALLING_SHOTGUN));
+        fire_action(&mut world, shooter, WeaponAction::Hitscan(falling_shotgun()));
         let close = asked_for(&mut world)[0].amount;
-        assert!(close > 9 * SHOTGUN.damage && close <= 95, "{close}");
+        assert!(close > 63 && close <= 95, "{close}");
 
         // At twenty meters the square is 67 cm wide, still inside the body, and every pellet
         // is worth 3.5.
         let (mut world, shooter, _) = a_shooter_and_a_target(target_boxes(20.0));
-        fire_action(&mut world, shooter, WeaponAction::Hitscan(FALLING_SHOTGUN));
+        fire_action(&mut world, shooter, WeaponAction::Hitscan(falling_shotgun()));
         assert_eq!(asked_for(&mut world)[0].amount, 32);
     }
 
-    /// Breaks if a crit stops tripling the base, or ramp-up or falloff reach it.
+    /// Breaks if a crit stops tripling the damage at the reference distance.
     #[test]
     fn a_crit_is_three_times_the_base_at_any_distance() {
         for distance in [1.0, 20.0] {
             let (mut world, shooter, _) = a_shooter_and_a_target(target_boxes(distance));
-            fire_critical(&mut world, shooter, WeaponAction::Hitscan(FALLING_SHOTGUN), true);
+            fire_critical(&mut world, shooter, WeaponAction::Hitscan(falling_shotgun()), true);
             let asked = asked_for(&mut world);
-            assert_eq!(asked[0].amount, 3 * 9 * SHOTGUN.damage, "at {distance} m");
+            assert_eq!(asked[0].amount, 3 * 9 * 7, "at {distance} m");
             assert!(asked[0].cause.critical);
         }
     }
@@ -762,9 +783,10 @@ mod tests {
     /// Breaks if a crit's multiplier stacks on a headshot's or gives way to it.
     #[test]
     fn a_critical_headshot_is_three_times_the_base() {
-        let sharper = HitscanSpec { headshot_multiplier: 4, ..LASER };
-        assert_eq!(damage_for(HitZone::Head, &sharper, 10.0, true), sharper.damage as f32 * 3.0);
-        assert_eq!(damage_for(HitZone::Body, &sharper, 10.0, true), sharper.damage as f32 * 3.0);
+        let sharper = HitscanSpec { headshot_multiplier: Formula::of(4), ..LASER };
+        let crit = |zone| damage_for(zone, &sharper, &ShotInputs::NOMINAL, 10.0, true, &mut crate::common::formula::halves);
+        assert_eq!(crit(HitZone::Head), sharper.damage.get() * 3.0);
+        assert_eq!(crit(HitZone::Body), sharper.damage.get() * 3.0);
     }
 
     /// Breaks if the pitch sign is backwards.

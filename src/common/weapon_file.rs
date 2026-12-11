@@ -20,8 +20,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::common::assets::Assets;
 use crate::common::class::Class;
+use crate::common::field::FieldError;
+use crate::common::formula::{halves, settle_all, ShotInputs};
 use crate::common::weapon::{
-    Loadout, Magazine, Mounted, Slot, SlotChoices, Weapon, WeaponCatalog, WeaponId, BUCKETS,
+    Loadout, Magazine, Mounted, RevSpec, Slot, SlotChoices, Weapon, WeaponCatalog, WeaponId, BUCKETS,
 };
 
 pub const WEAPONS_DIR: &str = "weapons";
@@ -61,10 +63,15 @@ pub struct WeaponEntry {
     pub secondary: Mounted,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scoped_primary: Option<Mounted>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rev: Option<RevSpec>,
 }
 
 impl WeaponEntry {
-    pub fn into_weapon(self, key: &str) -> Weapon {
+    /// Its formulas settled at [`ShotInputs::NOMINAL`]; one that fails keeps its default, which
+    /// [`problem`] has already refused.
+    pub fn into_weapon(mut self, key: &str) -> Weapon {
+        let _ = self.settle_nominal();
         Weapon {
             id: WeaponId::of(key),
             key: key.to_string(),
@@ -77,7 +84,21 @@ impl WeaponEntry {
             secondary: self.secondary,
             scoped_primary: self.scoped_primary,
             magazine: self.magazine,
+            rev: self.rev,
         }
+    }
+}
+
+impl WeaponEntry {
+    /// Every button's formulas, at [`ShotInputs::NOMINAL`] with every draw a half, so a bot or a
+    /// preview reads a typical value. The error is the first formula's path and why.
+    pub fn settle_nominal(&mut self) -> Result<(), (String, FieldError)> {
+        let buttons = [("primary", Some(&mut self.primary)), ("secondary", Some(&mut self.secondary)), ("scoped_primary", self.scoped_primary.as_mut())];
+        for (name, mounted) in buttons {
+            let Some(mounted) = mounted else { continue };
+            settle_all(mounted, &ShotInputs::NOMINAL, &mut halves).map_err(|(path, why)| (format!("{name}.{path}"), why))?;
+        }
+        Ok(())
     }
 }
 
@@ -284,6 +305,8 @@ pub enum WeaponProblem {
     Bucket { key: String, bucket: u8 },
     Deploy { key: String, deploy: f32 },
     ScopedPrimary { key: String },
+    /// A formula that does not resolve; `field` is its path, such as `primary.action.Hitscan.damage`.
+    Formula { key: String, field: String, why: FieldError },
 }
 
 /// English, for the log.
@@ -298,6 +321,7 @@ impl std::fmt::Display for WeaponProblem {
             WeaponProblem::ScopedPrimary { key } => {
                 write!(f, "{key} has a primary while sighted but no scope on its secondary")
             }
+            WeaponProblem::Formula { key, field, why } => write!(f, "{key}'s {field} does not resolve: {why:?}"),
         }
     }
 }
@@ -316,6 +340,15 @@ impl WeaponProblem {
                 crate::get!("weapon_editor.problems.deploy", "key", key, "deploy", deploy)
             }
             WeaponProblem::ScopedPrimary { key } => crate::get!("weapon_editor.problems.scoped_primary", "key", key),
+            WeaponProblem::Formula { key, field, why } => crate::get!(
+                "weapon_editor.problems.formula",
+                "key",
+                key,
+                "field",
+                field,
+                "why",
+                crate::common::expression::field_message(why)
+            ),
         }
     }
 }
@@ -352,6 +385,9 @@ fn problem(catalog: &WeaponCatalog, weapon: &PackWeapon) -> Option<WeaponProblem
     }
     if entry.scoped_primary.is_some() && !matches!(entry.secondary.action, crate::common::weapon::WeaponAction::Scope(_)) {
         return Some(WeaponProblem::ScopedPrimary { key: key.clone() });
+    }
+    if let Err((field, why)) = entry.clone().settle_nominal() {
+        return Some(WeaponProblem::Formula { key: key.clone(), field, why });
     }
     None
 }
@@ -457,6 +493,8 @@ pub fn default_catalog() -> WeaponCatalog {
 mod tests {
 
     use super::*;
+
+    use crate::common::formula::Formula;
     use crate::common::weapon::WeaponAction;
 
     fn the_default_pack() -> WeaponCatalog {
@@ -508,26 +546,24 @@ mod tests {
         let wanted = [
             WeaponAction::None,
             WeaponAction::Hitscan(crate::common::weapon::HitscanSpec {
-                range_m: 0.0,
-                damage: 0,
-                headshot_multiplier: 0,
-                shove_per_damage: 0.0,
-                shove_radius_m: 0.0,
+                range_m: Formula::of(0.0),
+                damage: Formula::of(0.0),
+                headshot_multiplier: Formula::of(0),
+                shove_per_damage: Formula::of(0.0),
+                shove_radius_m: Formula::of(0.0), spread: Formula::default(),
                 pellets: None,
                 kill_shove: None,
-                ramp_up: None,
-                falloff: None,
                 trail: crate::common::weapon::HitscanTrail::Streak,
             }),
             WeaponAction::Projectile(crate::common::projectile::ProjectileSpec::ROCKET),
             WeaponAction::Flame(crate::common::flame::FlameSpec::FLAMETHROWER),
             WeaponAction::Airblast(crate::common::weapon::AirblastSpec {
-                range: 0.0,
-                spread: 0.0,
-                push: 0.0,
-                lift: 0.0,
+                range: Formula::of(0.0),
+                spread: Formula::of(crate::common::field::Radians(0.0)),
+                push: Formula::of(0.0),
+                lift: Formula::of(0.0),
                 reflect: false,
-                reflect_speed: 1.0,
+                reflect_speed: Formula::of(1.0),
                 extinguish: false,
             }),
             WeaponAction::Melee(crate::common::weapon::MeleeSpec::default()),

@@ -86,6 +86,7 @@ impl Plugin for ProtocolPlugin {
 
         // Predicted: never refused, so a client works its own from its presses.
         app.component::<crate::game::sights::Sights>().replicate().predict();
+        app.component::<crate::game::spin::Spin>().replicate().predict();
         app.component::<crate::game::laser_dot::LaserDot>().replicate();
 
         // Placed props: the model and where, and whether a pickup is there to

@@ -4,6 +4,7 @@
 //! writes [`Burning`], which `burn` turns into damage.
 
 use bevy::prelude::*;
+use crate::common::formula::Formula;
 
 use crate::common::class::Stance;
 use crate::common::damage::{Cause, Damage, DamageSource, How, Kill};
@@ -117,7 +118,7 @@ fn act_on_bodies_in_triggers(
 /// A body has one afterburn: a longer one is kept, and a shorter one is
 /// replaced with its tick clock kept.
 fn ignite_for(commands: &mut Commands, body: Entity, burning: Option<Mut<Burning>>, seconds: f32) {
-    let spec = FlameSpec { afterburn_duration_s: seconds, ..FlameSpec::FLAMETHROWER };
+    let spec = FlameSpec { afterburn_duration_s: Formula::of(seconds), ..FlameSpec::FLAMETHROWER };
     match burning {
         Some(mut burning) if burning.remaining_s < seconds => {
             burning.relight(&spec, DamageSource::World);

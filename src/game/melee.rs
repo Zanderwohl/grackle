@@ -47,8 +47,8 @@ fn reach(
     targets: &[(Entity, Hitboxes)],
     hurts: impl Fn(Entity) -> bool,
 ) -> Option<(Hit<Entity>, Dir3)> {
-    let range = spec.range.max(0.0);
-    let across = spec.width / range.max(1e-3);
+    let range = spec.range.get().max(0.0);
+    let across = spec.width.get() / range.max(1e-3);
     let hostile: Vec<(Entity, Hitboxes)> = targets.iter().copied().filter(|(entity, _)| hurts(*entity)).collect();
     SPREAD
         .iter()
@@ -83,8 +83,8 @@ pub fn swing(
         let Some((hit, direction)) = reach(origin, looking, &spec, &world, &targets, hurts) else { continue };
 
         let worth = match shot.critical {
-            true => spec.damage as f32 * CRIT_MULTIPLIER,
-            false => spec.damage as f32,
+            true => spec.damage.get() as f32 * CRIT_MULTIPLIER,
+            false => spec.damage.get() as f32,
         };
         damage.write(Damage {
             target: hit.target,
@@ -94,14 +94,14 @@ pub fn swing(
             from: Some(origin),
             // Level, away from the swinger, so a body killed looking down is not driven into the floor.
             kill_shove: spec.kill_shove.map(|shove| KillShove {
-                velocity: Quat::from_rotation_y(player.yaw) * Vec3::NEG_Z * shove.speed + Vec3::Y * shove.lift,
-                radius: shove.radius_m,
+                velocity: Quat::from_rotation_y(player.yaw) * Vec3::NEG_Z * shove.speed.get() + Vec3::Y * shove.lift.get(),
+                radius: shove.radius_m.get(),
             }),
             cause: Cause { critical: shot.critical, ..Cause::of(shot.weapon, How::Melee) },
         });
         shoves.write(RagdollShove {
             at: hit.point,
-            push: Push::Along(*direction * (worth * spec.shove_per_damage)),
+            push: Push::Along(*direction * (worth * spec.shove_per_damage.get())),
             radius: 0.4,
         });
     }
@@ -112,16 +112,18 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+
+    use crate::common::formula::Formula;
     use crate::common::class::{body_center_from_feet, TALLEST_CLASS_EYE_HEIGHT};
     use crate::common::hitbox::Box3;
     use crate::common::team::Team;
 
     const SIGN: MeleeSpec = MeleeSpec {
-        range: 2.0,
-        damage: 35,
-        width: 0.6,
-        shove_per_damage: 0.1,
-        kill_shove: Some(crate::common::weapon::KillShoveSpec { speed: 9.0, lift: 3.0, radius_m: 1.2 }),
+        range: Formula::of(2.0),
+        damage: Formula::of(35),
+        width: Formula::of(0.6),
+        shove_per_damage: Formula::of(0.1),
+        kill_shove: Some(crate::common::weapon::KillShoveSpec { speed: Formula::of(9.0), lift: Formula::of(3.0), radius_m: Formula::of(1.2) }),
     };
 
     /// A shooter at the origin facing -Z, and bodies `away` meters ahead and `aside` across, at
@@ -165,7 +167,7 @@ mod tests {
             button: crate::game::weapon::Button::Primary,
             action: WeaponAction::Melee(SIGN),
             weapon: None,
-            critical: false,
+            critical: false, spread: Vec::new(), inputs: Default::default(),
         });
         world.run_system_once(swing).unwrap();
         let messages = world.resource::<Messages<Damage>>();

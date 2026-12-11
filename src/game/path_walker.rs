@@ -444,7 +444,7 @@ mod tests {
             world.run_system_once(steer_bots).unwrap();
             let input = world.get::<Inputs>(walker).unwrap().0.clone();
             let mut mover = Mover { player: world.get::<Player>(walker).unwrap().clone(), body: *world.get::<PhysicsBody>(walker).unwrap(), stance: *world.get::<Stance>(walker).unwrap() };
-            step(&mut mover, Vec3::ZERO, &input, &crate::game::condition::Condition::default(), None, &collision, &rules, dt);
+            step(&mut mover, Vec3::ZERO, &input, &crate::game::condition::Condition::default(), None, &collision, &rules, 1.0, dt);
             *world.get_mut::<Player>(walker).unwrap() = mover.player.clone();
             *world.get_mut::<PhysicsBody>(walker).unwrap() = mover.body;
             *world.get_mut::<Stance>(walker).unwrap() = mover.stance;

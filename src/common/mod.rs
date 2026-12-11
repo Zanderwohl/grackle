@@ -39,6 +39,7 @@ pub mod skeleton;
 pub mod lang;
 pub mod expression;
 pub mod field;
+pub mod formula;
 pub mod field_edit;
 pub mod log_file;
 pub mod map_sync;

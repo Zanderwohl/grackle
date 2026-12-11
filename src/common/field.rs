@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::marker::PhantomData;
 
 use bevy::math::{Vec2, Vec3};
+use bevy::reflect::Reflect;
 use birdbrain::{Angles, Element, Env, Error, ErrorKind, Program, Type, Types, Value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -28,7 +29,7 @@ pub trait Wants: Sized {
 
 /// An angle in radians. A literal is radians; an expression gives degrees, which the inspector
 /// shows.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Reflect, serde::Serialize, serde::Deserialize)]
 pub struct Radians(pub f32);
 
 /// Pitch, yaw and roll in radians, under the same rule as [`Radians`].

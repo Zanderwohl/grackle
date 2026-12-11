@@ -485,7 +485,7 @@ fn fly(world: &CollisionWorld, leaping: &Leaping, rules: &MovementRules, feet: V
     let mut damage = 0;
     let mut kick = Vec3::ZERO;
     for tick in 0..MOST_TICKS {
-        step(&mut mover, std::mem::take(&mut kick), &leap.input(tick), &condition, None, world, rules, TICK);
+        step(&mut mover, std::mem::take(&mut kick), &leap.input(tick), &condition, None, world, rules, 1.0, TICK);
         let (center, half) = (mover.body.current, mover.stance.half_extents());
         let launcher = leap.launcher_of(leaping);
         if tick == leap.run_ticks
@@ -545,7 +545,7 @@ impl Shot {
         let spec = self.projectile.spec;
         let body = Box3 { center: mover.body.current, half_extents: mover.stance.half_extents() };
         Some(spec.detonates_on(ending).then(|| {
-            own_blast(world, position, spec.explosion_radius, spec.damage, &body, mover.stance == Stance::Crouched, mover.player.on_ground())
+            own_blast(world, position, spec.explosion_radius.get(), spec.base_damage(), &body, mover.stance == Stance::Crouched, mover.player.on_ground())
         }))
     }
 }

@@ -247,7 +247,7 @@ catching up on the rest, so it trails a runner a little. It is off by 0.06 to
 0.17 rad when it finds somebody, starting past them along the flick and
 settling to a third of that over 0.5 to 1.1 s, the error drifting round at
 0.5 rad/s and growing with how fast the target crosses the view. A weapon is worth its damage per second at the range,
-hitscan scaled by its ramp-up and falloff and halved by 40 m of it, a projectile by its flight time squared
+hitscan by its damage formula at that distance and halved by 40 m of it, a projectile by its flight time squared
 against 0.8 s, and nothing inside 1.2 times its own blast; it is switched
 to only when 1.3 times better than the one held. A rocket is led, lifted for
 its fall and put at the feet it can see, and never fired with a wall inside

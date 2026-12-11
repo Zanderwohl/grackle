@@ -13,6 +13,7 @@ pub mod save;
 pub mod ui;
 
 use std::path::PathBuf;
+use crate::common::formula::Formula;
 
 use bevy::prelude::*;
 
@@ -263,11 +264,12 @@ impl WeaponEditor {
             },
             primary: Mounted {
                 action: crate::common::weapon::WeaponAction::Hitscan(default()),
-                cadence: crate::common::weapon::Cadence::Semi { interval: 0.25 },
+                cadence: crate::common::weapon::Cadence::Semi { interval: Formula::of(0.25) },
                 cost: crate::common::weapon::Cost::Ammo { rounds: 1 },
             },
             secondary: Mounted::EMPTY,
             scoped_primary: None,
+            rev: None,
         };
         self.insert(PackWeapon { pack, key: key.to_owned(), entry })
     }

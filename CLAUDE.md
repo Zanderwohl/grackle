@@ -1901,7 +1901,9 @@ fired by a weapon whose prop has one flies as that bone's parts, the round's tai
 at the projectile's position and its `-Z` down the flight
 ([`projectile_round`](src/game/projectile_round.rs)). Without a round, or before the
 model is baked, it is the orange ball. Its `weapon` is sent for this. The RPG's
-rocket is one; its reloads fetch it from the hip in the free hand. A
+rocket is one; its reloads fetch it from the hip in the free hand. A bone with
+**`spins`** turns with the held weapon's barrels (see "What a weapon is"): the
+minigun's `barrels`. A
 one-handed weapon's free hand is gripped onto it at the stored support point
 as far as a clip keying a `Space::Grip` track for it shows (`Grips::taken`),
 by the whole key, its arm mixed with what it was doing, so a clip's
@@ -3710,7 +3712,7 @@ the afterburn's rate. Invisible in a round except on `F6`.
 
 **An action is what one mouse button does; a weapon is a pair of them.**
 `WeaponAction` ([`src/common/weapon.rs`](src/common/weapon.rs)) is a hitscan, a
-projectile, a cone of flame, an airblast, a melee swing, `None`, or one of
+projectile, a cone of flame, an airblast, a melee swing, a barrel spin, `None`, or one of
 three stubs — heal beam, invuln, scope — that have their real specs and no
 behavior yet. A
 `Weapon` mounts one on each button, with a `Cadence` and a `Cost` per button
@@ -3731,18 +3733,42 @@ sign's face is on the crosshair at any aspect or framing (`the_stop_signs_chop_l
 all free is armed for a bot whatever its ammo, and no standoff is past where its weapon reaches, so a
 bot with only a stop sign closes to 2 m and swings it.
 
-Damage over distance is two optional lines, `ramp_up` and `falloff`
-(`DistanceScale`), on a hitscan, a projectile or a flame, flat past their ends;
-a flame's scale its puff by the hit's distance and leave afterburn alone. A
-hitscan measures from the eye to each pellet's hit, scales each on its own and
-rounds a body's share once, after they are added; a projectile measures from
-where its shooter is to the blast, and never scales the shooter's own. Bots
-weigh a weapon by the same curve.
+**Damage over distance is the damage formula's**: a hitscan's, a projectile's or a flame's
+`damage` reads `distance` (`ShotInputs::distance`), worked out again at each hit from the shot's
+inputs and the shooter's random stream (`Formula::at_distance`); `if distance < 5 then … else …`
+puts a bend where it wants one. A hitscan measures from the eye to each pellet's hit and rounds a
+body's share once, after the pellets are added; a flame from the eye to the hit, leaving afterburn
+alone; a projectile from where its shooter is to the blast, as the `Explosion`'s `scale` against
+the damage at **`REFERENCE_DISTANCE`** (5 m), which is what the shooter's own blast takes. Every
+other field, and `.get()`, reads the reference distance. Bots weigh a weapon by the same formula,
+and the weapon editor graphs it from 0.5 m to a quarter past where it stops changing.
+
+**Almost every number in a spec is a `Formula`** ([`src/common/formula.rs`](src/common/formula.rs),
+[documentation/weapon-formulas.md](documentation/weapon-formulas.md)): a literal, or `=` and a
+birdbrain expression reading `rev`, `revved`, `firing`, `shot`, `pellet` and `distance` (`ShotInputs`) and
+drawing random numbers. `pull_trigger` resolves every formula of the button fired into a plain copy
+carried by value in `WeaponActionFired`, so firing systems read `.get()` and know nothing of shots;
+outside a shot `.get()` is the nominal value settled at load (`ShotInputs::NOMINAL`, every draw at
+its middle), which bots, the nav bake and the editor read. Postcard writes a formula's value only.
+The weapon editor graphs an expression against the input it reads. **The draws are the server's
+alone** (`ShotRandom`, [`src/game/shot_random.rs`](src/game/shot_random.rs)): a stream per player
+from a secret rolled at startup, so no client can tell where its next shot strays and aim against
+it; a client never predicts a shot's spread. A hitscan's or projectile's `spread` is a
+`Formula<Vec2>` in meters across per meter ahead, a hitscan's resolved once per pellet.
+
+**A weapon may have barrels** (`Weapon::rev`, `RevSpec { up, down }`; the minigun): holding the
+primary spins them and fires once they are at full speed, and a `WeaponAction::Spin` button spins
+them without firing ([`src/game/spin.rs`](src/game/spin.rs)). **`Spin` is predicted**, as `Sights`
+is: spinning is never refused, so `spin_the_barrels` runs on every `Simulated` body, and the recoil
+guess waits for full speed as `pull_trigger` does. A switch starts the next weapon's barrels still.
+While they turn at all a body moves at `RevSpec::walk` of its usual speed (`step`'s `slowed`, from
+the last tick's `Spin`). A prop bone with `spins` turns about the prop's `Z` through its pivot by
+the body's `BarrelTurn`, which each machine counts from `Spin::speed` for drawing only.
 
 **A critical hit belongs to the shot**: `WeaponActionFired::critical`, copied
 onto a projectile and its `Explosion`, and recorded in `Cause::critical`. It
-is `CRIT_MULTIPLIER` (3) times the base in place of any ramp-up or falloff by
-distance, and a headshot does not stack on it; a blast's splash falloff still
+is `CRIT_MULTIPLIER` (3) times the damage at `REFERENCE_DISTANCE`, whatever the hit's distance,
+and a headshot does not stack on it; a blast's splash falloff still
 applies, the shooter's own splash and anybody's knockback are not raised, and a
 reflected projectile is a crit only if the reflector's airblast was. A body fires them while
 its `Condition::crit_boosted` is set, which only the post-game does, for the
@@ -4504,13 +4530,14 @@ Four things about that are load-bearing:
 tick it outlives itself by (`hide_the_dying`, which runs everywhere) — without
 it the body stands upright inside its own corpse until the despawn lands.
 
-### One rule: the server decides, and a client guesses only its own movement and sights
+### One rule: the server decides, and a client guesses only its own movement, sights and barrels
 
 **The server simulates. Every other machine draws what it is told**, a little in
-the past (see "Remote bodies are drawn from the past") — with two
-exceptions, both things the server never refuses. A client runs `step_player`
-on the body it controls, so moving feels immediate, and `work_the_sights`, so a
-scope comes up on the press; Lightyear rewinds and replays when the server
+the past (see "Remote bodies are drawn from the past") — with three
+exceptions, all things the server never refuses. A client runs `step_player`
+on the body it controls, so moving feels immediate, `work_the_sights`, so a
+scope comes up on the press, and `spin_the_barrels`, so a minigun spins up on
+the press; Lightyear rewinds and replays when the server
 disagrees. It fires no weapon, resolves no damage and describes no animation;
 those are not predicted, because guessing a kill and being wrong is a body that
 falls over and stands back up.
@@ -4531,7 +4558,7 @@ Three markers, and they are not synonyms:
 | `LocalPlayer` | **this machine's view follows it** | exactly one body, or none |
 | `Simulated` | **this process steps it** | every body on a server; the predicted one on a client |
 
-`Simulated` is read by **`step_player` and `work_the_sights` and nothing else**, which is the whole
+`Simulated` is read by **`step_player`, `work_the_sights` and `spin_the_barrels` and nothing else**, which is the whole
 difference between it and the version that got deleted: it was once a decision
 five systems each had to make correctly, none of which errored on getting it
 wrong. `spawn_player` adds it, because whoever stands a body up steps it, and

@@ -9,7 +9,7 @@
 #
 # Reloaded one round at a time, so firing out of a half-full clip is a choice;
 # the first takes 1.24 s, each after it 0.6. Half the splash at the 2.8 m edge,
-# and no ramp-up or falloff, as TF2's grenades.
+# and no change with distance, as TF2's grenades.
 
 name_key = "weapon.names.pill_launcher"
 bucket = 2

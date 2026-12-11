@@ -4,7 +4,8 @@
 # One in the clip, so the arc is a shot you commit to rather than one of four.
 # The reload is the weapon: everything about it is arranged so that a miss
 # costs you a second and a half. Half the splash at the edge, as every
-# explosive's, and no falloff: a long lob that lands is paid in full.
+# explosive's, and no change with distance: a long lob that lands is paid in
+# full.
 
 name_key = "weapon.names.rpg"
 bucket = 2

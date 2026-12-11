@@ -1077,7 +1077,7 @@ mod tests {
             plan(&mut route, &graph, 0, feet, Some(Goal::Pickup(0)), &RouteCosts::default(), &gear, &[]);
             let input = follow(&mut route, &graph, feet, &gear, dt).unwrap_or_default();
             held = input.select.or(held);
-            step(&mut mover, std::mem::take(&mut kick), &input, &Condition::default(), None, &world, &rules, dt);
+            step(&mut mover, std::mem::take(&mut kick), &input, &Condition::default(), None, &world, &rules, 1.0, dt);
             if input.attack && held == Some(launcher.weapon) {
                 shot = Some(nav::Shot::fire(launcher, &mover));
             }
@@ -1173,7 +1173,7 @@ mod tests {
             plan(&mut route, &graph, 0, feet, Some(Goal::Place(goal)), &RouteCosts::default(), &gear, &[]);
             let input = follow(&mut route, &graph, feet, &gear, dt).unwrap_or_default();
             crouched |= mover.stance == Stance::Crouched;
-            step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &world, &rules, dt);
+            step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, &world, &rules, 1.0, dt);
         }
         panic!("the bot never came out of the vent; it is at {}", feet_of(&mover.body, mover.stance));
     }
@@ -1224,7 +1224,7 @@ mod tests {
                 return Ok(walled);
             }
             let input = follow(&mut route, graph, feet, &gear, dt).unwrap_or_default();
-            step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, world, &rules, dt);
+            step(&mut mover, Vec3::ZERO, &input, &Condition::default(), None, world, &rules, 1.0, dt);
             walled |= mover.player.against_wall;
         }
         Err(feet_of(&mover.body, mover.stance))

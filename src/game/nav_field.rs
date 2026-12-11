@@ -632,7 +632,7 @@ fn thrown_clear(world: &CollisionWorld, graph: &NavGraph, triggers: &[TriggerVol
     let (condition, input) = (Condition::default(), PlayerInput { crouch: crouched, ..default() });
     let touching = |center: Vec3, half: Vec3, effect: fn(&TriggerEffect) -> bool| triggers.iter().any(|trigger| effect(&trigger.effect) && trigger.overlaps(center, half));
     for tick in 0..MOST_TICKS {
-        step(&mut mover, if tick == 0 { kick } else { Vec3::ZERO }, &input, &condition, None, world, rules, TICK);
+        step(&mut mover, if tick == 0 { kick } else { Vec3::ZERO }, &input, &condition, None, world, rules, 1.0, TICK);
         let (center, half) = (mover.body.current, mover.stance.half_extents());
         if touching(center, half, |effect| *effect == TriggerEffect::Kill) {
             return false;

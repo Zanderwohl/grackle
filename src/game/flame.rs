@@ -26,6 +26,7 @@ pub struct FlamePlugin;
 impl Plugin for FlamePlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        app.init_resource::<crate::game::shot_random::ShotRandom>();
         app
             .add_systems(FixedUpdate, (fire_flame, burn).in_set(DamageSystems::Deal))
             .add_systems(
@@ -51,6 +52,7 @@ pub fn fire_flame(
     mut fired: MessageReader<WeaponActionFired>,
     shooters: Query<(&PhysicsBody, &Player, &Stance, Option<&PlayerId>)>,
     rewind: crate::game::remote_time::Rewind,
+    mut random: ResMut<crate::game::shot_random::ShotRandom>,
     mut targets: Local<Vec<(Entity, crate::common::hitbox::Hitboxes)>>,
     mut alight: Query<&mut Burning>,
     allegiances: Allegiances,
@@ -59,6 +61,7 @@ pub fn fire_flame(
     for shot in fired.read() {
         let WeaponAction::Flame(spec) = shot.action else { continue };
         let Ok((body, player, stance, id)) = shooters.get(shot.shooter) else { continue };
+        let mut stream = random.stream(crate::game::shot_random::ShotRandom::shooter(id, shot.shooter));
 
         let source = match id {
             Some(id) => DamageSource::Player(*id),
@@ -72,9 +75,9 @@ pub fn fire_flame(
         // One body, one puff, however many rays found it.
         let mut caught: Vec<Entity> = Vec::new();
 
-        for direction in cone_directions(aim(player), spec.spread, spec.rays) {
+        for direction in cone_directions(aim(player), spec.spread.radians(), spec.rays) {
             let ray = Ray3d::new(origin, direction);
-            let reach = world.ray_distance(&ray, spec.range_m).unwrap_or(spec.range_m);
+            let reach = world.ray_distance(&ray, spec.range_m.get()).unwrap_or(spec.range_m.get());
 
             let Some(hit) = trace_past_in(&ray, reach, shot.shooter, targets.iter().copied()) else { continue };
             if caught.contains(&hit.target) {
@@ -89,7 +92,7 @@ pub fn fire_flame(
             }
 
             // No headshot multiplier for fire. Scaled down to nothing, it still lights.
-            let amount = (spec.damage as f32 * spec.scale_at(origin.distance(hit.point))).round() as u32;
+            let amount = spec.damage.at_distance(&shot.inputs, origin.distance(hit.point), &mut stream).max(0.0).round() as u32;
             if amount > 0 {
                 damage.write(Damage { target: hit.target, source, amount, point: hit.point, from: Some(origin), kill_shove: None, cause: Cause::of(shot.weapon, How::Flame) });
             }
@@ -163,7 +166,7 @@ pub(crate) fn cone_gizmo(origin: Vec3, direction: Dir3, range: f32, spread: f32)
 }
 
 fn flame_cone(origin: Vec3, direction: Dir3, spec: &FlameSpec) -> (Cone, Isometry3d) {
-    cone_gizmo(origin, direction, spec.range_m, spec.spread)
+    cone_gizmo(origin, direction, spec.range_m.get(), spec.spread.radians())
 }
 
 /// The traced cone, on `F6` with the bones and triggers; what a player sees is
@@ -211,6 +214,8 @@ mod tests {
     use crate::constants::one_tick;
 
     use super::*;
+
+    use crate::common::formula::Formula;
     use crate::common::class::body_center_from_feet;
     use crate::common::damage::Damageable;
     use crate::common::hitbox::Box3;
@@ -223,6 +228,7 @@ mod tests {
     #[test]
     fn on_fire_follows_burning_both_ways() {
         let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
         let lit = world.spawn(Burning::lit(&SPEC, DamageSource::World)).id();
         let put_out = world.spawn(OnFire).id();
         world.run_system_once(show_who_is_on_fire).unwrap();
@@ -232,6 +238,7 @@ mod tests {
 
     fn a_world() -> World {
         let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
         world.init_resource::<CollisionWorld>();
         world.init_resource::<Messages<WeaponActionFired>>();
         world.init_resource::<Messages<Damage>>();
@@ -276,7 +283,7 @@ mod tests {
             button: crate::game::weapon::Button::Primary,
             action: WeaponAction::Flame(SPEC),
             weapon: None,
-            critical: false,
+            critical: false, spread: Vec::new(), inputs: Default::default(),
         });
         world.run_system_once(fire_flame).unwrap();
         world.flush();
@@ -291,17 +298,13 @@ mod tests {
     /// Breaks if a puff stops falling off toward the tip of the cone.
     #[test]
     fn a_puff_hurts_more_close_up() {
-        use crate::common::weapon::DistanceScale;
-        let spec = FlameSpec {
-            ramp_up: Some(DistanceScale { near: 0.0, far: 2.0, scale: 1.25 }),
-            falloff: Some(DistanceScale { near: 2.0, far: 6.0, scale: 0.5 }),
-            ..SPEC
-        };
+        let damage = Formula::parse("=7 * lerp(1.25, 0.5, clamp(distance / 6, 0, 1))").unwrap();
+        let spec = FlameSpec { damage, ..SPEC };
         let hurt = |away: f32| {
             let mut world = a_world();
             let shooter = a_shooter(&mut world);
             a_body(&mut world, away, 0.0);
-            world.write_message(WeaponActionFired { shooter, button: crate::game::weapon::Button::Primary, action: WeaponAction::Flame(spec), weapon: None, critical: false });
+            world.write_message(WeaponActionFired { shooter, button: crate::game::weapon::Button::Primary, action: WeaponAction::Flame(spec), weapon: None, critical: false , spread: Vec::new(), inputs: Default::default()});
             world.run_system_once(fire_flame).unwrap();
             asked_for(&mut world)[0].amount
         };
@@ -365,7 +368,7 @@ mod tests {
                 (apex - origin).length() < 1e-4,
                 "the apex is at {apex}, not on the eye at {origin}"
             );
-            let far = origin + *direction * spec.range_m;
+            let far = origin + *direction * spec.range_m.get();
             assert!(
                 (base - far).length() < 1e-4,
                 "the base is at {base}, not down the barrel at {far}"
@@ -376,12 +379,12 @@ mod tests {
     #[test]
     fn the_drawn_cone_is_as_wide_as_the_traced_one() {
         let (cone, _) = flame_cone(Vec3::ZERO, Dir3::NEG_Z, &SPEC);
-        let edge = Vec3::NEG_Z * SPEC.range_m + Vec3::X * cone.radius;
+        let edge = Vec3::NEG_Z * SPEC.range_m.get() + Vec3::X * cone.radius;
         assert!(
-            (edge.angle_between(Vec3::NEG_Z) - SPEC.spread).abs() < 1e-5,
+            (edge.angle_between(Vec3::NEG_Z) - SPEC.spread.radians()).abs() < 1e-5,
             "the drawn rim is {} rad off the axis, not {}",
             edge.angle_between(Vec3::NEG_Z),
-            SPEC.spread
+            SPEC.spread.radians()
         );
     }
 
@@ -396,11 +399,11 @@ mod tests {
         let asked = asked_for(&mut world);
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert_eq!(asked[0].target, target);
-        assert_eq!(asked[0].amount, SPEC.damage);
+        assert_eq!(asked[0].amount, SPEC.damage.get() as u32);
         assert_eq!(asked[0].source, DamageSource::Player(PlayerId(1)));
 
         let burning = world.get::<Burning>(target).expect("it did not catch fire");
-        assert_eq!(burning.remaining_s, SPEC.afterburn_duration_s);
+        assert_eq!(burning.remaining_s, SPEC.afterburn_duration_s.get());
         assert_eq!(burning.source, DamageSource::Player(PlayerId(1)));
     }
 
@@ -440,7 +443,7 @@ mod tests {
     fn a_body_past_the_range_is_not_caught() {
         let mut world = a_world();
         let shooter = a_shooter(&mut world);
-        a_body(&mut world, SPEC.range_m + 4.0, 0.0);
+        a_body(&mut world, SPEC.range_m.get() + 4.0, 0.0);
 
         puff(&mut world, shooter);
         assert!(asked_for(&mut world).is_empty(), "the flame reached past its range");
@@ -488,12 +491,12 @@ mod tests {
             world.flush();
         }
         let half_spent = world.get::<Burning>(target).unwrap().remaining_s;
-        assert!(half_spent < SPEC.afterburn_duration_s);
+        assert!(half_spent < SPEC.afterburn_duration_s.get());
 
         puff(&mut world, shooter);
         assert_eq!(
             world.get::<Burning>(target).unwrap().remaining_s,
-            SPEC.afterburn_duration_s,
+            SPEC.afterburn_duration_s.get(),
             "the second puff did not reset the fire"
         );
     }
@@ -514,11 +517,11 @@ mod tests {
         let ticks = asked_for(&mut world);
         assert_eq!(
             ticks.len() as f32,
-            SPEC.afterburn_duration_s / SPEC.afterburn_interval_s,
+            SPEC.afterburn_duration_s.get() / SPEC.afterburn_interval_s.get(),
             "{} ticks",
             ticks.len()
         );
-        assert!(ticks.iter().all(|tick| tick.amount == SPEC.afterburn_damage));
+        assert!(ticks.iter().all(|tick| tick.amount == SPEC.afterburn_damage.get()));
         assert!(
             ticks.iter().all(|tick| tick.source == DamageSource::Player(PlayerId(2))),
             "afterburn was not credited to whoever lit it"

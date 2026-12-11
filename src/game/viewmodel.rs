@@ -328,14 +328,21 @@ fn place_the_viewmodel(
     catalog: Option<Res<WeaponCatalog>>,
     rechamber: Option<Res<Rechamber>>,
     held: Query<
-        (Entity, &HeldModel, &Skeleton, Option<(&Sights, &crate::common::weapon::Equipped)>, Option<&crate::common::weapon::Ammo>),
+        (
+            Entity,
+            &HeldModel,
+            &Skeleton,
+            Option<(&Sights, &crate::common::weapon::Equipped)>,
+            Option<&crate::common::weapon::Ammo>,
+            Option<&crate::game::spin::BarrelTurn>,
+        ),
         Viewed,
     >,
     mut views: Query<(&mut Viewmodel, &ClipStack)>,
     cameras: Query<(&Camera, &Projection, &Children, &ChildOf), With<ViewmodelCamera>>,
     mut parts: Query<(&mut Transform, Option<&OnPropBone>), With<ViewmodelPart>>,
 ) {
-    let Ok((body, held, skeleton, sights, ammo)) = held.single() else { return };
+    let Ok((body, held, skeleton, sights, ammo, turned)) = held.single() else { return };
     let loaded = crate::game::held::loaded(catalog.as_deref(), held.showing().0, ammo);
     let spec = held.viewmodel();
     let raised = sights.zip(catalog.as_deref()).map_or(0.0, |((sights, equipped), catalog)| {
@@ -361,7 +368,7 @@ fn place_the_viewmodel(
         if viewmodel.grips != grips {
             viewmodel.grips = grips;
         }
-        let deltas = held.rig().drawn_deltas(stack, &clips, loaded);
+        let deltas = held.rig().drawn_deltas(stack, &clips, loaded, turned.map_or(0.0, |turned| turned.0));
         for child in children.iter() {
             let Ok((mut transform, bone)) = parts.get_mut(child) else { continue };
             let wanted = place_part(placed, &deltas, bone);

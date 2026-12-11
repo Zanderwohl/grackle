@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use strum_macros::EnumIter;
 
 use crate::common::class::Class;
+use crate::common::field::Radians;
+use crate::common::formula::Formula;
 use crate::common::flame::FlameSpec;
 use crate::common::projectile::ProjectileSpec;
 
@@ -44,27 +46,27 @@ impl WeaponId {
 pub struct HitscanSpec {
     #[serde(rename = "range")]
     #[reflect(@Unit::Meters)]
-    pub range_m: f32,
-    pub damage: u32,
-    pub headshot_multiplier: u32,
+    pub range_m: Formula<f32>,
+    /// Per pellet, reading `distance`: meters from the eye to the hit.
+    pub damage: Formula<f32>,
+    pub headshot_multiplier: Formula<u32>,
     /// Meters per second of corpse shove, per point of damage.
     #[reflect(@Unit::MetersPerSecondPerDamage)]
-    pub shove_per_damage: f32,
+    pub shove_per_damage: Formula<f32>,
     #[serde(rename = "shove_radius")]
     #[reflect(@Unit::Meters)]
-    pub shove_radius_m: f32,
+    pub shove_radius_m: Formula<f32>,
+    /// Added to each pellet's direction, in meters across per meter ahead; resolved per pellet,
+    /// so `=random_circle(0.05)` scatters them.
+    #[serde(default, skip_serializing_if = "Formula::is_default")]
+    #[reflect(@Unit::Ratio)]
+    pub spread: Formula<Vec2>,
     /// `None` is one bullet down the aim.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pellets: Option<PelletGrid>,
     /// Thrown at the body only by the shot that kills it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kill_shove: Option<KillShoveSpec>,
-    /// More damage close up: `scale` times it at `near`, rising to full at `far`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ramp_up: Option<DistanceScale>,
-    /// Less damage far off: full at `near`, falling to `scale` times it at `far`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub falloff: Option<DistanceScale>,
     /// How the shot is drawn. Required in the file, so every hitscan weapon says.
     pub trail: HitscanTrail,
 }
@@ -84,57 +86,16 @@ pub enum HitscanTrail {
 impl Default for HitscanSpec {
     fn default() -> Self {
         Self {
-            range_m: 100.0,
-            damage: 10,
-            headshot_multiplier: 1,
-            shove_per_damage: 0.15,
-            shove_radius_m: 0.3,
+            range_m: Formula::of(100.0),
+            damage: Formula::of(10.0),
+            headshot_multiplier: Formula::of(1),
+            shove_per_damage: Formula::of(0.15),
+            shove_radius_m: Formula::of(0.3),
+            spread: Formula::default(),
             pellets: None,
             kill_shove: None,
-            ramp_up: None,
-            falloff: None,
             trail: HitscanTrail::Streak,
         }
-    }
-}
-
-/// A straight line in damage over distance from the shooter, flat beyond either end.
-#[derive(Clone, Copy, Debug, PartialEq, Reflect, Serialize, Deserialize)]
-#[reflect(Default)]
-pub struct DistanceScale {
-    /// Meters.
-    #[reflect(@Unit::Meters)]
-    pub near: f32,
-    #[reflect(@Unit::Meters)]
-    pub far: f32,
-    #[reflect(@Unit::Times)]
-    pub scale: f32,
-}
-
-/// What the weapon editor starts a new one from.
-impl Default for DistanceScale {
-    fn default() -> Self {
-        // Flat until edited, so turning one on changes nothing by itself.
-        Self { near: 0.0, far: 10.0, scale: 1.0 }
-    }
-}
-
-impl DistanceScale {
-    /// 0 at or before `near`, 1 at or past `far`.
-    fn along(&self, distance: f32) -> f32 {
-        ((distance - self.near) / (self.far - self.near).max(1e-3)).clamp(0.0, 1.0)
-    }
-}
-
-pub fn distance_scale(ramp_up: Option<DistanceScale>, falloff: Option<DistanceScale>, distance: f32) -> f32 {
-    let ramp = ramp_up.map_or(1.0, |line| line.scale + (1.0 - line.scale) * line.along(distance));
-    let fall = falloff.map_or(1.0, |line| 1.0 + (line.scale - 1.0) * line.along(distance));
-    ramp * fall
-}
-
-impl HitscanSpec {
-    pub fn scale_at(&self, distance: f32) -> f32 {
-        distance_scale(self.ramp_up, self.falloff, distance)
     }
 }
 
@@ -143,22 +104,22 @@ impl HitscanSpec {
 pub struct KillShoveSpec {
     /// Meters per second along the aim, at the hit.
     #[reflect(@Unit::MetersPerSecond)]
-    pub speed: f32,
+    pub speed: Formula<f32>,
     /// Up on top of `speed`, in meters per second, so the body leaves the floor
     /// rather than sliding along it.
     #[serde(default)]
     #[reflect(@Unit::MetersPerSecond)]
-    pub lift: f32,
+    pub lift: Formula<f32>,
     /// Wide enough to take in most of the body, so it goes as one.
     #[serde(rename = "radius")]
     #[reflect(@Unit::Meters)]
-    pub radius_m: f32,
+    pub radius_m: Formula<f32>,
 }
 
 /// What the weapon editor starts a new one from.
 impl Default for KillShoveSpec {
     fn default() -> Self {
-        Self { speed: 10.0, lift: 3.0, radius_m: 1.2 }
+        Self { speed: Formula::of(10.0), lift: Formula::of(3.0), radius_m: Formula::of(1.2) }
     }
 }
 
@@ -172,13 +133,13 @@ pub struct PelletGrid {
     /// Meters traveled per meter of pattern width, corner pellet to corner
     /// pellet: 30 is a square one meter wide at thirty meters.
     #[reflect(@Unit::Ratio)]
-    pub spread: f32,
+    pub spread: Formula<f32>,
 }
 
 /// What the weapon editor starts a new one from.
 impl Default for PelletGrid {
     fn default() -> Self {
-        Self { across: 3, spread: 30.0 }
+        Self { across: 3, spread: Formula::of(30.0) }
     }
 }
 
@@ -186,7 +147,7 @@ impl PelletGrid {
     /// Each pellet's offset from the aim, in meters across per meter ahead.
     pub fn offsets(&self) -> Vec<Vec2> {
         let across = self.across.max(1);
-        let width = if across > 1 && self.spread > 0.0 { 1.0 / self.spread } else { 0.0 };
+        let width = if across > 1 && self.spread.get() > 0.0 { 1.0 / self.spread.get() } else { 0.0 };
         let step = if across > 1 { width / (across - 1) as f32 } else { 0.0 };
         let start = -width / 2.0;
         (0..across)
@@ -205,18 +166,18 @@ impl PelletGrid {
 pub struct AirblastSpec {
     /// Meters from the eye.
     #[reflect(@Unit::Meters)]
-    pub range: f32,
+    pub range: Formula<f32>,
     /// Half-angle, radians.
     #[reflect(@Unit::Radians)]
-    pub spread: f32,
+    pub spread: Formula<Radians>,
     /// Meters per second given to a body it may hurt, along the aim.
     #[serde(default)]
     #[reflect(@Unit::MetersPerSecond)]
-    pub push: f32,
+    pub push: Formula<f32>,
     /// Meters per second up on top of `push`, so a body on the floor leaves it.
     #[serde(default)]
     #[reflect(@Unit::MetersPerSecond)]
-    pub lift: f32,
+    pub lift: Formula<f32>,
     /// Whether a projectile somebody hostile fired is turned back along the aim and becomes
     /// the airblaster's.
     #[serde(default)]
@@ -224,7 +185,7 @@ pub struct AirblastSpec {
     /// Times its speed, a reflected projectile leaves at.
     #[serde(default = "one")]
     #[reflect(@Unit::Times)]
-    pub reflect_speed: f32,
+    pub reflect_speed: Formula<f32>,
     /// Whether a burning teammate in the cone is put out.
     #[serde(default)]
     pub extinguish: bool,
@@ -234,12 +195,12 @@ pub struct AirblastSpec {
 impl Default for AirblastSpec {
     fn default() -> Self {
         Self {
-            range: 5.0,
-            spread: 0.5,
-            push: 9.0,
-            lift: 4.0,
+            range: Formula::of(5.0),
+            spread: Formula::of(Radians(0.5)),
+            push: Formula::of(9.0),
+            lift: Formula::of(4.0),
             reflect: true,
-            reflect_speed: 1.0,
+            reflect_speed: Formula::of(1.0),
             extinguish: true,
         }
     }
@@ -251,40 +212,40 @@ impl Default for AirblastSpec {
 pub struct MeleeSpec {
     /// Meters from the eye.
     #[reflect(@Unit::Meters)]
-    pub range: f32,
-    pub damage: u32,
+    pub range: Formula<f32>,
+    pub damage: Formula<u32>,
     /// Meters across the swing at full range, so a hit need not be dead on the crosshair.
     #[serde(default = "MeleeSpec::default_width")]
     #[reflect(@Unit::Meters)]
-    pub width: f32,
+    pub width: Formula<f32>,
     /// Meters per second of corpse shove, per point of damage.
     #[serde(default = "MeleeSpec::default_shove")]
     #[reflect(@Unit::MetersPerSecondPerDamage)]
-    pub shove_per_damage: f32,
+    pub shove_per_damage: Formula<f32>,
     /// Thrown at the body, away from the swing, only by the hit that kills it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kill_shove: Option<KillShoveSpec>,
 }
 
 impl MeleeSpec {
-    fn default_width() -> f32 {
-        0.6
+    fn default_width() -> Formula<f32> {
+        Formula::of(0.6)
     }
 
-    fn default_shove() -> f32 {
-        0.1
+    fn default_shove() -> Formula<f32> {
+        Formula::of(0.1)
     }
 }
 
 /// What the weapon editor starts a new one from.
 impl Default for MeleeSpec {
     fn default() -> Self {
-        Self { range: 2.0, damage: 35, width: Self::default_width(), shove_per_damage: Self::default_shove(), kill_shove: None }
+        Self { range: Formula::of(2.0), damage: Formula::of(35), width: Self::default_width(), shove_per_damage: Self::default_shove(), kill_shove: None }
     }
 }
 
-fn one() -> f32 {
-    1.0
+fn one() -> Formula<f32> {
+    Formula::of(1.0)
 }
 
 /// Stub.
@@ -352,6 +313,42 @@ impl Default for ScopeSpec {
     }
 }
 
+/// Barrels that must spin up before the weapon fires, as a minigun's: see
+/// [`crate::game::spin`]. Holding the primary spins them and fires once they are up; a
+/// [`WeaponAction::Spin`] button spins them without firing.
+#[derive(Clone, Copy, Debug, PartialEq, Reflect, Serialize, Deserialize)]
+#[reflect(Default)]
+pub struct RevSpec {
+    /// From still to full speed.
+    #[reflect(@Unit::Seconds)]
+    pub up: f32,
+    /// From full speed to still.
+    #[reflect(@Unit::Seconds)]
+    pub down: f32,
+    /// Share of the usual move speed while the barrels turn at all, as TF2's heavy walks.
+    #[serde(default = "RevSpec::full_walk")]
+    #[reflect(@Unit::Fraction)]
+    pub walk: f32,
+}
+
+impl RevSpec {
+    fn full_walk() -> f32 {
+        1.0
+    }
+
+    /// What [`crate::game::player::step`] multiplies the move speed by.
+    pub fn slowed(&self, speed: f32) -> f32 {
+        if speed > 0.0 { self.walk.clamp(0.0, 1.0) } else { 1.0 }
+    }
+}
+
+/// What the weapon editor starts a new one from.
+impl Default for RevSpec {
+    fn default() -> Self {
+        Self { up: 0.9, down: 0.5, walk: 0.5 }
+    }
+}
+
 /// What a number in a weapon's spec is measured in, stated on the field with
 /// `#[reflect(@Unit::...)]` so the weapon editor shows and steps it right.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
@@ -389,6 +386,8 @@ pub enum WeaponAction {
     HealBeam(HealBeamSpec),
     Invulnerable(InvulnSpec),
     Scope(ScopeSpec),
+    /// Spins the weapon's [`RevSpec`] barrels while the button is down, firing nothing.
+    Spin,
     /// A variant rather than `Option<WeaponAction>`: a weapon with no
     /// secondary is an ordinary weapon, not one with something missing.
     None,
@@ -405,8 +404,15 @@ impl WeaponAction {
                 | WeaponAction::Airblast(_)
                 | WeaponAction::Melee(_)
                 | WeaponAction::Scope(_)
+                | WeaponAction::Spin
                 | WeaponAction::None
         )
+    }
+
+    /// Whether a press writes a [`crate::game::weapon::WeaponActionFired`]: not for nothing, a
+    /// scope or a spin, which predicted systems answer on every machine.
+    pub fn fires(&self) -> bool {
+        !matches!(self, WeaponAction::None | WeaponAction::Scope(_) | WeaponAction::Spin)
     }
 }
 
@@ -419,19 +425,19 @@ pub enum Cadence {
     Semi {
         #[serde(default)]
         #[reflect(@Unit::Seconds)]
-        interval: f32,
+        interval: Formula<f32>,
     },
     /// Shots while held, `interval` seconds apart.
     Automatic {
         #[reflect(@Unit::Seconds)]
-        interval: f32,
+        interval: Formula<f32>,
     },
 }
 
 impl Cadence {
     pub fn interval(self) -> f32 {
         match self {
-            Cadence::Semi { interval } | Cadence::Automatic { interval } => interval,
+            Cadence::Semi { interval } | Cadence::Automatic { interval } => interval.get(),
         }
     }
 }
@@ -463,7 +469,7 @@ pub struct Mounted {
 impl Mounted {
     pub const EMPTY: Self = Self {
         action: WeaponAction::None,
-        cadence: Cadence::Semi { interval: 0.0 },
+        cadence: Cadence::Semi { interval: Formula::of(0.0) },
         cost: Cost::Free,
     };
 }
@@ -529,6 +535,7 @@ pub struct Weapon {
     #[serde(default)]
     pub scoped_primary: Option<Mounted>,
     pub magazine: Magazine,
+    pub rev: Option<RevSpec>,
 }
 
 impl Weapon {
@@ -546,6 +553,7 @@ impl Weapon {
             secondary: Mounted::EMPTY,
             scoped_primary: None,
             magazine: Magazine::BOTTOMLESS,
+            rev: None,
         }
     }
 

@@ -1,0 +1,523 @@
+name_key = "weapon.names.minigun"
+next_id = 13
+
+[[features]]
+id = 0
+name = "Housing"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [
+    0.14,
+    0.14,
+    0.35,
+]
+
+[features.op.placement]
+origin = [
+    0,
+    0,
+    0.25,
+]
+rotation = [
+    0,
+    0,
+    0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.16,
+    0.16,
+    0.17,
+]
+
+[[features]]
+id = 1
+name = "Barrel 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.012
+height = 0.7
+
+[features.op.placement]
+origin = [
+    0.035,
+    0.0,
+    -0.275,
+]
+rotation = [
+    -1.5707963,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.42,
+    0.42,
+    0.44,
+]
+
+[[features]]
+id = 2
+name = "Barrel 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.012
+height = 0.7
+
+[features.op.placement]
+origin = [
+    0.0175,
+    0.0303109,
+    -0.275,
+]
+rotation = [
+    -1.5707963,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.42,
+    0.42,
+    0.44,
+]
+
+[[features]]
+id = 3
+name = "Barrel 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.012
+height = 0.7
+
+[features.op.placement]
+origin = [
+    -0.0175,
+    0.0303109,
+    -0.275,
+]
+rotation = [
+    -1.5707963,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.42,
+    0.42,
+    0.44,
+]
+
+[[features]]
+id = 4
+name = "Barrel 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.012
+height = 0.7
+
+[features.op.placement]
+origin = [
+    -0.035,
+    0.0,
+    -0.275,
+]
+rotation = [
+    -1.5707963,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.42,
+    0.42,
+    0.44,
+]
+
+[[features]]
+id = 5
+name = "Barrel 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.012
+height = 0.7
+
+[features.op.placement]
+origin = [
+    -0.0175,
+    -0.0303109,
+    -0.275,
+]
+rotation = [
+    -1.5707963,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.42,
+    0.42,
+    0.44,
+]
+
+[[features]]
+id = 6
+name = "Barrel 6"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.012
+height = 0.7
+
+[features.op.placement]
+origin = [
+    0.0175,
+    -0.0303109,
+    -0.275,
+]
+rotation = [
+    -1.5707963,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.42,
+    0.42,
+    0.44,
+]
+
+[[features]]
+id = 7
+name = "Middle ring"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.052
+height = 0.025
+
+[features.op.placement]
+origin = [
+    0,
+    0,
+    -0.25,
+]
+rotation = [
+    -1.5707963,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.16,
+    0.16,
+    0.17,
+]
+
+[[features]]
+id = 8
+name = "Front ring"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.052
+height = 0.025
+
+[features.op.placement]
+origin = [
+    0,
+    0,
+    -0.6,
+]
+rotation = [
+    -1.5707963,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.16,
+    0.16,
+    0.17,
+]
+
+[[features]]
+id = 9
+name = "Rear handle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [
+    0.03,
+    0.12,
+    0.035,
+]
+
+[features.op.placement]
+origin = [
+    0,
+    -0.11,
+    0.401,
+]
+rotation = [
+    0,
+    0,
+    0,
+]
+
+[features.op.surface]
+style = "plastic"
+tint = [
+    0.1,
+    0.09,
+    0.08,
+]
+
+[[features]]
+id = 10
+name = "Side handle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [
+    0.03,
+    0.035,
+    0.11,
+]
+
+[features.op.placement]
+origin = [
+    -0.115,
+    -0.1,
+    0.22,
+]
+rotation = [
+    0,
+    0,
+    0,
+]
+
+[features.op.surface]
+style = "plastic"
+tint = [
+    0.1,
+    0.09,
+    0.08,
+]
+
+[[features]]
+id = 11
+name = "Side strut"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [
+    0.05,
+    0.025,
+    0.025,
+]
+
+[features.op.placement]
+origin = [
+    -0.09,
+    -0.06,
+    0.22,
+]
+rotation = [
+    0,
+    0,
+    0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.16,
+    0.16,
+    0.17,
+]
+
+[[features]]
+id = 12
+name = "Ammo box"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [
+    0.1,
+    0.12,
+    0.16,
+]
+
+[features.op.placement]
+origin = [
+    0.12,
+    -0.02,
+    0.27,
+]
+rotation = [
+    0,
+    0,
+    0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.25,
+    0.28,
+    0.18,
+]
+
+[hold]
+grip = [
+    0.0,
+    -0.11,
+    0.401,
+]
+grip_rotation = [
+    -1.6580628,
+    1.6755161,
+    -1.7976891,
+]
+support = [
+    -0.115,
+    -0.1,
+    0.22,
+]
+support_rotation = [
+    -3.281219,
+    0.0872665,
+    -1.4486233,
+]
+two_handed = true
+carry = [
+    0.15,
+    -0.1,
+    -0.8,
+]
+carry_rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[viewmodel]
+across = [
+    0.58,
+    -0.58,
+]
+depth = 0.45
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[muzzle]
+at = [
+    0.0,
+    0.0,
+    -0.64,
+]
+
+[muzzle.flash]
+enabled = true
+length = 0.25
+radius = 0.12
+base = 0.04
+seconds = 0.05
+
+[[bones]]
+name = "barrels"
+pivot = [
+    0.0,
+    0.0,
+    0.0,
+]
+parts = [1, 2, 3, 4, 5, 6, 7, 8]
+spins = 6.0

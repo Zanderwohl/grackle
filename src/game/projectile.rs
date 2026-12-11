@@ -22,6 +22,8 @@ use serde::{Deserialize, Serialize};
 use crate::common::app_mode::AppMode;
 use crate::common::class::Stance;
 use crate::common::damage::{DamageSource, Explosion, PlayerId};
+use crate::common::formula::ShotInputs;
+use crate::game::shot_random::ShotRandom;
 use crate::common::hitbox::Hitboxes;
 use crate::common::hitscan::trace;
 use crate::common::movement_rules::MovementRules;
@@ -76,6 +78,10 @@ pub struct Projectile {
     #[serde(skip)]
     #[reflect(ignore)]
     pub critical: bool,
+    /// What its shot's formulas read, for its damage at the blast's distance. Not sent.
+    #[serde(skip)]
+    #[reflect(ignore)]
+    pub inputs: ShotInputs,
     pub velocity: Vec3,
     /// Where it was fired or last reflected from, which its blast's distance is measured from
     /// once the shooter is gone.
@@ -151,6 +157,7 @@ impl Plugin for ProjectilePlugin {
         crate::common::net::ensure_sets(app);
         crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Play));
         crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Weapon));
+        app.init_resource::<crate::game::shot_random::ShotRandom>();
         app
             // In `Deal`: `explode` turns these `Explosion`s into `Damage` in the
             // same tick.
@@ -192,12 +199,13 @@ pub fn launch(
     shooter: Option<Entity>,
     weapon: Option<crate::common::weapon::WeaponId>,
     critical: bool,
+    inputs: ShotInputs,
 ) -> Entity {
     commands
         .spawn((
-            Projectile { weapon, critical, ..fired(spec, from, direction, owner, shooter) },
+            Projectile { weapon, critical, inputs, ..fired(spec, from, direction, owner, shooter) },
             PhysicsBody::at(from),
-            Transform::from_translation(from).with_scale(Vec3::splat(spec.radius)),
+            Transform::from_translation(from).with_scale(Vec3::splat(spec.radius.get())),
             Visibility::default(),
             Name::new("Projectile"),
         ))
@@ -211,7 +219,7 @@ pub fn muzzle(center: Vec3, stance: Stance, player: &Player) -> Vec3 {
 
 /// A projectile just fired along `direction`.
 pub fn fired(spec: ProjectileSpec, from: Vec3, direction: Dir3, owner: Option<PlayerId>, shooter: Option<Entity>) -> Projectile {
-    Projectile { spec, owner, shooter, weapon: None, reflected: false, critical: false, velocity: *direction * spec.initial_speed, launched: from, spin: 0.0, age: 0.0, bounces: 0 }
+    Projectile { spec, owner, shooter, weapon: None, reflected: false, critical: false, inputs: ShotInputs::default(), velocity: *direction * spec.initial_speed.get(), launched: from, spin: 0.0, age: 0.0, bounces: 0 }
 }
 
 /// Fires from the step's position, not the drawn one: an interpolated muzzle
@@ -227,8 +235,10 @@ pub fn fire_projectiles(
         let WeaponAction::Projectile(spec) = shot.action else { continue };
         let Ok((body, player, stance, id)) = shooters.get(shot.shooter) else { continue };
 
-        let direction = crate::game::hitscan::aim(player);
-        launch(&mut commands, spec, muzzle(body.current, *stance, player), direction, id.copied(), Some(shot.shooter), shot.weapon, shot.critical);
+        let spread = spec.spread.get();
+        let direction = Dir3::new(crate::game::hitscan::looking(player) * Vec3::new(spread.x, spread.y, -1.0))
+            .unwrap_or(crate::game::hitscan::aim(player));
+        launch(&mut commands, spec, muzzle(body.current, *stance, player), direction, id.copied(), Some(shot.shooter), shot.weapon, shot.critical, shot.inputs);
     }
 }
 
@@ -258,6 +268,7 @@ pub fn run_emitters(
             None,
             None,
             false,
+            ShotInputs::default(),
         );
     }
 }
@@ -271,6 +282,7 @@ pub fn step_projectiles(
     rules: Res<MovementRules>,
     mut projectiles: Query<(Entity, &mut Projectile, &mut PhysicsBody)>,
     bodies: Query<(Entity, &Hitboxes)>,
+    mut random: ResMut<ShotRandom>,
     mut blasts: MessageWriter<Explosion>,
 ) {
     let dt = time.delta_secs();
@@ -292,13 +304,16 @@ pub fn step_projectiles(
         if spec.detonates_on(ending) {
             // From where the shooter is now, as TF2 measures it.
             let from_shooter = shooter.and_then(|shooter| bodies.get(shooter).ok()).map_or(projectile.launched, |(_, boxes)| boxes.body.center).distance(position);
+            let base = spec.base_damage() as f32;
+            let at_distance = spec.damage.at_distance(&projectile.inputs, from_shooter, &mut random.stream(ShotRandom::shooter(projectile.owner.as_ref(), entity)));
             blasts.write(Explosion {
                 at: position,
-                radius: spec.explosion_radius,
-                damage: spec.damage,
-                at_edge: spec.splash_at_edge,
-                scale: spec.scale_at(from_shooter),
-                knockback: spec.knockback,
+                radius: spec.explosion_radius.get(),
+                damage: spec.base_damage(),
+                at_edge: spec.splash_at_edge.get(),
+                // `damage` reads as `base` for the shooter alone.
+                scale: if base > 0.0 { at_distance.max(0.0) / base } else { 1.0 },
+                knockback: spec.knockback.get(),
                 source: projectile.source(),
                 direct,
                 weapon: projectile.weapon,
@@ -325,7 +340,7 @@ pub fn advance(
     mut hits: impl FnMut(&Ray3d, f32) -> Option<crate::common::hitscan::Hit<Entity>>,
 ) -> (Vec3, Option<(Ending, Option<Entity>)>) {
     projectile.age += dt;
-    projectile.spin += projectile.spec.spin_rate * dt;
+    projectile.spin += projectile.spec.spin_rate.get() * dt;
 
     let spec = projectile.spec;
     let (velocity, step) = fly(projectile.velocity, &spec, gravity, dt);
@@ -365,13 +380,13 @@ pub fn advance(
         if projectile.bounces >= spec.max_bounces {
             // Stood off by its radius, so the blast's sight check does not
             // find the wall between it and everything.
-            position = contact + normal * spec.radius;
+            position = contact + normal * spec.radius.get();
             ending = Some((Ending::LastBounce, None));
             break;
         }
 
         projectile.bounces += 1;
-        projectile.velocity = bounce(projectile.velocity, normal, spec.restitution);
+        projectile.velocity = bounce(projectile.velocity, normal, spec.restitution.get());
         position = contact + normal * SKIN;
         // The rest of the step, along the new direction. Speed lost to the
         // bounce applies from next tick; the error is invisible.
@@ -379,7 +394,7 @@ pub fn advance(
     }
 
     // Checked after the move, so a fuse ending mid-tick still traveled.
-    if ending.is_none() && projectile.age >= spec.max_lifetime {
+    if ending.is_none() && projectile.age >= spec.max_lifetime.get() {
         ending = Some((Ending::Fuse, None));
     }
     (position, ending)
@@ -460,7 +475,7 @@ pub fn dress_projectiles(
         // From the spec: a replicated projectile never went through `launch`,
         // so its transform starts at unit scale. Only the scale: a whole new
         // transform draws it at the origin for a frame.
-        let scale = Vec3::splat(projectile.spec.radius);
+        let scale = Vec3::splat(projectile.spec.radius.get());
         match transform {
             Some(mut transform) => transform.scale = scale,
             None => {
@@ -579,6 +594,7 @@ mod tests {
                 spin: 0.0,
                 age: 0.0,
                 bounces: 0,
+                inputs: ShotInputs::default(),
                 weapon: None,
                 reflected: false,
                 critical: false,
@@ -589,7 +605,7 @@ mod tests {
 
         let scale = app.world().get::<Transform>(rocket).unwrap().scale;
         assert!(
-            scale.abs_diff_eq(Vec3::splat(spec.radius), 1e-6),
+            scale.abs_diff_eq(Vec3::splat(spec.radius.get()), 1e-6),
             "drawn at {scale} rather than its own radius"
         );
         assert!(app.world().get::<Mesh3d>(rocket).is_some(), "it was never dressed");
@@ -600,6 +616,7 @@ mod tests {
     #[test]
     fn a_projectile_turns_to_the_spin_it_carries() {
         let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
         let pipe = world
             .spawn((
                 Projectile {
@@ -611,6 +628,7 @@ mod tests {
                     spin: 1.1,
                     age: 0.0,
                     bounces: 0,
+                    inputs: ShotInputs::default(),
                     weapon: None,
                     reflected: false,
                     critical: false,
@@ -644,6 +662,7 @@ mod tests {
             spin: 0.0,
             age: 0.0,
             bounces: 0,
+            inputs: ShotInputs::default(),
             weapon: None,
             reflected: false,
             critical: false,
@@ -668,11 +687,12 @@ mod tests {
                     spec: ProjectileSpec::ROCKET,
                     owner: Some(PlayerId(owner)),
                     shooter: None,
-                    velocity: Vec3::NEG_Z * ProjectileSpec::ROCKET.initial_speed,
+                    velocity: Vec3::NEG_Z * ProjectileSpec::ROCKET.initial_speed.get(),
                     launched: Vec3::ZERO,
                     spin: 0.0,
                     age: 0.0,
                     bounces: 0,
+                    inputs: ShotInputs::default(),
                     weapon: None,
                     reflected: false,
                     critical: false,
@@ -691,6 +711,7 @@ mod tests {
         let eye = Vec3::new(0.0, 0.0, -0.5);
 
         let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
         world.insert_resource(ApparentMuzzle(Some(barrel)));
         world.spawn((LocalPlayer, PlayerId(1)));
         let ours = shot_by(&mut world, 1, eye);
@@ -725,7 +746,7 @@ mod tests {
         world.run_system_once(start_our_shots_at_the_muzzle).unwrap();
 
         let span = world.get::<FromTheMuzzle>(ours).unwrap().span;
-        let rocket = ProjectileSpec::ROCKET.initial_speed * MUZZLE_EASE;
+        let rocket = ProjectileSpec::ROCKET.initial_speed.get() * MUZZLE_EASE;
         assert!(span < rocket, "eased over {span} m, past the wall");
         assert!(span <= 1.6, "eased over {span} m with the wall 1.5 m away");
     }
@@ -734,6 +755,7 @@ mod tests {
     #[test]
     fn with_no_barrel_on_screen_a_shot_is_drawn_where_it_is() {
         let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
         world.insert_resource(ApparentMuzzle(None));
         world.spawn((LocalPlayer, PlayerId(1)));
         let ours = shot_by(&mut world, 1, Vec3::ZERO);
@@ -746,6 +768,7 @@ mod tests {
 
     fn a_world(rooms: &[Room]) -> World {
         let mut world = World::new();
+        world.init_resource::<crate::game::shot_random::ShotRandom>();
         let mut collision = CollisionWorld::default();
         collision.rebuild(rooms);
         world.insert_resource(collision);
@@ -788,6 +811,7 @@ mod tests {
             None,
             None,
             false,
+            ShotInputs::default(),
         );
         world.flush();
         entity
@@ -834,6 +858,7 @@ mod tests {
                 action: crate::common::weapon::WeaponAction::Projectile(ProjectileSpec::ROCKET),
                 weapon: None,
                 critical,
+                spread: Vec::new(), inputs: Default::default(),
             });
             world.run_system_once(fire_projectiles).unwrap();
             world.flush();
@@ -880,6 +905,7 @@ mod tests {
             Some(shooter),
             None,
             false,
+            ShotInputs::default(),
         );
         world.flush();
 
@@ -938,7 +964,7 @@ mod tests {
             Vec3::new(0.0, 0.2, -1.0),
         );
 
-        let fuse = (ProjectileSpec::PIPE_BOMB.max_lifetime * 64.0).ceil() as usize;
+        let fuse = (ProjectileSpec::PIPE_BOMB.max_lifetime.get() * 64.0).ceil() as usize;
         tick(&mut world, fuse - 2);
         assert!(blasts(&mut world).is_empty(), "it went off early");
 
@@ -953,7 +979,7 @@ mod tests {
         let mut world = a_world(&[]);
         let rocket = shoot(&mut world, ProjectileSpec::ROCKET, Vec3::ZERO, Vec3::NEG_Z);
 
-        tick(&mut world, (ProjectileSpec::ROCKET.max_lifetime * 64.0).ceil() as usize + 1);
+        tick(&mut world, (ProjectileSpec::ROCKET.max_lifetime.get() * 64.0).ceil() as usize + 1);
 
         assert!(world.get::<Projectile>(rocket).is_none(), "it is still out there");
         assert!(blasts(&mut world).is_empty(), "a rocket grew a fuse");

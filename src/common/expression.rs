@@ -86,6 +86,9 @@ pub fn message(error: &Error) -> String {
         ErrorKind::ArgCount { expected: Arity::Exactly(n), found } => {
             get!("expression.error.arg_count", "expected", n, "found", found)
         }
+        ErrorKind::ArgCount { expected: Arity::Between(lo, hi), found } => {
+            get!("expression.error.arg_count_between", "lo", lo, "hi", hi, "found", found)
+        }
         ErrorKind::ArgCount { expected: Arity::AtLeast(n), found } => {
             get!("expression.error.arg_count_at_least", "expected", n, "found", found)
         }
@@ -112,6 +115,8 @@ pub fn message(error: &Error) -> String {
         ErrorKind::NotFinite => get!("expression.error.not_finite"),
         ErrorKind::TooManySteps => get!("expression.error.too_many_steps"),
         ErrorKind::TextTooLong => get!("expression.error.text_too_long"),
+        ErrorKind::NoRandom => get!("expression.error.no_random"),
+        ErrorKind::BadRandom => get!("expression.error.bad_random"),
     }
 }
 
@@ -131,7 +136,7 @@ mod tests {
         let fails = [
             "=1 +", "=nope", "=(1, 2, 3, 4, 5)", "=((1, 2), (1, 2))", "=3.x", "=(1, 2).w", "=sin(1, 2)",
             "=min()", "=1 + true", "=(1, 2).", "=\"a", "=1 < 2 < 3", "=1 2", "=sin", "=1 / 0", "=if true 1",
-            "=`open", "=``", "=nope[1.5]", "=nope[1", "=(1, 2)[0]",
+            "=`open", "=``", "=nope[1.5]", "=nope[1", "=(1, 2)[0]", "=random()", "=random(1)",
         ];
         let empty = birdbrain::Inputs::default();
         for source in fails {

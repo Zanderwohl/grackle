@@ -546,14 +546,14 @@ fn aim_the_jets(
         let from = effect_origin(body, player, *stance, held, ours || watched, view.as_deref(), apparent.as_deref());
         let direction = aim(player);
         // From where the flames start, which can be around a corner from the eye.
-        let reach = world.ray_distance(&Ray3d::new(from, direction), spec.range_m).unwrap_or(spec.range_m);
+        let reach = world.ray_distance(&Ray3d::new(from, direction), spec.range_m.get()).unwrap_or(spec.range_m.get());
 
         transform.translation = from;
         properties.set("direction", Vec3::from(direction).into());
         properties.set("carry", player.velocity.into());
-        properties.set("sideways", (SPEED * spec.spread.tan() * SIDEWAYS_SHARE).into());
-        properties.set("straight", straight_seconds(spec.range_m, reach).into());
-        properties.set("brake", brake(spec.range_m).into());
+        properties.set("sideways", (SPEED * spec.spread.radians().tan() * SIDEWAYS_SHARE).into());
+        properties.set("straight", straight_seconds(spec.range_m.get(), reach).into());
+        properties.set("brake", brake(spec.range_m.get()).into());
     }
 }
 
@@ -741,7 +741,7 @@ fn warm_up_the_flames(mut commands: Commands, look: Res<FlameLook>) {
     for effect in [&look.effect, &look.afterburn, &look.corpse] {
         let mut properties = EffectProperties::default();
         properties.set("straight", 0.2.into());
-        properties.set("brake", brake(FlameSpec::FLAMETHROWER.range_m).into());
+        properties.set("brake", brake(FlameSpec::FLAMETHROWER.range_m.get()).into());
         commands.spawn((
             WarmUp,
             ParticleEffect::new(effect.clone()),
@@ -792,7 +792,7 @@ mod tests {
     /// quarters down the cone, or stops drifting short of or past its end.
     #[test]
     fn a_flame_flies_straight_for_three_quarters_and_drifts_to_the_end() {
-        let range = FlameSpec::FLAMETHROWER.range_m;
+        let range = FlameSpec::FLAMETHROWER.range_m.get();
         let straight = straight_seconds(range, range) * SPEED;
         assert!((straight - range * 0.75).abs() < 1.0e-4, "straight for {straight} m");
         // Exponential braking from `SPEED` covers `SPEED / brake` meters.
@@ -804,7 +804,7 @@ mod tests {
     /// coming to rest at it.
     #[test]
     fn a_flame_at_a_wall_rises_short_of_it() {
-        let range = FlameSpec::FLAMETHROWER.range_m;
+        let range = FlameSpec::FLAMETHROWER.range_m.get();
         let wall = 3.0;
         let rests = straight_seconds(range, wall) * SPEED + SPEED / brake(range);
         assert!((rests - wall).abs() < 1.0e-4, "rests at {rests} m");

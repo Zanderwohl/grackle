@@ -237,7 +237,7 @@ impl Cause {
     }
 }
 
-/// Replaces any ramp-up or falloff by distance.
+/// Times the damage at `formula::REFERENCE_DISTANCE`, whatever the hit's distance.
 pub const CRIT_MULTIPLIER: f32 = 3.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

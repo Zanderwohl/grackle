@@ -176,6 +176,7 @@ pub fn rename_in_pack(pack: &Path, renames: &[(String, String)]) -> Result<bool,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::formula::Formula;
     use crate::common::weapon::WeaponAction;
 
     fn shipped(key: &str) -> (String, WeaponEntry) {
@@ -215,8 +216,8 @@ mod tests {
         let WeaponAction::Projectile(spec) = &mut entry.primary.action else {
             panic!("the rocket launcher fires a projectile");
         };
-        spec.damage = 95;
-        spec.initial_speed = 21.5;
+        spec.damage = Formula::of(95.0);
+        spec.initial_speed = Formula::of(21.5);
         let written = rewrite(&text, &entry).expect("rewrites");
 
         assert_eq!(changed_lines(&text, &written), 1, "{written}");

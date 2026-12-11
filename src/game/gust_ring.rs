@@ -226,8 +226,8 @@ fn ring_properties(spec: &AirblastSpec, toward: Dir3, carry: Vec3) -> EffectProp
     properties.set("direction", Vec3::from(toward).into());
     properties.set("right", right.into());
     properties.set("up", up.into());
-    properties.set("widen", (spec.spread.tan() * REACH).into());
-    properties.set("brake", brake(spec.range).into());
+    properties.set("widen", (spec.spread.radians().tan() * REACH).into());
+    properties.set("brake", brake(spec.range.get()).into());
     properties.set("carry", carry.into());
     properties
 }

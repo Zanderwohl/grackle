@@ -13,7 +13,7 @@ use bevy::prelude::*;
 use crate::common::damage::PlayerId;
 use crate::common::effects::Effect;
 use crate::common::net::{NetRole, NetSystems};
-use crate::common::weapon::{Ammo, AmmoState, Cadence, Equipped, WeaponAction, WeaponCatalog, WeaponId};
+use crate::common::weapon::{Ammo, AmmoState, Cadence, Equipped, WeaponCatalog, WeaponId};
 use crate::game::condition::Condition;
 use crate::game::held::{perform_weapon_clips, HeldModel, Performance, WeaponClip};
 use crate::game::player::{LocalPlayer, Watched};
@@ -94,7 +94,7 @@ fn guess_our_shots(
     paused: Option<Res<crate::game::pause_menu::MouseHeld>>,
     selection: Option<Res<crate::game::weapon_select::WeaponSelection>>,
     catalog: Res<WeaponCatalog>,
-    ours: Option<Single<(Entity, &Equipped, &Ammo, &Condition, Option<&crate::game::sights::Sights>), With<LocalPlayer>>>,
+    ours: Option<Single<(Entity, &Equipped, &Ammo, &Condition, Option<&crate::game::sights::Sights>, Option<&crate::game::spin::Spin>), With<LocalPlayer>>>,
     mut cooldown: Local<[f32; 2]>,
     // The replicated state last guessed from, and what our guesses left of it.
     mut guessed: Local<Option<(WeaponId, AmmoState, AmmoState)>>,
@@ -108,7 +108,7 @@ fn guess_our_shots(
     }
     drawing.1 = (drawing.1 - time.delta_secs()).max(0.0);
     let Some(ours) = ours else { return };
-    let (body, equipped, ammo, condition, sights) = ours.into_inner();
+    let (body, equipped, ammo, condition, sights, spin) = ours.into_inner();
     if paused.is_some_and(|held| held.any())
         || selection.is_some_and(|selection| selection.holds_the_buttons())
         || !condition.may_fire()
@@ -134,9 +134,10 @@ fn guess_our_shots(
     };
 
     for (button, mouse) in [(Button::Primary, crate::common::keybind::Action::Fire), (Button::Secondary, crate::common::keybind::Action::AltFire)] {
-        // Predicted, so current.
+        // `Sights` and `Spin` are predicted, so current.
         let mounted = sights.map_or_else(|| button.of(weapon), |sights| sights.mounted(weapon, button));
-        if matches!(mounted.action, WeaponAction::None | WeaponAction::Scope(_)) {
+        let spinning = button == Button::Secondary || spin.copied().unwrap_or_default().lets_fire(weapon);
+        if !mounted.action.fires() || !spinning {
             continue;
         }
         let index = button as usize;
@@ -184,6 +185,9 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
+
+    use crate::common::formula::Formula;
+    use crate::common::weapon::WeaponAction;
     use crate::common::class::Class;
     use crate::common::projectile::ProjectileSpec;
     use crate::common::weapon::{Cost, Loadout, Magazine, Mounted, Slot, SlotChoices, Weapon, WeaponId};
@@ -208,6 +212,7 @@ mod tests {
             secondary: Mounted::EMPTY,
             scoped_primary: None,
             magazine: Magazine { clip: Some(4), reserve: 8, reload: 1.0, reload_one_at_a_time: false, first_reload: None },
+            rev: None,
         });
         let mut loadout = Loadout::default();
         loadout.set(Slot::Primary, SlotChoices { permitted: vec![id], default: Some(id) });
@@ -240,7 +245,7 @@ mod tests {
     #[test]
     fn our_own_shot_is_guessed_from_what_we_can_see() {
         let mut world = World::new();
-        let body = holding(&mut world, Cadence::Semi { interval: 0.0 }, 2);
+        let body = holding(&mut world, Cadence::Semi { interval: Formula::of(0.0) }, 2);
         press(&mut world);
         crate::common::keybind::resolve_now(&mut world);
         world.run_system_once(guess_our_shots).unwrap();
@@ -270,7 +275,7 @@ mod tests {
     #[test]
     fn an_automatic_weapon_is_guessed_on_its_interval() {
         let mut world = World::new();
-        holding(&mut world, Cadence::Automatic { interval: 0.1 }, 4);
+        holding(&mut world, Cadence::Automatic { interval: Formula::of(0.1) }, 4);
         world.resource_mut::<ButtonInput<MouseButton>>().press(MouseButton::Left);
 
         // One system across frames, as in the game: the cooldown is its own.
@@ -291,7 +296,7 @@ mod tests {
     #[test]
     fn a_guessed_shot_spends_its_round_until_the_server_says() {
         let mut world = World::new();
-        let body = holding(&mut world, Cadence::Automatic { interval: 0.1 }, 1);
+        let body = holding(&mut world, Cadence::Automatic { interval: Formula::of(0.1) }, 1);
         world.resource_mut::<ButtonInput<MouseButton>>().press(MouseButton::Left);
         let guess = world.register_system(guess_our_shots);
         let mut kicks = 0;
@@ -326,7 +331,7 @@ mod tests {
                 button: Button::Primary,
                 action: WeaponAction::None,
                 weapon: None,
-                critical: false,
+                critical: false, spread: Vec::new(), inputs: Default::default(),
             });
         }
         world.run_system_once(announce_shots).unwrap();

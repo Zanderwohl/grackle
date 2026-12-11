@@ -85,6 +85,8 @@ pub enum BeatKind {
     Scoped { button: Button, distance: f32, raise: f32, head: bool },
     /// The button does nothing yet; press it anyway.
     Stub { button: Button },
+    /// Hold the button that spins the barrels, then let them run down.
+    Spin { button: Button },
     /// Draw the weapon from another.
     Deploy,
     /// Empty the clip and watch it fill.
@@ -120,6 +122,7 @@ impl Beat {
                 get!("weapon_editor.beats.scoped_head", "button", button(b), "distance", format!("{distance:.0}"))
             }
             BeatKind::Stub { button: b } => get!("weapon_editor.beats.stub", "button", button(b)),
+            BeatKind::Spin { button: b } => get!("weapon_editor.beats.spin", "button", button(b)),
             BeatKind::Deploy => get!("weapon_editor.beats.deploy"),
             BeatKind::Reload => get!("weapon_editor.beats.reload"),
         }
@@ -142,36 +145,33 @@ pub fn beats_for(button: Button, mounted: &Mounted) -> Vec<Beat> {
     match &mounted.action {
         WeaponAction::Hitscan(spec) => {
             if spec.pellets.is_some() {
-                return vec![shoot(10.0f32.min(spec.range_m), false)];
+                return vec![shoot(10.0f32.min(spec.range_m.get()), false)];
             }
-            // The ends of its distance lines, where the damage numbers should change.
-            let mut distances: Vec<f32> = [spec.ramp_up.map(|line| line.near.max(2.0)), spec.falloff.map(|line| line.far)]
-                .into_iter()
-                .flatten()
-                .collect();
-            if distances.is_empty() {
-                distances = vec![5.0, 15.0];
-            }
-            distances.iter_mut().for_each(|distance| *distance = distance.min(spec.range_m).min(-STAGE_MIN.z - 2.0));
+            // Close up, halfway to where the damage stops changing with distance, and there.
+            let mut distances = match super::preview::settles_at(&spec.damage) {
+                Some(far) => vec![2.0, far * 0.5, far],
+                None => vec![5.0, 15.0],
+            };
+            distances.iter_mut().for_each(|distance| *distance = distance.min(spec.range_m.get()).min(-STAGE_MIN.z - 2.0));
             distances.sort_by(f32::total_cmp);
             distances.dedup();
             distances.into_iter().map(|distance| shoot(distance, false)).collect()
         }
         WeaponAction::Projectile(spec) => {
             let mut beats = vec![shoot(12.0, false), shoot(12.0, true)];
-            if spec.knockback > 0.0 {
+            if spec.knockback.get() > 0.0 {
                 beats.push(Beat { kind: BeatKind::RocketJump { button }, length: LEAD_IN + 2.5 });
             }
             beats
         }
         WeaponAction::Flame(spec) => vec![Beat {
-            kind: BeatKind::Burn { button, distance: (spec.range_m * 0.6).max(1.0) },
-            length: LEAD_IN + 1.5 + spec.afterburn_duration_s + 0.5,
+            kind: BeatKind::Burn { button, distance: (spec.range_m.get() * 0.6).max(1.0) },
+            length: LEAD_IN + 1.5 + spec.afterburn_duration_s.get() + 0.5,
         }],
         WeaponAction::Airblast(spec) => {
             let mut beats = Vec::new();
-            if spec.push > 0.0 || spec.lift > 0.0 {
-                beats.push(Beat { kind: BeatKind::Push { button, distance: (spec.range * 0.6).max(1.0) }, length: LEAD_IN + 2.0 });
+            if spec.push.get() > 0.0 || spec.lift.get() > 0.0 {
+                beats.push(Beat { kind: BeatKind::Push { button, distance: (spec.range.get() * 0.6).max(1.0) }, length: LEAD_IN + 2.0 });
             }
             if spec.reflect {
                 beats.push(Beat { kind: BeatKind::Reflect { button }, length: LEAD_IN + 3.0 });
@@ -181,7 +181,7 @@ pub fn beats_for(button: Button, mounted: &Mounted) -> Vec<Beat> {
             }
             beats
         }
-        WeaponAction::Melee(spec) => vec![shoot((spec.range * 0.75).max(0.5), false)],
+        WeaponAction::Melee(spec) => vec![shoot((spec.range.get() * 0.75).max(0.5), false)],
         WeaponAction::Scope(spec) => [false, true]
             .map(|head| Beat {
                 kind: BeatKind::Scoped { button, distance: SCOPED_DISTANCE, raise: spec.raise, head },
@@ -191,9 +191,13 @@ pub fn beats_for(button: Button, mounted: &Mounted) -> Vec<Beat> {
         WeaponAction::HealBeam(_) | WeaponAction::Invulnerable(_) => {
             vec![Beat { kind: BeatKind::Stub { button }, length: LEAD_IN + 1.5 }]
         }
+        WeaponAction::Spin => vec![Beat { kind: BeatKind::Spin { button }, length: LEAD_IN + SPIN_HOLD + 1.5 }],
         WeaponAction::None => Vec::new(),
     }
 }
+
+/// Seconds a spin beat holds its button.
+const SPIN_HOLD: f32 = 2.0;
 
 /// The whole loop for a weapon: both buttons, then a draw from `other`, then a reload.
 pub fn loop_for(weapon: &crate::common::weapon::Weapon, other: Option<WeaponId>) -> Vec<Beat> {
@@ -403,7 +407,7 @@ fn helpers(catalog: &WeaponCatalog, weapon: WeaponId) -> (Option<WeaponId>, Opti
     let rocket = catalog
         .weapons()
         .iter()
-        .find(|w| matches!(w.primary.action, WeaponAction::Projectile(spec) if spec.gravity_factor == 0.0))
+        .find(|w| matches!(w.primary.action, WeaponAction::Projectile(spec) if spec.gravity_factor.get() == 0.0))
         .map(|w| w.id);
     (other, rocket)
 }
@@ -567,7 +571,7 @@ fn shooter_presses(kind: BeatKind, t: f32, input: &mut PlayerInput, weapon: &cra
         BeatKind::Push { button, .. } | BeatKind::Extinguish { button } if t < 0.1 => press(input, button),
         BeatKind::Reflect { button } => {
             let reach = match action(weapon, button) {
-                WeaponAction::Airblast(spec) => spec.range,
+                WeaponAction::Airblast(spec) => spec.range.get(),
                 _ => 0.0,
             };
             if incoming.is_some_and(|distance| distance < reach * 0.8) {
@@ -594,6 +598,7 @@ fn shooter_presses(kind: BeatKind, t: f32, input: &mut PlayerInput, weapon: &cra
             }
         }
         BeatKind::Stub { button } if t < 1.0 => press(input, button),
+        BeatKind::Spin { button } if t < SPIN_HOLD => press(input, button),
         BeatKind::Deploy if t < 0.05 => input.select = Some(weapon.id),
         BeatKind::Reload => {
             if ammo.weapons.iter().find(|(id, _)| *id == weapon.id).is_some_and(|(_, state)| state.clip > 0 && state.reloading <= 0.0) {
@@ -684,7 +689,7 @@ fn stand_up(
             });
         }
         BeatKind::RocketJump { .. } => {}
-        BeatKind::Stub { .. } | BeatKind::Deploy | BeatKind::Reload => {
+        BeatKind::Stub { .. } | BeatKind::Spin { .. } | BeatKind::Deploy | BeatKind::Reload => {
             puppet(commands, Role::Enemy, 10.0, vec![]);
         }
     }
@@ -869,11 +874,12 @@ impl Plugin for RangePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::formula::Formula;
     use crate::common::weapon::{AirblastSpec, Cadence, Cost, HitscanSpec};
     use crate::common::weapon_file::default_catalog;
 
     fn mounted(action: WeaponAction) -> Mounted {
-        Mounted { action, cadence: Cadence::Semi { interval: 0.5 }, cost: Cost::Free }
+        Mounted { action, cadence: Cadence::Semi { interval: Formula::of(0.5) }, cost: Cost::Free }
     }
 
     /// Fails when a new `WeaponAction` variant has nothing to show in the range.
@@ -900,7 +906,7 @@ mod tests {
         let beats = beats_for(Button::Secondary, &mounted(WeaponAction::Airblast(AirblastSpec::default())));
         let kinds: Vec<_> = beats.iter().map(|beat| std::mem::discriminant(&beat.kind)).collect();
         assert_eq!(kinds.len(), 3, "{beats:?}");
-        let pushless = AirblastSpec { push: 0.0, lift: 0.0, reflect: false, ..AirblastSpec::default() };
+        let pushless = AirblastSpec { push: Formula::of(0.0), lift: Formula::of(0.0), reflect: false, ..AirblastSpec::default() };
         assert_eq!(beats_for(Button::Secondary, &mounted(WeaponAction::Airblast(pushless))).len(), 1);
     }
 
@@ -920,12 +926,9 @@ mod tests {
     }
 
     #[test]
-    fn a_hitscan_is_shot_at_the_ends_of_its_lines() {
-        let spec = HitscanSpec {
-            falloff: Some(crate::common::weapon::DistanceScale { near: 5.0, far: 10.0, scale: 0.5 }),
-            ramp_up: Some(crate::common::weapon::DistanceScale { near: 0.0, far: 5.0, scale: 1.5 }),
-            ..HitscanSpec::default()
-        };
+    fn a_hitscan_is_shot_where_its_damage_changes() {
+        let damage = Formula::parse("=if distance < 5 then 15 else lerp(15, 7.5, clamp((distance - 5) / 5, 0, 1))").unwrap();
+        let spec = HitscanSpec { damage, ..HitscanSpec::default() };
         let distances: Vec<f32> = beats_for(Button::Primary, &mounted(WeaponAction::Hitscan(spec)))
             .iter()
             .filter_map(|beat| match beat.kind {
@@ -933,7 +936,9 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(distances, vec![2.0, 10.0]);
+        assert_eq!(distances.len(), 3, "{distances:?}");
+        assert_eq!(distances[0], 2.0);
+        assert!((10.0..14.0).contains(&distances[2]), "{distances:?}");
     }
 
     /// The range plays the round's systems on puppets, and nothing about it is a round: nobody is

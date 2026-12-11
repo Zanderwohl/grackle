@@ -114,7 +114,7 @@ panel per action:
 
 - A struct is a row per field. An enum is a combo of its variants, with the
   chosen variant's fields beneath.
-- An `Option<T>` (ramp-up, falloff, pellets, kill shove, clip) is a checkbox
+- An `Option<T>` (pellets, kill shove, clip) is a checkbox
   that adds or removes its `T`. Turning one off and on again restores the
   previous value for the rest of the session, as flipping a prop's archetype
   does.

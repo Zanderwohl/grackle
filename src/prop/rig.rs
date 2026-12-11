@@ -31,11 +31,15 @@ pub struct PropBone {
     /// Its parts are the round ready to fire; see [`PropRig::hide_spent_rounds`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub round: bool,
+    /// Turns per second about the prop's `Z` through its pivot, at the barrels' full speed
+    /// ([`crate::game::spin`]).
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::prop::nice_f32::option")]
+    pub spins: Option<f32>,
 }
 
 impl PropBone {
     pub fn new(name: impl Into<String>, pivot: Vec3) -> PropBone {
-        PropBone { name: name.into(), parent: None, pivot: pivot.to_array(), parts: vec![], round: false }
+        PropBone { name: name.into(), parent: None, pivot: pivot.to_array(), parts: vec![], round: false, spins: None }
     }
 }
 
@@ -51,6 +55,7 @@ pub struct RigBone {
     pub parent: Option<usize>,
     pub pivot: Vec3,
     pub round: bool,
+    pub spins: Option<f32>,
 }
 
 impl PropRig {
@@ -67,6 +72,7 @@ impl PropRig {
                 parent,
                 pivot: Vec3::from_array(bone.pivot),
                 round: bone.round,
+                spins: bone.spins,
             });
         }
         rig
@@ -255,23 +261,43 @@ fn moves_prop_bones(stack: &ClipStack, clips: &Assets<Clip>) -> bool {
 impl PropRig {
     /// Empty for a prop with no bones.
     pub fn deltas_for(&self, stack: &ClipStack, clips: &Assets<Clip>) -> Vec<Transform> {
-        if self.is_empty() {
-            return vec![];
-        }
-        // An empty pose reads as rest.
-        if !moves_prop_bones(stack, clips) {
-            return self.deltas(&PropPose::default());
-        }
+        self.deltas(&self.pose_for(stack, clips))
+    }
+
+    /// An empty pose reads as rest.
+    fn pose_for(&self, stack: &ClipStack, clips: &Assets<Clip>) -> PropPose {
         let mut pose = PropPose::default();
-        apply_stack(stack, clips, self, &mut pose);
-        self.deltas(&pose)
+        if !self.is_empty() && moves_prop_bones(stack, clips) {
+            apply_stack(stack, clips, self, &mut pose);
+        }
+        pose
+    }
+
+    /// Turns each spinning bone by `turned`, in seconds of full-speed spin
+    /// ([`crate::game::spin::BarrelTurn`]), after whatever a clip did to it.
+    fn turn_barrels(&self, pose: &mut PropPose, turned: f32) {
+        if turned == 0.0 || !self.bones.iter().any(|bone| bone.spins.is_some()) {
+            return;
+        }
+        pose.0.resize(self.bones.len(), Transform::IDENTITY);
+        for (bone, local) in self.bones.iter().zip(&mut pose.0) {
+            if let Some(rate) = bone.spins {
+                // Wrapped before the angle is taken, so a phase counted for minutes keeps its
+                // precision.
+                let angle = (turned * rate).fract() * std::f32::consts::TAU;
+                local.rotation *= Quat::from_rotation_z(angle);
+            }
+        }
     }
 }
 
 impl PropRig {
-    /// [`PropRig::deltas_for`], with the rounds hidden as [`PropRig::hide_spent_rounds`] says.
-    pub fn drawn_deltas(&self, stack: &ClipStack, clips: &Assets<Clip>, loaded: bool) -> Vec<Transform> {
-        let mut deltas = self.deltas_for(stack, clips);
+    /// [`PropRig::deltas_for`], with the barrels turned by `turned` and the rounds hidden as
+    /// [`PropRig::hide_spent_rounds`] says.
+    pub fn drawn_deltas(&self, stack: &ClipStack, clips: &Assets<Clip>, loaded: bool, turned: f32) -> Vec<Transform> {
+        let mut pose = self.pose_for(stack, clips);
+        self.turn_barrels(&mut pose, turned);
+        let mut deltas = self.deltas(&pose);
         self.hide_spent_rounds(&mut deltas, stack, clips, loaded);
         deltas
     }
@@ -479,15 +505,41 @@ mod tests {
         (ClipStack(vec![crate::common::skeleton::play::Playing::new(crate::common::skeleton::play::Layer::Weapon, handle, time)]), clips)
     }
 
+    /// Fails if a spinning bone does not turn its parts about the prop's `Z` through its pivot, or
+    /// a bone that does not spin turns.
+    #[test]
+    fn a_spinning_bone_turns_with_the_barrels() {
+        let mut barrels = PropBone::new("barrels", Vec3::new(0.0, 0.1, 0.0));
+        barrels.spins = Some(2.0);
+        let rig = PropRig::of(&[barrels, PropBone::new("handle", Vec3::ZERO)]);
+        let clips = Assets::<Clip>::default();
+        // A quarter turn: 2 turns a second for an eighth of a second.
+        let deltas = rig.drawn_deltas(&ClipStack::default(), &clips, true, 0.125);
+        let moved = deltas[0].transform_point(Vec3::new(0.05, 0.1, -0.3));
+        assert!(moved.distance(Vec3::new(0.0, 0.15, -0.3)) < 1e-5, "{moved}");
+        assert_eq!(deltas[1], Transform::IDENTITY);
+        assert_eq!(rig.drawn_deltas(&ClipStack::default(), &clips, true, 0.0)[0], Transform::IDENTITY);
+    }
+
+    /// Fails if the shipped minigun's barrels stop riding a spinning bone.
+    #[test]
+    fn the_shipped_miniguns_barrels_spin() {
+        let text = std::fs::read_to_string("assets/default/props/minigun.gpp").expect("the minigun ships");
+        let doc = crate::prop::document::parse(&text).expect("the minigun parses");
+        let barrels = doc.bones.iter().find(|bone| bone.name == "barrels").expect("no barrels bone");
+        assert!(barrels.spins.is_some_and(|rate| rate > 0.0));
+        assert!(barrels.parts.len() >= 6);
+    }
+
     /// Fails if an empty weapon still draws its round, or a loaded one hides it.
     #[test]
     fn a_round_is_drawn_only_while_loaded() {
         let rig = round_rig();
         assert_eq!(rig.in_a_round(), [true, true, false], "the fins ride the round in flight");
         let (stack, clips) = (ClipStack::default(), Assets::<Clip>::default());
-        let loaded = rig.drawn_deltas(&stack, &clips, true);
+        let loaded = rig.drawn_deltas(&stack, &clips, true, 0.0);
         assert!(loaded.iter().all(|delta| delta.scale == Vec3::ONE));
-        let empty = rig.drawn_deltas(&stack, &clips, false);
+        let empty = rig.drawn_deltas(&stack, &clips, false, 0.0);
         assert_eq!(empty.iter().map(|delta| delta.scale).collect::<Vec<_>>(), [Vec3::ZERO, Vec3::ZERO, Vec3::ONE]);
     }
 
@@ -500,9 +552,9 @@ mod tests {
             keys: vec![Key::all(0.3, [0.0, -0.4, 0.2], Interpolation::Linear)],
         });
         let (before, clips) = stack_of(keyed.clone(), 0.2);
-        assert_eq!(rig.drawn_deltas(&before, &clips, false)[0].scale, Vec3::ZERO);
+        assert_eq!(rig.drawn_deltas(&before, &clips, false, 0.0)[0].scale, Vec3::ZERO);
         let (after, clips) = stack_of(keyed.clone(), 0.4);
-        let shown = rig.drawn_deltas(&after, &clips, false)[0];
+        let shown = rig.drawn_deltas(&after, &clips, false, 0.0)[0];
         assert_eq!(shown.scale, Vec3::ONE);
         assert!(shown.translation.abs_diff_eq(Vec3::new(0.0, -0.4, 0.2), 1e-6));
         let mut clips = Assets::<Clip>::default();
@@ -511,9 +563,9 @@ mod tests {
             weight: 0.5,
             ..crate::common::skeleton::play::Playing::new(crate::common::skeleton::play::Layer::Weapon, handle, 0.4)
         }]);
-        assert_eq!(rig.drawn_deltas(&half_in, &clips, false)[0].scale, Vec3::ZERO, "a round showed sliding out of the tube");
+        assert_eq!(rig.drawn_deltas(&half_in, &clips, false, 0.0)[0].scale, Vec3::ZERO, "a round showed sliding out of the tube");
         let (other, clips) = stack_of(clip(Channel::PropBoneOffset { bone: "slide".into(), keys: vec![Key::all(0.0, [0.0; 3], Interpolation::Linear)] }), 0.4);
-        assert_eq!(rig.drawn_deltas(&other, &clips, false)[0].scale, Vec3::ZERO, "a clip moving another bone showed the round");
+        assert_eq!(rig.drawn_deltas(&other, &clips, false, 0.0)[0].scale, Vec3::ZERO, "a clip moving another bone showed the round");
     }
 
     /// Fails if the RPG's rocket stops riding its round bone, or the reloads stop placing it.
@@ -534,9 +586,9 @@ mod tests {
         for name in ["reload", "body_reload"] {
             let reload = &doc.animations.clips[name];
             let (start, clips) = stack_of(reload.clone(), 0.0);
-            assert_eq!(rig.drawn_deltas(&start, &clips, false)[round].scale, Vec3::ZERO, "{name} shows the round before the hand has it");
+            assert_eq!(rig.drawn_deltas(&start, &clips, false, 0.0)[round].scale, Vec3::ZERO, "{name} shows the round before the hand has it");
             let (end, clips) = stack_of(reload.clone(), reload.length);
-            let seated = rig.drawn_deltas(&end, &clips, false)[round];
+            let seated = rig.drawn_deltas(&end, &clips, false, 0.0)[round];
             assert_eq!(seated.scale, Vec3::ONE, "{name}");
             assert!(seated.translation.length() < 1e-5, "{name} leaves the round out of the tube");
         }

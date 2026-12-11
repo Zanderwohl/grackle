@@ -47,7 +47,7 @@ fn dot_range(sights: &Sights, equipped: &Equipped, catalog: &WeaponCatalog) -> O
         .filter(|scope| scope.laser_dot)
         .and_then(|_| catalog.held_by(equipped))
         .and_then(|weapon| match sights.mounted(weapon, Button::Primary).action {
-            WeaponAction::Hitscan(spec) => Some(spec.range_m),
+            WeaponAction::Hitscan(spec) => Some(spec.range_m.get()),
             _ => None,
         })
 }
