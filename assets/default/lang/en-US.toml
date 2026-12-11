@@ -2869,6 +2869,9 @@ no_such_player = "Nobody is called { name }."
 several_players = "Several players are called { name }."
 not_alive = "{ name } is not alive."
 killed = "Killed { name }."
+noclip_on = "{ name } is noclipping."
+noclip_off = "{ name } is no longer noclipping."
+noclip_bot = "{ name } is a bot, and a bot cannot noclip."
 not_a_client = "{ name } is not a connected client."
 kicked = "Kicked { name }."
 no_live_config = "This game keeps no operators or bans. Host a server to keep them."
@@ -2942,6 +2945,14 @@ description = "Kills each named player who is alive. Anybody can kill themself, 
 [console.commands.kill.args]
 user = "The player or players to kill."
 method = "damage leaves a whole corpse. explode blows the body apart and hurts whoever is near."
+
+[console.commands.noclip]
+summary = "Lets players fly through walls."
+description = "A noclipping body flies the way it looks, passes through walls and props, and does not fall. It ends when the body dies. Bots cannot noclip, and triggers do not act on a noclipping body. Host and operators only."
+
+[console.commands.noclip.args]
+user = "The player or players."
+enabled = "Whether they noclip. Left out, each player's noclip is switched."
 
 [console.commands.bots_enabled]
 summary = "Turns bots on or off."

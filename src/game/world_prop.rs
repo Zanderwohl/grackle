@@ -797,7 +797,7 @@ fn act_on_bodies_touching_props(
     mut commands: Commands,
     instances: Query<&PlacedColliders>,
     mut bodies: Query<
-        (Entity, &PhysicsBody, &Stance, Option<&mut crate::common::flame::Burning>),
+        (Entity, &PhysicsBody, &Stance, &crate::game::condition::Condition, Option<&mut crate::common::flame::Burning>),
         (With<Player>, Without<crate::game::death::Dying>),
     >,
     mut kills: MessageWriter<crate::common::damage::Kill>,
@@ -807,7 +807,10 @@ fn act_on_bodies_touching_props(
     let touching = |role: ColliderRole, center: Vec3, half: Vec3| {
         instances.iter().any(|placed| placed.playing(role).iter().any(|shape| shape.overlaps(center, half)))
     };
-    for (body, placed, stance, burning) in &mut bodies {
+    for (body, placed, stance, condition, burning) in &mut bodies {
+        if condition.noclip {
+            continue;
+        }
         let (center, half) = (placed.current, stance.half_extents());
         if touching(ColliderRole::Kills, center, half) {
             kills.write(Kill { target: body, source: DamageSource::World, point: center, how: How::Kill });

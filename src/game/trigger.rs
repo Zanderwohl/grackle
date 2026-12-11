@@ -12,6 +12,7 @@ use crate::common::flame::{Burning, FlameSpec};
 use crate::common::trigger::{TriggerEffect, TriggerVolume};
 use crate::editor::trigger::TRIGGER_COLOR;
 use crate::game::damage::DamageSystems;
+use crate::game::condition::Condition;
 use crate::game::death::Dying;
 use crate::game::player::{PhysicsBody, Player};
 
@@ -75,12 +76,15 @@ fn act_on_bodies_in_triggers(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
     triggers: Query<&TriggerVolume>,
-    mut bodies: Query<(Entity, &PhysicsBody, &Stance, Option<&mut Scalding>, Option<&mut Burning>), (With<Player>, Without<Dying>)>,
+    mut bodies: Query<(Entity, &PhysicsBody, &Stance, &Condition, Option<&mut Scalding>, Option<&mut Burning>), (With<Player>, Without<Dying>)>,
     mut damage: MessageWriter<Damage>,
     mut kills: MessageWriter<Kill>,
 ) {
     let dt = time.delta_secs();
-    for (body, placed, stance, scalding, burning) in &mut bodies {
+    for (body, placed, stance, condition, scalding, burning) in &mut bodies {
+        if condition.noclip {
+            continue;
+        }
         let (center, half) = (placed.current, stance.half_extents());
         let mut per_second = 0;
         let mut killed = false;
@@ -185,6 +189,19 @@ mod tests {
         assert_eq!(died[0].victim, inside);
         assert_eq!(died[0].killer, DamageSource::World);
         assert!(app.world().get::<Damageable>(outside).unwrap().is_alive());
+    }
+
+    #[test]
+    fn a_kill_trigger_passes_over_a_noclipping_body() {
+        let mut app = a_round();
+        app.world_mut().spawn(volume(Vec3::ZERO, TriggerEffect::Kill));
+        let flying = body_at(&mut app, Vec3::ONE);
+        app.world_mut().get_mut::<Condition>(flying).unwrap().noclip = true;
+
+        app.world_mut().run_schedule(FixedUpdate);
+
+        assert!(app.world_mut().resource_mut::<Messages<Died>>().drain().next().is_none());
+        assert!(app.world().get::<Damageable>(flying).unwrap().is_alive());
     }
 
     #[test]

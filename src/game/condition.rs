@@ -34,6 +34,8 @@ pub struct Condition {
     /// starts the clip partway. Lightyear's, since a client's timeline is
     /// synced to the server's.
     pub taunt_started: Tick,
+    /// Set by the console's `noclip`. A new body starts without it.
+    pub noclip: bool,
 }
 
 /// Seconds into the current taunt, on the authority only.
@@ -41,7 +43,7 @@ pub struct Condition {
 pub struct TauntClock(pub f32);
 
 impl Condition {
-    pub const HUMILIATED: Condition = Condition { humiliated: true, crit_boosted: false, taunt: None, taunt_started: Tick(0) };
+    pub const HUMILIATED: Condition = Condition { humiliated: true, crit_boosted: false, taunt: None, taunt_started: Tick(0), noclip: false };
 
     pub fn may_fire(self) -> bool {
         !self.humiliated && self.taunt.is_none()

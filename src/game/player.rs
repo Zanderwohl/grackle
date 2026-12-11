@@ -39,6 +39,8 @@ pub const WALK_SPEED: f32 = 2.6;
 
 /// Meters per second.
 pub const SPRINT_SPEED: f32 = 7.0;
+/// Meters per second.
+const NOCLIP_SPEED: f32 = 10.0;
 
 /// Meters per second. Wins over sprint.
 pub const CROUCH_SPEED: f32 = 1.2;
@@ -1156,6 +1158,11 @@ pub fn step(
         TauntTurning::Free => (player.yaw, player.pitch) != aim,
         _ => true,
     };
+    // Before the duck, which asks the walls whether the box may stand up.
+    if condition.noclip {
+        fly(player, body, input, dt);
+        return;
+    }
     let crouch = input.crouch && condition.may_crouch();
     duck(player, stance, body, crouch, world, dt);
     let half = stance.half_extents();
@@ -1234,6 +1241,16 @@ pub fn step(
 
     body.previous = body.current;
     body.current = position;
+}
+
+/// Noclip ignores collision, gravity and knockback, and stops when the keys are let go.
+fn fly(player: &mut Player, body: &mut PhysicsBody, input: &PlayerInput, dt: f32) {
+    let wish = Vec3::new(input.movement.x, 0.0, -input.movement.y).normalize_or_zero();
+    let aim = Quat::from_euler(EulerRot::YXZ, player.yaw, player.pitch, 0.0);
+    player.velocity = aim * wish * NOCLIP_SPEED;
+    (player.ground, player.against_wall, player.sliding) = (None, false, 0.0);
+    body.previous = body.current;
+    body.current += player.velocity * dt;
 }
 
 /// Slow down, by [`FRICTION`] scaled by horizontal speed — a slope's rise is
@@ -1725,6 +1742,35 @@ mod tests {
 
     fn open_room() -> CollisionWorld {
         world(&[Room::new(Vec3::new(-10.0, 0.0, -10.0), Vec3::new(10.0, 6.0, 10.0))])
+    }
+
+    /// Fails if a noclipping body falls, stops at the ceiling, ignores its pitch, drifts, or
+    /// changes stance.
+    #[test]
+    fn a_noclipping_body_flies_where_it_looks_through_the_ceiling() {
+        let world = open_room();
+        let start = crate::common::class::body_center_from_feet(Vec3::ZERO);
+        let mut mover = Mover { player: Player { ground: Some(Vec3::Y), ..default() }, body: PhysicsBody::at(start), stance: Stance::Standing };
+        let up = 45f32.to_radians();
+        let input = PlayerInput { movement: Vec2::Y, pitch: up, ..default() };
+        let noclip = Condition { noclip: true, ..default() };
+        let rules = MovementRules::default();
+        for _ in 0..crate::constants::TICK_HZ as usize {
+            step(&mut mover, Vec3::ZERO, &input, &noclip, None, &world, &rules, 1.0, TICK);
+        }
+        let moved = mover.body.current - start;
+        assert!((moved.length() - NOCLIP_SPEED).abs() < 0.01, "moved {moved} in a second");
+        assert!((moved.y - moved.z.abs()).abs() < 0.01 && moved.z < 0.0, "not along a 45° look: {moved}");
+        assert!(mover.body.current.y > 6.0, "stopped under the ceiling at {}", mover.body.current);
+
+        let still = PlayerInput { pitch: up, ..default() };
+        let hovering = mover.body.current;
+        step(&mut mover, Vec3::ZERO, &still, &noclip, None, &world, &rules, 1.0, TICK);
+        assert_eq!(mover.body.current, hovering, "fell or drifted with no keys held");
+
+        mover.stance = Stance::Crouched;
+        step(&mut mover, Vec3::ZERO, &PlayerInput { crouch: true, ..still }, &noclip, None, &world, &rules, 1.0, TICK);
+        assert_eq!(mover.stance, Stance::Crouched, "noclip changed the stance");
     }
 
     /// Behind the head at the asked distance; `+Z` is behind a view facing `-Z`.

@@ -37,6 +37,8 @@ pub enum Value {
     Players(Vec<PlayerArg>),
     Choice(&'static str),
     Seconds(f64),
+    /// A bool left out where its default is empty.
+    Unset,
 }
 
 /// Owned strings throughout, since the authority sends one back when it reads a line differently
@@ -111,6 +113,14 @@ impl Invocation {
     pub fn bool(&self, name: &str) -> bool {
         match self.value(name) {
             Value::Bool(value) => *value,
+            other => panic!("{name} is {other:?}, not true or false"),
+        }
+    }
+
+    pub fn maybe_bool(&self, name: &str) -> Option<bool> {
+        match self.value(name) {
+            Value::Bool(value) => Some(*value),
+            Value::Unset => None,
             other => panic!("{name} is {other:?}, not true or false"),
         }
     }
@@ -365,6 +375,10 @@ pub fn parse_with(commands: &'static [Command], line: &str) -> Result<Option<Inv
     for (arg, given) in command.args.iter().zip(given) {
         let raw = match (given, arg.default) {
             (Some(raw), _) => raw,
+            (None, Some("")) if arg.kind == ArgType::Bool => {
+                values.push(Value::Unset);
+                continue;
+            }
             (None, Some(default)) => Raw::One(default.to_owned()),
             (None, None) => return Err(ParseError::Missing { arg: arg.name.to_owned() }),
         };
@@ -539,6 +553,16 @@ mod tests {
         for text in ["", "4", "s", "1m1h", "1s1s", "1h 2m", "1.5m", "1..2s", "-1s", "2d", "1m2", "1000000000000000000000000000000000000h"] {
             assert_eq!(seconds_of(text), None, "{text}");
         }
+    }
+
+    /// Fails if a left-out bool with an empty default is not unset, or such text is not empty.
+    #[test]
+    fn an_empty_default_leaves_a_bool_unset() {
+        let noclip = |line: &str| parse(line).unwrap().unwrap().maybe_bool("enabled");
+        assert_eq!(noclip("noclip @me"), None);
+        assert_eq!(noclip("noclip @me off"), Some(false));
+        assert_eq!(noclip(r#"noclip "Ada Lovelace" enabled:yes"#), Some(true));
+        assert_eq!(parse("help").unwrap().unwrap().text("command"), "");
     }
 
     #[test]

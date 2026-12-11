@@ -25,6 +25,7 @@ use crate::common::match_phase::MatchPhase;
 use crate::common::net::{Dedicated, NetSystems};
 use crate::common::player_settings::{ClientSettings, PlayerSettings};
 use crate::common::round_settings::{BotSkill, RoundSettings, ServerListing, Setting};
+use crate::game::condition::Condition;
 use crate::game::death::{Condemned, Dying};
 use crate::game::match_cycle::RoundControl;
 use crate::game::player::Player;
@@ -104,6 +105,9 @@ pub enum Reply {
     SeveralPlayers { name: String },
     NotAlive { name: String },
     Killed { name: String },
+    Noclip { name: String, on: bool },
+    /// A bot's steering would fly it off along its aim.
+    NoclipBot { name: String },
     Set(Setting),
     /// A bot, or the host.
     NotAClient { name: String },
@@ -161,6 +165,7 @@ impl Reply {
         !matches!(
             self,
             Reply::Killed { .. }
+                | Reply::Noclip { .. }
                 | Reply::Set(_)
                 | Reply::Kicked { .. }
                 | Reply::Opped { .. }
@@ -188,6 +193,9 @@ impl Reply {
             Reply::SeveralPlayers { name } => get!("console.replies.several_players", "name", name),
             Reply::NotAlive { name } => get!("console.replies.not_alive", "name", name),
             Reply::Killed { name } => get!("console.replies.killed", "name", name),
+            Reply::Noclip { name, on: true } => get!("console.replies.noclip_on", "name", name),
+            Reply::Noclip { name, on: false } => get!("console.replies.noclip_off", "name", name),
+            Reply::NoclipBot { name } => get!("console.replies.noclip_bot", "name", name),
             Reply::Set(setting) => setting_words(setting),
             Reply::NotAClient { name } => get!("console.replies.not_a_client", "name", name),
             Reply::Kicked { name } => get!("console.replies.kicked", "name", name),
@@ -287,6 +295,13 @@ struct Person {
     host: bool,
 }
 
+impl Person {
+    /// A bot has no link and is not at this machine.
+    fn is_bot(&self) -> bool {
+        self.link.is_none() && !self.local
+    }
+}
+
 /// `person` is an index into the people. `level` is [`HOST_LEVEL`] for the host, an operator's
 /// level, or `None` for anybody else.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -314,6 +329,8 @@ impl Sender {
 enum Deed {
     /// `quiet` says nothing if they turn out to have no living body.
     Kill { id: PlayerId, explode: bool, source: DamageSource, name: String, quiet: bool },
+    /// `on` is `None` to toggle. `quiet` as for `Kill`.
+    Noclip { id: PlayerId, on: Option<bool>, name: String, quiet: bool },
     Set(Setting),
     Kick { link: Entity, name: String },
     Op { who: Who, level: u8 },
@@ -463,6 +480,25 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Opt
                         };
                         outcome.push(Ok(Deed::Kill { id, explode, source, name: person.name.clone(), quiet: !target.explicit }));
                     }
+                    None if target.explicit => outcome.push(Err(Reply::NotAlive { name: person.name.clone() })),
+                    None => {}
+                }
+            }
+            outcome
+        }
+        CommandId::Noclip => {
+            let (found, refused) = targets(people, sender, invocation.players("user"));
+            let on = invocation.maybe_bool("enabled");
+            let mut outcome: Vec<_> = refused.into_iter().map(Err).collect();
+            for target in found {
+                let person = &people[target.person];
+                match person.id {
+                    Some(_) if person.is_bot() => {
+                        if target.explicit {
+                            outcome.push(Err(Reply::NoclipBot { name: person.name.clone() }));
+                        }
+                    }
+                    Some(id) => outcome.push(Ok(Deed::Noclip { id, on, name: person.name.clone(), quiet: !target.explicit })),
                     None if target.explicit => outcome.push(Err(Reply::NotAlive { name: person.name.clone() })),
                     None => {}
                 }
@@ -630,7 +666,7 @@ fn run_commands(
     mut ours: MessageReader<ConsoleLine>,
     mut receivers: Query<(Entity, &mut MessageReceiver<ConsoleLine>, &RemoteId), (With<ClientOf>, With<crate::common::auth::join::Admitted>, Without<Leaving>)>,
     people: People,
-    bodies: Query<(Entity, &PlayerId), (With<Player>, Without<Dying>)>,
+    mut bodies: Query<(Entity, &PlayerId, &mut Condition), (With<Player>, Without<Dying>)>,
     (mut settings, mut listing, mut changed): (Option<ResMut<RoundSettings>>, Option<ResMut<ServerListing>>, MessageWriter<SettingChanged>),
     live: Option<Res<LiveConfig>>,
     (phase, dedicated, mut controls, mut rotation): (Option<Res<State<MatchPhase>>>, Option<Res<Dedicated>>, MessageWriter<RoundControl>, MessageWriter<RotationRequest>),
@@ -711,10 +747,19 @@ fn run_commands(
         for deed in outcome {
             match deed {
                 Err(refusal) => said.push(refusal),
-                Ok(Deed::Kill { id, explode, source, name, quiet }) => match bodies.iter().find(|(_, body)| **body == id) {
-                    Some((body, _)) => {
+                Ok(Deed::Kill { id, explode, source, name, quiet }) => match bodies.iter().find(|(_, body, _)| **body == id) {
+                    Some((body, _, _)) => {
                         commands.entity(body).try_insert(Condemned { explode, source });
                         said.push(Reply::Killed { name });
+                    }
+                    None if quiet => {}
+                    None => said.push(Reply::NotAlive { name }),
+                },
+                Ok(Deed::Noclip { id, on, name, quiet }) => match bodies.iter_mut().find(|(_, body, _)| **body == id) {
+                    Some((_, _, mut condition)) => {
+                        let on = on.unwrap_or(!condition.noclip);
+                        condition.noclip = on;
+                        said.push(Reply::Noclip { name, on });
                     }
                     None if quiet => {}
                     None => said.push(Reply::NotAlive { name }),
@@ -841,7 +886,7 @@ fn change_the_lists(live: &LiveConfig, deed: Deed, kicks: &mut MessageWriter<Kic
             true => Reply::Unbanned { name: shown(&who) },
             false => Reply::NotBanned { name: shown(&who) },
         })),
-        Deed::Kill { .. } | Deed::Set(_) | Deed::Kick { .. } | Deed::LookUp { .. } | Deed::Round(_) | Deed::Rotation(_) => unreachable!("not a change to the lists"),
+        Deed::Kill { .. } | Deed::Noclip { .. } | Deed::Set(_) | Deed::Kick { .. } | Deed::LookUp { .. } | Deed::Round(_) | Deed::Rotation(_) => unreachable!("not a change to the lists"),
     }
 }
 
@@ -1078,6 +1123,21 @@ mod tests {
         assert_eq!(kicked[0], Ok(Deed::Kick { link, name: "Ada Lovelace".into() }));
         assert_eq!(ask("kick []", HOST, &people), vec![Err(Reply::NoPlayers)]);
         assert_eq!(ask("kick @all", HOST, &people[..1]), vec![Err(Reply::NoPlayers)]);
+    }
+
+    /// Fails if a client may noclip, a bot is noclipped, a quoted name is not found, or a left-out
+    /// `enabled` does not toggle.
+    #[test]
+    fn the_host_noclips_players_by_name() {
+        let mut world = World::new();
+        let (people, _) = people(&mut world);
+        let noclip = |id, on, name: &str| Ok(Deed::Noclip { id: PlayerId(id), on, name: name.into(), quiet: false });
+        assert_eq!(ask(r#"noclip "Ada Lovelace""#, HOST, &people), vec![noclip(2, None, "Ada Lovelace")]);
+        assert_eq!(ask("noclip [@me, Bot] off", HOST, &people), vec![noclip(1, Some(false), "Host"), Err(Reply::NoclipBot { name: "Bot".into() })]);
+        let everybody = ask("noclip @all", HOST, &people);
+        assert_eq!(everybody.len(), 4, "the bot was not passed over: {everybody:?}");
+        assert_eq!(ask("noclip @me enabled:on", HOST, &people), vec![noclip(1, Some(true), "Host")]);
+        assert_eq!(ask("noclip @me", ADA, &people), vec![Err(Reply::HostOnly { command: "noclip".into() })]);
     }
 
     #[test]

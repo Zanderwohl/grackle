@@ -2122,6 +2122,14 @@ kick).
 - **`kill user method:damage|explode`**: anybody may name themself, the host anybody. It marks the
   body `Condemned`, and `suicide` or `explode_yourself` answers that on the next tick with a
   `Kill`, credited to the player for their own and to the map for the host's.
+- **`noclip user enabled`**, host only: sets `Condition::noclip` on each named body, or switches
+  it with `enabled` left out (a bool whose default is empty is `Value::Unset` when left out, read
+  by `Invocation::maybe_bool`; usage brackets an argument with a default). A bot is refused, since
+  its steering would fly it off along its aim. `step` then flies the body
+  along its aim, pitch included, at `NOCLIP_SPEED` (`fly`), with no collision, gravity or
+  knockback, before the duck, so a crouch inside a wall does not stick; triggers and prop
+  colliders that hurt pass it over. `Condition` is replicated, so a client predicts its own flight; a new body starts
+  without it. Turned off inside a wall, the next step's `depenetrate` puts the body out.
 - **`bots_enabled enabled`**, **`bot_skill skill`** (`bs`), **`bot_fill enabled`**,
   **`bot_only_matches enabled`**, **`server_name name`** and **`server_motd motd`**, host only:
   set the Server tab's setting of the same name in `server.toml` (a `Setting`, applied to

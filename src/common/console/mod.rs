@@ -15,6 +15,7 @@ use crate::get;
 pub enum CommandId {
     Help,
     Kill,
+    Noclip,
     BotsEnabled,
     BotSkill,
     BotFill,
@@ -138,7 +139,10 @@ impl Command {
     }
 
     pub fn usage(&self) -> String {
-        let positional = self.args.iter().filter(|arg| arg.positional).map(|arg| arg.name.to_owned());
+        let positional = self.args.iter().filter(|arg| arg.positional).map(|arg| match arg.default {
+            Some(_) => format!("[{}]", arg.name),
+            None => arg.name.to_owned(),
+        });
         let keyword = self.args.iter().filter(|arg| !arg.positional).map(|arg| format!("{}:{}", arg.name, arg.kind.name()));
         std::iter::once(self.name.to_owned()).chain(positional).chain(keyword).collect::<Vec<_>>().join(" ")
     }
@@ -193,6 +197,14 @@ pub static COMMANDS: &[Command] = &[
             Arg::positional("user", ArgType::Player),
             Arg::keyword("method", ArgType::Choice(&[KILL_BY_DAMAGE, KILL_BY_EXPLODING])).or(KILL_BY_DAMAGE),
         ],
+    },
+    Command {
+        id: CommandId::Noclip,
+        name: "noclip",
+        abbreviations: &[],
+        permission: Permission::Host,
+        // Left out, it toggles each player named.
+        args: &[Arg::positional("user", ArgType::Player), Arg::positional("enabled", ArgType::Bool).or("")],
     },
     // The Server tab's settings, named as `server.toml` names them.
     Command {
@@ -450,7 +462,9 @@ mod tests {
                 assert!(is_arg_name(arg.name), "{}'s {} is not an argument name", command.name, arg.name);
                 assert!(!missing(command.arg_description(arg)), "{}'s {} has no description", command.name, arg.name);
                 assert!(!command.args[..index].iter().any(|other| other.name == arg.name), "{} has two {}", command.name, arg.name);
-                if let Some(default) = arg.default {
+                if arg.default == Some("") && !matches!(arg.kind, ArgType::Text | ArgType::Map) {
+                    assert_eq!(arg.kind, ArgType::Bool, "{}'s {} has an empty default, which only a bool reads", command.name, arg.name);
+                } else if let Some(default) = arg.default {
                     assert!(parse::value(arg, &parse::Raw::One(default.to_owned())).is_ok(), "{}'s {} defaults to {default}, which it would refuse", command.name, arg.name);
                 }
             }
@@ -505,6 +519,7 @@ mod tests {
     fn a_commands_help_lists_its_usage_and_arguments_by_name() {
         let kill = find(COMMANDS, "kill").unwrap();
         assert_eq!(kill.usage(), "kill user method:damage|explode");
+        assert_eq!(find(COMMANDS, "noclip").unwrap().usage(), "noclip user [enabled]");
         let help = kill.help();
         let lines: Vec<&str> = help.lines().collect();
         assert_eq!(lines[0], "kill");
