@@ -314,8 +314,8 @@ impl Default for ScopeSpec {
 }
 
 /// Barrels that must spin up before the weapon fires, as a minigun's: see
-/// [`crate::game::spin`]. Holding the primary spins them and fires once they are up; a
-/// [`WeaponAction::Spin`] button spins them without firing.
+/// [`crate::game::spin`]. Holding the primary spins them and fires once they reach `fires_at`;
+/// a [`WeaponAction::Spin`] button spins them without firing.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect, Serialize, Deserialize)]
 #[reflect(Default)]
 pub struct RevSpec {
@@ -329,11 +329,20 @@ pub struct RevSpec {
     #[serde(default = "RevSpec::full_walk")]
     #[reflect(@Unit::Fraction)]
     pub walk: f32,
+    /// Share of full speed from which the primary fires. Firing early, before `revved` starts
+    /// counting, is what lets a spread that narrows with `revved` cost anything.
+    #[serde(default = "RevSpec::default_fires_at")]
+    #[reflect(@Unit::Fraction)]
+    pub fires_at: f32,
 }
 
 impl RevSpec {
     fn full_walk() -> f32 {
         1.0
+    }
+
+    fn default_fires_at() -> f32 {
+        0.2
     }
 
     /// What [`crate::game::player::step`] multiplies the move speed by.
@@ -345,7 +354,7 @@ impl RevSpec {
 /// What the weapon editor starts a new one from.
 impl Default for RevSpec {
     fn default() -> Self {
-        Self { up: 0.9, down: 0.5, walk: 0.5 }
+        Self { up: 0.9, down: 0.5, walk: 0.5, fires_at: Self::default_fires_at() }
     }
 }
 

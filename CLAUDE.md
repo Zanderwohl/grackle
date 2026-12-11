@@ -3772,10 +3772,10 @@ it; a client never predicts a shot's spread. A hitscan's or projectile's `spread
 `Formula<Vec2>` in meters across per meter ahead, a hitscan's resolved once per pellet.
 
 **A weapon may have barrels** (`Weapon::rev`, `RevSpec { up, down }`; the minigun): holding the
-primary spins them and fires once they are at full speed, and a `WeaponAction::Spin` button spins
+primary spins them and fires once they reach `RevSpec::fires_at` of full speed (0.2 on the minigun, so the spin-up's shots pay the spread that narrows with `revved`), and a `WeaponAction::Spin` button spins
 them without firing ([`src/game/spin.rs`](src/game/spin.rs)). **`Spin` is predicted**, as `Sights`
 is: spinning is never refused, so `spin_the_barrels` runs on every `Simulated` body, and the recoil
-guess waits for full speed as `pull_trigger` does. A switch starts the next weapon's barrels still.
+guess waits for `fires_at` as `pull_trigger` does. A switch starts the next weapon's barrels still.
 While they turn at all a body moves at `RevSpec::walk` of its usual speed (`step`'s `slowed`, from
 the last tick's `Spin`). A prop bone with `spins` turns about the prop's `Z` through its pivot by
 the body's `BarrelTurn`, which each machine counts from `Spin::speed` for drawing only.

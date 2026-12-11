@@ -68,8 +68,9 @@ pair in meters across per meter ahead; a projectile's `spread` is the same for
 its launch direction. Absent is none. `"=random_circle(0.05)"` strays evenly
 inside a circle 0.05 m in radius per meter.
 
-`rev = { up, down, walk }` gives the weapon barrels that take `up` seconds to
+`rev = { up, down, walk, fires_at }` gives the weapon barrels that take `up` seconds to
 spin up and `down` to stop; while they turn at all, the body moves at `walk`
-of its usual speed (absent is 1). A prop bone with `spins` turns with them. Holding the primary spins them and fires once they are
-at full speed. A button whose action is `kind = "spin"` spins them without
+of its usual speed (absent is 1). A prop bone with `spins` turns with them. Holding the primary spins them and fires once they reach
+`fires_at` of full speed (absent is 0.2), so shots during the spin-up pay any
+spread that narrows with `revved`. A button whose action is `kind = "spin"` spins them without
 firing.

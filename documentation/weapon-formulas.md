@@ -83,14 +83,16 @@ a few tracers.
 ([`src/game/spin.rs`](../src/game/spin.rs)) on every body holds which weapon's
 barrels turn, their speed (0 to 1) and seconds at full speed.
 
-- Holding the primary spins them and fires once at full speed; a button whose
+- Holding the primary spins them and fires once they reach `fires_at` of full
+  speed (0.2 by default), so the shots of the spin-up pay a spread that
+  narrows with `revved`; a button whose
   action is `WeaponAction::Spin` spins them without firing. Only the primary
   waits for them: a secondary with an action of its own fires at any speed.
 - A weapon without barrels reads `rev` as 1 and `revved` as settled, the same
   as the nominal value, so bots read what its shots do.
 - **`Spin` is predicted** like `Sights`: spinning is never refused, so
   `spin_the_barrels` runs on every `Simulated` body, a client's own included,
-  and the recoil guess waits for full speed as `pull_trigger` does.
+  and the recoil guess waits for `fires_at` as `pull_trigger` does.
 - A switch starts the next weapon's barrels from still. A condition that
   forbids firing lets them run down.
 

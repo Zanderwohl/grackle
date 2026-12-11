@@ -1,5 +1,5 @@
 //! A [`RevSpec`] weapon's barrels: spun up by holding the primary or a [`WeaponAction::Spin`]
-//! button, and fired only at full speed.
+//! button, and fired once they reach [`RevSpec::fires_at`] of full speed.
 //!
 //! [`Spin`] is predicted, as [`crate::game::sights::Sights`] is: spinning is never refused, so a
 //! client works its own from its presses and its recoil guess waits for the barrels too.
@@ -25,9 +25,12 @@ pub struct Spin {
 }
 
 impl Spin {
-    /// Whether `weapon` may fire: one with no barrels always may.
+    /// Whether `weapon`'s primary may fire: one with no barrels always may.
     pub fn lets_fire(&self, weapon: &Weapon) -> bool {
-        weapon.rev.is_none() || (self.weapon == Some(weapon.id) && self.speed >= 1.0)
+        match weapon.rev {
+            None => true,
+            Some(rev) => self.weapon == Some(weapon.id) && self.speed > 0.0 && self.speed >= rev.fires_at.min(1.0),
+        }
     }
 
     /// What a formula reads of the barrels; a weapon with none reads as up and settled, as the
@@ -41,7 +44,7 @@ impl Spin {
     }
 }
 
-/// Whether the body asks its barrels to turn: the primary down, as it fires once they are up,
+/// Whether the body asks its barrels to turn: the primary down, as it fires as they come up,
 /// or any [`WeaponAction::Spin`] button down.
 fn wants_spin(weapon: &Weapon, input: &Inputs) -> bool {
     Button::BOTH.into_iter().any(|button| {
@@ -121,7 +124,7 @@ mod tests {
 
     fn minigun() -> Weapon {
         let mut weapon = Weapon::bare("minigun", None);
-        weapon.rev = Some(RevSpec { up: 0.5, down: 0.25, walk: 0.5 });
+        weapon.rev = Some(RevSpec { up: 0.5, down: 0.25, walk: 0.5, fires_at: 0.25 });
         weapon.primary = Mounted { action: WeaponAction::Hitscan(default()), ..Mounted::EMPTY };
         weapon.secondary = Mounted { action: WeaponAction::Spin, ..Mounted::EMPTY };
         weapon
@@ -157,15 +160,29 @@ mod tests {
         let (mut world, body) = world();
         let weapon = minigun();
         let spin = ticks(&mut world, body, 31, true);
-        assert!(spin.speed < 1.0 && !spin.lets_fire(&weapon), "{spin:?}");
+        assert!(spin.speed < 1.0, "{spin:?}");
         let spin = ticks(&mut world, body, 1, true);
-        assert!(spin.lets_fire(&weapon) && spin.revved == 0.0, "{spin:?}");
+        assert!(spin.speed >= 1.0 && spin.revved == 0.0, "{spin:?}");
         let spin = ticks(&mut world, body, 64, true);
         assert!((spin.revved - 1.0).abs() < 1e-3, "{spin:?}");
         assert!((spin.inputs(&weapon).revved - 1.0).abs() < 1e-3);
         let spin = ticks(&mut world, body, 16, false);
         assert_eq!(spin.speed, 0.0, "{spin:?}");
         assert_eq!(spin.revved, 0.0);
+    }
+
+    /// Fails if the primary waits for full speed, which leaves the spread that narrows with
+    /// `revved` no shots to cost.
+    #[test]
+    fn the_primary_fires_partway_through_the_spin_up() {
+        let (mut world, body) = world();
+        let weapon = minigun();
+        assert!(!Spin::default().lets_fire(&weapon));
+        // 0.25 of a 0.5 s spin-up is 8 ticks at 64 Hz.
+        let spin = ticks(&mut world, body, 7, true);
+        assert!(!spin.lets_fire(&weapon), "{spin:?}");
+        let spin = ticks(&mut world, body, 1, true);
+        assert!(spin.lets_fire(&weapon) && spin.speed < 1.0 && spin.revved == 0.0, "{spin:?}");
     }
 
     #[test]
