@@ -344,7 +344,7 @@ impl Snapshot {
             .iter()
             .map(|(entity, baked)| {
                 let (surfaces, side) = paint.get(baked.room).unwrap_or((None, None));
-                let is_sky = palette.paint_slots(surfaces, side.copied()).map(|name| name == Some(SKYBOX));
+                let is_sky = palette.paint_slots(surfaces, side.copied()).map(|paint| paint.is_some_and(|paint| paint.name == SKYBOX));
                 (entity, baked.room, baked.faces_hash, is_sky)
             })
             .collect();

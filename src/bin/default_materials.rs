@@ -307,6 +307,59 @@ fn normal_of(g: &mut Graph, height: LayerId, strength: f32) -> LayerId {
         .unwrap()
 }
 
+fn declare_number(g: &mut Graph, name: &str, description: &str, min: f32, max: f32, default: f32) {
+    g.declare_param(ParamDecl { description: Some(description.into()), ..ParamDecl::scalar(name, min, max, default) })
+        .unwrap();
+}
+
+/// `x` times `param`. A Blend's factor is not clamped, so a value past 1 scales up.
+fn times_param(g: &mut Graph, name: &str, zero: LayerId, x: LayerId, param: &str) -> LayerId {
+    g.add_unique(
+        name,
+        LayerKind::Mix(Mix {
+            a: Some(zero),
+            b: Some(x),
+            mode: BlendMode::Blend,
+            factor: ScalarInput::Param(param.into()),
+            space: BlendSpace::Oklch,
+        }),
+    )
+    .unwrap()
+}
+
+/// `color` multiplied in linear light by a declared `tint`, white by default.
+fn tinted(g: &mut Graph, color: LayerId) -> LayerId {
+    g.declare_param(ParamDecl { description: Some("Tint".into()), ..ParamDecl::color("tint", gray(1.0)) }).unwrap();
+    let paint = ColorInput::Param("tint".into());
+    let tint = g
+        .add_unique(
+            "tint paint",
+            LayerKind::ColorRamp(ColorRamp {
+                stops: vec![ColorStop { t: 0.0, color: paint.clone() }, ColorStop { t: 1.0, color: paint }],
+                space: BlendSpace::Oklch,
+            }),
+        )
+        .unwrap();
+    mix(g, "tinted", color, tint, BlendMode::Multiply)
+}
+
+/// `color` times `brightness` in linear light, 1 by default.
+fn brightened(g: &mut Graph, color: LayerId) -> LayerId {
+    declare_number(g, "brightness", "Brightness", 0.5, 1.5, 1.0);
+    let black = solid(g, "black", gray(0.0));
+    g.add_unique(
+        "brightened",
+        LayerKind::Mix(Mix {
+            a: Some(black),
+            b: Some(color),
+            mode: BlendMode::Blend,
+            factor: ScalarInput::Param("brightness".into()),
+            space: BlendSpace::LinearSrgb,
+        }),
+    )
+    .unwrap()
+}
+
 /// Sets the output and lays every layer out left to right by depth.
 fn finish(mut g: Graph, output: Output) -> Graph {
     g.set_output(output).unwrap();
@@ -1792,10 +1845,13 @@ fn hardwood(wear: Option<Wear>) -> Graph {
         None => (wood, fresh_rough, fresh_top),
         Some(wear) => {
             let s = wear.seed;
+            // At 0 this is the fresh floor.
+            declare_number(&mut g, WEAR, "Wear", 0.0, 1.0, 1.0);
             // Where feet go: broad, uneven paths over most of the floor, broken up by grit, with
             // the corners of the tile left closer to new.
             let traffic_noise = g.add_unique("traffic noise", tiling_fbm(s, 2, 4)).unwrap();
-            let traffic = remap(&mut g, "traffic", traffic_noise, 0.25, 0.75);
+            let full_traffic = remap(&mut g, "full traffic", traffic_noise, 0.25, 0.75);
+            let traffic = times_param(&mut g, "traffic", zero, full_traffic, WEAR);
             let scuff_noise = g.add_unique("scuff noise", tiling_fbm(s + 1, 64, 3)).unwrap();
             let scuff_spread = scaled(&mut g, "scuff spread", scuff_noise, 0.5, 1.0);
             let worn = product(&mut g, "worn", zero, traffic, scuff_spread);
@@ -1834,8 +1890,9 @@ fn hardwood(wear: Option<Wear>) -> Graph {
             let slant = scratch_set(&mut g, "slant scratches", slant_lines, s + 11);
             let cross = pick(&mut g, "cross", along, across, MinMaxMode::Max);
             let lines = pick(&mut g, "lines", cross, slant, MinMaxMode::Max);
-            let reach = scaled(&mut g, "reach", traffic, 0.5, 1.0);
-            let scratches = product(&mut g, "scratches", zero, lines, reach);
+            let reach = scaled(&mut g, "reach", full_traffic, 0.5, 1.0);
+            let all_scratches = product(&mut g, "all scratches", zero, lines, reach);
+            let scratches = times_param(&mut g, "scratches", zero, all_scratches, WEAR);
             let dent_noise = g.add_unique("dent noise", tiling_fbm(s + 5, 128, 1)).unwrap();
             let dent_spots = remap(&mut g, "dent spots", dent_noise, 0.86, 0.92);
             let dents = product(&mut g, "dents", zero, dent_spots, traffic);
@@ -1853,7 +1910,8 @@ fn hardwood(wear: Option<Wear>) -> Graph {
             let packed_share = scaled(&mut g, "packed share", packed_grain, 0.0, 0.5);
             let packed = blend(&mut g, "packed", grimed, dirt, packed_share);
             let gunk = solid(&mut g, "gunk", oklcha(0.22, 0.020, 60.0, 1.0));
-            let edge_grime = scaled(&mut g, "edge grime", eased, 0.0, 0.6);
+            let full_edge_grime = scaled(&mut g, "full edge grime", eased, 0.0, 0.6);
+            let edge_grime = times_param(&mut g, "edge grime", zero, full_edge_grime, WEAR);
             let edge_dirty = blend(&mut g, "edge dirty", packed, gunk, edge_grime);
             let jointed = blend(&mut g, "jointed", edge_dirty, gunk, joint);
             // A scratch through the finish shows as a pale line.
@@ -1986,18 +2044,20 @@ fn linoleum() -> Graph {
     let edged = blend(&mut g, "edged", flecked, grime, edge_grime);
     let gap = solid(&mut g, "gap", oklcha(0.40, 0.020, 75.0, 1.0));
     let joint_share = scaled(&mut g, "joint share", joint, 0.0, 0.55);
-    let color = blend(&mut g, "color", edged, gap, joint_share);
+    let fresh_color = blend(&mut g, "fresh color", edged, gap, joint_share);
 
     let scuff_noise = g.add_unique("scuff noise", tiling_fbm(177, 4, 5)).unwrap();
     let (waxed, dull) = noisy(0.25, 0.55);
     let wax = scaled(&mut g, "wax", scuff_noise, waxed, dull);
     let joint_rough = solid(&mut g, "joint roughness", gray(0.8));
-    let roughness = blend(&mut g, "roughness", wax, joint_rough, joint);
+    let fresh_rough = blend(&mut g, "fresh roughness", wax, joint_rough, joint);
 
     let ripple = g.add_unique("ripple", tiling_fbm(178, 32, 2)).unwrap();
     let waves = scaled(&mut g, "waves", ripple, 0.0, 0.04);
     let curl = scaled(&mut g, "curl", lot, 0.75, 0.80);
-    let top = mix(&mut g, "top", curl, waves, BlendMode::Add);
+    let fresh_top = mix(&mut g, "fresh top", curl, waves, BlendMode::Add);
+    let worn = vinyl_wear(&mut g, zero, VinylFresh { color: fresh_color, roughness: fresh_rough, top: fresh_top, edge, gap: 0.40 }, 179);
+    let (color, roughness, top) = (worn.color, worn.roughness, worn.top);
     let face = remap(&mut g, "face", edge, 0.6, 0.0);
     let height = blend(&mut g, "height", zero, top, face);
     let normal = normal_of(&mut g, height, 0.001);
@@ -2007,6 +2067,62 @@ fn linoleum() -> Graph {
         metallic: ScalarInput::Const(0.0),
         normal: Some(normal),
     })
+}
+
+const WEAR: &str = "wear";
+
+/// `gap` is the lightness of the dirt in the joints.
+struct VinylFresh {
+    color: LayerId,
+    roughness: LayerId,
+    top: LayerId,
+    edge: LayerId,
+    gap: f32,
+}
+
+/// Wax dulled and yellowed along the traffic, heel marks, dirt packed into the tile edges and
+/// chipped corners, scaled by `wear` (0 by default, the floor as laid). Vinyl does not go bare or
+/// scratch as wood does.
+fn vinyl_wear(g: &mut Graph, zero: LayerId, fresh: VinylFresh, seed: u32) -> VinylFresh {
+    declare_number(g, WEAR, "Wear", 0.0, 1.0, 0.0);
+    let traffic_noise = g.add_unique("traffic noise", tiling_fbm(seed, 2, 4)).unwrap();
+    let full_traffic = remap(g, "full traffic", traffic_noise, 0.15, 0.55);
+    let traffic = times_param(g, "traffic", zero, full_traffic, WEAR);
+
+    let film_noise = g.add_unique("film noise", tiling_fbm(seed + 1, 16, 3)).unwrap();
+    let (thin_film, thick_film) = noisy_pair(oklcha(0.66, 0.055, 85.0, 1.0), oklcha(0.50, 0.055, 78.0, 1.0));
+    let film = mapped(g, "film", film_noise, &[(0.25, thin_film), (0.75, thick_film)]);
+    let film_share = scaled(g, "film share", traffic, 0.0, 0.65);
+    let filmed = blend(g, "filmed", fresh.color, film, film_share);
+
+    let heel_lines = streaks(g, "heel lines", ridged(seed + 2, 24, 1), 8.0, seed + 3);
+    let heel_crisp = remap(g, "heel crisp", heel_lines, 0.92, 0.98);
+    let heel_mask_noise = g.add_unique("heel mask noise", tiling_fbm(seed + 4, 16, 2)).unwrap();
+    let heel_mask = remap(g, "heel mask", heel_mask_noise, 0.45, 0.60);
+    let heel_spots = product(g, "heel spots", zero, heel_crisp, heel_mask);
+    let heels = product(g, "heels", zero, heel_spots, traffic);
+    let rubber = solid(g, "rubber", oklcha(0.20, 0.006, 250.0, 1.0));
+    let heel_share = scaled(g, "heel share", heels, 0.0, 0.95);
+    let marked = blend(g, "marked", filmed, rubber, heel_share);
+
+    let full_packed = scaled(g, "full packed", fresh.edge, 0.0, 0.70);
+    let packed_share = times_param(g, "packed share", zero, full_packed, WEAR);
+    let packed_dirt = solid(g, "packed dirt", oklcha(fresh.gap, 0.025, 75.0, 1.0));
+    let packed = blend(g, "packed", marked, packed_dirt, packed_share);
+    let chip_noise = g.add_unique("chip noise", tiling_fbm(seed + 5, 64, 2)).unwrap();
+    let chip_spots = remap(g, "chip spots", chip_noise, 0.66, 0.72);
+    let chip_edges = product(g, "chip edges", zero, chip_spots, fresh.edge);
+    let chips = times_param(g, "chips", zero, chip_edges, WEAR);
+    let color = blend(g, "worn color", packed, packed_dirt, chips);
+
+    let dull = solid(g, "dull", gray(0.72));
+    let dulled = blend(g, "dulled", fresh.roughness, dull, traffic);
+    let heel_rough = solid(g, "heel roughness", gray(0.5));
+    let roughness = blend(g, "worn roughness", dulled, heel_rough, heels);
+
+    let chip_depth = scaled(g, "chip depth", chips, 0.0, 0.30);
+    let top = mix(g, "worn top", fresh.top, chip_depth, BlendMode::Subtract);
+    VinylFresh { color, roughness, top, ..fresh }
 }
 
 /// Square vinyl tiles laid square across the texture tile.
@@ -2109,18 +2225,20 @@ fn checkered_linoleum(tiles: u32, (light, dark): (Coat, Coat)) -> Graph {
     let edged = blend(&mut g, "edged", flecked, grime, edge_grime);
     let gap = solid(&mut g, "gap", oklcha(0.35, 0.020, 75.0, 1.0));
     let joint_share = scaled(&mut g, "joint share", joint, 0.0, 0.55);
-    let color = blend(&mut g, "color", edged, gap, joint_share);
+    let fresh_color = blend(&mut g, "fresh color", edged, gap, joint_share);
 
     let scuff_noise = g.add_unique("scuff noise", tiling_fbm(187, 4, 5)).unwrap();
     let (waxed, dull) = noisy(0.25, 0.55);
     let wax = scaled(&mut g, "wax", scuff_noise, waxed, dull);
     let joint_rough = solid(&mut g, "joint roughness", gray(0.8));
-    let roughness = blend(&mut g, "roughness", wax, joint_rough, joint);
+    let fresh_rough = blend(&mut g, "fresh roughness", wax, joint_rough, joint);
 
     let ripple = g.add_unique("ripple", tiling_fbm(188, 32, 2)).unwrap();
     let waves = scaled(&mut g, "waves", ripple, 0.0, 0.04);
     let curl = scaled(&mut g, "curl", lot, 0.75, 0.80);
-    let top = mix(&mut g, "top", curl, waves, BlendMode::Add);
+    let fresh_top = mix(&mut g, "fresh top", curl, waves, BlendMode::Add);
+    let worn = vinyl_wear(&mut g, zero, VinylFresh { color: fresh_color, roughness: fresh_rough, top: fresh_top, edge, gap: 0.35 }, 189);
+    let (color, roughness, top) = (worn.color, worn.roughness, worn.top);
     let face = remap(&mut g, "face", edge, 0.6, 0.0);
     let height = blend(&mut g, "height", zero, top, face);
     let normal = normal_of(&mut g, height, 0.001);
@@ -2630,7 +2748,9 @@ fn bright_angel_sandstone(face: Face) -> Graph {
     let (dark_grain, light_grain) = noisy_pair(oklcha(0.42, 0.020, 145.0, 1.0), oklcha(0.76, 0.010, 120.0, 1.0));
     let sand = mapped(&mut g, "sand", grain, &[(0.3, dark_grain), (0.7, light_grain)]);
     let sand_share = solid(&mut g, "sand share", gray(0.22));
-    let color = blend(&mut g, "color", stained, sand, sand_share);
+    let natural = blend(&mut g, "natural", stained, sand, sand_share);
+    let tint = tinted(&mut g, natural);
+    let color = brightened(&mut g, tint);
 
     let roughness = scaled(&mut g, "roughness", grain, 0.84, 0.94);
 
@@ -2775,7 +2895,8 @@ fn dirt_path() -> Graph {
     let crack_mask = product(&mut g, "dry cracks", zero, cracks, trodden);
     let crack_share = scaled(&mut g, "crack share", crack_mask, 0.0, 0.5);
     let crack = solid(&mut g, "crack", oklcha(0.26, 0.025, 55.0, 1.0));
-    let color = blend(&mut g, "color", pebbled, crack, crack_share);
+    let natural = blend(&mut g, "natural", pebbled, crack, crack_share);
+    let color = brightened(&mut g, natural);
 
     let dirt_rough = scaled(&mut g, "dirt roughness", trodden, 0.97, 0.86);
     let pebble_rough = solid(&mut g, "pebble roughness", gray(0.75));
@@ -2852,7 +2973,8 @@ fn desert_sand(rippled: bool) -> Graph {
     let (dark_grain, light_grain) = noisy_pair(oklcha(0.62, 0.070, 65.0, 1.0), oklcha(0.90, 0.040, 88.0, 1.0));
     let sand = mapped(&mut g, "sand", grain, &[(0.3, dark_grain), (0.7, light_grain)]);
     let sand_share = solid(&mut g, "sand share", gray(0.35));
-    let color = blend(&mut g, "color", speckled, sand, sand_share);
+    let natural = blend(&mut g, "natural", speckled, sand, sand_share);
+    let color = brightened(&mut g, natural);
 
     let roughness = scaled(&mut g, "roughness", grain, 0.92, 0.98);
 

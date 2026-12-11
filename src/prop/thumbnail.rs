@@ -376,7 +376,8 @@ fn finish_reading(mut thumbnails: ResMut<Thumbnails>, mut images: ResMut<Assets<
 fn waiting_on_a_texture(baked: &BakedProp, surfaces: &SurfaceMaterials, lit: &Assets<LitMaterial>, library: &MaterialLibrary) -> bool {
     baked.parts.iter().any(|part| {
         let Some(texture) = surfaces.surface_of(part.material.id()).and_then(|surface| surface.texture) else { return false };
-        let bakes = !library.has_looked_for(texture.name.as_str()) || library.get(texture.name.as_str()).is_some();
+        let key = texture.material();
+        let bakes = !library.has_looked_for(&key) || library.get(&key).is_some();
         bakes && lit.get(&part.material).is_some_and(|material| material.extension.triplanar.x == 0.0)
     })
 }

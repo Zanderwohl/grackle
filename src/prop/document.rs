@@ -1291,6 +1291,27 @@ mod tests {
     use crate::prop::solid::Shape;
     use crate::prop::surface::{Style, Surface, Tint};
 
+    /// Values given to a texture's parameters are saved with the prop, inside its `[[features]]`.
+    #[test]
+    fn a_textures_parameter_values_survive_a_save() {
+        use crate::common::material_ref::{InternedParams, ParamSetting, ParamSettings};
+        use crate::prop::surface::PropTexture;
+        let mut doc = sample();
+        let params = ParamSettings::from([
+            ("brightness".to_owned(), ParamSetting::Number(0.8)),
+            ("tint".to_owned(), ParamSetting::Color([0.9, 0.6, 0.5])),
+        ]);
+        let mut surface = Surface::new(Style::Plastic, Tint([1.0, 1.0, 1.0]));
+        surface.texture = Some(PropTexture { params: InternedParams::new(&params), ..PropTexture::named("bright_angel_sandstone") });
+        let id = doc.push(FeatureOp::Material { surface });
+        let text = to_text(&doc).unwrap();
+        let back = parse(&text).unwrap_or_else(|e| panic!("{e:?}\n{text}"));
+        let found = back.features.iter().find(|feature| feature.id == id).map(|feature| &feature.op);
+        let Some(FeatureOp::Material { surface: read }) = found else { panic!("no material feature in\n{text}") };
+        assert_eq!(*read, surface, "{text}");
+        assert!(text.contains("0.8"), "the number is written as typed:\n{text}");
+    }
+
     /// Written after the `[[features]]` tables, it would be read back into the last feature.
     #[test]
     fn a_named_taunt_survives_a_save() {

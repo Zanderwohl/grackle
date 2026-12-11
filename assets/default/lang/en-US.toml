@@ -2245,6 +2245,12 @@ no_preview = "[No preview]"
 plain = "Default"
 role = "Role"
 role_named = "{ name } (role)"
+reset = "Reset"
+
+[editor.material_picker.params]
+brightness = "Brightness"
+tint = "Tint"
+wear = "Wear"
 
 [editor.metadata.palette]
 title = "Palette"

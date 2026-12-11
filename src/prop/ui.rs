@@ -3476,11 +3476,18 @@ fn texture_ui(ui: &mut Ui, surface: &mut Surface) -> bool {
             let old = surface.texture;
             surface.texture = name.map(|name| {
                 let new = PropTexture::named(&name);
-                old.map_or(new, |old| PropTexture { name: new.name, ..old })
+                let kept = old.map(|old| old.params.get().clone()).unwrap_or_default();
+                let params = crate::common::material_ref::InternedParams::new(&crate::material::picker::kept_for(ui.ctx(), &name, kept));
+                old.map_or(PropTexture { params, ..new }, |old| PropTexture { name: new.name, params, ..old })
             });
         }
     });
     if let Some(texture) = &mut surface.texture {
+        let mut params = texture.params.get().clone();
+        if crate::material::picker::params_ui(ui, texture.name.as_str(), &mut params) {
+            texture.params = crate::common::material_ref::InternedParams::new(&params);
+            changed = true;
+        }
         ui.horizontal(|ui| {
             ui.label(get!("prop.inspector.texture_tile"));
             changed |= ui

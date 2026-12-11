@@ -2381,6 +2381,25 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
   material draws it whatever its tags. The material editor's menu bar edits them for the open file
   ("Offered for: Maps, Props"), as an undo step saved with the file; the last box checked cannot
   be unchecked. The default pack's are set by `FOR_PROPS` in `default_materials`.
+- **A picked material carries values for its graph's parameters** (`MaterialRef`,
+  [`src/common/material_ref.rs`](src/common/material_ref.rs)): a room slot, a palette role's
+  side, a path texture and a prop surface's texture each hold a name and `ParamSetting`s, a
+  number or an sRGB color, written as the bare name when none is given, so older files read
+  unchanged. Under the picker, `params_ui` puts a slider per number (over the graph's declared
+  range) and a color button per color; a value equal to the default is not stored. The
+  declarations are read from the file by `publish_params`, again after a save. The library keys
+  a bake by name and values, so two values are two bakes, and binds them into the bake's
+  `EvalCtx`. A bake with values that no room slot, path texture or prop surface asks for is
+  dropped, queued or baked (`evict_unwanted_bakes`), so dragging a slider leaves one bake behind;
+  a new kind of thing drawing such a material is listed there. Joining waits for the library's
+  queue to empty, since the manifest lists materials only by file. A label is
+  `editor.material_picker.params.{name}`, else the graph's description. A role's own values are the ones a slot naming it draws with. The shipped params:
+  `tint` and `brightness` on the Bright Angel shale (`bright_angel_sandstone`, wall and floor),
+  `brightness` on `desert_sand`, `desert_stripes` and `dirt_path`, `wear` on
+  `hardwood_floor_worn` (1 by default, 0 is the fresh floor) and on every vinyl tile floor (0 by
+  default; `vinyl_wear`: dulled wax and a yellow film along the traffic, black heel marks, dirt
+  packed into the tile edges, chipped corners). A param binds only where texture-graph takes
+  one: a Mix's factor, a Wave's input, a ramp stop's color, the output's roughness and metallic.
 - **Not sent to clients.** Materials are pack content like props, but nothing
   syncs them yet; a client without the file draws that slot as the default.
 

@@ -5,7 +5,7 @@ TextureGraphFile(
         description: None,
         authors: [],
         modified: "",
-        written_by: "grackle 0.1.0",
+        written_by: "grackle 0.1.4",
     ),
     graph: Graph(
         layers: [
@@ -1653,7 +1653,7 @@ TextureGraphFile(
             ),
             Layer(
                 id: 105,
-                name: "traffic ramp",
+                name: "full traffic ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
                         ColorStop(
@@ -1680,7 +1680,7 @@ TextureGraphFile(
             ),
             Layer(
                 id: 106,
-                name: "traffic",
+                name: "full traffic",
                 kind: Map(Map(
                     value: Some(104),
                     palette: Some(105),
@@ -1688,6 +1688,17 @@ TextureGraphFile(
             ),
             Layer(
                 id: 107,
+                name: "traffic",
+                kind: Mix(Mix(
+                    a: Some(2),
+                    b: Some(106),
+                    mode: Blend,
+                    factor: Param("wear"),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 108,
                 name: "scuff noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -1707,7 +1718,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 108,
+                id: 109,
                 name: "scuff spread ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1734,26 +1745,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 109,
+                id: 110,
                 name: "scuff spread",
                 kind: Map(Map(
-                    value: Some(107),
-                    palette: Some(108),
-                )),
-            ),
-            Layer(
-                id: 110,
-                name: "worn",
-                kind: Mix(Mix(
-                    a: Some(2),
-                    b: Some(106),
-                    mode: Blend,
-                    factor: Layer(109),
-                    space: Oklch,
+                    value: Some(108),
+                    palette: Some(109),
                 )),
             ),
             Layer(
                 id: 111,
+                name: "worn",
+                kind: Mix(Mix(
+                    a: Some(2),
+                    b: Some(107),
+                    mode: Blend,
+                    factor: Layer(110),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 112,
                 name: "along lines noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -1773,10 +1784,10 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 112,
+                id: 113,
                 name: "along lines long",
                 kind: Transform(Transform(
-                    source: Some(111),
+                    source: Some(112),
                     offset: (0.0, 0.0, 0.0),
                     rotate_uv: 0.0,
                     scale: (1.0, 6.0, 1.0),
@@ -1785,7 +1796,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 113,
+                id: 114,
                 name: "along lines scramble",
                 kind: Noise(Noise(
                     dims: D2,
@@ -1805,17 +1816,17 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 114,
+                id: 115,
                 name: "along lines",
                 kind: Warp(Warp(
-                    source: Some(112),
-                    by: Some(113),
+                    source: Some(113),
+                    by: Some(114),
                     mode: Scalar,
                     amount: (0.15, 0.15, 0.0),
                 )),
             ),
             Layer(
-                id: 115,
+                id: 116,
                 name: "along scratches crisp ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1842,15 +1853,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 116,
+                id: 117,
                 name: "along scratches crisp",
                 kind: Map(Map(
-                    value: Some(114),
-                    palette: Some(115),
+                    value: Some(115),
+                    palette: Some(116),
                 )),
             ),
             Layer(
-                id: 117,
+                id: 118,
                 name: "along scratches mask noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -1870,7 +1881,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 118,
+                id: 119,
                 name: "along scratches mask ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1897,26 +1908,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 119,
+                id: 120,
                 name: "along scratches mask",
                 kind: Map(Map(
-                    value: Some(117),
-                    palette: Some(118),
-                )),
-            ),
-            Layer(
-                id: 120,
-                name: "along scratches",
-                kind: Mix(Mix(
-                    a: Some(2),
-                    b: Some(116),
-                    mode: Blend,
-                    factor: Layer(119),
-                    space: Oklch,
+                    value: Some(118),
+                    palette: Some(119),
                 )),
             ),
             Layer(
                 id: 121,
+                name: "along scratches",
+                kind: Mix(Mix(
+                    a: Some(2),
+                    b: Some(117),
+                    mode: Blend,
+                    factor: Layer(120),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 122,
                 name: "across noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -1936,10 +1947,10 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 122,
+                id: 123,
                 name: "across long",
                 kind: Transform(Transform(
-                    source: Some(121),
+                    source: Some(122),
                     offset: (0.0, 0.0, 0.0),
                     rotate_uv: 0.0,
                     scale: (6.0, 1.0, 1.0),
@@ -1948,7 +1959,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 123,
+                id: 124,
                 name: "across scramble",
                 kind: Noise(Noise(
                     dims: D2,
@@ -1968,17 +1979,17 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 124,
+                id: 125,
                 name: "across lines",
                 kind: Warp(Warp(
-                    source: Some(122),
-                    by: Some(123),
+                    source: Some(123),
+                    by: Some(124),
                     mode: Scalar,
                     amount: (0.15, 0.15, 0.0),
                 )),
             ),
             Layer(
-                id: 125,
+                id: 126,
                 name: "across scratches crisp ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2005,15 +2016,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 126,
+                id: 127,
                 name: "across scratches crisp",
                 kind: Map(Map(
-                    value: Some(124),
-                    palette: Some(125),
+                    value: Some(125),
+                    palette: Some(126),
                 )),
             ),
             Layer(
-                id: 127,
+                id: 128,
                 name: "across scratches mask noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -2033,7 +2044,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 128,
+                id: 129,
                 name: "across scratches mask ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2060,26 +2071,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 129,
+                id: 130,
                 name: "across scratches mask",
                 kind: Map(Map(
-                    value: Some(127),
-                    palette: Some(128),
-                )),
-            ),
-            Layer(
-                id: 130,
-                name: "across scratches",
-                kind: Mix(Mix(
-                    a: Some(2),
-                    b: Some(126),
-                    mode: Blend,
-                    factor: Layer(129),
-                    space: Oklch,
+                    value: Some(128),
+                    palette: Some(129),
                 )),
             ),
             Layer(
                 id: 131,
+                name: "across scratches",
+                kind: Mix(Mix(
+                    a: Some(2),
+                    b: Some(127),
+                    mode: Blend,
+                    factor: Layer(130),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 132,
                 name: "slant noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -2099,10 +2110,10 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 132,
+                id: 133,
                 name: "slant lines",
                 kind: Transform(Transform(
-                    source: Some(131),
+                    source: Some(132),
                     offset: (0.0, 0.0, 0.0),
                     rotate_uv: 0.7853982,
                     scale: (1.4142135, 5.656854, 1.0),
@@ -2111,7 +2122,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 133,
+                id: 134,
                 name: "slant scratches crisp ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2138,15 +2149,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 134,
+                id: 135,
                 name: "slant scratches crisp",
                 kind: Map(Map(
-                    value: Some(132),
-                    palette: Some(133),
+                    value: Some(133),
+                    palette: Some(134),
                 )),
             ),
             Layer(
-                id: 135,
+                id: 136,
                 name: "slant scratches mask noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -2166,7 +2177,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 136,
+                id: 137,
                 name: "slant scratches mask ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2193,46 +2204,46 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 137,
+                id: 138,
                 name: "slant scratches mask",
                 kind: Map(Map(
-                    value: Some(135),
-                    palette: Some(136),
-                )),
-            ),
-            Layer(
-                id: 138,
-                name: "slant scratches",
-                kind: Mix(Mix(
-                    a: Some(2),
-                    b: Some(134),
-                    mode: Blend,
-                    factor: Layer(137),
-                    space: Oklch,
+                    value: Some(136),
+                    palette: Some(137),
                 )),
             ),
             Layer(
                 id: 139,
-                name: "cross",
-                kind: MinMax(MinMax(
-                    a: Some(120),
-                    b: Some(130),
-                    mode: Max,
-                    criterion: Luma,
+                name: "slant scratches",
+                kind: Mix(Mix(
+                    a: Some(2),
+                    b: Some(135),
+                    mode: Blend,
+                    factor: Layer(138),
+                    space: Oklch,
                 )),
             ),
             Layer(
                 id: 140,
-                name: "lines",
+                name: "cross",
                 kind: MinMax(MinMax(
-                    a: Some(139),
-                    b: Some(138),
+                    a: Some(121),
+                    b: Some(131),
                     mode: Max,
                     criterion: Luma,
                 )),
             ),
             Layer(
                 id: 141,
+                name: "lines",
+                kind: MinMax(MinMax(
+                    a: Some(140),
+                    b: Some(139),
+                    mode: Max,
+                    criterion: Luma,
+                )),
+            ),
+            Layer(
+                id: 142,
                 name: "reach ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2259,26 +2270,37 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 142,
+                id: 143,
                 name: "reach",
                 kind: Map(Map(
                     value: Some(106),
-                    palette: Some(141),
-                )),
-            ),
-            Layer(
-                id: 143,
-                name: "scratches",
-                kind: Mix(Mix(
-                    a: Some(2),
-                    b: Some(140),
-                    mode: Blend,
-                    factor: Layer(142),
-                    space: Oklch,
+                    palette: Some(142),
                 )),
             ),
             Layer(
                 id: 144,
+                name: "all scratches",
+                kind: Mix(Mix(
+                    a: Some(2),
+                    b: Some(141),
+                    mode: Blend,
+                    factor: Layer(143),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 145,
+                name: "scratches",
+                kind: Mix(Mix(
+                    a: Some(2),
+                    b: Some(144),
+                    mode: Blend,
+                    factor: Param("wear"),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 146,
                 name: "dent noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -2298,7 +2320,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 145,
+                id: 147,
                 name: "dent spots ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2325,26 +2347,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 146,
+                id: 148,
                 name: "dent spots",
                 kind: Map(Map(
-                    value: Some(144),
-                    palette: Some(145),
+                    value: Some(146),
+                    palette: Some(147),
                 )),
             ),
             Layer(
-                id: 147,
+                id: 149,
                 name: "dents",
                 kind: Mix(Mix(
                     a: Some(2),
-                    b: Some(146),
+                    b: Some(148),
                     mode: Blend,
-                    factor: Layer(106),
+                    factor: Layer(107),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 148,
+                id: 150,
                 name: "bare",
                 kind: Color(Oklch(
                     l: 0.56,
@@ -2354,7 +2376,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 149,
+                id: 151,
                 name: "bare share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2381,26 +2403,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 150,
+                id: 152,
                 name: "bare share",
                 kind: Map(Map(
-                    value: Some(110),
-                    palette: Some(149),
+                    value: Some(111),
+                    palette: Some(151),
                 )),
             ),
             Layer(
-                id: 151,
+                id: 153,
                 name: "stripped",
                 kind: Mix(Mix(
                     a: Some(88),
-                    b: Some(148),
+                    b: Some(150),
                     mode: Blend,
-                    factor: Layer(150),
+                    factor: Layer(152),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 152,
+                id: 154,
                 name: "dirt noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -2420,7 +2442,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 153,
+                id: 155,
                 name: "dirt ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2447,15 +2469,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 154,
+                id: 156,
                 name: "dirt",
                 kind: Map(Map(
-                    value: Some(152),
-                    palette: Some(153),
+                    value: Some(154),
+                    palette: Some(155),
                 )),
             ),
             Layer(
-                id: 155,
+                id: 157,
                 name: "grime share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2482,37 +2504,37 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 156,
+                id: 158,
                 name: "grime share",
                 kind: Map(Map(
-                    value: Some(110),
-                    palette: Some(155),
+                    value: Some(111),
+                    palette: Some(157),
                 )),
             ),
             Layer(
-                id: 157,
+                id: 159,
                 name: "grimed",
                 kind: Mix(Mix(
-                    a: Some(151),
-                    b: Some(154),
+                    a: Some(153),
+                    b: Some(156),
                     mode: Blend,
-                    factor: Layer(156),
+                    factor: Layer(158),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 158,
+                id: 160,
                 name: "packed grain",
                 kind: Mix(Mix(
                     a: Some(2),
                     b: Some(77),
                     mode: Blend,
-                    factor: Layer(106),
+                    factor: Layer(107),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 159,
+                id: 161,
                 name: "packed share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2539,26 +2561,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 160,
+                id: 162,
                 name: "packed share",
                 kind: Map(Map(
-                    value: Some(158),
-                    palette: Some(159),
+                    value: Some(160),
+                    palette: Some(161),
                 )),
             ),
             Layer(
-                id: 161,
+                id: 163,
                 name: "packed",
                 kind: Mix(Mix(
-                    a: Some(157),
-                    b: Some(154),
+                    a: Some(159),
+                    b: Some(156),
                     mode: Blend,
-                    factor: Layer(160),
+                    factor: Layer(162),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 162,
+                id: 164,
                 name: "gunk",
                 kind: Color(Oklch(
                     l: 0.22,
@@ -2568,8 +2590,8 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 163,
-                name: "edge grime ramp",
+                id: 165,
+                name: "full edge grime ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
                         ColorStop(
@@ -2595,37 +2617,48 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 164,
-                name: "edge grime",
+                id: 166,
+                name: "full edge grime",
                 kind: Map(Map(
                     value: Some(84),
-                    palette: Some(163),
+                    palette: Some(165),
                 )),
             ),
             Layer(
-                id: 165,
-                name: "edge dirty",
+                id: 167,
+                name: "edge grime",
                 kind: Mix(Mix(
-                    a: Some(161),
-                    b: Some(162),
+                    a: Some(2),
+                    b: Some(166),
                     mode: Blend,
-                    factor: Layer(164),
+                    factor: Param("wear"),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 166,
+                id: 168,
+                name: "edge dirty",
+                kind: Mix(Mix(
+                    a: Some(163),
+                    b: Some(164),
+                    mode: Blend,
+                    factor: Layer(167),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 169,
                 name: "jointed",
                 kind: Mix(Mix(
-                    a: Some(165),
-                    b: Some(162),
+                    a: Some(168),
+                    b: Some(164),
                     mode: Blend,
                     factor: Layer(62),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 167,
+                id: 170,
                 name: "scratch white",
                 kind: Color(Oklch(
                     l: 0.8,
@@ -2635,7 +2668,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 168,
+                id: 171,
                 name: "scratch share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2662,26 +2695,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 169,
+                id: 172,
                 name: "scratch share",
                 kind: Map(Map(
-                    value: Some(143),
-                    palette: Some(168),
+                    value: Some(145),
+                    palette: Some(171),
                 )),
             ),
             Layer(
-                id: 170,
+                id: 173,
                 name: "scratched",
                 kind: Mix(Mix(
-                    a: Some(166),
-                    b: Some(167),
+                    a: Some(169),
+                    b: Some(170),
                     mode: Blend,
-                    factor: Layer(169),
+                    factor: Layer(172),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 171,
+                id: 174,
                 name: "dent share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2708,26 +2741,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 172,
+                id: 175,
                 name: "dent share",
                 kind: Map(Map(
-                    value: Some(147),
-                    palette: Some(171),
+                    value: Some(149),
+                    palette: Some(174),
                 )),
             ),
             Layer(
-                id: 173,
+                id: 176,
                 name: "color",
                 kind: Mix(Mix(
-                    a: Some(170),
-                    b: Some(162),
+                    a: Some(173),
+                    b: Some(164),
                     mode: Blend,
-                    factor: Layer(172),
+                    factor: Layer(175),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 174,
+                id: 177,
                 name: "bare roughness",
                 kind: Color(Oklch(
                     l: 0.72,
@@ -2737,18 +2770,18 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 175,
+                id: 178,
                 name: "worn roughness",
                 kind: Mix(Mix(
                     a: Some(93),
-                    b: Some(174),
+                    b: Some(177),
                     mode: Blend,
-                    factor: Layer(110),
+                    factor: Layer(111),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 176,
+                id: 179,
                 name: "scratch roughness",
                 kind: Color(Oklch(
                     l: 0.6,
@@ -2758,18 +2791,18 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 177,
+                id: 180,
                 name: "roughness",
                 kind: Mix(Mix(
-                    a: Some(175),
-                    b: Some(176),
+                    a: Some(178),
+                    b: Some(179),
                     mode: Blend,
-                    factor: Layer(143),
+                    factor: Layer(145),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 178,
+                id: 181,
                 name: "scratch depth ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2796,15 +2829,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 179,
+                id: 182,
                 name: "scratch depth",
                 kind: Map(Map(
-                    value: Some(143),
-                    palette: Some(178),
+                    value: Some(145),
+                    palette: Some(181),
                 )),
             ),
             Layer(
-                id: 180,
+                id: 183,
                 name: "dent depth ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2831,15 +2864,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 181,
+                id: 184,
                 name: "dent depth",
                 kind: Map(Map(
-                    value: Some(147),
-                    palette: Some(180),
+                    value: Some(149),
+                    palette: Some(183),
                 )),
             ),
             Layer(
-                id: 182,
+                id: 185,
                 name: "worn grain ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -2866,73 +2899,73 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 183,
+                id: 186,
                 name: "worn grain",
                 kind: Map(Map(
                     value: Some(47),
-                    palette: Some(182),
-                )),
-            ),
-            Layer(
-                id: 184,
-                name: "raised worn",
-                kind: Mix(Mix(
-                    a: Some(2),
-                    b: Some(183),
-                    mode: Blend,
-                    factor: Layer(110),
-                    space: Oklch,
-                )),
-            ),
-            Layer(
-                id: 185,
-                name: "scratched top",
-                kind: Mix(Mix(
-                    a: Some(103),
-                    b: Some(179),
-                    mode: Subtract,
-                    factor: Const(0.5),
-                    space: Oklch,
-                )),
-            ),
-            Layer(
-                id: 186,
-                name: "dented",
-                kind: Mix(Mix(
-                    a: Some(185),
-                    b: Some(181),
-                    mode: Subtract,
-                    factor: Const(0.5),
-                    space: Oklch,
+                    palette: Some(185),
                 )),
             ),
             Layer(
                 id: 187,
+                name: "raised worn",
+                kind: Mix(Mix(
+                    a: Some(2),
+                    b: Some(186),
+                    mode: Blend,
+                    factor: Layer(111),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 188,
+                name: "scratched top",
+                kind: Mix(Mix(
+                    a: Some(103),
+                    b: Some(182),
+                    mode: Subtract,
+                    factor: Const(0.5),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 189,
+                name: "dented",
+                kind: Mix(Mix(
+                    a: Some(188),
+                    b: Some(184),
+                    mode: Subtract,
+                    factor: Const(0.5),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 190,
                 name: "worn top",
                 kind: Mix(Mix(
-                    a: Some(186),
-                    b: Some(184),
+                    a: Some(189),
+                    b: Some(187),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 188,
+                id: 191,
                 name: "height",
                 kind: Mix(Mix(
                     a: Some(2),
-                    b: Some(187),
+                    b: Some(190),
                     mode: Blend,
                     factor: Layer(67),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 189,
+                id: 192,
                 name: "normal",
                 kind: HeightToNormal(HeightToNormal(
-                    source: Some(188),
+                    source: Some(191),
                     strength: 0.0025,
                 )),
             ),
@@ -3126,6 +3159,9 @@ TextureGraphFile(
             187,
             188,
             189,
+            190,
+            191,
+            192,
         ],
         canvases: {
             "main": Canvas(
@@ -3235,100 +3271,113 @@ TextureGraphFile(
                     104: (0.0, 6300.0),
                     105: (0.0, 6450.0),
                     106: (260.0, 900.0),
-                    107: (0.0, 6600.0),
-                    108: (0.0, 6750.0),
-                    109: (260.0, 1050.0),
-                    110: (520.0, 900.0),
-                    111: (0.0, 6900.0),
-                    112: (260.0, 1200.0),
-                    113: (0.0, 7050.0),
-                    114: (520.0, 1050.0),
-                    115: (0.0, 7200.0),
-                    116: (780.0, 450.0),
-                    117: (0.0, 7350.0),
-                    118: (0.0, 7500.0),
-                    119: (260.0, 1350.0),
-                    120: (1040.0, 150.0),
-                    121: (0.0, 7650.0),
-                    122: (260.0, 1500.0),
-                    123: (0.0, 7800.0),
-                    124: (520.0, 1200.0),
-                    125: (0.0, 7950.0),
-                    126: (780.0, 600.0),
-                    127: (0.0, 8100.0),
-                    128: (0.0, 8250.0),
-                    129: (260.0, 1650.0),
-                    130: (1040.0, 300.0),
-                    131: (0.0, 8400.0),
-                    132: (260.0, 1800.0),
-                    133: (0.0, 8550.0),
-                    134: (520.0, 1350.0),
-                    135: (0.0, 8700.0),
-                    136: (0.0, 8850.0),
-                    137: (260.0, 1950.0),
-                    138: (780.0, 750.0),
-                    139: (1300.0, 300.0),
-                    140: (1560.0, 150.0),
-                    141: (0.0, 9000.0),
-                    142: (520.0, 1500.0),
-                    143: (1820.0, 150.0),
-                    144: (0.0, 9150.0),
-                    145: (0.0, 9300.0),
-                    146: (260.0, 2100.0),
-                    147: (520.0, 1650.0),
-                    148: (0.0, 9450.0),
-                    149: (0.0, 9600.0),
-                    150: (780.0, 900.0),
-                    151: (6760.0, 0.0),
-                    152: (0.0, 9750.0),
-                    153: (0.0, 9900.0),
-                    154: (260.0, 2250.0),
-                    155: (0.0, 10050.0),
-                    156: (780.0, 1050.0),
-                    157: (7020.0, 0.0),
-                    158: (5720.0, 600.0),
-                    159: (0.0, 10200.0),
-                    160: (5980.0, 300.0),
-                    161: (7280.0, 0.0),
-                    162: (0.0, 10350.0),
-                    163: (0.0, 10500.0),
-                    164: (3120.0, 300.0),
-                    165: (7540.0, 0.0),
-                    166: (7800.0, 0.0),
-                    167: (0.0, 10650.0),
-                    168: (0.0, 10800.0),
-                    169: (2080.0, 300.0),
-                    170: (8060.0, 0.0),
-                    171: (0.0, 10950.0),
-                    172: (780.0, 1200.0),
-                    173: (8320.0, 0.0),
-                    174: (0.0, 11100.0),
-                    175: (3120.0, 450.0),
-                    176: (0.0, 11250.0),
-                    177: (3380.0, 150.0),
-                    178: (0.0, 11400.0),
-                    179: (2080.0, 450.0),
-                    180: (0.0, 11550.0),
-                    181: (780.0, 1350.0),
-                    182: (0.0, 11700.0),
-                    183: (5460.0, 450.0),
-                    184: (5720.0, 750.0),
-                    185: (6240.0, 150.0),
-                    186: (6500.0, 150.0),
-                    187: (6760.0, 150.0),
-                    188: (7020.0, 150.0),
-                    189: (7280.0, 150.0),
+                    107: (520.0, 900.0),
+                    108: (0.0, 6600.0),
+                    109: (0.0, 6750.0),
+                    110: (260.0, 1050.0),
+                    111: (780.0, 450.0),
+                    112: (0.0, 6900.0),
+                    113: (260.0, 1200.0),
+                    114: (0.0, 7050.0),
+                    115: (520.0, 1050.0),
+                    116: (0.0, 7200.0),
+                    117: (780.0, 600.0),
+                    118: (0.0, 7350.0),
+                    119: (0.0, 7500.0),
+                    120: (260.0, 1350.0),
+                    121: (1040.0, 150.0),
+                    122: (0.0, 7650.0),
+                    123: (260.0, 1500.0),
+                    124: (0.0, 7800.0),
+                    125: (520.0, 1200.0),
+                    126: (0.0, 7950.0),
+                    127: (780.0, 750.0),
+                    128: (0.0, 8100.0),
+                    129: (0.0, 8250.0),
+                    130: (260.0, 1650.0),
+                    131: (1040.0, 300.0),
+                    132: (0.0, 8400.0),
+                    133: (260.0, 1800.0),
+                    134: (0.0, 8550.0),
+                    135: (520.0, 1350.0),
+                    136: (0.0, 8700.0),
+                    137: (0.0, 8850.0),
+                    138: (260.0, 1950.0),
+                    139: (780.0, 900.0),
+                    140: (1300.0, 300.0),
+                    141: (1560.0, 150.0),
+                    142: (0.0, 9000.0),
+                    143: (520.0, 1500.0),
+                    144: (1820.0, 150.0),
+                    145: (2080.0, 300.0),
+                    146: (0.0, 9150.0),
+                    147: (0.0, 9300.0),
+                    148: (260.0, 2100.0),
+                    149: (780.0, 1050.0),
+                    150: (0.0, 9450.0),
+                    151: (0.0, 9600.0),
+                    152: (1040.0, 450.0),
+                    153: (6760.0, 0.0),
+                    154: (0.0, 9750.0),
+                    155: (0.0, 9900.0),
+                    156: (260.0, 2250.0),
+                    157: (0.0, 10050.0),
+                    158: (1040.0, 600.0),
+                    159: (7020.0, 0.0),
+                    160: (5720.0, 600.0),
+                    161: (0.0, 10200.0),
+                    162: (5980.0, 300.0),
+                    163: (7280.0, 0.0),
+                    164: (0.0, 10350.0),
+                    165: (0.0, 10500.0),
+                    166: (3120.0, 300.0),
+                    167: (3380.0, 150.0),
+                    168: (7540.0, 0.0),
+                    169: (7800.0, 0.0),
+                    170: (0.0, 10650.0),
+                    171: (0.0, 10800.0),
+                    172: (2340.0, 450.0),
+                    173: (8060.0, 0.0),
+                    174: (0.0, 10950.0),
+                    175: (1040.0, 750.0),
+                    176: (8320.0, 0.0),
+                    177: (0.0, 11100.0),
+                    178: (3120.0, 450.0),
+                    179: (0.0, 11250.0),
+                    180: (3380.0, 300.0),
+                    181: (0.0, 11400.0),
+                    182: (2340.0, 600.0),
+                    183: (0.0, 11550.0),
+                    184: (1040.0, 900.0),
+                    185: (0.0, 11700.0),
+                    186: (5460.0, 450.0),
+                    187: (5720.0, 750.0),
+                    188: (6240.0, 150.0),
+                    189: (6500.0, 150.0),
+                    190: (6760.0, 150.0),
+                    191: (7020.0, 150.0),
+                    192: (7280.0, 150.0),
                 },
                 output_pos: Some((8580.0, 0.0)),
             ),
         },
         output: Output(
-            color: Some(173),
-            roughness: Layer(177),
+            color: Some(176),
+            roughness: Layer(180),
             metallic: Const(0.0),
-            normal: Some(189),
+            normal: Some(192),
         ),
-        params: {},
-        next_id: 190,
+        params: {
+            "wear": ParamDecl(
+                name: "wear",
+                kind: Scalar(
+                    min: 0.0,
+                    max: 1.0,
+                ),
+                default: Scalar(1.0),
+                description: Some("Wear"),
+            ),
+        },
+        next_id: 193,
     ),
 )

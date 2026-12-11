@@ -5,7 +5,7 @@ TextureGraphFile(
         description: None,
         authors: [],
         modified: "",
-        written_by: "grackle 0.1.0",
+        written_by: "grackle 0.1.4",
     ),
     graph: Graph(
         layers: [
@@ -972,7 +972,7 @@ TextureGraphFile(
             ),
             Layer(
                 id: 53,
-                name: "color",
+                name: "natural",
                 kind: Mix(Mix(
                     a: Some(48),
                     b: Some(51),
@@ -983,6 +983,55 @@ TextureGraphFile(
             ),
             Layer(
                 id: 54,
+                name: "tint paint",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.0,
+                            color: Param("tint"),
+                        ),
+                        ColorStop(
+                            t: 1.0,
+                            color: Param("tint"),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 55,
+                name: "tinted",
+                kind: Mix(Mix(
+                    a: Some(53),
+                    b: Some(54),
+                    mode: Multiply,
+                    factor: Const(0.5),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 56,
+                name: "black",
+                kind: Color(Oklch(
+                    l: 0.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 57,
+                name: "brightened",
+                kind: Mix(Mix(
+                    a: Some(56),
+                    b: Some(55),
+                    mode: Blend,
+                    factor: Param("brightness"),
+                    space: LinearSrgb,
+                )),
+            ),
+            Layer(
+                id: 58,
                 name: "roughness ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1009,15 +1058,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 55,
+                id: 59,
                 name: "roughness",
                 kind: Map(Map(
                     value: Some(49),
-                    palette: Some(54),
+                    palette: Some(58),
                 )),
             ),
             Layer(
-                id: 56,
+                id: 60,
                 name: "ledges below ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1134,15 +1183,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 57,
+                id: 61,
                 name: "ledges below",
                 kind: Map(Map(
                     value: Some(8),
-                    palette: Some(56),
+                    palette: Some(60),
                 )),
             ),
             Layer(
-                id: 58,
+                id: 62,
                 name: "ledges above ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1259,15 +1308,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 59,
+                id: 63,
                 name: "ledges above",
                 kind: Map(Map(
                     value: Some(8),
-                    palette: Some(58),
+                    palette: Some(62),
                 )),
             ),
             Layer(
-                id: 60,
+                id: 64,
                 name: "ledges step ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1294,26 +1343,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 61,
+                id: 65,
                 name: "ledges step",
                 kind: Map(Map(
                     value: Some(8),
-                    palette: Some(60),
+                    palette: Some(64),
                 )),
             ),
             Layer(
-                id: 62,
+                id: 66,
                 name: "ledges",
                 kind: Mix(Mix(
-                    a: Some(57),
-                    b: Some(59),
+                    a: Some(61),
+                    b: Some(63),
                     mode: Blend,
-                    factor: Layer(61),
+                    factor: Layer(65),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 63,
+                id: 67,
                 name: "split ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1340,26 +1389,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 64,
+                id: 68,
                 name: "split",
                 kind: Map(Map(
                     value: Some(25),
-                    palette: Some(63),
+                    palette: Some(67),
                 )),
             ),
             Layer(
-                id: 65,
+                id: 69,
                 name: "cut 2",
                 kind: Mix(Mix(
-                    a: Some(62),
-                    b: Some(64),
+                    a: Some(66),
+                    b: Some(68),
                     mode: Subtract,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 66,
+                id: 70,
                 name: "grit ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1386,26 +1435,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 67,
+                id: 71,
                 name: "grit",
                 kind: Map(Map(
                     value: Some(49),
-                    palette: Some(66),
+                    palette: Some(70),
                 )),
             ),
             Layer(
-                id: 68,
+                id: 72,
                 name: "gritty",
                 kind: Mix(Mix(
-                    a: Some(65),
-                    b: Some(67),
+                    a: Some(69),
+                    b: Some(71),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 69,
+                id: 73,
                 name: "chipping",
                 kind: Noise(Noise(
                     dims: D2,
@@ -1425,7 +1474,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 70,
+                id: 74,
                 name: "chips ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1452,29 +1501,29 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 71,
+                id: 75,
                 name: "chips",
                 kind: Map(Map(
-                    value: Some(69),
-                    palette: Some(70),
+                    value: Some(73),
+                    palette: Some(74),
                 )),
             ),
             Layer(
-                id: 72,
+                id: 76,
                 name: "height",
                 kind: Mix(Mix(
-                    a: Some(68),
-                    b: Some(71),
+                    a: Some(72),
+                    b: Some(75),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 73,
+                id: 77,
                 name: "normal",
                 kind: HeightToNormal(HeightToNormal(
-                    source: Some(72),
+                    source: Some(76),
                     strength: 0.005,
                 )),
             ),
@@ -1552,6 +1601,10 @@ TextureGraphFile(
             71,
             72,
             73,
+            74,
+            75,
+            76,
+            77,
         ],
         canvases: {
             "main": Canvas(
@@ -1609,36 +1662,61 @@ TextureGraphFile(
                     52: (0.0, 3750.0),
                     53: (3120.0, 0.0),
                     54: (0.0, 3900.0),
-                    55: (260.0, 750.0),
+                    55: (3380.0, 0.0),
                     56: (0.0, 4050.0),
-                    57: (1040.0, 750.0),
+                    57: (3640.0, 0.0),
                     58: (0.0, 4200.0),
-                    59: (1040.0, 900.0),
+                    59: (260.0, 750.0),
                     60: (0.0, 4350.0),
-                    61: (1040.0, 1050.0),
-                    62: (1300.0, 450.0),
-                    63: (0.0, 4500.0),
-                    64: (1820.0, 150.0),
-                    65: (2080.0, 150.0),
-                    66: (0.0, 4650.0),
-                    67: (260.0, 900.0),
-                    68: (2340.0, 150.0),
-                    69: (0.0, 4800.0),
+                    61: (1040.0, 750.0),
+                    62: (0.0, 4500.0),
+                    63: (1040.0, 900.0),
+                    64: (0.0, 4650.0),
+                    65: (1040.0, 1050.0),
+                    66: (1300.0, 450.0),
+                    67: (0.0, 4800.0),
+                    68: (1820.0, 150.0),
+                    69: (2080.0, 150.0),
                     70: (0.0, 4950.0),
-                    71: (260.0, 1050.0),
-                    72: (2600.0, 150.0),
-                    73: (2860.0, 150.0),
+                    71: (260.0, 900.0),
+                    72: (2340.0, 150.0),
+                    73: (0.0, 5100.0),
+                    74: (0.0, 5250.0),
+                    75: (260.0, 1050.0),
+                    76: (2600.0, 150.0),
+                    77: (2860.0, 150.0),
                 },
-                output_pos: Some((3380.0, 0.0)),
+                output_pos: Some((3900.0, 0.0)),
             ),
         },
         output: Output(
-            color: Some(53),
-            roughness: Layer(55),
+            color: Some(57),
+            roughness: Layer(59),
             metallic: Const(0.0),
-            normal: Some(73),
+            normal: Some(77),
         ),
-        params: {},
-        next_id: 74,
+        params: {
+            "brightness": ParamDecl(
+                name: "brightness",
+                kind: Scalar(
+                    min: 0.5,
+                    max: 1.5,
+                ),
+                default: Scalar(1.0),
+                description: Some("Brightness"),
+            ),
+            "tint": ParamDecl(
+                name: "tint",
+                kind: Color,
+                default: Color(Oklch(
+                    l: 1.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+                description: Some("Tint"),
+            ),
+        },
+        next_id: 78,
     ),
 )

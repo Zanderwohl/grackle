@@ -390,7 +390,7 @@ fn note_what_takes_decals(
             continue;
         }
         let (surfaces, side) = paint.get(baked.room).unwrap_or((None, None));
-        let takes = TakesDecals(palette.paint_slots(surfaces, side.copied()).map(decal::takes_decals));
+        let takes = TakesDecals(palette.paint_slots(surfaces, side.copied()).map(|paint| decal::takes_decals(paint.map(|paint| paint.name.as_str()))));
         if noted != Some(&takes) {
             commands.entity(entity).insert(takes);
         }

@@ -28,6 +28,7 @@ use crate::common::palette::Palette;
 use crate::tool::room::RoomSlot;
 use crate::common::team::Side;
 use crate::tool::room::RoomSurfaces;
+use crate::common::material_ref::MaterialRef;
 
 pub const TILE_TEXELS: u32 = 512;
 
@@ -62,7 +63,7 @@ impl LibraryEntry {
 
 /// What a bake on the async compute pool hands back, with the baker it borrowed.
 struct Baked {
-    name: String,
+    name: MaterialRef,
     baker: (Baker, MaterialMapper),
     maps: Option<(texture_graph_gpu::MaterialMaps, PathBuf)>,
 }
@@ -73,21 +74,27 @@ pub struct MaterialLibrary {
     /// in flight.
     baker: Option<(Baker, MaterialMapper)>,
     /// `None`: looked for and not there, or would not bake.
-    entries: HashMap<String, Option<LibraryEntry>>,
+    entries: HashMap<MaterialRef, Option<LibraryEntry>>,
     /// Asked for and not yet started, nearest first.
-    queue: VecDeque<String>,
-    baking: Option<(String, Task<Baked>)>,
+    queue: VecDeque<MaterialRef>,
+    baking: Option<(MaterialRef, Task<Baked>)>,
     /// The bake in flight was forgotten while it ran, so it lands as nothing and is asked again.
     stale: bool,
+    /// Bumped by forgetting, so what read a material's file reads it again after a save.
+    generation: u64,
 }
 
 impl MaterialLibrary {
-    pub fn get(&self, name: &str) -> Option<&LibraryEntry> {
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub fn get(&self, name: &MaterialRef) -> Option<&LibraryEntry> {
         self.entries.get(name).and_then(Option::as_ref)
     }
 
     /// Looked for already, whether or not it was there.
-    pub fn has_looked_for(&self, name: &str) -> bool {
+    pub fn has_looked_for(&self, name: &MaterialRef) -> bool {
         self.entries.contains_key(name)
     }
 
@@ -96,54 +103,56 @@ impl MaterialLibrary {
         self.baking.is_some() || !self.queue.is_empty()
     }
 
-    fn asked(&self, name: &str) -> bool {
+    fn asked(&self, name: &MaterialRef) -> bool {
         self.entries.contains_key(name)
             || self.baking.as_ref().is_some_and(|(baking, _)| baking == name)
             || self.queue.iter().any(|queued| queued == name)
     }
 
     /// `name` was looked for and is not there, or would not bake.
-    pub fn missing(&self, name: &str) -> bool {
+    pub fn missing(&self, name: &MaterialRef) -> bool {
         matches!(self.entries.get(name), Some(None))
     }
 
     /// Queues `name` to be baked, behind whatever is queued already, unless it is baked, queued
     /// or baking. [`MaterialLibrary::get`] has it once [`run_bakes`] has.
-    pub fn request(&mut self, name: &str) -> Option<&LibraryEntry> {
+    pub fn request(&mut self, name: &MaterialRef) -> Option<&LibraryEntry> {
         if !self.asked(name) {
-            self.queue.push_back(name.to_owned());
+            self.queue.push_back(name.clone());
         }
         self.get(name)
     }
 
     /// As [`MaterialLibrary::request`], ahead of everything queued: for what is being drawn.
-    pub fn request_first(&mut self, name: &str) -> Option<&LibraryEntry> {
+    pub fn request_first(&mut self, name: &MaterialRef) -> Option<&LibraryEntry> {
         if !self.entries.contains_key(name) && self.baking.as_ref().is_none_or(|(baking, _)| baking != name) {
             self.queue.retain(|queued| queued != name);
-            self.queue.push_front(name.to_owned());
+            self.queue.push_front(name.clone());
         }
         self.get(name)
     }
 
     /// Every material, as after the packs changed.
     pub fn forget_all(&mut self, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
-        let names: Vec<String> = self.entries.keys().cloned().collect();
+        let names: Vec<String> = self.entries.keys().map(|key| key.name.clone()).collect();
         for name in names {
             self.forget(&name, baked, standard);
         }
         self.entries.clear();
         self.stale |= self.baking.is_some();
+        self.generation += 1;
     }
 
-    /// So the next room to ask bakes it again, as after a save.
+    /// Every bake of `name`, whatever its values.
     pub fn forget(&mut self, name: &str, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
-        if let Some(Some(entry)) = self.entries.remove(name) {
-            for map in entry.maps {
-                baked.remove(map);
+        let keys: Vec<MaterialRef> = self.entries.keys().filter(|key| key.name == name).cloned().collect();
+        for key in keys {
+            if let Some(Some(entry)) = self.entries.remove(&key) {
+                drop_entry(entry, baked, standard);
             }
-            standard.remove(&entry.material);
         }
-        self.stale |= self.baking.as_ref().is_some_and(|(baking, _)| baking == name);
+        self.stale |= self.baking.as_ref().is_some_and(|(baking, _)| baking.name == name);
+        self.generation += 1;
     }
 
     fn finish(&mut self, done: Baked, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
@@ -168,13 +177,75 @@ impl MaterialLibrary {
                 flip_normal_map_y: FLIP_NORMAL_MAP_Y,
                 ..default()
             });
-            info!("Baked material {} from {}", done.name, file.display());
+            info!("Baked material {} from {}", done.name.name, file.display());
             LibraryEntry { material, maps, file }
         });
         if entry.is_none() {
-            warn!("No material named {}; drawing its surfaces as the default", done.name);
+            warn!("No material named {}; drawing its surfaces as the default", done.name.name);
         }
         self.entries.insert(done.name, entry);
+    }
+}
+
+fn drop_entry(entry: LibraryEntry, baked: &mut BakedTextures, standard: &mut Assets<StandardMaterial>) {
+    for map in entry.maps {
+        baked.remove(map);
+    }
+    standard.remove(&entry.material);
+}
+
+/// A mesh still draws with it, and would have no material until its replacement lands.
+fn held_elsewhere(material: &Handle<StandardMaterial>) -> bool {
+    match material {
+        Handle::Strong(strong) => std::sync::Arc::strong_count(strong) > 1,
+        Handle::Uuid(..) => true,
+    }
+}
+
+/// Drops queued and baked materials with values that nothing draws, so dragging a slider leaves one
+/// bake rather than one a frame. A new kind of thing that draws a material with values must be
+/// added to `wanted`, or its bake is dropped.
+#[allow(clippy::type_complexity)]
+pub fn evict_unwanted_bakes(
+    mut library: ResMut<MaterialLibrary>,
+    mut baked: ResMut<BakedTextures>,
+    mut standard: ResMut<Assets<StandardMaterial>>,
+    palette: Res<Palette>,
+    rooms: Query<(&RoomSurfaces, Option<&Side>)>,
+    stamps: Query<(&crate::editor::path_texture::PathTextureSpec, Option<&Side>)>,
+    surfaces: Option<Res<crate::prop::baked::SurfaceMaterials>>,
+) {
+    let with_values = |key: &MaterialRef| !key.params.is_empty();
+    if !library.queue.iter().any(with_values) && !library.entries.keys().any(with_values) {
+        return;
+    }
+    let mut wanted: std::collections::HashSet<MaterialRef> = std::collections::HashSet::new();
+    for (surfaces, side) in &rooms {
+        wanted.extend(palette.paint_slots(Some(surfaces), side.copied()).into_iter().flatten().filter(|key| with_values(key)).cloned());
+    }
+    for (spec, side) in &stamps {
+        let paint = spec.material.as_ref().and_then(|paint| palette.resolve(paint, side.copied()));
+        wanted.extend(paint.filter(|key| with_values(key)).cloned());
+    }
+    if let Some(surfaces) = &surfaces {
+        wanted.extend(surfaces.textured().map(|(texture, _)| texture.material()).filter(with_values));
+    }
+    let unwanted = |key: &MaterialRef| with_values(key) && !wanted.contains(key);
+    // Nothing draws an evicted bake, so nothing repaints.
+    let library = library.bypass_change_detection();
+    if library.queue.iter().any(unwanted) {
+        library.queue.retain(|key| !unwanted(key));
+    }
+    let gone: Vec<MaterialRef> = library
+        .entries
+        .iter()
+        .filter(|(key, entry)| unwanted(key) && entry.as_ref().is_none_or(|entry| !held_elsewhere(&entry.material)))
+        .map(|(key, _)| key.clone())
+        .collect();
+    for key in gone {
+        if let Some(Some(entry)) = library.entries.remove(&key) {
+            drop_entry(entry, &mut baked, &mut standard);
+        }
     }
 }
 
@@ -182,6 +253,11 @@ impl MaterialLibrary {
 fn read_copies(name: &str, packs: &PackAssets) -> Vec<(PathBuf, Vec<u8>)> {
     let relative = format!("{MATERIALS_DIR}/{name}.{FILE_EXTENSION}");
     packs.packs().iter().filter_map(|pack| Some((pack.join(&relative), packs.read(pack, &relative).ok()?))).collect()
+}
+
+/// The highest pack's copy of `name` that parses, and its file.
+pub fn read_graph(name: &str, packs: &PackAssets) -> Option<(Graph, PathBuf)> {
+    parse_last(read_copies(name, packs))
 }
 
 /// The last copy that parses, so an overriding pack wins.
@@ -229,14 +305,18 @@ pub fn run_bakes(
         library.queue.push_front(name);
         return;
     };
-    let copies = read_copies(&name, &packs);
+    let copies = read_copies(&name.name, &packs);
     let task_name = name.clone();
     let task = AsyncComputeTaskPool::get().spawn(async move {
         let maps = parse_last(copies).and_then(|(graph, file)| {
+            let ctx = EvalCtx {
+                params: crate::common::material_ref::bindings(&task_name.params, &graph.params),
+                ..EvalCtx::default()
+            };
             // Each submission passes the GPU gate on its own; see `gpu::submitting`.
             let out = baker
-                .bake_output(&graph, (TILE_TEXELS, TILE_TEXELS), &EvalCtx::default(), false)
-                .map_err(|e| warn!("Baking material {task_name}: {e}"))
+                .bake_output(&graph, (TILE_TEXELS, TILE_TEXELS), &ctx, false)
+                .map_err(|e| warn!("Baking material {}: {e}", task_name.name))
                 .ok()?;
             let maps = mapper.maps(baker.ctx(), &out);
             Some((maps, file))
@@ -253,11 +333,12 @@ pub fn bake_a_material_for_joining(mut build: ResMut<crate::common::joining::Joi
         return;
     }
     let Some(name) = build.materials.front().cloned() else { return };
-    if library.has_looked_for(&name) {
+    let key = MaterialRef::named(name.clone());
+    if library.has_looked_for(&key) {
         build.materials.pop_front();
         return;
     }
-    library.request_first(&name);
+    library.request_first(&key);
     build.current = Some((crate::common::resource::ResourceKind::Material, name));
 }
 
@@ -327,7 +408,7 @@ pub fn paint_rooms(
     for (entity, part, drawn, drawn_as_sky) in &parts {
         let named =
             rooms.get(part.room).ok().and_then(|(surfaces, side)| palette.paint(surfaces, part.slot, side.copied()));
-        if named == Some(SKYBOX) {
+        if named.is_some_and(|named| named.name == SKYBOX) {
             if !drawn_as_sky {
                 commands
                     .entity(entity)
@@ -337,14 +418,14 @@ pub fn paint_rooms(
             continue;
         }
         // `None` while it bakes; then `Some(None)` if it is not there.
-        let mut material = |name: &str| match library.entries.get(name) {
+        let mut material = |name: &MaterialRef| match library.entries.get(name) {
             Some(entry) => Some(entry.as_ref().map(|entry| entry.material.clone())),
             None => {
                 library.request_first(name);
                 None
             }
         };
-        let wanted = if named == Some(PIT) {
+        let wanted = if named.is_some_and(|named| named.name == PIT) {
             Some(pit.material.clone())
         } else if let Some(white) = &white {
             Some(white.clone())
@@ -352,7 +433,7 @@ pub fn paint_rooms(
             match named.map(&mut material) {
                 Some(Some(Some(material))) => Some(material),
                 Some(None) => None,
-                Some(Some(None)) | None => material(default_material(part.slot)).map(|default| {
+                Some(Some(None)) | None => material(&MaterialRef::named(default_material(part.slot))).map(|default| {
                     default.unwrap_or_else(|| match bake.existing_material() {
                         Some(material) => material.clone(),
                         None => bake.material(&mut standard),
@@ -444,6 +525,53 @@ mod tests {
             checked += 1;
         }
         assert!(checked > 0, "the default pack ships no materials to check");
+    }
+
+    /// Each shipped parameter changes its material away from its default, and its default bakes the
+    /// same as binding nothing.
+    #[test]
+    fn every_shipped_parameter_changes_its_material() {
+        use texture_graph_core::{ParamKind, ParamValue};
+        let Ok(entries) = std::fs::read_dir(Path::new("assets/default").join(MATERIALS_DIR)) else {
+            return;
+        };
+        let samples: Vec<(f32, f32)> = (0..64).map(|i| ((i % 8) as f32 / 8.0 + 0.03, (i / 8) as f32 / 8.0 + 0.07)).collect();
+        let read = |graph: &Graph, ctx: &EvalCtx| -> Vec<(f32, f32, f32)> {
+            samples
+                .iter()
+                .map(|&(u, v)| {
+                    let m = evaluate_material(graph, Sample { u, v, w: FLAT_W }, ctx);
+                    (m.color.l, m.color.chroma, m.roughness)
+                })
+                .collect()
+        };
+        let mut checked = 0;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some(FILE_EXTENSION) {
+                continue;
+            }
+            let graph = super::super::load(&path).unwrap_or_else(|e| panic!("{e}")).graph;
+            for (name, decl) in &graph.params {
+                let defaulted = EvalCtx { params: [(name.clone(), decl.default)].into(), ..EvalCtx::default() };
+                assert_eq!(read(&graph, &defaulted), read(&graph, &EvalCtx::default()), "{}: {name}", path.display());
+                let other = match decl.kind {
+                    ParamKind::Scalar { min, max } => {
+                        let default = decl.default.as_scalar().unwrap();
+                        ParamValue::Scalar(if (max - default).abs() > (default - min).abs() { max } else { min })
+                    }
+                    ParamKind::Color => ParamValue::Color(texture_graph_core::color::oklcha(0.6, 0.15, 30.0, 1.0)),
+                };
+                let moved = EvalCtx { params: [(name.clone(), other)].into(), ..EvalCtx::default() };
+                let (before, after) = (read(&graph, &EvalCtx::default()), read(&graph, &moved));
+                let differs = before.iter().zip(&after).any(|(a, b)| {
+                    (a.0 - b.0).abs() > 0.01 || (a.1 - b.1).abs() > 0.005 || (a.2 - b.2).abs() > 0.01
+                });
+                assert!(differs, "{}: {name} at {other:?} draws as its default", path.display());
+                checked += 1;
+            }
+        }
+        assert!(checked > 0, "no shipped material declares a parameter");
     }
 
     /// texture-graph's GPU baker panics on a ramp of more than 16 stops, which the CPU evaluator

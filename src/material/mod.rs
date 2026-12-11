@@ -317,12 +317,13 @@ impl Plugin for MaterialEditorPlugin {
             .init_resource::<library::MaterialLibrary>()
             .init_resource::<pit::Pit>()
             // Ungated: rooms are drawn in the editor and in a round alike.
-            .add_systems(Update, (publish_saved_materials, forget_materials_for_new_packs, library::paint_rooms, library::run_bakes).chain())
+            .add_systems(Update, (publish_saved_materials, forget_materials_for_new_packs, library::paint_rooms, library::evict_unwanted_bakes, library::run_bakes).chain())
             .add_systems(Update, library::bake_a_material_for_joining.run_if(in_state(AppMode::Joining)))
             // Ungated: it has to run in whatever mode the process started in.
             .add_systems(Update, start_in_the_material_editor)
             .add_systems(Update, picker::publish_choices.run_if(in_state(AppMode::Editor)))
             .add_systems(Update, prop_textures::publish_choices.run_if(in_state(AppMode::Prop)))
+            .add_systems(Update, picker::publish_params.run_if(in_state(AppMode::Editor).or_else(in_state(AppMode::Prop))))
             // Ungated: a prop is drawn in every mode that shows one.
             .add_systems(Update, prop_textures::texture_prop_surfaces.after(forget_materials_for_new_packs))
             .add_systems(OnEnter(AppMode::Material), share_bevys_gpu)

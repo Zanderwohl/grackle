@@ -153,7 +153,7 @@ fn cut_stamps(
             let painted = palette.paint_slots(surfaces, side.copied());
             let mut band: Band = spec.band;
             for (takes, material) in band.slots.iter_mut().zip(painted) {
-                *takes &= !refuses(material);
+                *takes &= !refuses(material.map(|paint| paint.name.as_str()));
             }
             let stale = charts.0.get(&room).is_none_or(|(hash, _)| *hash != baked.faces_hash);
             if stale {
@@ -221,7 +221,11 @@ fn dress_stamps(
     let mut used = HashSet::new();
     for (spec, side, mine) in &stamps {
         let Some(mine) = mine else { continue };
-        let name = spec.material.as_deref().and_then(|name| palette.resolve(name, side.copied())).filter(|name| !refuses(Some(name)));
+        let name = spec
+            .material
+            .as_ref()
+            .and_then(|paint| palette.resolve(paint, side.copied()))
+            .filter(|paint| !refuses(Some(paint.name.as_str())));
         let wanted = match (name, library.as_mut()) {
             (None, _) | (_, None) => Wanted::Nothing,
             (Some(name), Some(library)) => match library.request_first(name).map(|entry| entry.material.clone()) {

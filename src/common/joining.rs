@@ -163,6 +163,8 @@ fn finish_joining(
     timeline: Option<Res<FeatureTimeline>>,
     bakes: Option<Res<BakeProgress>>,
     server_mode: Res<ServerMode>,
+    // The manifest lists materials by file, not the values the rooms give them.
+    library: Option<Res<crate::material::library::MaterialLibrary>>,
     mut next: ResMut<NextState<AppMode>>,
 ) {
     let Some(mode) = server_mode.0 else { return };
@@ -173,7 +175,8 @@ fn finish_joining(
         && !build.files_left()
         && build.map_in(timeline.as_deref())
         && settled(bakes.and_then(|bakes| bakes.get(BakeKind::Rooms)))
-        && settled(bakes.and_then(|bakes| bakes.get(BakeKind::Sunlight)));
+        && settled(bakes.and_then(|bakes| bakes.get(BakeKind::Sunlight)))
+        && library.is_none_or(|library| !library.busy());
     if done {
         info!("Joined; the server is in {}", mode.name());
         next.set(mode);

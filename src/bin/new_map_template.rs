@@ -138,9 +138,9 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
     let min = timeline.apply_feature(Box::new(GlobalPoint::new(room_min.x, room_min.y, room_min.z)));
     let max = timeline.apply_feature(Box::new(GlobalPoint::new(room_max.x, room_max.y, room_max.z)));
     let surfaces = RoomSurfaces {
-        floor: Some("tread_plate".to_owned()),
-        walls: Some("board_formed_concrete".to_owned()),
-        ceiling: Some("plaster".to_owned()),
+        floor: Some("tread_plate".into()),
+        walls: Some("board_formed_concrete".into()),
+        ceiling: Some("plaster".into()),
     };
     let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(timeline.point(min, "", Vec3::ZERO), timeline.point(max, "", Vec3::ZERO)).with_surfaces(surfaces)));
 
@@ -202,9 +202,9 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
     // room is resized.
     let nook_corner = timeline.point(room, "back_bottom_edge_center", Vec3::new(0.0, 0.0, -NOOK_M.z / 2.0));
     let nook_surfaces = RoomSurfaces {
-        floor: Some("tread_plate".to_owned()),
-        walls: Some(SPAWN_WALLS.to_owned()),
-        ceiling: Some("plaster".to_owned()),
+        floor: Some("tread_plate".into()),
+        walls: Some(SPAWN_WALLS.into()),
+        ceiling: Some("plaster".into()),
     };
     let nook = timeline.apply_feature(Box::new(
         EditorRoom::from_min_and_size(nook_corner, NOOK_M).with_surfaces(nook_surfaces),
@@ -240,12 +240,12 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
             SPAWN_WALLS.to_owned(),
             RolePaint {
                 sides: BTreeMap::from([
-                    (Team::Red, "plaster_red".to_owned()),
-                    (Team::Blue, "plaster_blue".to_owned()),
-                    (Team::Yellow, "plaster_yellow".to_owned()),
-                    (Team::Green, "plaster_green".to_owned()),
+                    (Team::Red, "plaster_red".into()),
+                    (Team::Blue, "plaster_blue".into()),
+                    (Team::Yellow, "plaster_yellow".into()),
+                    (Team::Green, "plaster_green".into()),
                 ]),
-                unsided: Some("plaster".to_owned()),
+                unsided: Some("plaster".into()),
             },
         )]),
     };
@@ -289,14 +289,14 @@ fn arena() -> (FeatureTimeline, MapMetadata) {
     let at = |x: f32, y: f32, z: f32| from_origin(x, y, z);
 
     let hall = RoomSurfaces {
-        floor: Some("concrete".to_owned()),
-        walls: Some("board_formed_concrete".to_owned()),
-        ceiling: Some(SKYBOX.to_owned()),
+        floor: Some("concrete".into()),
+        walls: Some("board_formed_concrete".into()),
+        ceiling: Some(SKYBOX.into()),
     };
     let corridor = RoomSurfaces {
-        floor: Some("tread_plate".to_owned()),
-        walls: Some("plaster".to_owned()),
-        ceiling: Some("plaster".to_owned()),
+        floor: Some("tread_plate".into()),
+        walls: Some("plaster".into()),
+        ceiling: Some("plaster".into()),
     };
     let volume = |timeline: &mut FeatureTimeline, name: &str, min: Vec3, max: Vec3, surfaces: Option<&RoomSurfaces>| {
         let room = EditorRoom::from_min_and_size(at(min.x, min.y, min.z), max - min);
@@ -394,8 +394,8 @@ fn arena() -> (FeatureTimeline, MapMetadata) {
 
     // Beside each low wall, where a rocket off the ledge stairs or the platform can put a body.
     let pit_surfaces = RoomSurfaces {
-        floor: Some(PIT.to_owned()),
-        walls: Some("board_formed_concrete".to_owned()),
+        floor: Some(PIT.into()),
+        walls: Some("board_formed_concrete".into()),
         ceiling: None,
     };
     for (side, sign) in [("East", 1.0_f32), ("West", -1.0)] {
@@ -410,9 +410,9 @@ fn arena() -> (FeatureTimeline, MapMetadata) {
     // Spawns stand out of the hall's sight: an alcove off each ledge, a nook in each corner, and
     // the far end of each corridor. Each faces the middle; `yaw` zero faces -Z.
     let nook = RoomSurfaces {
-        floor: Some("tread_plate".to_owned()),
-        walls: Some("plaster".to_owned()),
-        ceiling: Some("plaster".to_owned()),
+        floor: Some("tread_plate".into()),
+        walls: Some("plaster".into()),
+        ceiling: Some("plaster".into()),
     };
     let mut spawns = Vec::new();
     let mut lights = Vec::new();
@@ -543,9 +543,9 @@ fn cloister() -> (FeatureTimeline, MapMetadata) {
     let at = |x: f32, y: f32, z: f32| from_origin(x, y, z);
 
     let paint = |floor: &str, walls: &str, ceiling: &str| RoomSurfaces {
-        floor: Some(floor.to_owned()),
-        walls: Some(walls.to_owned()),
-        ceiling: Some(ceiling.to_owned()),
+        floor: Some(floor.into()),
+        walls: Some(walls.into()),
+        ceiling: Some(ceiling.into()),
     };
     let court = paint("concrete", "board_formed_concrete", SKYBOX);
     let indoors = paint("tread_plate", "plaster", "plaster");
@@ -838,9 +838,9 @@ fn waterworks() -> (FeatureTimeline, MapMetadata) {
     let v = Vec3::new;
     let w = Vec2::new;
     let paint = |floor: &str, walls: &str, ceiling: &str| RoomSurfaces {
-        floor: Some(floor.to_owned()),
-        walls: Some(walls.to_owned()),
-        ceiling: Some(ceiling.to_owned()),
+        floor: Some(floor.into()),
+        walls: Some(walls.into()),
+        ceiling: Some(ceiling.into()),
     };
     let outdoors = paint("concrete", "board_formed_concrete", SKYBOX);
     let garden = paint("grid_green", "board_formed_concrete", SKYBOX);
@@ -1084,9 +1084,9 @@ fn showcase() -> (FeatureTimeline, MapMetadata) {
     let mut b = Builder::new();
     let v = Vec3::new;
     let paint = |floor: &str, walls: &str, ceiling: &str| RoomSurfaces {
-        floor: Some(floor.to_owned()),
-        walls: Some(walls.to_owned()),
-        ceiling: Some(ceiling.to_owned()),
+        floor: Some(floor.into()),
+        walls: Some(walls.into()),
+        ceiling: Some(ceiling.into()),
     };
 
     let palette = Palette {
@@ -1094,18 +1094,18 @@ fn showcase() -> (FeatureTimeline, MapMetadata) {
             "team_plaster".to_owned(),
             RolePaint {
                 sides: BTreeMap::from([
-                    (Team::Red, "plaster_red".to_owned()),
-                    (Team::Blue, "plaster_blue".to_owned()),
-                    (Team::Yellow, "plaster_yellow".to_owned()),
-                    (Team::Green, "plaster_green".to_owned()),
+                    (Team::Red, "plaster_red".into()),
+                    (Team::Blue, "plaster_blue".into()),
+                    (Team::Yellow, "plaster_yellow".into()),
+                    (Team::Green, "plaster_green".into()),
                 ]),
-                unsided: Some("plaster".to_owned()),
+                unsided: Some("plaster".into()),
             },
         )]),
     };
     let roles: Vec<String> = palette.every_role().map(|(name, _)| name.clone()).collect();
     let role_paint: std::collections::BTreeSet<String> =
-        palette.every_role().flat_map(|(_, paint)| paint.sides.values().chain(&paint.unsided).cloned()).collect();
+        palette.every_role().flat_map(|(_, paint)| paint.sides.values().chain(&paint.unsided).map(|paint| paint.name.clone())).collect();
     let mut loose: Vec<String> = std::fs::read_dir(PathBuf::from("assets/default").join(MATERIALS_DIR))
         .expect("run from the repo root")
         .flatten()

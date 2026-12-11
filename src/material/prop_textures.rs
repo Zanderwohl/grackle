@@ -10,6 +10,7 @@ use bevy_egui::{egui, EguiContexts, EguiTextureHandle};
 use bevy::tasks::{futures_lite::future, Task};
 
 use super::library::MaterialLibrary;
+use crate::common::material_ref::MaterialRef;
 use crate::common::air_lit::{LitMaterial, Triplanar};
 use crate::common::picker::{picker_button, Choice, PickerKind};
 use crate::prop::baked::SurfaceMaterials;
@@ -79,11 +80,11 @@ pub(super) fn publish_choices(mut contexts: EguiContexts, mut state: Local<Picke
     let state = &mut *state;
     let shown: BTreeSet<&String> = state.names.iter().filter(|_| open).chain(&wanted).collect();
     for name in &shown {
-        library.request(name);
+        library.request(&MaterialRef::named(name.as_str()));
     }
     let mut previews = HashMap::new();
     for name in shown {
-        let Some(entry) = library.get(name) else { continue };
+        let Some(entry) = library.get(&MaterialRef::named(name.as_str())) else { continue };
         let asset = entry.color_map();
         if let Some(old) = state.registered.insert(name.clone(), asset)
             && old != asset
@@ -118,9 +119,9 @@ pub(super) fn texture_prop_surfaces(
 ) {
     let Some(surfaces) = surfaces else { return };
     for (texture, handle) in surfaces.textured() {
-        let name = texture.name.as_str();
+        let key = texture.material();
         // Ahead of the pickers' previews: these are being drawn.
-        let Some(entry) = library.request_first(name) else { continue };
+        let Some(entry) = library.request_first(&key) else { continue };
         if given.get(&handle.id()) == Some(&entry.color_map()) {
             continue;
         }

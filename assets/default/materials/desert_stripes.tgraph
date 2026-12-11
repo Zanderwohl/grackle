@@ -5,7 +5,7 @@ TextureGraphFile(
         description: None,
         authors: [],
         modified: "",
-        written_by: "grackle 0.1.0",
+        written_by: "grackle 0.1.4",
     ),
     graph: Graph(
         layers: [
@@ -668,7 +668,7 @@ TextureGraphFile(
             ),
             Layer(
                 id: 43,
-                name: "color",
+                name: "natural",
                 kind: Mix(Mix(
                     a: Some(39),
                     b: Some(41),
@@ -679,6 +679,27 @@ TextureGraphFile(
             ),
             Layer(
                 id: 44,
+                name: "black",
+                kind: Color(Oklch(
+                    l: 0.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 45,
+                name: "brightened",
+                kind: Mix(Mix(
+                    a: Some(44),
+                    b: Some(43),
+                    mode: Blend,
+                    factor: Param("brightness"),
+                    space: LinearSrgb,
+                )),
+            ),
+            Layer(
+                id: 46,
                 name: "roughness ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -705,15 +726,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 45,
+                id: 47,
                 name: "roughness",
                 kind: Map(Map(
                     value: Some(29),
-                    palette: Some(44),
+                    palette: Some(46),
                 )),
             ),
             Layer(
-                id: 46,
+                id: 48,
                 name: "base height",
                 kind: Color(Oklch(
                     l: 0.3,
@@ -723,7 +744,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 47,
+                id: 49,
                 name: "swell ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -750,26 +771,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 48,
+                id: 50,
                 name: "swell",
                 kind: Map(Map(
                     value: Some(19),
-                    palette: Some(47),
+                    palette: Some(49),
                 )),
             ),
             Layer(
-                id: 49,
+                id: 51,
                 name: "dune",
                 kind: Mix(Mix(
-                    a: Some(46),
-                    b: Some(48),
+                    a: Some(48),
+                    b: Some(50),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 50,
+                id: 52,
                 name: "rippled ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -796,26 +817,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 51,
+                id: 53,
                 name: "rippled",
                 kind: Map(Map(
                     value: Some(18),
-                    palette: Some(50),
+                    palette: Some(52),
                 )),
             ),
             Layer(
-                id: 52,
+                id: 54,
                 name: "combed",
                 kind: Mix(Mix(
-                    a: Some(49),
-                    b: Some(51),
+                    a: Some(51),
+                    b: Some(53),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 53,
+                id: 55,
                 name: "grit ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -842,29 +863,29 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 54,
+                id: 56,
                 name: "grit",
                 kind: Map(Map(
                     value: Some(29),
-                    palette: Some(53),
+                    palette: Some(55),
                 )),
             ),
             Layer(
-                id: 55,
+                id: 57,
                 name: "height",
                 kind: Mix(Mix(
-                    a: Some(52),
-                    b: Some(54),
+                    a: Some(54),
+                    b: Some(56),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 56,
+                id: 58,
                 name: "normal",
                 kind: HeightToNormal(HeightToNormal(
-                    source: Some(55),
+                    source: Some(57),
                     strength: 0.008,
                 )),
             ),
@@ -925,6 +946,8 @@ TextureGraphFile(
             54,
             55,
             56,
+            57,
+            58,
         ],
         canvases: {
             "main": Canvas(
@@ -972,29 +995,41 @@ TextureGraphFile(
                     42: (0.0, 3000.0),
                     43: (3380.0, 0.0),
                     44: (0.0, 3150.0),
-                    45: (260.0, 900.0),
+                    45: (3640.0, 0.0),
                     46: (0.0, 3300.0),
-                    47: (0.0, 3450.0),
-                    48: (260.0, 1050.0),
-                    49: (520.0, 300.0),
-                    50: (0.0, 3600.0),
-                    51: (1820.0, 300.0),
-                    52: (2080.0, 300.0),
-                    53: (0.0, 3750.0),
-                    54: (260.0, 1200.0),
-                    55: (2340.0, 150.0),
-                    56: (2600.0, 150.0),
+                    47: (260.0, 900.0),
+                    48: (0.0, 3450.0),
+                    49: (0.0, 3600.0),
+                    50: (260.0, 1050.0),
+                    51: (520.0, 300.0),
+                    52: (0.0, 3750.0),
+                    53: (1820.0, 300.0),
+                    54: (2080.0, 300.0),
+                    55: (0.0, 3900.0),
+                    56: (260.0, 1200.0),
+                    57: (2340.0, 150.0),
+                    58: (2600.0, 150.0),
                 },
-                output_pos: Some((3640.0, 0.0)),
+                output_pos: Some((3900.0, 0.0)),
             ),
         },
         output: Output(
-            color: Some(43),
-            roughness: Layer(45),
+            color: Some(45),
+            roughness: Layer(47),
             metallic: Const(0.0),
-            normal: Some(56),
+            normal: Some(58),
         ),
-        params: {},
-        next_id: 57,
+        params: {
+            "brightness": ParamDecl(
+                name: "brightness",
+                kind: Scalar(
+                    min: 0.5,
+                    max: 1.5,
+                ),
+                default: Scalar(1.0),
+                description: Some("Brightness"),
+            ),
+        },
+        next_id: 59,
     ),
 )

@@ -13,6 +13,7 @@ use std::sync::LazyLock;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::material_ref::MaterialRef;
 use crate::common::team::{Side, Team};
 use crate::editor::map_metadata::MapMetadata;
 use crate::tool::room::{RoomSlot, RoomSurfaces};
@@ -24,15 +25,13 @@ pub struct Palette {
     pub roles: BTreeMap<String, RolePaint>,
 }
 
-/// One role's material per side. No field is skipped when empty: the palette crosses the wire
-/// with postcard, which cannot read a field left out.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct RolePaint {
     #[serde(default)]
-    pub sides: BTreeMap<Team, String>,
+    pub sides: BTreeMap<Team, MaterialRef>,
     /// For a room no Mirror claims, or a side the role does not name. `None` draws the slot's default.
     #[serde(default)]
-    pub unsided: Option<String>,
+    pub unsided: Option<MaterialRef>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,9 +47,9 @@ static BUILT_IN: LazyLock<BTreeMap<String, RolePaint>> = LazyLock::new(|| {
     let per_team = |prefix: &str, unsided: &str| RolePaint {
         sides: [(Team::Red, "red"), (Team::Blue, "blue"), (Team::Yellow, "yellow"), (Team::Green, "green")]
             .into_iter()
-            .map(|(team, color)| (team, format!("{prefix}{color}")))
+            .map(|(team, color)| (team, MaterialRef::named(format!("{prefix}{color}"))))
             .collect(),
-        unsided: Some(unsided.to_owned()),
+        unsided: Some(MaterialRef::named(unsided)),
     };
     BTreeMap::from([
         (TEAM_GRID.to_owned(), per_team("grid_", "orange")),
@@ -62,12 +61,12 @@ static BUILT_IN: LazyLock<BTreeMap<String, RolePaint>> = LazyLock::new(|| {
             TEAM_CLADDING.to_owned(),
             RolePaint {
                 sides: BTreeMap::from([
-                    (Team::Red, "wooden_fence".to_owned()),
-                    (Team::Blue, "corrugated_steel".to_owned()),
-                    (Team::Yellow, "stripes_yellow".to_owned()),
-                    (Team::Green, "stripes_green".to_owned()),
+                    (Team::Red, MaterialRef::named("wooden_fence")),
+                    (Team::Blue, MaterialRef::named("corrugated_steel")),
+                    (Team::Yellow, MaterialRef::named("stripes_yellow")),
+                    (Team::Green, MaterialRef::named("stripes_green")),
                 ]),
-                unsided: Some("stripes_orange".to_owned()),
+                unsided: Some(MaterialRef::named("stripes_orange")),
             },
         ),
     ])
@@ -108,26 +107,29 @@ impl Palette {
     /// Every material a role paints with on any side; `None` when `name` is not a role.
     pub fn materials_of_role(&self, name: &str) -> Option<Vec<&str>> {
         let role = self.roles.get(name).or_else(|| BUILT_IN.get(name))?;
-        Some(role.sides.values().chain(role.unsided.as_ref()).map(String::as_str).collect())
+        Some(role.sides.values().chain(role.unsided.as_ref()).map(|paint| paint.name.as_str()).collect())
     }
 
-    /// The material a slot naming `name` is painted with on `side`: the name itself unless it is a
-    /// role. `None` for a role with nothing for this side, which draws the slot's default.
-    pub fn resolve<'a>(&'a self, name: &'a str, side: Option<Side>) -> Option<&'a str> {
-        let Some(role) = self.roles.get(name).or_else(|| BUILT_IN.get(name)) else { return Some(name) };
-        side.and_then(|Side(team)| role.sides.get(&team))
-            .or(role.unsided.as_ref())
-            .map(String::as_str)
+    pub fn is_role(&self, name: &str) -> bool {
+        self.roles.contains_key(name) || BUILT_IN.contains_key(name)
+    }
+
+    /// `paint` itself, unless it is a role: then the role's material for `side`, with the role's
+    /// values. `None` draws the slot's default.
+    pub fn resolve<'a>(&'a self, paint: &'a MaterialRef, side: Option<Side>) -> Option<&'a MaterialRef> {
+        let name = paint.name.as_str();
+        let Some(role) = self.roles.get(name).or_else(|| BUILT_IN.get(name)) else { return Some(paint) };
+        side.and_then(|Side(team)| role.sides.get(&team)).or(role.unsided.as_ref())
     }
 
     /// What a room's slot is painted with. The one resolution: drawing it and baking its light
     /// both ask this.
-    pub fn paint<'a>(&'a self, surfaces: &'a RoomSurfaces, slot: RoomSlot, side: Option<Side>) -> Option<&'a str> {
+    pub fn paint<'a>(&'a self, surfaces: &'a RoomSurfaces, slot: RoomSlot, side: Option<Side>) -> Option<&'a MaterialRef> {
         self.resolve(surfaces.of(slot)?, side)
     }
 
     /// In [`RoomSlot::ALL`] order.
-    pub fn paint_slots<'a>(&'a self, surfaces: Option<&'a RoomSurfaces>, side: Option<Side>) -> [Option<&'a str>; 3] {
+    pub fn paint_slots<'a>(&'a self, surfaces: Option<&'a RoomSurfaces>, side: Option<Side>) -> [Option<&'a MaterialRef>; 3] {
         RoomSlot::ALL.map(|slot| surfaces.and_then(|surfaces| self.paint(surfaces, slot, side)))
     }
 }
@@ -144,6 +146,11 @@ pub fn publish_palette(metadata: Res<MapMetadata>, mut palette: ResMut<Palette>)
 mod tests {
     use super::*;
 
+    fn name_of(palette: &Palette, name: &str, side: Option<Side>) -> Option<String> {
+        let paint = MaterialRef::named(name);
+        palette.resolve(&paint, side).map(|found| found.name.clone())
+    }
+
     fn spawn_walls() -> Palette {
         let mut palette = Palette::default();
         palette.roles.insert(
@@ -159,61 +166,61 @@ mod tests {
     #[test]
     fn a_role_is_painted_by_side() {
         let palette = spawn_walls();
-        assert_eq!(palette.resolve("spawn_walls", Some(Side(Team::Red))), Some("plaster_red"));
-        assert_eq!(palette.resolve("spawn_walls", Some(Side(Team::Blue))), Some("plaster_blue"));
+        assert_eq!(name_of(&palette, "spawn_walls", Some(Side(Team::Red))).as_deref(), Some("plaster_red"));
+        assert_eq!(name_of(&palette, "spawn_walls", Some(Side(Team::Blue))).as_deref(), Some("plaster_blue"));
     }
 
     /// A side the role does not name, and a room no Mirror claims, both fall back.
     #[test]
     fn a_role_falls_back_to_its_unsided_paint() {
         let palette = spawn_walls();
-        assert_eq!(palette.resolve("spawn_walls", Some(Side(Team::Green))), Some("plaster"));
-        assert_eq!(palette.resolve("spawn_walls", None), Some("plaster"));
+        assert_eq!(name_of(&palette, "spawn_walls", Some(Side(Team::Green))).as_deref(), Some("plaster"));
+        assert_eq!(name_of(&palette, "spawn_walls", None).as_deref(), Some("plaster"));
     }
 
     /// On a map that never mentions it, and shadowed by a map role of the same name.
     #[test]
     fn every_map_has_the_team_grid() {
         let mut palette = Palette::default();
-        assert_eq!(palette.resolve(TEAM_GRID, Some(Side(Team::Yellow))), Some("grid_yellow"));
-        assert_eq!(palette.resolve(TEAM_GRID, None), Some("orange"));
+        assert_eq!(name_of(&palette, TEAM_GRID, Some(Side(Team::Yellow))).as_deref(), Some("grid_yellow"));
+        assert_eq!(name_of(&palette, TEAM_GRID, None).as_deref(), Some("orange"));
         assert_eq!(palette.every_role().filter(|(name, _)| *name == TEAM_GRID).count(), 1);
 
         palette.roles.insert(TEAM_GRID.into(), RolePaint { sides: BTreeMap::new(), unsided: Some("concrete".into()) });
-        assert_eq!(palette.resolve(TEAM_GRID, Some(Side(Team::Yellow))), Some("concrete"));
+        assert_eq!(name_of(&palette, TEAM_GRID, Some(Side(Team::Yellow))).as_deref(), Some("concrete"));
         assert_eq!(palette.every_role().filter(|(name, _)| *name == TEAM_GRID).count(), 1);
     }
 
     #[test]
     fn every_map_has_the_team_brick() {
         let palette = Palette::default();
-        assert_eq!(palette.resolve(TEAM_BRICK, Some(Side(Team::Blue))), Some("painted_brick_blue"));
-        assert_eq!(palette.resolve(TEAM_BRICK, None), Some("painted_brick_orange"));
+        assert_eq!(name_of(&palette, TEAM_BRICK, Some(Side(Team::Blue))).as_deref(), Some("painted_brick_blue"));
+        assert_eq!(name_of(&palette, TEAM_BRICK, None).as_deref(), Some("painted_brick_orange"));
     }
 
     #[test]
     fn every_map_has_the_team_linoleum() {
         let palette = Palette::default();
-        assert_eq!(palette.resolve(TEAM_LINOLEUM, Some(Side(Team::Green))), Some("linoleum_green"));
-        assert_eq!(palette.resolve(TEAM_LINOLEUM, None), Some("linoleum_orange"));
-        assert_eq!(palette.resolve(TEAM_LINOLEUM_LARGE, Some(Side(Team::Red))), Some("linoleum_large_red"));
-        assert_eq!(palette.resolve(TEAM_LINOLEUM_LARGE, None), Some("linoleum_large_orange"));
+        assert_eq!(name_of(&palette, TEAM_LINOLEUM, Some(Side(Team::Green))).as_deref(), Some("linoleum_green"));
+        assert_eq!(name_of(&palette, TEAM_LINOLEUM, None).as_deref(), Some("linoleum_orange"));
+        assert_eq!(name_of(&palette, TEAM_LINOLEUM_LARGE, Some(Side(Team::Red))).as_deref(), Some("linoleum_large_red"));
+        assert_eq!(name_of(&palette, TEAM_LINOLEUM_LARGE, None).as_deref(), Some("linoleum_large_orange"));
     }
 
     #[test]
     fn every_map_has_the_team_tiles() {
         let palette = Palette::default();
-        assert_eq!(palette.resolve(TEAM_TILES, Some(Side(Team::Yellow))), Some("tiles_yellow"));
-        assert_eq!(palette.resolve(TEAM_TILES, None), Some("tiles_orange"));
+        assert_eq!(name_of(&palette, TEAM_TILES, Some(Side(Team::Yellow))).as_deref(), Some("tiles_yellow"));
+        assert_eq!(name_of(&palette, TEAM_TILES, None).as_deref(), Some("tiles_orange"));
     }
 
     #[test]
     fn every_map_has_the_team_cladding() {
         let palette = Palette::default();
-        assert_eq!(palette.resolve(TEAM_CLADDING, Some(Side(Team::Red))), Some("wooden_fence"));
-        assert_eq!(palette.resolve(TEAM_CLADDING, Some(Side(Team::Blue))), Some("corrugated_steel"));
-        assert_eq!(palette.resolve(TEAM_CLADDING, Some(Side(Team::Green))), Some("stripes_green"));
-        assert_eq!(palette.resolve(TEAM_CLADDING, None), Some("stripes_orange"));
+        assert_eq!(name_of(&palette, TEAM_CLADDING, Some(Side(Team::Red))).as_deref(), Some("wooden_fence"));
+        assert_eq!(name_of(&palette, TEAM_CLADDING, Some(Side(Team::Blue))).as_deref(), Some("corrugated_steel"));
+        assert_eq!(name_of(&palette, TEAM_CLADDING, Some(Side(Team::Green))).as_deref(), Some("stripes_green"));
+        assert_eq!(name_of(&palette, TEAM_CLADDING, None).as_deref(), Some("stripes_orange"));
     }
 
     /// Every material a built-in role names is one the default pack ships.
@@ -222,7 +229,7 @@ mod tests {
         use crate::material::{FILE_EXTENSION, MATERIALS_DIR};
         let dir = std::path::Path::new("assets/default").join(MATERIALS_DIR);
         for (role, paint) in BUILT_IN.iter() {
-            for name in paint.sides.values().chain(&paint.unsided) {
+            for name in paint.sides.values().chain(&paint.unsided).map(|paint| &paint.name) {
                 let path = dir.join(format!("{name}.{FILE_EXTENSION}"));
                 assert!(path.exists(), "{role} paints with {name}, which {} does not hold", dir.display());
             }
@@ -241,18 +248,24 @@ mod tests {
     #[test]
     fn a_name_that_is_no_role_is_a_material() {
         let palette = spawn_walls();
-        assert_eq!(palette.resolve("concrete", Some(Side(Team::Red))), Some("concrete"));
+        assert_eq!(name_of(&palette, "concrete", Some(Side(Team::Red))).as_deref(), Some("concrete"));
     }
 
-    /// The palette crosses the wire inside the map's settings, which Lightyear encodes with
-    /// postcard: a map keyed by an enum has to survive that, and so does a role with nothing set,
-    /// which a skipped empty field would not.
+    /// The palette crosses the wire inside the blueprint's text.
     #[test]
-    fn a_palette_survives_the_wire() {
+    fn a_palette_survives_the_blueprints_text() {
+        use crate::common::material_ref::ParamSetting;
         let mut palette = spawn_walls();
         palette.roles.insert("bare".into(), RolePaint::default());
-        let bytes = postcard::to_stdvec(&palette).expect("encodes");
-        let back: Palette = postcard::from_bytes(&bytes).expect("decodes");
+        palette.roles.insert(
+            "shale".into(),
+            RolePaint {
+                sides: BTreeMap::new(),
+                unsided: Some(MaterialRef::named("bright_angel_sandstone").with("brightness", ParamSetting::Number(0.8))),
+            },
+        );
+        let text = ron::to_string(&palette).expect("encodes");
+        let back: Palette = ron::from_str(&text).expect("decodes");
         assert_eq!(back, palette);
     }
 }

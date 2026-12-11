@@ -11,6 +11,7 @@ use crate::common::path_texture::{Band, Grain};
 use crate::common::ray::PickBox;
 use crate::common::PointResolutionError;
 use crate::editor::editable::{insert_if_changed, Feature, FeatureId, FeatureTrait, PickedBy, BROKEN};
+use crate::common::material_ref::MaterialRef;
 use crate::material::picker::material_button;
 use crate::tool::room::RoomSlot;
 use crate::get;
@@ -25,7 +26,7 @@ pub struct PathTextureSpec {
     pub path: FeatureId,
     pub band: Band,
     /// A material or a palette role; `None` stamps nothing.
-    pub material: Option<String>,
+    pub material: Option<MaterialRef>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,7 +69,7 @@ pub struct PathTexture {
     /// Meters the edge wanders.
     breakup: crate::common::field::Field<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    material: Option<String>,
+    material: Option<MaterialRef>,
     slots: Slots,
     grain: Grain,
     /// The path's curve before draping, for the gizmo and pick boxes.
@@ -95,7 +96,7 @@ impl PathTexture {
         }
     }
 
-    pub fn with_material(mut self, material: impl Into<String>) -> Self {
+    pub fn with_material(mut self, material: impl Into<MaterialRef>) -> Self {
         self.material = Some(material.into());
         self
     }
@@ -266,7 +267,7 @@ impl FeatureTrait for PathTexture {
     }
 
     fn resources_named(&self) -> Vec<crate::common::resource::Named> {
-        self.material.iter().map(|name| crate::common::resource::Named::Material(name.clone())).collect()
+        self.material.iter().map(|paint| crate::common::resource::Named::Material(paint.name.clone())).collect()
     }
 
     /// A slab as wide as the radius along each piece of the curve, level across it.
@@ -303,7 +304,7 @@ mod tests {
         texture.grain = Grain::AlongPath;
         let spec = texture.spec();
         assert_eq!(spec.path, FeatureId::from_raw(4));
-        assert_eq!(spec.material.as_deref(), Some("dirt"));
+        assert_eq!(spec.material.map(|paint| paint.name).as_deref(), Some("dirt"));
         assert_eq!((spec.band.radius, spec.band.feather), (2.0, 0.25));
         assert_eq!(spec.band.slots, [true, true, false]);
         assert_eq!(spec.band.grain, Grain::AlongPath);

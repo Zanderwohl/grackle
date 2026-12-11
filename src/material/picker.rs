@@ -1,7 +1,7 @@
 //! Choosing a room slot's material: every pack's materials as previews, and the palette's roles
 //! beside them. The widget is [`crate::common::picker`].
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts, EguiTextureHandle};
@@ -12,6 +12,8 @@ use super::library::MaterialLibrary;
 use super::pit::{Pit, PIT};
 use super::sky::Sky;
 use super::{FILE_EXTENSION, MATERIALS_DIR};
+use crate::common::assets::Assets as PackAssets;
+use crate::common::material_ref::{MaterialRef, ParamSetting, ParamSettings};
 use crate::common::palette::Palette;
 use crate::common::picker::{every_in_packs, picker_button, Choice, PickerKind};
 use crate::common::sky::SKYBOX;
@@ -21,14 +23,133 @@ use crate::get;
 const MATERIALS_AND_ROLES: PickerKind = PickerKind::new("material_or_role");
 const MATERIALS: PickerKind = PickerKind::new("material");
 
-/// `None` is the default material. True when a choice was made.
-pub fn material_button(ui: &mut egui::Ui, current: &mut Option<String>, offer_roles: bool) -> bool {
-    let plain = get!("editor.material_picker.plain");
-    let kind = if offer_roles { MATERIALS_AND_ROLES } else { MATERIALS };
-    let Some(pick) = picker_button(ui, kind, current.as_deref(), Some(&plain)) else { return false };
-    let changed = *current != pick;
-    *current = pick;
+/// `None` is the default material. True when a choice was made or a value changed.
+pub fn material_button(ui: &mut egui::Ui, current: &mut Option<MaterialRef>, offer_roles: bool) -> bool {
+    ui.vertical(|ui| {
+        let plain = get!("editor.material_picker.plain");
+        let kind = if offer_roles { MATERIALS_AND_ROLES } else { MATERIALS };
+        let mut changed = false;
+        if let Some(pick) = picker_button(ui, kind, current.as_ref().map(|paint| paint.name.as_str()), Some(&plain))
+            && current.as_ref().map(|paint| &paint.name) != pick.as_ref()
+        {
+            let kept = current.take().map(|paint| paint.params).unwrap_or_default();
+            *current = pick.map(|name| {
+                let params = kept_for(ui.ctx(), &name, kept);
+                MaterialRef { name, params }
+            });
+            changed = true;
+        }
+        if let Some(paint) = current {
+            changed |= params_ui(ui, &paint.name, &mut paint.params);
+        }
+        changed
+    })
+    .inner
+}
+
+/// The values `name` declares, of the same kind. Before its declarations are read, all of them,
+/// which [`params_ui`] prunes later.
+pub fn kept_for(ctx: &egui::Context, name: &str, mut kept: ParamSettings) -> ParamSettings {
+    if let Some(decls) = params_of(ctx, name) {
+        prune(&mut kept, &decls);
+    }
+    kept
+}
+
+/// True when any were removed.
+fn prune(settings: &mut ParamSettings, decls: &[texture_graph_core::ParamDecl]) -> bool {
+    let before = settings.len();
+    settings.retain(|param, setting| decls.iter().any(|decl| &decl.name == param && setting.value_for(&decl.kind).is_some()));
+    settings.len() != before
+}
+
+/// The lang file's label, else the graph's description, else the name.
+fn param_label(decl: &texture_graph_core::ParamDecl) -> String {
+    crate::common::lang::get_maybe(&["editor", "material_picker", "params", &decl.name])
+        .or_else(|| decl.description.clone())
+        .unwrap_or_else(|| decl.name.clone())
+}
+
+/// A value equal to the default is not stored.
+pub fn params_ui(ui: &mut egui::Ui, name: &str, settings: &mut ParamSettings) -> bool {
+    let Some(decls) = params_of(ui.ctx(), name) else { return false };
+    // Values a new pick carried over before its declarations were read.
+    let mut changed = prune(settings, &decls);
+    for decl in &decls {
+        let default = ParamSetting::of_default(decl);
+        let mut value = settings.get(&decl.name).copied().filter(|setting| setting.value_for(&decl.kind).is_some()).unwrap_or(default);
+        let before = value;
+        ui.horizontal(|ui| {
+            ui.label(param_label(decl));
+            match (&mut value, decl.kind) {
+                (ParamSetting::Number(n), texture_graph_core::ParamKind::Scalar { min, max }) => {
+                    ui.add(egui::Slider::new(n, min.min(max)..=max.max(min)));
+                }
+                (ParamSetting::Color(srgb), texture_graph_core::ParamKind::Color) => {
+                    crate::common::color_edit::srgb_button(ui, srgb);
+                }
+                _ => {}
+            }
+            if value != default && ui.small_button(get!("editor.material_picker.reset")).clicked() {
+                value = default;
+            }
+        });
+        if value != before {
+            changed = true;
+            if value == default {
+                settings.remove(&decl.name);
+            } else {
+                settings.insert(decl.name.clone(), value);
+            }
+        }
+    }
     changed
+}
+
+fn params_id(name: &str) -> egui::Id {
+    egui::Id::new(("material_params", name))
+}
+
+fn wanted_params_id() -> egui::Id {
+    egui::Id::new("material_params_wanted")
+}
+
+#[derive(Clone, Default)]
+struct WantedParams(BTreeSet<String>);
+
+/// `None` until [`publish_params`] has read `name`'s graph; asking makes it read it.
+pub fn params_of(ctx: &egui::Context, name: &str) -> Option<Vec<texture_graph_core::ParamDecl>> {
+    let found = ctx.data(|data| data.get_temp::<Vec<texture_graph_core::ParamDecl>>(params_id(name)));
+    if found.is_none() {
+        ctx.data_mut(|data| data.get_temp_mut_or_default::<WantedParams>(wanted_params_id()).0.insert(name.to_owned()));
+    }
+    found
+}
+
+/// Reads the graphs [`params_of`] asked about, and all of them again after a save. A role has none.
+pub(super) fn publish_params(
+    mut contexts: EguiContexts,
+    library: Res<MaterialLibrary>,
+    packs: Res<PackAssets>,
+    palette: Option<Res<Palette>>,
+    mut known: Local<(Option<u64>, HashSet<String>)>,
+) {
+    let Ok(ctx) = contexts.ctx_mut() else { return };
+    let mut wanted = ctx.data_mut(|data| std::mem::take(&mut data.get_temp_mut_or_default::<WantedParams>(wanted_params_id()).0));
+    if known.0 != Some(library.generation()) {
+        known.0 = Some(library.generation());
+        wanted.extend(known.1.drain());
+    }
+    for name in wanted {
+        let decls: Vec<texture_graph_core::ParamDecl> = match palette.as_ref().is_some_and(|palette| palette.is_role(&name)) {
+            true => Vec::new(),
+            false => super::library::read_graph(&name, &packs)
+                .map(|(graph, _)| graph.params.into_values().collect())
+                .unwrap_or_default(),
+        };
+        ctx.data_mut(|data| data.insert_temp(params_id(&name), decls));
+        known.1.insert(name);
+    }
 }
 
 /// Reads every pack's folder.
@@ -75,14 +196,15 @@ pub(super) fn publish_choices(
         state.materials = names;
         state.listing = None;
     }
-    for name in &state.materials {
-        library.request(name);
+    let keys: Vec<MaterialRef> = state.materials.iter().map(|name| MaterialRef::named(name.as_str())).collect();
+    for key in &keys {
+        library.request(key);
     }
 
     let state = &mut *state;
     let mut previews = HashMap::new();
-    for name in &state.materials {
-        let Some(entry) = library.get(name) else { continue };
+    for (name, key) in state.materials.iter().zip(&keys) {
+        let Some(entry) = library.get(key) else { continue };
         let asset = entry.color_map();
         if let Some(old) = state.registered.insert(name.clone(), asset)
             && old != asset
@@ -102,7 +224,7 @@ pub(super) fn publish_choices(
                 .unsided
                 .iter()
                 .chain(paint.sides.values())
-                .find_map(|material| previews.get(material.as_str()).copied()),
+                .find_map(|material| previews.get(material.name.as_str()).copied()),
             ..Choice::named(name.clone())
         })
         .collect();
@@ -136,10 +258,12 @@ pub(super) fn show_material_library(
 ) {
     let names: Vec<String> = library.entries().iter().map(|entry| entry.name.clone()).collect();
     for name in &names {
-        materials.request(name);
+        materials.request(&MaterialRef::named(name.as_str()));
     }
-    let pictures: HashMap<String, AssetId<Image>> =
-        names.iter().filter_map(|name| Some((name.clone(), materials.get(name)?.color_map()))).collect();
+    let pictures: HashMap<String, AssetId<Image>> = names
+        .iter()
+        .filter_map(|name| Some((name.clone(), materials.get(&MaterialRef::named(name.as_str()))?.color_map())))
+        .collect();
     for (name, asset) in &pictures {
         if let Some(old) = registered.insert(name.clone(), *asset)
             && old != *asset

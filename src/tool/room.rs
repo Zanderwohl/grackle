@@ -403,6 +403,8 @@ impl RoomSlot {
     }
 }
 
+use crate::common::material_ref::MaterialRef;
+
 /// The material each of a room's slots takes, by name under a pack's
 /// `materials/`, or a role the map's palette resolves. `None` is
 /// [`DEFAULT_MATERIAL`](crate::material::library::DEFAULT_MATERIAL), which is also what a name
@@ -411,11 +413,11 @@ impl RoomSlot {
 #[derive(Component, serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct RoomSurfaces {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub floor: Option<String>,
+    pub floor: Option<MaterialRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub walls: Option<String>,
+    pub walls: Option<MaterialRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ceiling: Option<String>,
+    pub ceiling: Option<MaterialRef>,
 }
 
 impl RoomSurfaces {
@@ -428,15 +430,15 @@ impl RoomSurfaces {
         [&self.floor, &self.walls, &self.ceiling]
             .into_iter()
             .flatten()
-            .map(|name| crate::common::resource::Named::Material(name.clone()))
+            .map(|paint| crate::common::resource::Named::Material(paint.name.clone()))
             .collect()
     }
 
-    pub fn of(&self, slot: RoomSlot) -> Option<&str> {
-        self.slot(slot).as_deref()
+    pub fn of(&self, slot: RoomSlot) -> Option<&MaterialRef> {
+        self.slot(slot).as_ref()
     }
 
-    pub fn slot(&self, slot: RoomSlot) -> &Option<String> {
+    pub fn slot(&self, slot: RoomSlot) -> &Option<MaterialRef> {
         match slot {
             RoomSlot::Floor => &self.floor,
             RoomSlot::Walls => &self.walls,
@@ -444,7 +446,7 @@ impl RoomSurfaces {
         }
     }
 
-    pub fn slot_mut(&mut self, slot: RoomSlot) -> &mut Option<String> {
+    pub fn slot_mut(&mut self, slot: RoomSlot) -> &mut Option<MaterialRef> {
         match slot {
             RoomSlot::Floor => &mut self.floor,
             RoomSlot::Walls => &mut self.walls,

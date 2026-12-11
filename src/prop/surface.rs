@@ -8,6 +8,7 @@
 //! whose surface replaces its own when the prop is evaluated. Its own style and tint are kept, so
 //! going back to them loses nothing.
 
+use crate::common::material_ref::InternedParams;
 use bevy::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use strum_macros::EnumIter;
@@ -131,6 +132,8 @@ pub struct PropTexture {
     pub tile: f32,
     #[serde(default, skip_serializing_if = "PlaneTurns::is_default")]
     pub turns: PlaneTurns,
+    #[serde(default, skip_serializing_if = "InternedParams::is_empty")]
+    pub params: InternedParams,
 }
 
 /// How far the texture is turned on each of the three planes it is laid on from, in prop space, so
@@ -200,7 +203,11 @@ impl PropTexture {
     }
 
     pub fn named(name: &str) -> Self {
-        Self { name: TextureName::new(name), tile: Self::default_tile(), turns: PlaneTurns::default() }
+        Self { name: TextureName::new(name), tile: Self::default_tile(), turns: PlaneTurns::default(), params: InternedParams::default() }
+    }
+
+    pub fn material(&self) -> crate::common::material_ref::MaterialRef {
+        crate::common::material_ref::MaterialRef { name: self.name.as_str().to_owned(), params: self.params.get().clone() }
     }
 }
 
@@ -295,7 +302,7 @@ mod tests {
             material: Some(PropFeatureId(4)),
             tint: Tint([0.5, 0.25, 0.125]),
             finish: Some(Finish { metallic: 0.25, roughness: 0.75, reflectance: 0.5 }),
-            texture: Some(PropTexture { name: TextureName::new("plaster"), tile: 0.25, turns: PlaneTurns::default() }),
+            texture: Some(PropTexture { name: TextureName::new("plaster"), tile: 0.25, turns: PlaneTurns::default(), params: InternedParams::default() }),
         };
         let text = toml::to_string(&Wrapper { surface }).unwrap();
         let back: Wrapper = toml::from_str(&text).unwrap();
