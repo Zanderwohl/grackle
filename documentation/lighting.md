@@ -280,6 +280,10 @@ bounce's by 0.1% to 0.25% RMS, and side by side show no difference. Light either
 side of a threshold now differs by up to about 2.3%, against 2% before, since a
 gather sample past a room's floor is pulled onto it and the lattice is coarser.
 
+**After stage 3** (2026-12-11): the bake is unchanged, since the air's samples
+are the same. The postcards differ from the coarser bounce's by under 0.02% RMS:
+only the few props in them changed, now lit per pixel rather than once each.
+
 ## Later, not in this plan
 
 - Sun shadows cast by things that move.
@@ -318,6 +322,6 @@ gather sample past a room's floor is pulled onto it and the lattice is coarser.
 
 ### Stage 3: air light as a texture
 
-- [ ] Upload `AirLight` as a 3D texture over the map's bounds, solid samples filled from air neighbors
-- [ ] `LitMaterial` samples it per pixel; remove `air_light::pack` and the per-mesh tags
-- [ ] Choose the lattice spacing (2 m or 1 m) by looking at a bright room beside a dark one
+- [x] Upload `AirLight` as a 3D texture over its samples' bounds (`AirGrid`, `sunlit::AirMap`). Rather than filling solid samples from their neighbors, each texel carries a weight in `w`, 0 where there is no sample, and the shader divides the filtered light by it, which is `AirLight::at`'s rule
+- [x] `LitMaterial` samples it per pixel; `air_light::pack` is gone, and the `MeshTag` is one bit, `LIT_WHERE_IT_STANDS`, the same for every mesh, so a moving thing writes nothing
+- [x] The lattice stays at 2 m. A bright room and a closed one 1 m apart read no light through the wall at either spacing; at 2 m the bright room reads up to 10% dark within a meter of the wall, which 1 m fixes, but 1 m casts eight times the air's rays (about 70 s on Canyon rather than 9)

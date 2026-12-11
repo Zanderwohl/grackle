@@ -1,6 +1,7 @@
 //! The material that the sun map lights: standard, with the sun added where the map says it
-//! reaches, and the ambient scaled by the mesh's `MeshTag` ([`crate::common::air_light::pack`]).
-//! A mesh with no tag draws as plain standard unless its material is [`map_lit`], as a wall's is.
+//! reaches. A mesh tagged [`LIT_WHERE_IT_STANDS`] also has its ambient scaled by the air's light
+//! where each pixel is ([`AirMapUniform`]). A mesh with no tag draws as plain standard unless its
+//! material is [`map_lit`], as a wall's is, whose lightmap stands in for the ambient.
 //! See documentation/lighting.md.
 //!
 //! A material with a [`Triplanar`] texture samples it on the three planes of the mesh's own space,
@@ -9,7 +10,7 @@
 use bevy::asset::embedded_asset;
 use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
-use bevy::render::render_resource::AsBindGroup;
+use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::ShaderRef;
 
 use crate::common::sun_map::SunMapUniform;
@@ -47,6 +48,27 @@ pub struct AirLit {
     /// [`crate::common::sun_map::encode`]d depths, read texel by texel.
     #[texture(110, sample_type = "float", filterable = false)]
     pub sun_depth: Option<Handle<Image>>,
+    #[uniform(111)]
+    pub air_map: AirMapUniform,
+    /// [`crate::common::air_light::AirGrid`]: light with a weight in `w`.
+    #[texture(112, dimension = "3d")]
+    #[sampler(113)]
+    pub air_light: Option<Handle<Image>>,
+}
+
+/// A `MeshTag` bit: lit by the sun map and by the air where it stands, as a body or a placed prop
+/// is.
+pub const LIT_WHERE_IT_STANDS: u32 = 1 << 31;
+
+/// Where the air's light is in the world.
+#[derive(Clone, Copy, Debug, Default, PartialEq, ShaderType, Reflect)]
+pub struct AirMapUniform {
+    /// The first texel's lattice cell in `xyz`, the lattice step in meters in `w`.
+    pub origin: Vec4,
+    /// Texels each way in `xyz`; the global ambient in `w`, which the light is divided by.
+    pub size: Vec4,
+    /// `x`: 1 while there is a grid to read.
+    pub flags: UVec4,
 }
 
 /// A texture-graph material's three maps, laid on by [`AirLit::set_triplanar`].

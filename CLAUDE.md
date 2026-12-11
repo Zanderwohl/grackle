@@ -2614,10 +2614,11 @@ the map, or behind a caster, is shade, which matches the old rule that the
 first face toward the sun must be sky. Walls, sprays, map decals and path
 textures are `LitMaterial` too (`air_lit::map_lit`, which marks them lit by the
 map whatever their tag). **Things that move are lit where they stand** ([`src/game/sunlit.rs`](src/game/sunlit.rs)):
-each one's meshes get a `MeshTag` packing whether the sun map applies and the
-bake's `AirLight` (the gather on a 2 m world lattice) at that point, and their
+each one's meshes carry a `MeshTag` of `LIT_WHERE_IT_STANDS`, and their
 `LitMaterial` — body parts, every prop surface, projectiles — adds the sun and
-scales its ambient by it. A plugin that makes one calls `air_lit::ensure`, since those
+scales its ambient, per pixel, by the bake's `AirLight` (the gather on a 2 m world
+lattice), uploaded as a 3D texture (`sunlit::AirMap`) whose texels carry a weight
+in `w`, 0 inside a wall, so the filtered light divided by it mixes only air. A plugin that makes one calls `air_lit::ensure`, since those
 plugins also stand alone in tests. **Not a `DirectionalLight`**: Bevy applies one to every mesh a camera
 draws whatever the mesh's render layers, so it lit every wall unshadowed and
 washed the lightmaps out.

@@ -1,9 +1,8 @@
 //! Lighting for things that carry no lightmap: bodies, corpses, placed props and projectiles. Each
-//! one's meshes get a `MeshTag` ([`air_light::pack`]) with the air's light where it stands and
-//! whether the sun map lights it, which [`LitMaterial`] reads; the map itself says, per pixel,
-//! where the sun reaches. Every lit material is kept pointing at the map. Not a
-//! `DirectionalLight`: Bevy applies one to every mesh a camera draws, walls included. See
-//! documentation/lighting.md.
+//! one's meshes are tagged [`LIT_WHERE_IT_STANDS`], and [`LitMaterial`] reads, per pixel, where
+//! the sun reaches from the sun map and the air's light from a 3D texture of [`AirLight`]
+//! ([`AirMap`]). Every lit material is kept pointing at both. Not a `DirectionalLight`: Bevy
+//! applies one to every mesh a camera draws, walls included. See documentation/lighting.md.
 
 use std::f32::consts::PI;
 
@@ -11,36 +10,90 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::mesh::MeshTag;
 use bevy::prelude::*;
 
-use crate::common::air_light;
+use bevy::asset::RenderAssetUsages;
+use bevy::image::ImageSampler;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+
+use crate::common::air_light::AIR_STEP;
 use crate::common::app_mode::AppMode;
 use crate::common::render_layers::VIEWMODEL;
 use crate::common::skeleton::rig::Skeleton;
 use crate::common::lightmap::BASE_AMBIENT;
 use crate::common::sky::{Brightness, SunPosition};
-use crate::common::air_lit::LitMaterial;
-use crate::game::player::{LocalPlayer, Watched};
+use crate::common::air_lit::{AirMapUniform, LitMaterial, LIT_WHERE_IT_STANDS};
 use crate::game::projectile::Projectile;
 use crate::game::viewmodel::{ViewmodelArm, ViewmodelPart};
 use crate::game::world_prop::WorldProp;
 use crate::common::sun_map::SunMap;
 use crate::tool::sun_bake::SunBake;
 
-/// Meters above a body's feet that the air's light is read at.
-const CHEST: f32 = 1.2;
+/// The air's light as a texture, and where it is. Built again when the sun bake lands.
+#[derive(Resource, Default, Clone, Debug)]
+pub struct AirMap {
+    pub image: Option<Handle<Image>>,
+    pub uniform: AirMapUniform,
+    /// The sun bake's generation it was built from.
+    built_from: Option<u64>,
+}
 
-/// Meters above any other thing's origin, so a prop's light is not read in the floor.
-const ABOVE_ORIGIN: f32 = 0.1;
+/// Half floats, filtered: the texture is sampled between texels.
+fn air_image(grid: &crate::common::air_light::AirGrid) -> Image {
+    let data = grid
+        .texels
+        .iter()
+        .flat_map(|texel| texel.to_array())
+        .flat_map(|channel| half::f16::from_f32(channel).to_le_bytes())
+        .collect();
+    let mut image = Image::new(
+        Extent3d { width: grid.size.x, height: grid.size.y, depth_or_array_layers: grid.size.z },
+        TextureDimension::D3,
+        data,
+        TextureFormat::Rgba16Float,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = ImageSampler::linear();
+    image
+}
+
+fn build_the_air_map(
+    sun_bake: Res<SunBake>,
+    brightness: Res<Brightness>,
+    mut map: ResMut<AirMap>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    let generation = sun_bake.generation();
+    let skipped = sun_bake.skips_the_bake();
+    let built = map.built_from == Some(generation);
+    let wanted_flags = UVec4::new(u32::from(!skipped && map.image.is_some()), 0, 0, 0);
+    if built && map.uniform.flags == wanted_flags && map.uniform.size.w == brightness.ambient && !brightness.is_changed() {
+        return;
+    }
+    if !built {
+        map.built_from = Some(generation);
+        match sun_bake.air().grid() {
+            Some(grid) => {
+                map.image = Some(images.add(air_image(&grid)));
+                map.uniform.origin = grid.origin.as_vec3().extend(AIR_STEP);
+                map.uniform.size = grid.size.as_vec3().extend(brightness.ambient);
+            }
+            None => map.image = None,
+        }
+    }
+    map.uniform.size.w = brightness.ambient.max(1e-3);
+    map.uniform.flags = UVec4::new(u32::from(!skipped && map.image.is_some()), 0, 0, 0);
+}
 
 /// Read before written, so a material already right is not marked changed.
 fn keep_the_sun_on_lit_materials(
     position: Res<SunPosition>,
     brightness: Res<Brightness>,
     map: Res<SunMap>,
+    air: Res<AirMap>,
     mut events: MessageReader<AssetEvent<LitMaterial>>,
     mut materials: ResMut<Assets<LitMaterial>>,
 ) {
     let added = events.read().any(|event| matches!(event, AssetEvent::Added { .. }));
-    if !(added || position.is_changed() || brightness.is_changed() || map.is_changed()) {
+    if !(added || position.is_changed() || brightness.is_changed() || map.is_changed() || air.is_changed()) {
         return;
     }
     // Bevy's diffuse is albedo / π × illuminance and a texel is albedo × value, so × π matches a
@@ -55,7 +108,11 @@ fn keep_the_sun_on_lit_materials(
         .iter()
         .filter(|(_, material)| {
             let lit = &material.extension;
-            lit.sun != sun || lit.sun_map != wanted(lit.sun_map.flags) || lit.sun_depth != map.image
+            lit.sun != sun
+                || lit.sun_map != wanted(lit.sun_map.flags)
+                || lit.sun_depth != map.image
+                || lit.air_map != air.uniform
+                || lit.air_light != air.image
         })
         .map(|(id, _)| id)
         .collect();
@@ -65,6 +122,8 @@ fn keep_the_sun_on_lit_materials(
             lit.sun = sun;
             lit.sun_map = wanted(lit.sun_map.flags);
             lit.sun_depth = map.image.clone();
+            lit.air_map = air.uniform;
+            lit.air_light = air.image.clone();
         }
     }
 }
@@ -107,88 +166,40 @@ fn follow_the_map_ambient(
     }
 }
 
-/// The ambient is a multiple of `base`, the global ambient.
-fn tag_at(probe: Vec3, sun_bake: &SunBake, base: f32) -> u32 {
-    let ambient = sun_bake.air().at(probe).map_or(Vec3::ONE, |light| light / base);
-    air_light::pack(ambient, !sun_bake.skips_the_bake())
-}
-
 /// A root lit where it stands, as a body or a placed prop is.
 #[derive(Component, Default)]
 pub struct LitWhereItStands;
 
-/// Where a thing was last probed and what its meshes were tagged with then.
-#[derive(Component, Clone, Copy, Debug)]
-pub struct SunProbe {
-    at: Vec3,
-    tag: Option<u32>,
-}
-
-/// Meters a thing moves before it is probed again. Below what the air's 2 m lattice or a shadow's
-/// edge shows.
-const REPROBE_DISTANCE: f32 = 0.02;
-
-/// Every frame: a body can walk into the sun with nothing changing but its position. A thing
-/// that has not moved keeps its tag, and its meshes are visited only when that changes or a mesh
-/// joins it, as when a body is dressed or a weapon is swapped.
-#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+/// Every frame: a mesh joins a body as it is dressed or a weapon is swapped. The tag is the same
+/// for everything, so only a change of mode or bake, or a mesh joining, writes any.
+#[allow(clippy::type_complexity)]
 fn light_what_moves(
     mode: Res<State<AppMode>>,
     sun_bake: Res<SunBake>,
-    brightness: Res<Brightness>,
-    mut roots: Query<
-        (Entity, &GlobalTransform, Has<Skeleton>, Has<LocalPlayer>, Has<Watched>, Option<Mut<SunProbe>>),
-        Or<(With<Skeleton>, With<WorldProp>, With<Projectile>, With<LitWhereItStands>)>,
-    >,
+    roots: Query<Entity, Or<(With<Skeleton>, With<WorldProp>, With<Projectile>, With<LitWhereItStands>)>>,
     arrived: Query<Entity, Or<(Added<Mesh3d>, Changed<ChildOf>)>>,
     parents: Query<&ChildOf>,
     children: Query<&Children>,
     mut meshes: Query<Option<Mut<MeshTag>>, With<Mesh3d>>,
-    viewmodel: Query<
-        (Entity, &RenderLayers),
-        (With<Mesh3d>, Or<(With<ViewmodelPart>, With<ViewmodelArm>)>),
-    >,
-    mut joined: Local<bevy::platform::collections::HashSet<Entity>>,
-    mut seen_bake: Local<Option<u64>>,
+    viewmodel: Query<(Entity, &RenderLayers), (With<Mesh3d>, Or<(With<ViewmodelPart>, With<ViewmodelArm>)>)>,
+    new_roots: Query<(), Or<(Added<Skeleton>, Added<WorldProp>, Added<Projectile>, Added<LitWhereItStands>)>>,
+    mut seen: Local<Option<(bool, u64)>>,
     mut commands: Commands,
 ) {
     // The prop editor stands a figure at the origin with the map hidden round it.
-    let shows_the_world = mode.get().shows_the_world();
-    let stale = mode.is_changed()
-        || *seen_bake != Some(sun_bake.generation())
-        || brightness.is_changed();
+    let tag = (mode.get().shows_the_world() && !sun_bake.skips_the_bake()).then_some(LIT_WHERE_IT_STANDS);
+    let now = (tag.is_some(), sun_bake.generation());
+    let stale = *seen != Some(now);
+    *seen = Some(now);
 
-    *seen_bake = Some(sun_bake.generation());
-    joined.clear();
+    let mut joined = bevy::platform::collections::HashSet::new();
     for mesh in &arrived {
-        let root = std::iter::once(mesh).chain(parents.iter_ancestors(mesh)).find(|entity| roots.contains(*entity));
-        if let Some(root) = root {
+        if let Some(root) = std::iter::once(mesh).chain(parents.iter_ancestors(mesh)).find(|entity| roots.contains(*entity)) {
             joined.insert(root);
         }
     }
-
-    let mut ours = None;
-    for (root, at, body, local, watched, probed) in &mut roots {
-        let probe = at.translation() + Vec3::Y * if body { CHEST } else { ABOVE_ORIGIN };
-        let previous = probed.as_deref().copied();
-        let kept = previous.filter(|probed| !stale && probed.at.distance_squared(probe) <= REPROBE_DISTANCE * REPROBE_DISTANCE);
-        let tag = match kept {
-            Some(probed) => probed.tag,
-            None => shows_the_world.then(|| tag_at(probe, &sun_bake, brightness.ambient)),
-        };
-        // The viewmodel shows ours, or the one being spectated.
-        if local || watched {
-            ours = tag;
-        }
-        if kept.is_none() {
-            match probed {
-                Some(mut probed) => *probed = SunProbe { at: probe, tag },
-                None => {
-                    commands.entity(root).try_insert(SunProbe { at: probe, tag });
-                }
-            }
-        }
-        if previous.is_some_and(|probed| probed.tag == tag) && !joined.contains(&root) {
+    for root in &roots {
+        if !(stale || joined.contains(&root) || new_roots.contains(root)) {
             continue;
         }
         for entity in std::iter::once(root).chain(children.iter_descendants(root)) {
@@ -201,7 +212,7 @@ fn light_what_moves(
         if layers.intersects(&RenderLayers::layer(VIEWMODEL))
             && let Ok(current) = meshes.get_mut(entity)
         {
-            retag(entity, ours, current, &mut commands);
+            retag(entity, tag, current, &mut commands);
         }
     }
 }
@@ -212,7 +223,11 @@ impl Plugin for SunlitPlugin {
     fn build(&self, app: &mut App) {
         // Ungated: bodies stand in the editor too.
         app.init_resource::<SunMap>()
-            .add_systems(Update, (follow_the_map_ambient, keep_the_sun_on_lit_materials, light_what_moves));
+            .init_resource::<AirMap>()
+            .add_systems(
+                Update,
+                (follow_the_map_ambient, build_the_air_map, keep_the_sun_on_lit_materials, light_what_moves).chain(),
+            );
     }
 }
 
@@ -221,6 +236,7 @@ mod tests {
     use super::*;
     use crate::common::class::Class;
     use crate::common::skeleton::rig::humanoid;
+    use crate::game::player::LocalPlayer;
 
     /// Two bodies apart, ours one of them, and a viewmodel mesh.
     fn app() -> (App, Entity, Entity, Entity) {
@@ -254,7 +270,7 @@ mod tests {
     #[test]
     fn every_body_in_the_world_is_lit_by_the_map() {
         let (app, outside, inside, viewmodel) = app();
-        let by_the_map = |part| tag(&app, part).expect("every part is tagged") >> 31 == 1;
+        let by_the_map = |part| tag(&app, part).expect("every part is tagged") == LIT_WHERE_IT_STANDS;
         assert!(by_the_map(outside) && by_the_map(inside));
         assert_eq!(tag(&app, viewmodel), tag(&app, outside), "the viewmodel is not lit as our body is");
     }

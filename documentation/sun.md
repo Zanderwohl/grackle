@@ -198,8 +198,9 @@ they are published, the ambient to at least 1, whatever a file says.
 ### Things that move
 
 Bodies, corpses, projectiles and placed props are not lightmapped
-([`game/sunlit.rs`](../src/game/sunlit.rs)). Each one's meshes get a `MeshTag`
-holding how it is lit where it stands, and their material reads it:
+([`game/sunlit.rs`](../src/game/sunlit.rs)). Each one's meshes are tagged
+`LIT_WHERE_IT_STANDS`, and their material reads the air's light per pixel from
+a 3D texture (documentation/lighting.md):
 `LitMaterial`, an extension of `StandardMaterial`
 ([`common/air_lit.rs`](../src/common/air_lit.rs),
 [`air_lit.wesl`](../src/common/air_lit.wesl)), which body parts, every prop

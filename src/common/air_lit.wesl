@@ -41,6 +41,19 @@ struct SunMap {
 @group(constants::MATERIAL_BIND_GROUP) @binding(109) var<uniform> sun_map: SunMap;
 @group(constants::MATERIAL_BIND_GROUP) @binding(110) var sun_depth: texture_2d<f32>;
 
+// `common::air_lit::AirMapUniform`.
+struct AirMap {
+    origin: vec4<f32>,
+    size: vec4<f32>,
+    flags: vec4<u32>,
+}
+@group(constants::MATERIAL_BIND_GROUP) @binding(111) var<uniform> air_map: AirMap;
+@group(constants::MATERIAL_BIND_GROUP) @binding(112) var air_light: texture_3d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(113) var air_sampler: sampler;
+
+// `common::air_lit::LIT_WHERE_IT_STANDS`.
+const LIT_WHERE_IT_STANDS: u32 = 0x80000000u;
+
 const FILTER_LIGHT: u32 = 2u;
 
 // Points in the blocker search and in the filter, on a sunflower, the same every frame.
@@ -180,15 +193,19 @@ fn lay_on_triplanar(pbr_input: ptr<function, PbrInput>, in: VertexOutput) {
     (*pbr_input).N = normalize(mesh_normal_local_to_world(normalize(bumped), in.instance_index));
 }
 
-// Decodes `common::air_light::pack`: the exponent is biased by 64, plus 8 for the mantissa's bits.
-// No tag reads 0, which leaves the ambient alone.
-fn ambient_scale(tag: u32) -> vec3<f32> {
-    if tag == 0u {
+// The air's light at `p` as a multiple of the global ambient: trilinear over the grid, divided by
+// the weight, so a sample inside a wall adds nothing. Untagged, or with no grid, the ambient is
+// left alone.
+fn ambient_scale(tag: u32, p: vec3<f32>) -> vec3<f32> {
+    if (tag & LIT_WHERE_IT_STANDS) == 0u || air_map.flags.x == 0u {
         return vec3<f32>(1.0);
     }
-    let exponent = f32((tag >> 24u) & 0x7fu) - 72.0;
-    let mantissa = vec3<f32>(f32(tag & 0xffu), f32((tag >> 8u) & 0xffu), f32((tag >> 16u) & 0xffu));
-    return mantissa * exp2(exponent);
+    let uvw = (p / air_map.origin.w - air_map.origin.xyz) / air_map.size.xyz;
+    let sampled = textureSampleLevel(air_light, air_sampler, uvw, 0.0);
+    if sampled.w < 0.001 {
+        return vec3<f32>(1.0);
+    }
+    return sampled.rgb / sampled.w / air_map.size.w;
 }
 
 @fragment
@@ -207,13 +224,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     let tag = get_tag(in.instance_index);
     // Bevy scales its ambient term by the diffuse occlusion, so this rescales it in place.
-    pbr_input.diffuse_occlusion *= ambient_scale(tag);
+    pbr_input.diffuse_occlusion *= ambient_scale(tag, in.world_position.xyz);
 
     var out: FragmentOutput;
     if (pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         out.color = apply_pbr_lighting(pbr_input);
         let n_dot_l = max(dot(pbr_input.N, sun.toward.xyz), 0.0);
-        if (sun_map.flags.y == 1u || (tag >> 31u) == 1u) && n_dot_l > 0.0 {
+        if (sun_map.flags.y == 1u || (tag & LIT_WHERE_IT_STANDS) != 0u) && n_dot_l > 0.0 {
             // Lambertian, as Bevy's diffuse is. Not scaled by (1 - metallic): with no specular term
             // that would leave metal unlit in the sun.
             let diffuse = pbr_input.material.base_color.rgb;

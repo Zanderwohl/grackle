@@ -130,20 +130,29 @@ fn world(cell: IVec3) -> Vec3 {
 }
 
 
-/// As a `MeshTag`: `ambient`, a multiple of the global ambient, as three 8-bit mantissas and a
-/// 7-bit exponent biased by 64, and `sunlit` in the top bit. Never 0, which means no tag.
-/// `air_lit.wesl` decodes it.
-pub fn pack(ambient: Vec3, sunlit: bool) -> u32 {
-    let sun = u32::from(sunlit) << 31;
-    let ambient = ambient.max(Vec3::ZERO);
-    let largest = ambient.max_element();
-    if largest < 1e-18 {
-        return sun | 1 << 24;
+/// [`AirLight`] laid out for a 3D texture over its samples' bounds, row by row, then layer by
+/// layer. Each texel is its sample's light with 1 in `w`, and 0 where there is no sample (inside a
+/// wall or outside the map), so trilinear filtering divided by `w` is [`AirLight::at`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct AirGrid {
+    /// The lattice cell of the first texel.
+    pub origin: IVec3,
+    pub size: UVec3,
+    pub texels: Vec<Vec4>,
+}
+
+impl AirLight {
+    pub fn grid(&self) -> Option<AirGrid> {
+        let lo = self.samples.keys().copied().reduce(IVec3::min)?;
+        let hi = self.samples.keys().copied().reduce(IVec3::max)?;
+        let size = (hi - lo + IVec3::ONE).as_uvec3();
+        let mut texels = vec![Vec4::ZERO; (size.x * size.y * size.z) as usize];
+        for (cell, light) in &self.samples {
+            let at = (*cell - lo).as_uvec3();
+            texels[((at.z * size.y + at.y) * size.x + at.x) as usize] = light.extend(1.0);
+        }
+        Some(AirGrid { origin: lo, size, texels })
     }
-    let exponent = largest.log2().floor() as i32 + 1;
-    let mantissa = (ambient / 2f32.powi(exponent) * 256.0).min(Vec3::splat(255.0)).as_uvec3();
-    let biased = (exponent + 64).clamp(1, 127) as u32;
-    sun | mantissa.x | mantissa.y << 8 | mantissa.z << 16 | biased << 24
 }
 
 #[cfg(test)]
@@ -154,21 +163,31 @@ mod tests {
     use crate::common::sky::{SkyTime, SunPosition};
     use crate::tool::room::{Room, RoomSlot};
 
-    /// What `air_lit.wesl` reads back.
-    fn unpack(tag: u32) -> (Vec3, bool) {
-        let exponent = ((tag >> 24) & 0x7f) as i32 - 72;
-        let ambient = Vec3::new((tag & 0xff) as f32, ((tag >> 8) & 0xff) as f32, ((tag >> 16) & 0xff) as f32);
-        (ambient * 2f32.powi(exponent), tag >> 31 == 1)
+    /// What `air_lit.wesl` does with the grid: trilinear over the texels, divided by `w`.
+    fn sampled(grid: &AirGrid, point: Vec3) -> Option<Vec3> {
+        let f = lattice(point) - grid.origin.as_vec3();
+        let base = f.floor();
+        let t = f - base;
+        let base = base.as_ivec3();
+        let mut sum = Vec4::ZERO;
+        for corner in 0..8 {
+            let step = IVec3::new(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+            let at = (base + step).clamp(IVec3::ZERO, grid.size.as_ivec3() - 1).as_uvec3();
+            let w = Vec3::select(step.cmpeq(IVec3::ONE), t, 1.0 - t);
+            sum += grid.texels[((at.z * grid.size.y + at.y) * grid.size.x + at.x) as usize] * w.x * w.y * w.z;
+        }
+        (sum.w > 1e-3).then(|| sum.truncate() / sum.w)
     }
 
     #[test]
-    fn a_packed_light_comes_back_within_a_step() {
-        for (ambient, sunlit) in [(Vec3::ONE, true), (Vec3::new(0.1, 3.7, 15.0), false), (Vec3::splat(0.003), true), (Vec3::ZERO, false)] {
-            let (back, sun) = unpack(pack(ambient, sunlit));
-            assert!((back - ambient).abs().max_element() <= ambient.max_element() / 128.0 + 1e-6, "{ambient} came back {back}");
-            assert_eq!(sun, sunlit);
+    fn the_grid_samples_as_the_lattice_does() {
+        let air = bake(&courtyard(), &[0]);
+        let grid = air.grid().expect("the air has samples");
+        for point in [Vec3::new(1.0, 1.0, 1.0), Vec3::new(3.7, 2.2, 0.4), Vec3::new(6.0, 1.0, 3.0)] {
+            let (Some(a), Some(b)) = (air.at(point), sampled(&grid, point)) else { panic!("no light at {point}") };
+            assert!((a - b).length() < 1e-3 * a.length().max(1.0), "{a} against {b} at {point}");
         }
-        assert_ne!(pack(Vec3::ZERO, false), 0, "0 means no tag");
+        assert_eq!(AirLight::default().grid(), None);
     }
 
     fn courtyard() -> [Room; 2] {
