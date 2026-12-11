@@ -561,24 +561,43 @@ fn place_the_viewmodel_arms(
     }
 }
 
-/// Stands the rig by its eye, or by its carry when the trigger hand cannot reach from the eye
-/// (the raptor's eye is half a meter above its shoulders). From rest, because the camera does
-/// not bob.
-fn stand_and_grip(
+/// Stands the rig by its eye, or by its carry when a hand that should grip cannot reach from the
+/// eye: the raptor's eye is half a meter above its shoulders, and a humanoid's support hand falls
+/// short of most two-handed weapons' framing. Only forearms are drawn, so where the shoulders end
+/// up is not seen. From rest, because the camera does not bob.
+pub(crate) fn stand_and_grip(
     skeleton: &Skeleton,
     hold: &HoldSpec,
     weapon: &Transform,
     framed: &Transform,
     grips: crate::common::skeleton::play::Grips,
 ) -> (Transform, Pose, [Reach; 2]) {
-    let grip = |root: Transform| {
+    let grip = |root: Transform, weapon: &Transform, grips| {
         let mut pose = Pose::rest();
         let reached = grip_hands(skeleton, &mut pose, &root, hold, weapon, [true; 2], grips);
         (root, pose, reached)
     };
-    let by_eye = grip(eye_space(skeleton));
+    let root = stance(skeleton, hold, framed, |root| grip(root, framed, Default::default()).2);
+    grip(root, weapon, grips)
+}
+
+/// Chosen from the weapon at rest, not as a clip moves it, so the root does not switch partway
+/// through a reload and jump the forearms.
+fn stance(
+    skeleton: &Skeleton,
+    hold: &HoldSpec,
+    framed: &Transform,
+    reach_from: impl Fn(Transform) -> [Reach; 2],
+) -> Transform {
+    let gripped = |reached: [Reach; 2]| reached.iter().filter(|r| **r == Reach::Reached).count();
+    let wanted = 1 + hold.support_frame().is_some() as usize;
+    let by_eye = eye_space(skeleton);
+    let from_eye = gripped(reach_from(by_eye));
+    if from_eye >= wanted {
+        return by_eye;
+    }
     match carry_space(skeleton, hold, framed) {
-        Some(root) if by_eye.2[0] != Reach::Reached => grip(root),
+        Some(by_carry) if gripped(reach_from(by_carry)) > from_eye => by_carry,
         _ => by_eye,
     }
 }
@@ -663,6 +682,32 @@ mod tests {
                 Reach::Reached,
                 "{class:?} cannot get its trigger hand to its own viewmodel",
             );
+        }
+    }
+
+    /// Fails if a class's support hand falls short of a shipped two-handed weapon in first
+    /// person, where its forearm would be hidden and the weapon held in one hand.
+    #[test]
+    fn every_class_holds_two_handed_weapons_with_both_hands_in_first_person() {
+        let builds = crate::common::class::ClassBuilds::shipped();
+        for path in std::fs::read_dir("assets/default/props").unwrap().flatten().map(|entry| entry.path()) {
+            if path.extension().and_then(|e| e.to_str()) != Some("gpp") {
+                continue;
+            }
+            let doc = document::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            if doc.archetype != crate::prop::archetype::Archetype::Held {
+                continue;
+            }
+            let weapon = doc.viewmodel.transform(VIEWMODEL_FOV, 16.0 / 9.0);
+            for class in builds.humanoids() {
+                let hold = doc.hold.for_class(Some(class));
+                if hold.support_frame().is_none() {
+                    continue;
+                }
+                let skeleton = builds.rig_for(class);
+                let (_, _, reached) = stand_and_grip(&skeleton, &hold, &weapon, &weapon, Default::default());
+                assert_eq!(reached, [Reach::Reached; 2], "{class:?} on {}", path.display());
+            }
         }
     }
 
@@ -751,10 +796,11 @@ mod tests {
         }
     }
 
-    /// A humanoid still stands by its eye: its arms reach from there.
+    /// A humanoid holding a weapon in one hand stands by its eye: its trigger hand reaches from
+    /// there.
     #[test]
     fn a_humanoid_stands_by_its_eye() {
-        let hold = HoldSpec::default();
+        let hold = HoldSpec { two_handed: false, ..default() };
         let weapon = ViewmodelSpec::default().transform(VIEWMODEL_FOV, 16.0 / 9.0);
         for class in crate::common::class::ClassBuilds::shipped().humanoids() {
             let skeleton = humanoid(crate::common::class::ClassBuilds::shipped().of(class));
@@ -1164,4 +1210,5 @@ mod tests {
         }
     }
 }
+
 

@@ -189,6 +189,8 @@ pub struct FigureReadings {
     /// Where the hold puts the weapon before any clip moves it, in world space: what a first-person
     /// eye is framed from. `None` while the figure carries nothing.
     pub weapon_at_rest: Option<Transform>,
+    /// The playing clips' moves of each grip, as the viewmodel's arms are solved with.
+    pub grips: crate::common::skeleton::play::Grips,
 }
 
 /// A rig the figure stands up as instead of its class's: in the animation editor, the rig whose
@@ -226,6 +228,7 @@ pub fn pose_the_figure(
     if let Some(readings) = readings.as_deref_mut() {
         readings.weapon_at_rest = None;
         readings.handles.clear();
+        readings.grips = Default::default();
     }
     for (skeleton, mut pose, mut transform, mut reach, mut visibility) in &mut figures {
         // Hidden during the viewmodel preview: the eye is inside this head.
@@ -382,6 +385,9 @@ pub fn pose_the_figure(
                 (Some(performance), Some(clips)) => grip_offsets(&performance.0, clips, skeleton),
                 _ => Default::default(),
             };
+            if let Some(readings) = readings.as_deref_mut() {
+                readings.grips = grips;
+            }
             let reached = grip_hands(skeleton, &mut standing, &root, hold, &placed, [true; 2], grips);
             if reach.0 != reached {
                 reach.0 = reached;

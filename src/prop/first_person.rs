@@ -4,8 +4,8 @@
 //!
 //! The eye is placed from where the hold puts the weapon before any clip moves it, so a clip that
 //! kicks or lowers the weapon moves it across this view as the viewmodel's clips do in a match.
-//! Only the prop is drawn ([`render_layers::FIRST_PERSON`]): the figure's body would be round the
-//! eye, and in a match only its forearms are.
+//! The prop is drawn ([`render_layers::FIRST_PERSON`]) with the figure's forearms and hands, solved
+//! onto it as a match's viewmodel solves them: the rest of the body would be round the eye.
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::camera::RenderTarget;
@@ -15,13 +15,22 @@ use bevy::render::render_resource::TextureFormat;
 use bevy::window::PrimaryWindow;
 use bevy_egui::{egui, EguiContexts, EguiPrimaryContextPass, EguiTextureHandle};
 
+use crate::common::air_lit::LitMaterial;
 use crate::common::app_mode::AppMode;
+use crate::common::class::{Class, ClassBuilds};
+use crate::common::skeleton::ik::Reach;
+use crate::common::skeleton::rig::Build;
+use crate::common::skeleton::Skeleton;
+use crate::game::body_mesh::{body_look, BodyMaterials, BodyMeshCache, BodyModels};
+use crate::game::viewmodel::stand_and_grip;
+use crate::prop::archetype::Archetype;
+use crate::prop::figure::{ScaleFigure, ScaleFigureMarker};
 use crate::common::render_layers;
 use crate::editor::multicam::{MulticamState, ViewLayout, LABEL_INSET};
 use crate::game::viewmodel::{VIEWMODEL_FOV, VIEWMODEL_NEAR};
 use crate::get;
 use crate::prop::camera::ViewmodelPreview;
-use crate::prop::figure::FigureReadings;
+use crate::prop::figure::{FigureReadings, FigureWeapon};
 use crate::prop::PropEditor;
 
 /// Of the viewport area's width and height.
@@ -32,6 +41,16 @@ const SMALLEST_SIDE: u32 = 16;
 
 #[derive(Component)]
 struct FirstPersonCamera;
+
+#[derive(Component, Clone, Copy)]
+struct InsetArm {
+    bone: usize,
+    hand: usize,
+}
+
+/// The build the inset's arms were made for, and which camera holds them.
+#[derive(Resource, Default)]
+struct InsetArms(Option<(Entity, Build)>);
 
 #[derive(Resource, Default)]
 struct Inset {
@@ -45,8 +64,14 @@ pub struct FirstPersonPlugin;
 impl Plugin for FirstPersonPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Inset>()
+            .init_resource::<InsetArms>()
+            .init_resource::<BodyMeshCache>()
+            .init_resource::<BodyMaterials>()
             .add_systems(EguiPrimaryContextPass, show_the_inset)
-            .add_systems(PostUpdate, aim_the_camera.before(TransformSystems::Propagate));
+            .add_systems(
+                PostUpdate,
+                (aim_the_camera, arm_the_inset).chain().before(TransformSystems::Propagate),
+            );
     }
 }
 
@@ -59,6 +84,19 @@ fn inset_rect(window: Vec2, start: Vec2, end: Vec2) -> Rect {
     let area = Rect::from_corners(start.clamp(Vec2::ZERO, Vec2::ONE) * window, end.clamp(Vec2::ZERO, Vec2::ONE) * window);
     let size = area.size() * INSET_SHARE;
     Rect::from_corners(Vec2::new(area.max.x - size.x, area.min.y), Vec2::new(area.max.x, area.min.y + size.y))
+}
+
+/// Where the inset's eye looks at the weapon from, and where the weapon is drawn. In the prop
+/// editor the prop stands at its origin; in the animation editor the figure carries it, and the
+/// eye is framed from the weapon at rest so a clip moves the weapon across the view.
+fn weapon_placements(mode: AppMode, readings: Option<&FigureReadings>, held: Option<&FigureWeapon>) -> (Transform, Transform) {
+    match mode {
+        AppMode::Animation => (
+            readings.and_then(|readings| readings.weapon_at_rest).unwrap_or_default(),
+            held.map(|held| held.0).unwrap_or_default(),
+        ),
+        _ => (Transform::IDENTITY, Transform::IDENTITY),
+    }
 }
 
 fn eye_for(weapon: Transform, framing_in_view: Transform) -> Transform {
@@ -141,12 +179,8 @@ fn aim_the_camera(
         false => editor.doc().viewmodel.framing(),
     };
     let in_view = framing.transform(VIEWMODEL_FOV, size.x as f32 / size.y as f32);
-    // The prop editor models the prop at its origin; the animation editor's figure carries it.
-    let weapon = match mode.get() {
-        AppMode::Animation => readings.and_then(|readings| readings.weapon_at_rest).unwrap_or_default(),
-        _ => Transform::IDENTITY,
-    };
-    let eye = eye_for(weapon, in_view);
+    let (at_rest, _) = weapon_placements(*mode.get(), readings.as_deref(), None);
+    let eye = eye_for(at_rest, in_view);
 
     let Ok((mut camera, mut transform, mut target)) = cameras.single_mut() else {
         commands.spawn((
@@ -173,6 +207,96 @@ fn aim_the_camera(
     }
 }
 
+/// The figure's rig while one stands, else the class the stand-in names, else the Mercenary.
+fn the_rig(figure: Option<&Skeleton>, choice: ScaleFigure, builds: &ClassBuilds) -> Skeleton {
+    figure.cloned().unwrap_or_else(|| builds.rig_for(choice.0.unwrap_or(Class::Mercenary)))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn arm_the_inset(
+    mut commands: Commands,
+    mode: Res<State<AppMode>>,
+    editor: Option<Res<PropEditor>>,
+    preview: Option<Res<ViewmodelPreview>>,
+    readings: Option<Res<FigureReadings>>,
+    held: Option<Res<FigureWeapon>>,
+    choice: Option<Res<ScaleFigure>>,
+    builds: Option<Res<ClassBuilds>>,
+    figures: Query<&Skeleton, With<ScaleFigureMarker>>,
+    cameras: Query<(Entity, &Camera, &Transform, &Projection), With<FirstPersonCamera>>,
+    mut armed: ResMut<InsetArms>,
+    mut arms: Query<(Entity, &InsetArm, &mut Transform, &mut Visibility), Without<FirstPersonCamera>>,
+    (mut cache, mut palette, mut meshes, mut materials, mut models): (
+        ResMut<BodyMeshCache>,
+        ResMut<BodyMaterials>,
+        ResMut<Assets<Mesh>>,
+        ResMut<Assets<LitMaterial>>,
+        BodyModels,
+    ),
+) {
+    let active = cameras.single().ok().filter(|(_, camera, ..)| camera.is_active);
+    let (Some((camera, _, eye, Projection::Perspective(perspective))), Some(editor), Some(builds)) =
+        (active, editor, builds)
+    else {
+        for (_, _, _, mut visibility) in &mut arms {
+            visibility.set_if_neq(Visibility::Hidden);
+        }
+        return;
+    };
+    let choice = choice.as_deref().copied().unwrap_or_default();
+    let skeleton = the_rig(figures.iter().next(), choice, &builds);
+
+    if armed.0.as_ref() != Some(&(camera, skeleton.build().clone())) {
+        for (entity, ..) in &arms {
+            commands.entity(entity).despawn();
+        }
+        let material = palette.get(body_look(None, None, None, None), &mut materials);
+        let model = models.model(skeleton.build(), &mut meshes, &mut materials);
+        let handles = cache.handles(&skeleton, model, &mut meshes).clone();
+        commands.entity(camera).with_children(|camera| {
+            for &(bone, hand) in &skeleton.anatomy().viewmodel {
+                let Some(handle) = handles.get(bone) else { continue };
+                camera.spawn((
+                    InsetArm { bone, hand },
+                    Mesh3d(handle.clone()),
+                    MeshMaterial3d(material.clone()),
+                    RenderLayers::layer(render_layers::FIRST_PERSON),
+                    Transform::IDENTITY,
+                    // Hidden until placed, so a rest-posed arm is never drawn for a frame.
+                    Visibility::Hidden,
+                ));
+            }
+        });
+        armed.0 = Some((camera, skeleton.build().clone()));
+        return;
+    }
+
+    let doc = editor.doc();
+    let hold = doc.hold.for_class(choice.0);
+    let holds_it = doc.archetype == Archetype::Held;
+    let framing = match preview.is_some_and(|preview| preview.on && preview.sighted) {
+        true => doc.viewmodel.sighted_framing(),
+        false => doc.viewmodel.framing(),
+    };
+    let in_view = framing.transform(perspective.fov, perspective.aspect_ratio);
+    let (_, drawn) = weapon_placements(*mode.get(), readings.as_deref(), held.as_deref());
+    let weapon = Transform::from_matrix(eye.to_matrix().inverse() * drawn.to_matrix());
+    let grips = readings.as_deref().map(|readings| readings.grips).unwrap_or_default();
+    let (root, pose, reached) = stand_and_grip(&skeleton, &hold, &weapon, &in_view, grips);
+    let posed = skeleton.posed_bones(&pose, &root);
+
+    for (_, arm, mut transform, mut visibility) in &mut arms {
+        // An arm that did not reach is left where it was: across the screen in front of the eye.
+        let wanted = match holds_it && reached[arm.hand] == Reach::Reached {
+            true => Visibility::Inherited,
+            false => Visibility::Hidden,
+        };
+        visibility.set_if_neq(wanted);
+        let Some(bone) = posed.get(arm.bone) else { continue };
+        transform.set_if_neq(Transform { translation: bone.head, rotation: bone.rotation, ..default() });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +316,48 @@ mod tests {
         let seen = Transform::from_matrix(eye.to_matrix().inverse() * weapon.to_matrix());
         assert!((seen.translation - in_view.translation).length() < 1e-4);
         assert!(seen.rotation.angle_between(in_view.rotation) < 1e-4);
+    }
+
+    /// Fails if the inset draws no forearms or hands where a match's viewmodel would: on the
+    /// shotgun, held in both hands, both are drawn.
+    #[test]
+    fn the_inset_draws_both_hands_on_a_two_handed_weapon() {
+        use bevy::ecs::system::RunSystemOnce;
+
+        let mut world = World::new();
+        world.insert_resource(State::new(AppMode::Prop));
+        let mut editor = PropEditor::default();
+        let doc = crate::prop::document::parse(include_str!("../../assets/default/props/shotgun.gpp")).unwrap();
+        editor.open(doc, None);
+        world.insert_resource(editor);
+        world.insert_resource(ClassBuilds::shipped());
+        world.insert_resource(ScaleFigure(Some(Class::Mercenary)));
+        world.init_resource::<InsetArms>();
+        world.init_resource::<BodyMeshCache>();
+        world.init_resource::<BodyMaterials>();
+        world.init_resource::<Assets<Mesh>>();
+        world.init_resource::<Assets<LitMaterial>>();
+        world.spawn((
+            FirstPersonCamera,
+            Camera::default(),
+            Transform::IDENTITY,
+            Projection::Perspective(PerspectiveProjection {
+                fov: VIEWMODEL_FOV,
+                aspect_ratio: 16.0 / 9.0,
+                ..default()
+            }),
+        ));
+
+        // The first run makes the arms, the second places them.
+        world.run_system_once(arm_the_inset).unwrap();
+        world.run_system_once(arm_the_inset).unwrap();
+
+        let mut shown = [false; 2];
+        let mut query = world.query::<(&InsetArm, &Visibility)>();
+        for (arm, visibility) in query.iter(&world) {
+            shown[arm.hand] |= *visibility == Visibility::Inherited;
+        }
+        assert_eq!(shown, [true; 2], "trigger and support hands drawn");
     }
 
     #[test]
