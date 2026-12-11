@@ -161,11 +161,55 @@ looking once the sun is out of it.
 Fullbright and Halfbright keep their meaning: no lightmap, the global ambient
 raised, and no sun term.
 
-### Things that move do not cast
+### Things that move cast from a fine map near the view (stage 4)
 
-The sun map is static. A body, a corpse, a placed prop or a projectile casts no
-sun shadow on the floor or on anything else, which matches today. A per-frame
-pass drawing moving casters over a copy of the map is the way to add it later.
+Stages 1 to 3 left the sun map static: nothing that moves cast a sun shadow.
+Stage 4 adds a second sun map, the **fine map**, drawn every frame:
+
+- **It covers 10 m round the view**: a square 20 m a side in the sun's frame,
+  centered on the point under the view in use (the play camera, a spectator
+  camera, or the map editor's perspective viewport). At 1024 texels a side, a
+  texel is 2 cm, against the static map's coarser texel. Its center moves in
+  whole texels, so a shadow's edge does not crawl as the view moves.
+- **It draws the static casters too**, so within 10 m it is the whole answer
+  and the static map is not read. It shares the static map's direction, near
+  plane and far plane, so a room overhead still shades the floor under it, and
+  one encoded depth means the same in both. The static caster mesh joins its
+  layer; nothing about the static map changes, and it is still drawn only when
+  the faces, the sky or the sun change.
+- **It fades into the static map over a 1 m ring**: a point less than 9 m from
+  the view reads the fine map only, a point past 10 m the static map only, and
+  between the two the visibilities are blended by distance. So a shadow does not
+  appear or vanish at a line as someone walks; a moving thing's shadow fades out
+  from 9 to 10 m. The distance is horizontal from the view's position, so
+  looking up or down changes nothing.
+- **Outside the static map's bounds is still shade.** Sun only enters through
+  the sky faces the static map covers, so the fine map's answer is multiplied by
+  the static map's "inside the bounds" test.
+
+**Which things cast is a marker, `FineShadowCaster`**, on a root: bodies,
+corpses and gibs, the animation grid's bodies, placed props and pickups, held
+weapons in third person, and projectiles. Not the viewmodel, a spawn point's
+preview body, a class portrait, the prop editor's figure or a thumbnail's
+studio, none of which carry it. For each mesh under a marked root,
+`game::sun_map` keeps a **shadow proxy**: a child entity with the same `Mesh3d`,
+the sun's depth material and only the fine map's render layer. A camera draws
+an entity with its own material, so the mesh cannot simply join the layer. As a
+child the proxy follows every bone, and hides when its mesh is hidden, as a
+gib's missing parts are. **Our own body casts**, in first person too, so a
+player sees their shadow on the floor; its proxies are on the fine map's layer,
+not `INSIDE_HEAD`, so the eye's hiding does not reach them.
+
+**A body's shadow falls on itself.** Movers are drawn with their faces toward
+the sun culled, so the map holds each body's far side. A point on the lit side
+of an arm is then not shaded by the arm's own near surface (no acne), but is
+shaded by a head or a weapon between it and the sun. The static casters keep
+culling off, since their mesh holds only faces turned away already. Two depth
+materials, then, or a flag on one: a separate pipeline, so it joins the
+warm-up.
+
+Fullbright and Halfbright draw no fine map, as they draw no static one. The
+dedicated and hosted servers draw neither, since nothing there renders.
 
 ### Sky light moves to the GPU, after the sun
 
@@ -286,7 +330,6 @@ only the few props in them changed, now lit per pixel rather than once each.
 
 ## Later, not in this plan
 
-- Sun shadows cast by things that move.
 - Visible shafts in the air, by stepping along each view ray through the sun map
   in a fullscreen pass. It needs the main view's depth, so it may start
   native-only.
@@ -325,3 +368,20 @@ only the few props in them changed, now lit per pixel rather than once each.
 - [x] Upload `AirLight` as a 3D texture over its samples' bounds (`AirGrid`, `sunlit::AirMap`). Rather than filling solid samples from their neighbors, each texel carries a weight in `w`, 0 where there is no sample, and the shader divides the filtered light by it, which is `AirLight::at`'s rule
 - [x] `LitMaterial` samples it per pixel; `air_light::pack` is gone, and the `MeshTag` is one bit, `LIT_WHERE_IT_STANDS`, the same for every mesh, so a moving thing writes nothing
 - [x] The lattice stays at 2 m. A bright room and a closed one 1 m apart read no light through the wall at either spacing; at 2 m the bright room reads up to 10% dark within a meter of the wall, which 1 m fixes, but 1 m casts eight times the air's rays (about 70 s on Canyon rather than 9)
+
+### Stage 4: shadows from things that move
+
+- [ ] Claim `render_layers::SUN_MAP_FINE`
+- [ ] `FineShadowCaster`, required by `Player`, the corpse and gib roots, `CarouselBody`, `WorldProp` and `Projectile`, and on a third-person held model
+- [ ] Shadow proxies: a child per mesh under a marked root, same mesh, the movers' depth material, only `SUN_MAP_FINE`; made as meshes join and gone with them
+- [ ] The movers' depth material culls faces toward the sun; the static one keeps culling off
+- [ ] The fine frame (`SunFrame::fine`): 20 m square round the view's point, the static frame's direction and depth range, snapped to whole texels; 1024 texels
+- [ ] A camera on `SUN_MAP_FINE` drawing it every frame into its own image; the static caster mesh joins the layer
+- [ ] The view's point: the play camera, else a spectator camera, else the perspective editor viewport
+- [ ] `SunMapUniform` carries the fine frame and the fade (9 m, 10 m); `LitMaterial` binds the fine image
+- [ ] `sun_visibility` reads the fine map within 9 m, the static one past 10 m, a blend between, and the static bounds test throughout
+- [ ] Fullbright and Halfbright draw no fine map
+- [ ] The new pipelines join the shared warm-up
+- [ ] Tests on the CPU: the fine frame's snapping and bounds, the fade's weights, a body's own far side shading a point behind it but not its lit face
+- [ ] Measure on Canyon: frame time with bots playing, against stage 3; screenshots of a body's shadow on a sunlit floor and on a wall, and walking through the fade ring
+- [ ] Update sun.md and CLAUDE.md
