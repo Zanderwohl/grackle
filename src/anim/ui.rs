@@ -91,6 +91,7 @@ impl Plugin for AnimUiPlugin {
     fn build(&self, app: &mut App) {
         crate::common::keybind::ensure(app);
         crate::common::recent_files::ensure(app);
+        crate::common::file_problem::ensure(app);
         crate::common::library::ensure(app);
         app.init_resource::<AnimPanels>()
             .init_resource::<BodyClipDialog>()
@@ -121,6 +122,7 @@ struct AnimFiles<'w, 's> {
     exit: MessageWriter<'w, AppExit>,
     rigs: Local<'s, crate::anim::PreviewRigCache>,
     recent: ResMut<'w, RecentFiles>,
+    problems: ResMut<'w, crate::common::file_problem::FileProblems>,
     library: ResMut<'w, crate::common::library::Library>,
     clipboard: Option<ResMut<'w, bevy_egui::EguiClipboard>>,
     handle_grab: Res<'w, crate::anim::handles::KeyHandleGrab>,
@@ -2140,7 +2142,7 @@ fn handle_files(
 
     match source {
         ClipSource::Prop => {
-            crate::prop::ui::handle_files(action, editor, &files.prop, &mut files.recent, DocumentKind::Animation)
+            crate::prop::ui::handle_files(action, editor, &files.prop, &mut files.recent, &mut files.problems, DocumentKind::Animation)
         }
         ClipSource::Body => {
             // Polled every frame: the chooser answers on its own thread, seconds later.

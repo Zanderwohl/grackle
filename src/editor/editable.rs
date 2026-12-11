@@ -30,6 +30,7 @@ pub struct EditorStepsPlugin;
 impl Plugin for EditorStepsPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::common::file_problem::ensure(app);
         crate::common::keybind::ensure(app);
         app
             .init_resource::<FeatureTimeline>()
@@ -111,6 +112,7 @@ fn load_startup_blueprint(
     mut map_metadata: ResMut<MapMetadata>,
     startup: Option<Res<StartupMap>>,
     current: Option<ResMut<crate::editor::panels::CurrentFilePath>>,
+    mut problems: ResMut<crate::common::file_problem::FileProblems>,
 ) {
     let asked = startup.and_then(|startup| startup.0.clone());
     let path = asked.clone().unwrap_or_else(|| PathBuf::from(format!(
@@ -126,7 +128,7 @@ fn load_startup_blueprint(
                 current.path = Some(path);
             }
         }
-        Err(e) => error!("Could not open the map at startup: {e}"),
+        Err(e) => problems.could_not_open(&path, e),
     }
 }
 

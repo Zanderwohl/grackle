@@ -1019,6 +1019,11 @@ connecting = "Connecting..."
 connected = "Connected"
 failed = "Failed: { reason }"
 
+# The window shown when a file will not open.
+[file_problem]
+could_not_open = "Could Not Open { name }"
+ok = "Ok"
+
 # The window a client gets when its link to the server fails.
 [net.lost]
 disconnected = "Disconnected"

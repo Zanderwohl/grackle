@@ -165,6 +165,7 @@ struct PanelMessages<'w> {
     mode: ResMut<'w, NextState<AppMode>>,
     recent: ResMut<'w, RecentFiles>,
     library: ResMut<'w, crate::common::library::Library>,
+    problems: ResMut<'w, crate::common::file_problem::FileProblems>,
 }
 
 #[derive(Default)]
@@ -273,6 +274,7 @@ impl Plugin for EditorPanelPlugin {
         crate::common::keybind::ensure(app);
         crate::common::recent_files::ensure(app);
         crate::common::library::ensure(app);
+        crate::common::file_problem::ensure(app);
         app
             .init_resource::<EditorPanels>()
             .init_resource::<RoundSettings>()
@@ -597,7 +599,7 @@ impl EditorPanels {
                             loaded_blueprint = Some(loaded);
                             current_file.path = Some(path);
                         }
-                        Err(e) => error!("Could not open the map: {e}"),
+                        Err(e) => messages.problems.could_not_open(&path, e),
                     }
                 }
             }
@@ -625,7 +627,7 @@ impl EditorPanels {
                             loaded_blueprint = Some(loaded);
                             current_file.path = None;
                         }
-                        Err(e) => error!("Could not open the template for a new map: {e}"),
+                        Err(e) => messages.problems.could_not_open(&template, e),
                     }
                 }
                 FileAction::OpenPath(path) => match save::load(&path) {
@@ -634,7 +636,7 @@ impl EditorPanels {
                         loaded_blueprint = Some(loaded);
                         current_file.path = Some(path);
                     }
-                    Err(e) => error!("Could not open the map: {e}"),
+                    Err(e) => messages.problems.could_not_open(&path, e),
                 },
                 // A kept map is the server's copy, so saving it asks where, as a new map does.
                 FileAction::Save => match current_file.path.clone().filter(|path| !crate::common::pack_info::in_a_kept_pack(path)) {

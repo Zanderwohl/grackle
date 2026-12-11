@@ -34,6 +34,7 @@ pub struct WeaponUiPlugin;
 
 impl Plugin for WeaponUiPlugin {
     fn build(&self, app: &mut App) {
+        crate::common::file_problem::ensure(app);
         crate::common::keybind::ensure(app);
         crate::common::recent_files::ensure(app);
         crate::common::library::ensure(app);
@@ -139,6 +140,7 @@ fn panels(
     role: Option<Res<NetRole>>,
     mut exit: MessageWriter<AppExit>,
     mut recent: ResMut<RecentFiles>,
+    mut problems: ResMut<crate::common::file_problem::FileProblems>,
     mut library: ResMut<Library>,
 ) {
     let Some(ctx) = previews.ctx().cloned() else { return };
@@ -233,7 +235,7 @@ fn panels(
         info!("Quitting from the File menu");
         exit.write(AppExit::Success);
     } else if requests.file.is_some() {
-        handle_files(requests.file, &mut editor, &mut panels.browser, &mut published, &assets, &dialog, &mut recent);
+        handle_files(requests.file, &mut editor, &mut panels.browser, &mut published, &assets, &dialog, &mut recent, &mut problems);
     }
 }
 
@@ -247,11 +249,12 @@ fn handle_files(
     assets: &Assets,
     dialog: &WeaponFileDialog,
     recent: &mut RecentFiles,
+    problems: &mut crate::common::file_problem::FileProblems,
 ) {
     remember_what_was_written(editor, recent);
     if let Some(result) = dialog.result.lock().unwrap().take() {
         match result {
-            DialogResult::Open(path) => open_file(editor, assets, &path),
+            DialogResult::Open(path) => open_file(editor, problems, assets, &path),
             DialogResult::SaveAs { pack, key, path } => save_as(editor, published, &pack, &key, &path),
         }
     }
@@ -268,8 +271,8 @@ fn handle_files(
             }
             editor.new_weapon(item.pack, &item.name);
         }
-        Some(FileAction::OpenPath(path)) => open_file(editor, assets, &path),
-        Some(FileAction::Demo(demo)) => open_file(editor, assets, Path::new(demo.path)),
+        Some(FileAction::OpenPath(path)) => open_file(editor, problems, assets, &path),
+        Some(FileAction::Demo(demo)) => open_file(editor, problems, assets, Path::new(demo.path)),
         Some(FileAction::Save) => save_the_draft(editor, assets, published),
         Some(FileAction::SaveAs) => {
             let from = from();
@@ -331,14 +334,17 @@ fn locate(path: &Path, packs: &[PathBuf]) -> Result<(PathBuf, String), String> {
     Ok((pack, key.to_owned()))
 }
 
-fn open_file(editor: &mut WeaponEditor, assets: &Assets, path: &Path) {
+fn open_file(editor: &mut WeaponEditor, problems: &mut crate::common::file_problem::FileProblems, assets: &Assets, path: &Path) {
     let (pack, key) = match locate(path, &editor.packs()) {
         Ok(found) => found,
-        Err(e) => return error!("Opening a weapon: {e}"),
+        Err(e) => return problems.could_not_open(path, e),
     };
-    if let Some(weapon) = read_pack_weapon(assets, &pack, &key) {
-        editor.adopt(weapon);
-        info!("Opened {}", path.display());
+    match crate::common::weapon_file::open_pack_weapon(assets, &pack, &key) {
+        Ok(weapon) => {
+            editor.adopt(weapon);
+            info!("Opened {}", path.display());
+        }
+        Err(e) => problems.could_not_open(path, e),
     }
 }
 
@@ -855,6 +861,7 @@ fn weapon_shortcuts(
     assets: Res<Assets>,
     dialog: Res<WeaponFileDialog>,
     mut recent: ResMut<RecentFiles>,
+    mut problems: ResMut<crate::common::file_problem::FileProblems>,
 ) {
     let chords = chords(&actions);
     handle_edit(
@@ -866,7 +873,7 @@ fn weapon_shortcuts(
         &mut editor,
         &assets,
     );
-    handle_files(FileAction::from_chords(chords), &mut editor, &mut panels.browser, &mut published, &assets, &dialog, &mut recent);
+    handle_files(FileAction::from_chords(chords), &mut editor, &mut panels.browser, &mut published, &assets, &dialog, &mut recent, &mut problems);
 }
 
 fn handle_edit(action: Option<EditAction>, editor: &mut WeaponEditor, assets: &Assets) {

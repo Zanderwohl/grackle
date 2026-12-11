@@ -877,13 +877,20 @@ mod tests {
         placeholders_in(&text)
     }
 
+    fn shipped_packs() -> Vec<PathBuf> {
+        default_packs()
+            .into_iter()
+            .filter(|pack| pack.file_name().is_none_or(|name| name != crate::common::file_problem::ERROR_PACK))
+            .collect()
+    }
+
     /// Fails if a translation drops or renames a `{ slot }`. Only keys the
     /// translation covers are checked; see the coverage note in CLAUDE.md.
     #[test]
     fn every_language_keeps_its_placeholders() {
         let reference = load_lang(FALLBACK_LANG).unwrap();
 
-        for language in available_languages(&default_packs()) {
+        for language in available_languages(&shipped_packs()) {
             if language.code == FALLBACK_LANG {
                 continue;
             }
@@ -900,7 +907,7 @@ mod tests {
 
     #[test]
     fn every_language_names_itself() {
-        let languages = available_languages(&default_packs());
+        let languages = available_languages(&shipped_packs());
         assert!(languages.len() >= 2, "expected several languages, found {:?}", languages);
 
         for language in &languages {
@@ -1014,7 +1021,7 @@ mod tests {
             return;
         };
 
-        for pack in entries.flatten() {
+        for pack in entries.flatten().filter(|pack| pack.file_name() != crate::common::file_problem::ERROR_PACK) {
             let Ok(files) = std::fs::read_dir(pack.path().join("lang")) else {
                 continue;
             };

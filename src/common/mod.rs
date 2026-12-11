@@ -53,6 +53,7 @@ pub mod net_events;
 pub mod net_transport;
 pub mod protocol;
 // `pub` because the `grackle` binary wires `PerfPlugin` up from outside the library.
+pub mod file_problem;
 pub mod path_open;
 pub mod perf;
 pub mod screenshot;

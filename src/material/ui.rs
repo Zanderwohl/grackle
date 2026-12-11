@@ -42,6 +42,7 @@ impl Plugin for MaterialUiPlugin {
     fn build(&self, app: &mut App) {
         crate::common::keybind::ensure(app);
         crate::common::recent_files::ensure(app);
+        crate::common::file_problem::ensure(app);
         crate::common::library::ensure(app);
         app.init_resource::<MaterialFileDialog>()
             .add_systems(
@@ -76,6 +77,7 @@ fn panels(
     mut exit: MessageWriter<AppExit>,
     mut baked: ResMut<BakedTextures>,
     mut recent: ResMut<RecentFiles>,
+    mut problems: ResMut<crate::common::file_problem::FileProblems>,
     mut discard: Local<DiscardQuestion>,
     mut library: ResMut<crate::common::library::Library>,
 ) {
@@ -128,7 +130,7 @@ fn panels(
     if let Some(discarded) = discard.show(&ctx) {
         file = Some(discarded);
     }
-    handle_files(file, &mut material, &dialog, &mut recent);
+    handle_files(file, &mut material, &dialog, &mut recent, &mut problems);
     if quit {
         info!("Quitting from the File menu");
         exit.write(AppExit::Success);
@@ -141,6 +143,7 @@ fn material_shortcuts(
     dialog: Res<MaterialFileDialog>,
     mut material: NonSendMut<MaterialEditor>,
     mut recent: ResMut<RecentFiles>,
+    mut problems: ResMut<crate::common::file_problem::FileProblems>,
 ) {
     let chords = chords(&actions);
     handle_edit(
@@ -152,7 +155,7 @@ fn material_shortcuts(
         &mut material,
     );
     if let Some(action) = FileAction::from_chords(chords) {
-        handle_files(Some(action), &mut material, &dialog, &mut recent);
+        handle_files(Some(action), &mut material, &dialog, &mut recent, &mut problems);
     }
 }
 
@@ -180,6 +183,7 @@ fn handle_files(
     material: &mut MaterialEditor,
     dialog: &MaterialFileDialog,
     recent: &mut RecentFiles,
+    problems: &mut crate::common::file_problem::FileProblems,
 ) {
     if action == Some(FileAction::New) {
         material.open(super::Document::default(), None);
@@ -188,14 +192,14 @@ fn handle_files(
     if let Some(result) = dialog.result.lock().unwrap().take() {
         match result {
             DialogResult::Save(path) => save_to(material, path, recent),
-            DialogResult::Open(path) => open_material(material, path, true),
+            DialogResult::Open(path) => open_material(material, problems, path, true),
         }
     }
 
     match action {
-        Some(FileAction::OpenPath(path)) => open_material(material, path, true),
+        Some(FileAction::OpenPath(path)) => open_material(material, problems, path, true),
         // Untitled, so a save asks where rather than writing over the shipped file.
-        Some(FileAction::Demo(demo)) => open_material(material, PathBuf::from(demo.path), false),
+        Some(FileAction::Demo(demo)) => open_material(material, problems, PathBuf::from(demo.path), false),
         Some(FileAction::Save) => match material.path.clone() {
             Some(path) => save_to(material, path, recent),
             None => ask_where_to_save(material, dialog),
@@ -231,13 +235,13 @@ fn handle_files(
     }
 }
 
-fn open_material(material: &mut MaterialEditor, path: PathBuf, titled: bool) {
+fn open_material(material: &mut MaterialEditor, problems: &mut crate::common::file_problem::FileProblems, path: PathBuf, titled: bool) {
     match load(&path) {
         Ok(document) => {
             info!("Opened material {path:?}");
             material.open(document, titled.then_some(path));
         }
-        Err(e) => error!("Opening the material: {e}"),
+        Err(e) => problems.could_not_open(&path, e),
     }
 }
 

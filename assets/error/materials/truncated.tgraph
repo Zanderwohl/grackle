@@ -1,0 +1,200 @@
+TextureGraphFile(
+    format_version: 3,
+    metadata: FileMetadata(
+        name: "truncated",
+        description: None,
+        authors: [],
+        modified: "",
+        written_by: "grackle 0.1.0",
+        tags: [
+            "maps",
+            "props",
+        ],
+    ),
+    graph: Graph(
+        layers: [
+            Layer(
+                id: 2,
+                name: "patches",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 0,
+                    frequency: 1.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (1, 1, 0),
+                    fractal: Fractal(
+                        octaves: 3,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 3,
+                name: "base ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.25,
+                            color: Const(Oklch(
+                                l: 0.7,
+                                chroma: 0.008,
+                                hue: OklabHue(75.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.75,
+                            color: Const(Oklch(
+                                l: 0.77,
+                                chroma: 0.01,
+                                hue: OklabHue(78.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 4,
+                name: "base",
+                kind: Map(Map(
+                    value: Some(2),
+                    palette: Some(3),
+                )),
+            ),
+            Layer(
+                id: 5,
+                name: "grain",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 1,
+                    frequency: 128.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (128, 128, 0),
+                    fractal: Fractal(
+                        octaves: 2,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 6,
+                name: "sand ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.3,
+                            color: Const(Oklch(
+                                l: 0.64,
+                                chroma: 0.01,
+                                hue: OklabHue(72.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.7,
+                            color: Const(Oklch(
+                                l: 0.8,
+                                chroma: 0.008,
+                                hue: OklabHue(80.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 7,
+                name: "sand",
+                kind: Map(Map(
+                    value: Some(5),
+                    palette: Some(6),
+                )),
+            ),
+            Layer(
+                id: 8,
+                name: "sand share",
+                kind: Color(Oklch(
+                    l: 0.18,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 9,
+                name: "sanded",
+                kind: Mix(Mix(
+                    a: Some(4),
+                    b: Some(7),
+                    mode: Blend,
+                    factor: Layer(8),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 10,
+                name: "pocking",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 2,
+                    frequency: 64.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (64, 64, 0),
+                    fractal: Fractal(
+                        octaves: 2,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 11,
+                name: "holes ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.81,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.85,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 12,
+                name: "holes",
+                kind: Map(Map(
+                    value: Some(10),
+                    palette: Some(11),
+                )),

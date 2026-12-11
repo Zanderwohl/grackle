@@ -1,0 +1,4 @@
+# A file of each kind an editor opens, each written wrong on purpose, for testing how a file that
+# will not open is reported. Left out of the release archives and the server image, which copy
+# assets/default alone. The pack's own pack.toml is valid, so the pack itself still loads.
+authors = ["The Grackle contributors"]

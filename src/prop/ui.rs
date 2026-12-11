@@ -273,6 +273,7 @@ impl Plugin for PropUiPlugin {
     fn build(&self, app: &mut App) {
         crate::common::keybind::ensure(app);
         crate::common::recent_files::ensure(app);
+        crate::common::file_problem::ensure(app);
         crate::common::library::ensure(app);
         app.init_resource::<PropPanels>()
             .init_resource::<PropFileDialog>()
@@ -307,6 +308,7 @@ struct Shared<'w> {
     role: Option<Res<'w, NetRole>>,
     taunts: Option<Res<'w, Taunts>>,
     recent: ResMut<'w, RecentFiles>,
+    problems: ResMut<'w, crate::common::file_problem::FileProblems>,
     library: ResMut<'w, crate::common::library::Library>,
 }
 
@@ -585,7 +587,7 @@ fn panels(
     if let Some(discarded) = layout.discard.show(&ctx) {
         file = Some(discarded);
     }
-    handle_files(file, &mut editor, &dialog, &mut shared.recent, DocumentKind::Prop);
+    handle_files(file, &mut editor, &dialog, &mut shared.recent, &mut shared.problems, DocumentKind::Prop);
     if quit {
         info!("Quitting from the File menu");
         exit.write(AppExit::Success);
@@ -3729,16 +3731,16 @@ fn create_prop(editor: &mut PropEditor, item: &crate::common::library::NewItem, 
     }
 }
 
-fn open_prop(editor: &mut PropEditor, path: PathBuf, titled: bool) {
+fn open_prop(editor: &mut PropEditor, problems: &mut crate::common::file_problem::FileProblems, path: PathBuf, titled: bool) {
     match std::fs::read_to_string(&path) {
         Ok(text) => match document::parse(&text) {
             Ok(doc) => {
                 info!("Opened the prop {}", path.display());
                 editor.open(doc, titled.then_some(path));
             }
-            Err(e) => error!("Could not open the prop {}: {e}", path.display()),
+            Err(e) => problems.could_not_open(&path, e),
         },
-        Err(e) => error!("Could not open the prop {}: {e}", path.display()),
+        Err(e) => problems.could_not_open(&path, e),
     }
 }
 
@@ -3770,6 +3772,7 @@ fn prop_shortcuts(
     build: Res<PropBuild>,
     mut session: ResMut<SketchSession>,
     mut recent: ResMut<RecentFiles>,
+    mut problems: ResMut<crate::common::file_problem::FileProblems>,
 ) {
     use crate::common::keybind::Action;
     if tool.task.is_some() {
@@ -3793,7 +3796,7 @@ fn prop_shortcuts(
         frame.write(FrameTheProp { selected: true });
     }
     if let Some(action) = FileAction::from_chords(chords) {
-        handle_files(Some(action), &mut editor, &dialog, &mut recent, DocumentKind::Prop);
+        handle_files(Some(action), &mut editor, &dialog, &mut recent, &mut problems, DocumentKind::Prop);
     }
 }
 
@@ -3805,14 +3808,15 @@ pub(crate) fn handle_files(
     editor: &mut PropEditor,
     dialog: &PropFileDialog,
     recent: &mut RecentFiles,
+    problems: &mut crate::common::file_problem::FileProblems,
     kind: DocumentKind,
 ) {
     if action == Some(FileAction::New) {
         editor.open(PropDoc::new("prop.untitled"), None);
     }
     match &action {
-        Some(FileAction::OpenPath(path)) => open_prop(editor, path.clone(), true),
-        Some(FileAction::Demo(demo)) => open_prop(editor, PathBuf::from(demo.path), false),
+        Some(FileAction::OpenPath(path)) => open_prop(editor, problems, path.clone(), true),
+        Some(FileAction::Demo(demo)) => open_prop(editor, problems, PathBuf::from(demo.path), false),
         Some(FileAction::Create(item)) => create_prop(editor, item, recent, kind),
         _ => {}
     }
@@ -3827,7 +3831,7 @@ pub(crate) fn handle_files(
                 }
                 Err(e) => error!("Could not save the prop: {e}"),
             },
-            DialogResult::Open(path) => open_prop(editor, path, true),
+            DialogResult::Open(path) => open_prop(editor, problems, path, true),
         }
     }
 

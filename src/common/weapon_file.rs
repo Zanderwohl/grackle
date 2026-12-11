@@ -192,6 +192,15 @@ pub fn read_pack_weapon(assets: &Assets, pack: &Path, key: &str) -> Option<PackW
     }
 }
 
+/// [`read_pack_weapon`] for somebody who asked for this file, so the reason goes back to them.
+pub fn open_pack_weapon(assets: &Assets, pack: &Path, key: &str) -> Result<PackWeapon, String> {
+    let file = weapon_file(key);
+    let bytes = assets.read(pack, &file).map_err(|e| e.to_string())?;
+    let text = String::from_utf8(bytes).map_err(|e| format!("{}/{file} is not valid UTF-8: {e}", pack.display()))?;
+    let entry = parse_weapon(&text).map_err(|e| format!("{}/{file} will not parse: {e}", pack.display()))?;
+    Ok(PackWeapon { pack: pack.to_path_buf(), key: key.to_owned(), entry })
+}
+
 pub fn parse_weapon(text: &str) -> Result<WeaponEntry, String> {
     toml::from_str(text).map_err(|e| e.to_string())
 }

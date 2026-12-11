@@ -105,6 +105,7 @@ jobs:
           root="staging/Grackle"
           mkdir -p "$root/assets"
           cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" "$root/"
+          # The default pack alone: assets/error is broken on purpose and stays out.
           cp -R assets/default "$root/assets/default"
           cp packaging/README.txt "$root/README.txt"
           echo "${{ needs.version.outputs.version }}" > "$root/VERSION.txt"

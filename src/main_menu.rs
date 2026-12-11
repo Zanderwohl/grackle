@@ -303,6 +303,7 @@ fn show_what_is_over_it(
     loadouts: Res<LoadoutScreen>,
     console: Option<Res<crate::game::console_window::ConsoleWindow>>,
     add_service: Option<Res<crate::common::auth::add_service::AddService>>,
+    problems: Option<Res<crate::common::file_problem::FileProblems>>,
 ) {
     let covered = question.open
         || console.is_some_and(|console| console.open)
@@ -312,7 +313,8 @@ fn show_what_is_over_it(
         || asked.is_some()
         || settings.is_some_and(|window| window.is_open())
         || notice.is_some_and(|notice| notice.is_open())
-        || add_service.is_some_and(|add| add.is_open());
+        || add_service.is_some_and(|add| add.is_open())
+        || problems.is_some_and(|problems| problems.is_open());
     for (mut node, blocker) in &mut nodes {
         let display = match if blocker { covered } else { question.open } {
             true => Display::Flex,

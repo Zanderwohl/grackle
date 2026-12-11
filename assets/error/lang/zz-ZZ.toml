@@ -1,0 +1,4 @@
+# A string left unclosed, so the file will not parse.
+[file_problem]
+could_not_open = "Could Not Open { name }
+ok = "Ok"

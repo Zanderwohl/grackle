@@ -181,6 +181,7 @@ impl Plugin for LangUiPlugin {
     fn build(&self, app: &mut App) {
         crate::common::keybind::ensure(app);
         crate::common::recent_files::ensure(app);
+        crate::common::file_problem::ensure(app);
         app.init_resource::<LangFileDialog>()
             .init_resource::<LangUi>()
             .add_systems(OnEnter(AppMode::Lang), |mut state: ResMut<LangUi>| state.rescan())
@@ -206,6 +207,7 @@ fn panels(
     role: Option<Res<NetRole>>,
     mut exit: MessageWriter<AppExit>,
     mut recent: ResMut<RecentFiles>,
+    mut problems: ResMut<crate::common::file_problem::FileProblems>,
 ) {
     let Ok(ctx) = contexts.ctx_mut() else { return };
     let ctx = ctx.clone();
@@ -241,7 +243,7 @@ fn panels(
         keys_panel(ui, &mut editor, &mut state);
     });
 
-    dialogs(&ctx, &mut editor, &mut state, &mut requests);
+    dialogs(&ctx, &mut editor, &mut state, &mut requests, &mut problems);
     if let Some((from, code)) = requests.rename.take() {
         rename_file(&mut editor, &mut state, &mut recent, &from, &code);
     }
@@ -260,11 +262,11 @@ fn panels(
     if let Some(path) = requests.open.filter(|path| editor.path.as_ref() != Some(path)) {
         match editor.dirty() {
             true => state.dialog = Some(Dialog::Discard { open: path }),
-            false => open_file(&mut editor, path),
+            false => open_file(&mut editor, &mut problems, path),
         }
     }
     let quit = requests.file == Some(FileAction::Quit);
-    handle_files(requests.file, &mut editor, &mut state, &dialog, &mut recent);
+    handle_files(requests.file, &mut editor, &mut state, &dialog, &mut recent, &mut problems);
     if quit {
         info!("Quitting from the File menu");
         exit.write(AppExit::Success);
@@ -631,7 +633,7 @@ fn tags(ui: &mut Ui, marks: Marks, value: Option<&str>, reference: Option<&str>)
     }
 }
 
-fn dialogs(ctx: &egui::Context, editor: &mut LangEditor, state: &mut LangUi, requests: &mut Requests) {
+fn dialogs(ctx: &egui::Context, editor: &mut LangEditor, state: &mut LangUi, requests: &mut Requests, problems: &mut crate::common::file_problem::FileProblems) {
     let Some(mut dialog) = state.dialog.take() else { return };
     let mut done = false;
     let modal = egui::Modal::new(Id::new("lang_editor_dialog")).show(ctx, |ui| {
@@ -695,7 +697,7 @@ fn dialogs(ctx: &egui::Context, editor: &mut LangEditor, state: &mut LangUi, req
                             }
                             // A copy of the open file carries its unsaved edits, so nothing is lost.
                             match editor.path.as_deref() == Some(from.as_path()) {
-                                true => open_file(editor, path),
+                                true => open_file(editor, problems, path),
                                 false => requests.open = Some(path),
                             }
                             done = true;
@@ -728,7 +730,7 @@ fn dialogs(ctx: &egui::Context, editor: &mut LangEditor, state: &mut LangUi, req
                 ui.heading(get!("lang_editor.dialog.unsaved"));
                 ui.label(get!("lang_editor.dialog.discard", "file", open.display()));
                 if confirm_row(ui, ui.input(|input| input.key_pressed(egui::Key::Enter)), &mut done) {
-                    open_file(editor, open.clone());
+                    open_file(editor, problems, open.clone());
                     done = true;
                 }
             }
@@ -782,13 +784,13 @@ fn duplicate(editor: &LangEditor, from: &Path, code: &str, pack: &Path) -> Resul
     Ok(to)
 }
 
-fn open_file(editor: &mut LangEditor, path: PathBuf) {
+fn open_file(editor: &mut LangEditor, problems: &mut crate::common::file_problem::FileProblems, path: PathBuf) {
     match load(&path) {
         Ok(doc) => {
             info!("Opened the lang file {}", path.display());
             editor.open(doc, Some(path));
         }
-        Err(e) => error!("Could not open the lang file: {e}"),
+        Err(e) => problems.could_not_open(&path, e),
     }
 }
 
@@ -799,6 +801,7 @@ fn lang_shortcuts(
     mut editor: ResMut<LangEditor>,
     mut state: ResMut<LangUi>,
     mut recent: ResMut<RecentFiles>,
+    mut problems: ResMut<crate::common::file_problem::FileProblems>,
 ) {
     let chords = chords(&actions);
     handle_edit(
@@ -810,7 +813,7 @@ fn lang_shortcuts(
         &mut editor,
     );
     if let Some(action) = FileAction::from_chords(chords) {
-        handle_files(Some(action), &mut editor, &mut state, &dialog, &mut recent);
+        handle_files(Some(action), &mut editor, &mut state, &dialog, &mut recent, &mut problems);
     }
 }
 
@@ -839,6 +842,7 @@ fn handle_files(
     state: &mut LangUi,
     dialog: &LangFileDialog,
     recent: &mut RecentFiles,
+    problems: &mut crate::common::file_problem::FileProblems,
 ) {
     if action == Some(FileAction::New) {
         editor.open(Default::default(), None);
@@ -847,7 +851,7 @@ fn handle_files(
     if let Some(result) = dialog.result.lock().unwrap().take() {
         match result {
             DialogResult::Save(path) => save_to(editor, state, path, recent),
-            DialogResult::Open(path) => open_file(editor, path),
+            DialogResult::Open(path) => open_file(editor, problems, path),
         }
     }
 
@@ -855,7 +859,7 @@ fn handle_files(
         // Untitled, so a save asks where rather than writing over the shipped file.
         Some(FileAction::Demo(demo)) => match load(std::path::Path::new(demo.path)) {
             Ok(doc) => editor.open(doc, None),
-            Err(e) => error!("Could not open the lang file: {e}"),
+            Err(e) => problems.could_not_open(std::path::Path::new(demo.path), e),
         },
         Some(FileAction::Save) => match editor.path.clone() {
             Some(path) => save_to(editor, state, path, recent),
