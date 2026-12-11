@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{Mutex, OnceLock};
 
+use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use texture_graph_core::{ParamDecl, ParamKind, ParamValue};
 
@@ -120,15 +121,6 @@ impl PartialEq<str> for MaterialRef {
     }
 }
 
-/// A bare name in the file when no value is given, so maps written before parameters read
-/// unchanged. Untagged, so only self-describing formats read it: the map's RON and a prop's TOML.
-#[derive(Serialize, Deserialize)]
-#[serde(untagged)]
-enum Written {
-    Bare(String),
-    Given { name: String, params: ParamSettings },
-}
-
 impl Serialize for MaterialRef {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         if self.params.is_empty() {
@@ -144,11 +136,51 @@ impl Serialize for MaterialRef {
     }
 }
 
+/// A bare name in the file when no value is given, so maps written before parameters read
+/// unchanged. Read by a visitor rather than an untagged enum: an untagged enum buffers the value
+/// first, and a map file's RON, written with struct names, buffers `Given(name: …)` as a newtype
+/// it then cannot match. Only self-describing formats read it: the map's RON and a prop's TOML.
 impl<'de> Deserialize<'de> for MaterialRef {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match Written::deserialize(deserializer)? {
-            Written::Bare(name) => MaterialRef::named(name),
-            Written::Given { name, params } => MaterialRef { name, params },
+        deserializer.deserialize_any(MaterialRefVisitor)
+    }
+}
+
+struct MaterialRefVisitor;
+
+impl<'de> Visitor<'de> for MaterialRefVisitor {
+    type Value = MaterialRef;
+
+    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("a material's name, or its name and params")
+    }
+
+    fn visit_str<E: de::Error>(self, name: &str) -> Result<MaterialRef, E> {
+        Ok(MaterialRef::named(name))
+    }
+
+    fn visit_string<E: de::Error>(self, name: String) -> Result<MaterialRef, E> {
+        Ok(MaterialRef::named(name))
+    }
+
+    /// RON's `Given(…)`.
+    fn visit_newtype_struct<D: Deserializer<'de>>(self, inner: D) -> Result<MaterialRef, D::Error> {
+        inner.deserialize_any(self)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<MaterialRef, A::Error> {
+        let mut name = None;
+        let mut params = None;
+        while let Some(key) = map.next_key::<String>()? {
+            match key.as_str() {
+                "name" => name = Some(map.next_value()?),
+                "params" => params = Some(map.next_value()?),
+                other => return Err(de::Error::unknown_field(other, &["name", "params"])),
+            }
+        }
+        Ok(MaterialRef {
+            name: name.ok_or_else(|| de::Error::missing_field("name"))?,
+            params: params.unwrap_or_default(),
         })
     }
 }
@@ -224,6 +256,9 @@ mod tests {
             ),
         };
         let text = ron::ser::to_string_pretty(&slot, Default::default()).unwrap();
+        assert_eq!(ron::from_str::<Slot>(&text).unwrap(), slot, "{text}");
+        // A map file is written with struct names, so the values read back as `Given(…)`.
+        let text = ron::ser::to_string_pretty(&slot, ron::ser::PrettyConfig::new().struct_names(true)).unwrap();
         assert_eq!(ron::from_str::<Slot>(&text).unwrap(), slot, "{text}");
         let text = toml::to_string(&slot).unwrap();
         assert_eq!(toml::from_str::<Slot>(&text).unwrap(), slot, "{text}");
