@@ -102,15 +102,14 @@ impl LitSurface {
         None
     }
 
-    /// One ray at the sun's center, cheap enough for every body every frame.
+    /// One ray at the sun's center.
     pub fn sees_sun(&self, point: Vec3, toward: Vec3) -> bool {
         self.first_hit(point, toward).is_some_and(|(face, _)| self.sky[face])
     }
 
     /// One bounce of sunlight onto a point on the surface: the average, over cosine-weighted rays
-    /// across its hemisphere, of the sunlit surface each ray meets. The surface a ray hits is lit
-    /// by the sun alone, through one ray at the sun's center: that is the one bounce, and it stops
-    /// there. Sky light on the surface is gathered on the GPU (`common::sky_light`).
+    /// across its hemisphere, of the sunlit surface each ray meets, lit through one ray at the
+    /// sun's center. Sky light on the surface is gathered on the GPU (`common::sky_light`).
     pub fn bounce(&self, point: Vec3, normal: Vec3, light: &Daylight) -> Vec3 {
         self.hemisphere(point, normal, light, false)
     }

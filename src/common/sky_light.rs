@@ -3,8 +3,7 @@
 //! ([`crate::common::sun_map`]), and every baked lightmap texel adds that direction's sky color
 //! where the map says nothing solid is between it and the sky. A texel's sky is then exact at
 //! the lightmap's resolution, so corners and creases darken with no separate occlusion term.
-//! The drawing is `game::sky_pass`'s; this is what the bake hands it and gets back. See
-//! documentation/lighting.md.
+//! `game::sky_pass` draws it. See documentation/lighting.md.
 
 use bevy::prelude::*;
 
@@ -32,7 +31,6 @@ pub fn frame<'a>(d: Vec3, sky: impl IntoIterator<Item = &'a Face>, all: impl Int
     SunFrame::of(d, sky, all).map(|frame| frame.at_resolution(DIRECTION_TEXELS))
 }
 
-/// The image the samples are drawn into: a pixel each, row by row.
 pub fn gather_size(samples: usize) -> UVec2 {
     UVec2::new(GATHER_WIDTH, (samples as u32).div_ceil(GATHER_WIDTH).max(1))
 }
@@ -152,7 +150,7 @@ mod tests {
         assert_eq!(sky_by_the_rule(&roofed, &none, &light, Vec3::new(2.0, 0.0, 2.0), Vec3::Y), Vec3::ZERO);
     }
 
-    /// A crease is darker than the middle of the floor: the sky term is occlusion too.
+    /// A crease is darker than the middle of the floor.
     #[test]
     fn a_corner_sees_less_sky_than_the_middle() {
         let rooms = [Room::new(Vec3::ZERO, Vec3::new(4.0, 3.0, 4.0))];

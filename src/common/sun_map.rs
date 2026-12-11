@@ -65,7 +65,6 @@ impl SunMap {
     }
 }
 
-/// Where the sun map is in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SunFrame {
     pub u: Vec3,
@@ -286,7 +285,7 @@ mod tests {
         assert!(!lit_by_the_map(&faces, &sky, sun(45.0, 270.0), Vec3::new(5.0, 0.01, 2.0)));
     }
 
-    /// A room hanging in the void over a skylight shades it, which the old rule did not.
+    /// A room hanging in the void over a skylight shades it.
     #[test]
     fn a_room_above_a_skylight_shades_it() {
         let rooms = [Room::new(Vec3::ZERO, Vec3::new(4.0, 3.0, 4.0)), Room::new(Vec3::new(-2.0, 8.0, -2.0), Vec3::new(6.0, 10.0, 6.0))];
@@ -314,7 +313,7 @@ mod tests {
         assert_eq!(decode([NOTHING, 0.0], 300.0), None);
     }
 
-    /// The map's rule against the ray caster's: a point the old rule calls sunlit has no caster
+    /// The map's rule against the ray caster's: a point the ray caster calls sunlit has no caster
     /// between it and the sun.
     #[test]
     fn a_point_the_rays_find_sunlit_has_no_caster_toward_the_sun() {

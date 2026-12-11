@@ -707,10 +707,9 @@ mod tests {
         assert_eq!(roofed.bounce(Vec3::new(4.0 - 0.01, 0.5, 3.5), Vec3::NEG_X, &light), Vec3::ZERO);
     }
 
-    /// One sky over two rooms whose floors meet: the light either side of the seam agrees, because
-    /// the rays do not know which room they started in. Not exactly: a gather sample past a room's
-    /// floor is pulled onto it, so the two rooms sample the seam's lattice points up to a texel
-    /// apart.
+    /// One sky over two rooms whose floors meet: the light either side of the seam agrees within
+    /// 3%. Not exactly, since a gather sample past a room's floor is pulled onto it, so the two
+    /// rooms sample the seam's lattice points up to a texel apart.
     #[test]
     fn light_runs_on_across_a_threshold() {
         let rooms = [Room::new(Vec3::ZERO, Vec3::new(3.3, 3.0, 4.0)), Room::new(Vec3::new(3.3, 0.0, 0.0), Vec3::new(7.0, 3.0, 4.0))];

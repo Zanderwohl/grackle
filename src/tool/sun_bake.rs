@@ -1,5 +1,6 @@
-//! The second bake: sunlight through sky surfaces, into one lightmap per room. See
-//! documentation/sun.md.
+//! The second bake: the light that comes in through sky surfaces, other than the sun itself, into
+//! one lightmap per room. The bounce is cast on the CPU and the sky added by the GPU's sky pass.
+//! See documentation/lighting.md.
 //!
 //! Light anywhere can depend on a room anywhere — open a skylight and the corridor beyond it
 //! brightens — so this is never incremental: any change to the faces, what is sky, the sun or

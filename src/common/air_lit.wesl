@@ -101,7 +101,7 @@ fn sunflower(i: u32, n: u32) -> vec2<f32> {
 }
 
 // 0 to 1: how much of the sun's disc `p` sees. `normal` is the surface's own, unbumped, pointing
-// into the air. The penumbra widens with the distance to whatever casts it, as a real one does.
+// into the air. The penumbra widens with the distance to whatever casts it.
 fn sun_visibility(p: vec3<f32>, normal: vec3<f32>) -> f32 {
     if sun_map.flags.x == 0u {
         return 0.0;

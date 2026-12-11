@@ -56,8 +56,7 @@ pub struct AirLit {
     pub air_light: Option<Handle<Image>>,
 }
 
-/// A `MeshTag` bit: lit by the sun map and by the air where it stands, as a body or a placed prop
-/// is.
+/// A `MeshTag` bit: lit by the sun map and by the air where it stands.
 pub const LIT_WHERE_IT_STANDS: u32 = 1 << 31;
 
 /// Where the air's light is in the world.
