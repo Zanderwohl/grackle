@@ -208,20 +208,13 @@ surface (held weapons, the viewmodel's, hats, placed props, pickups) and
 projectiles are drawn with. A mesh with no tag — the prop editor, a
 thumbnail — draws as plain standard.
 
-- **The sun is added by the body's shader, not by a `DirectionalLight`.** Bevy
-  0.20 filters a directional light by the *camera's* render layers only: any
-  camera that gathers it applies it to every mesh it draws, whatever the
-  mesh's layers. A sun light put on layers no wall was on still lit every
-  wall and floor, unshadowed, which washed the baked sunlight and shadows
-  out. So the tag's top bit says whether one ray from the thing — 1.2 m up for
-  a body, 0.1 m up otherwise — reaches sky in `OpenSky` (the map's surface,
-  rebuilt the moment the faces or what is sky change, so it does not wait for
-  a bake), and the shader adds Lambertian diffuse for it from the sun's
-  direction and illuminance on every lit material, which `sunlit` keeps
-  current, a material made since the sun last moved included. The illuminance is
-  `SUN_BRIGHTNESS × π`: Bevy's diffuse is albedo over π times illuminance and a
-  texel is albedo times its value, so a body and a wall facing the sun are
-  equally bright. It is a switch, not a fade, and casts no shadow.
+- **The sun is added by the shader, not by a `DirectionalLight`.** Bevy 0.20
+  filters a directional light by the *camera's* render layers only, so a sun
+  light lit every wall too, unshadowed. The shader adds Lambertian diffuse from
+  the sun's direction and illuminance (`SUN_BRIGHTNESS × π`, so a body and a
+  wall facing the sun are equally bright), shaded by the sun map, and things
+  that move cast into a fine map near the view
+  ([lighting.md](lighting.md)).
 - **Ambient** is `AirLight` ([`common/air_light.rs`](../src/common/air_light.rs)):
   the same sky-and-bounce gather averaged over the whole sphere, on a 2 m
   lattice fixed in the world and offset half a step from the meter grid, so no

@@ -226,7 +226,7 @@ pub struct DiedBurning;
 
 /// A corpse.
 #[derive(Component, Debug, Clone, Serialize, Deserialize)]
-#[require(crate::common::net::Networked)]
+#[require(crate::common::net::Networked, crate::game::sun_map::FineShadowCaster)]
 pub struct Ragdoll {
     /// Two per bone, in [`Skeleton::bones`] order: `2i` is bone `i`'s head and
     /// `2i + 1` its tail.

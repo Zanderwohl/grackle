@@ -49,7 +49,7 @@ impl Plugin for AnimationGridPlugin {
 /// One of the bodies a grid stands up. Carries its cell of [`cells`], so a
 /// gap can be refilled without rebuilding the rest of the roster.
 #[derive(Component, Debug)]
-#[require(Hitboxes, Damageable, crate::common::net::Networked)]
+#[require(Hitboxes, Damageable, crate::common::net::Networked, crate::game::sun_map::FineShadowCaster)]
 pub struct CarouselBody(pub usize);
 
 /// Which grid a body belongs to, and where in it. Not `ChildOf`: as a child

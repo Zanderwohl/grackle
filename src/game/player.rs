@@ -102,7 +102,7 @@ pub const PITCH_LIMIT: f32 = std::f32::consts::FRAC_PI_2 - 0.01;
 // `Transform` and `Visibility` because a replicated body is built by
 // inserting components rather than through `spawn_player`, and without them
 // its children have nothing to inherit.
-#[require(Hitboxes, Damageable, Armor, Equipped, Ammo, Trigger, crate::game::sights::Sights, crate::game::spin::Spin, AutoReload, Inputs, Condition, Impulse, Transform, Visibility, crate::common::net::Networked)]
+#[require(Hitboxes, Damageable, Armor, Equipped, Ammo, Trigger, crate::game::sights::Sights, crate::game::spin::Spin, AutoReload, Inputs, Condition, Impulse, Transform, Visibility, crate::common::net::Networked, crate::game::sun_map::FineShadowCaster)]
 pub struct Player {
     pub velocity: Vec3,
     pub yaw: f32,

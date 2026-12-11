@@ -111,6 +111,8 @@ fn keep_the_sun_on_lit_materials(
             lit.sun != sun
                 || lit.sun_map != wanted(lit.sun_map.flags)
                 || lit.sun_depth != map.image
+                || lit.fine_map != map.fine
+                || lit.fine_depth != map.fine_image
                 || lit.air_map != air.uniform
                 || lit.air_light != air.image
         })
@@ -122,6 +124,8 @@ fn keep_the_sun_on_lit_materials(
             lit.sun = sun;
             lit.sun_map = wanted(lit.sun_map.flags);
             lit.sun_depth = map.image.clone();
+            lit.fine_map = map.fine;
+            lit.fine_depth = map.fine_image.clone();
             lit.air_map = air.uniform;
             lit.air_light = air.image.clone();
         }
@@ -226,7 +230,9 @@ impl Plugin for SunlitPlugin {
             .init_resource::<AirMap>()
             .add_systems(
                 Update,
-                (follow_the_map_ambient, build_the_air_map, keep_the_sun_on_lit_materials, light_what_moves).chain(),
+                (follow_the_map_ambient, build_the_air_map, keep_the_sun_on_lit_materials, light_what_moves)
+                    .chain()
+                    .after(crate::common::sun_map::PlaceSunMaps),
             );
     }
 }

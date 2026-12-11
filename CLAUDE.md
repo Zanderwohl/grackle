@@ -2611,7 +2611,12 @@ face turned away from it into an image covering the sky faces' footprint, and
 every `LitMaterial` ([`src/common/air_lit.rs`](src/common/air_lit.rs)) reads it
 per pixel with a soft edge (`sun_visibility` in `air_lit.wesl`). A point outside
 the map, or behind a caster, is shade, which matches the old rule that the
-first face toward the sun must be sky. Walls, sprays, map decals and path
+first face toward the sun must be sky. **Things that move cast** into a second,
+**fine** map drawn every frame 10 m round the view, which holds only them: each
+mesh under a `FineShadowCaster` (bodies, corpses, props, a weapon in hand,
+projectiles; never the viewmodel) gets a shadow proxy child on
+`render_layers::SUN_MAP_FINE`, and the shader multiplies the two maps' answers,
+fading the fine one out from 9 to 10 m. Walls, sprays, map decals and path
 textures are `LitMaterial` too (`air_lit::map_lit`, which marks them lit by the
 map whatever their tag). **Things that move are lit where they stand** ([`src/game/sunlit.rs`](src/game/sunlit.rs)):
 each one's meshes carry a `MeshTag` of `LIT_WHERE_IT_STANDS`, and their

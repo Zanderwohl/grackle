@@ -21,6 +21,25 @@ const MARGIN: f32 = 0.5;
 /// near plane or past the far one.
 const DEPTH_MARGIN: f32 = 1.0;
 
+/// Meters round the view within which things that move cast shadows.
+pub const FINE_REACH: f32 = 10.0;
+
+/// Meters the view may move from the fine map's center before the map follows. Moving it changes
+/// every lit material's uniform, so it moves in steps and reaches this much further each way.
+pub const FINE_SLACK: f32 = 5.0;
+
+/// Meters over which the fine map fades into the static one, ending at [`FINE_REACH`], so a shadow
+/// does not appear or vanish at a line.
+pub const FINE_FADE: f32 = 1.0;
+
+/// Places the sun maps. Lit materials are updated after it, or the frame the fine map moves draws
+/// its shadows in the wrong place.
+#[derive(bevy::prelude::SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct PlaceSunMaps;
+
+/// Texels along a side of the fine map: about 1.5 cm over its 30 m.
+pub const FINE_TEXELS: u32 = 2048;
+
 /// What [`occluder`](SunFrame) encodings mean by "nothing in this column": the clear value.
 pub const NOTHING: f32 = 1.0;
 
@@ -50,6 +69,11 @@ pub struct SunMapUniform {
 pub struct SunMap {
     pub image: Option<Handle<Image>>,
     pub uniform: SunMapUniform,
+    pub frame: Option<SunFrame>,
+    /// The fine map, drawn every frame round the view; `fine.flags.x` is 0 without one.
+    pub fine_image: Option<Handle<Image>>,
+    pub fine: SunMapUniform,
+    pub fine_center: Option<Vec3>,
     /// The `FrameCount` it was last drawn again, or found not to be needed.
     pub drawn_at: u32,
 }
@@ -115,6 +139,17 @@ impl SunFrame {
         Some(SunFrame { u, v, toward, left: lo.x, top: hi.y, near, side, range: near - (deepest - DEPTH_MARGIN), texels })
     }
 
+    /// A square [`FINE_REACH`] and [`FINE_SLACK`] each way round `center`, in this frame's direction
+    /// and depth. Its corner is on a whole texel, so a shadow's edge stays put when it moves.
+    pub fn fine(&self, center: Vec3) -> SunFrame {
+        let reach = FINE_REACH + FINE_SLACK;
+        let side = 2.0 * reach;
+        let texel = side / FINE_TEXELS as f32;
+        let left = ((center.dot(self.u) - reach) / texel).floor() * texel;
+        let top = ((center.dot(self.v) + reach) / texel).ceil() * texel;
+        SunFrame { left, top, side, texels: FINE_TEXELS, ..*self }
+    }
+
     /// The same square at `texels` a side.
     pub fn at_resolution(mut self, texels: u32) -> SunFrame {
         self.texels = texels.max(1);
@@ -148,6 +183,12 @@ impl SunFrame {
             flags: UVec4::new(1, 0, 0, 0),
         }
     }
+}
+
+/// How much of the fine map's answer a point `distance` meters from the view (level) takes, the
+/// rest being the static map's. `air_lit.wesl` does the same.
+pub fn fine_weight(distance: f32) -> f32 {
+    ((FINE_REACH - distance) / FINE_FADE).clamp(0.0, 1.0)
 }
 
 /// Whether `face` can be the first thing between a point and the sun: solid, and facing away from
@@ -331,5 +372,34 @@ mod tests {
             }
         }
         assert_eq!(checked, 800);
+    }
+
+    #[test]
+    fn the_fine_frame_follows_the_view_in_whole_texels() {
+        let (faces, sky) = courtyard();
+        let toward = sun(50.0, 30.0);
+        let frame = SunFrame::of(toward, faces.iter().zip(&sky).filter(|(_, s)| **s).map(|(f, _)| f), &faces).expect("a map");
+        let view = Vec3::new(4.3, 1.7, 6.1);
+        let fine = frame.fine(view);
+        assert_eq!((fine.toward, fine.near, fine.range), (frame.toward, frame.near, frame.range));
+        let texel = fine.texel();
+        assert!((texel - 0.0146).abs() < 0.001, "{texel}");
+        let (at, _) = fine.project(view);
+        let middle = FINE_TEXELS as f32 / 2.0;
+        assert!((at - middle).abs().max_element() <= 1.0, "the view is at {at}, not near the middle");
+        for step in [0.004, 0.013, 0.5] {
+            let moved = frame.fine(view + Vec3::new(step, 0.0, step));
+            let shift = Vec2::new(moved.left - fine.left, moved.top - fine.top) / texel;
+            assert!((shift - shift.round()).abs().max_element() < 1e-3, "moved by {shift} texels");
+        }
+    }
+
+    #[test]
+    fn the_fine_map_fades_out_over_the_last_meter() {
+        assert_eq!(fine_weight(0.0), 1.0);
+        assert_eq!(fine_weight(FINE_REACH - FINE_FADE), 1.0);
+        assert!((fine_weight(FINE_REACH - FINE_FADE / 2.0) - 0.5).abs() < 1e-5);
+        assert_eq!(fine_weight(FINE_REACH), 0.0);
+        assert_eq!(fine_weight(40.0), 0.0);
     }
 }

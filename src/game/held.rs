@@ -49,7 +49,7 @@ pub struct WeaponInHand(pub Transform);
 
 /// What is currently drawn in a body's hand, and what it was drawn for.
 #[derive(Component, Default)]
-#[require(ClipStack, Performance, crate::game::reloading::ReloadSeen)]
+#[require(ClipStack, Performance, crate::game::reloading::ReloadSeen, crate::game::sun_map::FineShadowCaster)]
 pub struct HeldModel {
     weapon: Option<WeaponId>,
     /// The catalog and prop cache have both answered, possibly with "no

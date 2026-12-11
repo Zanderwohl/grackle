@@ -6,6 +6,9 @@
 //! The camera draws every frame while there is a map. It is one draw of a static mesh, and drawing
 //! once would race the pipeline's compilation, which on some platforms finishes frames later and
 //! would leave the map empty, so everything sunlit.
+//!
+//! The fine map is drawn every frame round the view, from a shadow proxy for every mesh under a
+//! [`FineShadowCaster`]. It holds no walls: with them, reading it cost 4 ms a frame on Canyon.
 
 use std::hash::{Hash, Hasher};
 
@@ -18,16 +21,18 @@ use bevy::mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{MaterialPipeline, MaterialPipelineKey};
 use bevy::prelude::*;
 use bevy::render::render_resource::{
-    AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError, TextureFormat,
+    AsBindGroup, Face as CullFace, RenderPipelineDescriptor, SpecializedMeshPipelineError, TextureFormat,
 };
 use bevy::shader::ShaderRef;
 
 use crate::common::air_lit::LitMaterial;
 use crate::common::palette::Palette;
-use crate::common::render_layers::SUN_MAP;
+use crate::common::render_layers::{SUN_MAP, SUN_MAP_FINE};
+use crate::editor::multicam::Multicam;
+use crate::game::player::PlayerCamera;
 use crate::common::sky::SunPosition;
 use crate::common::stable_hash::Fnv;
-use crate::common::sun_map::{caster_triangles, SunFrame, SunMap, SunMapUniform, NOTHING};
+use crate::common::sun_map::{caster_triangles, PlaceSunMaps, SunFrame, SunMap, SunMapUniform, FINE_SLACK, FINE_TEXELS, NOTHING};
 use crate::common::sunlight;
 use crate::common::world_surface::Face;
 use crate::tool::room::RoomSurfaces;
@@ -68,6 +73,196 @@ impl Material for SunDepthMaterial {
         descriptor.primitive.cull_mode = None;
         Ok(())
     }
+}
+
+/// The depth material for things that move. It culls the faces toward the sun, so a lit face is
+/// not shaded by itself, and a body's arm or weapon still shades the rest of it.
+#[derive(Asset, TypePath, AsBindGroup, Clone, Debug, Default)]
+pub struct FineCasterMaterial {
+    #[uniform(0)]
+    toward: Vec4,
+    #[uniform(1)]
+    range: Vec4,
+}
+
+impl FineCasterMaterial {
+    fn for_frame(frame: &SunFrame) -> Self {
+        FineCasterMaterial { toward: frame.toward.extend(frame.near), range: Vec4::new(frame.range, 0.0, 0.0, 0.0) }
+    }
+}
+
+impl Material for FineCasterMaterial {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://grackle/game/sun_map.wesl".into()
+    }
+
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        // Meshes wind counter-clockwise seen from outside, and the camera looks from the sun.
+        descriptor.primitive.cull_mode = Some(CullFace::Front);
+        Ok(())
+    }
+}
+
+/// On a root whose meshes cast into the fine map: a body, a corpse or gib, a placed prop, a weapon in
+/// hand, a projectile. A mesh marked `NotShadowCaster` (a flash, a beam) does not.
+#[derive(Component, Default, Clone, Copy)]
+pub struct FineShadowCaster;
+
+/// A child of a mesh under a [`FineShadowCaster`], drawing it into the fine map. The mesh cannot
+/// join the layer itself, since every camera would draw it with its own material.
+#[derive(Component)]
+struct ShadowProxy;
+
+#[derive(Component)]
+struct ProxiedBy(Entity);
+
+#[derive(Resource)]
+struct FineCasters(Handle<FineCasterMaterial>);
+
+impl FromWorld for FineCasters {
+    fn from_world(world: &mut World) -> Self {
+        FineCasters(world.resource_mut::<Assets<FineCasterMaterial>>().add(FineCasterMaterial::default()))
+    }
+}
+
+/// Every frame: a part joins a body as it is dressed, a weapon is swapped or a hat put on.
+#[allow(clippy::type_complexity)]
+fn keep_shadow_proxies(
+    mut commands: Commands,
+    casters: Res<FineCasters>,
+    roots: Query<Entity, With<FineShadowCaster>>,
+    children: Query<&Children>,
+    meshes: Query<(Ref<Mesh3d>, Option<&ProxiedBy>), (Without<ShadowProxy>, Without<NotShadowCaster>)>,
+    mut proxies: Query<&mut Mesh3d, With<ShadowProxy>>,
+    mut seen: Local<bevy::platform::collections::HashSet<Entity>>,
+) {
+    seen.clear();
+    for root in &roots {
+        for entity in std::iter::once(root).chain(children.iter_descendants(root)) {
+            let Ok((mesh, proxied)) = meshes.get(entity) else { continue };
+            if !seen.insert(entity) {
+                continue;
+            }
+            match proxied {
+                Some(ProxiedBy(proxy)) => {
+                    if mesh.is_changed()
+                        && let Ok(mut drawn) = proxies.get_mut(*proxy)
+                        && drawn.0 != mesh.0
+                    {
+                        drawn.0 = mesh.0.clone();
+                    }
+                }
+                None => {
+                    let proxy = commands
+                        .spawn((
+                            ShadowProxy,
+                            Mesh3d(mesh.0.clone()),
+                            MeshMaterial3d(casters.0.clone()),
+                            RenderLayers::layer(SUN_MAP_FINE),
+                            NotShadowCaster,
+                            Transform::default(),
+                            Visibility::Inherited,
+                            ChildOf(entity),
+                        ))
+                        .id();
+                    commands.entity(entity).try_insert(ProxiedBy(proxy));
+                }
+            }
+        }
+    }
+}
+
+#[derive(Component)]
+struct FineMapCamera;
+
+#[derive(Default)]
+struct FineDrawn {
+    camera: Option<Entity>,
+    frame: Option<SunFrame>,
+}
+
+/// Where the fine map is centered: the play camera, else the map editor's perspective viewport.
+fn the_view(views: &Query<(&Camera, &GlobalTransform, &Projection, Has<PlayerCamera>), (Or<(With<PlayerCamera>, With<Multicam>)>, Without<FineMapCamera>)>) -> Option<Vec3> {
+    let active = || views.iter().filter(|(camera, ..)| camera.is_active);
+    active()
+        .find(|(.., play)| *play)
+        .or_else(|| active().find(|(_, _, projection, _)| matches!(projection, Projection::Perspective(_))))
+        .map(|(_, at, ..)| at.translation())
+}
+
+/// Moves the fine map only once the view is [`FINE_SLACK`] from its center, level, since moving it
+/// changes every lit material.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn draw_the_fine_map(
+    mut commands: Commands,
+    mut map: ResMut<SunMap>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<FineCasterMaterial>>,
+    casters: Res<FineCasters>,
+    views: Query<(&Camera, &GlobalTransform, &Projection, Has<PlayerCamera>), (Or<(With<PlayerCamera>, With<Multicam>)>, Without<FineMapCamera>)>,
+    mut cameras: Query<(&mut Camera, &mut Transform, &mut Projection), (With<FineMapCamera>, Without<PlayerCamera>, Without<Multicam>)>,
+    mut drawn: Local<FineDrawn>,
+) {
+    let frame = map.frame.filter(|_| map.uniform.flags.x == 1);
+    let (Some(frame), Some(view)) = (frame, the_view(&views)) else {
+        if let Some(camera) = drawn.camera
+            && let Ok((mut camera, ..)) = cameras.get_mut(camera)
+            && camera.is_active
+        {
+            camera.is_active = false;
+        }
+        if map.fine.flags.x != 0 || map.fine_center.is_some() {
+            map.fine = SunMapUniform::default();
+            map.fine_center = None;
+        }
+        drawn.frame = None;
+        return;
+    };
+    let moved = map.fine_center.is_none_or(|center| (view - center).xz().length() > FINE_SLACK);
+    if !moved && drawn.frame == Some(frame) {
+        if let Some(camera) = drawn.camera
+            && let Ok((mut camera, ..)) = cameras.get_mut(camera)
+            && !camera.is_active
+        {
+            camera.is_active = true;
+        }
+        return;
+    }
+    let center = if moved { view } else { map.fine_center.unwrap_or(view) };
+    let fine = frame.fine(center);
+    if drawn.frame.is_none_or(|was| was.toward != frame.toward || was.near != frame.near || was.range != frame.range)
+        && let Some(mut material) = materials.get_mut(&casters.0)
+    {
+        *material = FineCasterMaterial::for_frame(&frame);
+    }
+    drawn.frame = Some(frame);
+
+    let image = match &map.fine_image {
+        Some(image) => image.clone(),
+        None => images.add(Image::new_target_texture(FINE_TEXELS, FINE_TEXELS, TextureFormat::Rgba16Float, None)),
+    };
+    match drawn.camera.and_then(|camera| cameras.get_mut(camera).ok()) {
+        Some((mut camera, mut transform, mut projection)) => {
+            camera.is_active = true;
+            *transform = fine.camera();
+            *projection = projection_for(&fine);
+        }
+        None => {
+            drawn.camera = Some(
+                commands
+                    .spawn((FineMapCamera, sun_camera(image.clone(), projection_for(&fine), fine.camera(), SUN_MAP_FINE, -9), Name::new("Fine sun map camera")))
+                    .id(),
+            );
+        }
+    }
+    map.fine_image = Some(image);
+    map.fine = fine.uniform(sunlight::SUN_RADIUS.tan());
+    map.fine_center = Some(center);
 }
 
 #[derive(Component)]
@@ -112,6 +307,7 @@ fn warm_up_the_sun_map(
     mut images: ResMut<Assets<Image>>,
     mut depth: ResMut<Assets<SunDepthMaterial>>,
     mut lit: ResMut<Assets<LitMaterial>>,
+    mut fine_casters: ResMut<Assets<FineCasterMaterial>>,
     gate: Option<Res<crate::game::warm_up::WarmUpGate>>,
 ) {
     use crate::game::warm_up::WarmUp;
@@ -126,13 +322,25 @@ fn warm_up_the_sun_map(
         ..OrthographicProjection::default_3d()
     });
     let mut camera = commands.spawn((WarmUp, sun_camera(target, projection, Transform::default(), SUN_MAP, -10), Name::new("Warm-up camera (sun map)")));
+    let movers = fine_casters.add(FineCasterMaterial::default());
     if !crate::game::warm_up::is_open(gate) {
         camera.insert(Camera { is_active: false, order: -10, ..default() });
     }
+    let casters = meshes.add(casters);
     commands.spawn((
         WarmUp,
-        Mesh3d(meshes.add(casters)),
+        Mesh3d(casters.clone()),
         MeshMaterial3d(depth.add(SunDepthMaterial::default())),
+        RenderLayers::layer(SUN_MAP),
+        NoFrustumCulling,
+        NotShadowCaster,
+        Transform::default(),
+        Visibility::default(),
+    ));
+    commands.spawn((
+        WarmUp,
+        Mesh3d(casters),
+        MeshMaterial3d(movers),
         RenderLayers::layer(SUN_MAP),
         NoFrustumCulling,
         NotShadowCaster,
@@ -228,6 +436,7 @@ fn draw_the_sun_map(
             camera.is_active = false;
         }
         map.uniform = SunMapUniform::default();
+        map.frame = None;
         return;
     };
 
@@ -294,6 +503,7 @@ fn draw_the_sun_map(
 
     map.image = Some(image);
     map.uniform = frame.uniform(sunlight::SUN_RADIUS.tan());
+    map.frame = Some(frame);
     info!(
         "Drew the sun map: {} texels a side, {:.1} cm a texel, {} casting triangles",
         frame.texels,
@@ -307,11 +517,12 @@ pub struct SunMapPlugin;
 impl Plugin for SunMapPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "sun_map.wesl");
-        app.add_plugins(MaterialPlugin::<SunDepthMaterial>::default())
+        app.add_plugins((MaterialPlugin::<SunDepthMaterial>::default(), MaterialPlugin::<FineCasterMaterial>::default()))
             .init_resource::<SunMap>()
+            .init_resource::<FineCasters>()
             .add_systems(Startup, warm_up_the_sun_map)
             // Ungated: the map can change during a round, and the editor shows the sun too.
-            .add_systems(Update, draw_the_sun_map);
+            .add_systems(Update, (draw_the_sun_map, draw_the_fine_map, keep_shadow_proxies).chain().in_set(PlaceSunMaps));
         crate::common::air_lit::ensure(app);
         crate::game::warm_up::ensure(app);
     }

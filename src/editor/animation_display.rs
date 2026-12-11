@@ -23,7 +23,7 @@ use crate::get;
 /// Marks the entity an [`AnimationDisplay`] drives. Hitboxes and health are required so hits can be
 /// tested against a held state.
 #[derive(Component, Debug)]
-#[require(Hitboxes, Damageable)]
+#[require(Hitboxes, Damageable, crate::game::sun_map::FineShadowCaster)]
 pub struct AnimationDisplayMarker;
 
 #[derive(Serialize, Deserialize)]

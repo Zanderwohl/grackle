@@ -40,6 +40,8 @@ struct SunMap {
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(109) var<uniform> sun_map: SunMap;
 @group(constants::MATERIAL_BIND_GROUP) @binding(110) var sun_depth: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(114) var<uniform> fine_map: SunMap;
+@group(constants::MATERIAL_BIND_GROUP) @binding(115) var fine_depth: texture_2d<f32>;
 
 // `common::air_lit::AirMapUniform`.
 struct AirMap {
@@ -63,33 +65,36 @@ const FILTER_POINTS: u32 = 16u;
 // receiver an occluder must be to count. Nothing a lit surface faces is in the map, so this only
 // has to cover a texel's rounding.
 const FARTHEST_SEARCH: f32 = 0.6;
+// The fine map's: the penumbra of a body 10 m above what it shades. A wider search over its 1.5 cm
+// texels scatters the reads and costs frame time.
+const FINE_FARTHEST_SEARCH: f32 = 0.2;
 const DEPTH_EPSILON: f32 = 0.01;
 
 // Meters from the near plane to the first occluder in a column; the far plane where there is
-// none. Outside the map is in shade: light only enters through the sky it covers.
-fn occluder(texel: vec2<i32>) -> f32 {
-    let n = i32(sun_map.extent.z);
+// none, and `outside` past the map's edge.
+fn occluder(m: SunMap, depths: texture_2d<f32>, texel: vec2<i32>, outside: f32) -> f32 {
+    let n = i32(m.extent.z);
     if any(texel < vec2(0)) || any(texel >= vec2(n)) {
-        return 0.0;
+        return outside;
     }
-    let encoded = textureLoad(sun_depth, texel, 0);
+    let encoded = textureLoad(depths, texel, 0);
     if encoded.r >= 1.0 {
         return 3.0e38;
     }
-    return (encoded.r + encoded.g / 1024.0) * sun_map.extent.y;
+    return (encoded.r + encoded.g / 1024.0) * m.extent.y;
 }
 
 // How much of a point at `depth` is lit, comparing against the four texels round `at` and
 // blending the four answers, so an edge moves smoothly rather than a texel at a time.
-fn lit_at(at: vec2<f32>, depth: f32) -> f32 {
+fn lit_at(m: SunMap, depths: texture_2d<f32>, at: vec2<f32>, depth: f32, outside: f32) -> f32 {
     let corner = at - 0.5;
     let base = vec2<i32>(floor(corner));
     let f = fract(corner);
     let lit = vec4<f32>(
-        select(0.0, 1.0, depth <= occluder(base) + DEPTH_EPSILON),
-        select(0.0, 1.0, depth <= occluder(base + vec2(1, 0)) + DEPTH_EPSILON),
-        select(0.0, 1.0, depth <= occluder(base + vec2(0, 1)) + DEPTH_EPSILON),
-        select(0.0, 1.0, depth <= occluder(base + vec2(1, 1)) + DEPTH_EPSILON),
+        select(0.0, 1.0, depth <= occluder(m, depths, base, outside) + DEPTH_EPSILON),
+        select(0.0, 1.0, depth <= occluder(m, depths, base + vec2(1, 0), outside) + DEPTH_EPSILON),
+        select(0.0, 1.0, depth <= occluder(m, depths, base + vec2(0, 1), outside) + DEPTH_EPSILON),
+        select(0.0, 1.0, depth <= occluder(m, depths, base + vec2(1, 1), outside) + DEPTH_EPSILON),
     );
     return mix(mix(lit.x, lit.y, f.x), mix(lit.z, lit.w, f.x), f.y);
 }
@@ -100,23 +105,30 @@ fn sunflower(i: u32, n: u32) -> vec2<f32> {
     return radius * vec2(cos(angle), sin(angle));
 }
 
-// 0 to 1: how much of the sun's disc `p` sees. `normal` is the surface's own, unbumped, pointing
-// into the air. The penumbra widens with the distance to whatever casts it.
-fn sun_visibility(p: vec3<f32>, normal: vec3<f32>) -> f32 {
-    if sun_map.flags.x == 0u {
-        return 0.0;
-    }
-    let texel = sun_map.extent.x / sun_map.extent.z;
-    let q = p + normal * (0.5 * texel + 0.005);
-    let at = vec2(dot(q, sun_map.u.xyz) + sun_map.u.w, sun_map.v.w - dot(q, sun_map.v.xyz)) / texel;
-    let depth = sun_map.t.w - dot(q, sun_map.t.xyz);
-    let tan_radius = sun_map.extent.w;
+// Meters from the map's top left corner, along its axes.
+fn on_map(m: SunMap, q: vec3<f32>) -> vec2<f32> {
+    return vec2(dot(q, m.u.xyz) + m.u.w, m.v.w - dot(q, m.v.xyz));
+}
 
-    let search = clamp(depth * tan_radius, texel, FARTHEST_SEARCH) / texel;
+// 0 to 1: how much of the sun's disc `p` sees in map `m`.
+fn visibility_in(m: SunMap, depths: texture_2d<f32>, p: vec3<f32>, normal: vec3<f32>, outside: f32, farthest: f32) -> f32 {
+    let texel = m.extent.x / m.extent.z;
+    let q = p + normal * (0.5 * texel + 0.005);
+    let at = on_map(m, q) / texel;
+    let depth = m.t.w - dot(q, m.t.xyz);
+    let tan_radius = m.extent.w;
+
+    let search = clamp(depth * tan_radius, texel, farthest) / texel;
     var blockers = 0.0;
     var found = 0.0;
-    for (var i = 0u; i < SEARCH_POINTS; i++) {
-        let d = occluder(vec2<i32>(floor(at + sunflower(i, SEARCH_POINTS) * search)));
+    // The last tap is the point's own texel, so a thin blocker that falls between the others still
+    // shades it.
+    for (var i = 0u; i <= SEARCH_POINTS; i++) {
+        var offset = vec2(0.0);
+        if i < SEARCH_POINTS {
+            offset = sunflower(i, SEARCH_POINTS) * search;
+        }
+        let d = occluder(m, depths, vec2<i32>(floor(at + offset)), outside);
         if d + DEPTH_EPSILON < depth {
             blockers += d;
             found += 1.0;
@@ -128,9 +140,40 @@ fn sun_visibility(p: vec3<f32>, normal: vec3<f32>) -> f32 {
     let penumbra = max((depth - blockers / found) * tan_radius / texel, 0.75);
     var lit = 0.0;
     for (var i = 0u; i < FILTER_POINTS; i++) {
-        lit += lit_at(at + sunflower(i, FILTER_POINTS) * penumbra, depth);
+        lit += lit_at(m, depths, at + sunflower(i, FILTER_POINTS) * penumbra, depth, outside);
     }
     return lit / f32(FILTER_POINTS);
+}
+
+// `common::sun_map::FINE_REACH` and `FINE_FADE`.
+const FINE_REACH: f32 = 10.0;
+const FINE_FADE: f32 = 1.0;
+
+// `common::sun_map::fine_weight`, measured from the camera drawing, and none where the search
+// would reach past the fine map's edge.
+fn fine_weight(p: vec3<f32>) -> f32 {
+    if fine_map.flags.x == 0u {
+        return 0.0;
+    }
+    let level = length((p - view.world_position).xz);
+    let at = on_map(fine_map, p);
+    let edge = min(min(at.x, at.y), min(fine_map.extent.x - at.x, fine_map.extent.x - at.y));
+    let near = clamp((FINE_REACH - level) / FINE_FADE, 0.0, 1.0);
+    return min(near, clamp((edge - FINE_FARTHEST_SEARCH) / FINE_FADE, 0.0, 1.0));
+}
+
+// 0 to 1: how much of the sun's disc `p` sees. `normal` is the surface's own, unbumped, pointing
+// into the air. The fine map holds only things that move, so most points stop at its search.
+fn sun_visibility(p: vec3<f32>, normal: vec3<f32>) -> f32 {
+    if sun_map.flags.x == 0u {
+        return 0.0;
+    }
+    let lit = visibility_in(sun_map, sun_depth, p, normal, 0.0, FARTHEST_SEARCH);
+    let fine = fine_weight(p);
+    if fine <= 0.0 || lit <= 0.0 {
+        return lit;
+    }
+    return lit * mix(1.0, visibility_in(fine_map, fine_depth, p, normal, 3.0e38, FINE_FARTHEST_SEARCH), fine);
 }
 
 // Higher is a narrower blend between planes; at 4 a 45° edge still blends but a face square to an

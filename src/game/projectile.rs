@@ -55,7 +55,7 @@ pub const MUZZLE_EASE: f32 = 0.5;
 /// Something in flight. The spec is copied on so that switching weapons
 /// cannot change a shot already in the air.
 #[derive(Component, Clone, Debug, PartialEq, Reflect, Serialize, Deserialize)]
-#[require(crate::common::net::Networked)]
+#[require(crate::common::net::Networked, crate::game::sun_map::FineShadowCaster)]
 pub struct Projectile {
     pub spec: ProjectileSpec,
     /// Who gets the kill; `None` is [`DamageSource::World`].

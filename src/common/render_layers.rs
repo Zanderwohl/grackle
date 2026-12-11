@@ -1,4 +1,4 @@
-//! Every render layer in use, so two features cannot quietly claim the same
+//! Every render layer in use, so two features cannot claim the same
 //! one. A camera with no `RenderLayers` sees [`WORLD`] and nothing else.
 //!
 //! Two things about layers that fail silently:
@@ -31,7 +31,7 @@ pub const GIZMOS: usize = 4;
 /// needed. See [`crate::game::forward_camera`].
 pub const WARM_UP: usize = 5;
 
-/// A body's parts, hat and held weapon while the view is inside its head. The play camera skips
+/// A body's parts, hat and weapon in hand while the view is inside its head. The play camera skips
 /// it and the weapon editor's stage camera draws it; `Visibility::Hidden` would hide it from both.
 pub const INSIDE_HEAD: usize = 6;
 
@@ -80,6 +80,10 @@ pub const SKY_MAP_SLOTS: usize = 4;
 /// The sky pass's gather: a point per lightmap texel, drawn by its gather camera only.
 pub const SKY_GATHER: usize = 24;
 
+/// The fine sun map's casters: a shadow proxy per mesh under a `FineShadowCaster`. See
+/// [`crate::game::sun_map`].
+pub const SUN_MAP_FINE: usize = 25;
+
 /// The editor's 2D shape painter and the egui camera.
 pub const PAINTER: usize = 31;
 
@@ -88,7 +92,7 @@ pub fn body_layers(inside_head: bool) -> bevy::camera::visibility::RenderLayers 
     bevy::camera::visibility::RenderLayers::layer(if inside_head { INSIDE_HEAD } else { WORLD })
 }
 
-/// A body part's, hat's or held weapon's layers: its body's own when the body is drawn somewhere
+/// A body part's, hat's or in-hand weapon's layers: its body's own when the body is drawn somewhere
 /// of its own (a portrait), else [`body_layers`].
 pub fn part_layers(
     body: Option<&bevy::camera::visibility::RenderLayers>,

@@ -48,6 +48,10 @@ pub struct AirLit {
     /// [`crate::common::sun_map::encode`]d depths, read texel by texel.
     #[texture(110, sample_type = "float", filterable = false)]
     pub sun_depth: Option<Handle<Image>>,
+    #[uniform(114)]
+    pub fine_map: SunMapUniform,
+    #[texture(115, sample_type = "float", filterable = false)]
+    pub fine_depth: Option<Handle<Image>>,
     #[uniform(111)]
     pub air_map: AirMapUniform,
     /// [`crate::common::air_light::AirGrid`]: light with a weight in `w`.
