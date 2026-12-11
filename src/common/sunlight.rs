@@ -107,11 +107,21 @@ impl LitSurface {
         self.first_hit(point, toward).is_some_and(|(face, _)| self.sky[face])
     }
 
-    /// Sky light and one bounce of sunlight onto a point: the average, over cosine-weighted rays
-    /// across its hemisphere, of the sky's color where a ray escapes and of the sunlit surface
-    /// where it does not. The surface a ray hits is lit by the sun alone, through one ray at the
-    /// sun's center: that is the one bounce, and it stops there.
+    /// One bounce of sunlight onto a point on the surface: the average, over cosine-weighted rays
+    /// across its hemisphere, of the sunlit surface each ray meets. The surface a ray hits is lit
+    /// by the sun alone, through one ray at the sun's center: that is the one bounce, and it stops
+    /// there. Sky light on the surface is gathered on the GPU (`common::sky_light`).
+    pub fn bounce(&self, point: Vec3, normal: Vec3, light: &Daylight) -> Vec3 {
+        self.hemisphere(point, normal, light, false)
+    }
+
+    /// Sky light and one bounce together, as [`Self::bounce`] with the sky's color where a ray
+    /// escapes. What the GPU's sky term is checked against.
     pub fn ambient(&self, point: Vec3, normal: Vec3, light: &Daylight) -> Vec3 {
+        self.hemisphere(point, normal, light, true)
+    }
+
+    fn hemisphere(&self, point: Vec3, normal: Vec3, light: &Daylight, with_sky: bool) -> Vec3 {
         let origin = point + normal * LIFT;
         let (u, v) = normal.any_orthonormal_pair();
         let total: Vec3 = (0..GATHER_RAYS)
@@ -120,7 +130,7 @@ impl LitSurface {
                 // irradiance over π.
                 let (x, y) = sunflower(i, GATHER_RAYS);
                 let direction = (u * x + v * y + normal * (1.0 - x * x - y * y).max(0.0).sqrt()).normalize();
-                self.incoming(origin, direction, light)
+                self.incoming(origin, direction, light, with_sky)
             })
             .sum();
         total / GATHER_RAYS as f32
@@ -129,14 +139,14 @@ impl LitSurface {
     /// [`Self::ambient`] averaged over the whole sphere: what a surface facing any way there gets on
     /// average.
     pub fn ambient_in_air(&self, point: Vec3, light: &Daylight) -> Vec3 {
-        let total: Vec3 = (0..AIR_RAYS).map(|i| self.incoming(point, spiral(i, AIR_RAYS), light)).sum();
+        let total: Vec3 = (0..AIR_RAYS).map(|i| self.incoming(point, spiral(i, AIR_RAYS), light, true)).sum();
         total / AIR_RAYS as f32
     }
 
-    fn incoming(&self, origin: Vec3, direction: Vec3, light: &Daylight) -> Vec3 {
+    fn incoming(&self, origin: Vec3, direction: Vec3, light: &Daylight, with_sky: bool) -> Vec3 {
         let Some((face, t)) = self.first_hit(origin, direction) else { return Vec3::ZERO };
         if self.sky[face] {
-            return light.sky.color_at(direction.y).to_vec3() * light.sky_brightness;
+            return if with_sky { sky_color(light, direction) } else { Vec3::ZERO };
         }
         let bounced = &self.faces[face];
         let facing = bounced.plane.normal.dot(light.toward);
@@ -155,8 +165,13 @@ impl LitSurface {
     }
 }
 
+/// What a ray that escapes in `direction` brings in, in lightmap units.
+pub fn sky_color(light: &Daylight, direction: Vec3) -> Vec3 {
+    light.sky.color_at(direction.y).to_vec3() * light.sky_brightness
+}
+
 /// The `i`th of `n` directions spread evenly over the unit sphere.
-fn spiral(i: usize, n: usize) -> Vec3 {
+pub fn spiral(i: usize, n: usize) -> Vec3 {
     const GOLDEN_ANGLE: f32 = 2.399_963;
     let y = 1.0 - 2.0 * (i as f32 + 0.5) / n as f32;
     let radius = (1.0 - y * y).max(0.0).sqrt();

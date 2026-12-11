@@ -227,7 +227,37 @@ impl Atlas {
         while !bake.is_done() {
             bake.step(faces, surface, light);
         }
-        bake.finish().1
+        bake.finish(faces).texels
+    }
+}
+
+/// Where a baked texel was sampled: on its face, inset from the edge for a texel past it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TexelSample {
+    /// Into the atlas, row by row.
+    pub texel: u32,
+    pub point: Vec3,
+    /// Into the air.
+    pub normal: Vec3,
+}
+
+/// A finished room: its atlas and light, every baked texel's sample, and for each texel the
+/// sample it shows (`u32::MAX` for none).
+pub struct BakedRoom {
+    pub atlas: Atlas,
+    pub texels: Vec<Vec3>,
+    pub samples: Vec<TexelSample>,
+    pub source: Vec<u32>,
+}
+
+impl BakedRoom {
+    /// Adds a value per sample to every texel that shows that sample.
+    pub fn add(&mut self, per_sample: &[Vec3]) {
+        for (texel, source) in self.texels.iter_mut().zip(&self.source) {
+            if let Some(value) = per_sample.get(*source as usize) {
+                *texel += *value;
+            }
+        }
     }
 }
 
@@ -370,7 +400,7 @@ impl LightmapBake {
                 *gathered[y * plan.columns + x].get_or_insert_with(|| {
                     *cast += GATHER_RAYS;
                     let at = (IVec2::new(x as i32, y as i32) + plan.k_lo).as_vec2() * AMBIENT_STEP + AMBIENT_STEP / 2.0;
-                    surface.ambient(sample_on(nearest_face(at), at), chart.normal, light)
+                    surface.bounce(sample_on(nearest_face(at), at), chart.normal, light)
                 })
             };
             for (i, slot) in row.iter().enumerate() {
@@ -383,7 +413,7 @@ impl LightmapBake {
                 let low = gather(x, y).lerp(gather(x + 1, y), t.x);
                 let high = gather(x, y + 1).lerp(gather(x + 1, y + 1), t.x);
                 let at = (chart.at.y + j) * self.atlas.size.x + chart.at.x + i as u32;
-                // The sun is drawn from the sun map, not baked.
+                // The sun is drawn from the sun map, and sky light is added by the GPU's pass.
                 self.texels[at as usize] = light.base + low.lerp(high, t.y);
             }
             return;
@@ -391,8 +421,23 @@ impl LightmapBake {
     }
 
     /// Every texel left unbaked takes the nearest baked one in its chart: nothing samples them, but
-    /// [`Atlas::carry_over`] copies whole charts onto a reshaped room.
-    pub fn finish(mut self) -> (Atlas, Vec<Vec3>) {
+    /// [`Atlas::carry_over`] copies whole charts onto a reshaped room. Also where each baked texel
+    /// was sampled, for the sky's pass, and which baked texel each texel copies.
+    pub fn finish(mut self, faces: &[Face]) -> BakedRoom {
+        let mut samples = Vec::new();
+        let mut source = vec![u32::MAX; self.texels.len()];
+        for plan in &self.charts {
+            let chart = &self.atlas.charts[plan.chart];
+            let width = chart.size.x as usize;
+            for (at, k) in plan.nearest.iter().enumerate() {
+                let Some(k) = k else { continue };
+                let center = chart.origin.as_vec2() + Vec2::new((at % width) as f32, (at / width) as f32) + 0.5;
+                let point = on_plane(&faces[plan.lit[*k as usize]], chart, inside(&plan.outlines[*k as usize], center));
+                let texel = (chart.at.y as usize + at / width) * self.atlas.size.x as usize + chart.at.x as usize + at % width;
+                source[texel] = samples.len() as u32;
+                samples.push(TexelSample { texel: texel as u32, point, normal: chart.normal });
+            }
+        }
         for plan in &self.charts {
             let chart = &self.atlas.charts[plan.chart];
             let (width, height) = (chart.size.x as usize, chart.size.y as usize);
@@ -409,13 +454,14 @@ impl LightmapBake {
                 }
             }
             let in_atlas = |at: usize| ((chart.at.y as usize + at / width) * self.atlas.size.x as usize) + chart.at.x as usize + at % width;
-            for (at, source) in from.iter().enumerate() {
-                if let (None, Some(source)) = (plan.nearest[at], source) {
-                    self.texels[in_atlas(at)] = self.texels[in_atlas(*source)];
+            for (at, from_texel) in from.iter().enumerate() {
+                if let (None, Some(from)) = (plan.nearest[at], from_texel) {
+                    self.texels[in_atlas(at)] = self.texels[in_atlas(*from)];
+                    source[in_atlas(at)] = source[in_atlas(*from)];
                 }
             }
         }
-        (self.atlas, self.texels)
+        BakedRoom { atlas: self.atlas, texels: self.texels, samples, source }
     }
 }
 
@@ -637,36 +683,27 @@ mod tests {
         [Room::new(Vec3::ZERO, Vec3::new(4.0, 3.0, 4.0)), Room::new(Vec3::new(4.0, 0.0, 0.0), Vec3::new(8.0, 2.0, 4.0))]
     }
 
+    /// The bake holds the base and the bounce: sunlit walls round an open floor brighten it, and
+    /// nothing gets into a closed room. The sun is drawn from the sun map and the sky added by
+    /// the GPU's pass (`common::sky_light`'s tests).
     #[test]
     fn a_floor_under_a_sky_is_brighter_than_one_under_a_roof() {
         let rooms = [Room::new(Vec3::ZERO, Vec3::new(4.0, 3.0, 4.0)), Room::new(Vec3::new(10.0, 0.0, 0.0), Vec3::new(14.0, 3.0, 4.0))];
         let light = day(70.0, 10.0);
         let open = floor_light(&rooms, &[0], &light, 0, 2.0, 2.0);
-        // Sky and bounce only: the sun itself is drawn from the sun map.
-        assert!(open > BASE_AMBIENT + 50.0 && open < BASE_AMBIENT + SUN_BRIGHTNESS * 0.5, "{open}");
-        // Nothing gets into a closed room: no sky, nothing sunlit to bounce off.
+        assert!(open > BASE_AMBIENT + 10.0 && open < BASE_AMBIENT + SUN_BRIGHTNESS * 0.5, "{open}");
         assert_eq!(floor_light(&rooms, &[0], &light, 1, 12.0, 2.0), BASE_AMBIENT);
     }
 
-    /// The far end of the low room sees no sun, but sees out into the sunlit courtyard: a little
-    /// from the far end, where the doorway is a small part of the view, and more near it.
+    /// Sunlit faces bounce light: the courtyard's floor, seen from its east wall, lights the wall.
     #[test]
-    fn a_room_off_a_sunlit_courtyard_is_lit_by_it() {
+    fn a_wall_facing_a_sunlit_floor_is_lit_by_it() {
         let light = day(45.0, 270.0);
-        let deep = floor_light(&courtyard(), &[0], &light, 1, 7.5, 2.0);
-        let nearer = floor_light(&courtyard(), &[0], &light, 1, 6.5, 2.0);
-        assert!(deep > BASE_AMBIENT + 1.0, "{deep}");
-        assert!(nearer > deep, "{nearer} nearer the doorway, {deep} further in");
-        let roofed = floor_light(&courtyard(), &[], &light, 1, 7.5, 2.0);
-        assert_eq!(roofed, BASE_AMBIENT);
-    }
-
-    #[test]
-    fn a_night_sky_lights_less_than_a_day_one() {
-        let toward = SunPosition { altitude: 45.0, azimuth: 270.0 }.toward();
-        // Out of the sun, so only the sky differs.
-        let at = |sky| floor_light(&courtyard(), &[0], &daylight(toward, sky, Brightness::default()), 0, 1.0, 0.3);
-        assert!(at(SkyTime::Night) < at(SkyTime::Day), "{} {}", at(SkyTime::Night), at(SkyTime::Day));
+        let surface = LitSurface::build(&courtyard(), |room, slot| room == 0 && slot == RoomSlot::Ceiling);
+        let bounce = surface.bounce(Vec3::new(4.0 - 0.01, 0.5, 3.5), Vec3::NEG_X, &light).x;
+        assert!(bounce > 1.0, "{bounce}");
+        let roofed = LitSurface::build(&courtyard(), |_, _| false);
+        assert_eq!(roofed.bounce(Vec3::new(4.0 - 0.01, 0.5, 3.5), Vec3::NEG_X, &light), Vec3::ZERO);
     }
 
     /// One sky over two rooms whose floors meet: the light either side of the seam agrees, because

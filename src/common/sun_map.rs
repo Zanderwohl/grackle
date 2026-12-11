@@ -116,6 +116,12 @@ impl SunFrame {
         Some(SunFrame { u, v, toward, left: lo.x, top: hi.y, near, side, range: near - (deepest - DEPTH_MARGIN), texels })
     }
 
+    /// The same square at `texels` a side.
+    pub fn at_resolution(mut self, texels: u32) -> SunFrame {
+        self.texels = texels.max(1);
+        self
+    }
+
     pub fn texel(&self) -> f32 {
         self.side / self.texels as f32
     }

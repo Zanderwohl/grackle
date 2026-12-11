@@ -47,6 +47,12 @@ pub struct SunDepthMaterial {
     range: Vec4,
 }
 
+impl SunDepthMaterial {
+    pub fn for_frame(frame: &SunFrame) -> Self {
+        SunDepthMaterial { toward: frame.toward.extend(frame.near), range: Vec4::new(frame.range, 0.0, 0.0, 0.0) }
+    }
+}
+
 impl Material for SunDepthMaterial {
     fn fragment_shader() -> ShaderRef {
         "embedded://grackle/game/sun_map.wesl".into()
@@ -67,12 +73,23 @@ impl Material for SunDepthMaterial {
 #[derive(Component)]
 struct SunMapCamera;
 
-/// As the sun map's camera is set up: the view's half of its pipeline key.
-fn sun_camera(target: Handle<Image>, projection: Projection, transform: Transform) -> impl Bundle {
+/// The orthographic box a depth camera draws `frame` through, from its near plane.
+pub(crate) fn projection_for(frame: &SunFrame) -> Projection {
+    Projection::Orthographic(OrthographicProjection {
+        near: -0.01,
+        far: frame.range + 0.01,
+        scaling_mode: ScalingMode::Fixed { width: frame.side, height: frame.side },
+        ..OrthographicProjection::default_3d()
+    })
+}
+
+/// As the sun map's camera is set up: the view's half of its pipeline key. The sky pass's
+/// direction maps are drawn by cameras set up the same way.
+pub(crate) fn sun_camera(target: Handle<Image>, projection: Projection, transform: Transform, layer: usize, order: isize) -> impl Bundle {
     let clear = Color::LinearRgba(LinearRgba::new(NOTHING, 0.0, 0.0, 1.0));
     (
         Camera3d::default(),
-        Camera { order: -10, clear_color: ClearColorConfig::Custom(clear), ..default() },
+        Camera { order, clear_color: ClearColorConfig::Custom(clear), ..default() },
         RenderTarget::Image(target.into()),
         // A float main texture keeps the encoded depths; tonemapping, dithering and
         // multisampling would each change them.
@@ -82,7 +99,7 @@ fn sun_camera(target: Handle<Image>, projection: Projection, transform: Transfor
         DebandDither::Disabled,
         projection,
         transform,
-        RenderLayers::layer(SUN_MAP),
+        RenderLayers::layer(layer),
     )
 }
 
@@ -108,7 +125,7 @@ fn warm_up_the_sun_map(
         scaling_mode: ScalingMode::Fixed { width: 1.0, height: 1.0 },
         ..OrthographicProjection::default_3d()
     });
-    let mut camera = commands.spawn((WarmUp, sun_camera(target, projection, Transform::default()), Name::new("Warm-up camera (sun map)")));
+    let mut camera = commands.spawn((WarmUp, sun_camera(target, projection, Transform::default(), SUN_MAP, -10), Name::new("Warm-up camera (sun map)")));
     if !crate::game::warm_up::is_open(gate) {
         camera.insert(Camera { is_active: false, order: -10, ..default() });
     }
@@ -225,13 +242,8 @@ fn draw_the_sun_map(
         Some(image) => image.clone(),
         None => images.add(Image::new_target_texture(frame.texels, frame.texels, TextureFormat::Rgba16Float, None)),
     };
-    let material = SunDepthMaterial { toward: frame.toward.extend(frame.near), range: Vec4::new(frame.range, 0.0, 0.0, 0.0) };
-    let projection = Projection::Orthographic(OrthographicProjection {
-        near: -0.01,
-        far: frame.range + 0.01,
-        scaling_mode: ScalingMode::Fixed { width: frame.side, height: frame.side },
-        ..OrthographicProjection::default_3d()
-    });
+    let material = SunDepthMaterial::for_frame(&frame);
+    let projection = projection_for(&frame);
 
     match (&drawn.mesh, &drawn.material) {
         (Some(mesh_handle), Some(material_handle)) => {
@@ -274,7 +286,7 @@ fn draw_the_sun_map(
         None => {
             drawn.camera = Some(
                 commands
-                    .spawn((SunMapCamera, sun_camera(image.clone(), projection, frame.camera()), Name::new("Sun map camera")))
+                    .spawn((SunMapCamera, sun_camera(image.clone(), projection, frame.camera(), SUN_MAP, -10), Name::new("Sun map camera")))
                     .id(),
             );
         }

@@ -107,6 +107,7 @@ pub mod plate_button;
 pub mod pickup_beam;
 pub mod rounds;
 pub mod sunlit;
+pub mod sky_pass;
 pub mod sun_map;
 pub mod score;
 pub mod telemetry;

@@ -72,6 +72,14 @@ pub const FIRST_PERSON: usize = 18;
 /// [`crate::game::sun_map`].
 pub const SUN_MAP: usize = 19;
 
+/// The sky pass's direction maps, one layer per slot of a batch (`game::sky_pass`): each depth
+/// camera draws only its own direction's casters.
+pub const SKY_MAP_FIRST: usize = 20;
+pub const SKY_MAP_SLOTS: usize = 4;
+
+/// The sky pass's gather: a point per lightmap texel, drawn by its gather camera only.
+pub const SKY_GATHER: usize = 24;
+
 /// The editor's 2D shape painter and the egui camera.
 pub const PAINTER: usize = 31;
 

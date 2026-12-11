@@ -34,7 +34,8 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crate::common::air_light::{AirBake, AirLight};
 use crate::common::air_lit::LitMaterial;
 use crate::common::app_mode::AppMode;
-use crate::common::lightmap::{self, daylight, Atlas, LightmapBake};
+use crate::common::lightmap::{self, daylight, Atlas, LightmapBake, TexelSample};
+use crate::common::sky_light::{self, SkyLightQueue, SkyLightRequest};
 use crate::common::palette::Palette;
 use crate::common::sky::{Brightness, SkyTime, SunPosition, SKYBOX};
 use crate::common::stable_hash::Fnv;
@@ -90,6 +91,7 @@ pub struct SunBake {
     /// When something it reads other than the rooms' meshes last changed, in real seconds.
     painted_at: f32,
     mode: LightMode,
+    waiting: Option<WaitingForSky>,
     /// Set on going back to the sunlight bake and kept until the map is looked at again.
     recheck: bool,
     no_air: AirLight,
@@ -97,7 +99,7 @@ pub struct SunBake {
 
 impl Default for SunBake {
     fn default() -> Self {
-        Self { lit: HashMap::new(), air: AirLight::default(), bake: BackgroundBake::new(true), looked_up: None, use_disk: true, snapshot: None, generation: 0, painted_at: 0.0, mode: LightMode::Sunlight, recheck: false, no_air: AirLight::default() }
+        Self { lit: HashMap::new(), air: AirLight::default(), bake: BackgroundBake::new(true), looked_up: None, use_disk: true, snapshot: None, generation: 0, painted_at: 0.0, mode: LightMode::Sunlight, waiting: None, recheck: false, no_air: AirLight::default() }
     }
 }
 
@@ -174,9 +176,67 @@ impl SunBake {
         if self.skips_the_bake() { &self.no_air } else { &self.air }
     }
 
-    fn status(&self) -> BakeStatus {
+    fn status(&self, queue: Option<&SkyLightQueue>) -> BakeStatus {
         let status = self.bake.status();
-        if self.skips_the_bake() { BakeStatus { state: BakeState::Skipped, doing: String::new(), ..status } } else { status }
+        if self.skips_the_bake() {
+            return BakeStatus { state: BakeState::Skipped, doing: String::new(), ..status };
+        }
+        match (&self.waiting, queue) {
+            (Some(_), Some(queue)) => {
+                let (done, directions) = queue.progress;
+                BakeStatus {
+                    state: BakeState::Baking,
+                    doing: get!("bakes.doing.sky", "done", done, "directions", directions),
+                    completed: done,
+                    scheduled: directions.max(1),
+                    ..status
+                }
+            }
+            _ => status,
+        }
+    }
+
+    /// A bake off the CPU: on to the sky pass where there is one, else landed as it is.
+    fn finished(&mut self, baked: BakedSun, queue: Option<&mut SkyLightQueue>, images: &mut Assets<Image>) {
+        let hash = self.bake.baked().unwrap_or_default();
+        match (queue, &baked.sky_pass) {
+            (Some(queue), Some(inputs)) => {
+                let samples = baked.rooms.iter().flat_map(|room| room.samples.iter().copied()).collect();
+                queue.request = Some(SkyLightRequest { id: hash, samples, faces: inputs.faces.clone(), sky: inputs.sky.clone(), light: inputs.light });
+                queue.result = None;
+                queue.progress = (0, sky_light::DIRECTIONS);
+                self.waiting = Some(WaitingForSky { hash, baked });
+            }
+            _ => self.landed(hash, baked, images),
+        }
+    }
+
+    /// Lands the bake waiting for sky light once the pass has answered for it.
+    fn take_the_sky(&mut self, queue: Option<&mut SkyLightQueue>, images: &mut Assets<Image>) {
+        let Some(queue) = queue else {
+            // The pass went away: land what there is.
+            if let Some(waiting) = self.waiting.take() {
+                self.landed(waiting.hash, waiting.baked, images);
+            }
+            return;
+        };
+        let answered = self.waiting.as_ref().is_some_and(|waiting| queue.result.as_ref().is_some_and(|result| result.id == waiting.hash));
+        if !answered {
+            return;
+        }
+        let (Some(mut waiting), Some(result)) = (self.waiting.take(), queue.result.take()) else { return };
+        let mut from = 0;
+        for room in &mut waiting.baked.rooms {
+            let count = room.samples.len();
+            let sky = &result.sky[from.min(result.sky.len())..(from + count).min(result.sky.len())];
+            for (texel, source) in room.light.iter_mut().zip(&room.source) {
+                if let Some(value) = sky.get(*source as usize) {
+                    *texel += *value;
+                }
+            }
+            from += count;
+        }
+        self.landed(waiting.hash, waiting.baked, images);
     }
 
     /// Lands every room of a bake, as one replacement for the whole map's light. A room whose
@@ -199,10 +259,8 @@ impl SunBake {
     }
 
     /// Writes a finished bake to disk, then lands it.
-    fn landed(&mut self, baked: BakedSun, images: &mut Assets<Image>) {
-        if self.use_disk
-            && let Some(hash) = self.bake.baked()
-        {
+    fn landed(&mut self, hash: u64, baked: BakedSun, images: &mut Assets<Image>) {
+        if self.use_disk && baked.sky_pass.is_some() {
             let rooms = baked.rooms.iter().map(|room| CachedRoom { faces_hash: room.faces_hash, light: room.light.clone() });
             bake_cache::write(CACHE_FOLDER, hash, CachedSun { rooms: rooms.collect(), air: baked.air.to_list() });
         }
@@ -279,6 +337,21 @@ struct RoomLight {
 struct BakedSun {
     rooms: Vec<BakedLight>,
     air: AirLight,
+    /// What the GPU's sky pass needs, for a bake that still lacks sky light. `None` read from the
+    /// cache, which holds it.
+    sky_pass: Option<SkyInputs>,
+}
+
+struct SkyInputs {
+    faces: Vec<Face>,
+    sky: Vec<bool>,
+    light: Daylight,
+}
+
+/// A finished bake waiting for its sky light.
+struct WaitingForSky {
+    hash: u64,
+    baked: BakedSun,
 }
 
 /// What a bake hands back for a room. Images are made on the main thread, when it lands.
@@ -287,6 +360,10 @@ struct BakedLight {
     faces_hash: u64,
     atlas: Atlas,
     light: Vec<Vec3>,
+    /// Where each baked texel was sampled, and which sample each texel shows; empty read from
+    /// the cache.
+    samples: Vec<TexelSample>,
+    source: Vec<u32>,
 }
 
 /// What the light depends on, cheap enough to take every frame: rooms by their faces' hash and
@@ -306,6 +383,7 @@ impl Snapshot {
         sun: &SunPosition,
         sky: SkyTime,
         brightness: Brightness,
+        with_sky: bool,
     ) -> Snapshot {
         let toward = sun.toward();
         let mut rooms: Vec<(Entity, Entity, u64, [bool; 3])> = bakes
@@ -323,6 +401,11 @@ impl Snapshot {
         // So retuning the bake is a miss rather than old light.
         lightmap::tuning().hash(&mut hasher);
         sunlight::tuning().hash(&mut hasher);
+        // A bake with no sky pass to add sky light is not the light a bake with one makes.
+        with_sky.hash(&mut hasher);
+        if with_sky {
+            (sky_light::DIRECTIONS, sky_light::DIRECTION_TEXELS).hash(&mut hasher);
+        }
         toward.to_array().map(f32::to_bits).hash(&mut hasher);
         sky.hash(&mut hasher);
         [brightness.ambient, brightness.sun, brightness.sky].map(f32::to_bits).hash(&mut hasher);
@@ -348,10 +431,10 @@ impl Snapshot {
                 let atlas = Atlas::of(&baked.faces);
                 let light = cached.light;
                 (cached.faces_hash == *faces_hash && light.len() == (atlas.size.x * atlas.size.y) as usize)
-                    .then_some(BakedLight { room: *room, faces_hash: *faces_hash, atlas, light })
+                    .then_some(BakedLight { room: *room, faces_hash: *faces_hash, atlas, light, samples: Vec::new(), source: Vec::new() })
             })
             .collect::<Option<Vec<_>>>()?;
-        Some(BakedSun { rooms, air: AirLight::from_list(cached.air) })
+        Some(BakedSun { rooms, air: AirLight::from_list(cached.air), sky_pass: None })
     }
 
     fn job(&self, bakes: &Query<(Entity, &BakedRoomGeometry)>, labels: &VolumeLabels) -> Job {
@@ -460,7 +543,9 @@ impl BakeJob for Job {
             self.rays,
             self.busy.as_secs_f32() * 1000.0
         );
-        BakedSun { rooms: self.baked, air: self.air_light.unwrap_or_default() }
+        let faces = self.rooms.iter().flat_map(|room| room.faces.iter().cloned()).collect();
+        let sky = self.rooms.iter().flat_map(|room| room.sky.iter().copied()).collect();
+        BakedSun { rooms: self.baked, air: self.air_light.unwrap_or_default(), sky_pass: Some(SkyInputs { faces, sky, light: self.light }) }
     }
 }
 
@@ -497,8 +582,15 @@ impl Job {
             if bake.is_done() {
                 let bake = self.planned[index].take().expect("just stepped");
                 self.finished_rays += bake.cast();
-                let (atlas, light) = bake.finish();
-                self.baked.push(BakedLight { room: room.room, faces_hash: room.faces_hash, atlas, light });
+                let done = bake.finish(&room.faces);
+                self.baked.push(BakedLight {
+                    room: room.room,
+                    faces_hash: room.faces_hash,
+                    atlas: done.atlas,
+                    light: done.texels,
+                    samples: done.samples,
+                    source: done.source,
+                });
             }
             return;
         }
@@ -594,6 +686,7 @@ fn auto_bake_sunlight(
         RemovedComponents<Side>,
     ),
     mut images: ResMut<Assets<Image>>,
+    mut queue: Option<ResMut<SkyLightQueue>>,
 ) {
     let state = &mut *state;
     let rooms_rebuilt = rebuilt.read().count() > 0 || !rebaked.is_empty();
@@ -611,6 +704,7 @@ fn auto_bake_sunlight(
     if clears.read().count() > 0 {
         state.generation += 1;
         state.lit.clear();
+        state.waiting = None;
         state.air = AirLight::default();
         state.bake.forget();
         info!("Cleared the sunlight");
@@ -620,12 +714,13 @@ fn auto_bake_sunlight(
     }
     // A bake running when the mode changed still lands, and shows once Sunlight Bake is back.
     if let Some(baked) = state.bake.poll() {
-        state.landed(baked, &mut images);
+        state.finished(baked, queue.as_deref_mut(), &mut images);
     }
+    state.take_the_sky(queue.as_deref_mut(), &mut images);
     // Half-rebuilt rooms leave holes for light to come through, so the bake waits for them. While
     // the bake is skipped nothing reads it.
     if inputs_changed && !state.skips_the_bake() {
-        state.snapshot = Some(Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness));
+        state.snapshot = Some(Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness, queue.is_some()));
     }
     if !rooms.is_settled() || state.skips_the_bake() {
         return;
@@ -636,7 +731,7 @@ fn auto_bake_sunlight(
     }
     let snapshot = match state.snapshot.take() {
         Some(snapshot) => snapshot,
-        None => Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness),
+        None => Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness, queue.is_some()),
     };
     state.take_from_cache(&snapshot, &bakes, &mut images);
     // The rooms waited for the map to settle before rebuilding, so their part of the wait is
@@ -660,19 +755,21 @@ fn bake_sunlight_for_the_round(
     sky: Res<SkyTime>,
     brightness: Res<Brightness>,
     mut images: ResMut<Assets<Image>>,
+    mut queue: Option<ResMut<SkyLightQueue>>,
 ) {
     if state.skips_the_bake() {
         return;
     }
-    let snapshot = Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness);
+    let snapshot = Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness, queue.is_some());
     state.take_from_cache(&snapshot, &bakes, &mut images);
+    // The sky pass takes frames, so a round started on this bake has its sky light a moment later.
     if let Some(baked) = state.bake.for_the_round(snapshot.hash, || snapshot.job(&bakes, &labels)) {
-        state.landed(baked, &mut images);
+        state.finished(baked, queue.as_deref_mut(), &mut images);
     }
 }
 
-fn report_sunlight(state: Res<SunBake>, mut progress: ResMut<BakeProgress>) {
-    bake_job::report(&mut progress, BakeKind::Sunlight, state.status());
+fn report_sunlight(state: Res<SunBake>, queue: Option<Res<SkyLightQueue>>, mut progress: ResMut<BakeProgress>) {
+    bake_job::report(&mut progress, BakeKind::Sunlight, state.status(queue.as_deref()));
 }
 
 /// Every frame, as `paint_rooms` is: a slot takes its room's lightmap while it is drawn with a
