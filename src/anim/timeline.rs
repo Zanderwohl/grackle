@@ -152,8 +152,8 @@ pub struct DraggedTrack {
     pub held: Vec<usize>,
 }
 
-/// Anchored to where it began, and applied as a delta. Mapping to `time_at(cursor)` would jump the
-/// playhead on press, since the grab zone is wider than the line, and a jumping scrub cannot nudge.
+/// A scrub is anchored to where it began and applied as a delta, so grabbing the playhead's zone,
+/// which is wider than its line, does not jump it. A press on the ruler jumps it first.
 #[derive(Debug, Clone)]
 pub enum Grab {
     Scrub { from_x: f32, from_time: f32 },

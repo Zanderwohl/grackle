@@ -134,6 +134,8 @@ items as they land; anything struck out was decided against, with why.
   playhead on one of its keys, the viewport shows arrows (point tracks) or rings
   (rotation tracks) at what the key moves; dragging writes that key, one undo
   step. Picking a single key moves the playhead to it, so the handles appear.
+  A key under the playhead takes a press before the playhead does, and a press
+  on the ruler jumps the playhead to the pointer before scrubbing.
   The mapping is `play::track_handles`, built while the figure is posed, so a
   handle is where the game puts the target.
 - **A right-click menu on the lanes.** Empty spot: Add Key, Paste. On a key:

@@ -393,40 +393,39 @@ fn timeline_input(
             from_start: view.start,
         });
     } else if buttons.just_pressed(MouseButton::Left) && over {
-        let on_playhead = (view.x_of(cursor.time) - at.x).abs() <= grab_radius();
-        if over_ruler(&view, at) || (on_playhead && at.x >= view.lanes_left()) {
-            grab.0 = Some(Grab::Scrub {
-                from_x: at.x,
-                from_time: cursor.time,
-            });
-        } else if view.over_lanes(at) {
-            let hit = shown.0.as_ref().and_then(|clip| key_at(&view, clip, at));
-            match hit {
-                Some(hit) => {
-                    if adding {
-                        if !selection.0.remove(&hit) {
-                            selection.0.insert(hit);
-                        }
-                    } else if !selection.0.contains(&hit) {
-                        // Pressing a selected key keeps the rest, so a multiple selection drags as a whole.
-                        selection.0.clear();
+        match pressed_on(&view, shown.0.as_ref(), cursor.time, at) {
+            Some(Pressed::Ruler(time)) => {
+                cursor.time = time.clamp(0.0, length);
+                grab.0 = Some(Grab::Scrub { from_x: at.x, from_time: cursor.time });
+            }
+            Some(Pressed::Playhead) => {
+                grab.0 = Some(Grab::Scrub { from_x: at.x, from_time: cursor.time });
+            }
+            Some(Pressed::Key(hit)) => {
+                if adding {
+                    if !selection.0.remove(&hit) {
                         selection.0.insert(hit);
                     }
-                    if let Some(clip) = shown.0.as_ref() {
-                        grab.0 = Some(Grab::Keys {
-                            from_x: at.x,
-                            tracks: dragged_tracks(clip, &selection),
-                            last_by: None,
-                        });
-                    }
+                } else if !selection.0.contains(&hit) {
+                    // Pressing a selected key keeps the rest, so a multiple selection drags as a whole.
+                    selection.0.clear();
+                    selection.0.insert(hit);
                 }
-                None => {
-                    if !adding {
-                        selection.0.clear();
-                    }
-                    grab.0 = Some(Grab::Band { from: at, to: at });
+                if let Some(clip) = shown.0.as_ref() {
+                    grab.0 = Some(Grab::Keys {
+                        from_x: at.x,
+                        tracks: dragged_tracks(clip, &selection),
+                        last_by: None,
+                    });
                 }
             }
+            Some(Pressed::Lane) => {
+                if !adding {
+                    selection.0.clear();
+                }
+                grab.0 = Some(Grab::Band { from: at, to: at });
+            }
+            None => {}
         }
     }
 
@@ -483,6 +482,34 @@ fn timeline_input(
 /// `None` for an empty selection means "no opinion", so a track picked by its header stays picked.
 pub fn track_of_the_selection(selection: &TimelineSelection) -> Option<usize> {
     selection.0.iter().next().map(|picked| picked.track)
+}
+
+/// What a left press on the strip takes hold of.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Pressed {
+    /// The time under the pointer, which the playhead jumps to.
+    Ruler(f32),
+    Key(KeyAt),
+    Playhead,
+    Lane,
+}
+
+/// A key wins over the playhead's grab zone, which is wider than its line and would otherwise
+/// cover the key it stands on.
+pub fn pressed_on(view: &TimelineView, clip: Option<&Clip>, playhead: f32, at: Vec2) -> Option<Pressed> {
+    if over_ruler(view, at) {
+        return Some(Pressed::Ruler(view.time_at(at.x)));
+    }
+    if !view.over_lanes(at) {
+        return None;
+    }
+    if let Some(hit) = clip.and_then(|clip| key_at(view, clip, at)) {
+        return Some(Pressed::Key(hit));
+    }
+    match (view.x_of(playhead) - at.x).abs() <= grab_radius() {
+        true => Some(Pressed::Playhead),
+        false => Some(Pressed::Lane),
+    }
 }
 
 /// Picking a key picks its track, and picking one key takes the playhead to it, where its handles
@@ -1178,6 +1205,33 @@ fn draw_the_swept_aim(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fails if the playhead's zone takes a press meant for the key under it, or if the ruler does
+    /// not jump the playhead to the pointer.
+    #[test]
+    fn a_key_under_the_playhead_takes_the_press() {
+        use crate::common::skeleton::clip::{Channel, Key, Track};
+        use crate::common::skeleton::Interpolation;
+        let view = TimelineView {
+            start: 0.0,
+            pixels_per_second: 200.0,
+            rect: Rect::from_corners(Vec2::new(0.0, 400.0), Vec2::new(1000.0, 580.0)),
+        };
+        let clip = Clip {
+            length: 2.0,
+            tracks: vec![Track::of(Channel::Weapon { keys: vec![Key::all(0.5, [0.0; 3], Interpolation::Linear)] })],
+            ..Clip::default()
+        };
+        let row = view.rect.min.y + timeline::row_top(0) + timeline::ROW_HEIGHT / 2.0;
+        let key_x = view.x_of(0.5);
+        assert_eq!(pressed_on(&view, Some(&clip), 0.5, Vec2::new(key_x, row)), Some(Pressed::Key(KeyAt { track: 0, key: 0 })));
+        let beside = key_x + timeline::grab_radius() * 0.5 + 8.0;
+        let playhead = view.time_at(beside);
+        assert_eq!(pressed_on(&view, Some(&clip), playhead, Vec2::new(beside, row)), Some(Pressed::Playhead));
+        assert_eq!(pressed_on(&view, Some(&clip), 0.0, Vec2::new(view.x_of(1.5), row)), Some(Pressed::Lane));
+        let ruler = view.rect.min.y + timeline::RULER_HEIGHT / 2.0;
+        assert_eq!(pressed_on(&view, Some(&clip), 0.0, Vec2::new(view.x_of(1.25), ruler)), Some(Pressed::Ruler(view.time_at(view.x_of(1.25)))));
+    }
 
     /// Body clips arrive late, switching source invalidates the pick, and deletion leaves it dangling;
     /// the selection must settle on a clip that exists in each case.
