@@ -28,9 +28,10 @@ pub const SKY_BRIGHTNESS: f32 = 600.0;
 /// Of every surface, for the bounce.
 pub const ALBEDO: f32 = 0.4;
 
-/// Sky light and bounce are smooth, so they are gathered every this many texels — a meter — and
-/// interpolated between. On the same lattice, so neighbors across a threshold share samples too.
-const AMBIENT_STEP: f32 = 4.0;
+/// The bounce is smooth, so it is gathered every this many texels — two meters — and interpolated
+/// between. On the same lattice, so neighbors across a threshold share samples too. Sky light,
+/// which is not smooth into a corner, is gathered per texel on the GPU.
+const AMBIENT_STEP: f32 = 8.0;
 
 pub fn daylight(toward: Vec3, sky: SkyTime, brightness: Brightness) -> Daylight {
     Daylight { toward, base: brightness.ambient, sun: brightness.sun, sky, sky_brightness: brightness.sky, albedo: ALBEDO }
@@ -707,14 +708,16 @@ mod tests {
     }
 
     /// One sky over two rooms whose floors meet: the light either side of the seam agrees, because
-    /// the rays do not know which room they started in.
+    /// the rays do not know which room they started in. Not exactly: a gather sample past a room's
+    /// floor is pulled onto it, so the two rooms sample the seam's lattice points up to a texel
+    /// apart.
     #[test]
     fn light_runs_on_across_a_threshold() {
         let rooms = [Room::new(Vec3::ZERO, Vec3::new(3.3, 3.0, 4.0)), Room::new(Vec3::new(3.3, 0.0, 0.0), Vec3::new(7.0, 3.0, 4.0))];
         let light = day(60.0, 0.0);
         let left = floor_light(&rooms, &[0, 1], &light, 0, 3.2, 2.0);
         let right = floor_light(&rooms, &[0, 1], &light, 1, 3.4, 2.0);
-        assert!((left - right).abs() / left < 0.02, "{left} against {right}");
+        assert!((left - right).abs() / left < 0.03, "{left} against {right}");
     }
 
     /// A room is made a meter longer. Nothing is baked again: the floor keeps its light where it

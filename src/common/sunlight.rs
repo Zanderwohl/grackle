@@ -17,8 +17,8 @@ const LIFT: f32 = 0.01;
 /// casts it. Wider than the real sun's quarter degree, which reads as too hard an edge.
 pub const SUN_RADIUS: f32 = 0.02;
 
-/// Rays per point across the hemisphere, for sky light and bounce.
-pub const GATHER_RAYS: usize = 64;
+/// Rays per point across the hemisphere, for the bounce on the surface.
+pub const GATHER_RAYS: usize = 32;
 
 /// Rays per point in the air, over the whole sphere.
 pub const AIR_RAYS: usize = 64;

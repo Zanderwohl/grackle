@@ -267,6 +267,19 @@ it ends in sky, so taking the sky off the CPU saves no rays. The postcards
 brightness agrees to 0.003%, so the GPU's sky term matches the CPU's in size. At
 576×384 the 25 cm texels' crease shading is too small to see.
 
+**After the coarser bounce** (2026-12-11, debug build, same command):
+
+| Measure | Value |
+| --- | --- |
+| CPU bake | 23.4 s, 2,659,936 rays: 14.4 s the walls' bounce, 9.0 s the air |
+| Sky pass | 3.7 s |
+| Total against the baseline | 27.1 s against 89.4 s |
+
+The postcards (`screenshots/lighting-stage2-bounce/`) differ from the 1 m
+bounce's by 0.1% to 0.25% RMS, and side by side show no difference. Light either
+side of a threshold now differs by up to about 2.3%, against 2% before, since a
+gather sample past a room's floor is pulled onto it and the lattice is coarser.
+
 ## Later, not in this plan
 
 - Sun shadows cast by things that move.
@@ -299,7 +312,7 @@ brightness agrees to 0.003%, so the GPU's sky term matches the CPU's in size. At
 
 - [x] Direction maps drawn as the sun map is, four directions a batch, 128 directions over the sphere (`common::sky_light`, `game::sky_pass`)
 - [x] A pass adding sky light per baked texel from each direction map: one point per texel at its sample, so it samples where the CPU bake did, read back and summed on the CPU, alpha counting the directions drawn so a batch that drew nothing is drawn again
-- [ ] The bounce: CPU at 1 m with sun map lookups, or a reflective shadow map; choose after measuring stage 2's sky term
+- [x] The bounce stays on the CPU, gathered every 2 m with 32 rays rather than every meter with 64 (`AMBIENT_STEP`, `GATHER_RAYS`). A reflective shadow map was passed over: it has no visibility between a sunlit point and a receiver, so light would leak through walls
 - [x] The CPU gather on walls is bounce only (`LitSurface::bounce`); the air still gathers sky and bounce until stage 3
 - [x] Spread the passes across frames, so a bake never holds a frame
 

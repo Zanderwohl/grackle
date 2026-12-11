@@ -465,6 +465,7 @@ impl Snapshot {
             rays: 0,
             finished_rays: 0,
             busy: Duration::ZERO,
+            air_busy: Duration::ZERO,
         }
     }
 }
@@ -496,6 +497,8 @@ struct Job {
     finished_rays: usize,
     /// Time spent stepping, not counting a wasm bake's waits between chunks.
     busy: Duration,
+    /// Of `busy`, the air's.
+    air_busy: Duration,
 }
 
 impl BakeJob for Job {
@@ -531,17 +534,22 @@ impl BakeJob for Job {
 
     fn step(&mut self) {
         let started = Instant::now();
+        let in_the_air = self.planned() && self.baked.len() == self.rooms.len();
         self.do_step();
         self.busy += started.elapsed();
+        if in_the_air {
+            self.air_busy += started.elapsed();
+        }
     }
 
     fn finish(self) -> BakedSun {
         info!(
-            "Baked sunlight for {} room(s), {} texels, {} rays, in {:.0} ms",
+            "Baked sunlight for {} room(s), {} texels, {} rays, in {:.0} ms, {:.0} ms of it the air",
             self.baked.len(),
             self.baked.iter().map(|room| room.light.len()).sum::<usize>(),
             self.rays,
-            self.busy.as_secs_f32() * 1000.0
+            self.busy.as_secs_f32() * 1000.0,
+            self.air_busy.as_secs_f32() * 1000.0
         );
         let faces = self.rooms.iter().flat_map(|room| room.faces.iter().cloned()).collect();
         let sky = self.rooms.iter().flat_map(|room| room.sky.iter().copied()).collect();
