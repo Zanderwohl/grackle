@@ -1783,6 +1783,31 @@ animator would pose it (`FigureBeneath`), and a taunt can be previewed
 **Moving**: at its speed, turning no faster than it allows after an aim swept
 side to side.
 
+**The key under the playhead on the picked track has handles in the viewport**
+([`src/anim/handles.rs`](src/anim/handles.rs)): arrows along its space's axes on
+a point track (effector, look-at, weapon, root), rings about the bone's or
+weapon's own axes on a rotation track. Picking one key takes the playhead to it.
+What a drag means is `play::track_handles`, worked out as the figure is posed
+(`FigureHandles`): a unit on axis `k` moves the point `scale` meters along the
+frame's axis `k` whether the track replaces or composes, and a turn is
+`frame * now`. A ring writes all three angles. Prop bones and weights have none.
+**A right click on the strip's lanes** is a menu
+([`src/anim/key_menu.rs`](src/anim/key_menu.rs)): Add Key and Paste on an empty
+spot, Duplicate (the next free grid step), Copy, Paste and Delete on a key, each
+one undo step. Copied keys are TOML on the system clipboard, timed from the
+first, and paste only into a track of the same kind (angles, places, weights),
+replacing a key already at a pasted time. The prop's name on the menu bar is a
+button opening the prop Library, so another prop's clips are a click away.
+
+**The free camera's label steps through the layouts** (`MulticamState::layout`, `ViewLayout`): four
+views, the free camera alone, and, where a prop is shown, **First-Person**
+([`src/prop/first_person.rs`](src/prop/first_person.rs)): the free camera with an inset over the top
+right third of the viewport area, drawn by a camera of its own into an image egui shows. It frames
+the prop as the viewmodel does (`ViewmodelSpec::framing`), from where the hold puts the weapon
+before any clip moves it (`FigureReadings::weapon_at_rest`; the origin in the prop editor), so a
+clip's kick moves the weapon across it. It draws only `render_layers::FIRST_PERSON`, which the
+prop's meshes and lamps carry beside `WORLD`, so the figure is not round the eye.
+
 `every_class_can_reach_every_shipped_props_grip` is what keeps a hold
 authorable: a build whose hand cannot get to the grip holds nothing while its
 arm swings past it, and nothing about that is loud.

@@ -58,6 +58,7 @@ pub mod document;
 pub mod face_profile;
 pub mod feature;
 pub mod figure;
+pub mod first_person;
 pub mod gizmo;
 pub mod hold;
 pub mod lighting;

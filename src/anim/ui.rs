@@ -58,6 +58,7 @@ pub struct AnimPanels {
     timeline_height: f32,
     discard: DiscardQuestion,
     deleting: Option<Doomed>,
+    lane_menu: Option<LaneMenu>,
     /// Whether egui is actively using the pointer (a menu open, a widget mid-drag), not merely over a
     /// panel. The strip is a panel's rect, so "over egui" is true across all of it.
     pub egui_wants_pointer: bool,
@@ -75,6 +76,7 @@ impl Default for AnimPanels {
             menu_bar_height: 0.0,
             discard: DiscardQuestion::default(),
             deleting: None,
+            lane_menu: None,
             left_width: 220.0,
             right_width: 300.0,
             timeline_height: DEFAULT_STRIP,
@@ -89,11 +91,18 @@ impl Plugin for AnimUiPlugin {
     fn build(&self, app: &mut App) {
         crate::common::keybind::ensure(app);
         crate::common::recent_files::ensure(app);
+        crate::common::library::ensure(app);
         app.init_resource::<AnimPanels>()
             .init_resource::<BodyClipDialog>()
             .add_systems(
                 bevy_egui::EguiPrimaryContextPass,
-                panels.run_if(in_state(AppMode::Animation)),
+                (
+                    panels,
+                    crate::prop::picker::show_prop_library
+                        .run_if(crate::common::library::showing(DocumentKind::Prop)),
+                )
+                    .chain()
+                    .run_if(in_state(AppMode::Animation)),
             )
             .add_systems(Update, anim_shortcuts.run_if(in_state(AppMode::Animation)));
     }
@@ -112,6 +121,9 @@ struct AnimFiles<'w, 's> {
     exit: MessageWriter<'w, AppExit>,
     rigs: Local<'s, crate::anim::PreviewRigCache>,
     recent: ResMut<'w, RecentFiles>,
+    library: ResMut<'w, crate::common::library::Library>,
+    clipboard: Option<ResMut<'w, bevy_egui::EguiClipboard>>,
+    handle_grab: Res<'w, crate::anim::handles::KeyHandleGrab>,
 }
 
 struct AnimTabs<'a> {
@@ -135,6 +147,8 @@ struct AnimTabs<'a> {
     reselect: Option<KeyAt>,
     /// Cleared outside the drawing closures, which hold the selection by shared reference.
     clear_keys: bool,
+    /// Written outside the drawing closures, as `clear_keys` is.
+    select_keys: Option<std::collections::BTreeSet<KeyAt>>,
     /// Asked about outside the dock, once the tabs are dropped.
     deleting: Option<Doomed>,
 }
@@ -156,6 +170,25 @@ impl Doomed {
             Doomed::PropClip(name) | Doomed::BodyClip(name) | Doomed::Taunt(name) => name,
         }
     }
+}
+
+#[derive(Debug, Clone)]
+struct LaneMenu {
+    track: usize,
+    /// The key's time, or where on the lane was clicked, snapped as a drag is.
+    time: f32,
+    key: Option<KeyAt>,
+    /// What was on the clipboard as the menu opened, if it was keys.
+    clipboard: Option<crate::anim::key_menu::CopiedKeys>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LaneAction {
+    Add,
+    Duplicate,
+    Copy,
+    Paste,
+    Delete,
 }
 
 fn taken(typed: &str, name: &str, siblings: &[String]) -> Option<String> {
@@ -1172,6 +1205,161 @@ impl AnimTabs<'_> {
         }
     }
 
+    /// One undo step of its own, whatever gesture was open before.
+    fn one_step(&mut self, change: impl FnOnce(&mut Clip)) {
+        self.editor.end_gesture();
+        self.body.end_gesture();
+        self.edit(change);
+        self.editor.end_gesture();
+        self.body.end_gesture();
+    }
+
+    /// The lanes are Bevy UI, so the right click is read off egui's input. Returns text for the
+    /// clipboard when Copy was chosen.
+    fn lane_menu(
+        &mut self,
+        ctx: &egui::Context,
+        view: &TimelineView,
+        menu: &mut Option<LaneMenu>,
+        clipboard: Option<&mut bevy_egui::EguiClipboard>,
+    ) -> Option<String> {
+        use crate::anim::key_menu::CopiedKeys;
+        use crate::anim::timeline::{grid_step, key_at, over_ruler, row_at};
+        let zoom = ctx.zoom_factor();
+        let mut open = None;
+        let clicked = ctx.input(|input| input.pointer.secondary_clicked().then(|| input.pointer.interact_pos()).flatten());
+        if let Some(pos) = clicked
+            && ctx.layer_id_at(pos).is_none_or(|layer| layer.order == egui::Order::Background)
+            && let Some(clip) = self.clip()
+        {
+            let at = Vec2::new(pos.x * zoom, pos.y * zoom);
+            let track = row_at(view, at.y).filter(|track| *track < clip.tracks.len());
+            if let (true, Some(track)) = (view.over_lanes(at) && !over_ruler(view, at), track) {
+                let hit = key_at(view, &clip, at);
+                let time = match hit {
+                    Some(hit) => clip.tracks[track].channel.keys()[hit.key].at,
+                    None => {
+                        let time = view.time_at(at.x);
+                        let time = match self.anim.free_drag {
+                            true => time,
+                            false => {
+                                let step = grid_step(view.pixels_per_second);
+                                (time / step).round() * step
+                            }
+                        };
+                        time.clamp(0.0, clip.length)
+                    }
+                };
+                if let Some(hit) = hit
+                    && !self.selection.0.contains(&hit)
+                {
+                    self.select_keys = Some([hit].into());
+                }
+                let pasted = clipboard.and_then(|clipboard| clipboard.get_text()).and_then(|text| CopiedKeys::from_text(&text));
+                *menu = Some(LaneMenu { track, time, key: hit, clipboard: pasted });
+                open = Some(egui::SetOpenCommand::Bool(true));
+            }
+        }
+
+        let target = menu.clone()?;
+        let clip = self.clip()?;
+        let spec = clip.tracks.get(target.track)?;
+        let channel = &spec.channel;
+        // An undo or a drag since the click may have moved the key's index onto another key.
+        if target.key.is_some_and(|key| channel.keys().get(key.key).is_none_or(|had| had.at != target.time)) {
+            *menu = None;
+            return None;
+        }
+        let step = grid_step(view.pixels_per_second);
+        let fits = target.clipboard.as_ref().is_some_and(|copied| copied.fits(spec));
+        let room = target.key.is_some_and(|key| {
+            crate::anim::key_menu::free_slot(channel.keys(), target.time, step, clip.length).is_some() && key.key < channel.key_count()
+        });
+
+        let mut chosen = None;
+        let shown = egui::Popup::new(
+            Id::new("anim_lane_menu"),
+            ctx.clone(),
+            egui::PopupAnchor::PointerFixed,
+            LayerId::background(),
+        )
+        .kind(egui::PopupKind::Menu)
+        .layout(egui::Layout::top_down_justified(egui::Align::Min))
+        .open_memory(open)
+        .show(|ui| {
+            let mut item = |ui: &mut Ui, enabled: bool, key: &str, action: LaneAction| {
+                if ui.add_enabled(enabled, egui::Button::new(get!(key))).clicked() {
+                    chosen = Some(action);
+                    ui.close();
+                }
+            };
+            match target.key {
+                None => {
+                    item(ui, true, "anim.key_menu.add", LaneAction::Add);
+                    item(ui, fits, "anim.key_menu.paste", LaneAction::Paste);
+                }
+                Some(_) => {
+                    item(ui, room, "anim.key_menu.duplicate", LaneAction::Duplicate);
+                    item(ui, true, "anim.key_menu.copy", LaneAction::Copy);
+                    item(ui, fits, "anim.key_menu.paste", LaneAction::Paste);
+                    ui.separator();
+                    item(ui, true, "anim.key_menu.delete", LaneAction::Delete);
+                }
+            }
+        });
+        if shown.is_none() {
+            *menu = None;
+        }
+        let action = chosen?;
+        *menu = None;
+        self.lane_action(action, &target, step)
+    }
+
+    fn lane_action(&mut self, action: LaneAction, target: &LaneMenu, step: f32) -> Option<String> {
+        use crate::anim::key_menu;
+        let picked = |selection: &TimelineSelection, key: KeyAt| -> std::collections::BTreeSet<KeyAt> {
+            match selection.0.contains(&key) {
+                true => selection.0.clone(),
+                false => [key].into(),
+            }
+        };
+        match (action, target.key) {
+            (LaneAction::Add, _) => {
+                let mut landed = None;
+                self.one_step(|clip| landed = key_menu::add(clip, target.track, target.time));
+                self.select_keys = Some(landed.into_iter().collect());
+            }
+            (LaneAction::Duplicate, Some(key)) => {
+                let mut landed = None;
+                self.one_step(|clip| landed = key_menu::duplicate(clip, key, step));
+                if let Some(landed) = landed {
+                    self.select_keys = Some([landed].into());
+                }
+            }
+            (LaneAction::Copy, Some(key)) => {
+                let keys: Vec<usize> = picked(self.selection, key)
+                    .into_iter()
+                    .filter(|picked| picked.track == key.track)
+                    .map(|picked| picked.key)
+                    .collect();
+                return key_menu::copy(&self.clip()?, key.track, &keys)?.to_text();
+            }
+            (LaneAction::Paste, _) => {
+                let copied = target.clipboard.clone()?;
+                let mut landed = Default::default();
+                self.one_step(|clip| landed = key_menu::paste(clip, target.track, target.time, &copied));
+                self.select_keys = Some(landed);
+            }
+            (LaneAction::Delete, Some(key)) => {
+                let doomed = picked(self.selection, key);
+                self.one_step(|clip| key_menu::delete(clip, &doomed));
+                self.clear_keys = true;
+            }
+            (LaneAction::Duplicate | LaneAction::Copy | LaneAction::Delete, None) => {}
+        }
+        None
+    }
+
     /// Tracks are picked, added, reordered and removed on the strip.
     fn track_section(&mut self, ui: &mut Ui, clip: &Clip) {
         let rig = self.rig();
@@ -1677,6 +1865,7 @@ fn panels(
     );
 
     let mut requested: Option<AppMode> = None;
+    let mut choose_a_prop = false;
     let recent = files.recent.of(DocumentKind::Animation).to_vec();
     let mut tabs = AnimTabs {
         editor: &mut editor,
@@ -1693,6 +1882,7 @@ fn panels(
         selection: &selection,
         mode: &mut requested,
         clear_keys: false,
+        select_keys: None,
         reselect: None,
         file: None,
         edit: None,
@@ -1719,7 +1909,18 @@ fn panels(
                     .selected
                     .clone()
                     .unwrap_or_else(|| get!("anim.no_clips"));
-                ui.label(format!("{clip} — {document}{}", if dirty { "*" } else { "" }));
+                let document = format!("{document}{}", if dirty { "*" } else { "" });
+                ui.label(format!("{clip} —"));
+                match tabs.anim.source {
+                    ClipSource::Prop => {
+                        if ui.button(document).clicked() {
+                            choose_a_prop = true;
+                        }
+                    }
+                    ClipSource::Body => {
+                        ui.label(document);
+                    }
+                }
 
                 ui.separator();
                 tabs.preview_picker(ui);
@@ -1798,10 +1999,15 @@ fn panels(
         ctx.zoom_factor(),
     );
     tabs.track_headers(&mut viewport_ui, view.rect, ctx.zoom_factor());
+    let copied = tabs.lane_menu(&ctx, &view, &mut layout.lane_menu, files.clipboard.as_deref_mut());
+    if let (Some(text), Some(clipboard)) = (copied, files.clipboard.as_deref_mut()) {
+        clipboard.set_text(&text);
+    }
 
     let clear_keys = tabs.clear_keys;
+    let select_keys = tabs.select_keys.take();
     let reselect = tabs.reselect;
-    let asked = tabs.file.take();
+    let asked = tabs.file.take().or_else(|| files.library.take(DocumentKind::Prop));
     let edit = tabs.edit;
     layout.deleting = tabs.deleting.take();
     drop(tabs);
@@ -1821,11 +2027,17 @@ fn panels(
             None => {}
         }
     }
+    if choose_a_prop {
+        files.library.choose(DocumentKind::Prop, None);
+    }
     if clear_keys {
         selection.0.clear();
     }
     if let Some(key) = reselect {
         selection.0 = [key].into();
+    }
+    if let Some(keys) = select_keys {
+        selection.0 = keys;
     }
     // What Recent and the demos open is a prop, so it is the prop's edits they would throw away.
     let mut asked = layout.discard.guard(asked, editor.dirty);
@@ -1846,7 +2058,7 @@ fn panels(
     // Both documents, since a gesture left open on the hidden one would absorb the next edit. The grab
     // clause is needed because egui is not "using the pointer" during a timeline drag, which would
     // otherwise close the gesture every frame.
-    if !ctx.egui_is_using_pointer() && !ctx.egui_wants_keyboard_input() && grab.0.is_none() {
+    if !ctx.egui_is_using_pointer() && !ctx.egui_wants_keyboard_input() && grab.0.is_none() && !files.handle_grab.dragging() {
         editor.end_gesture();
         body.end_gesture();
     }

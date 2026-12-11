@@ -180,6 +180,17 @@ pub fn refresh_the_figure(
 #[derive(Resource, Default)]
 pub struct FigureTargets(pub Vec<(usize, Vec3)>);
 
+/// What the editors read off the figure as it is posed this frame.
+#[derive(Resource, Default)]
+pub struct FigureReadings {
+    /// The animation editor's handles for the strip's clip, in the figure's own frame, as
+    /// [`FigureTargets`] is.
+    pub handles: Vec<crate::common::skeleton::play::TrackHandle>,
+    /// Where the hold puts the weapon before any clip moves it, in world space: what a first-person
+    /// eye is framed from. `None` while the figure carries nothing.
+    pub weapon_at_rest: Option<Transform>,
+}
+
 /// A rig the figure stands up as instead of its class's: in the animation editor, the rig whose
 /// clip is being edited.
 #[derive(Resource, Default)]
@@ -197,6 +208,7 @@ pub fn pose_the_figure(
     beneath: Option<Res<FigureBeneath>>,
     library: Option<Res<crate::common::skeleton::state::ClipLibrary>>,
     mut targets: Option<ResMut<FigureTargets>>,
+    mut readings: Option<ResMut<FigureReadings>>,
     mode: Option<Res<State<crate::common::app_mode::AppMode>>>,
     mut figures: Query<
         (&Skeleton, &mut Pose, &mut Transform, &mut FigureReach, &mut Visibility),
@@ -211,6 +223,10 @@ pub fn pose_the_figure(
     let stage = stage_in_force(stage.as_deref(), mode.as_deref());
     let beneath = beneath.as_deref().copied().unwrap_or_default();
     let holding = stage.holding && !beneath.hides_weapon;
+    if let Some(readings) = readings.as_deref_mut() {
+        readings.weapon_at_rest = None;
+        readings.handles.clear();
+    }
     for (skeleton, mut pose, mut transform, mut reach, mut visibility) in &mut figures {
         // Hidden during the viewmodel preview: the eye is inside this head.
         let wanted = match preview.on {
@@ -281,6 +297,9 @@ pub fn pose_the_figure(
                 Anchor::Floor => local,
             };
         let at_rest = placed;
+        if let Some(readings) = readings.as_deref_mut() {
+            readings.weapon_at_rest = holding.then_some(at_rest);
+        }
         if let (Some(performance), Some(clips)) = (performance.as_deref(), clips.as_deref()) {
             let ground = move |_: Vec3| root.translation.y;
             let frames = Frames {
@@ -300,13 +319,31 @@ pub fn pose_the_figure(
             let weapon = holding.then_some(&mut placed);
             let before = standing.clone();
             apply_stack(&performance.0, clips, skeleton, &mut standing, &frames, weapon);
+            let found = performance.0 .0.last().and_then(|playing| Some((playing, clips.get(&playing.clip)?)));
+            let into_the_figure = root.to_matrix().inverse();
+            if let Some(readings) = readings.as_deref_mut() {
+                let weapon = holding.then_some(placed);
+                let turn_back = root.rotation.inverse();
+                readings.handles = found.map_or_else(Vec::new, |(playing, clip)| {
+                    crate::common::skeleton::play::track_handles(clip, playing.time, skeleton, &before, &standing, &frames, weapon)
+                        .into_iter()
+                        .map(|mut handle| {
+                            use crate::common::skeleton::play::HandleKind;
+                            handle.at = into_the_figure.transform_point3(handle.at);
+                            match &mut handle.kind {
+                                HandleKind::Move { frame, .. } | HandleKind::Turn { frame, .. } => *frame = turn_back * *frame,
+                            }
+                            handle
+                        })
+                        .collect()
+                });
+            }
             // The strip's clip is the last pushed; its targets read off the pose beneath it.
             if let Some(targets) = targets.as_deref_mut() {
-                let found = performance.0 .0.last().and_then(|playing| Some((playing, clips.get(&playing.clip)?)));
                 targets.0 = found.map_or_else(Vec::new, |(playing, clip)| {
                     crate::common::skeleton::play::track_targets(clip, playing.time, skeleton, &before, &frames)
                         .into_iter()
-                        .map(|(track, at)| (track, root.to_matrix().inverse().transform_point3(at)))
+                        .map(|(track, at)| (track, into_the_figure.transform_point3(at)))
                         .collect()
                 });
             }

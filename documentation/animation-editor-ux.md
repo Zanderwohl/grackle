@@ -128,6 +128,40 @@ items as they land; anything struck out was decided against, with why.
   exact: the ported idle and `idle_pose` give the same root offset at the same
   time. `FigureCorrections` carries the state; only the Body source sets it.
 
+## Third revision: editing in the viewport
+
+- **Handles on the key under the playhead.** With a track picked and the
+  playhead on one of its keys, the viewport shows arrows (point tracks) or rings
+  (rotation tracks) at what the key moves; dragging writes that key, one undo
+  step. Picking a single key moves the playhead to it, so the handles appear.
+  The mapping is `play::track_handles`, built while the figure is posed, so a
+  handle is where the game puts the target.
+- **A right-click menu on the lanes.** Empty spot: Add Key, Paste. On a key:
+  Duplicate, Copy, Paste, Delete. Copy writes TOML to the system clipboard;
+  Paste reads it when the menu opens and is offered only for a track of the same
+  kind. The lanes are Bevy UI, so the right click is read from egui's input and
+  the menu is an `egui::Popup` at the pointer.
+- **The prop's name on the menu bar opens the prop Library**, so a weapon's
+  clips are edited without going back to the prop editor.
+- **A First-Person layout.** The free camera's label steps through four views,
+  the free camera alone, and, in the prop and animation editors, the free
+  camera with the prop as the viewmodel frames it in the top right third. The
+  eye is placed from the weapon's place before any clip moves it, so a kick or a
+  reload moves the weapon across that view as it does in a match.
+
+### Checklist
+- [x] Move arrows for effector, look-at, weapon and root keys; rings for bone and
+      weapon rotation keys.
+- [x] Lane menu: add, duplicate to the next free grid step, copy, paste, delete,
+      each undoable.
+- [x] Prop button on the menu bar opens the Library and switches the prop.
+- [x] First-Person layout after the single view, prop modes only.
+- [ ] The First-Person view draws no forearms or hands, which a match's
+      viewmodel does.
+- [ ] Handles for prop-bone tracks (posed by `prop::rig`, not `apply`).
+- [ ] A ring on a replacing track with free axes writes all three; it could
+      keep the free ones free when they did not change.
+
 ## Follow-ups, not in this revision
 
 - Stride clips are scrubbed and played against a seconds ruler.

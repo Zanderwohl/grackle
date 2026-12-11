@@ -10,6 +10,8 @@
 //! the transport and the track headers there; the strip's input never reads those places.
 
 pub mod body;
+pub mod handles;
+pub mod key_menu;
 pub mod timeline;
 pub mod ui;
 
@@ -105,6 +107,8 @@ impl Plugin for AnimPlugin {
             .init_resource::<crate::prop::figure::FigureBeneath>()
             .init_resource::<crate::prop::figure::FigureRig>()
             .init_resource::<crate::prop::figure::FigureTargets>()
+            .init_resource::<crate::prop::figure::FigureReadings>()
+            .init_resource::<handles::KeyHandleGrab>()
             .init_resource::<crate::common::clip_file::NamedClips>()
             .init_resource::<crate::common::skeleton::play::LayerClaims>()
             .init_resource::<crate::common::taunt::Taunts>()
@@ -133,6 +137,7 @@ impl Plugin for AnimPlugin {
                     follow_the_key_selection,
                     play_or_pause,
                     play_the_cursor,
+                    handles::drag_the_key_handles,
                                     lay_out_the_timeline,
                     // Before the scene poses the figure, so a scrub shows on the same frame.
                     drive_the_preview.before(PropSceneSystems::Build),
@@ -480,8 +485,15 @@ pub fn track_of_the_selection(selection: &TimelineSelection) -> Option<usize> {
     selection.0.iter().next().map(|picked| picked.track)
 }
 
-/// Picking a key picks its track. Runs after everything that writes the key selection.
-fn follow_the_key_selection(selection: Res<TimelineSelection>, mut anim: ResMut<AnimEditor>) {
+/// Picking a key picks its track, and picking one key takes the playhead to it, where its handles
+/// are. Runs after everything that writes the key selection.
+fn follow_the_key_selection(
+    selection: Res<TimelineSelection>,
+    editor: Res<PropEditor>,
+    clips: Res<body::BodyClips>,
+    mut anim: ResMut<AnimEditor>,
+    mut cursor: ResMut<TimelineCursor>,
+) {
     if !selection.is_changed() {
         return;
     }
@@ -490,6 +502,24 @@ fn follow_the_key_selection(selection: Res<TimelineSelection>, mut anim: ResMut<
             anim.track = Some(track);
         }
     }
+    // Read from the document, not `ShownClip`, which a drag this frame has already left behind.
+    if let Some(time) = time_of_the_one_key(&selection, selected_clip(&anim, &editor, &clips).as_ref()) {
+        if cursor.time != time {
+            cursor.time = time;
+            cursor.playing = false;
+        }
+    }
+}
+
+/// The clip time of the one picked key, or `None` with several or a foot-timed track, whose keys
+/// are on another clock.
+pub fn time_of_the_one_key(selection: &TimelineSelection, clip: Option<&Clip>) -> Option<f32> {
+    let [picked] = selection.0.iter().collect::<Vec<_>>()[..] else { return None };
+    let track = clip?.tracks.get(picked.track)?;
+    if track.timing.foot().is_some() {
+        return None;
+    }
+    track.channel.keys().get(picked.key).map(|key| key.at)
 }
 
 /// Not while egui wants the keyboard, which `Actions` already knows: a space typed into the note is

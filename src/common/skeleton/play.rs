@@ -716,6 +716,118 @@ pub fn track_targets(clip: &Clip, time: f32, skeleton: &Skeleton, pose: &Pose, f
         .collect()
 }
 
+/// How a drag in the viewport becomes a key's numbers, for one track at one time. Positions and
+/// rotations are in the frame `frames` was built in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TrackHandle {
+    pub track: usize,
+    /// On the track's own clock, so a foot-timed track's key is found by its own time.
+    pub time: f32,
+    pub at: Vec3,
+    pub kind: HandleKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HandleKind {
+    /// The point moves `scale` meters along `frame`'s axis `k` for each unit on axis `k`, whether
+    /// the track replaces or composes. `local` is `at` in the frame's units, the value a free axis
+    /// takes once it is dragged on a replacing track.
+    Move { frame: Quat, scale: f32, local: Vec3 },
+    /// The thing turned is `frame * now`, `now` being the rotation the key's angles make here.
+    Turn { frame: Quat, now: Quat },
+}
+
+/// [`TrackHandle`]s for `clip` at `time`. `before` is the pose beneath the clip and `after` the
+/// pose once it is applied; `weapon` is where the weapon is once it is applied. Prop bones and
+/// weights have none.
+#[allow(clippy::too_many_arguments)]
+pub fn track_handles(
+    clip: &Clip,
+    time: f32,
+    skeleton: &Skeleton,
+    before: &Pose,
+    after: &Pose,
+    frames: &Frames,
+    weapon: Option<Transform>,
+) -> Vec<TrackHandle> {
+    let time = clip.wrap(time);
+    let (length, looping) = (clip.length, clip.looping);
+    let mut handles = Vec::new();
+    for (index, track) in clip.tracks.iter().enumerate() {
+        if !track.enabled {
+            continue;
+        }
+        let time = track_time(track.timing, time, frames.footfalls.as_deref());
+        let keys = track.channel.keys();
+        // A key on the playhead may name its own space; its handle moves in that one.
+        let space = keys
+            .iter()
+            .find(|key| (key.at - time).abs() < KEY_ON_THE_PLAYHEAD)
+            .and_then(|key| key.space)
+            .unwrap_or(track.space);
+        let scale = meters_per(track.unit, skeleton);
+        let moving = |at: Vec3, frame: Transform, scale: f32| {
+            let local = frame.to_matrix().inverse().transform_point3(at) / scale;
+            HandleKind::Move { frame: frame.rotation, scale, local }
+        };
+        let kind_and_place = match &track.channel {
+            Channel::Effector { chain, .. } => (|| {
+                let limb = skeleton.anatomy().limb(chain.key())?;
+                let tip = chain_tip(skeleton, before, &frames.body, &limb.chain)?;
+                let at = sample_point(keys, time, length, looping, track, tip, frames, skeleton, before).unwrap_or(tip);
+                let frame = frames.of_on(space, skeleton, before)?;
+                Some((moving(at, frame, scale), at))
+            })(),
+            Channel::LookAt { bone, .. } => (|| {
+                let tip = skeleton.posed_bone(before, &frames.body, skeleton.index_of(bone)?).tail;
+                let at = sample_point(keys, time, length, looping, track, tip, frames, skeleton, before).unwrap_or(tip);
+                let frame = frames.of_on(space, skeleton, before)?;
+                Some((moving(at, frame, scale), at))
+            })(),
+            Channel::Weapon { .. } => (|| {
+                let at = weapon?.translation;
+                let frame = frames.of_on(space, skeleton, before)?;
+                Some((moving(at, frame, scale), at))
+            })(),
+            // Always hip-heights in the body's frame, as `apply` reads it.
+            Channel::Root { .. } => (|| {
+                let root = skeleton.bones().iter().position(|bone| bone.parent.is_none())?;
+                let at = skeleton.posed_bone(after, &frames.body, root).head;
+                let kind = HandleKind::Move { frame: frames.body.rotation, scale: skeleton.anatomy().hip, local: after.root_offset };
+                Some((kind, at))
+            })(),
+            Channel::Rotation { bone, .. } => (|| {
+                let bone = skeleton.index_of(bone)?;
+                let posed = skeleton.posed_bone(after, &frames.body, bone);
+                let now = match track.combine {
+                    Combine::Replace => skeleton.joint(after, bone),
+                    Combine::Compose => quat_from_euler(angles_onto(sample_key(keys, time, length, looping)?)),
+                };
+                Some((HandleKind::Turn { frame: posed.rotation * now.inverse(), now }, posed.head))
+            })(),
+            Channel::WeaponRotation { .. } => (|| {
+                let placed = weapon?;
+                let now = match track.combine {
+                    Combine::Replace => {
+                        let frame = frames.of_on(space, skeleton, before)?;
+                        frame.rotation.inverse() * placed.rotation
+                    }
+                    Combine::Compose => quat_from_euler(angles_onto(sample_key(keys, time, length, looping)?)),
+                };
+                Some((HandleKind::Turn { frame: placed.rotation * now.inverse(), now }, placed.translation))
+            })(),
+            Channel::Weight { .. } | Channel::PropBone { .. } | Channel::PropBoneOffset { .. } => None,
+        };
+        if let Some((kind, at)) = kind_and_place {
+            handles.push(TrackHandle { track: index, time, at, kind });
+        }
+    }
+    handles
+}
+
+/// Clip time within which a key counts as the one under the playhead.
+pub const KEY_ON_THE_PLAYHEAD: f32 = 1e-4;
+
 /// Where a point track puts its target this frame, from `tip` where the layers beneath left it.
 /// `None` when every axis is free: re-solving onto the current tip is not the identity, since
 /// `ik::solve` re-derives roll.
@@ -2021,5 +2133,50 @@ mod tests {
         keys[2].to[0] = Axis::Ground { clearance: 0.1 };
         let mid = sampled(&keys, 0.25, false);
         assert!(mid > 0.0 && mid < 1.0, "{mid}");
+    }
+
+    /// Fails if a handle sits anywhere but where `apply` put the thing, or if a unit dragged on a
+    /// move handle is not `scale` meters along its frame's axis.
+    #[test]
+    fn a_handle_says_how_its_key_moves_the_pose() {
+        let rig = default_humanoid().clone();
+        let key = |to: [f32; 3]| Key::all(0.0, to, Interpolation::Linear);
+        let carry = Transform::from_xyz(0.1, 1.4, 0.0).with_rotation(Quat::from_rotation_y(0.4));
+        let clip_with = |x: f32| Clip {
+            length: 1.0,
+            tracks: vec![
+                Track::of(Channel::Rotation { bone: bone::UPPER_ARM_R.into(), keys: vec![key([0.3, 0.2, -0.1])] }),
+                Track {
+                    space: Space::Carry,
+                    unit: Unit::ArmLengths,
+                    ..Track::of(Channel::Effector { chain: ChainRef::LEFT_ARM, pole: None, keys: vec![key([x, -0.3, -0.4])] })
+                },
+            ],
+            ..Clip::default()
+        };
+        let ground = |_: Vec3| 0.0;
+        let frames = Frames::standing(Transform::IDENTITY, carry, &ground);
+        let before = Pose::rest();
+        let handles_at = |x: f32| {
+            let clip = clip_with(x);
+            let mut after = before.clone();
+            apply(&clip, 0.0, &rig, &mut after, &frames, None);
+            (track_handles(&clip, 0.0, &rig, &before, &after, &frames, None), after)
+        };
+        let (handles, after) = handles_at(0.1);
+
+        let arm = rig.index_of(bone::UPPER_ARM_R).unwrap();
+        let posed = rig.posed_bone(&after, &frames.body, arm);
+        let HandleKind::Turn { frame, now } = handles[0].kind else { panic!("a rotation turns") };
+        assert!(handles[0].at.distance(posed.head) < 1e-5);
+        assert!((frame * now).angle_between(posed.rotation) < 1e-5, "frame and now make the bone's turn");
+        assert!(now.angle_between(quat_from_euler(Vec3::new(0.3, 0.2, -0.1))) < 1e-5, "now is the key's angles");
+
+        let HandleKind::Move { frame, scale, .. } = handles[1].kind else { panic!("an effector moves") };
+        assert_eq!(scale, meters_per(Unit::ArmLengths, &rig));
+        let (moved, _) = handles_at(0.2);
+        let shift = moved[1].at - handles[1].at;
+        let wanted = frame * Vec3::X * 0.1 * scale;
+        assert!(shift.distance(wanted) < 1e-5, "{shift} is not {wanted}");
     }
 }

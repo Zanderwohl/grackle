@@ -64,6 +64,10 @@ pub const CHARACTER_SOFT: usize = 16;
 /// Its constraint lines and bones, drawn by a camera over [`CHARACTER_SOFT`]'s.
 pub const CHARACTER_MARKS: usize = 17;
 
+/// What the prop modes' First-Person view draws: the prop's own meshes and the lamps lighting them,
+/// which are on [`WORLD`] too. See [`crate::prop::first_person`].
+pub const FIRST_PERSON: usize = 18;
+
 /// The editor's 2D shape painter and the egui camera.
 pub const PAINTER: usize = 31;
 

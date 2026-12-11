@@ -18,7 +18,8 @@ right = "Right"
 back = "Back"
 bottom = "Bottom"
 left = "Left"
-toggle_grid = "Toggle single view"
+toggle_grid = "Next layout"
+first_person = "First-Person"
 toggle_side = "Toggle side"
 ui = "UI Camera"
 spectating = "Spectating { address }"
@@ -1218,6 +1219,13 @@ duplicate = "Duplicate"
 move_up = "Move up"
 move_down = "Move down"
 remove = "Remove"
+
+[anim.key_menu]
+add = "Add Key"
+duplicate = "Duplicate"
+copy = "Copy"
+paste = "Paste"
+delete = "Delete"
 
 [anim.clips]
 deploy = "Deploy"

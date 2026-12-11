@@ -411,7 +411,13 @@ fn rebuild_the_prop(
     root.with_children(|parent| {
         for (body, surface, mesh) in parts_of_bodies(&build.evaluated) {
             let material = surfaces.get(surface, &mut materials);
-            parent.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(material), StageBody(body), Visibility::Inherited));
+            parent.spawn((
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(material),
+                StageBody(body),
+                Visibility::Inherited,
+                RenderLayers::from_layers(&[crate::common::render_layers::WORLD, crate::common::render_layers::FIRST_PERSON]),
+            ));
         }
     });
 }

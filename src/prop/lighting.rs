@@ -113,6 +113,11 @@ pub(crate) fn spawn_lights(commands: &mut Commands, marker: impl Bundle + Clone)
             marker.clone(),
             PropLamp(index),
             PointLight { range: LAMP_RANGE, shadow_maps_enabled: false, ..default() },
+            // A light lights only its own layers.
+            bevy::camera::visibility::RenderLayers::from_layers(&[
+                crate::common::render_layers::WORLD,
+                crate::common::render_layers::FIRST_PERSON,
+            ]),
         ));
     }
 }

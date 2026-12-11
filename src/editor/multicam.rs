@@ -95,8 +95,35 @@ pub struct MulticamState {
     pub debug_mouse_circle: bool,
     pub draw_ortho_cameras: bool,
     pub draw_perspective_cameras: bool,
+    pub layout: ViewLayout,
+}
+
+/// What the free camera's label cycles through, in order.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ViewLayout {
+    #[default]
+    Four,
     /// Only the free camera, across the whole viewport area.
-    pub single: bool,
+    Single,
+    /// The free camera across the area, with a first-person view of the prop over its top right
+    /// third. See [`crate::prop::first_person`].
+    FirstPerson,
+}
+
+impl ViewLayout {
+    /// Whether only the free camera is up.
+    pub fn single(self) -> bool {
+        self != ViewLayout::Four
+    }
+
+    /// First-Person only where a prop is shown, since that is what it looks at.
+    pub fn next(self, mode: AppMode) -> Self {
+        match self {
+            ViewLayout::Four => ViewLayout::Single,
+            ViewLayout::Single if mode.shows_a_prop() => ViewLayout::FirstPerson,
+            ViewLayout::Single | ViewLayout::FirstPerson => ViewLayout::Four,
+        }
+    }
 }
 
 #[derive(Component)]
@@ -310,7 +337,7 @@ impl Default for MulticamState {
             debug_window: false,
             draw_ortho_cameras: false,
             draw_perspective_cameras: true,
-            single: false,
+            layout: ViewLayout::Four,
         }
     }
 }
@@ -513,7 +540,7 @@ fn hands_free(
 }
 
 /// An egui button, so a click on the label reaches no tool. The free camera's
-/// toggles the single view; an ortho view's, its side.
+/// steps through the layouts; an ortho view's turns it to its other side.
 fn offer_view_toggles(
     mut contexts: EguiContexts,
     mode: Res<State<AppMode>>,
@@ -578,7 +605,7 @@ fn offer_view_toggles(
             })
             .inner;
         if clicked && multicam.axis == CameraAxis::None {
-            state.single = !state.single;
+            state.layout = state.layout.next(*mode.get());
         } else if clicked {
             toggled.push(label.camera);
         }
@@ -918,7 +945,7 @@ impl MulticamPlugin {
         };
 
         let placed = |multicam: &Multicam| {
-            placement(state.single, multicam.axis, multicam.screen_pos, viewport_start, viewport_size)
+            placement(state.layout.single(), multicam.axis, multicam.screen_pos, viewport_start, viewport_size)
         };
         let clearing = clearer(cameras.iter().filter(|(_, multicam)| placed(multicam).is_some()).map(|(camera, multicam)| (camera.order, multicam.id)));
 
@@ -1184,6 +1211,20 @@ mod tests {
         assert_eq!(first_position(CameraAxis::Z, false, room), Some(Vec3::new(0.0, 2.0, 9.0)));
         assert_eq!(first_position(CameraAxis::Z, true, room), Some(Vec3::new(0.0, 2.0, -9.0)));
         assert_eq!(first_position(CameraAxis::None, false, room), None);
+    }
+
+    #[test]
+    fn first_person_comes_after_the_single_view_only_where_a_prop_is_shown() {
+        let cycle = |mode| {
+            let mut layout = ViewLayout::Four;
+            (0..4).map(|_| { layout = layout.next(mode); layout }).collect::<Vec<_>>()
+        };
+        use ViewLayout::*;
+        assert_eq!(cycle(AppMode::Animation), vec![Single, FirstPerson, Four, Single]);
+        assert_eq!(cycle(AppMode::Prop), vec![Single, FirstPerson, Four, Single]);
+        assert_eq!(cycle(AppMode::Editor), vec![Single, Four, Single, Four]);
+        assert_eq!(FirstPerson.next(AppMode::Editor), Four);
+        assert!(FirstPerson.single());
     }
 
     /// Bevy refuses a system whose queries conflict only when it first runs, which no other test does.
