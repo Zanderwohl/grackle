@@ -245,8 +245,14 @@ The remaining bake is the sky and bounce gather and the air lattice, which stage
 `screenshots/lighting-stage1/`, gitignored) differ by 0.3% to 1.6% RMS. Shadow
 edges are sharper. A few stair flights that the old bake drew flat dark are lit,
 treads shaded; both bakes read the same faces, so the old lightmap's charting of
-narrow faces is the likely cause, but this was not proven. The sun map's own
-draw time was not measured.
+narrow faces is the likely cause, but this was not proven.
+
+The sun map's own GPU time could not be measured on the M-series Mac this ran on:
+Bevy's `RenderDiagnosticsPlugin` times passes with timestamps inside a render
+pass, which Apple GPUs do not support, so it reported nothing. With the sun map
+camera on and off the debug build ran at the same 42 fps, but that build is
+limited by the CPU, so this shows only that the sun map is not what limits it.
+A GPU capture in Xcode, or a release build, would give the number.
 
 ## Later, not in this plan
 
@@ -270,10 +276,10 @@ draw time was not measured.
 - [x] Decals and path textures add the sun term (`DecalMaterial::Lit`, `path_texture::blended`)
 - [x] The sun term is dropped from the lightmap bake (`sun_reaching`, `SUN_RAYS`); bump the lightmap cache's `FORMAT`
 - [x] Fullbright and Halfbright draw no sun term (`flags.x` is 0)
-- [ ] The startup screen and joining wait for the first draw
-- [ ] The new pipelines join the shared warm-up (`game/warm_up.rs`)
+- [x] The startup screen and joining wait for the first draw (`SunMap::drawn`: two frames after the map was last drawn again, or found not needed)
+- [x] The new pipelines join the shared warm-up (`game/warm_up.rs`): the sun map's own camera and material, and a `LitMaterial` with a lightmap as walls draw it (`warm_up_the_sun_map`)
 - [x] Tests, on the CPU (`common::sun_map`): which faces cast, the bounds, the camera's frame, the encoding, the old rule against the new over a courtyard, and a room above a skylight
-- [x] Measure on Canyon (see "Benchmark"): the remaining CPU bake time against the old bake's, and screenshots of the same views before and after (the sun map's draw time is still unmeasured)
+- [x] Measure on Canyon (see "Benchmark"): the remaining CPU bake time against the old bake's, and screenshots of the same views before and after (the sun map's draw time could not be measured; see "Benchmark")
 - [x] Update sun.md and CLAUDE.md's sun paragraph to describe the sun map
 
 ### Stage 2: sky light on the GPU

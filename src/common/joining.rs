@@ -165,6 +165,8 @@ fn finish_joining(
     server_mode: Res<ServerMode>,
     // The manifest lists materials by file, not the values the rooms give them.
     library: Option<Res<crate::material::library::MaterialLibrary>>,
+    sun_map: Option<Res<crate::common::sun_map::SunMap>>,
+    frames: Option<Res<bevy::diagnostic::FrameCount>>,
     mut next: ResMut<NextState<AppMode>>,
 ) {
     let Some(mode) = server_mode.0 else { return };
@@ -176,7 +178,8 @@ fn finish_joining(
         && build.map_in(timeline.as_deref())
         && settled(bakes.and_then(|bakes| bakes.get(BakeKind::Rooms)))
         && settled(bakes.and_then(|bakes| bakes.get(BakeKind::Sunlight)))
-        && library.is_none_or(|library| !library.busy());
+        && library.is_none_or(|library| !library.busy())
+        && sun_map.is_none_or(|map| map.drawn(frames.map_or(u32::MAX, |frames| frames.0)));
     if done {
         info!("Joined; the server is in {}", mode.name());
         next.set(mode);

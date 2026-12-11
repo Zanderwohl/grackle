@@ -117,6 +117,8 @@ pub struct StartupSteps {
     pub light: Option<BakeStatus>,
     /// The material library has bakes queued or running.
     pub materials_baking: bool,
+    /// The sun map in use was drawn for the faces as they stand.
+    pub sun_map_drawn: bool,
     /// Frames in a row quicker than [`QUICK_FRAME_SECONDS`].
     pub quick_frames: u32,
     /// Real seconds since the screen went up.
@@ -162,6 +164,7 @@ impl StartupSteps {
             && settled(self.rooms.as_ref())
             && settled(self.light.as_ref())
             && !self.materials_baking
+            && self.sun_map_drawn
             && self.quick_frames >= QUICK_FRAMES
     }
 
@@ -333,6 +336,8 @@ fn watch_the_steps(
     actions: Res<Actions>,
     bakes: Option<Res<BakeProgress>>,
     library: Option<Res<crate::material::library::MaterialLibrary>>,
+    sun_map: Option<Res<crate::common::sun_map::SunMap>>,
+    frames: Option<Res<bevy::diagnostic::FrameCount>>,
     mut frames_up: Local<u32>,
 ) {
     let delta = time.delta_secs();
@@ -358,6 +363,7 @@ fn watch_the_steps(
     steps.rooms = bakes.as_deref().and_then(|bakes| bakes.get(BakeKind::Rooms)).cloned();
     steps.light = bakes.as_deref().and_then(|bakes| bakes.get(BakeKind::Sunlight)).cloned();
     steps.materials_baking = library.is_some_and(|library| library.busy());
+    steps.sun_map_drawn = sun_map.is_none_or(|map| map.drawn(frames.map_or(u32::MAX, |frames| frames.0)));
     steps.quick_frames = match delta < QUICK_FRAME_SECONDS {
         true => steps.quick_frames.saturating_add(1),
         false => 0,
@@ -425,6 +431,7 @@ mod tests {
             picture_ready: true,
             rooms: status(BakeState::UpToDate),
             light: status(BakeState::Skipped),
+            sun_map_drawn: true,
             quick_frames: QUICK_FRAMES,
             wordmark_seconds: SHORTEST_SECONDS,
             ..default()

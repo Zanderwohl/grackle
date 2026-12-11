@@ -50,6 +50,19 @@ pub struct SunMapUniform {
 pub struct SunMap {
     pub image: Option<Handle<Image>>,
     pub uniform: SunMapUniform,
+    /// The `FrameCount` it was last drawn again, or found not to be needed.
+    pub drawn_at: u32,
+}
+
+impl SunMap {
+    /// Frames after a redraw before the map counts as drawn: the camera draws later in the frame
+    /// it is set up in.
+    pub const SETTLE_FRAMES: u32 = 2;
+
+    /// Whether the map in use is the one drawn for the faces as they stand, on frame `now`.
+    pub fn drawn(&self, now: u32) -> bool {
+        now.wrapping_sub(self.drawn_at) >= Self::SETTLE_FRAMES
+    }
 }
 
 /// Where the sun map is in the world.
