@@ -3,9 +3,10 @@
 //! direction's sky, read back and summed on the CPU. Added in `launch.rs`, since it renders; with
 //! no [`SkyLightQueue`] the sun bake lands without sky light.
 //!
-//! A batch's pixels count, in alpha, the directions drawn for them. A batch whose draws did not
-//! happen (a pipeline still compiling, an asset not ready) reads back empty and is drawn again,
-//! so a hitch costs time and never darkens the result.
+//! A batch's pixels count, in alpha, the directions drawn for them. A batch with fewer than it
+//! should (a pipeline still compiling, an asset not ready) is drawn again, so a hitch costs time
+//! and never darkens the result. One that fails [`TRIES`] times is left out: each texel's sky is
+//! then the average over the directions that were drawn.
 
 use bevy::asset::{embedded_asset, RenderAssetUsages};
 use bevy::camera::visibility::{NoFrustumCulling, RenderLayers};
@@ -30,6 +31,10 @@ use crate::game::sun_map::{projection_for, sun_camera, SunDepthMaterial};
 
 /// Frames to wait for a batch's readback before drawing it again.
 const PATIENCE: u32 = 120;
+
+/// Draws of one batch before it is left out. Each takes a few frames, so this outlasts a pipeline
+/// compiling in the background.
+const TRIES: u32 = 30;
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
 pub struct GatherMaterial {
@@ -115,6 +120,28 @@ struct SkyPass {
     received: Option<Vec<u8>>,
     rig: Option<Rig>,
     started: Option<std::time::Instant>,
+    /// Draws of the batch starting at `next` that came back short.
+    failed: u32,
+    /// Batches left out of this request.
+    left_out: usize,
+}
+
+impl SkyPass {
+    /// Takes the batch at `start` back to draw again, or leaves it out after [`TRIES`].
+    fn retry(&mut self, start: usize, end: usize, why: &str) {
+        self.failed += 1;
+        if self.failed < TRIES {
+            debug!("The sky pass {why} for directions {start} to {end}; drawing them again");
+            self.next = start;
+            return;
+        }
+        if self.left_out == 0 {
+            warn!("The sky pass {why} for directions {start} to {end} {TRIES} times; leaving them out");
+        }
+        self.left_out += 1;
+        self.failed = 0;
+        self.next = end;
+    }
 }
 
 fn take_the_batch(done: On<ReadbackComplete>, mut pass: ResMut<SkyPass>) {
@@ -146,33 +173,38 @@ fn run_the_sky_pass(
         let Some(bytes) = pass.received.take() else {
             batch.waited += 1;
             if batch.waited > PATIENCE {
-                warn!("The sky pass got nothing back for directions {} to {}; drawing them again", batch.start, batch.end);
+                let (start, end) = (batch.start, batch.end);
                 commands.entity(batch.readback).despawn();
-                pass.next = batch.start;
                 pass.batch = None;
+                pass.retry(start, end, "got nothing back");
+                queue.progress = (pass.next, DIRECTIONS);
             }
             return;
         };
         let (start, end) = (batch.start, batch.end);
         pass.batch = None;
         let drawn = end - start - (start..end).filter(|&i| pass.frames[i].is_none()).count();
-        let mut counted = 0.0;
-        for (sum, pixel) in pass.sums.iter_mut().zip(bytes.chunks_exact(8)) {
-            let channel = |i: usize| half::f16::from_le_bytes([pixel[2 * i], pixel[2 * i + 1]]).to_f32();
-            let value = Vec4::new(channel(0), channel(1), channel(2), channel(3));
-            counted += value.w;
-            *sum += value;
-        }
-        if drawn > 0 && counted == 0.0 {
-            // Nothing was drawn: take it back and draw the batch again.
-            debug!("The sky pass drew nothing for directions {start} to {end}; drawing them again");
-            pass.next = start;
+        let values: Vec<Vec4> = bytes
+            .chunks_exact(8)
+            .take(pass.sums.len())
+            .map(|pixel| {
+                let channel = |i: usize| half::f16::from_le_bytes([pixel[2 * i], pixel[2 * i + 1]]).to_f32();
+                Vec4::new(channel(0), channel(1), channel(2), channel(3))
+            })
+            .collect();
+        // Every pixel gets one point per direction drawn, so the mean is a whole number unless a
+        // draw went missing.
+        let per_pixel = values.iter().map(|value| value.w).sum::<f32>() / values.len().max(1) as f32;
+        if values.len() < pass.sums.len() || (per_pixel - drawn as f32).abs() > 0.01 {
+            pass.retry(start, end, &format!("drew {per_pixel:.2} of {drawn} directions a pixel"));
+            queue.progress = (pass.next, DIRECTIONS);
             return;
         }
-        debug!(
-            "The sky pass drew directions {start} to {end}: {:.2} directions a pixel, {drawn} expected",
-            counted / pass.sums.len().max(1) as f32
-        );
+        for (sum, value) in pass.sums.iter_mut().zip(values) {
+            *sum += value;
+        }
+        pass.failed = 0;
+        debug!("The sky pass drew directions {start} to {end}");
         queue.progress = (end, DIRECTIONS);
     }
 
@@ -180,9 +212,10 @@ fn run_the_sky_pass(
         let skipped = pass.frames.iter().filter(|frame| frame.is_none()).count() as u32;
         let sky = pass.sums.iter().map(|sum| sky_light::sky_from(*sum, skipped)).collect();
         info!(
-            "Gathered sky light for {} texels over {DIRECTIONS} directions in {:.0} ms",
+            "Gathered sky light for {} texels over {DIRECTIONS} directions in {:.0} ms, {} batch(es) left out",
             pass.sums.len(),
-            pass.started.map_or(0.0, |started| started.elapsed().as_secs_f32() * 1000.0)
+            pass.started.map_or(0.0, |started| started.elapsed().as_secs_f32() * 1000.0),
+            pass.left_out
         );
         queue.result = Some(SkyLightResult { id: request.id, sky });
         queue.progress = (DIRECTIONS, DIRECTIONS);
@@ -262,9 +295,11 @@ fn start(
     let skies: Vec<_> = request.faces.iter().zip(&request.sky).filter(|(_, sky)| **sky).map(|(face, _)| face).collect();
     pass.frames = (0..DIRECTIONS).map(|i| sky_light::frame(sky_light::direction(i), skies.iter().copied(), &request.faces)).collect();
     pass.sums = vec![Vec4::ZERO; request.samples.len()];
-    pass.next = 0;
+    pass.next = if request.samples.is_empty() { DIRECTIONS } else { 0 };
     pass.batch = None;
     pass.received = None;
+    pass.failed = 0;
+    pass.left_out = 0;
     pass.started = Some(std::time::Instant::now());
 
     let size = sky_light::gather_size(request.samples.len());
