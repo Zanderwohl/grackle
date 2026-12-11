@@ -1,0 +1,240 @@
+# Lighting: a sun map in place of the sun bake
+
+This plan replaces how the sun reaches the map. The checklist is at the bottom.
+[sun.md](sun.md) describes the system it replaces, and stays the reference for
+what is kept (charting, the lattice, `Brightness`, `SunPosition`, light modes).
+
+## Where it starts (December 2026)
+
+- **Point lights** are real-time and look right. This plan does not touch them.
+- **Sun on walls** is baked on the CPU into a lightmap per room, at
+  `lightmap::TEXEL` (0.25 m), `SUN_RAYS` (8) rays per texel across the sun's
+  disc (`LitSurface::sun_reaching`). It is the slowest part of the bake, and the
+  part that looks worst: shadow edges step at texel size and the blend between
+  sun and shade is blotchy.
+- **Sky light and one bounce** are gathered on the CPU every meter
+  (`AMBIENT_STEP`), 64 rays a sample (`LitSurface::ambient`), and interpolated
+  onto the texel lattice.
+- **Things that move** get one `MeshTag` per mesh (`game/sunlit.rs`): one ray
+  toward the sun from the thing (`OpenSky::sees_sun`) for an on/off sun, and the
+  air's light from a 2 m lattice (`AirLight`). A body half in a light shaft is
+  lit all over or not at all, and the lattice's cells show as steps.
+
+## The idea
+
+A point is sunlit when nothing solid lies between it and the sun. The set of
+sunlit points is a 2D shape extruded along the sun's direction, not a set of
+cubes. A depth texture rendered from the sun's direction stores that shape
+exactly: each texel holds how far along the sun's direction the first occluder
+in its column is. Testing a point is one projection and one comparison, and it
+works the same for a wall pixel, a pixel on a body and a point in the air.
+
+That texture is the **sun map**. Everything about the sun moves to it, out of
+the bake.
+
+## Decisions
+
+### The sun map draws only the solid faces turned away from the sun
+
+The map's surface faces into the air. Take a ray from a point in the air
+toward the sun. The first face it meets is entered from the face's air side,
+so that face's normal points away from the sun. A face whose normal points
+toward the sun can never be the first occluder of anything.
+
+So the sun map draws every **non-sky** face of the map's surface whose normal
+points away from the sun, and nothing else:
+
+- **This is the old rule, without the ray caster.** sun.md's rule is "a point
+  is sunlit when the first face toward the sun is sky". A ray leaves the closed
+  union of rooms through some face; if that face is solid, it faces away from
+  the sun and is in the map. So a point is in the sun map's light only if its
+  ray leaves through sky.
+- **One difference, accepted:** a solid face further out along the ray, past
+  the sky face (another room hanging above a skylight), now casts a shadow. The
+  old rule stopped at the sky face. The new behavior matches what a building
+  above would do.
+- **No acne.** A surface the sun lights faces the sun, so it is never drawn
+  into the map it is tested against. The only self-comparison is at the line
+  where a wall turned away from the sun meets a floor, which a small offset
+  along the receiver's normal covers.
+- **The mesh does not depend on the sun's direction.** Seen from the sun, a face
+  turned away from it is a back face, so the pass draws every non-sky face with
+  `cull_mode: Some(Face::Front)` and lets the GPU drop the rest. Moving the sun
+  moves the camera; it rebuilds nothing.
+- **Sky faces are left out of the mesh**, so what is sky is part of what the
+  mesh is built from, as it is for `OpenSky` today: the slot by normal, the
+  room's `RoomSurfaces`, then the palette (`Palette::paint`).
+- Blocks and stairs are faces of the map's surface like any room's, so they are
+  in it. Placed props are not, as they are not today (see "Things that move do
+  not cast" below).
+
+Bevy's `DirectionalLight` is still not used. sun.md explains why: Bevy applies
+it to every mesh a camera draws whatever the mesh's layers, and its shadow pass
+culls exactly the faces this map needs. The sun stays a term our own shaders
+add.
+
+### The map covers only the sky faces, as the sun sees them
+
+Light enters only through sky faces, so a point whose column misses every sky
+face is in shade. The map's bounds are the sky faces' footprint in sun space
+(the plane square to the sun's direction), and a lookup outside the bounds
+reads as shade. A map with no sky faces has no sun map, and its sun term is
+zero.
+
+- The texel is the footprint's longer side over the map's size, never finer
+  than 1 cm. The size starts at 2048², so a 50 m courtyard is about 2.5 cm a
+  texel. A map with a 200 m sky footprint gets 10 cm; if that looks too coarse,
+  the fix is a tile per cluster of sky faces, not a bigger texture.
+- The format starts as `R32Float`, holding the distance along the sun's
+  direction from the bounds' near plane, cleared to "no occluder". At 2048² that
+  is 16 MiB. A 16-bit format is a later saving, once it is checked against
+  WebGL2's render target formats.
+
+### It is rendered, not baked
+
+The sun map is one orthographic draw on the GPU, on its own render layer
+(`render_layers::SUN_MAP`), into an image. It is drawn again when the mesh,
+the sun's position or the bounds change, and is never drawn per frame.
+
+- **No settle wait and no disk cache.** It is expected to cost milliseconds.
+  Measure that before adding either.
+- **Not in `BakeSystems::All` and not on `BakeProgress`.** A round does not
+  wait for it, and the Bakes panel has nothing to show for it. The startup
+  screen and joining wait for its first draw, as they wait for the room bake.
+- **Drawing only.** Nothing gameplay-related reads it, as with every bake (see
+  "Nothing reads a texel" in sun.md). The server app does not add its plugin,
+  so a dedicated or hosted server draws no sun map; `SunMapPlugin` is added in
+  `launch.rs`, beside `PostcardBakePlugin`.
+
+### Soft edges come from the distance to the occluder
+
+The sun is a disc (`sunlight::SUN_RADIUS`), so a shadow's edge widens with the
+distance from the occluder to the receiver. The lookup is two steps:
+
+1. **Blocker search:** average the occluder distance over a small region round
+   the receiver's texel, counting only texels nearer the sun than the receiver.
+   None means fully lit.
+2. **Filter:** compare against the map over a disc whose width is
+   `(receiver distance − blocker distance) × tan(SUN_RADIUS)`, never under one
+   texel, and return the lit fraction.
+
+Both use a fixed sunflower pattern of points (the one `sunlight::sunflower`
+uses), not a random one, so a frame is the same on every machine and nothing
+shimmers from frame to frame. The edge under a window ledge 30 cm up is sharp;
+the edge of a 6 m wall's shadow at the far side of a courtyard is wide.
+
+### One shader function lights walls and things that move
+
+`sun_visibility(world_position, normal)` is written once in WESL and called by:
+
+- **`LitMaterial`** (`air_lit.wesl`): bodies, corpses, projectiles and every prop
+  surface. It replaces the `OpenSky` bit in the `MeshTag`, so sun on a body is
+  per pixel. `OpenSky` and its probe positions (`CHEST`, `ABOVE_ORIGIN`) go.
+- **Room slot meshes**, which move from plain `StandardMaterial` to an
+  extension of it that keeps reading the lightmap and adds the sun term. It may
+  be `LitMaterial` itself with a flag for "the ambient comes from a lightmap";
+  decide when writing it.
+- **Decals and path textures**, which are lit by their room's lightmap
+  (`light_decals`). Without the sun term a spray in a sunlit patch would read as
+  shade.
+
+The sun term is `N·L × visibility × illuminance`, with the illuminance as
+`sunlit.rs` computes it now (`SUN_BRIGHTNESS × π` scaling), so a wall and a body
+in the same sunlight stay equally bright.
+
+**The lightmap no longer holds the sun.** It holds the base ambient, sky light
+and the bounce. Those are smooth, so the lightmap's texel may grow; decide by
+looking once the sun is out of it.
+
+Fullbright and Halfbright keep their meaning: no lightmap, the global ambient
+raised, and no sun term.
+
+### Things that move do not cast
+
+The sun map is static. A body, a corpse, a placed prop or a projectile casts no
+sun shadow on the floor or on anything else, which matches today. A per-frame
+pass drawing moving casters over a copy of the map is the way to add it later.
+
+### Sky light moves to the GPU, after the sun
+
+Once the sun is out of the bake, what is left is the gather. It can use the
+same pass as the sun map: render the map's away-facing solid faces from each of
+about 64 directions over the sphere, one direction at a time, and after each
+render draw every room's charts in their `UV_1` space and add, per texel,
+`max(0, N·d) × sky color(d)` where the texel is visible from direction `d`. That
+makes sky visibility exact at the texel's resolution, which darkens corners and
+creases with no separate occlusion term.
+
+The bounce is harder on the GPU, because a direction map knows the first
+surface from outside, not the first surface seen from the texel. Two
+candidates, to choose between once the sky term is in and measured:
+
+- keep the CPU bounce at 1 m, with its "is the hit point sunlit" ray replaced
+  by a sun map lookup on a CPU copy;
+- gather from the sun map's sunlit texels as small lights (a reflective shadow
+  map), ignoring visibility between them and the receiver.
+
+### Air light becomes a texture sampled per pixel
+
+The sun in the air is the sun map's job, so the air lattice only carries sky
+light and bounce, which are smooth. It stays a lattice, but is uploaded as a 3D
+texture over the map's bounds and sampled with trilinear filtering in
+`LitMaterial` from the pixel's world position, so no step between cells shows.
+The `MeshTag` packing (`air_light::pack`) goes.
+
+Trilinear filtering across a wall mixes the two rooms' light. Samples inside
+solid are filled from their air neighbors before upload, and the lattice may go
+to 1 m; check a bright room beside a dark one before choosing.
+
+## Benchmark
+
+**Canyon** (`assets/user/blueprints/canyon.gmb`) is the map every stage is
+measured and judged on. It is the user's hand-made level for testing the
+tools, so it has footprint rooms, many sky faces and the most surface of any
+map (sun.md's charting section names it). It is in the user pack, which is
+gitignored, so it is copied from the main checkout into a worktree's
+`assets/user/`, as CLAUDE.md asks. Before stage 1 changes anything, record the
+old bake's time on it and F12 screenshots from a fixed set of spectator
+cameras, so each stage is compared with the same views.
+
+## Later, not in this plan
+
+- Sun shadows cast by things that move.
+- Visible shafts in the air, by stepping along each view ray through the sun map
+  in a fullscreen pass. It needs the main view's depth, so it may start
+  native-only.
+
+## Checklist
+
+### Stage 1: the sun map
+
+- [ ] Claim `render_layers::SUN_MAP`
+- [ ] A mesh of every non-sky face of the map's surface (rooms, blocks, stairs), rebuilt when the faces or what is sky change, from what `OpenSky` is built from today
+- [ ] Sun-space bounds from the sky faces' footprint; the texel from the bounds and the map's size; no map when there are no sky faces
+- [ ] An orthographic camera on `SUN_MAP` drawing into an `R32Float` image, front faces culled, writing distance along the sun's direction, cleared to "no occluder"; drawn again only on a change
+- [ ] A `SunMap` resource (image, world-to-sun-space transform, texel, bounds), bound into every material that lights by it
+- [ ] `sun_visibility` in WESL: blocker search, then a filter as wide as the penumbra, on a fixed sunflower pattern; outside the bounds is shade
+- [ ] `LitMaterial` lights by it; `OpenSky`, its probes and the tag's sun bit are removed
+- [ ] Room slot meshes on a material that reads the lightmap and adds the sun term; `attach_lightmaps` and `paint_rooms` follow
+- [ ] Decals and path textures add the sun term
+- [ ] The sun term is dropped from the lightmap bake (`sun_reaching`, `SUN_RAYS`); bump the lightmap cache's `FORMAT`
+- [ ] Fullbright and Halfbright draw no sun term
+- [ ] The startup screen and joining wait for the first draw
+- [ ] The new pipelines join the shared warm-up (`game/warm_up.rs`)
+- [ ] Tests, on the CPU: which faces the mesh keeps, the bounds, and the sun-space transform; a point the old ray rule calls sunlit projects inside the bounds
+- [ ] Measure on Canyon (see "Benchmark"): the sun map's draw time, the remaining CPU bake time against the old bake's, and screenshots of the same views before and after
+- [ ] Update sun.md and CLAUDE.md's sun paragraph to describe the sun map
+
+### Stage 2: sky light on the GPU
+
+- [ ] Direction maps from the same pass, one direction at a time
+- [ ] A pass drawing each room's charts in `UV_1` space, adding sky light per texel from each direction map
+- [ ] The bounce: CPU at 1 m with sun map lookups, or a reflective shadow map; choose after measuring stage 2's sky term
+- [ ] Remove the CPU gather once nothing uses it
+- [ ] Spread the passes across frames, so a bake never holds a frame
+
+### Stage 3: air light as a texture
+
+- [ ] Upload `AirLight` as a 3D texture over the map's bounds, solid samples filled from air neighbors
+- [ ] `LitMaterial` samples it per pixel; remove `air_light::pack` and the per-mesh tags
+- [ ] Choose the lattice spacing (2 m or 1 m) by looking at a bright room beside a dark one

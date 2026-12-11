@@ -1,5 +1,8 @@
 # Sun: daylight that comes in through the sky
 
+> The sun's half of this bake is being replaced by a sun map rendered on the
+> GPU; see [lighting.md](lighting.md). This file describes what is built today.
+
 A map is outdoors where a slot is painted `skybox`. The sun should light what
 it can see through those surfaces and nothing else, and the rooms around a
 sunlit one should be brighter for it. This is the plan; the checklist is at the
