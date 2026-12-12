@@ -5086,10 +5086,19 @@ channel = "weapon"
 at = 0.0
 to = [
     0.13,
-    -0.19,
-    -0.27,
+    -0.43,
+    -0.14463697,
 ]
 ease = "cubic_out"
+
+[[animations.clips.deploy.tracks.channel.keys]]
+at = 0.17999999
+to = [
+    0.028080001,
+    -0.01,
+    -0.031241588,
+]
+ease = "linear"
 
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.45
@@ -5101,7 +5110,7 @@ to = [
 ease = "linear"
 
 [[animations.clips.deploy.tracks]]
-combine = "compose"
+combine = "replace"
 space = "carry"
 unit = "meters"
 enabled = true
@@ -5112,11 +5121,29 @@ channel = "weapon_rotation"
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.0
 to = [
-    -1.579523,
-    0.0,
-    1.5620697,
+    -1.5620697,
+    -3.1415832,
+    2.9670596,
 ]
-ease = "cubic_out"
+ease = "smoother_step"
+
+[[animations.clips.deploy.tracks.channel.keys]]
+at = 0.099999994
+to = [
+    -1.5620697,
+    3.1415927,
+    -2.9680293,
+]
+ease = "smoother_step"
+
+[[animations.clips.deploy.tracks.channel.keys]]
+at = 0.24999999
+to = [
+    -0.4680066,
+    0.0,
+    -0.2147676,
+]
+ease = "smoother_step"
 
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.45
@@ -5125,7 +5152,7 @@ to = [
     0.0,
     0.0,
 ]
-ease = "linear"
+ease = "smoother_step"
 
 [animations.clips.fire]
 name_key = "anim.clips.fire"
@@ -5382,7 +5409,53 @@ to = [
 ease = "linear"
 
 [[animations.clips.reload.tracks]]
-combine = "compose"
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload.tracks.channel]
+channel = "effector"
+chain = "left_arm"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = -0.0
+to = [
+    "free",
+    "free",
+    0.047834247,
+]
+ease = "spline"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.19999999
+to = [
+    -0.17960542,
+    1.7266774,
+    -0.38,
+]
+ease = "spline"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.24
+to = [
+    -0.01,
+    1.7243407,
+    -0.3303856,
+]
+ease = "spline"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.28
+to = [
+    -0.17960542,
+    1.7266774,
+    -0.38,
+]
+ease = "spline"
+
+[[animations.clips.reload.tracks]]
+combine = "replace"
 space = "body"
 unit = "meters"
 enabled = true
@@ -5390,4 +5463,12 @@ enabled = true
 [animations.clips.reload.tracks.channel]
 channel = "rotation"
 bone = "hand.l"
-keys = []
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.24
+to = [
+    -1.0179667,
+    -2.8428411,
+    0.000499138,
+]
+ease = "spline"
