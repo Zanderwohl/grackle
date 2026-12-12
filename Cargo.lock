@@ -2744,8 +2744,8 @@ dependencies = [
 
 [[package]]
 name = "birdbrain"
-version = "0.4.0"
-source = "git+https://github.com/Zanderwohl/birdbrain?branch=main#099896d9f7c8d5baf0392b912c95ea8f07b0f0b2"
+version = "0.5.0"
+source = "git+https://github.com/Zanderwohl/birdbrain?branch=main#55f7726383b13997d2bd67b9b6a1bc910193db84"
 dependencies = [
  "libm",
  "serde",
@@ -4830,7 +4830,7 @@ dependencies = [
 
 [[package]]
 name = "grackle"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "ab_glyph",
  "auth_token",

@@ -13,6 +13,8 @@ use super::pit::{Pit, PIT};
 use super::sky::Sky;
 use super::{FILE_EXTENSION, MATERIALS_DIR};
 use crate::common::assets::Assets as PackAssets;
+use crate::common::field_edit::{number_box, number_text, Edit, Look};
+use crate::common::varied::{Reading, Source, MOST_AXES};
 use crate::common::material_ref::{MaterialRef, ParamSetting, ParamSettings};
 use crate::common::palette::Palette;
 use crate::common::picker::{every_in_packs, picker_button, Choice, PickerKind};
@@ -40,7 +42,7 @@ pub fn material_button(ui: &mut egui::Ui, current: &mut Option<MaterialRef>, off
             changed = true;
         }
         if let Some(paint) = current {
-            changed |= params_ui(ui, &paint.name, &mut paint.params);
+            changed |= params_ui(ui, &paint.name, &mut paint.params, true);
         }
         changed
     })
@@ -59,7 +61,7 @@ pub fn kept_for(ctx: &egui::Context, name: &str, mut kept: ParamSettings) -> Par
 /// True when any were removed.
 fn prune(settings: &mut ParamSettings, decls: &[texture_graph_core::ParamDecl]) -> bool {
     let before = settings.len();
-    settings.retain(|param, setting| decls.iter().any(|decl| &decl.name == param && setting.value_for(&decl.kind).is_some()));
+    settings.retain(|param, setting| decls.iter().any(|decl| &decl.name == param && setting.fits(&decl.kind)));
     settings.len() != before
 }
 
@@ -70,18 +72,55 @@ fn param_label(decl: &texture_graph_core::ParamDecl) -> String {
         .unwrap_or_else(|| decl.name.clone())
 }
 
-/// A value equal to the default is not stored.
-pub fn params_ui(ui: &mut egui::Ui, name: &str, settings: &mut ParamSettings) -> bool {
+fn problem_of(param: &str, setting: ParamSetting, settings: &ParamSettings) -> Option<String> {
+    let ParamSetting::Expression(source) = setting else { return None };
+    match source.read() {
+        Err(problem) => Some(problem.message(source.text())),
+        Ok(Reading::Constant(_)) => None,
+        Ok(Reading::Varies(_)) => {
+            let paint = MaterialRef { name: String::new(), params: settings.clone() };
+            let varies = paint.varying().iter().any(|(varying, _)| *varying == param);
+            (!varies).then(|| get!("editor.material_picker.problem.too_many", "n", MOST_AXES))
+        }
+    }
+}
+
+/// A number that a drag moves, or after `=` an expression of the position. `None` when unchanged.
+fn number_or_expression(ui: &mut egui::Ui, id: egui::Id, value: ParamSetting, range: std::ops::RangeInclusive<f32>) -> Option<ParamSetting> {
+    let (text, number) = match value {
+        ParamSetting::Expression(source) => (format!("={}", source.text()), None),
+        ParamSetting::Number(n) => (number_text(n as f64), Some(n as f64)),
+        ParamSetting::Color(_) => return None,
+    };
+    let finest = ((range.end() - range.start()) as f64 / 100.0).clamp(0.001, 0.1);
+    let look = Look::default().within(range.clone()).finest(finest);
+    match number_box(ui, id, &text, number, false, &look, false)? {
+        Edit::Dragged(n) => Some(ParamSetting::Number(n as f32)),
+        Edit::Typed(text) => match text.trim().strip_prefix('=') {
+            Some(expression) => Source::new(expression).map(ParamSetting::Expression),
+            None => text.trim().parse::<f32>().ok().filter(|n| n.is_finite()).map(|n| ParamSetting::Number(n.clamp(*range.start(), *range.end()))),
+        },
+    }
+}
+
+/// A value equal to the default is not stored. `on_the_map` takes expressions of the position.
+pub fn params_ui(ui: &mut egui::Ui, name: &str, settings: &mut ParamSettings, on_the_map: bool) -> bool {
     let Some(decls) = params_of(ui.ctx(), name) else { return false };
     // Values a new pick carried over before its declarations were read.
     let mut changed = prune(settings, &decls);
     for decl in &decls {
         let default = ParamSetting::of_default(decl);
-        let mut value = settings.get(&decl.name).copied().filter(|setting| setting.value_for(&decl.kind).is_some()).unwrap_or(default);
+        let mut value = settings.get(&decl.name).copied().filter(|setting| setting.fits(&decl.kind)).unwrap_or(default);
         let before = value;
+        let id = ui.unique_id().with(("param", &decl.name));
         ui.horizontal(|ui| {
             ui.label(param_label(decl));
             match (&mut value, decl.kind) {
+                (number, texture_graph_core::ParamKind::Scalar { min, max })
+                    if on_the_map || matches!(number, ParamSetting::Expression(_)) =>
+                {
+                    *number = number_or_expression(ui, id, *number, min.min(max)..=max.max(min)).unwrap_or(*number);
+                }
                 (ParamSetting::Number(n), texture_graph_core::ParamKind::Scalar { min, max }) => {
                     ui.add(egui::Slider::new(n, min.min(max)..=max.max(min)));
                 }
@@ -94,6 +133,9 @@ pub fn params_ui(ui: &mut egui::Ui, name: &str, settings: &mut ParamSettings) ->
                 value = default;
             }
         });
+        if on_the_map && let Some(problem) = problem_of(&decl.name, value, settings) {
+            ui.colored_label(ui.visuals().warn_fg_color, problem);
+        }
         if value != before {
             changed = true;
             if value == default {

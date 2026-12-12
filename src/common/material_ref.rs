@@ -8,7 +8,10 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use birdbrain::ScalarOp;
 use texture_graph_core::{ParamDecl, ParamKind, ParamValue};
+
+use crate::common::varied::{Reading, Source, MOST_AXES};
 
 /// A value for one parameter. A color is sRGB with channels in 0–1, as the color buttons edit it.
 /// Written as each `f32`'s shortest decimal.
@@ -16,14 +19,29 @@ use texture_graph_core::{ParamDecl, ParamKind, ParamValue};
 pub enum ParamSetting {
     Number(#[serde(with = "crate::prop::nice_f32::scalar")] f32),
     Color(#[serde(with = "crate::prop::nice_f32::array")] [f32; 3]),
+    /// See [`crate::common::varied`]. A prop has no one place, so it draws one that reads a position
+    /// at the graph's default.
+    Expression(Source),
 }
 
 impl ParamSetting {
-    /// `None` when the kinds differ.
+    pub fn fits(self, kind: &ParamKind) -> bool {
+        match self {
+            ParamSetting::Color(_) => matches!(kind, ParamKind::Color),
+            ParamSetting::Number(_) | ParamSetting::Expression(_) => matches!(kind, ParamKind::Scalar { .. }),
+        }
+    }
+
+    /// The one value a whole bake takes. `None` when the kinds differ, or for an expression that
+    /// reads a position or has a problem.
     pub fn value_for(self, kind: &ParamKind) -> Option<ParamValue> {
         match (self, kind) {
             (ParamSetting::Number(n), ParamKind::Scalar { .. }) => Some(ParamValue::Scalar(n)),
             (ParamSetting::Color(srgb), ParamKind::Color) => Some(ParamValue::Color(oklch_of(srgb))),
+            (ParamSetting::Expression(source), ParamKind::Scalar { min, max }) => match source.read() {
+                Ok(Reading::Constant(n)) => Some(ParamValue::Scalar(n.max(min.min(*max)).min(max.max(*min)))),
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -36,10 +54,11 @@ impl ParamSetting {
         }
     }
 
-    fn bits(self) -> (u8, [u32; 3]) {
+    fn bits(self) -> (u8, [u32; 3], &'static str) {
         match self {
-            ParamSetting::Number(n) => (0, [n.to_bits(), 0, 0]),
-            ParamSetting::Color(c) => (1, c.map(f32::to_bits)),
+            ParamSetting::Number(n) => (0, [n.to_bits(), 0, 0], ""),
+            ParamSetting::Color(c) => (1, c.map(f32::to_bits), ""),
+            ParamSetting::Expression(source) => (2, [0; 3], source.text()),
         }
     }
 }
@@ -101,6 +120,41 @@ impl MaterialRef {
         self.params.insert(param.into(), setting);
         self
     }
+
+    /// The parameters that differ across the map, with their expressions: the first [`MOST_AXES`]
+    /// by name. Any other bakes at the graph's default.
+    pub fn varying(&self) -> Vec<(&str, Vec<ScalarOp>)> {
+        self.params
+            .iter()
+            .filter_map(|(name, setting)| match setting {
+                ParamSetting::Expression(source) => match source.read() {
+                    Ok(Reading::Varies(ops)) => Some((name.as_str(), ops)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .take(MOST_AXES)
+            .collect()
+    }
+
+    pub fn bake_key(&self) -> BakeKey {
+        let mut key = BakeKey { name: self.name.clone(), ..Default::default() };
+        key.varied = self.varying().into_iter().map(|(name, _)| name.to_owned()).collect();
+        key.params = self.params.clone();
+        key.params.retain(|_, setting| match setting {
+            ParamSetting::Expression(source) => matches!(source.read(), Ok(Reading::Constant(_))),
+            _ => true,
+        });
+        key
+    }
+}
+
+/// Which parameters vary but not how, so every expression of one parameter shares its bakes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct BakeKey {
+    pub name: String,
+    pub params: ParamSettings,
+    pub varied: Vec<String>,
 }
 
 impl From<&str> for MaterialRef {
@@ -252,7 +306,8 @@ mod tests {
             floor: Some(
                 MaterialRef::named("bright_angel_sandstone")
                     .with("brightness", ParamSetting::Number(1.25))
-                    .with("tint", ParamSetting::Color([0.8, 0.7, 0.6])),
+                    .with("tint", ParamSetting::Color([0.8, 0.7, 0.6]))
+                    .with("wear", ParamSetting::Expression(Source::new("0.5 + sin(y * 40) / 2").unwrap())),
             ),
         };
         let text = ron::ser::to_string_pretty(&slot, Default::default()).unwrap();
@@ -282,5 +337,16 @@ mod tests {
             ("missing".to_owned(), ParamSetting::Number(2.0)),
         ]);
         assert!(bindings(&settings, &decls).is_empty());
+    }
+
+    #[test]
+    fn an_expression_reading_no_position_is_a_number() {
+        let expression = |source| ParamSetting::Expression(Source::new(source).unwrap());
+        let paint = MaterialRef::named("a").with("a", expression("1 / 4")).with("b", expression("y")).with("c", expression("nope")).with("d", expression("2 + 3"));
+        let decls = ["a", "b", "c", "d"].map(|name| (name.to_owned(), ParamDecl::scalar(name, 0.0, 1.0, 0.0)));
+        let bound = [("a", 0.25), ("d", 1.0)].map(|(name, n)| (name.to_owned(), ParamValue::Scalar(n)));
+        assert_eq!(bindings(&paint.params, &decls.into()), BTreeMap::from(bound), "held to the declared range");
+        assert_eq!(paint.bake_key().varied, ["b"]);
+        assert_eq!(paint.bake_key().params.len(), 2);
     }
 }

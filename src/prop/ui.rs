@@ -3501,7 +3501,7 @@ fn texture_ui(ui: &mut Ui, surface: &mut Surface) -> bool {
     });
     if let Some(texture) = &mut surface.texture {
         let mut params = texture.params.get().clone();
-        if crate::material::picker::params_ui(ui, texture.name.as_str(), &mut params) {
+        if crate::material::picker::params_ui(ui, texture.name.as_str(), &mut params, false) {
             texture.params = crate::common::material_ref::InternedParams::new(&params);
             changed = true;
         }

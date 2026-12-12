@@ -2270,6 +2270,12 @@ brightness = "Brightness"
 tint = "Tint"
 wear = "Wear"
 
+[editor.material_picker.problem]
+not_a_number = "This gives { type }, and the parameter takes a number"
+not_numbers_alone = "An expression here uses numbers and true or false alone, with no text, tuples or random functions"
+too_long = "This expression is too long to work out for every pixel"
+too_many = "At most { n } values of one material can change with position, so this one is drawn at its default"
+
 [editor.metadata.palette]
 title = "Palette"
 unsided = "No side"

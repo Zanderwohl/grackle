@@ -5,9 +5,10 @@ import bevy_pbr::render::{
     mesh_functions::{get_tag, get_world_from_local, get_local_from_world, mesh_normal_local_to_world},
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::{alpha_discard, apply_pbr_lighting, calculate_tbn_mikktspace, main_pass_post_lighting_processing},
     pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
+import grackle::common::varied::{varied, level_at};
 
 const PI: f32 = 3.141592653589793;
 
@@ -29,6 +30,10 @@ struct Sun {
 @group(constants::MATERIAL_BIND_GROUP) @binding(106) var triplanar_metallic_roughness_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(107) var triplanar_normal: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(108) var triplanar_normal_sampler: sampler;
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(117) var varied_color: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(118) var varied_metallic_roughness: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(119) var varied_normal: texture_2d_array<f32>;
 
 // `common::sun_map::SunMapUniform`.
 struct SunMap {
@@ -236,6 +241,38 @@ fn lay_on_triplanar(pbr_input: ptr<function, PbrInput>, in: VertexOutput) {
     (*pbr_input).N = normalize(mesh_normal_local_to_world(normalize(bumped), in.instance_index));
 }
 
+// Blends the bakes at the levels either side of each parameter's value: two for one parameter,
+// four for two.
+@if(VERTEX_UVS_A)
+fn lay_on_varied(pbr_input: ptr<function, PbrInput>, in: VertexOutput) {
+    let first = level_at(0u, in.world_position.xyz);
+    var second = vec2<f32>(0.0);
+    if varied.shape.x > 1u {
+        second = level_at(1u, in.world_position.xyz);
+    }
+    var color = vec4<f32>(0.0);
+    var metallic_roughness = vec4<f32>(0.0);
+    var tangent = vec3<f32>(0.0);
+    for (var corner = 0u; corner < 2u * varied.shape.x; corner++) {
+        let up = vec2<f32>(f32(corner & 1u), f32(corner >> 1u));
+        let layer = i32(first.x + up.x + (second.x + up.y) * f32(varied.shape.y));
+        let shares = mix(1.0 - vec2(first.y, second.y), vec2(first.y, second.y), up);
+        let w = shares.x * shares.y;
+        color += w * textureSampleBias(varied_color, triplanar_color_sampler, in.uv, layer, view.mip_bias);
+        metallic_roughness += w * textureSampleBias(
+            varied_metallic_roughness, triplanar_color_sampler, in.uv, layer, view.mip_bias);
+        tangent += w * (textureSampleBias(varied_normal, triplanar_color_sampler, in.uv, layer, view.mip_bias).rgb * 2.0 - 1.0);
+    }
+    (*pbr_input).material.base_color *= color;
+    (*pbr_input).material.perceptual_roughness *= metallic_roughness.g;
+    (*pbr_input).material.metallic *= metallic_roughness.b;
+    @if(VERTEX_TANGENTS) {
+        // `library::FLIP_NORMAL_MAP_Y`: texture-graph's green points down the image.
+        let axes = calculate_tbn_mikktspace(in.world_normal, in.world_tangent);
+        (*pbr_input).N = normalize(tangent.x * axes[0] - tangent.y * axes[1] + tangent.z * axes[2]);
+    }
+}
+
 // The air's light at `p` as a multiple of the global ambient: trilinear over the grid, divided by
 // the weight, so a sample inside a wall adds nothing. Untagged, or with no grid, the ambient is
 // left alone.
@@ -256,6 +293,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     if triplanar.x > 0.0 {
         lay_on_triplanar(&pbr_input, in);
+    }
+    @if(VERTEX_UVS_A) {
+        if varied.shape.x > 0u {
+            lay_on_varied(&pbr_input, in);
+        }
     }
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,

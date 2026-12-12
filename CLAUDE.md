@@ -2433,11 +2433,11 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
 - **A picked material carries values for its graph's parameters** (`MaterialRef`,
   [`src/common/material_ref.rs`](src/common/material_ref.rs)): a room slot, a palette role's
   side, a path texture and a prop surface's texture each hold a name and `ParamSetting`s, a
-  number or an sRGB color, written as the bare name when none is given, so older files read
-  unchanged. Under the picker, `params_ui` puts a slider per number (over the graph's declared
-  range) and a color button per color; a value equal to the default is not stored. The
+  number, an sRGB color or an expression (below), written as the bare name when none is given, so older files read
+  unchanged. Under the picker, `params_ui` puts a field per number (a slider in the prop editor), over the
+  graph's declared range, and a color button per color; a value equal to the default is not stored. The
   declarations are read from the file by `publish_params`, again after a save. The library keys
-  a bake by name and values, so two values are two bakes, and binds them into the bake's
+  a bake by name and values (`BakeKey`), so two values are two bakes, and binds them into the bake's
   `EvalCtx`. A bake with values that no room slot, path texture or prop surface asks for is
   dropped, queued or baked (`evict_unwanted_bakes`), so dragging a slider leaves one bake behind;
   a new kind of thing drawing such a material is listed there. Joining waits for the library's
@@ -2449,6 +2449,19 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
   default; `vinyl_wear`: dulled wax and a yellow film along the traffic, black heel marks, dirt
   packed into the tile edges, chipped corners). A param binds only where texture-graph takes
   one: a Mix's factor, a Wave's input, a ramp stop's color, the output's roughness and metallic.
+- **A number parameter may be an expression of the position on the map**
+  ([`src/common/varied.rs`](src/common/varied.rs), `varied.wesl`): `=1 + 0.3 * sin(y * 45)`, a
+  birdbrain expression of `x`, `y` and `z`, the world position in meters, with angles in degrees.
+  A bake is a tile that repeats, so the material is baked at levels of each such parameter over its
+  declared range (5 for one, 3 × 3 for two, `MOST_AXES` at most) into texture arrays, and the shader
+  works the expression out per pixel on a stack machine and blends the levels either side. The
+  value is clamped to the declared range; where there is none (a division by zero) the graph's
+  default is drawn. `BakeKey` holds which parameters vary and not how, so a changed expression
+  needs no bake, and two expressions of one parameter share one (`Sheet`). One material's array is
+  about 20 MiB for one parameter and 36 MiB for two, beside its usual 4 MiB. An expression reading no position
+  is a plain number. Text, tuples and random functions are refused, and the map's variables are not
+  read. A prop draws one that reads a position at the default. A new birdbrain function is a case in
+  `varied.wesl` and in `the_shader_agrees_with_birdbrain`, which runs each on the GPU.
 - **Not sent to clients.** Materials are pack content like props, but nothing
   syncs them yet; a client without the file draws that slot as the default.
 

@@ -103,6 +103,11 @@ gets named inputs, bound per fragment from geometry:
 Each is a texture-graph parameter, so a graph that reads none of them is an
 ordinary tiling material.
 
+Built so far: the world position. A number parameter on a map may be an expression of `x`, `y` and
+`z` (`=1 + 0.3 * sin(y * 45)`), worked out per pixel between bakes at several values of it
+([`src/common/varied.rs`](../src/common/varied.rs)). The inputs above can join as more names an
+expression reads.
+
 ### A map ships as its blueprint; the bake is a cache
 
 There is **no compiled map file**. What it was for, and where that went:
@@ -244,6 +249,7 @@ faces for it, and the material side should not need to know it exists.
 - [ ] Picking a slot's material from a list rather than typing its name
 - [ ] Materials sent to clients that lack them, as props are
 - [ ] Grain axis with a `PointRef` anchor
+- [x] World position as an input: parameters that are expressions of `x`, `y`, `z`
 - [ ] Geometry inputs as vertex attributes; clean/worn blend
 - [ ] `Paint` feature: a box and a material, timeline-ordered
 - [x] Roles and the palette in `MapMetadata`; a room slot's role resolved by `Side`

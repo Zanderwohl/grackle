@@ -82,6 +82,7 @@ pub mod grid;
 pub mod material_ref;
 pub mod palette;
 pub mod path_texture;
+pub mod varied;
 pub mod postcard_print;
 pub mod postcard_sync;
 pub mod sky;

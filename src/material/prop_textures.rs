@@ -124,14 +124,14 @@ pub(super) fn texture_prop_surfaces(
         if given.get(&handle.id()) == Some(&entry.color_map()) {
             continue;
         }
-        let Some(maps) = lit.get(&entry.material).map(|maps| maps.base.clone()) else { continue };
+        let [color, metallic_roughness, normal] = entry.maps();
         let Some(mut material) = lit.get_mut(handle) else { continue };
         material.extension.set_triplanar(Triplanar {
             tile: texture.tile.max(PropTexture::MIN_TILE),
             turns: texture.turns.packed(),
-            color: maps.base_color_texture,
-            metallic_roughness: maps.metallic_roughness_texture,
-            normal: maps.normal_map_texture,
+            color: Some(color),
+            metallic_roughness: Some(metallic_roughness),
+            normal: Some(normal),
         });
         given.insert(handle.id(), entry.color_map());
     }

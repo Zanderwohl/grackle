@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 use bevy::prelude::*;
 use bevy::tasks::{futures_lite::future, AsyncComputeTaskPool, Task};
-use texture_graph_core::{EvalCtx, Graph};
-use texture_graph_gpu::{Baker, MaterialMapper};
+use texture_graph_core::{EvalCtx, Graph, ParamKind, ParamValue};
+use texture_graph_gpu::{Baker, MaterialMapper, MaterialMaps, SRGB_VIEW};
 
 use bevy::light::NotShadowCaster;
 use bevy::pbr::Lightmap;
@@ -23,13 +23,14 @@ use super::sky::{Sky, SkyMaterial};
 use crate::common::sky::SKYBOX;
 use super::{FILE_EXTENSION, MATERIALS_DIR};
 use crate::common::air_lit::{map_lit, LitMaterial};
+use crate::common::varied::{levels, Axis, VariedUniform};
 use crate::common::assets::{Assets as PackAssets};
 use crate::tool::bakes::{RoomBake, RoomSlotMesh};
 use crate::common::palette::Palette;
 use crate::tool::room::RoomSlot;
 use crate::common::team::Side;
 use crate::tool::room::RoomSurfaces;
-use crate::common::material_ref::MaterialRef;
+use crate::common::material_ref::{BakeKey, MaterialRef};
 
 pub const TILE_TEXELS: u32 = 512;
 
@@ -50,6 +51,7 @@ pub(crate) const FLIP_NORMAL_MAP_Y: bool = true;
 
 pub struct LibraryEntry {
     pub material: Handle<LitMaterial>,
+    bake: BakeKey,
     maps: [AssetId<Image>; 3],
     /// The file it was baked from, the last pack's.
     pub file: PathBuf,
@@ -60,13 +62,48 @@ impl LibraryEntry {
     pub fn color_map(&self) -> AssetId<Image> {
         self.maps[0]
     }
+
+    /// The color, metallic-roughness and normal maps, every varying parameter at its default.
+    pub fn maps(&self) -> [Handle<Image>; 3] {
+        self.maps.map(BakedTextures::handle)
+    }
+}
+
+struct Varying {
+    param: String,
+    min: f32,
+    max: f32,
+    default: f32,
+}
+
+/// One bake's textures, shared by every entry whose reference has its [`BakeKey`].
+struct Sheet {
+    maps: [AssetId<Image>; 3],
+    varying: Vec<Varying>,
+    /// The same three maps as arrays, a layer per combination of levels, the first parameter's
+    /// changing fastest. `None` when nothing varies.
+    layers: Option<[AssetId<Image>; 3]>,
+    file: PathBuf,
+}
+
+impl Sheet {
+    fn ids(&self) -> impl Iterator<Item = AssetId<Image>> {
+        self.maps.into_iter().chain(self.layers.into_iter().flatten())
+    }
+}
+
+struct SheetMaps {
+    maps: MaterialMaps,
+    varying: Vec<Varying>,
+    layers: Option<[wgpu::Texture; 3]>,
+    file: PathBuf,
 }
 
 /// What a bake on the async compute pool hands back, with the baker it borrowed.
 struct Baked {
     name: MaterialRef,
     baker: (Baker, MaterialMapper),
-    maps: Option<(texture_graph_gpu::MaterialMaps, PathBuf)>,
+    maps: Option<SheetMaps>,
 }
 
 #[derive(Resource, Default)]
@@ -76,6 +113,8 @@ pub struct MaterialLibrary {
     baker: Option<(Baker, MaterialMapper)>,
     /// `None`: looked for and not there, or would not bake.
     entries: HashMap<MaterialRef, Option<LibraryEntry>>,
+    /// `None` as for `entries`. Gone with the last entry drawn from it.
+    sheets: HashMap<BakeKey, Option<Sheet>>,
     /// Asked for and not yet started, nearest first.
     queue: VecDeque<MaterialRef>,
     baking: Option<(MaterialRef, Task<Baked>)>,
@@ -140,6 +179,7 @@ impl MaterialLibrary {
             self.forget(&name, baked, standard);
         }
         self.entries.clear();
+        self.sheets.clear();
         self.stale |= self.baking.is_some();
         self.generation += 1;
     }
@@ -148,10 +188,9 @@ impl MaterialLibrary {
     pub fn forget(&mut self, name: &str, baked: &mut BakedTextures, standard: &mut Assets<LitMaterial>) {
         let keys: Vec<MaterialRef> = self.entries.keys().filter(|key| key.name == name).cloned().collect();
         for key in keys {
-            if let Some(Some(entry)) = self.entries.remove(&key) {
-                drop_entry(entry, baked, standard);
-            }
+            self.drop_entry(&key, baked, standard);
         }
+        self.sheets.retain(|key, _| key.name != name);
         self.stale |= self.baking.as_ref().is_some_and(|(baking, _)| baking.name == name);
         self.generation += 1;
     }
@@ -162,37 +201,81 @@ impl MaterialLibrary {
             self.request_first(&done.name);
             return;
         }
-        let entry = done.maps.map(|(maps, file)| {
-            let maps = [
-                baked.insert(&maps.color, Sampling::Repeat, Encoding::Color),
-                baked.insert(&maps.metallic_roughness, Sampling::Repeat, Encoding::Data),
-                baked.insert(&maps.normal, Sampling::Repeat, Encoding::Data),
-            ];
-            let material = standard.add(map_lit(StandardMaterial {
-                base_color_texture: Some(BakedTextures::handle(maps[0])),
-                // Both multiply the texture's value, so 1 lets the map decide.
-                perceptual_roughness: 1.0,
-                metallic: 1.0,
-                metallic_roughness_texture: Some(BakedTextures::handle(maps[1])),
-                normal_map_texture: Some(BakedTextures::handle(maps[2])),
-                flip_normal_map_y: FLIP_NORMAL_MAP_Y,
-                ..default()
-            }));
+        let sheet = done.maps.map(|SheetMaps { maps, varying, layers, file }| {
             info!("Baked material {} from {}", done.name.name, file.display());
-            LibraryEntry { material, maps, file }
+            let mut insert = |[color, metallic_roughness, normal]: [&wgpu::Texture; 3]| {
+                [
+                    baked.insert(color, Sampling::Repeat, Encoding::Color),
+                    baked.insert(metallic_roughness, Sampling::Repeat, Encoding::Data),
+                    baked.insert(normal, Sampling::Repeat, Encoding::Data),
+                ]
+            };
+            Sheet {
+                maps: insert([&maps.color, &maps.metallic_roughness, &maps.normal]),
+                layers: layers.as_ref().map(|layers| insert(layers.each_ref())),
+                varying,
+                file,
+            }
         });
-        if entry.is_none() {
+        if sheet.is_none() {
             warn!("No material named {}; drawing its surfaces as the default", done.name.name);
         }
-        self.entries.insert(done.name, entry);
+        self.sheets.insert(done.name.bake_key(), sheet);
+        self.draw_from_sheet(done.name, standard);
+    }
+
+    /// `false` when `name` has no bake yet.
+    fn draw_from_sheet(&mut self, name: MaterialRef, standard: &mut Assets<LitMaterial>) -> bool {
+        let bake = name.bake_key();
+        let Some(sheet) = self.sheets.get(&bake) else { return false };
+        let entry = sheet.as_ref().map(|sheet| LibraryEntry {
+            material: standard.add(drawn_from(sheet, &name)),
+            maps: sheet.maps,
+            file: sheet.file.clone(),
+            bake,
+        });
+        self.entries.insert(name, entry);
+        true
+    }
+
+    /// Frees its bake too, unless another entry draws from it.
+    fn drop_entry(&mut self, name: &MaterialRef, baked: &mut BakedTextures, standard: &mut Assets<LitMaterial>) {
+        let Some(Some(entry)) = self.entries.remove(name) else { return };
+        standard.remove(&entry.material);
+        if self.entries.values().flatten().any(|other| other.bake == entry.bake) {
+            return;
+        }
+        for map in self.sheets.remove(&entry.bake).flatten().iter().flat_map(Sheet::ids) {
+            baked.remove(map);
+        }
     }
 }
 
-fn drop_entry(entry: LibraryEntry, baked: &mut BakedTextures, standard: &mut Assets<LitMaterial>) {
-    for map in entry.maps {
-        baked.remove(map);
+fn drawn_from(sheet: &Sheet, name: &MaterialRef) -> LitMaterial {
+    let [color, metallic_roughness, normal] = sheet.maps.map(BakedTextures::handle);
+    let varying = name.varying();
+    let axes: Vec<Axis> = sheet
+        .varying
+        .iter()
+        .filter_map(|on| {
+            let (_, ops) = varying.iter().find(|(param, _)| *param == on.param)?;
+            Some(Axis { min: on.min, max: on.max, default: on.default, ops: ops.clone() })
+        })
+        .collect();
+    // Both multiply the texture's value, so 1 lets the map decide.
+    let finish = StandardMaterial { perceptual_roughness: 1.0, metallic: 1.0, ..default() };
+    if let Some(layers) = sheet.layers {
+        let mut material = map_lit(finish);
+        material.extension.set_varied(VariedUniform::new(&axes), color, layers.map(BakedTextures::handle));
+        return material;
     }
-    standard.remove(&entry.material);
+    map_lit(StandardMaterial {
+        base_color_texture: Some(color),
+        metallic_roughness_texture: Some(metallic_roughness),
+        normal_map_texture: Some(normal),
+        flip_normal_map_y: FLIP_NORMAL_MAP_Y,
+        ..finish
+    })
 }
 
 /// A mesh still draws with it, and would have no material until its replacement lands.
@@ -244,9 +327,7 @@ pub fn evict_unwanted_bakes(
         .map(|(key, _)| key.clone())
         .collect();
     for key in gone {
-        if let Some(Some(entry)) = library.entries.remove(&key) {
-            drop_entry(entry, &mut baked, &mut standard);
-        }
+        library.drop_entry(&key, &mut baked, &mut standard);
     }
 }
 
@@ -276,6 +357,78 @@ fn parse_last(copies: Vec<(PathBuf, Vec<u8>)>) -> Option<(Graph, PathBuf)> {
     found
 }
 
+/// Bakes `graph` with `params` bound, its varying parameters at their defaults and then at every
+/// combination of their levels.
+fn bake_sheet(baker: &mut Baker, mapper: &MaterialMapper, graph: &Graph, file: PathBuf, key: &BakeKey) -> Option<SheetMaps> {
+    let mut bake = |ctx: &EvalCtx| {
+        // Each submission passes the GPU gate on its own; see `gpu::submitting`.
+        let out = baker
+            .bake_output(graph, (TILE_TEXELS, TILE_TEXELS), ctx, false)
+            .map_err(|e| warn!("Baking material {}: {e}", key.name))
+            .ok()?;
+        Some((mapper.maps(baker.ctx(), &out), baker.ctx().clone()))
+    };
+    let plain = EvalCtx { params: crate::common::material_ref::bindings(&key.params, &graph.params), ..EvalCtx::default() };
+    let varying: Vec<Varying> = key
+        .varied
+        .iter()
+        .filter_map(|param| {
+            let decl = graph.params.get(param)?;
+            let ParamKind::Scalar { min, max } = decl.kind else { return None };
+            (min < max).then(|| Varying { param: param.clone(), min, max, default: decl.default.as_scalar().unwrap_or(min) })
+        })
+        .collect();
+    let (maps, _) = bake(&plain)?;
+    if varying.is_empty() {
+        return Some(SheetMaps { maps, varying, layers: None, file });
+    }
+    let levels = levels(varying.len());
+    let count = levels.pow(varying.len() as u32);
+    let mut layers: Option<[wgpu::Texture; 3]> = None;
+    for layer in 0..count {
+        let mut ctx = plain.clone();
+        let mut place = layer;
+        for on in &varying {
+            let share = (place % levels) as f32 / (levels - 1) as f32;
+            ctx.params.insert(on.param.clone(), ParamValue::Scalar(on.min + (on.max - on.min) * share));
+            place /= levels;
+        }
+        let (baked, device) = bake(&ctx)?;
+        let from = [&baked.color, &baked.metallic_roughness, &baked.normal];
+        let to = layers.get_or_insert_with(|| from.map(|map| layered(&device.device, map, count)));
+        let mut encoder = device.device.create_command_encoder(&default());
+        for (from, to) in from.into_iter().zip(to.iter()) {
+            for mip_level in 0..from.mip_level_count() {
+                encoder.copy_texture_to_texture(
+                    wgpu::TexelCopyTextureInfo { mip_level, ..from.as_image_copy() },
+                    wgpu::TexelCopyTextureInfo {
+                        mip_level,
+                        origin: wgpu::Origin3d { z: layer, ..default() },
+                        ..to.as_image_copy()
+                    },
+                    from.size().mip_level_size(mip_level, wgpu::TextureDimension::D2),
+                );
+            }
+        }
+        device.submit(encoder.finish());
+    }
+    Some(SheetMaps { maps, varying, layers, file })
+}
+
+/// An empty texture like `map`, of `count` layers.
+fn layered(device: &wgpu::Device, map: &wgpu::Texture, count: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("varied material"),
+        size: wgpu::Extent3d { depth_or_array_layers: count, ..map.size() },
+        mip_level_count: map.mip_level_count(),
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: map.format(),
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
+        view_formats: SRGB_VIEW,
+    })
+}
+
 /// Bakes the library's queue one material at a time on the async compute pool, so a frame never
 /// waits on one, and takes each into the library as it lands. Without a device yet it waits.
 pub fn run_bakes(
@@ -295,6 +448,13 @@ pub fn run_bakes(
         library.baking = None;
         library.finish(done, &mut baked, &mut standard);
     }
+    // An expression changed on a parameter that already varies needs no bake.
+    while let Some(name) = library.queue.pop_front() {
+        if !library.draw_from_sheet(name.clone(), &mut standard) {
+            library.queue.push_front(name);
+            break;
+        }
+    }
     if library.baker.is_none() {
         library.baker = device.baker().map(|baker| {
             let mapper = MaterialMapper::new(&baker.ctx().device);
@@ -309,19 +469,8 @@ pub fn run_bakes(
     let copies = read_copies(&name.name, &packs);
     let task_name = name.clone();
     let task = AsyncComputeTaskPool::get().spawn(async move {
-        let maps = parse_last(copies).and_then(|(graph, file)| {
-            let ctx = EvalCtx {
-                params: crate::common::material_ref::bindings(&task_name.params, &graph.params),
-                ..EvalCtx::default()
-            };
-            // Each submission passes the GPU gate on its own; see `gpu::submitting`.
-            let out = baker
-                .bake_output(&graph, (TILE_TEXELS, TILE_TEXELS), &ctx, false)
-                .map_err(|e| warn!("Baking material {}: {e}", task_name.name))
-                .ok()?;
-            let maps = mapper.maps(baker.ctx(), &out);
-            Some((maps, file))
-        });
+        let maps = parse_last(copies)
+            .and_then(|(graph, file)| bake_sheet(&mut baker, &mapper, &graph, file, &task_name.bake_key()));
         Baked { name: task_name, baker: (baker, mapper), maps }
     });
     library.baking = Some((name, task));
@@ -464,9 +613,63 @@ pub fn paint_rooms(
     }
 }
 
+/// `None` on a machine with no GPU, where the tests that need one pass over.
+#[cfg(test)]
+pub(crate) fn test_device() -> Option<texture_graph_gpu::DeviceCtx> {
+    pollster::block_on(texture_graph_gpu::DeviceCtx::request_headless()).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::common::material_ref::ParamSetting;
+    use crate::common::varied::Source;
+
+    fn varied(param: &str, source: &str) -> MaterialRef {
+        MaterialRef::named("bright_angel_sandstone").with(param, ParamSetting::Expression(Source::new(source).unwrap()))
+    }
+
+    /// Each layer is the bake at its own level: the darkest first, and the middle one, whose level is
+    /// the parameter's default, the plain bake.
+    #[test]
+    fn a_varying_parameter_bakes_a_layer_per_level() {
+        let Some(device) = test_device() else { return };
+        let (graph, file) = read_graph("bright_angel_sandstone", &PackAssets::default()).unwrap();
+        let mapper = MaterialMapper::new(&device.device);
+        let mut baker = Baker::new(device.clone());
+        let started = std::time::Instant::now();
+        let sheet = bake_sheet(&mut baker, &mapper, &graph, file, &varied("brightness", "y").bake_key()).unwrap();
+        device.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        println!("six bakes took {:?}", started.elapsed());
+        let layers = sheet.layers.unwrap();
+        assert_eq!(layers[0].depth_or_array_layers(), 5);
+        let mean = |pixels: &[u8]| pixels.iter().map(|p| *p as f64).sum::<f64>() / pixels.len() as f64;
+        let baked = texture_graph_gpu::read_rgba8_layers(&device, &layers[0], (TILE_TEXELS, TILE_TEXELS, 5));
+        let means: Vec<f64> = baked.pixels.chunks(baked.pixels.len() / 5).map(mean).collect();
+        assert!(means.is_sorted_by(|a, b| a + 1.0 < *b), "{means:?}");
+        let plain = texture_graph_gpu::read_rgba8(&device, &sheet.maps.color, (TILE_TEXELS, TILE_TEXELS));
+        assert!((means[2] - mean(&plain.pixels)).abs() < 0.5, "{means:?}");
+    }
+
+    #[test]
+    fn expressions_of_one_parameter_share_a_bake_until_the_last_is_dropped() {
+        let (mut library, mut baked, mut standard) = (MaterialLibrary::default(), BakedTextures::default(), Assets::<LitMaterial>::default());
+        let (a, b) = (varied("brightness", "y"), varied("brightness", "sin(x)"));
+        assert_eq!(a.bake_key(), b.bake_key());
+        assert_ne!(a.bake_key(), MaterialRef::named("bright_angel_sandstone").bake_key());
+        let image = |n| AssetId::Uuid { uuid: bevy::asset::uuid::Uuid::from_u128(n) };
+        let varying = vec![Varying { param: "brightness".into(), min: 0.5, max: 1.5, default: 1.0 }];
+        let sheet = Sheet { maps: [1, 2, 3].map(image), varying, layers: Some([4, 5, 6].map(image)), file: PathBuf::new() };
+        library.sheets.insert(a.bake_key(), Some(sheet));
+        assert!(library.draw_from_sheet(a.clone(), &mut standard) && library.draw_from_sheet(b.clone(), &mut standard));
+        let uniform = |name| standard.get(&library.get(name).unwrap().material).unwrap().extension.varied;
+        assert_eq!(uniform(&a).shape, UVec4::new(1, 5, 0, 0));
+        assert_ne!(uniform(&a), uniform(&b));
+        library.drop_entry(&a, &mut baked, &mut standard);
+        assert_eq!(library.sheets.len(), 1);
+        library.drop_entry(&b, &mut baked, &mut standard);
+        assert!(library.sheets.is_empty() && standard.is_empty());
+    }
     use std::path::Path;
     use texture_graph_core::{evaluate_material, Sample, FLAT_W};
 
