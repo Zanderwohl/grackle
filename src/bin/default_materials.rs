@@ -355,21 +355,22 @@ struct Thickness {
 
 impl Thickness {
     const MOST: f32 = 2.0;
-    const MOST_FOLDED: f32 = 5.6;
-    /// Thickness, then how much of the profile's range it is folded back into: all of it at 1 and
-    /// over, and below that the part the bed edges are in, or a stretched profile would lie mostly
-    /// past the last edge in one thick bed.
-    const FOLDS: [(f32, f32); 7] =
-        [(0.5, 0.36), (0.625, 0.36), (0.75, 0.40), (0.875, 0.65), (1.0, 1.0), (1.4, 1.0), (2.0, 1.0)];
+    const MOST_FOLDED: f32 = 6.4;
 
-    fn declared(g: &mut Graph) -> Self {
+    /// `edges` are the bed edges in the profile.
+    fn declared(g: &mut Graph, edges: &[f32]) -> Self {
         declare_number(g, "band_thickness", "Band thickness", 0.5, 2.0, 1.0);
         let middle = solid(g, "middle", gray(0.5));
         let none = solid(g, "no thickness", gray(0.0));
         // Quartered, since a Map reads only 0 to 1.
         let quarter = solid(g, "a quarter", gray(0.25));
         let thickness = by_param(g, "thickness", none, quarter, "band_thickness", BlendSpace::Oklch);
-        let by = |of: fn(f32, f32) -> f32| Self::FOLDS.map(|(t, fold)| (t / 4.0, gray(of(t, fold))));
+        // Thickness, then how much of the profile's range it is folded back into: all of it at 1 and
+        // over, and below that the part the bed edges are in, or a stretched profile would lie
+        // mostly past the last edge in one thick bed.
+        let edged = edges[edges.len() - 1] - edges[0] + 0.04;
+        let folds = [(0.5, edged), (0.625, edged), (0.75, edged + 0.04), (0.875, 0.65), (1.0, 1.0), (1.4, 1.0), (2.0, 1.0)];
+        let by = |of: fn(f32, f32) -> f32| folds.map(|(t, fold)| (t / 4.0, gray(of(t, fold))));
         Thickness {
             middle,
             stretch: mapped(g, "stretch", thickness, &by(|t, _| 1.0 / t / Self::MOST)),
@@ -389,6 +390,32 @@ impl Thickness {
         let back = wave(g, &format!("{name} back"), wide, WaveShape::Triangle, 0.5, -0.25);
         blend(g, name, self.middle, back, self.fold)
     }
+}
+
+/// `beds` under a declared `band_contrast`: the `mean` bed at 0, themselves at 1, and past that
+/// each bed's lightness goes on away from the mean's with its hue kept. Going on past 1 in linear
+/// light instead takes a dark bed below black, which draws as crimson or magenta.
+fn contrasted(g: &mut Graph, beds: LayerId, mean: Color) -> LayerId {
+    declare_number(g, "band_contrast", "Band contrast", 0.0, 2.0, 1.0);
+    let black = solid(g, "no contrast", gray(0.0));
+    // Halved, since a Map reads only 0 to 1.
+    let half = solid(g, "a half", gray(0.5));
+    let contrast = by_param(g, "contrast", black, half, "band_contrast", BlendSpace::Oklch);
+    let up_to_one = remap(g, "contrast to 1", contrast, 0.0, 0.5);
+    let past_one = remap(g, "contrast past 1", contrast, 0.5, 1.0);
+    let mean_bed = solid(g, "mean bed", mean);
+    let faded = blend_linear(g, "faded", mean_bed, beds, up_to_one);
+    let lightness = scaled(g, "bed lightness", beds, 0.0, 1.0);
+    let more = blend(g, "more lightness", black, lightness, past_one);
+    let less = scaled(g, "less lightness", past_one, 0.0, mean.l);
+    let lifted = mix(g, "lifted", faded, more, BlendMode::Add);
+    mix(g, "contrasted", lifted, less, BlendMode::Subtract)
+}
+
+/// The beds' `height` with its distance from `middle` multiplied by [`contrasted`]'s parameter.
+fn relief(g: &mut Graph, height: LayerId, middle: f32) -> LayerId {
+    let flat = solid(g, "flat", gray(middle));
+    by_param(g, "relief", flat, height, "band_contrast", BlendSpace::Oklch)
 }
 
 /// `color` multiplied in linear light by a declared `tint`, white by default.
@@ -2684,10 +2711,13 @@ fn redwall_sandstone(face: Face) -> Graph {
         }
         Face::Floor => cut_across(&mut g, 250, 0.0, 0.2),
     };
-    let beds = profile(&mut g, "beds", bent, 201, 6, 4);
-    let fine = profile(&mut g, "fine", bent, 202, 24, 3);
-
     let edges = [0.33, 0.37, 0.40, 0.44, 0.47, 0.50, 0.53, 0.57, 0.60, 0.64, 0.68];
+    let thickness = Thickness::declared(&mut g, &edges);
+    let bed_profile = profile(&mut g, "bed profile", bent, 201, 6, 4);
+    let beds = thickness.folded(&mut g, "beds", bed_profile);
+    let fine_profile = profile(&mut g, "fine profile", bent, 202, 24, 3);
+    let fine = thickness.stretched(&mut g, "fine", fine_profile);
+
     let deep = oklcha(0.42, 0.085, 33.0, 1.0);
     let brick = oklcha(0.50, 0.100, 37.0, 1.0);
     let terracotta = oklcha(0.56, 0.110, 44.0, 1.0);
@@ -2706,12 +2736,13 @@ fn redwall_sandstone(face: Face) -> Graph {
     let pale_share = scaled(&mut g, "pale share", pale_lines, 0.0, face.calm(0.25));
     let pale = solid(&mut g, "pale", oklcha(0.70, 0.055, 58.0, 1.0));
     let lined = blend(&mut g, "lined", laminated, pale, pale_share);
+    let contrasted = contrasted(&mut g, lined, oklcha(0.52, 0.095, 40.0, 1.0));
 
     let wash = runoff(&mut g, face, 203, 2, 6.0);
     let washed = remap(&mut g, "washed", wash, 0.50, 0.75);
     let wash_share = scaled(&mut g, "wash share", washed, 0.0, face.calm(0.40));
     let stain = solid(&mut g, "stain", oklcha(0.40, 0.090, 32.0, 1.0));
-    let stained = blend(&mut g, "stained", lined, stain, wash_share);
+    let stained = blend(&mut g, "stained", contrasted, stain, wash_share);
     let mottle = g.add_unique("mottle", tiling_fbm(204, 4, 4)).unwrap();
     let (dim, bright) = noisy_pair(oklcha(0.40, 0.080, 35.0, 1.0), oklcha(0.70, 0.070, 50.0, 1.0));
     let patches = mapped(&mut g, "patches", mottle, &[(0.25, dim), (0.75, bright)]);
@@ -2721,7 +2752,9 @@ fn redwall_sandstone(face: Face) -> Graph {
     let (dark_grain, light_grain) = noisy_pair(oklcha(0.38, 0.070, 38.0, 1.0), oklcha(0.74, 0.060, 55.0, 1.0));
     let sand = mapped(&mut g, "sand", grain, &[(0.3, dark_grain), (0.7, light_grain)]);
     let sand_share = solid(&mut g, "sand share", gray(0.25));
-    let color = blend(&mut g, "color", patched, sand, sand_share);
+    let natural = blend(&mut g, "natural", patched, sand, sand_share);
+    let tint = tinted(&mut g, natural);
+    let color = brightened(&mut g, tint);
 
     let roughness = scaled(&mut g, "roughness", grain, 0.86, 0.95);
 
@@ -2733,8 +2766,9 @@ fn redwall_sandstone(face: Face) -> Graph {
     ]);
     let undercut = scaled(&mut g, "undercut", lamina_lines, 0.0, face.calm(0.12));
     let cut = mix(&mut g, "cut", ledges, undercut, BlendMode::Subtract);
+    let relief = relief(&mut g, cut, 0.60);
     let grit = scaled(&mut g, "grit", grain, 0.0, 0.10);
-    let gritty = mix(&mut g, "gritty", cut, grit, BlendMode::Add);
+    let gritty = mix(&mut g, "gritty", relief, grit, BlendMode::Add);
     let pitting = g.add_unique("pitting", tiling_fbm(206, 32, 3)).unwrap();
     let pits = remap(&mut g, "pits", pitting, 0.66, 0.74);
     let pit_depth = scaled(&mut g, "pit depth", pits, 0.0, face.calm(0.15));
@@ -2765,13 +2799,13 @@ fn bright_angel_sandstone(face: Face) -> Graph {
         }
         Face::Floor => cut_across(&mut g, 251, 0.45, 0.2),
     };
-    let thickness = Thickness::declared(&mut g);
+    let edges = [0.34, 0.38, 0.41, 0.44, 0.47, 0.50, 0.53, 0.56, 0.59, 0.62, 0.66];
+    let thickness = Thickness::declared(&mut g, &edges);
     let bed_profile = profile(&mut g, "bed profile", bent, 211, 8, 3);
     let beds = thickness.folded(&mut g, "beds", bed_profile);
     let fine_profile = profile(&mut g, "fine profile", bent, 212, 16, 3);
     let fine = thickness.stretched(&mut g, "fine", fine_profile);
 
-    let edges = [0.34, 0.38, 0.41, 0.44, 0.47, 0.50, 0.53, 0.56, 0.59, 0.62, 0.66];
     let sage = oklcha(0.60, 0.030, 140.0, 1.0);
     let slate = oklcha(0.55, 0.014, 165.0, 1.0);
     let olive = oklcha(0.56, 0.030, 125.0, 1.0);
@@ -2790,9 +2824,7 @@ fn bright_angel_sandstone(face: Face) -> Graph {
     let silt_share = scaled(&mut g, "silt share", silt_lines, 0.0, face.calm(0.25));
     let silt = solid(&mut g, "silt", oklcha(0.72, 0.012, 120.0, 1.0));
     let silted = blend(&mut g, "silted", parted, silt, silt_share);
-    declare_number(&mut g, "band_contrast", "Band contrast", 0.0, 2.0, 1.0);
-    let mean = solid(&mut g, "mean bed", oklcha(0.58, 0.018, 138.0, 1.0));
-    let contrasted = by_param(&mut g, "contrasted", mean, silted, "band_contrast", BlendSpace::LinearSrgb);
+    let contrasted = contrasted(&mut g, silted, oklcha(0.58, 0.018, 138.0, 1.0));
 
     let mottle = g.add_unique("mottle", tiling_fbm(213, 4, 4)).unwrap();
     let (dim, bright) = noisy_pair(oklcha(0.46, 0.020, 140.0, 1.0), oklcha(0.72, 0.012, 130.0, 1.0));
@@ -2821,8 +2853,7 @@ fn bright_angel_sandstone(face: Face) -> Graph {
     ]);
     let split = scaled(&mut g, "split", partings, 0.0, face.calm(0.20));
     let cut = mix(&mut g, "cut", ledges, split, BlendMode::Subtract);
-    let flat = solid(&mut g, "flat", gray(0.60));
-    let relief = by_param(&mut g, "relief", flat, cut, "band_contrast", BlendSpace::Oklch);
+    let relief = relief(&mut g, cut, 0.60);
     let grit = scaled(&mut g, "grit", grain, 0.0, 0.08);
     let gritty = mix(&mut g, "gritty", relief, grit, BlendMode::Add);
     let chipping = g.add_unique("chipping", tiling_fbm(218, 16, 4)).unwrap();
@@ -2851,9 +2882,11 @@ fn muav_limestone(face: Face) -> Graph {
         }
         Face::Floor => cut_across(&mut g, 252, 0.55, 0.2),
     };
-    let beds = profile(&mut g, "beds", bent, 221, 5, 4);
-
     let edges = [0.36, 0.42, 0.47, 0.53, 0.58, 0.64];
+    let thickness = Thickness::declared(&mut g, &edges);
+    let bed_profile = profile(&mut g, "bed profile", bent, 221, 5, 4);
+    let beds = thickness.folded(&mut g, "beds", bed_profile);
+
     let dark = oklcha(0.46, 0.008, 245.0, 1.0);
     let darker = oklcha(0.40, 0.007, 250.0, 1.0);
     let light = oklcha(0.66, 0.006, 235.0, 1.0);
@@ -2872,12 +2905,13 @@ fn muav_limestone(face: Face) -> Graph {
     let parting_share = scaled(&mut g, "parting share", partings, 0.0, face.calm(0.5));
     let parting = solid(&mut g, "parting", oklcha(0.30, 0.008, 250.0, 1.0));
     let parted = blend(&mut g, "parted", mottled, parting, parting_share);
+    let contrasted = contrasted(&mut g, parted, oklcha(0.57, 0.006, 90.0, 1.0));
 
     let wash = runoff(&mut g, face, 223, 2, 6.0);
     let washed = remap(&mut g, "washed", wash, 0.55, 0.80);
     let wash_share = scaled(&mut g, "wash share", washed, 0.0, face.calm(0.15));
     let streak = solid(&mut g, "streak", oklcha(0.76, 0.006, 90.0, 1.0));
-    let streaked = blend(&mut g, "streaked", parted, streak, wash_share);
+    let streaked = blend(&mut g, "streaked", contrasted, streak, wash_share);
     let pitting = g.add_unique("pitting", tiling_fbm(224, 64, 2)).unwrap();
     let pits = remap(&mut g, "pits", pitting, 0.73, 0.78);
     let pit_share = scaled(&mut g, "pit share", pits, 0.0, face.calm(0.25));
@@ -2887,7 +2921,9 @@ fn muav_limestone(face: Face) -> Graph {
     let (dark_grain, light_grain) = noisy_pair(oklcha(0.40, 0.006, 250.0, 1.0), oklcha(0.76, 0.006, 90.0, 1.0));
     let speck = mapped(&mut g, "speck", grain, &[(0.3, dark_grain), (0.7, light_grain)]);
     let speck_share = solid(&mut g, "speck share", gray(0.18));
-    let color = blend(&mut g, "color", pitted, speck, speck_share);
+    let natural = blend(&mut g, "natural", pitted, speck, speck_share);
+    let tint = tinted(&mut g, natural);
+    let color = brightened(&mut g, tint);
 
     let roughness = scaled(&mut g, "roughness", grain, 0.82, 0.93);
 
@@ -2898,8 +2934,9 @@ fn muav_limestone(face: Face) -> Graph {
     let cut = mix(&mut g, "cut", ledges, split, BlendMode::Subtract);
     let knobs = scaled(&mut g, "knobs", blotches, 0.0, face.calm(0.06));
     let knobbly = mix(&mut g, "knobbly", cut, knobs, BlendMode::Add);
+    let relief = relief(&mut g, knobbly, 0.64);
     let pit_depth = scaled(&mut g, "pit depth", pits, 0.0, face.calm(0.25));
-    let dissolved = mix(&mut g, "dissolved", knobbly, pit_depth, BlendMode::Subtract);
+    let dissolved = mix(&mut g, "dissolved", relief, pit_depth, BlendMode::Subtract);
     let grit = scaled(&mut g, "grit", grain, 0.0, 0.05);
     let gritty = mix(&mut g, "gritty", dissolved, grit, BlendMode::Add);
     let chipping = g.add_unique("chipping", tiling_fbm(228, 16, 4)).unwrap();
@@ -3055,3 +3092,4 @@ fn desert_sand(rippled: bool) -> Graph {
         normal: Some(normal),
     })
 }
+
