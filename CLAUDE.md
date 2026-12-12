@@ -335,7 +335,10 @@ a length (or a share of one) and where on its parent it hangs. A bone states no
 literal length. A `Build` is `rig` (default `humanoid`), `scale`, `girth`,
 `belly` and `[lengths]` overriding the file's by name; it is what a skeleton, a
 corpse and the mesh cache remember, and the character editor's sliders are the
-rig's lengths. The humanoid is `rigs/humanoid.toml`, also compiled in
+rig's lengths. Rig files as templates of birdbrain parameters, resolved once per class, and a
+skin generated over hard and soft parts in place of the per-bone meshes are planned in
+[documentation/body-templates.md](documentation/body-templates.md), and moving faces (eyes, jaw,
+lips, lids, face layers, visemes) in [documentation/faces.md](documentation/faces.md). The humanoid is `rigs/humanoid.toml`, also compiled in
 (`rig::humanoid_file`), so `humanoid(build)` works before any pack is read; a
 pack's own copy replaces it through `ClassBuilds`. A rig file is loaded because
 a build names it and checked by building it. The rigs ride in `ClassBuilds`, so

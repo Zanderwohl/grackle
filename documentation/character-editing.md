@@ -241,8 +241,8 @@ What a class is beyond its build and loadout (the picker's portrait taunt, its h
          Animations list shows the borrowed clips after the rig's own, and Save Rig as New sets
          it to the rig copied.
 6. **Later.**
-   - [ ] Skinning across joints.
-   - [ ] Per-bone mesh profiles.
+   - [ ] Skinning across joints, and skin in place of per-bone mesh profiles: planned in
+         [body-templates.md](body-templates.md), with faces in [faces.md](faces.md).
    - [ ] Drag handles on the cones and arcs, editing the stops directly.
 
 ## Characters from props
