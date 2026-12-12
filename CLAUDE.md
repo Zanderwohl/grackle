@@ -672,7 +672,7 @@ on fire and starts no afterburn flames on the body we view, ours or a watched on
 **Keybinds** (`keybind/sheet.rs`: click a binding, press a key, mouse button
 or chord; a modifier let go alone is bound alone; a mouse button is bound
 only when pressed on the prompt, and a press elsewhere stops the wait; Escape
-stops it too; keys are captured from Bevy's input, not egui's) and **Developer** (the log level
+stops it too; keys are captured from Bevy's input, not egui's) and **Developer** (the mouse wheel's and trackpad's scroll speeds in the editors, the log level
 and how many days of logs to keep, in `settings.toml`, the level taking effect at the next launch
 with a note in yellow saying so; how many days to keep downloads, and Delete All Downloads, which
 acts at once; and every pack's `icons/*.svg` in a grid with its name). In Play it is opened from the pause
@@ -1307,7 +1307,7 @@ only a client's own movement is replayed, and nothing replayed reads a box.
 viewports and deliberately *not* the map editor's movement. The gesture is the
 same — **right button drags, the modifier key turns a rotate into a pan, and
 the middle button always pans** (in an ortho view both buttons pan) — so
-a mapper who has learned one has learned the other, but three things differ
+a mapper who has learned one has learned the other, but two things differ
 because a prop is not a map:
 
 - **The perspective view orbits a pivot** rather than turning in place. There
@@ -1317,16 +1317,25 @@ because a prop is not a map:
   pivot rather than by composing rotations, because composing them drifts —
   and a horizon a degree off after ten minutes is worse than one obviously
   wrong.
-- **Zoom is multiplicative**, a constant ratio per notch. A map's step is
-  meters and a prop's is millimeters; an additive step tuned for one is either
-  imperceptible or catastrophic in the other. It is also clamped short of the
-  pivot, because zoom that could reach zero is zoom you cannot come back out
-  of.
-- **The wheel needs no button held**, acting on whatever the pointer is over.
-  In the map editor the same wheel drives other things; here it cannot mean
-  anything else. It is read **once per frame and applied to one camera** — a
-  `MessageReader` has its own cursor, so reading it inside the camera loop
-  would give the first camera every notch and the rest none.
+- **The perspective view zooms toward the pivot**, clamped short of it, because
+  zoom that could reach zero is zoom you cannot come back out of. The map
+  editor's free camera has no pivot and flies along its view instead.
+
+**The wheel is one thing in both editors** ([`src/editor/scroll.rs`](src/editor/scroll.rs)):
+no button held, acting on the view a drag started in, else the one under the
+pointer, and read **once per frame for one camera** — a `MessageReader` has its
+own cursor, so reading it inside a camera loop would give the first camera every
+notch and the rest none. Every step is a constant ratio per notch: of an ortho
+view's scale, of the distance to the prop's pivot, and in the map of the distance
+to the first wall the free camera sees from its front (`distance_ahead`, at least
+2 m, which is what carries it through a wall). With the **Modifier** held a scroll
+changes the free camera's field of view (30°–110°) or moves an ortho view along
+its axis, and that view's label shows the number (`label_views`). In the prop
+editor the ortho views draw what is behind them too, until moved in depth: then
+the view cuts the prop open there, until it is framed, reset or turned to its
+other side. macOS turns Shift and a wheel into a sideways scroll, so `Scroll`
+reads either axis while the modifier is held. Wheel and trackpad have a speed
+each, in Settings → Developer → **Scrolling**.
 
 **Panning carries the pivot with it.** Leave it behind and the next orbit
 swings around a point that is no longer anywhere near what is on screen.

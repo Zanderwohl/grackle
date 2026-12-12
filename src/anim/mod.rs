@@ -16,7 +16,7 @@ pub mod timeline;
 pub mod ui;
 
 use crate::common::keybind::{Action, Actions};
-use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
+use crate::editor::scroll::Scroll;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
@@ -329,7 +329,7 @@ fn follow_the_document(
 fn timeline_input(
     buttons: Res<ButtonInput<MouseButton>>,
     actions: Res<Actions>,
-    mut scrolls: MessageReader<MouseWheel>,
+    mut scroll: Scroll,
     windows: Query<&Window, With<PrimaryWindow>>,
     panels: Res<ui::AnimPanels>,
     anim: Res<AnimEditor>,
@@ -343,13 +343,7 @@ fn timeline_input(
 ) {
     // Read every frame: a `MessageReader` keeps its own cursor, so unread scrolls would all arrive when
     // the pointer came back.
-    let notches: f32 = scrolls
-        .read()
-        .map(|scroll| match scroll.unit {
-            MouseScrollUnit::Line => scroll.y,
-            MouseScrollUnit::Pixel => scroll.y / crate::prop::camera::PIXELS_PER_NOTCH,
-        })
-        .sum();
+    let notches = scroll.notches(false);
 
     let Ok(window) = windows.single() else { return };
     let Some(at) = window.cursor_position() else {

@@ -2,7 +2,6 @@
 //! multiplicative zoom, wheel needs no button. CLAUDE.md, "Getting around",
 //! has the reasons.
 
-use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::prelude::*;
 
 use crate::common::skeleton::{Pose, Skeleton};
@@ -12,6 +11,7 @@ use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use crate::common::app_mode::AppMode;
 use crate::editor::input::{CurrentKeyboardInput, CurrentMouseInput};
 use crate::editor::multicam::{side_rotation, CameraAxis, Multicam, SideFrame};
+use crate::editor::scroll::{self, ratio, Scroll};
 use crate::game::viewmodel::{VIEWMODEL_FOV, VIEWMODEL_NEAR};
 use crate::prop::document::PropEditor;
 use crate::prop::view::{PropBuild, PropSceneSystems};
@@ -28,18 +28,15 @@ const ORBIT_RATE: f32 = 0.006;
 /// Meters panned per pixel, per meter of distance to the pivot.
 const PAN_RATE: f32 = 0.0016;
 
-/// Zoom ratio per notch, about seven percent.
-const ZOOM_PER_NOTCH: f32 = 1.0 / 15.0;
-
-/// A trackpad reports pixels and a wheel lines; without this a trackpad flick
-/// crosses the whole zoom range.
-pub(crate) const PIXELS_PER_NOTCH: f32 = 40.0;
-
 /// Meters from the pivot the perspective camera may be.
 const DISTANCE_RANGE: std::ops::RangeInclusive<f32> = 0.02..=40.0;
 
 /// World units per pixel in the orthographic views.
 const ORTHO_SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.000_02..=0.05;
+
+/// Behind the camera as well as in front, or a side view clips away the near half of the silhouette
+/// it exists to show.
+const UNCUT_NEAR: f32 = -1000.0;
 
 /// Physical pixels assumed across a camera whose viewport is not laid out yet.
 const UNLAID_VIEWPORT_WIDTH: f32 = 600.0;
@@ -115,6 +112,7 @@ impl Plugin for PropCameraPlugin {
                 (
                     preview_the_viewmodel,
                     frame_on_request,
+                    uncut_a_turned_view.before(navigate),
                     navigate.run_if(|preview: Res<ViewmodelPreview>| !preview.on),
                     reset_the_hovered_view,
                 )
@@ -159,9 +157,7 @@ fn frame_one(
             *ORTHO_SCALE_RANGE.start(),
             *ORTHO_SCALE_RANGE.end(),
         );
-        // Behind the camera as well as in front, or a side view clips away the
-        // near half of the silhouette it exists to show.
-        ortho.near = -1000.0;
+        ortho.near = UNCUT_NEAR;
     }
 }
 
@@ -266,7 +262,19 @@ fn reset_the_hovered_view(
     let (center, radius) = subject(build.bounds());
     remember(&mut saved, entity, &transform, &projection);
     frame_one(&mut transform, &mut projection, camera, multicam, center, radius);
+    if let Projection::Perspective(perspective) = &mut *projection {
+        perspective.fov = scroll::FREECAM_FOV;
+    }
     pivot.0 = center;
+}
+
+/// Turned to its other side, a cut view may look away from the whole prop.
+fn uncut_a_turned_view(mut turned: Query<&mut Projection, Changed<Multicam>>) {
+    for mut projection in &mut turned {
+        if let Projection::Orthographic(ortho) = &mut *projection {
+            ortho.near = UNCUT_NEAR;
+        }
+    }
 }
 
 fn navigate(
@@ -274,8 +282,8 @@ fn navigate(
     mouse: Res<CurrentMouseInput>,
     keyboard: Res<CurrentKeyboardInput>,
     mut pivot: ResMut<OrbitPivot>,
-    mut scrolls: MessageReader<MouseWheel>,
-    mut cameras: Query<(Entity, &mut Transform, &mut Projection, &Multicam)>,
+    mut scroll: Scroll,
+    mut cameras: Query<(Entity, &mut Transform, &mut Projection), With<Multicam>>,
 ) {
     let dragging = mouse
         .started_in_camera
@@ -294,30 +302,27 @@ fn navigate(
 
     // Read once, outside the loop: a `MessageReader` has its own cursor, so
     // reading per camera gives the first every notch and the rest none.
-    let notches: f32 = scrolls
-        .read()
-        .map(|scroll| match scroll.unit {
-            MouseScrollUnit::Line => scroll.y,
-            MouseScrollUnit::Pixel => scroll.y / PIXELS_PER_NOTCH,
-        })
-        .sum();
+    let notches = scroll.notches(keyboard.modify);
 
-    for (entity, mut transform, mut projection, multicam) in &mut cameras {
+    for (entity, mut transform, mut projection) in &mut cameras {
         let drag = (dragging == Some(entity)).then_some(mouse.delta_pos).unwrap_or(Vec2::ZERO);
-        let zoom = if mouse.in_camera == Some(entity) { notches } else { 0.0 };
+        let zoom = if mouse.scrolled_view() == Some(entity) { notches } else { 0.0 };
         if drag == Vec2::ZERO && zoom == 0.0 {
             continue;
         }
 
         match &mut *projection {
-            Projection::Perspective(_) => {
-                let _ = multicam;
+            Projection::Perspective(perspective) => {
                 if pan {
                     pan_perspective(&mut transform, &mut pivot, drag);
                 } else {
                     orbit(&mut transform, pivot.0, drag);
                 }
-                dolly(&mut transform, pivot.0, zoom);
+                if keyboard.modify {
+                    scroll::narrow(perspective, zoom);
+                } else {
+                    dolly(&mut transform, pivot.0, zoom);
+                }
             }
             Projection::Orthographic(ortho) => {
                 let scale = ortho.scale;
@@ -326,16 +331,18 @@ fn navigate(
                 transform.translation -= local_x * drag.x * scale;
                 transform.translation += local_y * drag.y * scale;
 
-                ortho.scale = (scale * ratio(zoom))
-                    .clamp(*ORTHO_SCALE_RANGE.start(), *ORTHO_SCALE_RANGE.end());
+                if !keyboard.modify {
+                    ortho.scale = (scale * ratio(zoom))
+                        .clamp(*ORTHO_SCALE_RANGE.start(), *ORTHO_SCALE_RANGE.end());
+                } else if zoom != 0.0 {
+                    scroll::move_in_depth(&mut transform, scale, zoom);
+                    // From here the view cuts the prop open, since nothing else shows its depth.
+                    ortho.near = 0.0;
+                }
             }
             Projection::Custom(_) => {}
         }
     }
-}
-
-fn ratio(notches: f32) -> f32 {
-    (1.0 + ZOOM_PER_NOTCH).powf(-notches)
 }
 
 /// Spherical coordinates rather than composed rotations, which accumulate roll.

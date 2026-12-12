@@ -12,6 +12,9 @@ use bevy::window::{PrimaryWindow, WindowResized};
 use bevy_egui::{egui, EguiPrimaryContextPass, EguiContexts, EguiGlobalSettings, PrimaryEguiContext};
 use bevy_vector_shapes::prelude::*;
 use crate::common::app_mode::AppMode;
+use crate::common::fonts::MonoFont;
+use crate::common::lang::fill_uncached;
+use crate::editor::input::{CurrentKeyboardInput, CurrentMouseInput};
 use crate::common::painter;
 use crate::common::render_layers;
 use crate::tool::room::{Room, VolumeOrder};
@@ -360,6 +363,8 @@ impl Plugin for MulticamPlugin {
                 Update,
                 Self::set_camera_viewports.run_if(crate::common::app_mode::showing_the_viewports),
             )
+            .add_systems(Update, set_the_label_font.run_if(resource_exists_and_changed::<MonoFont>))
+            .add_systems(PostUpdate, label_views.before(bevy::ui::UiSystems::Content).run_if(crate::common::app_mode::showing_the_viewports))
             .add_systems(
                 Update,
                 Self::switch_off.run_if(not(crate::common::app_mode::showing_the_viewports)),
@@ -626,6 +631,67 @@ fn offer_view_toggles(
     }
 }
 
+/// Bevy's built-in font has no degree sign.
+fn set_the_label_font(
+    font: Res<MonoFont>,
+    mut labels: Query<&mut TextFont, Or<(With<ViewLabel>, With<SideName>, With<SpectatingLabel>)>>,
+) {
+    for mut text_font in &mut labels {
+        text_font.font = font.0.clone().into();
+    }
+}
+
+/// Beside a label while the modifier is held over its view, what a scroll changes then: the free
+/// camera's field of view, an ortho view's place along its axis.
+fn label_views(
+    mode: Res<State<AppMode>>,
+    mouse: Res<CurrentMouseInput>,
+    keyboard: Res<CurrentKeyboardInput>,
+    cameras: Query<(&Multicam, &Transform, &Projection)>,
+    mut free: Query<(&ViewLabel, &mut Text), Without<SideName>>,
+    mut sides: Query<(&SideName, &mut Text), Without<ViewLabel>>,
+) {
+    let shown = mouse.scrolled_view().filter(|_| keyboard.modify);
+    let frame = SideFrame::of(*mode.get());
+    let free = free.iter_mut().map(|(label, text)| (label.camera, false, text));
+    let sides = sides.iter_mut().map(|(name, text)| (name.camera, name.flipped, text));
+    for (camera, flipped, mut text) in free.chain(sides) {
+        let Ok((multicam, transform, projection)) = cameras.get(camera) else { continue };
+        let words = view_words(multicam.axis, flipped, (shown == Some(camera)).then_some((transform, projection)), frame);
+        if text.0 != words {
+            text.0 = words;
+        }
+    }
+}
+
+fn view_words(axis: CameraAxis, flipped: bool, detail: Option<(&Transform, &Projection)>, frame: SideFrame) -> String {
+    let name = match side_names(axis) {
+        Some([near, far]) => if flipped { far } else { near },
+        None => get!("viewport.free"),
+    };
+    let Some((transform, projection)) = detail else { return name };
+    let at = transform.translation;
+    let (letter, along) = match axis {
+        CameraAxis::None => {
+            let Projection::Perspective(perspective) = projection else { return name };
+            let degrees = format!("{:.0}", perspective.fov.to_degrees());
+            return fill_uncached("viewport.free_fov", &[("name", &name), ("degrees", &degrees)]);
+        }
+        CameraAxis::X => ("x", at.x),
+        CameraAxis::Y => ("y", at.y),
+        CameraAxis::Z => ("z", at.z),
+    };
+    // A prop is centimeters across, so a tenth of a meter would hardly ever change.
+    let decimals = match frame {
+        SideFrame::Map => 1,
+        SideFrame::Prop => 3,
+    };
+    let unit = 10f32.powi(decimals);
+    // Plus zero, so a hair below it does not read "-0.0".
+    let along = format!("{:.*}", decimals as usize, (along * unit).round() / unit + 0.0);
+    fill_uncached("viewport.side_depth", &[("name", &name), ("axis", letter), ("at", &along)])
+}
+
 /// Top right of each viewport, up only on a client.
 #[derive(Component)]
 struct SpectatingLabel;
@@ -661,7 +727,7 @@ impl MulticamPlugin {
         egui_global_settings.auto_create_primary_context = false;
 
         let perspective = Projection::Perspective(PerspectiveProjection {
-            fov: 120.0,
+            fov: crate::editor::scroll::FREECAM_FOV,
             ..Default::default()
         });
         let orthographic = Projection::Orthographic(OrthographicProjection {
@@ -1165,6 +1231,39 @@ fn draw_rect(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_labels_take_the_font_once_it_is_loaded() {
+        let mut app = App::new();
+        app.add_systems(Update, set_the_label_font.run_if(resource_exists_and_changed::<MonoFont>));
+        let label = app.world_mut().spawn((ViewLabel { camera: Entity::PLACEHOLDER }, Text::default())).id();
+        app.update();
+        let font = Assets::<Font>::default().reserve_handle();
+        app.insert_resource(MonoFont(font.clone()));
+        app.update();
+        assert_eq!(app.world().get::<TextFont>(label).unwrap().font, font.into());
+    }
+
+    /// The label's font has to draw every character a label can hold.
+    #[test]
+    fn the_label_font_has_a_degree_sign() {
+        use skrifa::MetadataProvider;
+        let bytes = std::fs::read("assets/default/fonts/JetBrains_Mono/static/JetBrainsMono-Regular.ttf").unwrap();
+        let font = skrifa::FontRef::from_index(&bytes, 0).unwrap();
+        assert!(font.charmap().map('°').is_some());
+    }
+
+    #[test]
+    fn a_label_tells_what_a_modified_scroll_changes() {
+        let at = Transform::from_xyz(1.26, -0.01, 0.0);
+        let free = Projection::Perspective(PerspectiveProjection { fov: 74.6f32.to_radians(), ..default() });
+        let ortho = Projection::Orthographic(OrthographicProjection::default_3d());
+        assert_eq!(view_words(CameraAxis::None, false, Some((&at, &free)), SideFrame::Map), "Freecam: 75°");
+        assert_eq!(view_words(CameraAxis::None, false, None, SideFrame::Map), "Freecam");
+        assert_eq!(view_words(CameraAxis::X, true, Some((&at, &ortho)), SideFrame::Map), "Back: x = 1.3");
+        assert_eq!(view_words(CameraAxis::Y, false, Some((&at, &ortho)), SideFrame::Map), "Top: y = 0.0");
+        assert_eq!(view_words(CameraAxis::Y, false, Some((&at, &ortho)), SideFrame::Prop), "Top: y = -0.010");
+    }
 
     #[test]
     fn each_ortho_view_flips_to_face_straight_back_with_the_same_up() {

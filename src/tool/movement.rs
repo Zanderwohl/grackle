@@ -1,15 +1,28 @@
  use bevy::app::App;
- use bevy::input::mouse::MouseWheel;
  use bevy::prelude::*;
 use crate::common::app_mode::AppMode;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use bevy_egui::{egui, EguiPrimaryContextPass, EguiContexts};
 use crate::editor::input::{CurrentKeyboardInput, CurrentMouseInput};
+use crate::common::ray::ray_aabb_distance;
+use crate::common::world_surface;
 use crate::editor::multicam::Multicam;
+use crate::editor::scroll::{self, ratio, Scroll};
+use crate::tool::bakes::BakedRoomGeometry;
 use crate::get;
 
 /// Camera flying speed with Shift held.
 const FAST_MULTIPLIER: f32 = 3.0;
+
+/// World units per pixel in the orthographic views.
+const ORTHO_SCALE_RANGE: std::ops::RangeInclusive<f32> = 0.001..=0.1;
+
+/// Meters to what the free camera looks at, as a scroll takes it. The floor is what carries it
+/// through a wall instead of slowing to a stop in front of it.
+const AHEAD_RANGE: std::ops::RangeInclusive<f32> = 2.0..=100.0;
+
+/// Meters, for a map with nothing baked.
+const AHEAD_OF_NOTHING: f32 = 10.0;
 
 pub struct MovementPlugin;
 
@@ -30,12 +43,15 @@ impl MovementPlugin {
         mouse_input: Res<CurrentMouseInput>,
         keyboard_input: Res<CurrentKeyboardInput>,
         mut cameras: Query<(&mut Transform, &mut Projection), With<Multicam>>,
-        mut evr_scroll: MessageReader<MouseWheel>,
+        mut scroll: Scroll,
+        baked: Query<&BakedRoomGeometry>,
     ) {
-        // Drained every frame, whether or not anything is dragging. A reader
-        // only read while dragging hands the first frame of a drag every notch
-        // turned since the last one ended.
-        let scroll: f32 = evr_scroll.read().map(|ev| ev.y).sum();
+        let notches = scroll.notches(keyboard_input.modify);
+        if notches != 0.0
+            && let Some((mut transform, mut projection)) = mouse_input.scrolled_view().and_then(|view| cameras.get_mut(view).ok())
+        {
+            Self::scroll(&mut transform, &mut projection, notches, keyboard_input.modify, &baked);
+        }
 
         let Some(cam_id) = mouse_input.started_in_camera else {
             Self::set_cursor(&mut *cursor_options, CursorGrabMode::None, true);
@@ -50,28 +66,32 @@ impl MovementPlugin {
 
         Self::set_cursor(&mut *cursor_options, CursorGrabMode::Locked, false);
 
-        let Ok((mut transform, mut projection)) = cameras.get_mut(cam_id) else {
+        let Ok((mut transform, projection)) = cameras.get_mut(cam_id) else {
             return;
         };
         let delta = mouse_input.delta_pos;
-        let forward = transform.forward();
-        // Matched through a shared borrow, so only a real zoom marks
-        // `Projection` changed.
         match &*projection {
             Projection::Perspective(_) => {
                 Self::perspective_move(&mut transform, delta, pan, &settings, &keyboard_input);
-
-                transform.translation += forward * settings.perspective_scroll * scroll;
             }
             Projection::Orthographic(ortho) => {
                 Self::ortho_move(&mut transform, delta, ortho, &settings, &keyboard_input);
+            }
+            Projection::Custom(_) => {}
+        }
+    }
 
-                let scale = (ortho.scale - settings.orthographic_scroll * scroll).clamp(0.001, 0.1);
-                if scroll != 0.0 && scale != ortho.scale {
-                    if let Projection::Orthographic(ortho) = &mut *projection {
-                        ortho.scale = scale;
-                    }
-                }
+    fn scroll(transform: &mut Transform, projection: &mut Projection, notches: f32, modify: bool, baked: &Query<&BakedRoomGeometry>) {
+        match projection {
+            Projection::Perspective(perspective) if modify => scroll::narrow(perspective, notches),
+            Projection::Perspective(_) => {
+                let ahead = distance_ahead(Ray3d::new(transform.translation, transform.forward()), baked.iter());
+                let forward = transform.forward();
+                transform.translation += forward * ahead * (1.0 - ratio(notches));
+            }
+            Projection::Orthographic(ortho) if modify => scroll::move_in_depth(transform, ortho.scale, notches),
+            Projection::Orthographic(ortho) => {
+                ortho.scale = (ortho.scale * ratio(notches)).clamp(*ORTHO_SCALE_RANGE.start(), *ORTHO_SCALE_RANGE.end());
             }
             Projection::Custom(_) => {}
         }
@@ -150,12 +170,27 @@ impl MovementPlugin {
             ui.add(egui::Slider::new(&mut settings.perspective_pan, 0.0..=1.0).text(get!("debug.movement.perspective.pan")));
             ui.add(egui::Slider::new(&mut settings.perspective_rotate, 0.0..=0.1).text(get!("debug.movement.perspective.rotate")));
             ui.add(egui::Slider::new(&mut settings.perspective_speed, 0.0..=10.0).text(get!("debug.movement.perspective.speed")));
-            ui.add(egui::Slider::new(&mut settings.perspective_scroll, 0.0..=1.0).text(get!("debug.movement.perspective.scroll")));
-
-            ui.heading(get!("debug.movement.orthographic.title"));
-            ui.add(egui::Slider::new(&mut settings.orthographic_scroll, 0.0..=1.0).text(get!("debug.movement.orthographic.scroll")));
         });
     }
+}
+
+/// Meters to the first wall seen from its front, else to the middle of the map.
+fn distance_ahead<'a>(ray: Ray3d, baked: impl Iterator<Item = &'a BakedRoomGeometry> + Clone) -> f32 {
+    let wall = world_surface::ray_from_inside(
+        baked
+            .clone()
+            .filter(|room| room.bounds.is_some_and(|(min, max)| ray_aabb_distance(&ray, min, max).is_some()))
+            .flat_map(|room| &room.faces),
+        &ray,
+    );
+    let middle = || {
+        let (min, max) = baked.filter_map(|room| room.bounds).reduce(|(min, max), (a, b)| (min.min(a), max.max(b)))?;
+        Some(ray.origin.distance((min + max) / 2.0))
+    };
+    wall.map(|(distance, _)| distance)
+        .or_else(middle)
+        .unwrap_or(AHEAD_OF_NOTHING)
+        .clamp(*AHEAD_RANGE.start(), *AHEAD_RANGE.end())
 }
 
 #[derive(Resource)]
@@ -164,9 +199,7 @@ pub struct MovementSettings {
     perspective_pan: f32,
     perspective_rotate: f32,
     perspective_speed: f32,
-    perspective_scroll: f32,
     orthographic_speed: f32,
-    orthographic_scroll: f32,
 }
 
 impl Default for MovementSettings {
@@ -176,9 +209,7 @@ impl Default for MovementSettings {
             perspective_pan: 0.1,
             perspective_rotate: 0.01,
             perspective_speed: 0.2,
-            perspective_scroll: 0.5,
             orthographic_speed: 0.2,
-            orthographic_scroll: 0.01,
         }
     }
 }
@@ -188,6 +219,7 @@ mod tests {
     use super::*;
     use bevy::ecs::schedule::Schedule;
     use crate::editor::multicam::CameraAxis;
+    use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 
     #[derive(Resource, Default)]
     struct CursorChanged(bool);
@@ -268,6 +300,72 @@ mod tests {
         // Holding the drag is not a second grab.
         schedule.run(&mut world);
         assert!(!world.resource::<CursorChanged>().0);
+    }
+
+    /// The camera after scrolling `notches` over it, with no button held.
+    fn scrolled(projection: Projection, notches: f32, modify: bool) -> (Transform, Projection) {
+        let (mut world, mut schedule, camera) = setup();
+        *world.get_mut::<Projection>(camera).unwrap() = projection;
+        world.resource_mut::<CurrentMouseInput>().in_camera = Some(camera);
+        world.resource_mut::<CurrentKeyboardInput>().modify = modify;
+        world.write_message(MouseWheel {
+            unit: MouseScrollUnit::Line,
+            x: 0.0,
+            y: notches,
+            window: Entity::PLACEHOLDER,
+            phase: bevy::input::touch::TouchPhase::Moved,
+        });
+        schedule.run(&mut world);
+        (*world.get::<Transform>(camera).unwrap(), world.get::<Projection>(camera).unwrap().clone())
+    }
+
+    fn ortho(scale: f32) -> Projection {
+        Projection::Orthographic(OrthographicProjection { scale, ..OrthographicProjection::default_3d() })
+    }
+
+    fn scale_of(projection: &Projection) -> f32 {
+        let Projection::Orthographic(ortho) = projection else { panic!("not an ortho view") };
+        ortho.scale
+    }
+
+    #[test]
+    fn a_notch_zooms_an_ortho_view_by_the_same_share_at_any_scale() {
+        let share = |scale: f32| scale_of(&scrolled(ortho(scale), 1.0, false).1) / scale;
+        assert!((share(0.05) - share(0.002)).abs() < 1e-4);
+        assert!(share(0.05) < 1.0);
+    }
+
+    #[test]
+    fn the_modifier_moves_an_ortho_view_in_depth_and_leaves_its_scale() {
+        let (at, projection) = scrolled(ortho(0.01), 1.0, true);
+        assert!(at.translation.z < 0.0 && at.translation.truncate() == Vec2::ZERO);
+        assert_eq!(scale_of(&projection), 0.01);
+        let (closer, _) = scrolled(ortho(0.001), 1.0, true);
+        assert!(closer.translation.z > at.translation.z, "a closer view should take shorter steps");
+    }
+
+    #[test]
+    fn the_modifier_narrows_the_free_camera_without_moving_it() {
+        let before = PerspectiveProjection::default().fov;
+        let (at, projection) = scrolled(Projection::Perspective(PerspectiveProjection::default()), 1.0, true);
+        assert_eq!(at.translation, Vec3::ZERO);
+        let Projection::Perspective(after) = projection else { panic!("not the free camera") };
+        assert!(after.fov < before);
+        let (moved, _) = scrolled(Projection::Perspective(PerspectiveProjection::default()), 1.0, false);
+        assert!(moved.translation.z < 0.0);
+    }
+
+    /// Fails if a wall seen from behind, which is not drawn, sets the speed.
+    #[test]
+    fn the_free_camera_is_paced_by_the_wall_it_sees() {
+        let room = crate::tool::room::Room::new(Vec3::ZERO, Vec3::splat(20.0));
+        let faces = world_surface::of_rooms(std::slice::from_ref(&room));
+        let baked = BakedRoomGeometry { room: Entity::PLACEHOLDER, faces_hash: 0, bounds: Some(room.bounds()), air: None, faces };
+        let ahead = |z: f32| distance_ahead(Ray3d::new(Vec3::new(10.3, 10.2, z), Dir3::NEG_Z), std::iter::once(&baked));
+        assert!((ahead(15.0) - 15.0).abs() < 1e-3);
+        assert!((ahead(30.0) - 30.0).abs() < 1e-3);
+        assert_eq!(ahead(0.5), *AHEAD_RANGE.start());
+        assert_eq!(distance_ahead(Ray3d::new(Vec3::ZERO, Dir3::NEG_Z), std::iter::empty::<&BakedRoomGeometry>()), AHEAD_OF_NOTHING);
     }
 
     fn drag_with(button: MouseButton) -> Transform {

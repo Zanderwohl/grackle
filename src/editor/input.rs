@@ -149,6 +149,12 @@ impl CurrentKeyboardInput {
 const CLICK_SLOP: f32 = 4.0;
 
 impl CurrentMouseInput {
+    /// The view a scroll acts on: the one a drag started in, since a drag may leave it, else the
+    /// one under the pointer.
+    pub fn scrolled_view(&self) -> Option<Entity> {
+        self.pressed.and(self.started_in_camera).or(self.in_camera)
+    }
+
     /// `button` was released this frame without having been dragged.
     pub fn clicked(&self, button: MouseButton) -> bool {
         self.released == Some(button) && self.travel <= CLICK_SLOP

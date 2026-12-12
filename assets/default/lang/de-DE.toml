@@ -32,9 +32,6 @@ perspective.title = "Perspektivkamera-Einstellungen"
 perspective.pan = "Perspektivkamera-Schwenkfaktor"
 perspective.rotate = "Perspektivkamera-Rotationsfaktor"
 perspective.speed = "Perspektivkamera-Geschwindigkeit"
-perspective.scroll = "Perspektivkamera-Scroll-Geschwindigkeit"
-orthographic.title = "Orthografische Kamera-Einstellungen"
-orthographic.scroll = "Orthografische Kamera-Scroll-Geschwindigkeit"
 
 [tools]
 title = "Werkzeuge"

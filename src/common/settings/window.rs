@@ -508,6 +508,20 @@ impl SettingsWindow {
             ui.end_row();
         });
         ui.add_space(15.0);
+        ui.heading(get!("settings.developer.scrolling"));
+        ui.add_space(5.0);
+        egui::Grid::new("settings_scrolling").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
+            for (label, speed) in [
+                (get!("settings.developer.wheel_speed"), &mut self.draft.wheel_speed),
+                (get!("settings.developer.trackpad_speed"), &mut self.draft.trackpad_speed),
+            ] {
+                ui.label(label);
+                // Logarithmic, so half and double speed are as far from the middle as each other.
+                ui.add(egui::Slider::new(speed, super::SCROLL_SPEED_RANGE).logarithmic(true).suffix("%"));
+                ui.end_row();
+            }
+        });
+        ui.add_space(15.0);
         ui.heading(get!("settings.developer.logging"));
         ui.add_space(5.0);
         egui::Grid::new("settings_logging").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
