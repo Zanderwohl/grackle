@@ -312,19 +312,83 @@ fn declare_number(g: &mut Graph, name: &str, description: &str, min: f32, max: f
         .unwrap();
 }
 
-/// `x` times `param`. A Blend's factor is not clamped, so a value past 1 scales up.
+/// `x` times `param`.
 fn times_param(g: &mut Graph, name: &str, zero: LayerId, x: LayerId, param: &str) -> LayerId {
-    g.add_unique(
-        name,
-        LayerKind::Mix(Mix {
-            a: Some(zero),
-            b: Some(x),
-            mode: BlendMode::Blend,
-            factor: ScalarInput::Param(param.into()),
-            space: BlendSpace::Oklch,
-        }),
-    )
-    .unwrap()
+    by_param(g, name, zero, x, param, BlendSpace::Oklch)
+}
+
+/// `a` where `param` is 0 and `b` where it is 1. A Blend's factor is not clamped, so past 1 it goes
+/// on beyond `b`.
+fn by_param(g: &mut Graph, name: &str, a: LayerId, b: LayerId, param: &str, space: BlendSpace) -> LayerId {
+    let factor = ScalarInput::Param(param.into());
+    g.add_unique(name, LayerKind::Mix(Mix { a: Some(a), b: Some(b), mode: BlendMode::Blend, factor, space })).unwrap()
+}
+
+/// `x` with its distance from `middle` multiplied by `most` times `by`'s L.
+fn spread(g: &mut Graph, name: &str, middle: LayerId, x: LayerId, most: f32, by: LayerId) -> LayerId {
+    let furthest = g
+        .add_unique(
+            format!("{name} furthest"),
+            LayerKind::Mix(Mix {
+                a: Some(middle),
+                b: Some(x),
+                mode: BlendMode::Blend,
+                factor: ScalarInput::Const(most),
+                space: BlendSpace::Oklch,
+            }),
+        )
+        .unwrap();
+    blend(g, name, middle, furthest, by)
+}
+
+/// Bed profiles whose beds are the declared `band_thickness` times as thick. The profile is
+/// stretched about its middle by the inverse, so it crosses more bed edges or fewer, which needs
+/// no change of frequency and so still tiles.
+struct Thickness {
+    middle: LayerId,
+    /// The stretch, as a share of [`Thickness::MOST`].
+    stretch: LayerId,
+    /// The stretch before the fold, as a share of [`Thickness::MOST_FOLDED`].
+    into_fold: LayerId,
+    fold: LayerId,
+}
+
+impl Thickness {
+    const MOST: f32 = 2.0;
+    const MOST_FOLDED: f32 = 5.6;
+    /// Thickness, then how much of the profile's range it is folded back into: all of it at 1 and
+    /// over, and below that the part the bed edges are in, or a stretched profile would lie mostly
+    /// past the last edge in one thick bed.
+    const FOLDS: [(f32, f32); 7] =
+        [(0.5, 0.36), (0.625, 0.36), (0.75, 0.40), (0.875, 0.65), (1.0, 1.0), (1.4, 1.0), (2.0, 1.0)];
+
+    fn declared(g: &mut Graph) -> Self {
+        declare_number(g, "band_thickness", "Band thickness", 0.5, 2.0, 1.0);
+        let middle = solid(g, "middle", gray(0.5));
+        let none = solid(g, "no thickness", gray(0.0));
+        // Quartered, since a Map reads only 0 to 1.
+        let quarter = solid(g, "a quarter", gray(0.25));
+        let thickness = by_param(g, "thickness", none, quarter, "band_thickness", BlendSpace::Oklch);
+        let by = |of: fn(f32, f32) -> f32| Self::FOLDS.map(|(t, fold)| (t / 4.0, gray(of(t, fold))));
+        Thickness {
+            middle,
+            stretch: mapped(g, "stretch", thickness, &by(|t, _| 1.0 / t / Self::MOST)),
+            into_fold: mapped(g, "into fold", thickness, &by(|t, fold| 1.0 / t / fold / Self::MOST_FOLDED)),
+            fold: mapped(g, "fold", thickness, &by(|_, fold| fold)),
+        }
+    }
+
+    /// For lines that repeat over the profile, which never run out.
+    fn stretched(&self, g: &mut Graph, name: &str, profile: LayerId) -> LayerId {
+        spread(g, name, self.middle, profile, Self::MOST, self.stretch)
+    }
+
+    fn folded(&self, g: &mut Graph, name: &str, profile: LayerId) -> LayerId {
+        let wide = spread(g, &format!("{name} wide"), self.middle, profile, Self::MOST_FOLDED, self.into_fold);
+        // Itself over 0 to 1, and reflected at either end.
+        let back = wave(g, &format!("{name} back"), wide, WaveShape::Triangle, 0.5, -0.25);
+        blend(g, name, self.middle, back, self.fold)
+    }
 }
 
 /// `color` multiplied in linear light by a declared `tint`, white by default.
@@ -347,17 +411,7 @@ fn tinted(g: &mut Graph, color: LayerId) -> LayerId {
 fn brightened(g: &mut Graph, color: LayerId) -> LayerId {
     declare_number(g, "brightness", "Brightness", 0.5, 1.5, 1.0);
     let black = solid(g, "black", gray(0.0));
-    g.add_unique(
-        "brightened",
-        LayerKind::Mix(Mix {
-            a: Some(black),
-            b: Some(color),
-            mode: BlendMode::Blend,
-            factor: ScalarInput::Param("brightness".into()),
-            space: BlendSpace::LinearSrgb,
-        }),
-    )
-    .unwrap()
+    by_param(g, "brightened", black, color, "brightness", BlendSpace::LinearSrgb)
 }
 
 /// Sets the output and lays every layer out left to right by depth.
@@ -2711,8 +2765,11 @@ fn bright_angel_sandstone(face: Face) -> Graph {
         }
         Face::Floor => cut_across(&mut g, 251, 0.45, 0.2),
     };
-    let beds = profile(&mut g, "beds", bent, 211, 8, 3);
-    let fine = profile(&mut g, "fine", bent, 212, 16, 3);
+    let thickness = Thickness::declared(&mut g);
+    let bed_profile = profile(&mut g, "bed profile", bent, 211, 8, 3);
+    let beds = thickness.folded(&mut g, "beds", bed_profile);
+    let fine_profile = profile(&mut g, "fine profile", bent, 212, 16, 3);
+    let fine = thickness.stretched(&mut g, "fine", fine_profile);
 
     let edges = [0.34, 0.38, 0.41, 0.44, 0.47, 0.50, 0.53, 0.56, 0.59, 0.62, 0.66];
     let sage = oklcha(0.60, 0.030, 140.0, 1.0);
@@ -2733,12 +2790,15 @@ fn bright_angel_sandstone(face: Face) -> Graph {
     let silt_share = scaled(&mut g, "silt share", silt_lines, 0.0, face.calm(0.25));
     let silt = solid(&mut g, "silt", oklcha(0.72, 0.012, 120.0, 1.0));
     let silted = blend(&mut g, "silted", parted, silt, silt_share);
+    declare_number(&mut g, "band_contrast", "Band contrast", 0.0, 2.0, 1.0);
+    let mean = solid(&mut g, "mean bed", oklcha(0.58, 0.018, 138.0, 1.0));
+    let contrasted = by_param(&mut g, "contrasted", mean, silted, "band_contrast", BlendSpace::LinearSrgb);
 
     let mottle = g.add_unique("mottle", tiling_fbm(213, 4, 4)).unwrap();
     let (dim, bright) = noisy_pair(oklcha(0.46, 0.020, 140.0, 1.0), oklcha(0.72, 0.012, 130.0, 1.0));
     let patches = mapped(&mut g, "patches", mottle, &[(0.25, dim), (0.75, bright)]);
     let patch_share = solid(&mut g, "patch share", gray(face.calm(0.30)));
-    let patched = blend(&mut g, "patched", silted, patches, patch_share);
+    let patched = blend(&mut g, "patched", contrasted, patches, patch_share);
     let wash = runoff(&mut g, face, 214, 4, 8.0);
     let washed = remap(&mut g, "washed", wash, 0.55, 0.78);
     let wash_share = scaled(&mut g, "wash share", washed, 0.0, face.calm(0.25));
@@ -2761,8 +2821,10 @@ fn bright_angel_sandstone(face: Face) -> Graph {
     ]);
     let split = scaled(&mut g, "split", partings, 0.0, face.calm(0.20));
     let cut = mix(&mut g, "cut", ledges, split, BlendMode::Subtract);
+    let flat = solid(&mut g, "flat", gray(0.60));
+    let relief = by_param(&mut g, "relief", flat, cut, "band_contrast", BlendSpace::Oklch);
     let grit = scaled(&mut g, "grit", grain, 0.0, 0.08);
-    let gritty = mix(&mut g, "gritty", cut, grit, BlendMode::Add);
+    let gritty = mix(&mut g, "gritty", relief, grit, BlendMode::Add);
     let chipping = g.add_unique("chipping", tiling_fbm(218, 16, 4)).unwrap();
     let chips = scaled(&mut g, "chips", chipping, 0.0, face.calm(0.15));
     let height = mix(&mut g, "height", gritty, chips, BlendMode::Add);

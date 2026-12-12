@@ -2443,7 +2443,9 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
   a new kind of thing drawing such a material is listed there. Joining waits for the library's
   queue to empty, since the manifest lists materials only by file. A label is
   `editor.material_picker.params.{name}`, else the graph's description. A role's own values are the ones a slot naming it draws with. The shipped params:
-  `tint` and `brightness` on the Bright Angel shale (`bright_angel_sandstone`, wall and floor),
+  `tint`, `brightness`, `band_contrast` (0 to 2: the beds' color and relief about their mean, 0
+  plain rock) and `band_thickness` (0.5 to 2 times as thick) on the Bright Angel shale
+  (`bright_angel_sandstone`, wall and floor),
   `brightness` on `desert_sand`, `desert_stripes` and `dirt_path`, `wear` on
   `hardwood_floor_worn` (1 by default, 0 is the fresh floor) and on every vinyl tile floor (0 by
   default; `vinyl_wear`: dulled wax and a yellow film along the traffic, black heel marks, dirt

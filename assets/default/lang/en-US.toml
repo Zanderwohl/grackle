@@ -2266,6 +2266,8 @@ role_named = "{ name } (role)"
 reset = "Reset"
 
 [editor.material_picker.params]
+band_contrast = "Band contrast"
+band_thickness = "Band thickness"
 brightness = "Brightness"
 tint = "Tint"
 wear = "Wear"
