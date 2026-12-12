@@ -182,12 +182,18 @@ fn variables_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option
     Some(Box::new(crate::editor::variables::Variables::default().with_row("v0", "0")))
 }
 
+/// As [`variables_build`].
+fn material_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
+    Some(Box::<crate::editor::map_material::MapMaterial>::default())
+}
+
 fn retarget_build(_: &Tools, _: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
     None
 }
 
 pub const ENTRIES: &[MapEntry] = &[
     MapEntry { tool: Tools::Variables, steps: &[], place: anywhere, build: variables_build, preview: nothing },
+    MapEntry { tool: Tools::Material, steps: &[], place: anywhere, build: material_build, preview: nothing },
     point_entry::<crate::editor::global_point::GlobalPoint>(),
     point_entry::<crate::editor::grackle_point_light::GracklePointLight>(),
     point_entry::<crate::editor::spawn_point::SpawnPoint>(),

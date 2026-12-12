@@ -120,6 +120,8 @@ pub struct MaterialLibrary {
     baking: Option<(MaterialRef, Task<Baked>)>,
     /// The bake in flight was forgotten while it ran, so it lands as nothing and is asked again.
     stale: bool,
+    /// Materials an open picker shows, which [`evict_unwanted_bakes`] keeps.
+    pub(super) previewed: std::collections::HashSet<MaterialRef>,
     /// Bumped by forgetting, so what read a material's file reads it again after a save.
     generation: u64,
 }
@@ -303,12 +305,12 @@ pub fn evict_unwanted_bakes(
     if !library.queue.iter().any(with_values) && !library.entries.keys().any(with_values) {
         return;
     }
-    let mut wanted: std::collections::HashSet<MaterialRef> = std::collections::HashSet::new();
+    let mut wanted = library.previewed.clone();
     for (surfaces, side) in &rooms {
         wanted.extend(palette.paint_slots(Some(surfaces), side.copied()).into_iter().flatten().filter(|key| with_values(key)).cloned());
     }
     for (spec, side) in &stamps {
-        let paint = spec.material.as_ref().and_then(|paint| palette.resolve(paint, side.copied()));
+        let paint = spec.material.as_ref().and_then(|paint| palette.resolve(paint, side.copied(), &spec.defined));
         wanted.extend(paint.filter(|key| with_values(key)).cloned());
     }
     if let Some(surfaces) = &surfaces {

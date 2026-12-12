@@ -108,6 +108,16 @@ Built so far: the world position. A number parameter on a map may be an expressi
 ([`src/common/varied.rs`](../src/common/varied.rs)). The inputs above can join as more names an
 expression reads.
 
+### Materials as features
+
+A map's **Material** feature holds a pack material and values for its parameters, expressions
+included. Features below it pick it by its name and take those values; they have none of their own to
+set. A name that is also a pack material's or a role's is shadowed below the feature and left alone
+above it, so an existing map can be repainted by adding one feature and moving it up or down the list.
+
+A definition is based on a pack's material, never on another definition or a role, so a lookup is one
+step and cannot loop.
+
 ### A map ships as its blueprint; the bake is a cache
 
 There is **no compiled map file**. What it was for, and where that went:
@@ -252,6 +262,7 @@ faces for it, and the material side should not need to know it exists.
 - [x] World position as an input: parameters that are expressions of `x`, `y`, `z`
 - [ ] Geometry inputs as vertex attributes; clean/worn blend
 - [ ] `Paint` feature: a box and a material, timeline-ordered
+- [x] Materials as features: a material and its values set once, named by the features below it
 - [x] Roles and the palette in `MapMetadata`; a room slot's role resolved by `Side`
 - [x] Editing the palette in the Metadata panel, undoable with the map
 - [ ] Decals anchored to features

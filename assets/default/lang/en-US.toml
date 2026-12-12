@@ -71,6 +71,7 @@ perspective.speed = "Perspective camera speed"
 title = "Tools"
 select = "Select"
 variables = "Variables"
+material = "Material"
 point = "Point"
 point_light = "Point Light"
 spawn_point = "Spawn Point"
@@ -562,6 +563,9 @@ title = "Variables"
 bad_name = "{ name } is not a name a variable can have, so it defines nothing."
 blocked = "Reads { name }, which has a problem."
 reads_later = "Reads { name }, which is defined further down the list."
+
+[editor.features.material]
+title = "Material"
 
 [editor.features.path_texture]
 title = "Path Texture"
@@ -2263,6 +2267,8 @@ no_preview = "[No preview]"
 plain = "Default"
 role = "Role"
 role_named = "{ name } (role)"
+feature_named = "{ name } (feature, from { material })"
+feature_plain = "{ name } (feature)"
 reset = "Reset"
 
 [editor.material_picker.params]

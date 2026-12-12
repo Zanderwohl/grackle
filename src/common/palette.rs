@@ -13,6 +13,7 @@ use std::sync::LazyLock;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::common::map_materials::MapMaterials;
 use crate::common::material_ref::MaterialRef;
 use crate::common::team::{Side, Team};
 use crate::editor::map_metadata::MapMetadata;
@@ -114,18 +115,23 @@ impl Palette {
         self.roles.contains_key(name) || BUILT_IN.contains_key(name)
     }
 
-    /// `paint` itself, unless it is a role: then the role's material for `side`, with the role's
-    /// values. `None` draws the slot's default.
-    pub fn resolve<'a>(&'a self, paint: &'a MaterialRef, side: Option<Side>) -> Option<&'a MaterialRef> {
+    /// What `defined` gives for `paint`'s name, with the definition's values. Else a role's material
+    /// for `side`, which may itself be defined, with the role's values. Else `paint` itself. `None`
+    /// draws the slot's default.
+    pub fn resolve<'a>(&'a self, paint: &'a MaterialRef, side: Option<Side>, defined: &'a MapMaterials) -> Option<&'a MaterialRef> {
         let name = paint.name.as_str();
+        if let Some(definition) = defined.get(name) {
+            return definition.as_ref();
+        }
         let Some(role) = self.roles.get(name).or_else(|| BUILT_IN.get(name)) else { return Some(paint) };
-        side.and_then(|Side(team)| role.sides.get(&team)).or(role.unsided.as_ref())
+        let paint = side.and_then(|Side(team)| role.sides.get(&team)).or(role.unsided.as_ref())?;
+        defined.get(&paint.name).map_or(Some(paint), Option::as_ref)
     }
 
     /// What a room's slot is painted with. The one resolution: drawing it and baking its light
     /// both ask this.
     pub fn paint<'a>(&'a self, surfaces: &'a RoomSurfaces, slot: RoomSlot, side: Option<Side>) -> Option<&'a MaterialRef> {
-        self.resolve(surfaces.of(slot)?, side)
+        self.resolve(surfaces.of(slot)?, side, &surfaces.defined)
     }
 
     /// In [`RoomSlot::ALL`] order.
@@ -148,7 +154,7 @@ mod tests {
 
     fn name_of(palette: &Palette, name: &str, side: Option<Side>) -> Option<String> {
         let paint = MaterialRef::named(name);
-        palette.resolve(&paint, side).map(|found| found.name.clone())
+        palette.resolve(&paint, side, &MapMaterials::default()).map(|found| found.name.clone())
     }
 
     fn spawn_walls() -> Palette {
@@ -243,6 +249,22 @@ mod tests {
         assert_eq!(palette.may_name_a_role("plaster", is_material), Err(RoleNameRefused::Material));
         assert_eq!(palette.may_name_a_role("spawn_walls", is_material), Err(RoleNameRefused::Taken));
         assert_eq!(palette.may_name_a_role("team_plaster", is_material), Ok(()));
+    }
+
+    /// Breaks if a definition does not win over a role, or a role's own material skips the lookup.
+    #[test]
+    fn a_definition_shadows_a_role_and_what_a_role_paints_with() {
+        let palette = spawn_walls();
+        let mut defined = MapMaterials::default();
+        defined.define("plaster_red", Some("brick".into()));
+        let paint = MaterialRef::named("spawn_walls");
+        let name = |defined: &MapMaterials, team| palette.resolve(&paint, Some(Side(team)), defined).map(|found| found.name.clone());
+        assert_eq!(name(&defined, Team::Red).as_deref(), Some("brick"));
+        assert_eq!(name(&defined, Team::Blue).as_deref(), Some("plaster_blue"));
+        defined.define("spawn_walls", Some("concrete".into()));
+        assert_eq!(name(&defined, Team::Red).as_deref(), Some("concrete"));
+        defined.define("spawn_walls", None);
+        assert_eq!(name(&defined, Team::Red), None, "the slot's default");
     }
 
     #[test]

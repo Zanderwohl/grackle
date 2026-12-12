@@ -2464,6 +2464,18 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
   is a plain number. Text, tuples and random functions are refused, and the map's variables are not
   read. A prop draws one that reads a position at the default. A new birdbrain function is a case in
   `varied.wesl` and in `the_shader_agrees_with_birdbrain`, which runs each on the GPU.
+- **A Material feature** (`MapMaterial`, [`src/editor/map_material.rs`](src/editor/map_material.rs), beside
+  Variables in the toolbar) sets a pack material's parameters once, under the feature's own name, for
+  the features below it to pick. Its name may be a pack material's or a role's, which it then shadows
+  for the features below it only, a role's own materials included; it is always based on a pack's
+  material, so one shadowing `brick` may be based on `brick`. Values stored on a consumer do not
+  count, and its parameter fields are hidden. The picker offers only those above the feature being
+  edited, outlined in orange. `FeatureTimeline::hand_out_materials`, run by `sync_entities` after any
+  change, copies what is defined above each painted feature into its `defined_above`
+  (`RoomSurfaces::defined`, `PathTextureSpec::defined`, not saved), which `Palette::resolve` reads
+  first, so an edit repaints and never rebuilds a room. A new feature that draws a material answers
+  `painted`, `painted_mut`, `defined_above` and `defined_above_mut`. Renaming one carries into what is
+  painted with it, and it stays above those in the list.
 - **Not sent to clients.** Materials are pack content like props, but nothing
   syncs them yet; a client without the file draws that slot as the default.
 
@@ -4374,8 +4386,8 @@ deserialized, so a path off the wire never leaves a pack) and the BLAKE3 hash of
 files with one path and different hashes are different resources. `closure` walks what each file
 names from `match_roots(map)` — the map, the tables, every weapon file and the top-level clips —
 into a `Manifest`, reading names through the loader that owns each format: a feature answers
-`FeatureTrait::resources_named`, so **a feature that names a pack file must list it there**, or
-it is not sent. A role brings every material it paints with. `HashIndex` (`cache/hashes.bin`)
+`FeatureTrait::resources_named`, so **a feature that names a pack file must list it there**
+(a material it is painted with in `painted` instead), or it is not sent. A role brings every material it paints with. `HashIndex` (`cache/hashes.bin`)
 keeps each local file's hash by size and modified time.
 
 **The server's files are a pack in `Assets`** (stage 2): a `SessionPack` — a manifest over the
@@ -5127,7 +5139,7 @@ The core abstraction is `FeatureTrait` in
 [`src/editor/editable.rs`](src/editor/editable.rs) — a `#[typetag::serde]`
 trait object. Implementors today: `GlobalPoint`, `GracklePointLight`,
 `EditorRoom`, `FootprintRoom`, `FootprintBlock`, `EditorTrigger`, `EditorBlock`, `EditorStairs`, `SpawnPoint`, `SpectatorCamera`, `EditorDecal`, `Prop`, `WeaponPickup`,
-`AnimationDisplay`, `AnimationGrid`, `PathWalkers`, `Mirror` and `EditorPath`.
+`AnimationDisplay`, `AnimationGrid`, `PathWalkers`, `Mirror`, `MapMaterial` and `EditorPath`.
 
 A feature does not store bare coordinates. It stores `PointRef`s, each three
 axes, absolute or relative, and an optional **base**: an expression reading

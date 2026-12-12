@@ -76,12 +76,14 @@ pub struct Choice {
     pub tooltip: Option<String>,
     /// Drawn white on gray when there is no preview; `None` is the "[No preview]" stand-in.
     pub placeholder: Option<String>,
+    /// Drawn round the tile.
+    pub outline: Option<egui::Color32>,
 }
 
 impl Choice {
     pub fn named(name: impl Into<String>) -> Self {
         let name = name.into();
-        Self { label: name.clone(), name, preview: None, tint: None, badge: None, tooltip: None, placeholder: None }
+        Self { label: name.clone(), name, preview: None, tint: None, badge: None, tooltip: None, placeholder: None, outline: None }
     }
 }
 
@@ -93,7 +95,19 @@ pub fn picker_button(
     current: Option<&str>,
     plain: Option<&str>,
 ) -> Option<Option<String>> {
-    picker(ui, kind, current, plain, None)
+    picker(ui, kind, current, plain, None, Vec::new())
+}
+
+/// [`picker_button`], offering `own` first: choices only this button has. One shadows a published
+/// choice of the same name.
+pub fn picker_button_with(
+    ui: &mut egui::Ui,
+    kind: PickerKind,
+    current: Option<&str>,
+    plain: Option<&str>,
+    own: Vec<Choice>,
+) -> Option<Option<String>> {
+    picker(ui, kind, current, plain, None, own)
 }
 
 /// [`picker_button`], labeling a `current` that names no choice `missing` rather than by its name,
@@ -105,7 +119,7 @@ pub fn picker_button_or_missing(
     plain: Option<&str>,
     missing: &str,
 ) -> Option<Option<String>> {
-    picker(ui, kind, current, plain, Some(missing))
+    picker(ui, kind, current, plain, Some(missing), Vec::new())
 }
 
 fn picker(
@@ -114,8 +128,13 @@ fn picker(
     current: Option<&str>,
     plain: Option<&str>,
     missing: Option<&str>,
+    own: Vec<Choice>,
 ) -> Option<Option<String>> {
-    let choices = ui.data(|data| data.get_temp::<Choices>(kind.choices_id())).unwrap_or_default();
+    let mut choices = ui.data(|data| data.get_temp::<Choices>(kind.choices_id())).unwrap_or_default();
+    if !own.is_empty() {
+        choices.0.retain(|choice| own.iter().all(|shadow| shadow.name != choice.name));
+        choices.0.splice(0..0, own);
+    }
     let font = egui::TextStyle::Button.resolve(ui.style());
     let width = ui.fonts_mut(|fonts| fonts.glyph_width(&font, 'n')) * BUTTON_CHARS
         + 2.0 * ui.spacing().button_padding.x;
@@ -197,6 +216,7 @@ fn tile_ui(ui: &mut egui::Ui, kind: PickerKind, choice: Option<&Choice>, current
         badge: choice.and_then(|choice| choice.badge.as_deref()),
         tooltip,
         selected: choice.map(|choice| choice.name.as_str()) == current,
+        outline: choice.and_then(|choice| choice.outline),
     };
     preview_grid::tile(ui, kind.tile_size(), kind.captioned, &tile)
         .clicked()

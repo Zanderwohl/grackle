@@ -38,6 +38,22 @@ impl EditorBlock {
 
 #[typetag::serde(name = "block")]
 impl FeatureTrait for EditorBlock {
+    fn painted(&self) -> Vec<&crate::common::material_ref::MaterialRef> {
+        self.volume.painted()
+    }
+
+    fn painted_mut(&mut self) -> Vec<&mut crate::common::material_ref::MaterialRef> {
+        self.volume.painted_mut()
+    }
+
+    fn defined_above(&self) -> Option<&crate::common::map_materials::MapMaterials> {
+        self.volume.defined_above()
+    }
+
+    fn defined_above_mut(&mut self) -> Option<&mut crate::common::map_materials::MapMaterials> {
+        self.volume.defined_above_mut()
+    }
+
     fn get_point(&self, key: &str) -> Result<Vec3, PointResolutionError> {
         self.volume.get_point(key)
     }

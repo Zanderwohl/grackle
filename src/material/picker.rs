@@ -15,38 +15,71 @@ use super::{FILE_EXTENSION, MATERIALS_DIR};
 use crate::common::assets::Assets as PackAssets;
 use crate::common::field_edit::{number_box, number_text, Edit, Look};
 use crate::common::varied::{Reading, Source, MOST_AXES};
+use crate::common::map_materials::MapMaterials;
 use crate::common::material_ref::{MaterialRef, ParamSetting, ParamSettings};
 use crate::common::palette::Palette;
-use crate::common::picker::{every_in_packs, picker_button, Choice, PickerKind};
+use crate::common::picker::{every_in_packs, picker_button_with, Choice, PickerKind};
 use crate::common::sky::SKYBOX;
+use crate::editor::editable::FeatureTimeline;
 use crate::get;
 
 /// Two kinds, because a role resolves only to a material: the palette's own pickers offer none.
 const MATERIALS_AND_ROLES: PickerKind = PickerKind::new("material_or_role");
 const MATERIALS: PickerKind = PickerKind::new("material");
 
-/// `None` is the default material. True when a choice was made or a value changed.
-pub fn material_button(ui: &mut egui::Ui, current: &mut Option<MaterialRef>, offer_roles: bool) -> bool {
+/// Round a Material feature's tile.
+const FEATURE_OUTLINE: egui::Color32 = egui::Color32::from_rgb(255, 140, 0);
+
+/// `None` is the default material. `defined` is offered too; what it defines has its values set by
+/// its Material feature, so they are not shown here. True when a choice was made or a value changed.
+pub fn material_button(ui: &mut egui::Ui, current: &mut Option<MaterialRef>, offer_roles: bool, defined: &MapMaterials) -> bool {
     ui.vertical(|ui| {
         let plain = get!("editor.material_picker.plain");
         let kind = if offer_roles { MATERIALS_AND_ROLES } else { MATERIALS };
         let mut changed = false;
-        if let Some(pick) = picker_button(ui, kind, current.as_ref().map(|paint| paint.name.as_str()), Some(&plain))
+        let own = defined_choices(ui.ctx(), defined);
+        if let Some(pick) = picker_button_with(ui, kind, current.as_ref().map(|paint| paint.name.as_str()), Some(&plain), own)
             && current.as_ref().map(|paint| &paint.name) != pick.as_ref()
         {
             let kept = current.take().map(|paint| paint.params).unwrap_or_default();
             *current = pick.map(|name| {
-                let params = kept_for(ui.ctx(), &name, kept);
+                let params = if defined.defines(&name) { ParamSettings::new() } else { kept_for(ui.ctx(), &name, kept) };
                 MaterialRef { name, params }
             });
             changed = true;
         }
-        if let Some(paint) = current {
+        if let Some(paint) = current
+            && !defined.defines(&paint.name)
+        {
             changed |= params_ui(ui, &paint.name, &mut paint.params, true);
         }
         changed
     })
     .inner
+}
+
+/// The previews of every Material feature's material, by the material.
+#[derive(Clone, Default)]
+struct DefinedPreviews(HashMap<MaterialRef, egui::TextureId>);
+
+fn defined_previews_id() -> egui::Id {
+    egui::Id::new("defined_material_previews")
+}
+
+fn defined_choices(ctx: &egui::Context, defined: &MapMaterials) -> Vec<Choice> {
+    let previews = ctx.data(|data| data.get_temp::<DefinedPreviews>(defined_previews_id())).unwrap_or_default();
+    defined
+        .iter()
+        .map(|(name, material)| Choice {
+            preview: material.as_ref().and_then(|material| previews.0.get(material).copied()),
+            tooltip: Some(match material {
+                Some(material) => get!("editor.material_picker.feature_named", "name", name, "material", &material.name),
+                None => get!("editor.material_picker.feature_plain", "name", name),
+            }),
+            outline: Some(FEATURE_OUTLINE),
+            ..Choice::named(name.clone())
+        })
+        .collect()
 }
 
 /// The values `name` declares, of the same kind. Before its declarations are read, all of them,
@@ -208,7 +241,7 @@ pub(super) struct PickerState {
     /// The folders, read again on opening; the list before stands until it lands.
     listing: Option<Task<Vec<String>>>,
     /// So a material baked again after a save frees the preview it had.
-    registered: HashMap<String, AssetId<Image>>,
+    registered: HashMap<MaterialRef, AssetId<Image>>,
 }
 
 /// The directory is read again each time a picker opens, so a material saved since is there.
@@ -220,12 +253,16 @@ pub(super) fn publish_choices(
     palette: Res<Palette>,
     sky: Res<Sky>,
     pit: Res<Pit>,
+    features: Option<Res<FeatureTimeline>>,
 ) {
     let Ok(ctx) = contexts.ctx_mut() else { return };
     // Both taken every frame, so a flag left by one does not outlive its frame.
     let with_roles = MATERIALS_AND_ROLES.take_open(ctx);
     if !(MATERIALS.take_open(ctx) | with_roles) {
         state.open = false;
+        if !library.previewed.is_empty() {
+            library.bypass_change_detection().previewed.clear();
+        }
         return;
     }
     if !state.open {
@@ -238,23 +275,54 @@ pub(super) fn publish_choices(
         state.materials = names;
         state.listing = None;
     }
-    let keys: Vec<MaterialRef> = state.materials.iter().map(|name| MaterialRef::named(name.as_str())).collect();
+    // Drawn by code, so there is nothing to bake.
+    let sky_image = contexts.add_image(EguiTextureHandle::Weak(sky.preview.id()));
+    let pit_image = contexts.add_image(EguiTextureHandle::Weak(pit.preview.id()));
+    let drawn_by_code = |key: &MaterialRef| match key.name.as_str() {
+        SKYBOX => Some(sky_image),
+        PIT => Some(pit_image),
+        _ => None,
+    };
+    let defined: HashSet<MaterialRef> = features
+        .iter()
+        .flat_map(|features| features.features_map().values())
+        .filter_map(|feature| feature.object().defines_material()?.clone())
+        .collect();
+    let mut keys: Vec<MaterialRef> = state.materials.iter().map(|name| MaterialRef::named(name.as_str())).collect();
+    // A definition with no values is the pack's material, already listed.
+    keys.extend(defined.iter().filter(|material| !material.params.is_empty() || !state.materials.contains(&material.name)).cloned());
+    keys.retain(|key| drawn_by_code(key).is_none());
     for key in &keys {
         library.request(key);
     }
+    library.previewed.clone_from(&defined);
 
     let state = &mut *state;
-    let mut previews = HashMap::new();
-    for (name, key) in state.materials.iter().zip(&keys) {
+    state.registered.retain(|key, asset| {
+        let kept = keys.contains(key);
+        if !kept {
+            contexts.remove_image(*asset);
+        }
+        kept
+    });
+    let mut previews: HashMap<MaterialRef, egui::TextureId> = HashMap::new();
+    for key in &keys {
         let Some(entry) = library.get(key) else { continue };
         let asset = entry.color_map();
-        if let Some(old) = state.registered.insert(name.clone(), asset)
+        if let Some(old) = state.registered.insert(key.clone(), asset)
             && old != asset
         {
             contexts.remove_image(old);
         }
-        previews.insert(name.as_str(), contexts.add_image(EguiTextureHandle::Weak(asset)));
+        previews.insert(key.clone(), contexts.add_image(EguiTextureHandle::Weak(asset)));
     }
+    let defined_previews = defined
+        .into_iter()
+        .filter_map(|material| {
+            let preview = drawn_by_code(&material).or_else(|| previews.get(&material).copied())?;
+            Some((material, preview))
+        })
+        .collect();
 
     let role = get!("editor.material_picker.role");
     let roles: Vec<Choice> = palette
@@ -266,24 +334,25 @@ pub(super) fn publish_choices(
                 .unsided
                 .iter()
                 .chain(paint.sides.values())
-                .find_map(|material| previews.get(material.name.as_str()).copied()),
+                .find_map(|material| previews.get(&MaterialRef::named(material.name.as_str())).copied()),
             ..Choice::named(name.clone())
         })
         .collect();
     let mut materials = vec![Choice {
-        preview: Some(contexts.add_image(EguiTextureHandle::Weak(sky.preview.id()))),
+        preview: Some(sky_image),
         ..Choice::named(SKYBOX)
     }];
     materials.push(Choice {
-        preview: Some(contexts.add_image(EguiTextureHandle::Weak(pit.preview.id()))),
+        preview: Some(pit_image),
         ..Choice::named(PIT)
     });
     materials.extend(state.materials.iter().filter(|name| *name != SKYBOX && *name != PIT).map(|name| Choice {
-        preview: previews.get(name.as_str()).copied(),
+        preview: previews.get(&MaterialRef::named(name.as_str())).copied(),
         ..Choice::named(name.clone())
     }));
 
     let Ok(ctx) = contexts.ctx_mut() else { return };
+    ctx.data_mut(|data| data.insert_temp(defined_previews_id(), DefinedPreviews(defined_previews)));
     if with_roles {
         MATERIALS_AND_ROLES.publish(ctx, roles.into_iter().chain(materials.iter().cloned()).collect());
     }
@@ -332,5 +401,73 @@ mod tests {
         assert!(names.contains(SKYBOX));
         assert!(names.contains(PIT));
         assert!(!names.contains("team_plaster"));
+    }
+
+    /// Every shape `material_button` draws for `paint`, the last of a few frames, clicked open first
+    /// when `open`.
+    fn drawn(paint: &str, defined: &MapMaterials, open: bool) -> Vec<egui::Shape> {
+        let ctx = egui::Context::default();
+        // A popup fading in is drawn in fainter colors.
+        ctx.all_styles_mut(|style| style.animation_time = 0.0);
+        let decl = texture_graph_core::ParamDecl {
+            name: "brightness".into(),
+            kind: texture_graph_core::ParamKind::Scalar { min: 0.0, max: 2.0 },
+            default: texture_graph_core::ParamValue::Scalar(1.0),
+            description: None,
+        };
+        ctx.data_mut(|data| data.insert_temp(params_id("brick"), vec![decl]));
+        let mut current = Some(MaterialRef::named(paint));
+        let mut at = egui::Pos2::ZERO;
+        let mut shapes = Vec::new();
+        for frame in 0..6 {
+            let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: default() };
+            let events = match frame {
+                1 if open => vec![egui::Event::PointerMoved(at), button(true)],
+                2 if open => vec![button(false)],
+                _ => Vec::new(),
+            };
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 800.0))),
+                events,
+                ..default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let top = ui.next_widget_position();
+                material_button(ui, &mut current, true, defined);
+                at = top + egui::vec2(10.0, 5.0);
+            });
+            output.textures_delta.clear();
+            shapes = output.shapes.into_iter().map(|clipped| clipped.shape).collect();
+        }
+        shapes
+    }
+
+    fn writes(shapes: &[egui::Shape], text: &str) -> bool {
+        shapes.iter().any(|shape| match shape {
+            egui::Shape::Text(shape) => shape.galley.text().contains(text),
+            egui::Shape::Vec(shapes) => writes(shapes, text),
+            _ => false,
+        })
+    }
+
+    #[test]
+    fn a_feature_material_shows_no_parameters() {
+        let mut defined = MapMaterials::default();
+        assert!(writes(&drawn("brick", &defined, false), "Brightness"));
+        defined.define("brick", Some("brick".into()));
+        assert!(!writes(&drawn("brick", &defined, false), "Brightness"));
+    }
+
+    #[test]
+    fn a_feature_material_is_outlined_in_the_grid() {
+        let outlines = |defined: &MapMaterials| {
+            let drawn = drawn("brick", defined, true);
+            assert!(writes(&drawn, "Default"), "the grid did not open");
+            drawn.iter().filter(|shape| matches!(shape, egui::Shape::Rect(rect) if rect.stroke.color == FEATURE_OUTLINE)).count()
+        };
+        let mut defined = MapMaterials::default();
+        assert_eq!(outlines(&defined), 0);
+        defined.define("cliff", Some("brick".into()));
+        assert_eq!(outlines(&defined), 1);
     }
 }

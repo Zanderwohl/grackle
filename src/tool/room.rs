@@ -418,20 +418,24 @@ pub struct RoomSurfaces {
     pub walls: Option<MaterialRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<MaterialRef>,
+    /// What the Material features above define, for [`Palette::paint`](crate::common::palette::Palette::paint).
+    /// Filled by the timeline, only on a feature with a slot painted.
+    #[serde(skip)]
+    pub defined: crate::common::map_materials::MapMaterials,
 }
 
 impl RoomSurfaces {
     pub fn is_empty(&self) -> bool {
-        *self == Self::default()
+        self.painted().is_empty()
     }
 
-    /// Each slot's name, which may be a role.
-    pub fn named(&self) -> Vec<crate::common::resource::Named> {
-        [&self.floor, &self.walls, &self.ceiling]
-            .into_iter()
-            .flatten()
-            .map(|paint| crate::common::resource::Named::Material(paint.name.clone()))
-            .collect()
+    /// Each slot's material, which may name a role or a Material feature.
+    pub fn painted(&self) -> Vec<&MaterialRef> {
+        [&self.floor, &self.walls, &self.ceiling].into_iter().flatten().collect()
+    }
+
+    pub fn painted_mut(&mut self) -> Vec<&mut MaterialRef> {
+        [&mut self.floor, &mut self.walls, &mut self.ceiling].into_iter().flatten().collect()
     }
 
     pub fn of(&self, slot: RoomSlot) -> Option<&MaterialRef> {

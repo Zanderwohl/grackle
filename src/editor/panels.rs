@@ -1101,7 +1101,7 @@ fn palette_ui(ui: &mut egui::Ui, palette: &mut Palette) {
                 for team in Team::ALL {
                     ui.label(team.name());
                     let mut material = paint.sides.get(&team).cloned();
-                    if material_button(ui, &mut material, false) {
+                    if material_button(ui, &mut material, false, &crate::common::map_materials::MapMaterials::default()) {
                         match material {
                             Some(material) => paint.sides.insert(team, material),
                             None => paint.sides.remove(&team),
@@ -1110,7 +1110,7 @@ fn palette_ui(ui: &mut egui::Ui, palette: &mut Palette) {
                     ui.end_row();
                 }
                 ui.label(get!("editor.metadata.palette.unsided"));
-                material_button(ui, &mut paint.unsided, false);
+                material_button(ui, &mut paint.unsided, false, &crate::common::map_materials::MapMaterials::default());
                 ui.end_row();
             });
         });

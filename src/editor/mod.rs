@@ -3,6 +3,7 @@ pub mod viewport_gizmos;
 pub mod input;
 pub mod scroll;
 pub mod editable;
+pub mod map_material;
 pub mod map_metadata;
 pub mod global_point;
 pub mod grackle_point_light;
