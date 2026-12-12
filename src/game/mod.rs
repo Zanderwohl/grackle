@@ -134,6 +134,7 @@ pub mod ragdoll_soak;
 pub mod skeleton;
 pub mod viewmodel;
 pub mod warm_up;
+pub mod wireframe;
 pub mod world_prop;
 
 /// Playing the map that is currently open in the editor.

@@ -2549,6 +2549,7 @@ monochrome = "Monochrome"
 light = "Light"
 normal = "Normal"
 lightness = "Perceptual lightness (OKLab)"
+wireframe = "Wireframe"
 
 [settings.developer.log_levels]
 error = "Error"

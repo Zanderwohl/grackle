@@ -27,11 +27,19 @@ pub enum CameraFilter {
     /// Everything as a gray of the same OKLab lightness, so what reads as contrast to the eye can
     /// be checked, not only the difference in luminance.
     Lightness,
+    /// The map's walls as triangle edges colored by distance. Drawn by [`crate::game::wireframe`].
+    Wireframe,
 }
 
 impl CameraFilter {
-    pub const ALL: [CameraFilter; 5] =
-        [CameraFilter::None, CameraFilter::Monochrome, CameraFilter::Light, CameraFilter::Normal, CameraFilter::Lightness];
+    pub const ALL: [CameraFilter; 6] = [
+        CameraFilter::None,
+        CameraFilter::Monochrome,
+        CameraFilter::Light,
+        CameraFilter::Normal,
+        CameraFilter::Lightness,
+        CameraFilter::Wireframe,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -40,6 +48,7 @@ impl CameraFilter {
             CameraFilter::Light => "light",
             CameraFilter::Normal => "normal",
             CameraFilter::Lightness => "lightness",
+            CameraFilter::Wireframe => "wireframe",
         }
     }
 
@@ -51,6 +60,7 @@ impl CameraFilter {
             CameraFilter::Light => 2,
             CameraFilter::Normal => 3,
             CameraFilter::Lightness => 4,
+            CameraFilter::Wireframe => 5,
         }
     }
 
@@ -106,8 +116,8 @@ mod tests {
 
     #[test]
     fn stepping_wraps_both_ways() {
-        assert_eq!(CameraFilter::None.stepped(-1), CameraFilter::Lightness);
-        assert_eq!(CameraFilter::Lightness.stepped(1), CameraFilter::None);
+        assert_eq!(CameraFilter::None.stepped(-1), CameraFilter::Wireframe);
+        assert_eq!(CameraFilter::Wireframe.stepped(1), CameraFilter::None);
         assert_eq!(CameraFilter::Monochrome.stepped(1), CameraFilter::Light);
     }
 }

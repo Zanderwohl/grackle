@@ -13,6 +13,7 @@ use std::cmp::Ordering;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, PrimitiveTopology};
+use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 
 use crate::common::csg::{self, Polygon};
@@ -229,6 +230,35 @@ pub fn mesh(faces: &[Face], grain: Option<&Grain>, lightmap_uv: impl Fn(usize, V
     mesh
 }
 
+/// The edges of [`mesh`]'s triangles, with shared edges drawn once.
+pub fn wire_mesh(faces: &[Face]) -> Mesh {
+    let mut drawn = HashSet::new();
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut edge = |a: Vec3, b: Vec3| {
+        // Adding zero turns -0.0 into 0.0, whose bits differ.
+        let (from, to) = ((a + 0.0).to_array().map(f32::to_bits), (b + 0.0).to_array().map(f32::to_bits));
+        if drawn.insert((from.min(to), from.max(to))) {
+            positions.extend([a.to_array(), b.to_array()]);
+        }
+    };
+    for face in faces {
+        let v = &face.vertices;
+        for i in 0..v.len() {
+            edge(v[i], v[(i + 1) % v.len()]);
+        }
+        for i in 2..v.len() - 1 {
+            edge(v[0], v[i]);
+        }
+    }
+    line_list(positions)
+}
+
+/// One line per two positions.
+pub fn line_list(positions: Vec<[f32; 3]>) -> Mesh {
+    Mesh::new(PrimitiveTopology::LineList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+}
+
 /// `point`'s texture coordinates on a face facing `normal`, with no [`Grain`]: in material tiles
 /// across the face's two widest world axes, `v` running down a wall. Anything drawn over a wall
 /// that should line up with its tiling uses this.
@@ -331,6 +361,12 @@ mod tests {
         let slots = slot_meshes(&room_share(&rooms, 0), None);
         let tris: Vec<(RoomSlot, usize)> = slots.iter().map(|(slot, mesh)| (*slot, triangle_count(mesh))).collect();
         assert_eq!(tris, vec![(RoomSlot::Floor, 2), (RoomSlot::Walls, 8), (RoomSlot::Ceiling, 2)]);
+    }
+
+    #[test]
+    fn a_rooms_wires_are_its_edges_and_a_diagonal_per_wall() {
+        let rooms = [Room::new(Vec3::ZERO, Vec3::new(10.0, 3.0, 10.0))];
+        assert_eq!(wire_mesh(&room_share(&rooms, 0)).count_vertices(), (12 + 6) * 2);
     }
 
     /// A slot with nothing left in it is not baked: an empty mesh is an entity drawing nothing.

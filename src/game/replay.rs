@@ -22,7 +22,8 @@ const CAUGHT_UP: f64 = 1e-3;
 /// shrinks by this share per second, so it never overshoots at a frame rate above 4 Hz.
 const CATCH_UP_SECONDS: f64 = 0.25;
 
-/// An emitter placed by [`HeldBursts`], already in step with the view, so not replayed.
+/// Drawn live during a replay. An emitter placed by [`HeldBursts`] has it, since it is already in
+/// step with the view.
 #[derive(Component, Default)]
 pub struct Unreplayed;
 
