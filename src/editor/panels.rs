@@ -770,8 +770,9 @@ impl EditorPanels {
                 wizard.pick_sources(feature_id);
                 next_tool.set_if_different(Tools::MirrorSources);
             } else if label == crate::editor::path::EXTEND {
+                let tool = editor_features.get_feature(&feature_id).and_then(|feature| feature.object().path()).map_or(Tools::Path, |path| path.lay().tool());
                 wizard.extend_path(feature_id);
-                next_tool.set_if_different(Tools::Path);
+                next_tool.set_if_different(tool);
             } else {
                 wizard.retarget(feature_id, label);
                 next_tool.set_if_different(Tools::Retarget);

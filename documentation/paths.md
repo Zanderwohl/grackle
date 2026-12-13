@@ -1,7 +1,10 @@
 # Paths
 
-A path is a map feature that marks a route along the floor: the track a payload
-cart follows, or the lane creeps walk in tower defense. Nothing reads one yet.
+A path is a map feature that marks a route: the track a payload cart follows,
+or the lane creeps walk in tower defense. A **floor path** lies on the floor; a
+**floating path** runs through its nodes wherever they are, midair included.
+Both are one feature, `EditorPath`, with a `lay` (`PathLay::Floor` or
+`PathLay::Floating`), so everything built for paths serves both.
 This page records how a path is stored, drawn and edited, and what is left.
 
 Code: [`src/editor/path.rs`](../src/editor/path.rs) (the feature, its curves
@@ -11,7 +14,7 @@ preview, laying paths on the floor, drawing them) and
 
 ## What a path is
 
-A path is 2.5D. It is drawn in plan (world `x` and `z`), and each point on it
+A floor path is 2.5D. It is drawn in plan (world `x` and `z`), and each point on it
 lies on whatever floor is under it, 2 cm above it (`LIFT`). It has no height of
 its own. Two paths may cross over each other on a bridge, because each lands on
 the floor nearest below its own nodes.
@@ -37,14 +40,24 @@ the floor nearest below its own nodes.
   to 60 cm between two nodes is followed, and a path whose nodes are on a
   bridge stays on the bridge.
 
-The file form is the feature's serde, in RON, like every feature. The enum is
+**A floating path** is drawn in space instead (`EditorPath::span_in_space`): a
+line between its ends, an arc in the plane of its three nodes, and a Bézier or
+B-spline evaluated on each axis from its controls in space, so a control
+raised above the chord pulls the curve up. Nothing is laid on a floor: its
+`PathLine` is its curve. A new curve's controls start from the way in and the
+chord in space (`arc_default_in_space`, `bezier_defaults_in_space`), and two
+nodes stacked one above the other make a span, not a zero-length one. Its pick
+boxes do not reach above the curve.
+
+The file form is the feature's serde, in RON, like every feature. `lay` is
+written only for a floating path, so a floor path's file is as it was. The enum is
 externally tagged, because RON cannot read back an internally tagged one.
 
 ## On entities
 
 `apply_to_entity` puts a `PathCurve` on the feature's entity: each unbroken run
-of spans, before it is laid on the floor. `drape_paths` (every mode, not only
-the editor) lays each run onto the faces of the baked rooms
+of spans, before it is laid on the floor, and its `PathLay`. `drape_paths` (every mode, not only
+the editor) copies a floating path's curve to `PathLine` as it is, and lays each run of a floor path onto the faces of the baked rooms
 (`BakedRoomGeometry`, which includes stairs) and writes `PathLine`. A consumer
 reads `PathLine`. A path is laid again whenever its curve changes, or when a room
 it stands over, or stood over, is baked again. Each point is tested only
@@ -55,11 +68,23 @@ on the floor and drawn the same way.
 
 ## Drawing one
 
-The Path tool (`Tools::Path`, on the toolbar between Stairs and Mirror) is a wizard entry
-with one `MapKind::Chain` step:
+The Floor Path tool (`Tools::Path`, on the toolbar between Stairs and Mirror,
+in a cluster with Path Texture) and the Floating Path tool (`Tools::FloatingPath`, in a
+cluster of its own after it) are wizard entries with one `MapKind::Chain` step
+each, and draw the same way but for where a point goes:
 
-- Each click adds a point on the surface under the cursor (or measured from a
-  named point with Shift, as every tool's points are).
+- With the Floor Path tool, each click adds a point on the surface under the
+  cursor (or measured from a named point with Shift, as every tool's points
+  are).
+- With the Floating Path tool, the first point is on the surface under the
+  cursor and each later one on the level plane through the point before
+  (`level_cursor`), so each point starts at the height of the last. The wheel
+  raises or lowers the next point by 20 cm a notch (`MapWizard::lift`, back to
+  nothing as each point is placed), and the camera takes the wheel only with
+  the modifier held. A side view puts the point at the mouse's height. A ring
+  marks the next point, a dashed line runs down from it to the surface under
+  it, and another to the plane of the point before when the wheel has moved
+  it off that plane. The status bar shows its height.
 - The status bar under the toolbar offers Line, Arc, Bézier and B-spline. The
   span that ends at a point is drawn as the kind chosen when that point was
   clicked (`MapWizard::path_kinds`).
@@ -72,16 +97,21 @@ with one `MapKind::Chain` step:
   finishes it.
 - Escape takes back the last point.
 
+The inspector's last section turns a floor path into a floating one and back
+(`transmogrify`), keeping its nodes and id; only how it is drawn changes.
+
 ## Editing one
 
 While a path is selected, a handle stands on each node: a cube on each end
-and a blue sphere on each control. A handle is dragged onto the surface under
-the cursor in the perspective view, and across the view's plane in an
-orthographic one.
+and a blue sphere on each control. A floor path's handle is dragged onto the
+surface under the cursor in the perspective view, and a floating path's along
+the level plane it is on. Either is dragged across the view's plane in an
+orthographic one, and straight up and down with the modifier held
+(`up_and_down`).
 
 The inspector shows the path's length, Reverse (the end becomes the start, and
 every span draws the same curve), Edit (grayed out on a loop), which takes up
-the Path tool again from the path's end, so each click adds a span to the same
+the path's own tool again from its end, so each click adds a span to the same
 path and a click on its start closes it, and a row per span with its kind, Split
 (cuts it halfway along its length, each half with fresh controls), and Add
 Control and Remove Control on a Bézier or B-spline. Changing a span's kind replaces its
@@ -203,6 +233,8 @@ its easing.
 - [x] Laying onto the floor (`drape`, `PathLine`).
 - [x] Path tool with a kind per span, closing on the first point.
 - [x] Handles, inspector editing, Mirror copies.
+- [x] Floating paths: curves in space, the Floating Path tool with a carried
+  height and the wheel, vertical handle drags, floor and floating turned into each other.
 - [ ] A path origin, so the whole path can be moved at once, as a footprint's
   origin moves its corners.
 - [ ] Controls measured from their span's ends, so moving an end carries its

@@ -16,7 +16,11 @@ use crate::get;
 use crate::tool::Tools;
 
 /// Kinds that share a shape, each named by the tool that draws it.
-const FAMILIES: &[&[Tools]] = &[&[Tools::Room, Tools::Block, Tools::Trigger], &[Tools::Footprint, Tools::FootprintBlock]];
+const FAMILIES: &[&[Tools]] = &[
+    &[Tools::Room, Tools::Block, Tools::Trigger],
+    &[Tools::Footprint, Tools::FootprintBlock],
+    &[Tools::Path, Tools::FloatingPath],
+];
 
 pub fn targets(tool: &Tools) -> impl Iterator<Item = &'static Tools> + '_ {
     FAMILIES
@@ -67,9 +71,27 @@ pub fn section(ui: &mut egui::Ui, feature: &dyn FeatureTrait) -> Option<Tools> {
 mod tests {
     use super::*;
     use crate::editor::editable::PointRef;
+    use crate::editor::path::{EditorPath, PathLay};
+    use bevy::prelude::Vec3;
 
     fn a_box() -> EditorRoom {
         EditorRoom::from_point_refs(PointRef::absolute(0.0, 0.0, 0.0), PointRef::absolute(2.0, 3.0, 4.0))
+    }
+
+    fn a_path() -> EditorPath {
+        let at = |x: f32, y: f32| (PointRef::absolute(x, y, 0.0), Vec3::new(x, y, 0.0));
+        EditorPath::from_chain(&[at(0.0, 0.0), at(4.0, 2.0)], &[], false).unwrap()
+    }
+
+    #[test]
+    fn a_path_floats_and_comes_back_down_with_the_same_nodes() {
+        let floor: Box<dyn FeatureTrait> = Box::new(a_path());
+        let original = serde_json::to_string(&*floor).unwrap();
+        let floating = floor.transmogrify(&Tools::FloatingPath).unwrap();
+        assert_eq!(floating.tool(), Some(Tools::FloatingPath));
+        assert_eq!(floating.type_key(), "path", "one kind of feature under both tools");
+        let back = floating.transmogrify(&Tools::Path).unwrap();
+        assert_eq!(serde_json::to_string(&*back).unwrap(), original, "a floor path writes no lay");
     }
 
     #[test]
@@ -86,9 +108,12 @@ mod tests {
     fn every_member_of_a_family_becomes_every_other() {
         for family in FAMILIES {
             for member in *family {
-                let feature = match family.contains(&Tools::Room) {
-                    true => box_as(member, a_box()),
-                    false => footprint_as(member, FootprintRoom::new(PointRef::absolute(0.0, 0.0, 0.0), 2.5)),
+                let feature: Box<dyn FeatureTrait> = if family.contains(&Tools::Room) {
+                    box_as(member, a_box())
+                } else if family.contains(&Tools::Path) {
+                    Box::new(a_path().with_lay(PathLay::of_tool(member).unwrap()))
+                } else {
+                    footprint_as(member, FootprintRoom::new(PointRef::absolute(0.0, 0.0, 0.0), 2.5))
                 };
                 assert_eq!(feature.tool().as_ref(), Some(member));
                 for target in targets(member) {

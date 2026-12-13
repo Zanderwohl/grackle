@@ -1,12 +1,14 @@
-//! A path along the floor: a chain of spans from a start node to an end, each
-//! a line, an arc, a Bézier or a B-spline, drawn in plan and laid onto
-//! whatever floor is under it. Nothing reads one yet; it is a reference for
-//! gamemodes that need a route (payload, tower defense). See
+//! A path: a chain of spans from a start node to an end, each a line, an arc,
+//! a Bézier or a B-spline. A floor path is drawn in plan and laid onto
+//! whatever floor is under it; a floating path ([`PathLay::Floating`]) is
+//! drawn through its nodes in space and laid on nothing. Both are one
+//! feature, so everything that reads a path reads either. See
 //! `documentation/paths.md`.
 //!
 //! Nodes are named by [`SketchId`], as a sketch's points are, so a span names
-//! its ends and controls by id and a shared node is one point. A node's height
-//! picks the floor the path lands on near it, and nothing else: between two
+//! its ends and controls by id and a shared node is one point. On a floor
+//! path a node's height picks the floor the path lands on near it, and
+//! nothing else: between two
 //! nodes the height is interpolated along the span, and [`drape`] drops each
 //! sample onto the first floor under it, so a path follows slopes and steps
 //! and runs over or under a bridge depending on which side of it its nodes are.
@@ -64,6 +66,38 @@ impl SpanKind {
             SpanKind::Arc => get!("editor.features.path.kind.arc"),
             SpanKind::Bezier => get!("editor.features.path.kind.bezier"),
             SpanKind::BSpline => get!("editor.features.path.kind.b_spline"),
+        }
+    }
+}
+
+/// Whether a path lies on the floor or floats where its nodes are. Which tool
+/// draws it, and its kind's name, follow from it.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PathLay {
+    /// Drawn in plan, its height interpolated between nodes, then laid onto the floor.
+    #[default]
+    Floor,
+    /// Drawn through its nodes and controls in space, and laid on nothing.
+    Floating,
+}
+
+impl PathLay {
+    fn is_floor(&self) -> bool {
+        *self == PathLay::Floor
+    }
+
+    pub fn tool(self) -> crate::tool::Tools {
+        match self {
+            PathLay::Floor => crate::tool::Tools::Path,
+            PathLay::Floating => crate::tool::Tools::FloatingPath,
+        }
+    }
+
+    pub fn of_tool(tool: &crate::tool::Tools) -> Option<Self> {
+        match tool {
+            crate::tool::Tools::Path => Some(PathLay::Floor),
+            crate::tool::Tools::FloatingPath => Some(PathLay::Floating),
+            _ => None,
         }
     }
 }
@@ -129,6 +163,9 @@ pub enum Problem {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct EditorPath {
+    /// Left out of the file for a floor path, so older maps read unchanged.
+    #[serde(default, skip_serializing_if = "PathLay::is_floor")]
+    lay: PathLay,
     /// Shared by nodes and spans, never reused.
     next_id: u32,
     start: SketchId,
@@ -157,11 +194,18 @@ pub struct PathLine(pub Vec<Vec<Vec3>>);
 impl EditorPath {
     /// `kinds` draw the spans as in [`Self::extend`]. `None` with fewer than two points.
     pub fn from_chain(points: &[(PointRef, Vec3)], kinds: &[SpanKind], closed: bool) -> Option<Self> {
+        Self::from_chain_laid(PathLay::Floor, points, kinds, closed)
+    }
+
+    /// As [`Self::from_chain`]; the lay is set first, so each curve's
+    /// controls start where that lay would put them.
+    pub fn from_chain_laid(lay: PathLay, points: &[(PointRef, Vec3)], kinds: &[SpanKind], closed: bool) -> Option<Self> {
         let ((first, position), rest) = points.split_first()?;
         if rest.is_empty() {
             return None;
         }
         let mut path = Self::empty();
+        path.lay = lay;
         path.start = path.add_node(first.clone());
         path.resolved_nodes.push((path.start, *position));
         path.extend(rest, kinds, closed);
@@ -230,8 +274,24 @@ impl EditorPath {
         self.build_curve();
     }
 
+    pub fn lay(&self) -> PathLay {
+        self.lay
+    }
+
+    /// The curve is drawn again, since a floating span is not drawn in plan.
+    pub fn set_lay(&mut self, lay: PathLay) {
+        self.lay = lay;
+        self.build_curve();
+    }
+
+    pub fn with_lay(mut self, lay: PathLay) -> Self {
+        self.set_lay(lay);
+        self
+    }
+
     fn empty() -> Self {
         Self {
+            lay: PathLay::Floor,
             next_id: 0,
             start: SketchId(0),
             nodes: Vec::new(),
@@ -336,9 +396,13 @@ impl EditorPath {
         Ok((curve, a.y, b.y, note))
     }
 
-    /// The span as points in the world, its height interpolated by distance
-    /// along it between its ends' heights.
+    /// The span as points in the world: on a floor path its height
+    /// interpolated by distance along it between its ends' heights, on a
+    /// floating one drawn through its nodes in space.
     fn span_points(&self, index: usize) -> Result<(Vec<Vec3>, Option<Problem>), Problem> {
+        if self.lay == PathLay::Floating {
+            return self.span_in_space(index);
+        }
         let (curve, from, to, note) = self.span_plan(index)?;
         let facets = curve.facets();
         let along: Vec<f32> = std::iter::once(0.0)
@@ -359,10 +423,47 @@ impl EditorPath {
         Ok((points, note))
     }
 
+    /// A floating span. An arc lies in the plane of its three nodes; a Bézier
+    /// or B-spline is evaluated on each axis, which is exact since neither is
+    /// rational here.
+    fn span_in_space(&self, index: usize) -> Result<(Vec<Vec3>, Option<Problem>), Problem> {
+        let span = &self.spans[index];
+        let at = |id: SketchId| self.node_at(id).ok_or(Problem::MissingNode(id));
+        let (a, b) = (at(self.span_from(index))?, at(span.to)?);
+        let controls = span.shape.controls().into_iter().map(at).collect::<Result<Vec<_>, _>>()?;
+        if matches!(span.shape, SpanShape::Line | SpanShape::Arc { .. }) && a.distance(b) < 1e-4 {
+            return Err(Problem::ZeroLength(span.id));
+        }
+        let points = match &span.shape {
+            SpanShape::Line => vec![a, b],
+            SpanShape::Arc { .. } => match arc_in_space(a, controls[0], b) {
+                Some(points) => points,
+                None => return Ok((vec![a, b], Some(Problem::Straight(span.id)))),
+            },
+            SpanShape::Bezier { .. } => {
+                let points = polygon_in_space(a, &controls, b);
+                along_axes(&points, |plan| Curve2::Bezier { points: plan })
+            }
+            SpanShape::BSpline { .. } => {
+                let points = polygon_in_space(a, &controls, b);
+                let degree = (points.len() - 1).min(3);
+                let knots = clamped_knots(points.len(), degree);
+                along_axes(&points, |plan| Curve2::Nurbs { degree, weights: vec![1.0; plan.len()], knots: knots.clone(), points: plan })
+            }
+        };
+        Ok((points, None))
+    }
+
     fn end_tangent(&self, index: usize) -> Option<Vec2> {
         let (points, _) = self.span_points(index).ok()?;
         let n = points.len();
         (n >= 2).then(|| (points[n - 1] - points[n - 2]).xz().try_normalize()).flatten()
+    }
+
+    fn end_tangent_in_space(&self, index: usize) -> Option<Vec3> {
+        let (points, _) = self.span_points(index).ok()?;
+        let n = points.len();
+        (n >= 2).then(|| (points[n - 1] - points[n - 2]).try_normalize()).flatten()
     }
 
     fn build_curve(&mut self) {
@@ -401,15 +502,24 @@ impl EditorPath {
         let Some(span) = self.spans.get(index) else { return };
         let (from, to) = (self.span_from(index), span.to);
         let (Some(a), Some(b)) = (self.node_at(from), self.node_at(to)) else { return };
+        let floating = self.lay == PathLay::Floating;
         let incoming = index.checked_sub(1).and_then(|before| self.end_tangent(before));
+        let incoming_in_space = index.checked_sub(1).and_then(|before| self.end_tangent_in_space(before));
         let shape = match kind {
             SpanKind::Line => SpanShape::Line,
             SpanKind::Arc => {
-                let through = arc_default(a, b, incoming);
+                let through = match floating {
+                    true => arc_default_in_space(a, b, incoming_in_space),
+                    false => arc_default(a, b, incoming),
+                };
                 SpanShape::Arc { through: self.add_placed_node(through) }
             }
             SpanKind::Bezier | SpanKind::BSpline => {
-                let controls = bezier_defaults(a, b, incoming).map(|at| self.add_placed_node(at)).to_vec();
+                let defaults = match floating {
+                    true => bezier_defaults_in_space(a, b, incoming_in_space),
+                    false => bezier_defaults(a, b, incoming),
+                };
+                let controls = defaults.map(|at| self.add_placed_node(at)).to_vec();
                 match kind {
                     SpanKind::Bezier => SpanShape::Bezier { controls },
                     _ => SpanShape::BSpline { controls },
@@ -554,6 +664,14 @@ impl EditorPath {
         }
     }
 
+    /// How far above the curve the drawn line may be: nothing for a floating path.
+    fn reach_up(&self) -> f32 {
+        match self.lay {
+            PathLay::Floor => REACH_UP,
+            PathLay::Floating => 0.0,
+        }
+    }
+
     fn bounds(&self) -> Option<(Vec3, Vec3)> {
         let points = self.curve.iter().flatten().copied().chain(self.resolved_nodes.iter().map(|(_, at)| *at));
         let (low, high) = points.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), p| (lo.min(p), hi.max(p)));
@@ -674,6 +792,82 @@ fn bezier_defaults(a: Vec3, b: Vec3, incoming: Option<Vec2>) -> [Vec3; 2] {
         Vec3::new(first.x, a.y + (b.y - a.y) / 3.0, first.y),
         Vec3::new(second.x, a.y + (b.y - a.y) * 2.0 / 3.0, second.y),
     ]
+}
+
+fn polygon_in_space(a: Vec3, controls: &[Vec3], b: Vec3) -> Vec<Vec3> {
+    std::iter::once(a).chain(controls.iter().copied()).chain(std::iter::once(b)).collect()
+}
+
+/// Pieces a curve through `points` is cut into: about one a decimeter along
+/// its control polygon.
+fn pieces_along(points: &[Vec3]) -> usize {
+    let length: f32 = points.windows(2).map(|pair| pair[0].distance(pair[1])).sum();
+    ((length / 0.1).ceil() as usize).clamp(16, 256)
+}
+
+/// A curve that is linear in its control points, built by `curve`, evaluated
+/// as `x`, `z` in one plan and `y` in another.
+fn along_axes(points: &[Vec3], curve: impl Fn(Vec<Vec2>) -> Curve2) -> Vec<Vec3> {
+    let plan = curve(points.iter().map(|p| Vec2::new(p.x, p.z)).collect());
+    let height = curve(points.iter().map(|p| Vec2::new(p.y, 0.0)).collect());
+    let pieces = pieces_along(points);
+    (0..=pieces)
+        .map(|i| {
+            let t = i as f32 / pieces as f32;
+            let (across, up) = (plan.point(t), height.point(t));
+            Vec3::new(across.x, up.x, across.y)
+        })
+        .collect()
+}
+
+/// A basis for the plane through `a` containing `u` and `v`: `u` first, then
+/// the direction in the plane square to it. `None` when the two are parallel.
+fn plane_basis(u: Vec3, v: Vec3) -> Option<(Vec3, Vec3)> {
+    let first = u.try_normalize()?;
+    let second = v.reject_from_normalized(first).try_normalize()?;
+    Some((first, second))
+}
+
+/// The arc from `a` through `m` to `b`, in the plane of the three; `None`
+/// when they lie on a line.
+pub fn arc_in_space(a: Vec3, m: Vec3, b: Vec3) -> Option<Vec<Vec3>> {
+    let (e1, e2) = plane_basis(b - a, m - a)?;
+    let flat = |p: Vec3| Vec2::new((p - a).dot(e1), (p - a).dot(e2));
+    let arc = arc_through(Vec2::ZERO, flat(m), flat(b))?;
+    let mut points: Vec<Vec3> = arc.facets().into_iter().map(|p| a + e1 * p.x + e2 * p.y).collect();
+    // Exactly at the nodes, so spans meet without a gap.
+    if let Some(first) = points.first_mut() {
+        *first = a;
+    }
+    if let Some(last) = points.last_mut() {
+        *last = b;
+    }
+    Some(points)
+}
+
+/// As [`arc_default`], in the plane of the way in and the chord, else bowed
+/// sideways in plan (or along `x` for a chord straight up).
+fn arc_default_in_space(a: Vec3, b: Vec3, incoming: Option<Vec3>) -> Vec3 {
+    let chord = b - a;
+    let tangent_arc = incoming.and_then(|tangent| {
+        let (e1, e2) = plane_basis(tangent, chord)?;
+        let flat = |p: Vec3| Vec2::new((p - a).dot(e1), (p - a).dot(e2));
+        let middle = tangent_arc_middle(Vec2::ZERO, Vec2::X, flat(b))?;
+        Some(a + e1 * middle.x + e2 * middle.y)
+    });
+    tangent_arc.unwrap_or_else(|| {
+        let side = Vec3::new(-chord.z, 0.0, chord.x).try_normalize().unwrap_or(Vec3::X);
+        (a + b) / 2.0 + side * chord.length() * 0.25
+    })
+}
+
+/// As [`bezier_defaults`], in space.
+fn bezier_defaults_in_space(a: Vec3, b: Vec3, incoming: Option<Vec3>) -> [Vec3; 2] {
+    let chord = b - a;
+    let length = chord.length() / 3.0;
+    let along = chord.try_normalize().unwrap_or(Vec3::X);
+    let leave = incoming.and_then(Vec3::try_normalize).unwrap_or(along);
+    [a + leave * length, b - along * length]
 }
 
 /// Where `curve` is laid onto the floor: [`drape`] answers one point per sample, in order.
@@ -844,7 +1038,10 @@ impl FeatureTrait for EditorPath {
     }
 
     fn type_name(&self) -> String {
-        get!("editor.features.path.title")
+        match self.lay {
+            PathLay::Floor => get!("editor.features.path.title"),
+            PathLay::Floating => get!("editor.features.path.floating_title"),
+        }
     }
 
     fn type_key(&self) -> &'static str {
@@ -852,7 +1049,12 @@ impl FeatureTrait for EditorPath {
     }
 
     fn tool(&self) -> Option<crate::tool::Tools> {
-        Some(crate::tool::Tools::Path)
+        Some(self.lay.tool())
+    }
+
+    fn transmogrify(&self, into: &crate::tool::Tools) -> Option<Box<dyn FeatureTrait>> {
+        let lay = PathLay::of_tool(into)?;
+        Some(Box::new(self.clone().with_lay(lay)))
     }
 
     /// By the boxes along its curve. As a marker it would be taken for a
@@ -881,6 +1083,7 @@ impl FeatureTrait for EditorPath {
         let mut entity = commands.entity(entity);
         entity.insert_if_new((Transform::IDENTITY, Visibility::Inherited));
         insert_if_changed(&mut entity, PathCurve(self.curve.clone()));
+        insert_if_changed(&mut entity, self.lay);
     }
 
     fn resolve_references(&mut self, features: &HashMap<FeatureId, Feature>) {
@@ -900,16 +1103,17 @@ impl FeatureTrait for EditorPath {
     fn reference_points_for_ray(&self, ray: &Ray3d) -> Vec<(String, Vec3)> {
         let Some((min, max)) = self.bounds() else { return vec![] };
         let padding = Vec3::splat(0.25);
-        if !ray_intersects_aabb(ray, min - padding, max + padding + Vec3::Y * REACH_UP) {
+        if !ray_intersects_aabb(ray, min - padding, max + padding + Vec3::Y * self.reach_up()) {
             return vec![];
         }
         self.nodes.iter().filter_map(|node| Some((format!("node#{}", node.id.0), self.node_at(node.id)?))).collect()
     }
 
-    /// Reaching [`REACH_UP`] above the curve, since the line drawn is laid on
-    /// whatever floor is up to that far above it.
+    /// On a floor path, reaching [`REACH_UP`] above the curve, since the line
+    /// drawn is laid on whatever floor is up to that far above it.
     fn pick_boxes(&self) -> Vec<PickBox> {
         const HALF_WIDTH: f32 = 0.15;
+        let reach = self.reach_up();
         self.curve
             .iter()
             .flat_map(|run| run.windows(2))
@@ -917,9 +1121,9 @@ impl FeatureTrait for EditorPath {
                 let (along, length) = Dir3::new_and_length(pair[1] - pair[0]).ok()?;
                 let rotation = Quat::from_rotation_arc(Vec3::X, *along);
                 Some(PickBox {
-                    center: (pair[0] + pair[1]) / 2.0 + rotation * Vec3::Y * (REACH_UP / 2.0),
+                    center: (pair[0] + pair[1]) / 2.0 + rotation * Vec3::Y * (reach / 2.0),
                     rotation,
-                    half_extents: Vec3::new(length / 2.0, HALF_WIDTH + REACH_UP / 2.0, HALF_WIDTH),
+                    half_extents: Vec3::new(length / 2.0, HALF_WIDTH + reach / 2.0, HALF_WIDTH),
                 })
             })
             .collect()
@@ -1210,6 +1414,74 @@ mod tests {
         assert!(under.iter().all(|p| (p.y - LIFT).abs() < 1e-4), "under the bridge");
         let over = drape(&[Vec3::new(5.0, 3.0, 1.0), Vec3::new(5.0, 3.0, 9.0)], faces.iter());
         assert!(over.iter().all(|p| (p.y - (3.0 + LIFT)).abs() < 1e-4), "along the bridge");
+    }
+
+    fn floating(points: &[(PointRef, Vec3)], kinds: &[SpanKind]) -> EditorPath {
+        resolved(EditorPath::from_chain_laid(PathLay::Floating, points, kinds, false).unwrap())
+    }
+
+    #[test]
+    fn a_floating_arc_passes_through_its_three_nodes_in_space() {
+        let mut path = floating(&[at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0)], &[SpanKind::Arc]);
+        let through = path.spans()[0].shape.controls()[0];
+        // An arc standing upright: in plan it is a line, so only a floating path can draw it.
+        path.drag_node(through, Vec3::new(2.0, 2.0, 0.0));
+        let path = resolved(path);
+        assert!(path.problems().is_empty(), "{:?}", path.problems());
+        let run = &path.curve()[0];
+        assert!(run.iter().any(|p| p.distance(Vec3::new(2.0, 2.0, 0.0)) < 0.05), "over the top");
+        assert!(run.iter().all(|p| p.z.abs() < 1e-4), "in the plane of its nodes");
+        assert_eq!(run[0], Vec3::ZERO);
+        assert_eq!(*run.last().unwrap(), Vec3::new(4.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn a_floating_bezier_is_pulled_up_by_a_raised_control() {
+        let mut path = floating(&[at(0.0, 1.0, 0.0), at(6.0, 1.0, 0.0)], &[SpanKind::Bezier]);
+        for id in path.spans()[0].shape.controls() {
+            let was = path.node_at(id).unwrap();
+            path.drag_node(id, was + Vec3::Y * 3.0);
+        }
+        let path = resolved(path);
+        let highest = path.curve()[0].iter().map(|p| p.y).fold(f32::MIN, f32::max);
+        assert!((highest - 3.25).abs() < 0.05, "a cubic reaches three quarters of the way to its raised controls: {highest}");
+        let floor = resolved(path.clone().with_lay(PathLay::Floor));
+        assert!(floor.curve()[0].iter().all(|p| (p.y - 1.0).abs() < 1e-4), "a floor path takes its height from its ends alone");
+    }
+
+    #[test]
+    fn a_floating_path_starts_its_curves_the_way_the_span_before_left_in_space() {
+        let points = [at(0.0, 0.0, 0.0), at(0.0, 4.0, 0.0), at(4.0, 4.0, 0.0)];
+        let path = floating(&points, &[SpanKind::Line, SpanKind::Bezier]);
+        let first = path.spans()[1].shape.controls()[0];
+        let leaving = (path.node_at(first).unwrap() - Vec3::new(0.0, 4.0, 0.0)).normalize();
+        assert!(leaving.dot(Vec3::Y) > 0.999, "carries on upward: {leaving}");
+    }
+
+    #[test]
+    fn two_floating_nodes_stacked_are_a_span_and_two_floor_nodes_stacked_are_not() {
+        let points = [at(0.0, 0.0, 0.0), at(0.0, 3.0, 0.0)];
+        let up = floating(&points, &[]);
+        assert!(up.problems().is_empty(), "{:?}", up.problems());
+        assert!((up.length() - 3.0).abs() < 1e-5);
+        let flat = resolved(EditorPath::from_chain(&points, &[], false).unwrap());
+        assert!(flat.problems().contains(&Problem::ZeroLength(flat.spans()[0].id)));
+    }
+
+    #[test]
+    fn a_floating_paths_pick_box_does_not_reach_up_to_a_floor() {
+        let path = floating(&[at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0)], &[]);
+        let ray = Ray3d::new(Vec3::new(2.0, 0.52, 5.0), Dir3::NEG_Z);
+        assert!(path.pick_boxes().iter().all(|pick| pick.ray_distance(&ray).is_none()));
+    }
+
+    #[test]
+    fn a_floating_path_says_so_in_its_file_and_a_floor_path_does_not() {
+        let floor = EditorPath::from_chain(&[at(0.0, 0.0, 0.0), at(4.0, 0.0, 0.0)], &[], false).unwrap();
+        assert!(!ron::to_string(&floor).unwrap().contains("lay"), "older maps and new floor paths write the same");
+        let text = ron::to_string(&floor.with_lay(PathLay::Floating)).unwrap();
+        let back: EditorPath = ron::from_str(&text).unwrap();
+        assert_eq!(back.lay(), PathLay::Floating, "{text}");
     }
 
     #[test]

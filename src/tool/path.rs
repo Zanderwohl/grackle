@@ -1,15 +1,17 @@
-//! Drawing a path: points clicked on whatever surface is under the cursor,
-//! chained by [`crate::tool::map_wizard`], each span drawn as the kind chosen
-//! when its end was clicked. Enter or Done ends it; a click on its first point
-//! closes it. Also lays every path onto the floor and draws it. See
-//! `documentation/paths.md`.
+//! Drawing a path: points chained by [`crate::tool::map_wizard`], each span
+//! drawn as the kind chosen when its end was clicked. A floor path's points
+//! are clicked on whatever surface is under the cursor; a floating path's on
+//! a level plane at the last point's height, which the wheel raises and
+//! lowers (`MapWizard::lift`). Enter or Done ends it; a click on its first
+//! point closes it. Also lays every floor path onto the floor and draws every
+//! path. See `documentation/paths.md`.
 
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
 use crate::common::app_mode::AppMode;
 use crate::editor::editable::{insert_if_changed, FeatureTimeline, FeatureTrait, PointRef};
-use crate::editor::path::{drape, EditorPath, PathCurve, PathLine, SpanKind, LINE_COLOR, REACH_UP};
+use crate::editor::path::{drape, EditorPath, PathCurve, PathLay, PathLine, SpanKind, LINE_COLOR, REACH_UP};
 use crate::tool::bakes::BakedRoomGeometry;
 use crate::tool::map_wizard::MapPick;
 use crate::tool::show::GizmoVisibility;
@@ -43,10 +45,10 @@ pub fn closes_on(ring: Vec3, ends: usize, at: Vec3) -> bool {
 }
 
 /// `kinds[i]` is the kind chosen when `picks[i]` was made.
-pub fn build_shaped(picks: &[MapPick], kinds: &[SpanKind]) -> Option<EditorPath> {
+pub fn build_shaped(lay: PathLay, picks: &[MapPick], kinds: &[SpanKind]) -> Option<EditorPath> {
     let (points, kinds, closed) = chain_of(picks, kinds);
     // The first point's kind draws no span.
-    EditorPath::from_chain(&points, kinds.get(1..).unwrap_or_default(), closed)
+    EditorPath::from_chain_laid(lay, &points, kinds.get(1..).unwrap_or_default(), closed)
 }
 
 /// The points picked, the kind chosen with each point and with the close,
@@ -69,13 +71,14 @@ pub fn chain_of(picks: &[MapPick], kinds: &[SpanKind]) -> (Vec<(PointRef, Vec3)>
 
 /// Every span a line. `finish` builds the path tool with [`build_shaped`];
 /// this is the entry's builder.
-pub fn build(_: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
-    Some(Box::new(build_shaped(steps.first()?, &[])?))
+pub fn build(tool: &Tools, steps: &[Vec<MapPick>], _: &FeatureTimeline) -> Option<Box<dyn FeatureTrait>> {
+    let lay = PathLay::of_tool(tool).unwrap_or_default();
+    Some(Box::new(build_shaped(lay, steps.first()?, &[])?))
 }
 
 pub fn preview(gizmos: &mut Gizmos, points: &[Vec3], next: Vec3) {
     let Some(first) = points.first() else { return };
-    preview_shaped(gizmos, None, points, next, &[], SpanKind::Line, (*first, points.len()));
+    preview_shaped(gizmos, PathLay::Floor, None, points, next, &[], SpanKind::Line, (*first, points.len()));
 }
 
 /// Each pick's kind draws the span ending at it. `false` when the picks add nothing.
@@ -91,7 +94,8 @@ pub fn extend_with(path: &mut EditorPath, picks: &[MapPick], kinds: &[SpanKind])
 /// `points` are those picked, run on from `base`'s end when extending it.
 /// `ring` is where a click closes the chain and how many points it has, as
 /// [`closes_on`] takes them.
-pub fn preview_shaped(gizmos: &mut Gizmos, base: Option<&EditorPath>, points: &[Vec3], next: Vec3, kinds: &[SpanKind], kind: SpanKind, ring: (Vec3, usize)) {
+#[allow(clippy::too_many_arguments)]
+pub fn preview_shaped(gizmos: &mut Gizmos, lay: PathLay, base: Option<&EditorPath>, points: &[Vec3], next: Vec3, kinds: &[SpanKind], kind: SpanKind, ring: (Vec3, usize)) {
     let Some(start) = base.and_then(|path| path.node_at(path.end())).or(points.first().copied()) else { return };
     let closing = closes_on(ring.0, ring.1, next);
     let placed = |at: Vec3| MapPick::Point { point: PointRef::absolute(at.x, at.y, at.z), at, absolute: true };
@@ -106,7 +110,7 @@ pub fn preview_shaped(gizmos: &mut Gizmos, base: Option<&EditorPath>, points: &[
             let mut path = path.clone();
             extend_with(&mut path, &picks, &kinds).then_some(path)
         }
-        None => build_shaped(&picks, &kinds),
+        None => build_shaped(lay, &picks, &kinds),
     };
     let pending = Color::srgb_u8(60, 120, 255);
     if let Some(path) = built {
@@ -123,8 +127,8 @@ pub fn preview_shaped(gizmos: &mut Gizmos, base: Option<&EditorPath>, points: &[
 /// Re-lays a path when its curve changes or a room it is over, or was over,
 /// is baked again.
 fn drape_paths(
-    paths: Query<(Entity, &PathCurve)>,
-    changed: Query<(), Changed<PathCurve>>,
+    paths: Query<(Entity, &PathCurve, Option<&PathLay>)>,
+    changed: Query<(), Or<(Changed<PathCurve>, Changed<PathLay>)>>,
     rooms: Query<&BakedRoomGeometry>,
     rebaked: Query<(Entity, &BakedRoomGeometry), Changed<BakedRoomGeometry>>,
     mut unbaked: RemovedComponents<BakedRoomGeometry>,
@@ -143,12 +147,16 @@ fn drape_paths(
     for entity in unbaked.read() {
         moved.extend(seen.remove(&entity));
     }
-    for (entity, curve) in &paths {
-        let over_a_change = moved.iter().any(|bounds| curve.0.iter().any(|run| reaches(run, *bounds)));
+    for (entity, curve, lay) in &paths {
+        let floating = lay == Some(&PathLay::Floating);
+        let over_a_change = !floating && moved.iter().any(|bounds| curve.0.iter().any(|run| reaches(run, *bounds)));
         if !over_a_change && !changed.contains(entity) {
             continue;
         }
-        let line = PathLine(curve.0.iter().map(|run| drape(run, floors_under(run, &rooms).into_iter())).collect());
+        let line = match floating {
+            true => PathLine(curve.0.clone()),
+            false => PathLine(curve.0.iter().map(|run| drape(run, floors_under(run, &rooms).into_iter())).collect()),
+        };
         insert_if_changed(&mut commands.entity(entity), line);
     }
 }
@@ -174,7 +182,8 @@ fn draw_paths(paths: Query<&PathLine>, visibility: Res<GizmoVisibility>, mut giz
     for run in paths.iter().flat_map(|line| line.0.iter()) {
         gizmos.linestrip(run.iter().copied(), LINE_COLOR);
         for (at, along) in chevrons(run) {
-            let across = Vec3::new(-along.z, 0.0, along.x) * 0.15;
+            // Level across the run, or along `x` where the run is straight up.
+            let across = Vec3::new(-along.z, 0.0, along.x).try_normalize().unwrap_or(Vec3::X) * 0.15;
             let back = at - along * 0.2;
             gizmos.line(back + across, at, LINE_COLOR);
             gizmos.line(back - across, at, LINE_COLOR);
@@ -182,14 +191,14 @@ fn draw_paths(paths: Query<&PathLine>, visibility: Res<GizmoVisibility>, mut giz
     }
 }
 
-/// Every [`CHEVRON_SPACING`] meters and at the end, with the run's direction in plan.
+/// Every [`CHEVRON_SPACING`] meters and at the end, with the run's direction.
 fn chevrons(run: &[Vec3]) -> Vec<(Vec3, Vec3)> {
     let mut out = Vec::new();
     let mut until = CHEVRON_SPACING;
     let mut walked = 0.0;
     for pair in run.windows(2) {
         let step = pair[0].distance(pair[1]);
-        let Some(along) = Vec3::new(pair[1].x - pair[0].x, 0.0, pair[1].z - pair[0].z).try_normalize() else {
+        let Some(along) = (pair[1] - pair[0]).try_normalize() else {
             walked += step;
             continue;
         };
@@ -200,7 +209,7 @@ fn chevrons(run: &[Vec3]) -> Vec<(Vec3, Vec3)> {
         walked += step;
     }
     if let Some(pair) = run.windows(2).last()
-        && let Some(along) = Vec3::new(pair[1].x - pair[0].x, 0.0, pair[1].z - pair[0].z).try_normalize()
+        && let Some(along) = (pair[1] - pair[0]).try_normalize()
     {
         out.push((pair[1], along));
     }
@@ -218,14 +227,14 @@ mod tests {
     #[test]
     fn each_span_is_drawn_as_the_kind_chosen_when_its_end_was_clicked() {
         let picks = [point(Vec3::ZERO), point(Vec3::new(4.0, 0.0, 0.0)), point(Vec3::new(8.0, 0.0, 4.0))];
-        let path = build_shaped(&picks, &[SpanKind::Arc, SpanKind::Line, SpanKind::Arc]).unwrap();
+        let path = build_shaped(PathLay::Floor, &picks, &[SpanKind::Arc, SpanKind::Line, SpanKind::Arc]).unwrap();
         let kinds: Vec<SpanKind> = path.spans().iter().map(|span| span.shape.kind()).collect();
         assert_eq!(kinds, vec![SpanKind::Line, SpanKind::Arc], "the first point's kind is no span's");
     }
 
     #[test]
     fn extending_takes_each_picks_kind_for_its_span_and_closes_on_the_start() {
-        let mut path = build_shaped(&[point(Vec3::ZERO), point(Vec3::X * 4.0)], &[]).unwrap();
+        let mut path = build_shaped(PathLay::Floor, &[point(Vec3::ZERO), point(Vec3::X * 4.0)], &[]).unwrap();
         assert!(!extend_with(&mut path, &[], &[]), "no picks add nothing");
         let picks = [point(Vec3::new(4.0, 0.0, 4.0)), MapPick::Close];
         assert!(extend_with(&mut path, &picks, &[SpanKind::Arc, SpanKind::Line]));
@@ -238,7 +247,7 @@ mod tests {
     fn a_click_on_the_first_point_closes_once_there_are_three() {
         assert!(!closes(&[Vec3::ZERO, Vec3::X * 4.0], Vec3::ZERO), "two would retrace one line");
         assert!(closes(&[Vec3::ZERO, Vec3::X * 4.0, Vec3::Z * 4.0], Vec3::new(0.1, 0.0, 0.1)));
-        let path = build_shaped(&[point(Vec3::ZERO), point(Vec3::X * 4.0), point(Vec3::new(4.0, 0.0, 4.0)), MapPick::Close], &[]).unwrap();
+        let path = build_shaped(PathLay::Floor, &[point(Vec3::ZERO), point(Vec3::X * 4.0), point(Vec3::new(4.0, 0.0, 4.0)), MapPick::Close], &[]).unwrap();
         assert_eq!(path.end(), path.start());
         assert_eq!(path.spans().len(), 3);
     }

@@ -141,6 +141,7 @@ pub enum Tools {
     Stairs,
     Path,
     PathTexture,
+    FloatingPath,
     Mirror,
     Retarget,
     /// Re-picks a Mirror's sources, from its panel.
@@ -174,6 +175,7 @@ impl Tools {
             Self::Stairs => get!("tools.stairs"),
             Self::Path => get!("tools.path"),
             Self::PathTexture => get!("tools.path_texture"),
+            Self::FloatingPath => get!("tools.floating_path"),
             Self::Mirror => get!("tools.mirror"),
             Self::Retarget => get!("tools.retarget"),
             Self::MirrorSources => get!("tools.mirror_sources"),
@@ -206,6 +208,7 @@ impl Tools {
             Self::Stairs => "stairs",
             Self::Path => "curve_handles",
             Self::PathTexture => "band_along_curve",
+            Self::FloatingPath => "curve_over_ground",
             Self::Mirror => "square_mirrored",
             Self::Retarget | Self::MirrorSources => icons::FALLBACK,
             Self::Spectate => icons::FALLBACK,
@@ -295,6 +298,7 @@ const TOOLBAR: &[ToolGroup] = &[
         ToolGroup::One(Tools::Stairs),
     ]),
     ToolGroup::Split("paths", &[Tools::Path, Tools::PathTexture]),
+    ToolGroup::Split("floating_paths", &[Tools::FloatingPath]),
     ToolGroup::One(Tools::Mirror),
     ToolGroup::Split("animation", &[Tools::AnimationDisplay, Tools::AnimationGrid, Tools::PathWalkers, Tools::Creeps]),
 ];

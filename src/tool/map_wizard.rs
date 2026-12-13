@@ -17,7 +17,8 @@ use crate::editor::editable::{AxisRef, EditEvent, FeatureId, FeatureTimeline, Fe
 use crate::editor::input::CurrentMouseInput;
 use crate::editor::mirror::Mirror;
 use crate::editor::multicam::Multicam;
-use crate::editor::path::SpanKind;
+use crate::editor::path::{PathLay, SpanKind};
+use crate::editor::scroll::Scroll;
 use crate::get;
 use crate::tool::point_picker::{Picked, PointPicker};
 use crate::tool::point_placement::PlaceablePoint;
@@ -27,6 +28,14 @@ use crate::tool::tool_helpers::*;
 use crate::tool::Tools;
 
 const SNAP: f32 = 0.1;
+
+/// Meters the wheel raises or lowers a floating path's next point by, a notch.
+const LIFT_PER_NOTCH: f32 = 0.2;
+
+/// Draws a path: the floor path's tool or the floating path's.
+pub fn draws_a_path(tool: &Tools) -> bool {
+    PathLay::of_tool(tool).is_some()
+}
 
 const PICKED_COLOR: Color = Color::srgb_u8(100, 255, 100);
 /// Where a Mirror being made or edited would put each picked source.
@@ -228,6 +237,7 @@ pub const ENTRIES: &[MapEntry] = &[
         preview: crate::tool::footprint::preview,
     },
     MapEntry { tool: Tools::Path, steps: CHAIN, place: anywhere, build: crate::tool::path::build, preview: crate::tool::path::preview },
+    MapEntry { tool: Tools::FloatingPath, steps: CHAIN, place: anywhere, build: crate::tool::path::build, preview: crate::tool::path::preview },
     MapEntry { tool: Tools::PathWalkers, steps: A_PATH, place: anywhere, build: path_walkers_build, preview: nothing },
     MapEntry { tool: Tools::PathTexture, steps: A_PATH, place: anywhere, build: path_texture_build, preview: nothing },
     MapEntry { tool: Tools::Creeps, steps: A_PATH, place: anywhere, build: creeps_build, preview: nothing },
@@ -331,6 +341,12 @@ pub struct MapWizard {
     path_kinds: Vec<SpanKind>,
     /// The path the path tool draws more spans on, from its end.
     extending: Option<FeatureId>,
+    /// Meters the floating path's next point is raised above the last point
+    /// (or the surface under the cursor, for the first), by the wheel. Back to
+    /// nothing with each point placed, so each starts at the height of the one before.
+    pub lift: f32,
+    /// The surface straight under the floating path's next point.
+    below: Option<Vec3>,
     /// The Prop tool's model, chosen in the Library before any point is taken. Empty is the stand-in.
     pub prop_model: Option<String>,
 }
@@ -351,6 +367,8 @@ impl Default for MapWizard {
             path_kind: SpanKind::default(),
             path_kinds: vec![],
             extending: None,
+            lift: 0.0,
+            below: None,
             prop_model: None,
         }
     }
@@ -367,7 +385,7 @@ impl MapWizard {
         self.sources_of = Some(mirror);
     }
 
-    /// Draws more spans on `path` from its end; the caller then switches to [`Tools::Path`].
+    /// Draws more spans on `path` from its end; the caller then switches to the path's tool.
     pub fn extend_path(&mut self, path: FeatureId) {
         self.clear(false);
         self.extending = Some(path);
@@ -439,6 +457,8 @@ pub struct MapWizardPlugin;
 impl Plugin for MapWizardPlugin {
     fn build(&self, app: &mut App) {
         crate::common::keybind::ensure(app);
+        // Bevy's input plugin adds it; this plugin also stands alone in tests.
+        app.add_message::<bevy::input::mouse::MouseWheel>();
         app.insert_gizmo_config(PickedGizmos, GizmoConfig { depth_bias: -1.0, ..default() });
         app.init_resource::<MapWizard>().add_systems(
             Update,
@@ -460,7 +480,7 @@ fn start_on_a_new_tool(
     mut wizard: ResMut<MapWizard>,
     selection: Option<ResMut<crate::tool::selection::SelectionState>>,
 ) {
-    wizard.clear(matches!(tool.get(), Tools::Retarget | Tools::MirrorSources | Tools::Path));
+    wizard.clear(matches!(tool.get(), Tools::Retarget | Tools::MirrorSources) || draws_a_path(tool.get()));
     if wizard.extending.is_some() {
         return;
     }
@@ -520,9 +540,17 @@ fn run_map_wizard(
     mut commands: Commands,
     mut edits: MessageWriter<EditEvent>,
     mut products: ResMut<crate::tool::map_products::MapProducts>,
+    mut scroll: Scroll,
+    keyboard: Option<Res<crate::editor::input::CurrentKeyboardInput>>,
 ) {
+    // Read every frame, so notches from before the tool do not arrive at once.
+    let notches = scroll.notches(false);
     let Some(entry) = entry_for(tool.get()) else { return };
     let wizard = &mut *wizard;
+    // With the modifier the wheel is the camera's (`MovementPlugin`).
+    if entry.tool == Tools::FloatingPath && mouse.in_camera.is_some() && !keyboard.is_some_and(|keyboard| keyboard.modify) {
+        wizard.lift += notches * LIFT_PER_NOTCH;
+    }
     // The Library is up until a model is chosen.
     if entry.tool == Tools::Prop && wizard.prop_model.is_none() {
         wizard.cursor = None;
@@ -586,6 +614,7 @@ fn run_map_wizard(
                 _ => {
                     wizard.picks.push(pick);
                     wizard.path_kinds.push(wizard.path_kind);
+                    wizard.lift = 0.0;
                 }
             }
         }
@@ -627,12 +656,19 @@ fn pick_a_point(
 ) -> Taken {
     let points = wizard.chain_points(features);
     let suggestion = points.last().copied().unwrap_or(wizard.last_position);
+    let floating = entry.tool == Tools::FloatingPath;
     wizard.cursor = match (kind, has.first().and_then(MapPick::at)) {
         (MapKind::Corners, Some(first)) => {
             crate::tool::footprint::floor_cursor(first.y, points.last().copied().unwrap_or(first), mouse)
         }
+        // Level with the point before, raised by the wheel; the first on the surface, raised.
+        _ if floating => match points.last() {
+            Some(last) => level_cursor(mouse, cameras, last.y + wizard.lift, suggestion, SNAP),
+            None => compute_cursor(mouse, cameras, suggestion, true, SNAP, volumes).map(|at| at + Vec3::Y * wizard.lift),
+        },
         _ => compute_cursor(mouse, cameras, suggestion, true, SNAP, volumes),
     };
+    wizard.below = wizard.cursor.filter(|_| floating).and_then(|at| surface_below(volumes, at));
     let picked = wizard.picker.update(mouse, actions, features, wizard.cursor, Some(SNAP), |at| (entry.place)(&points, at));
     let pick = match picked {
         Picked::Nothing => return Taken::Nothing,
@@ -734,7 +770,7 @@ fn finish(
             set_sources(features, mirror, sources.collect(), commands, edits);
             features.select(Some(mirror));
         }
-    } else if entry.tool == Tools::Path {
+    } else if let Some(lay) = PathLay::of_tool(&entry.tool) {
         let mut kinds = wizard.path_kinds.clone();
         kinds.resize(wizard.picks.len(), wizard.path_kind);
         let held: Vec<(MapPick, SpanKind)> =
@@ -744,7 +780,7 @@ fn finish(
         if let Some(path) = wizard.extending.filter(|_| wizard.extended(features).is_some()) {
             extend_path(features, path, &picks, &kinds, commands, edits);
             features.select(Some(path));
-        } else if let Some(path) = crate::tool::path::build_shaped(&picks, &kinds) {
+        } else if let Some(path) = crate::tool::path::build_shaped(lay, &picks, &kinds) {
             let id = features.apply_feature(Box::new(path));
             features.select(Some(id));
         }
@@ -882,14 +918,17 @@ fn draw_map_wizard(
     match (entry.place)(&points, cursor) {
         Some(at) => {
             gizmos.sphere(Isometry3d::from_translation(at), 0.15, CURSOR_COLOR);
-            match entry.tool {
-                Tools::Path => {
+            match PathLay::of_tool(&entry.tool) {
+                Some(lay) => {
                     if let Some(ring) = wizard.ring(&features) {
                         let base = wizard.extended(&features);
-                        crate::tool::path::preview_shaped(&mut gizmos, base, &points, at, &wizard.path_kinds, wizard.path_kind, ring);
+                        crate::tool::path::preview_shaped(&mut gizmos, lay, base, &points, at, &wizard.path_kinds, wizard.path_kind, ring);
+                    }
+                    if lay == PathLay::Floating {
+                        draw_height(&mut gizmos, at, wizard.below, wizard.chain_points(&features).last().copied());
                     }
                 }
-                _ => (entry.preview)(&mut gizmos, &points, at),
+                None => (entry.preview)(&mut gizmos, &points, at),
             }
         }
         None => {
@@ -897,6 +936,23 @@ fn draw_map_wizard(
         }
     }
     wizard.picker.draw(&mut gizmos, &mouse, &features, Some(cursor));
+}
+
+/// Where a floating point would go: a level ring round it, a dashed line down
+/// to the surface under it, and a short line along the plane of the point
+/// before where the wheel has moved it off that plane.
+fn draw_height(gizmos: &mut Gizmos, at: Vec3, below: Option<Vec3>, before: Option<Vec3>) {
+    let level = Quat::from_rotation_arc(Vec3::Z, Vec3::Y);
+    gizmos.circle(Isometry3d::new(at, level), 0.3, CURSOR_COLOR);
+    if let Some(below) = below.filter(|below| below.y < at.y) {
+        dashed_line(gizmos, at, below, CURSOR_COLOR, 0.15, 0.1);
+        gizmos.circle(Isometry3d::new(below, level), 0.15, CURSOR_COLOR);
+    }
+    if let Some(before) = before.filter(|before| (before.y - at.y).abs() > 1e-3) {
+        let on_its_plane = Vec3::new(at.x, before.y, at.z);
+        dashed_line(gizmos, at, on_its_plane, PICKED_COLOR, 0.1, 0.08);
+        gizmos.circle(Isometry3d::new(on_its_plane, level), 0.3, PICKED_COLOR);
+    }
 }
 
 /// The lines a picked feature is drawn by: its volumes' edges, else its pick
@@ -995,12 +1051,16 @@ pub fn status_ui(ui: &mut egui::Ui, tool: &Tools, wizard: &mut MapWizard, featur
             }
         });
         ui.label(egui::RichText::new(asked).color(ui.visuals().warn_fg_color));
-        if *tool == Tools::Path {
+        if draws_a_path(tool) {
             ui.separator();
             use strum::IntoEnumIterator;
             for kind in SpanKind::iter() {
                 ui.selectable_value(&mut wizard.path_kind, kind, kind.name());
             }
+        }
+        if let (Tools::FloatingPath, Some(at)) = (tool, wizard.cursor) {
+            ui.separator();
+            ui.label(get!("editor.features.path.height", "meters", format!("{:.2}", at.y)));
         }
     });
 }
@@ -1188,6 +1248,7 @@ mod tests {
             .init_resource::<GizmoVisibility>()
             .init_resource::<crate::tool::map_products::MapProducts>()
             .add_message::<EditEvent>()
+            .add_message::<bevy::input::mouse::MouseWheel>()
             .add_systems(Update, (start_on_a_new_tool.run_if(state_changed::<Tools>), run_map_wizard).chain());
         app
     }

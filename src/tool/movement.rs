@@ -45,12 +45,20 @@ impl MovementPlugin {
         mut cameras: Query<(&mut Transform, &mut Projection), With<Multicam>>,
         mut scroll: Scroll,
         baked: Query<&BakedRoomGeometry>,
+        tool: Option<Res<State<crate::tool::Tools>>>,
     ) {
         let notches = scroll.notches(keyboard_input.modify);
+        // The Floating Path tool's wheel raises and lowers its next point, so the
+        // camera takes the wheel only with the modifier, as it would without one.
+        let (wheel_ours, modify) = match tool.as_deref().map(State::get) {
+            Some(crate::tool::Tools::FloatingPath) => (keyboard_input.modify, false),
+            _ => (true, keyboard_input.modify),
+        };
         if notches != 0.0
+            && wheel_ours
             && let Some((mut transform, mut projection)) = mouse_input.scrolled_view().and_then(|view| cameras.get_mut(view).ok())
         {
-            Self::scroll(&mut transform, &mut projection, notches, keyboard_input.modify, &baked);
+            Self::scroll(&mut transform, &mut projection, notches, modify, &baked);
         }
 
         let Some(cam_id) = mouse_input.started_in_camera else {

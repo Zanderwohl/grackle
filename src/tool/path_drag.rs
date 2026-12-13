@@ -1,16 +1,19 @@
-//! Handles on a selected path: one per node, its controls in another color,
-//! each dragged onto whatever surface is under the cursor in the perspective
-//! view, and across the view's plane in an orthographic one.
+//! Handles on a selected path: one per node, its controls in another color.
+//! A floor path's are dragged onto whatever surface is under the cursor in
+//! the perspective view; a floating path's along the level plane they are on.
+//! Either is dragged across the view's plane in an orthographic one, and
+//! straight up and down with the modifier held.
 
 use bevy::prelude::*;
 
 use crate::common::app_mode::AppMode;
 use crate::editor::editable::{EditEvent, FeatureId, FeatureTimeline};
-use crate::editor::input::CurrentMouseInput;
+use crate::editor::input::{CurrentKeyboardInput, CurrentMouseInput};
+use crate::editor::path::PathLay;
 use crate::editor::multicam::{on_top, HandleMaterial, Multicam};
 use crate::prop::sketch::SketchId;
 use crate::tool::room::MapVolumes;
-use crate::tool::tool_helpers::compute_cursor;
+use crate::tool::tool_helpers::{closest_param_on_axis, compute_cursor, level_cursor, snap_vec3};
 use crate::tool::Tools;
 
 const SNAP: f32 = 0.1;
@@ -47,6 +50,10 @@ pub struct PathDragState {
     /// A node added, removed or turned into a control makes a new set.
     tracked: Option<(FeatureId, Vec<PathHandle>)>,
     grabbed: Option<SketchId>,
+    /// A handle was let go this frame. Selection runs in no set order with
+    /// [`PathDragState::drag`], so the release still counts as part of the
+    /// drag, and a Shift held through a vertical drag picks no named point.
+    let_go: bool,
 }
 
 fn handle_positions(features: &FeatureTimeline, id: &FeatureId) -> Vec<(PathHandle, Vec3)> {
@@ -56,7 +63,7 @@ fn handle_positions(features: &FeatureTimeline, id: &FeatureId) -> Vec<(PathHand
 
 impl PathDragState {
     pub fn is_dragging(&self) -> bool {
-        self.grabbed.is_some()
+        self.grabbed.is_some() || self.let_go
     }
 
     fn ensure_assets(&mut self, meshes: &mut Assets<Mesh>, materials: &mut Assets<HandleMaterial>) {
@@ -135,6 +142,7 @@ impl PathDragState {
         mut handles: Query<(Entity, &PathHandle, &mut MeshMaterial3d<HandleMaterial>)>,
         mut ray_cast: MeshRayCast,
         mouse_input: Res<CurrentMouseInput>,
+        keyboard: Res<CurrentKeyboardInput>,
         cameras: Query<(Entity, &Multicam)>,
         volumes: MapVolumes,
         mut commands: Commands,
@@ -142,6 +150,7 @@ impl PathDragState {
         mut features: ResMut<FeatureTimeline>,
         mut edit_events: MessageWriter<EditEvent>,
     ) {
+        state.let_go = false;
         let Some((feature_id, _)) = state.tracked.clone() else { return };
         let (Some(idle), Some(control), Some(highlight)) = (state.idle.clone(), state.control.clone(), state.highlight.clone()) else { return };
         let paint = |handles: &mut Query<(Entity, &PathHandle, &mut MeshMaterial3d<HandleMaterial>)>, lit: Option<Entity>| {
@@ -161,6 +170,7 @@ impl PathDragState {
         let released = mouse_input.released == Some(MouseButton::Left);
         let just_pressed = mouse_input.just_pressed && mouse_input.pressed == Some(MouseButton::Left);
         let Some(ray) = mouse_input.world_pos.filter(|_| !released) else {
+            state.let_go = state.grabbed.is_some();
             state.grabbed = None;
             paint(&mut handles, None);
             return;
@@ -182,7 +192,13 @@ impl PathDragState {
         };
 
         let Some(at) = handle_positions(&features, &feature_id).into_iter().find(|(h, _)| h.node == grabbed).map(|(_, at)| at) else { return };
-        let Some(wanted) = compute_cursor(&mouse_input, &cameras, at, true, SNAP, &volumes) else { return };
+        let lay = features.get_feature(&feature_id).and_then(|feature| feature.object().path()).map(|path| path.lay());
+        let wanted = match (keyboard.modify, lay) {
+            (true, _) => up_and_down(ray, at),
+            (false, Some(PathLay::Floating)) => level_cursor(&mouse_input, &cameras, at.y, at, SNAP),
+            (false, _) => compute_cursor(&mouse_input, &cameras, at, true, SNAP, &volumes),
+        };
+        let Some(wanted) = wanted else { return };
         if wanted == at {
             return;
         }
@@ -204,5 +220,26 @@ impl PathDragState {
         }
         state.tracked = None;
         state.grabbed = None;
+        state.let_go = false;
+    }
+}
+
+/// The point on the vertical line through `at` nearest the ray, its height snapped.
+fn up_and_down(ray: Ray3d, at: Vec3) -> Option<Vec3> {
+    let rise = closest_param_on_axis(ray, at, Vec3::Y)?;
+    Some(Vec3::new(at.x, snap_vec3(Vec3::Y * (at.y + rise), SNAP).y, at.z))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_modifier_moves_a_handle_straight_up_to_where_the_ray_passes() {
+        let at = Vec3::new(2.0, 1.0, 3.0);
+        let ray = Ray3d::new(Vec3::new(2.0, 4.0, 13.0), Dir3::NEG_Z);
+        let moved = up_and_down(ray, at).unwrap();
+        assert_eq!(moved, Vec3::new(2.0, 4.0, 3.0));
+        assert!(up_and_down(Ray3d::new(Vec3::ZERO, Dir3::Y), at).is_none(), "a ray along the line says nothing");
     }
 }

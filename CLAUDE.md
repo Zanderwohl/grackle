@@ -3535,21 +3535,30 @@ first, then the screen.
 ## Paths
 
 A **path** ([`src/editor/path.rs`](src/editor/path.rs),
-[documentation/paths.md](documentation/paths.md)) marks a route along the floor
-for gamemodes that need one (payload, tower defense); nothing reads one yet. It
+[documentation/paths.md](documentation/paths.md)) marks a route for gamemodes
+that need one (payload, tower defense); nothing reads one yet. A **floor path**
+is described below. A **floating path** is the same feature with
+`PathLay::Floating`: its spans are drawn through their nodes and controls in
+space (an arc in the plane of its three nodes), its `PathLine` is its curve
+laid on nothing, and it is drawn by the Floating Path tool, in a toolbar
+cluster of its own, whose points start level with the one before and which
+the wheel raises and lowers (the camera takes the wheel with the modifier).
+Either kind turns into the other from the inspector (`transmogrify`), and new
+path tools join one of the two clusters rather than a new feature, so every
+path stays one `EditorPath`. A path
 is a start node and a chain of spans end to end, each a line, an arc through a
 point, a Bézier or a B-spline, its nodes `PointRef`s named by `SketchId` as a
-sketch's points are. It is 2.5D: drawn in plan, its height interpolated
+sketch's points are. A floor path is 2.5D: drawn in plan, its height interpolated
 between a span's ends, then laid onto the first walkable face under each point
 from 60 cm above it and lifted 2 cm (`drape`), so it follows slopes and steps
 and stays on a bridge its nodes are on. Its entity carries the curve as
 `PathCurve`, and `drape_paths` (every mode) writes the laid line as `PathLine`
-from the baked rooms, which is what a consumer reads. The Path tool is a
+from the baked rooms, which is what a consumer reads. The Floor Path tool (`Tools::Path`) is a
 wizard entry of one `MapKind::Chain` step, each span drawn as the kind chosen
 in the status bar when its end was clicked; Enter finishes, and a click on the
 first point closes a loop. A selected path has a handle per node
-(`src/tool/path_drag.rs`), and the inspector reshapes, splits, reverses and
-removes. Its **Edit** takes up the Path tool again from the path's end
+(`src/tool/path_drag.rs`), moved up and down with the modifier held, and the inspector reshapes, splits, reverses and
+removes. Its **Edit** takes up the path's own tool again from its end
 (`MapWizard::extend_path`), so new spans join the same feature, and a click on
 its start closes it; a loop cannot be extended.
 

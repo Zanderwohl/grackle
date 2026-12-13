@@ -62,6 +62,41 @@ pub fn snap_vec3(v: Vec3, granularity: f32) -> Vec3 {
     )
 }
 
+/// Meters from its camera past which a level plane is not taken to be under the
+/// cursor, so a ray nearly parallel to it does not put the cursor at the horizon.
+const LEVEL_REACH: f32 = 500.0;
+
+/// The cursor on the level plane at `height`: where the ray meets it in the
+/// perspective view, over it in the top view, and wherever the mouse is in a
+/// side view, which shows height itself. On the plane only `x` and `z` are
+/// snapped, so a height carried from an unsnapped point is kept.
+pub fn level_cursor(mouse_input: &CurrentMouseInput, cameras: &Query<(Entity, &Multicam)>, height: f32, last_position: Vec3, snap_granularity: f32) -> Option<Vec3> {
+    let camera_entity = mouse_input.in_camera?;
+    let ray = mouse_input.world_pos?;
+    let (_, multicam) = cameras.get(camera_entity).ok()?;
+    let on_plane = |at: Vec3| {
+        let snapped = snap_vec3(at, snap_granularity);
+        Vec3::new(snapped.x, height, snapped.z)
+    };
+    Some(match multicam.axis {
+        CameraAxis::None => {
+            let t = (height - ray.origin.y) / ray.direction.y;
+            if ray.direction.y.abs() < 1e-4 || !(0.0..=LEVEL_REACH).contains(&t) {
+                return None;
+            }
+            on_plane(ray.get_point(t))
+        }
+        CameraAxis::Y => on_plane(ray.origin),
+        CameraAxis::X => snap_vec3(Vec3::new(last_position.x, ray.origin.y, ray.origin.z), snap_granularity),
+        CameraAxis::Z => snap_vec3(Vec3::new(ray.origin.x, ray.origin.y, last_position.z), snap_granularity),
+    })
+}
+
+/// The first surface straight down from `at`, from the air.
+pub fn surface_below(volumes: &MapVolumes, at: Vec3) -> Option<Vec3> {
+    nearest_wall(&volumes.volumes(), &Ray3d::new(at, Dir3::NEG_Y)).map(|(_, hit)| hit)
+}
+
 /// A world-space cursor position from the current mouse input.
 ///
 /// Orthographic views take the constrained component from `last_position`.
