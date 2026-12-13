@@ -112,6 +112,7 @@ mod commands;
 pub mod config;
 pub mod dedicated;
 mod rotation;
+pub mod sight;
 pub use app::{app, headless_base};
 
 /// What the window hands a server it starts. Gathered from the window's `World` when hosting

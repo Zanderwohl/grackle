@@ -68,6 +68,13 @@ impl CellSet {
         self.add(&other.0);
     }
 
+    /// Leaves only the cells also in `other`.
+    pub fn keep(&mut self, other: &CellSet) {
+        for (word, kept) in self.0.iter_mut().zip(&other.0) {
+            *word &= kept;
+        }
+    }
+
     fn insert(&mut self, cell: u32) {
         self.0[cell as usize / 64] |= 1 << (cell % 64);
     }

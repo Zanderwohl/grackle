@@ -8,6 +8,7 @@ worked out ahead of time by the **BSP bake**, and looked up each frame by the ce
 | The tree, its cells and openings, and what each cell sees | [`crates/map_cells`](../crates/map_cells) |
 | The bake, its cache, its row in the Bakes panel | [`src/tool/cell_bake.rs`](../src/tool/cell_bake.rs) |
 | Parting the meshes and culling them | [`src/game/cell_culling.rs`](../src/game/cell_culling.rs) |
+| Which clients are sent what | [`src/server/sight.rs`](../src/server/sight.rs) |
 
 ## The bake
 
@@ -74,12 +75,60 @@ machine. It does not stop the bake.
 
 The bake standing on a server is in its manifest as `cells/{hash}.bin` (`ResourceKind::Cells`),
 beside the lightmap, and a client puts it in its own cache, where its bake finds it. A host's window
-tells its server which file with `HostCommand::Cells`. The server app makes no cells and uses none;
-neither does the dedicated server, so its clients bake their own.
+tells its server which file with `HostCommand::Cells`. A hosted server makes no cells: it reads the
+window's from `cache/cells/` once per hash the window names, once that file is on disk. The dedicated server
+bakes its own, as it does its nav graph, and serves them to its clients.
+
+## Which clients are sent what
+
+A server does not send a client an enemy body, projectile or effect that no line from that
+client's body could reach (`SightPlugin`), so a modified client has no position to draw through a
+wall. Each tick, before
+replicon writes the tick's replication:
+
+- A body is **in sight** of a client when the cells its box touches meet the cells that see the
+  cells the client's own body's box touches. Both boxes are the hull grown by `MARGIN` (1.5 m) each
+  way, about how far a sprinting body moves while news of it reaches a client and is drawn, so an
+  enemy is sent before it can step round a corner. A grown box keeps only cells its own cells see, so a margin
+  never reaches through a wall: a body just behind a thin wall is hidden.
+- A scoped sniper whose laser dot lies in a cell the client sees is in sight, since the dot is drawn
+  from the sniper's body.
+- A body stays sent for `LINGER` (1 s) after it was last in sight, so one walking along a cell
+  boundary is not despawned and spawned again every few ticks.
+- Every body is sent to a client with no living body (choosing, spectating, dead and watching the
+  kill cam), to the host's window, to operators (`SeesEverything`, from the operator list, read once
+  a second and as somebody is admitted or names themself), and while the server has no cells of the
+  map as it stands.
+- Teammates are always sent. In a mode without teams everybody else is an enemy.
+- A **projectile** is in sight when the cells round it meet what the client sees, its box grown in
+  every direction by its speed times `LOOKAHEAD` (0.3 s), and by `MARGIN`: longer than news of it
+  takes to reach a client and be drawn, so it is on the client before it flies into sight. Every
+  direction, since a grenade bounces. The client's own projectiles and its teammates' are always
+  sent. It lingers as a body does.
+
+A hidden body is **despawned on that client** (Lightyear's `lose_visibility`, replicon's
+`WhileVisible` scope) and spawned again, every component with it, when it comes into sight. Keeping
+it on the client without updates (`lose_visibility_retained`) was rejected: the client would draw
+tracers, flames and muzzle flashes from a body standing where it was last seen, and a modified
+client would still know where that was. A body hidden from a client in the tick it is stood up is
+never sent to it.
+
+**Relayed events are sorted per client** (`Unseen` on the link, `Relayed::told`), against the
+cells the client saw this tick, grown by 1 m:
+
+- A damage record or death naming a hidden body names it as `Entity::PLACEHOLDER`, so the client
+  does not hold the event `HOLD_LIMIT` waiting for a body that will not come, and the kill feed is
+  not late for deaths out of sight.
+- A blast is sent where its sphere's box meets a cell the client sees, an airblast where its cone's
+  box does, and a shot's recoil (`Effect::Fired`) only when its body is sent.
+- **A hitscan's trail is always sent.** Working out whether any part of a line is seen would walk
+  the tree along it for every client, and a trail that crosses into sight must be drawn whole.
+
+What still tells a client where a hidden enemy is: hitscan trails; damage numbers and deaths, which
+carry where; corpses and sprays, which are not hidden; and the scoreboard.
 
 ## Not built
 
-- The server deciding what to send each client by what its cell sees.
 - Culling bodies and props by cell.
 - Parting a face where it crosses cells. A long floor is drawn whole from every cell that sees any
   of it.

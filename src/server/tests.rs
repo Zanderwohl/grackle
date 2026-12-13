@@ -739,6 +739,7 @@ fn backward_frames(positions: impl Iterator<Item = Vec3> + Clone) -> (usize, f32
 /// link conditioner at about 60 fps, and `each_frame` on the window's `World` and the remote's.
 /// Returns once `done` says so or after `seconds`.
 fn run_window_and_remote(
+    recipe: fn(ServerSetup, HostIo) -> App,
     seconds: f32,
     latency_ms: u64,
     jitter_ms: u64,
@@ -748,7 +749,7 @@ fn run_window_and_remote(
 ) {
     let port = free_port();
     let mut window = game_app_in(NetRole::Host { port }, bevy::ecs::error::ignore, hall());
-    window.insert_resource(HostRecipe(hall_server));
+    window.insert_resource(HostRecipe(recipe));
     window.finish();
     window.cleanup();
 
@@ -850,6 +851,7 @@ fn a_remote_body_walking_is_never_drawn_moving_backward() {
     fn remote_frame(_: &mut World, _: f32) {}
     let mut walking_since: Option<Instant> = None;
     run_window_and_remote(
+        hall_server,
         30.0,
         env_or("GRACKLE_LATENCY_MS", 20),
         env_or("GRACKLE_JITTER_MS", 8),
@@ -929,6 +931,7 @@ fn a_shot_hits_the_body_as_its_shooter_saw_it() {
     HITS_ON_THE_HOST.lock().unwrap().clear();
     let mut walking_since: Option<Instant> = None;
     run_window_and_remote(
+        hall_server,
         30.0,
         100,
         0,
@@ -966,6 +969,90 @@ fn a_shot_hits_the_body_as_its_shooter_saw_it() {
     eprintln!("hits on the host's body: {}, of which {outside} at points its boxes had left", hits.len());
     assert!(!hits.is_empty(), "no shot hit the host's body");
     assert!(outside > 0, "every hit was inside the boxes as they stand now, so nothing was rewound");
+}
+
+/// Set once the test asks the walled hall's server to take its wall down.
+static WALL_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The hall with a wall across it between the two bodies, and cells baked for it at once, since a
+/// hosted server reads its window's and this window bakes none.
+fn walled_hall_server(setup: ServerSetup, io: HostIo) -> App {
+    fn bake_the_cells(volumes: crate::tool::room::MapVolumes, mut bake: ResMut<crate::tool::cell_bake::CellBake>) {
+        if bake.cells().is_none() {
+            *bake = crate::tool::cell_bake::CellBake::standing_for_tests(&volumes.volumes());
+        }
+    }
+    fn take_the_wall_down(mut commands: Commands, walls: Query<Entity, With<crate::tool::room::Block>>) {
+        if WALL_DOWN.load(std::sync::atomic::Ordering::Relaxed) {
+            walls.iter().for_each(|wall| commands.entity(wall).despawn());
+        }
+    }
+    let mut app = hall_server(setup, io);
+    // After the hall, which has no place either, so the hall does not cut it back out.
+    let after_the_hall = crate::tool::room::VolumeOrder(vec![u32::MAX, 1]);
+    app.world_mut().spawn((crate::tool::room::Block(Room::new(Vec3::new(-7.0, 0.0, -20.0), Vec3::new(-5.0, 6.0, 20.0))), after_the_hall));
+    app.add_systems(Update, (bake_the_cells, take_the_wall_down));
+    app
+}
+
+/// The remote's bodies, and whether every one carries its class, which is sent once.
+static REMOTE_BODIES: Mutex<(usize, bool)> = Mutex::new((0, false));
+
+/// Breaks if a remote client is sent the host's body through a wall, if the host's window is not
+/// sent the remote's, or if the host's body does not come back whole once the wall is gone.
+#[test]
+fn a_client_is_not_sent_a_body_behind_a_wall_and_the_host_is() {
+    fn remote_setup(client: &mut App) {
+        client.add_systems(Update, |mut chose: Local<bool>, status: Res<NetStatus>, mode: Res<State<AppMode>>, mut choose: MessageWriter<crate::game::team_choice::ChooseTeam>| {
+            if !*chose && *status == NetStatus::Connected && *mode.get() == AppMode::Play {
+                choose.write(crate::game::team_choice::ChooseTeam {
+                    choice: crate::game::team_choice::TeamChoice::Random,
+                    from: crate::game::respawn::Seat::Choosing,
+                });
+                *chose = true;
+            }
+        });
+    }
+    fn remote_frame(world: &mut World, _: f32) {
+        let bodies: Vec<bool> = world.query_filtered::<Has<crate::common::class::Class>, With<Player>>().iter(world).collect();
+        let ours = world.query_filtered::<(), With<LocalPlayer>>().iter(world).count();
+        *REMOTE_BODIES.lock().unwrap() = (if ours == 1 { bodies.len() } else { 0 }, bodies.iter().all(|has| *has));
+    }
+    WALL_DOWN.store(false, std::sync::atomic::Ordering::Relaxed);
+    *REMOTE_BODIES.lock().unwrap() = (0, false);
+    let mut hidden_since: Option<Instant> = None;
+    let mut window_saw_both = false;
+    let mut back = false;
+    run_window_and_remote(
+        walled_hall_server,
+        40.0,
+        20,
+        0,
+        remote_setup,
+        |world, _| {
+            world.resource_mut::<ButtonInput<KeyCode>>().release_all();
+            let (remote, whole) = *REMOTE_BODIES.lock().unwrap();
+            let window = world.query_filtered::<(), With<Player>>().iter(world).count();
+            match hidden_since {
+                None if remote == 1 => hidden_since = Some(Instant::now()),
+                Some(_) if remote != 1 && !WALL_DOWN.load(std::sync::atomic::Ordering::Relaxed) => hidden_since = None,
+                _ => {}
+            }
+            let Some(since) = hidden_since else { return false };
+            if since.elapsed() < Duration::from_secs(3) {
+                window_saw_both |= window == 2;
+                return false;
+            }
+            WALL_DOWN.store(true, std::sync::atomic::Ordering::Relaxed);
+            back = remote == 2 && whole;
+            back
+        },
+        remote_frame,
+    );
+    WALL_DOWN.store(false, std::sync::atomic::Ordering::Relaxed);
+    assert!(hidden_since.is_some_and(|since| since.elapsed() > Duration::from_secs(3)), "the remote was never left with its own body alone for 3 s");
+    assert!(window_saw_both, "the host's window was not sent the remote's body");
+    assert!(back, "the host's body did not come back to the remote, with its class, once the wall was down");
 }
 
 /// What the remote client's prediction cost it while it moved.
@@ -1048,6 +1135,7 @@ fn a_predicted_client_moving_alone_is_not_rolled_back() {
     *PREDICTION.lock().unwrap() = None;
     *STARTED.lock().unwrap() = None;
     run_window_and_remote(
+        hall_server,
         40.0,
         env_or("GRACKLE_LATENCY_MS", 50),
         env_or("GRACKLE_JITTER_MS", 5),

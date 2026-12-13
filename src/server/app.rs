@@ -94,6 +94,7 @@ pub fn simulation(app: &mut App) {
             crate::game::bot_fight::BotFightPlugin,
         ))
         .add_plugins(crate::common::lan_discovery::LanDiscoveryPlugin)
+        .add_plugins(super::sight::SightPlugin)
         // The nav graph and its sightlines, read from `cache/nav/`; baked in the background only
         // when the window's bake has not written them. No room meshes: collision is built from
         // the rooms themselves.

@@ -14,8 +14,15 @@
 //! gets `Dying` on the tick it is killed and is despawned the tick after, and a client that applies
 //! both in one frame no longer knows the body by the time the event is released. An entity not
 //! known yet, as a body spawned on the event's own tick, is mapped again at release.
+//!
+//! **A client is told only what it could see** ([`Unseen`], [`Relayed::told`]): a body it is not
+//! sent is named to it as `Entity::PLACEHOLDER`, so it does not hold the event waiting for a body
+//! that will not come, and an effect out of its sight is not sent at all.
 
 use bevy::ecs::entity::hash_map::EntityHashMap;
+use bevy::ecs::entity::EntityHashSet;
+use bevy::platform::collections::HashSet;
+use map_cells::{CellSet, Cells};
 use bevy::ecs::entity::{EntityMapper, MapEntities};
 use bevy::prelude::*;
 use bevy_replicon::client::{ClientSystems, ServerUpdateTick};
@@ -25,10 +32,11 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::common::channels::EventChannel;
-use crate::common::damage::{DamageDealt, Died};
+use crate::common::damage::{DamageDealt, Died, PlayerId};
 use crate::common::effects::Effect;
 use crate::common::net::{NetRole, NetSystems};
 use crate::game::ragdoll::RagdollShove;
+use crate::tool::cell_bake::CellBake;
 
 /// Real seconds after which a held event is let through anyway. Replicon sends nothing in a frame
 /// where nothing replicated changed, so an event from such a frame has no replication to wait for.
@@ -44,11 +52,26 @@ pub struct Stamped<E> {
 /// What can be relayed. `map` turns the server's entities into this machine's.
 pub trait Relayed: bevy::prelude::Message + Clone + Serialize + DeserializeOwned {
     fn map(&mut self, _entities: &mut ServerEntities) {}
+
+    /// What a client is told of it, by what that client is not sent ([`Sight`]).
+    fn told(&self, _sight: &Sight) -> Told<Self> {
+        Told::AsIs
+    }
+}
+
+pub enum Told<E> {
+    AsIs,
+    Instead(E),
+    Not,
 }
 
 impl Relayed for DamageDealt {
     fn map(&mut self, entities: &mut ServerEntities) {
         self.map_entities(entities);
+    }
+
+    fn told(&self, sight: &Sight) -> Told<Self> {
+        hidden_named(self, sight)
     }
 }
 
@@ -56,11 +79,106 @@ impl Relayed for Died {
     fn map(&mut self, entities: &mut ServerEntities) {
         self.map_entities(entities);
     }
+
+    fn told(&self, sight: &Sight) -> Told<Self> {
+        hidden_named(self, sight)
+    }
 }
 
-/// Pure geometry: nothing to map, and drawable after its subject is gone.
-impl Relayed for Effect {}
+fn hidden_named<E: MapEntities + Clone>(event: &E, sight: &Sight) -> Told<E> {
+    if sight.unseen.entities.is_empty() {
+        return Told::AsIs;
+    }
+    let mut hidden = event.clone();
+    let mut hiding = Hiding { hidden: &sight.unseen.entities, hid: false };
+    hidden.map_entities(&mut hiding);
+    match hiding.hid {
+        true => Told::Instead(hidden),
+        false => Told::AsIs,
+    }
+}
+
+/// A hitscan's trail is always sent: working out whether any of a line is seen would cost a walk
+/// of the tree along it for each client. The rest are sent where their box meets a cell the client
+/// sees, so one is never missing from a client that could see any of it.
+impl Relayed for Effect {
+    fn told(&self, sight: &Sight) -> Told<Self> {
+        let shown = match *self {
+            Effect::Tracer { .. } => true,
+            Effect::Blast { at, radius } => sight.sees_box(at, Vec3::splat(radius)),
+            Effect::Gust { from, toward, range, spread, .. } => {
+                let across = range * spread.tan().clamp(0.0, 1.0);
+                sight.sees_box(from + toward * range * 0.5, Vec3::splat(range * 0.5 + across))
+            }
+            // Starts a recoil on a body the client does not have.
+            Effect::Fired { by, .. } => !sight.unseen.players.contains(&by),
+        };
+        match shown {
+            true => Told::AsIs,
+            false => Told::Not,
+        }
+    }
+}
+
+/// Corpses are sent to everybody, so the shoves that throw them are too.
 impl Relayed for RagdollShove {}
+
+/// On a server's link: what its client is not sent ([`crate::server::sight`]).
+#[derive(Component, Default, Debug)]
+pub struct Unseen {
+    /// Bodies and projectiles.
+    pub entities: EntityHashSet,
+    /// Whose bodies are among them.
+    pub players: HashSet<PlayerId>,
+    /// The cells its client sees, with the [`CellBake::generation`] they are of; `None` while it
+    /// is sent everything.
+    pub seen: Option<(u64, CellSet)>,
+}
+
+impl Unseen {
+    fn hides_anything(&self) -> bool {
+        !self.entities.is_empty() || self.seen.is_some()
+    }
+}
+
+/// One link's [`Unseen`] with the cells it is of.
+pub struct Sight<'a> {
+    pub unseen: &'a Unseen,
+    pub cells: Option<(u64, &'a Cells)>,
+}
+
+impl Sight<'_> {
+    /// Whether the client sees any cell the box touches. True whenever that cannot be told.
+    pub fn sees_box(&self, center: Vec3, half: Vec3) -> bool {
+        match (&self.unseen.seen, self.cells) {
+            (Some((of, seen)), Some((generation, cells))) if *of == generation => seen.meets(&cells.in_box(center, half + Vec3::splat(SIGHT_MARGIN))),
+            _ => true,
+        }
+    }
+}
+
+/// Meters round an effect's box, for the client's body moving between the tick its sight was
+/// worked out and the tick the effect is sent.
+const SIGHT_MARGIN: f32 = 1.0;
+
+struct Hiding<'a> {
+    hidden: &'a EntityHashSet,
+    hid: bool,
+}
+
+impl EntityMapper for Hiding<'_> {
+    fn get_mapped(&mut self, source: Entity) -> Entity {
+        match self.hidden.contains(&source) {
+            true => {
+                self.hid = true;
+                Entity::PLACEHOLDER
+            }
+            false => source,
+        }
+    }
+
+    fn set_mapped(&mut self, _source: Entity, _target: Entity) {}
+}
 
 /// The server's entities as this machine knows them, or knew them as the event arrived
 /// (`earlier`). An unknown one is `Entity::PLACEHOLDER`, never the server's own number, which may
@@ -206,6 +324,8 @@ fn send<E: Relayed>(
     mut events: MessageReader<E>,
     timeline: Res<LocalTimeline>,
     server: Option<Single<&Endpoint, With<Server>>>,
+    links: Query<(&RemoteId, &Unseen)>,
+    bake: Option<Res<CellBake>>,
     mut sender: crate::common::net_transport::ToClients,
 ) -> Result {
     let Some(server) = server else {
@@ -213,8 +333,22 @@ fn send<E: Relayed>(
         return Ok(());
     };
     let tick = timeline.tick();
+    let cells = bake.as_deref().and_then(|bake| Some((bake.generation(), bake.cells()?)));
     for event in events.read() {
-        sender.send::<_, EventChannel>(&Stamped { tick, event: event.clone() }, &server, &NetworkTarget::All)?;
+        let mut told_apart = Vec::new();
+        for (peer, unseen) in links.iter().filter(|(_, unseen)| unseen.hides_anything()) {
+            match event.told(&Sight { unseen, cells }) {
+                Told::AsIs => continue,
+                Told::Instead(instead) => sender.send::<_, EventChannel>(&Stamped { tick, event: instead }, &server, &NetworkTarget::Single(peer.0))?,
+                Told::Not => {}
+            }
+            told_apart.push(peer.0);
+        }
+        let rest = match told_apart.is_empty() {
+            true => NetworkTarget::All,
+            false => NetworkTarget::AllExcept(told_apart.into_iter().collect()),
+        };
+        sender.send::<_, EventChannel>(&Stamped { tick, event: event.clone() }, &server, &rest)?;
     }
     Ok(())
 }
@@ -325,6 +459,18 @@ mod tests {
         stranger.victim = entity(8);
         stranger.map(&mut ServerEntities::new(&map));
         assert_eq!(stranger.victim, Entity::PLACEHOLDER);
+    }
+
+    /// Fails if a client is sent the server's number for a body it is not sent.
+    #[test]
+    fn a_hidden_body_is_named_as_the_placeholder() {
+        let unseen = Unseen { entities: [entity(7)].into_iter().collect(), ..default() };
+        let sight = Sight { unseen: &unseen, cells: None };
+        let Told::Instead(hidden) = died(0).event.told(&sight) else { panic!("the hidden victim was named") };
+        assert_eq!(hidden.victim, Entity::PLACEHOLDER);
+        let mut seen = died(0).event;
+        seen.victim = entity(8);
+        assert!(matches!(seen.told(&sight), Told::AsIs));
     }
 
     /// Fails if a body despawned between an event's arrival and its release maps to nothing.

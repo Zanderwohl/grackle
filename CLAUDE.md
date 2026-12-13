@@ -2651,12 +2651,12 @@ washed the lightmaps out.
 cells and works out which see which, so the play camera and the forward camera leave out the walls
 no line from them reaches ([`src/game/cell_culling.rs`](src/game/cell_culling.rs)). It has its own
 checkbox in the Bakes panel, is keyed by the volumes alone in `cache/cells/`, is sent to clients as
-the lightmap is, and **nothing waits for it**: without it, or with Settings → Developer → **Use BSP
+the lightmap is (a dedicated server bakes its own, a hosted one reads its window's), and **nothing waits for it**: without it, or with Settings → Developer → **Use BSP
 tree culling** off, everything is drawn. A slot's walls are parted into a `RoomSlotMesh` per set of
 cells that sees them (`SlotPiece`, `SeenFrom`), so **a room may have several children of one slot**,
 and code that stands up or dresses a slot must not assume one. Culling edits the camera's
 `VisibleEntities` after `CheckVisibility`, never an entity's visibility, since other cameras draw the
-same meshes. Only walls, stairs and paint are culled. The server app uses none of it yet.
+same meshes. Only walls, stairs and paint are culled. The server uses the cells to decide which enemy bodies each client is sent (below).
 
 **Postcards are the last bake** ([`src/tool/postcard_bake.rs`](src/tool/postcard_bake.rs)):
 photographs of the map rendered at 1152×768 whatever the window's size and halved to 576×384 — the size a card prints its picture at, so nothing resamples it again — with no HUD, one through each
@@ -4780,6 +4780,18 @@ body on the receiving end, and a second copy is a second writer.
 picked Host is sent too. A client's own body is the one exception: `spawn_body_for` replicates
 it where it stands it up, together with its `PredictionTarget` and `ControlledBy`. A new kind of
 replicated entity requires the marker rather than inserting `Replicate` itself.
+
+**A client is not sent an enemy body, projectile or effect its cell cannot see** ([`src/server/sight.rs`](src/server/sight.rs),
+"Which clients are sent what" in [documentation/cell-culling.md](documentation/cell-culling.md)):
+each tick the server matches the BSP bake's cells round both bodies, grown by 1.5 m but never through a wall, and hides a body
+out of sight for a second from that link with Lightyear's `lose_visibility`, which despawns it on that
+client. The host's window, operators, a client with no living body and teammates are sent everything,
+and so is everybody while the server has no cells of the map as it stands. A relayed event names a
+hidden body to that client as `Entity::PLACEHOLDER` (`Unseen`, `Relayed::told`). A projectile's box
+reaches 0.3 s of its flight in every direction, so it is sent before it can fly into sight; a blast
+or airblast out of sight and a hidden body's recoil are not sent; a hitscan's trail always is. So a client must
+expect any enemy body to come and go: key on absence, and never keep an enemy's `Entity` across frames
+expecting it to stay.
 
 ### State is replicated; events are relayed
 

@@ -75,6 +75,10 @@ impl CellBake {
         self.bake.auto()
     }
 
+    pub fn set_auto(&mut self, auto: bool) {
+        self.bake.set_auto(auto);
+    }
+
     fn land(&mut self, hash: u64, cells: Cells) {
         self.cells = Some((hash, cells));
         self.generation += 1;
