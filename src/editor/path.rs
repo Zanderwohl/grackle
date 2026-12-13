@@ -93,6 +93,18 @@ impl PathLay {
         }
     }
 
+    /// Whether `feature` is a floor path: what walkers, creeps and path
+    /// textures follow. None reads a floating path yet.
+    pub fn on_the_floor(feature: &dyn FeatureTrait) -> bool {
+        feature.path().is_some_and(|path| path.lay == PathLay::Floor)
+    }
+
+    /// Whether a path's entity, by its lay, is followed on the floor. A path
+    /// entity without one has not been dressed yet and counts as a floor path.
+    pub fn followed(lay: Option<&PathLay>) -> bool {
+        lay.is_none_or(|lay| *lay == PathLay::Floor)
+    }
+
     pub fn of_tool(tool: &crate::tool::Tools) -> Option<Self> {
         match tool {
             crate::tool::Tools::Path => Some(PathLay::Floor),

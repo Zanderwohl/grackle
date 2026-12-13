@@ -50,9 +50,13 @@ pub struct PathDragState {
     /// A node added, removed or turned into a control makes a new set.
     tracked: Option<(FeatureId, Vec<PathHandle>)>,
     grabbed: Option<SketchId>,
+    /// The grabbed handle has moved since it was grabbed. A press let go
+    /// without moving is a click, which selection answers as one.
+    moved: bool,
     /// A handle was let go this frame. Selection runs in no set order with
     /// [`PathDragState::drag`], so the release still counts as part of the
     /// drag, and a Shift held through a vertical drag picks no named point.
+    /// Only after a handle moved: a Shift-click on a node still picks it.
     let_go: bool,
 }
 
@@ -170,8 +174,9 @@ impl PathDragState {
         let released = mouse_input.released == Some(MouseButton::Left);
         let just_pressed = mouse_input.just_pressed && mouse_input.pressed == Some(MouseButton::Left);
         let Some(ray) = mouse_input.world_pos.filter(|_| !released) else {
-            state.let_go = state.grabbed.is_some();
+            state.let_go = state.grabbed.is_some() && state.moved;
             state.grabbed = None;
+            state.moved = false;
             paint(&mut handles, None);
             return;
         };
@@ -187,6 +192,7 @@ impl PathDragState {
                 && let Ok((_, handle, _)) = handles.get(hit)
             {
                 state.grabbed = Some(handle.node);
+                state.moved = false;
             }
             return;
         };
@@ -204,6 +210,7 @@ impl PathDragState {
         }
         let Some(mut feature) = features.features_mut().remove(&feature_id) else { return };
         let moved = feature.object_mut().path_mut().is_some_and(|path| path.drag_node(grabbed, wanted));
+        state.moved |= moved;
         if moved {
             feature.object_mut().resolve_references(features.features_map());
             if let Some(entity) = feature.object().entity() {

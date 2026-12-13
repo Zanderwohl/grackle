@@ -11,7 +11,7 @@ use bevy::prelude::*;
 
 use crate::common::app_mode::AppMode;
 use crate::editor::editable::{insert_if_changed, FeatureTimeline, FeatureTrait, PointRef};
-use crate::editor::path::{drape, EditorPath, PathCurve, PathLay, PathLine, SpanKind, LINE_COLOR, REACH_UP};
+use crate::editor::path::{drape, EditorPath, PathCurve, PathLay, PathLine, SpanKind, LIFT, LINE_COLOR, REACH_UP};
 use crate::tool::bakes::BakedRoomGeometry;
 use crate::tool::map_wizard::MapPick;
 use crate::tool::show::GizmoVisibility;
@@ -154,7 +154,8 @@ fn drape_paths(
             continue;
         }
         let line = match floating {
-            true => PathLine(curve.0.clone()),
+            // Lifted as a draped line is, so one drawn along a floor stays above it.
+            true => PathLine(curve.0.iter().map(|run| run.iter().map(|at| *at + Vec3::Y * LIFT).collect()).collect()),
             false => PathLine(curve.0.iter().map(|run| drape(run, floors_under(run, &rooms).into_iter())).collect()),
         };
         insert_if_changed(&mut commands.entity(entity), line);

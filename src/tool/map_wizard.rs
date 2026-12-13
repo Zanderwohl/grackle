@@ -296,7 +296,7 @@ impl Steps for MapSteps<'_> {
             (MapKind::Features, MapPick::Feature(id)) => {
                 let before = self.editing.is_none_or(|editing| prior_features(self.features, editing).contains(id));
                 let kind = match self.entry.tool {
-                    Tools::PathWalkers | Tools::PathTexture | Tools::Creeps => has.is_empty() && self.features.get_feature(id).is_some_and(|feature| feature.object().path().is_some()),
+                    Tools::PathWalkers | Tools::PathTexture | Tools::Creeps => has.is_empty() && self.features.get_feature(id).is_some_and(|feature| PathLay::on_the_floor(feature.object())),
                     _ => true,
                 };
                 self.features.features_map().contains_key(id) && !has.contains(pick) && before && kind
@@ -481,6 +481,12 @@ fn start_on_a_new_tool(
     selection: Option<ResMut<crate::tool::selection::SelectionState>>,
 ) {
     wizard.clear(matches!(tool.get(), Tools::Retarget | Tools::MirrorSources) || draws_a_path(tool.get()));
+    // A path is extended only by its own lay's tool, so picking the other path tool starts a new path.
+    if let Some(extended) = wizard.extended(&features)
+        && extended.lay().tool() != *tool.get()
+    {
+        wizard.extending = None;
+    }
     if wizard.extending.is_some() {
         return;
     }
@@ -619,6 +625,7 @@ fn run_map_wizard(
             }
         }
         Taken::Back => {
+            wizard.lift = 0.0;
             let mut picks = std::mem::take(&mut wizard.picks);
             let back = wizard::back(&mut picks, &mut wizard.moved_on);
             wizard.picks = picks;
@@ -662,10 +669,14 @@ fn pick_a_point(
             crate::tool::footprint::floor_cursor(first.y, points.last().copied().unwrap_or(first), mouse)
         }
         // Level with the point before, raised by the wheel; the first on the surface, raised.
-        _ if floating => match points.last() {
-            Some(last) => level_cursor(mouse, cameras, last.y + wizard.lift, suggestion, SNAP),
-            None => compute_cursor(mouse, cameras, suggestion, true, SNAP, volumes).map(|at| at + Vec3::Y * wizard.lift),
-        },
+        _ if floating => {
+            // Snapped here rather than as it is scrolled, so a trackpad's fractions of a notch add up.
+            let lift = (wizard.lift / SNAP).round() * SNAP;
+            match points.last() {
+                Some(last) => level_cursor(mouse, cameras, last.y + lift, suggestion, SNAP),
+                None => compute_cursor(mouse, cameras, suggestion, true, SNAP, volumes).map(|at| at + Vec3::Y * lift),
+            }
+        }
         _ => compute_cursor(mouse, cameras, suggestion, true, SNAP, volumes),
     };
     wizard.below = wizard.cursor.filter(|_| floating).and_then(|at| surface_below(volumes, at));
@@ -1145,6 +1156,39 @@ mod tests {
         assert!(steps.fits(0, &MapPick::Close, &filled), "two ends and one more close into a loop");
         let fresh = MapSteps { ends_before: 0, ..steps };
         assert!(!fresh.fits(0, &MapPick::Close, &wizard::fill(&fresh, &one, &[])));
+    }
+
+    fn floor_and_floating_paths() -> (FeatureTimeline, FeatureId, FeatureId) {
+        let mut features = FeatureTimeline::default();
+        let picks = [point(Vec3::ZERO), point(Vec3::X * 4.0)];
+        let floor = features.apply_feature(Box::new(crate::tool::path::build_shaped(PathLay::Floor, &picks, &[]).unwrap()));
+        let floating = features.apply_feature(Box::new(crate::tool::path::build_shaped(PathLay::Floating, &picks, &[]).unwrap()));
+        (features, floor, floating)
+    }
+
+    #[test]
+    fn walkers_creeps_and_textures_follow_floor_paths_only() {
+        let (features, floor, floating) = floor_and_floating_paths();
+        for tool in [Tools::PathWalkers, Tools::Creeps, Tools::PathTexture] {
+            let steps = MapSteps { entry: entry_for(&tool).unwrap(), features: &features, editing: None, ends_before: 0 };
+            let none = wizard::fill(&steps, &[], &[]);
+            assert!(steps.fits(0, &MapPick::Feature(floor), &none), "{tool:?}");
+            assert!(!steps.fits(0, &MapPick::Feature(floating), &none), "{tool:?} would send bots into the air");
+        }
+    }
+
+    #[test]
+    fn a_path_is_extended_only_by_its_own_lays_tool() {
+        let (features, floor, _) = floor_and_floating_paths();
+        let mut app = driven_with(App::new(), Tools::Select, features);
+        app.update();
+        app.world_mut().resource_mut::<MapWizard>().extend_path(floor);
+        app.world_mut().resource_mut::<NextState<Tools>>().set(Tools::Path);
+        app.update();
+        assert_eq!(app.world().resource::<MapWizard>().extending, Some(floor), "Edit takes up the floor path's tool");
+        app.world_mut().resource_mut::<NextState<Tools>>().set(Tools::FloatingPath);
+        app.update();
+        assert_eq!(app.world().resource::<MapWizard>().extending, None, "the other path tool starts a new path");
     }
 
     #[test]

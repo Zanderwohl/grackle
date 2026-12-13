@@ -3543,7 +3543,9 @@ space (an arc in the plane of its three nodes), its `PathLine` is its curve
 laid on nothing, and it is drawn by the Floating Path tool, in a toolbar
 cluster of its own, whose points start level with the one before and which
 the wheel raises and lowers (the camera takes the wheel with the modifier).
-Either kind turns into the other from the inspector (`transmogrify`), and new
+Path walkers, creeps and path textures follow floor paths only
+(`PathLay::on_the_floor`, `PathLay::followed`). Either kind turns into the other from the
+inspector (`transmogrify`), keeping every node's height, and new
 path tools join one of the two clusters rather than a new feature, so every
 path stays one `EditorPath`. A path
 is a start node and a chain of spans end to end, each a line, an arc through a

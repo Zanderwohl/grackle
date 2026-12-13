@@ -19,7 +19,7 @@ use crate::common::sky::SKYBOX;
 use crate::common::team::Side;
 use crate::editor::editable::{FeatureId, FeatureTag};
 use crate::editor::mirror::MirrorCopy;
-use crate::editor::path::PathLine;
+use crate::editor::path::{PathLay, PathLine};
 use crate::editor::path_texture::PathTextureSpec;
 use crate::game::decal::{light_decals, Charted, Lit, PaintedOn};
 use crate::material::library::MaterialLibrary;
@@ -119,7 +119,7 @@ fn cut_stamps(
     mut commands: Commands,
     time: Res<Time<Real>>,
     mut stamps: Query<(Entity, &PathTextureSpec, &mut Stamp)>,
-    lines: Query<(&FeatureTag, &PathLine), Without<MirrorCopy>>,
+    lines: Query<(&FeatureTag, &PathLine, Option<&PathLay>), Without<MirrorCopy>>,
     bakes: Query<(Entity, &BakedRoomGeometry)>,
     paint: Query<(Option<&RoomSurfaces>, Option<&Side>)>,
     palette: Option<Res<Palette>>,
@@ -131,7 +131,8 @@ fn cut_stamps(
         return;
     }
     charts.0.retain(|entity, _| bakes.contains(*entity));
-    let lines = lines_by_path(&lines);
+    // A floating path lies on no floor to paint.
+    let lines = lines_by_path(lines.iter().filter(|(_, _, lay)| PathLay::followed(*lay)).map(|(tag, line, _)| (tag, line)));
     let fallback = Palette::default();
     let palette = palette.as_deref().unwrap_or(&fallback);
     for (root, spec, mut stamp) in &mut stamps {

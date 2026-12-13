@@ -44,7 +44,10 @@ the floor nearest below its own nodes.
 line between its ends, an arc in the plane of its three nodes, and a Bézier or
 B-spline evaluated on each axis from its controls in space, so a control
 raised above the chord pulls the curve up. Nothing is laid on a floor: its
-`PathLine` is its curve. A new curve's controls start from the way in and the
+`PathLine` is its curve, lifted `LIFT` as a draped line is. Path walkers,
+creeps and path textures follow floor paths only: their tools and inspectors
+offer no floating path, and one turned floating after it was chosen is passed
+over (`PathLay::followed`). A new curve's controls start from the way in and the
 chord in space (`arc_default_in_space`, `bezier_defaults_in_space`), and two
 nodes stacked one above the other make a span, not a zero-length one. Its pick
 boxes do not reach above the curve.
@@ -70,7 +73,7 @@ on the floor and drawn the same way.
 
 The Floor Path tool (`Tools::Path`, on the toolbar between Stairs and Mirror,
 in a cluster with Path Texture) and the Floating Path tool (`Tools::FloatingPath`, in a
-cluster of its own after it) are wizard entries with one `MapKind::Chain` step
+cluster of its own joined to it, sharing an edge) are wizard entries with one `MapKind::Chain` step
 each, and draw the same way but for where a point goes:
 
 - With the Floor Path tool, each click adds a point on the surface under the
@@ -79,9 +82,11 @@ each, and draw the same way but for where a point goes:
 - With the Floating Path tool, the first point is on the surface under the
   cursor and each later one on the level plane through the point before
   (`level_cursor`), so each point starts at the height of the last. The wheel
-  raises or lowers the next point by 20 cm a notch (`MapWizard::lift`, back to
-  nothing as each point is placed), and the camera takes the wheel only with
-  the modifier held. A side view puts the point at the mouse's height. A ring
+  raises or lowers the next point by 20 cm a notch (`MapWizard::lift`, snapped
+  to 10 cm, and back to nothing as each point is placed or taken back), and the
+  camera takes the wheel only with the modifier held. Where the perspective
+  view sees the plane nearly edge on (within 5°), the point is the one on the
+  ray nearest the point before, at its height (`level_crossing`). A side view puts the point at the mouse's height. A ring
   marks the next point, a dashed line runs down from it to the surface under
   it, and another to the plane of the point before when the wheel has moved
   it off that plane. The status bar shows its height.
@@ -98,7 +103,15 @@ each, and draw the same way but for where a point goes:
 - Escape takes back the last point.
 
 The inspector's last section turns a floor path into a floating one and back
-(`transmogrify`), keeping its nodes and id; only how it is drawn changes.
+(`transmogrify`), keeping its nodes and id; only how it is drawn changes. The
+nodes keep their heights both ways. A floor path ignores its controls'
+heights, so a control raised or lowered while the path was on the floor pulls
+the curve up or down once it floats. Both tools place a curve's controls
+between its ends' heights, so this shows only after a control was moved in
+height by hand.
+
+A path is extended only by its own tool: picking the other path tool during
+an Edit starts a new path.
 
 ## Editing one
 

@@ -307,7 +307,7 @@ fn dispatch_walkers(
     mut commands: Commands,
     time: Res<Time>,
     features: Res<FeatureTimeline>,
-    lines: Query<(&PathLine, Option<&PathCurve>)>,
+    lines: Query<(&PathLine, Option<&PathCurve>, Option<&crate::editor::path::PathLay>)>,
     world: Option<Res<CollisionWorld>>,
     mut dispatches: Query<(Entity, &WalkerDispatch, Option<&mut Dispatched>)>,
     seats: Query<&PathWalkerSeat>,
@@ -326,7 +326,8 @@ fn dispatch_walkers(
             continue;
         }
         let line = features.get_feature(&settings.path).and_then(|path| path.object().entity()).and_then(|path| lines.get(path).ok());
-        let Some((line, curve)) = line else { continue };
+        // A floating path runs through the air, where nobody can walk.
+        let Some((line, curve, _)) = line.filter(|(_, _, lay)| crate::editor::path::PathLay::followed(*lay)) else { continue };
         let course = Course::lay(curve, line, world.as_deref());
         let points = course.points();
         if points.len() < 2 {

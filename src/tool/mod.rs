@@ -297,8 +297,10 @@ const TOOLBAR: &[ToolGroup] = &[
         ToolGroup::Split("footprints", &[Tools::Footprint, Tools::FootprintBlock]),
         ToolGroup::One(Tools::Stairs),
     ]),
-    ToolGroup::Split("paths", &[Tools::Path, Tools::PathTexture]),
-    ToolGroup::Split("floating_paths", &[Tools::FloatingPath]),
+    ToolGroup::Run(&[
+        ToolGroup::Split("paths", &[Tools::Path, Tools::PathTexture]),
+        ToolGroup::Split("floating_paths", &[Tools::FloatingPath]),
+    ]),
     ToolGroup::One(Tools::Mirror),
     ToolGroup::Split("animation", &[Tools::AnimationDisplay, Tools::AnimationGrid, Tools::PathWalkers, Tools::Creeps]),
 ];

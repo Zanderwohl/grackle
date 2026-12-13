@@ -150,7 +150,7 @@ impl FeatureTrait for PathTexture {
         let mut changed = false;
         let paths: Vec<(FeatureId, String)> = prior_feature_order
             .iter()
-            .filter_map(|id| features.get(id).filter(|feature| feature.object().path().is_some()).map(|feature| (*id, feature.label())))
+            .filter_map(|id| features.get(id).filter(|feature| crate::editor::path::PathLay::on_the_floor(feature.object())).map(|feature| (*id, feature.label())))
             .collect();
         let current = paths.iter().find(|(id, _)| *id == self.path).map(|(_, label)| label.clone());
         if current.is_none() {

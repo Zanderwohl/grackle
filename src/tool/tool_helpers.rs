@@ -62,14 +62,17 @@ pub fn snap_vec3(v: Vec3, granularity: f32) -> Vec3 {
     )
 }
 
-/// Meters from its camera past which a level plane is not taken to be under the
-/// cursor, so a ray nearly parallel to it does not put the cursor at the horizon.
-const LEVEL_REACH: f32 = 500.0;
+/// Sine of the shallowest angle between the perspective view's ray and a level
+/// plane at which the ray's crossing is used. Nearer edge-on, a crossing runs
+/// off toward the horizon with the slightest motion, so the point on the ray
+/// nearest the last position, at the plane's height, is used instead.
+const SHALLOWEST_CROSSING: f32 = 0.087;
 
 /// The cursor on the level plane at `height`: where the ray meets it in the
-/// perspective view, over it in the top view, and wherever the mouse is in a
-/// side view, which shows height itself. On the plane only `x` and `z` are
-/// snapped, so a height carried from an unsnapped point is kept.
+/// perspective view (or, seen nearly edge on, beside `last_position` along the
+/// ray), over it in the top view, and wherever the mouse is in a side view,
+/// which shows height itself. On the plane only `x` and `z` are snapped, so a
+/// height carried from an unsnapped point is kept.
 pub fn level_cursor(mouse_input: &CurrentMouseInput, cameras: &Query<(Entity, &Multicam)>, height: f32, last_position: Vec3, snap_granularity: f32) -> Option<Vec3> {
     let camera_entity = mouse_input.in_camera?;
     let ray = mouse_input.world_pos?;
@@ -79,17 +82,24 @@ pub fn level_cursor(mouse_input: &CurrentMouseInput, cameras: &Query<(Entity, &M
         Vec3::new(snapped.x, height, snapped.z)
     };
     Some(match multicam.axis {
-        CameraAxis::None => {
-            let t = (height - ray.origin.y) / ray.direction.y;
-            if ray.direction.y.abs() < 1e-4 || !(0.0..=LEVEL_REACH).contains(&t) {
-                return None;
-            }
-            on_plane(ray.get_point(t))
-        }
+        CameraAxis::None => on_plane(level_crossing(ray, height, last_position)?),
         CameraAxis::Y => on_plane(ray.origin),
         CameraAxis::X => snap_vec3(Vec3::new(last_position.x, ray.origin.y, ray.origin.z), snap_granularity),
         CameraAxis::Z => snap_vec3(Vec3::new(ray.origin.x, ray.origin.y, last_position.z), snap_granularity),
     })
+}
+
+/// Where `ray` crosses the level plane at `height`, or, where it is nearly edge
+/// on to it, the point on the ray nearest `near`. `None` when the plane is
+/// behind the ray, or `near` is.
+pub fn level_crossing(ray: Ray3d, height: f32, near: Vec3) -> Option<Vec3> {
+    let direction = Vec3::from(ray.direction);
+    if direction.y.abs() < SHALLOWEST_CROSSING {
+        let along = (near - ray.origin).dot(direction);
+        return (along > 0.0).then(|| ray.get_point(along));
+    }
+    let t = (height - ray.origin.y) / direction.y;
+    (t > 0.0).then(|| ray.get_point(t))
 }
 
 /// The first surface straight down from `at`, from the air.
@@ -372,4 +382,21 @@ pub fn find_nearest_feature_hit(
     visibility: &GizmoVisibility,
 ) -> Option<(FeatureId, Vec3)> {
     crate::tool::map_products::MapProducts::of(features).hit(ray, visibility)
+}
+
+#[cfg(test)]
+mod level_tests {
+    use super::*;
+
+    #[test]
+    fn a_level_plane_is_crossed_where_the_ray_meets_it_and_beside_the_last_point_edge_on() {
+        let down = Ray3d::new(Vec3::new(0.0, 5.0, 0.0), Dir3::new(Vec3::new(0.0, -1.0, -1.0)).unwrap());
+        assert!(level_crossing(down, 2.0, Vec3::ZERO).unwrap().distance(Vec3::new(0.0, 2.0, -3.0)) < 1e-4);
+        assert!(level_crossing(down, 8.0, Vec3::ZERO).is_none(), "the plane is behind the ray");
+        // Looking out level with the plane: the crossing would be at the horizon.
+        let level = Ray3d::new(Vec3::new(0.0, 2.01, 0.0), Dir3::NEG_Z);
+        let at = level_crossing(level, 2.0, Vec3::new(3.0, 2.0, -10.0)).unwrap();
+        assert!(at.distance(Vec3::new(0.0, 2.01, -10.0)) < 1e-4, "{at}");
+        assert!(level_crossing(level, 2.0, Vec3::new(0.0, 2.0, 10.0)).is_none(), "the last point is behind the camera");
+    }
 }

@@ -88,7 +88,7 @@ fn dispatch_creeps(
     mut commands: Commands,
     time: Res<Time>,
     features: Res<FeatureTimeline>,
-    lines: Query<(&PathLine, Option<&PathCurve>)>,
+    lines: Query<(&PathLine, Option<&PathCurve>, Option<&crate::editor::path::PathLay>)>,
     mut dispatches: Query<(Entity, &CreepDispatch, Option<&mut Dispatched>)>,
     seats: Query<&CreepSeat>,
     identities: Query<&Identity>,
@@ -108,7 +108,8 @@ fn dispatch_creeps(
             continue;
         }
         let line = features.get_feature(&settings.path).and_then(|path| path.object().entity()).and_then(|path| lines.get(path).ok());
-        let Some((line, curve)) = line else { continue };
+        // A floating path runs through the air, where nobody can walk.
+        let Some((line, curve, _)) = line.filter(|(_, _, lay)| crate::editor::path::PathLay::followed(*lay)) else { continue };
         let course = Course::lay(curve, line, world.as_deref());
         let points = course.points();
         if points.len() < 2 {
