@@ -63,6 +63,7 @@ pub mod flame;
 pub mod flinch;
 pub mod forward_camera;
 pub mod camera_filter;
+pub mod cell_culling;
 pub mod histogram;
 pub mod hitscan;
 pub mod melee;
@@ -134,6 +135,7 @@ pub mod ragdoll_soak;
 pub mod skeleton;
 pub mod viewmodel;
 pub mod warm_up;
+pub mod wireframe;
 pub mod world_prop;
 
 /// Playing the map that is currently open in the editor.

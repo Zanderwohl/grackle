@@ -182,6 +182,9 @@ enum Source {
     Postcard(usize),
 }
 
+/// The bakes sent to clients.
+const BAKES: [ResourceKind; 2] = [ResourceKind::Lightmap, ResourceKind::Cells];
+
 #[derive(Resource, Default)]
 struct Served {
     manifest: Manifest,
@@ -190,7 +193,8 @@ struct Served {
     /// What the map named at the last rebuild, which decides whether another is needed.
     named: Vec<Named>,
     saves: u64,
-    lightmap: Option<u64>,
+    /// Hashes, in the order of [`BAKES`].
+    bakes: [Option<u64>; BAKES.len()],
     /// [`PostcardFiles::generation`] at the last rebuild.
     postcards: u64,
     /// The map as the last round started.
@@ -200,9 +204,9 @@ struct Served {
     pending: bool,
     /// Something changed that calls for a rebuild whatever the map names.
     force: bool,
-    /// A sun bake whose cache file was not on disk yet at the last rebuild; its file is written on
-    /// the IO pool after the bake lands.
-    lightmap_pending: Option<u64>,
+    /// Those whose file was not on disk yet at the last rebuild, since it is written on the IO pool
+    /// after the bake lands.
+    bakes_pending: [Option<u64>; BAKES.len()],
     /// The closure's problems at the last rebuild, so each is warned of once.
     problems: Vec<String>,
     hosting: bool,
@@ -244,10 +248,10 @@ fn remember_the_rounds_map(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn lightmap_entry(hash: u64) -> Option<(ManifestEntry, Source)> {
-    let file = crate::tool::bake_cache::file(crate::tool::sun_bake::CACHE_FOLDER, hash);
+fn bake_entry(kind: ResourceKind, hash: u64) -> Option<(ManifestEntry, Source)> {
+    let file = crate::tool::bake_cache::file(kind.folder(), hash);
     let bytes = std::fs::read(&file).ok()?;
-    let path = LogicalPath::new(&format!("{}/{hash:016x}.bin", ResourceKind::Lightmap.folder())).ok()?;
+    let path = LogicalPath::new(&format!("{}/{hash:016x}.bin", kind.folder())).ok()?;
     let entry = ManifestEntry {
         key: ResourceKey { path, hash: ContentHash::of(&bytes) },
         size: bytes.len() as u64,
@@ -258,7 +262,7 @@ fn lightmap_entry(hash: u64) -> Option<(ManifestEntry, Source)> {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn lightmap_entry(_: u64) -> Option<(ManifestEntry, Source)> {
+fn bake_entry(_: ResourceKind, _: u64) -> Option<(ManifestEntry, Source)> {
     None
 }
 
@@ -269,14 +273,14 @@ fn postcard_entry(slot: usize, png: &[u8]) -> Option<(ManifestEntry, Source)> {
     Some((entry, Source::Postcard(slot)))
 }
 
-/// A stat a frame, rather than the closure, while a lightmap's file is awaited.
+/// A stat a frame, rather than the closure, while a bake's file is awaited.
 #[cfg(not(target_arch = "wasm32"))]
-fn lightmap_on_disk(hash: u64) -> bool {
-    crate::tool::bake_cache::file(crate::tool::sun_bake::CACHE_FOLDER, hash).is_file()
+fn bake_on_disk(kind: ResourceKind, hash: u64) -> bool {
+    crate::tool::bake_cache::file(kind.folder(), hash).is_file()
 }
 
 #[cfg(target_arch = "wasm32")]
-fn lightmap_on_disk(_: u64) -> bool {
+fn bake_on_disk(_: ResourceKind, _: u64) -> bool {
     false
 }
 
@@ -289,7 +293,7 @@ fn rebuild_the_manifest(
     file: Option<Res<crate::editor::panels::CurrentFilePath>>,
     catalog: Option<Res<crate::common::weapon::WeaponCatalog>>,
     editor: Option<Res<crate::prop::document::PropEditor>>,
-    sun: (Option<Res<crate::tool::sun_bake::SunBake>>, Option<Res<crate::common::host_commands::HostLightmap>>),
+    (sun, cells, hosts): (Option<Res<crate::tool::sun_bake::SunBake>>, Option<Res<crate::tool::cell_bake::CellBake>>, Option<Res<crate::common::host_commands::HostBakes>>),
     named: (Option<Res<crate::common::round_settings::ServerListing>>, Option<Res<crate::common::player_settings::PlayerSettings>>),
     worn: Option<Res<WornProps>>,
     postcards: Option<Res<PostcardFiles>>,
@@ -304,17 +308,20 @@ fn rebuild_the_manifest(
     let Some(server) = server else { return Ok(()) };
 
     let saves = editor.map_or(0, |editor| editor.saves());
-    let (sun, hosts_lightmap) = sun;
-    let lightmap = sun.and_then(|sun| sun.baked_hash()).or(hosts_lightmap.and_then(|hosts| hosts.0));
+    let hosts = hosts.map_or_else(default, |hosts| *hosts);
+    let bakes = [
+        sun.and_then(|sun| sun.baked_hash()).or(hosts.lightmap),
+        cells.and_then(|cells| cells.baked_hash()).or(hosts.cells),
+    ];
     let postcard_generation = postcards.as_ref().map_or(0, |postcards| postcards.generation);
     served.pending |= timeline.as_ref().is_some_and(|timeline| timeline.is_changed()) || metadata.as_ref().is_some_and(|metadata| metadata.is_changed());
     // A kept map's lock mounted or unmounted changes the files served under the same names.
-    served.force |= !was_hosting || packs_changed || catalog.as_ref().is_some_and(|catalog| catalog.is_changed()) || saves != served.saves || lightmap != served.lightmap || postcard_generation != served.postcards || worn.as_ref().is_some_and(|worn| worn.is_changed());
-    if let Some(hash) = served.lightmap_pending
-        && lightmap_on_disk(hash)
-    {
-        served.lightmap_pending = None;
-        served.force = true;
+    served.force |= !was_hosting || packs_changed || catalog.as_ref().is_some_and(|catalog| catalog.is_changed()) || saves != served.saves || bakes != served.bakes || postcard_generation != served.postcards || worn.as_ref().is_some_and(|worn| worn.is_changed());
+    for (index, kind) in BAKES.into_iter().enumerate() {
+        if served.bakes_pending[index].is_some_and(|hash| bake_on_disk(kind, hash)) {
+            served.bakes_pending[index] = None;
+            served.force = true;
+        }
     }
     served.since += time.delta_secs();
     if !(served.pending || served.force) || served.since < REBUILD_INTERVAL {
@@ -334,7 +341,7 @@ fn rebuild_the_manifest(
     }
     served.named = described.named;
     served.saves = saves;
-    served.lightmap = lightmap;
+    served.bakes = bakes;
     served.postcards = postcard_generation;
 
     // The live map is walked for what it names but not sent: it changes at frame rate and travels
@@ -377,14 +384,16 @@ fn rebuild_the_manifest(
         sources.insert(entry.key.hash, Source::Round);
         entries.push(entry.clone());
     }
-    served.lightmap_pending = None;
-    match lightmap.map(|hash| (hash, lightmap_entry(hash))) {
-        Some((_, Some((entry, source)))) => {
-            sources.insert(entry.key.hash, source);
-            entries.push(entry);
+    for (index, kind) in BAKES.into_iter().enumerate() {
+        served.bakes_pending[index] = None;
+        let Some(hash) = bakes[index] else { continue };
+        match bake_entry(kind, hash) {
+            Some((entry, source)) => {
+                sources.insert(entry.key.hash, source);
+                entries.push(entry);
+            }
+            None => served.bakes_pending[index] = Some(hash),
         }
-        Some((hash, None)) => served.lightmap_pending = Some(hash),
-        None => {}
     }
     for (slot, png) in postcards.iter().flat_map(|postcards| postcards.pngs.iter().enumerate()) {
         let Some((entry, source)) = postcard_entry(slot, png) else { continue };
@@ -843,28 +852,28 @@ fn read_chunks(
     }
 }
 
-/// Into the sun bake's cache folder, where it looks.
+/// Into each bake's cache folder, where it looks.
 #[cfg(not(target_arch = "wasm32"))]
-fn place_lightmaps(manifest: &Manifest, store: &dyn ObjectStore) -> bool {
+fn place_bakes(manifest: &Manifest, store: &dyn ObjectStore) -> bool {
     let mut placed = false;
-    for entry in manifest.entries.iter().filter(|entry| entry.key.kind() == ResourceKind::Lightmap) {
+    for entry in manifest.entries.iter().filter(|entry| BAKES.contains(&entry.key.kind())) {
         let name = entry.key.path.as_str().rsplit('/').next().unwrap_or_default();
         let Some(hash) = name.strip_suffix(".bin").and_then(|hex| u64::from_str_radix(hex, 16).ok()) else { continue };
-        let folder = crate::tool::sun_bake::CACHE_FOLDER;
+        let folder = entry.key.kind().folder();
         if crate::tool::bake_cache::file(folder, hash).is_file() {
             continue;
         }
         let Ok(bytes) = store.get(entry.key.hash, "bin") else { continue };
         match crate::tool::bake_cache::put_bytes(folder, hash, &bytes) {
             Ok(()) => placed = true,
-            Err(e) => warn!("Could not keep the server's lightmap: {e}"),
+            Err(e) => warn!("Could not keep the server's {}: {e}", entry.key.path),
         }
     }
     placed
 }
 
 #[cfg(target_arch = "wasm32")]
-fn place_lightmaps(_: &Manifest, _: &dyn ObjectStore) -> bool {
+fn place_bakes(_: &Manifest, _: &dyn ObjectStore) -> bool {
     false
 }
 
@@ -875,7 +884,7 @@ fn mount_when_everything_is_stored(
     mut assets: ResMut<PackAssets>,
     mut fetch: ResMut<Fetch>,
     cache: Option<ResMut<crate::prop::baked::PropCache>>,
-    sun: Option<ResMut<crate::tool::sun_bake::SunBake>>,
+    (sun, cells): (Option<ResMut<crate::tool::sun_bake::SunBake>>, Option<ResMut<crate::tool::cell_bake::CellBake>>),
     mut changed: MessageWriter<PacksChanged>,
 ) {
     if fetch.phase != FetchPhase::Downloading || !fetch.wanted.is_empty() || fetch.mounted == Some(fetch.generation) {
@@ -883,10 +892,13 @@ fn mount_when_everything_is_stored(
     }
     let Some(manifest) = fetch.manifest.clone() else { return };
     let Some(store) = root.store() else { return };
-    if place_lightmaps(&manifest, store.as_ref())
-        && let Some(mut sun) = sun
-    {
-        sun.look_on_disk_again();
+    if place_bakes(&manifest, store.as_ref()) {
+        if let Some(mut sun) = sun {
+            sun.look_on_disk_again();
+        }
+        if let Some(mut cells) = cells {
+            cells.look_on_disk_again();
+        }
     }
     record_rounds(&root, &role, &mut fetch, &manifest);
 
@@ -999,6 +1011,27 @@ mod tests {
         let roots = worn.roots();
         assert_eq!(roots.len(), 1);
         assert!(matches!(&roots[0], crate::common::resource::named::Reference::File { path, .. } if path.as_str() == "props/top_hat.gpp"));
+    }
+
+    /// Fails if a bake a server offers is not put where the bake looks on a client that lacks it.
+    #[test]
+    fn a_bake_offered_to_a_client_lands_in_its_cache() {
+        use crate::tool::bake_cache;
+        let hash = 0xce11_5eed;
+        for kind in BAKES {
+            assert!(bake_entry(kind, hash).is_none() && !bake_on_disk(kind, hash));
+            bake_cache::store(kind.folder(), hash, vec![1u32, 2, 3]).unwrap();
+            assert!(bake_on_disk(kind, hash));
+            let (entry, _) = bake_entry(kind, hash).unwrap();
+            let file = bake_cache::file(kind.folder(), hash);
+            let store = DownloadsRoot::default().store().unwrap();
+            store.put(entry.key.hash, "bin", &std::fs::read(&file).unwrap()).unwrap();
+            let manifest = Manifest::checked(vec![entry]).unwrap();
+            assert!(!place_bakes(&manifest, store.as_ref()), "placed over the copy already there");
+            std::fs::remove_file(&file).unwrap();
+            assert!(place_bakes(&manifest, store.as_ref()));
+            assert_eq!(bake_cache::read::<Vec<u32>>(kind.folder(), hash), Some(vec![1, 2, 3]));
+        }
     }
 
     #[test]

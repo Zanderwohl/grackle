@@ -38,6 +38,7 @@ use crate::common::round_settings::{BotSkill, RoundSettings, ServerListing, MOST
 use crate::tool::bake_progress::{self, Step};
 use crate::tool::bakes::{BakePlugin, BakeCommands, DumpEcs, EcsDump, RoomBake};
 use crate::common::path_open::{PathOpen, RequestPathOpen};
+use crate::tool::cell_bake::CellPanel;
 use crate::tool::sun_bake::{BakeSunlight, ClearSunlight, SunBake};
 use crate::tool::postcard_bake::PostcardPanel;
 use crate::tool::nav_overlay::{NavCommands, NavPanel};
@@ -157,6 +158,7 @@ struct PanelMessages<'w> {
     ecs_dump: Res<'w, EcsDump>,
     open_path: MessageWriter<'w, RequestPathOpen>,
     nav: NavPanel<'w>,
+    cells: CellPanel<'w>,
     sun_messages: (MessageWriter<'w, BakeSunlight>, MessageWriter<'w, ClearSunlight>),
     postcards: PostcardPanel<'w>,
     edits: MessageWriter<'w, EditEvent>,
@@ -400,7 +402,7 @@ impl EditorPanels {
             map_metadata.sync_authors_ui_buffer_from_authors();
         }
         
-        let mut bake_commands = BakeCommands { auto: messages.room_bake.auto(), auto_sun: messages.sun_bake.auto(), light: messages.sun_bake.mode(), auto_postcards: messages.postcards.auto(), ..default() };
+        let mut bake_commands = BakeCommands { auto: messages.room_bake.auto(), auto_cells: messages.cells.auto(), auto_sun: messages.sun_bake.auto(), light: messages.sun_bake.mode(), auto_postcards: messages.postcards.auto(), ..default() };
         let mut nav_commands = messages.nav.commands();
         let mut pending_edits = PendingEditEvents::default();
         let mut retarget_request: Option<(FeatureId, String)> = None;
@@ -743,6 +745,7 @@ impl EditorPanels {
         if bake_commands.clear_sunlight {
             messages.sun_messages.1.write(ClearSunlight);
         }
+        messages.cells.apply(bake_commands.auto_cells, bake_commands.bake_cells, bake_commands.clear_cells);
         messages.postcards.apply(bake_commands.auto_postcards, bake_commands.bake_postcards, bake_commands.clear_postcards);
         if bake_commands.calculate_room_geometry {
             messages.room.write(CalculateRoomGeometry);

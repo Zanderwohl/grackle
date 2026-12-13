@@ -9,6 +9,7 @@ use crate::common::class::Stance;
 use crate::common::damage::{Damage, Damageable, NextPlayerId, PlayerId};
 use crate::common::game_rules::GameRules;
 use crate::common::match_phase::live;
+use crate::common::movement_rules::MovementRules;
 use crate::common::net::NetSystems;
 use crate::common::player_color::lowest_free;
 use crate::common::round_settings::RoundSettings;
@@ -16,12 +17,12 @@ use crate::common::team::Team;
 use crate::common::weapon::{Equipped, WeaponCatalog};
 use crate::editor::creeps::CreepDispatch;
 use crate::editor::editable::FeatureTimeline;
-use crate::editor::path::PathLine;
+use crate::editor::path::{PathCurve, PathLine};
 use crate::game::bot::{aim_at, feet_of, steer_bots, BotIntent, BotOf, BotRoute, BotStride, Goal};
 use crate::game::bot_fight::BotAim;
 use crate::game::bot_sense::{BotMind, BotSenses};
 use crate::game::collision::CollisionWorld;
-use crate::game::path_walker::{end_of_the_path, every_meter, march, Dispatched, PathWalker};
+use crate::game::path_walker::{end_of_the_path, march, Course, Dispatched, Ground, PathWalker};
 use crate::game::player::{spawn_player, PhysicsBody, Player, Spawn};
 use crate::game::respawn::{HueStart, Identity, OurIdentity, Seat};
 use crate::game::world_prop::NoPickups;
@@ -87,7 +88,7 @@ fn dispatch_creeps(
     mut commands: Commands,
     time: Res<Time>,
     features: Res<FeatureTimeline>,
-    lines: Query<&PathLine>,
+    lines: Query<(&PathLine, Option<&PathCurve>)>,
     mut dispatches: Query<(Entity, &CreepDispatch, Option<&mut Dispatched>)>,
     seats: Query<&CreepSeat>,
     identities: Query<&Identity>,
@@ -107,8 +108,9 @@ fn dispatch_creeps(
             continue;
         }
         let line = features.get_feature(&settings.path).and_then(|path| path.object().entity()).and_then(|path| lines.get(path).ok());
-        let Some(line) = line else { continue };
-        let points: Vec<Vec3> = line.0.iter().flat_map(|run| every_meter(run)).collect();
+        let Some((line, curve)) = line else { continue };
+        let course = Course::lay(curve, line, world.as_deref());
+        let points = course.points();
         if points.len() < 2 {
             continue;
         }
@@ -139,7 +141,7 @@ fn dispatch_creeps(
                 BotMind::temperament(skill),
                 BotSenses::default(),
                 BotAim::default(),
-                PathWalker::new(points.clone()),
+                PathWalker::new(course.clone()),
                 Creep { team: settings.team, detour: settings.detour, detouring: false, gave_up_on: None },
                 NoPickups,
                 Name::new("Creep"),
@@ -174,11 +176,13 @@ fn drive_creeps(
     time: Res<Time>,
     nav: Option<Res<NavBake>>,
     world: Option<Res<CollisionWorld>>,
+    rules: Res<MovementRules>,
     mut creeps: Query<(Entity, &mut Creep, &mut PathWalker, &PhysicsBody, &Stance, &Player, &BotRoute, &Damageable, &BotSenses, &BotMind, &mut BotIntent, Option<&Equipped>)>,
     mut damage: MessageWriter<Damage>,
 ) {
     let now = time.elapsed_secs();
     let graph = nav.as_deref().map(NavBake::graph);
+    let ground = world.as_deref().map(|world| Ground { world, rules: &rules });
     let standing: Vec<(Entity, Option<Team>, Vec3)> = creeps
         .iter()
         .filter(|(.., health, _, _, _, _)| health.is_alive())
@@ -215,6 +219,7 @@ fn drive_creeps(
             .filter(|_| armed && within_reach);
         let mut wanted = intent.clone();
         wanted.nudge = nudge;
+        wanted.crouch = false;
         if let Some((known, at)) = quarry {
             creep.detouring = true;
             wanted.crowd = senses.noticed(now, mind).map(|known| enemy_feet(known.at)).collect();
@@ -231,7 +236,7 @@ fn drive_creeps(
                 creep.detouring = false;
                 walker.rejoin(feet);
             }
-            let Some(path) = march(&mut walker, graph, world.as_deref(), physics, *stance, player, route) else {
+            let Some(path) = march(&mut walker, graph, ground, physics, *stance, player, route) else {
                 damage.write(end_of_the_path(body, physics));
                 continue;
             };
@@ -239,6 +244,10 @@ fn drive_creeps(
             wanted.sprint = path.sprint;
             wanted.rush = path.rush;
             wanted.jump = path.jump;
+            wanted.crouch = path.crouch;
+            if walker.is_jumping() {
+                wanted.nudge = Vec2::ZERO;
+            }
             wanted.hold = false;
             if path.look_at.is_some() {
                 wanted.look_at = path.look_at;
@@ -355,6 +364,7 @@ mod tests {
         let mut world = World::new();
         world.init_resource::<Messages<Damage>>();
         world.init_resource::<Time>();
+        world.init_resource::<MovementRules>();
         let stance = Stance::Standing;
         let points: Vec<Vec3> = (0..20).map(|step| Vec3::new(step as f32, 0.0, 0.0)).collect();
         let mut senses = BotSenses::default();
@@ -362,7 +372,7 @@ mod tests {
         let creep = world
             .spawn((
                 Creep { team: Some(Team::Red), detour: 5.0, detouring: false, gave_up_on: None },
-                PathWalker::new(points),
+                PathWalker::new(Course::of(points)),
                 PhysicsBody::at(crate::common::class::body_center_from_feet(Vec3::ZERO)),
                 stance,
                 Player::default(),

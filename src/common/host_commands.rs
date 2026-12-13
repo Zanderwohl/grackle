@@ -41,6 +41,8 @@ pub enum HostCommand {
     Listing(ServerListing),
     /// The sun bake's hash, whose `cache/lightmap/{hash}.bin` the server serves to its clients.
     Lightmap(Option<u64>),
+    /// The cell bake's hash, whose `cache/cells/{hash}.bin` the server serves to its clients.
+    Cells(Option<u64>),
     /// Every path feature's line as the window draped it onto its baked rooms, which the server
     /// does not bake. Sent on each change, so always before the `Play` that needs it.
     PathLines(Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)>),
@@ -57,10 +59,13 @@ pub struct HostPostcards {
     pub pngs: Vec<Vec<u8>>,
 }
 
-/// On the server app: the sun bake's hash the host last sent, which resource sync serves in place
-/// of a `SunBake` of its own.
+/// On the server app: the bakes' hashes the host last sent, which resource sync serves in place of
+/// bakes of its own.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq)]
-pub struct HostLightmap(pub Option<u64>);
+pub struct HostBakes {
+    pub lightmap: Option<u64>,
+    pub cells: Option<u64>,
+}
 
 pub struct HostCommandsPlugin;
 
@@ -113,6 +118,7 @@ struct SentToServer {
     round: Option<RoundSettings>,
     listing: Option<ServerListing>,
     lightmap: Option<Option<u64>>,
+    cells: Option<Option<u64>>,
     paths: Option<Vec<(crate::editor::editable::FeatureId, Vec<Vec<Vec3>>)>>,
     postcards: Option<u64>,
     /// [`crate::tool::nav_bake::NavBake::written`] when last told.
@@ -150,7 +156,7 @@ fn send_what_changed(
     round: Option<Res<RoundSettings>>,
     listing: Option<Res<ServerListing>>,
     player: Option<Res<crate::common::player_settings::PlayerSettings>>,
-    sun: Option<Res<crate::tool::sun_bake::SunBake>>,
+    (sun, cells): (Option<Res<crate::tool::sun_bake::SunBake>>, Option<Res<crate::tool::cell_bake::CellBake>>),
     postcards: Option<Res<crate::common::postcard_sync::PostcardFiles>>,
     nav: Option<Res<crate::tool::nav_bake::NavBake>>,
     (lines, relaid): (Query<&crate::editor::path::PathLine>, Query<(), Changed<crate::editor::path::PathLine>>),
@@ -231,6 +237,11 @@ fn send_what_changed(
         commands.send::<ControlChannel>(HostCommand::Lightmap(lightmap));
         sent.lightmap = Some(lightmap);
     }
+    let cells = cells.as_deref().and_then(|cells| cells.baked_hash());
+    if sent.cells != Some(cells) {
+        commands.send::<ControlChannel>(HostCommand::Cells(cells));
+        sent.cells = Some(cells);
+    }
     let paths_moved = timeline.as_ref().is_some_and(|timeline| timeline.is_changed()) || !relaid.is_empty() || sent.paths.is_none();
     if let Some(timeline) = timeline.as_deref().filter(|_| paths_moved) {
         let paths = draped_paths(timeline, &lines);
@@ -306,6 +317,7 @@ mod tests {
             HostCommand::RoundSettings(RoundSettings::default()),
             HostCommand::Listing(ServerListing { name: "Host".into(), ..default() }),
             HostCommand::Lightmap(Some(7)),
+            HostCommand::Cells(Some(8)),
             HostCommand::PathLines(vec![]),
             HostCommand::BakesLanded,
             HostCommand::Close,

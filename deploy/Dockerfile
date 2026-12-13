@@ -10,6 +10,8 @@ RUN apt-get update \
 WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo .cargo
+COPY crates crates
+COPY services services
 COPY src src
 # The humanoid rig and a few defaults are compiled in from the default pack.
 COPY assets/default assets/default

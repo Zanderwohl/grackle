@@ -34,6 +34,8 @@ pub const SETTLE_SECONDS: f32 = 1.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BakeKind {
     Rooms,
+    /// The BSP bake.
+    Cells,
     Sunlight,
     Nav,
     Sight,

@@ -42,7 +42,7 @@ pub struct Demo {
     pub name_key: &'static str,
 }
 
-pub const DEMO_SCENE: Demo = Demo { path: "assets/default/blueprints/demo.gmb", name_key: "file.menu.demo_scene" };
+pub const DEMO_SCENE: Demo = Demo { path: "assets/default/blueprints/range.gmb", name_key: "file.menu.demo_scene" };
 pub const SHOWCASE: Demo = Demo { path: "assets/default/blueprints/showcase.gmb", name_key: "file.menu.showcase" };
 
 const MAP_DEMOS: &[Demo] = &[DEMO_SCENE, SHOWCASE];

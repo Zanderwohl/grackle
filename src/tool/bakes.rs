@@ -251,8 +251,8 @@ fn touches(a: &Volume, b: &Volume) -> bool {
 impl BakePlugin {
     /// Takes the switches as they stand and returns them as left, with any button pressed.
     pub fn ui(ui: &mut egui::Ui, current: &BakeCommands, nav: &mut NavCommands, progress: &BakeProgress, dump: &EcsDump) -> BakeCommands {
-        let (auto, auto_sun, light, auto_postcards) = (current.auto, current.auto_sun, current.light, current.auto_postcards);
-        let mut commands = BakeCommands { auto, auto_sun, light, auto_postcards, ..default() };
+        let (auto, auto_cells, auto_sun, light, auto_postcards) = (current.auto, current.auto_cells, current.auto_sun, current.light, current.auto_postcards);
+        let mut commands = BakeCommands { auto, auto_cells, auto_sun, light, auto_postcards, ..default() };
         ui.vertical(|ui| {
             ui.checkbox(&mut commands.auto, get!("bakes.auto_rooms"));
             ui.horizontal(|ui| {
@@ -262,6 +262,15 @@ impl BakePlugin {
                 }
                 if ui.small_button("x").clicked() {
                     commands.clear_room_geometry = true;
+                }
+            });
+            ui.checkbox(&mut commands.auto_cells, get!("bakes.auto_cells"));
+            ui.horizontal(|ui| {
+                if ui.add_enabled(!auto_cells, egui::Button::new(get!("bakes.cells"))).clicked() {
+                    commands.bake_cells = true;
+                }
+                if ui.small_button("x").clicked() {
+                    commands.clear_cells = true;
                 }
             });
             ui.checkbox(&mut commands.auto_postcards, get!("bakes.auto_postcards"));
@@ -725,14 +734,18 @@ fn bake_flight(
         }
         return;
     }
-    let baked = stand_up_bake(entity, faces, flight.grain(), None, existing, material, commands, meshes);
-    commands.entity(baked).insert(BakedStairs);
+    let grain = flight.grain();
+    let baked = stand_up_bake(entity, faces, grain, None, existing, material, commands, meshes);
+    commands.entity(baked).insert(BakedStairs { grain });
 }
 
 /// Marks a [`BakedRoomGeometry`] made from a flight of stairs rather than a room or block, which
 /// the room bake's own bookkeeping leaves alone.
 #[derive(Component)]
-pub struct BakedStairs;
+pub struct BakedStairs {
+    /// What its meshes' texture coordinates were laid along.
+    pub grain: Option<world_surface::Grain>,
+}
 
 /// `volumes[index]`'s share against every other volume, in order, rebuilt on
 /// `existing` if it already has a bake.
@@ -801,7 +814,8 @@ pub struct BakedRoomGeometry {
     pub air: Option<(Vec3, Vec3)>,
 }
 
-/// One slot of a room's baked walls, so it can take its own material.
+/// One slot of a room's baked walls, so it can take its own material. A slot may be in several
+/// pieces ([`SlotPiece`](crate::game::cell_culling::SlotPiece)).
 #[derive(Component)]
 pub struct RoomSlotMesh {
     pub room: Entity,
@@ -1142,6 +1156,9 @@ mod tests {
 #[derive(Default)]
 pub struct BakeCommands {
     pub auto: bool,
+    pub auto_cells: bool,
+    pub bake_cells: bool,
+    pub clear_cells: bool,
     pub auto_sun: bool,
     pub light: LightMode,
     pub auto_postcards: bool,

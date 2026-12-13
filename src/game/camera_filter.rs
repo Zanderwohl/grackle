@@ -4,6 +4,7 @@
 //! the GPU as one uniform, written only when it changes. Light paints the walls white
 //! ([`LightOnly`]) and gives each world mesh a white copy of its [`LitMaterial`]
 //! ([`OwnMaterial`]): thumbnails, the viewmodel and portraits draw with the shared materials.
+//! Wireframe is [`crate::game::wireframe`]'s.
 //!
 //! [`LightOnly`]: crate::common::camera_filter::LightOnly
 
@@ -52,7 +53,7 @@ impl Plugin for CameraFilterPlugin {
         crate::common::air_lit::ensure(app);
         app.init_resource::<CameraFilter>()
             .init_resource::<WhiteTwins>()
-            .add_plugins((ExtractResourcePlugin::<CameraFilter>::default(), ExtractComponentPlugin::<FilteredView>::default()))
+            .add_plugins((crate::game::wireframe::WireframePlugin, ExtractResourcePlugin::<CameraFilter>::default(), ExtractComponentPlugin::<FilteredView>::default()))
             .add_systems(
                 Update,
                 (

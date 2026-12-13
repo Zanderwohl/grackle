@@ -6,7 +6,7 @@ use lightyear::prelude::*;
 
 use super::HostLink;
 use crate::common::app_mode::AppMode;
-use crate::common::host_commands::{mode_asked, HostCommand, HostLightmap, HostMap, HostPostcards};
+use crate::common::host_commands::{mode_asked, HostBakes, HostCommand, HostMap, HostPostcards};
 use crate::common::net::NetRequest;
 use crate::editor::editable::FeatureTimeline;
 use crate::editor::map_metadata::MapMetadata;
@@ -35,7 +35,7 @@ pub fn server_side(app: &mut App) {
     app.init_resource::<OpeningMap>()
         .init_resource::<Closing>()
         .init_resource::<OpenedCount>()
-        .init_resource::<HostLightmap>()
+        .init_resource::<HostBakes>()
         .init_resource::<HostPathLines>()
         .add_systems(
             Update,
@@ -119,7 +119,7 @@ fn take_the_hosts_commands(
     mut links: Query<&mut MessageReceiver<HostCommand>, With<HostLink>>,
     mode: Res<State<AppMode>>,
     mut next: ResMut<NextState<AppMode>>,
-    mut lightmap: ResMut<HostLightmap>,
+    mut bakes: ResMut<HostBakes>,
     mut paths: ResMut<HostPathLines>,
     mut closing: ResMut<Closing>,
     mut requests: MessageWriter<NetRequest>,
@@ -138,11 +138,8 @@ fn take_the_hosts_commands(
                 HostCommand::Play | HostCommand::EndRound => {}
                 HostCommand::RoundSettings(round) => commands.insert_resource(round),
                 HostCommand::Listing(listing) => commands.insert_resource(listing),
-                HostCommand::Lightmap(hash) => {
-                    if lightmap.0 != hash {
-                        lightmap.0 = hash;
-                    }
-                }
+                HostCommand::Lightmap(hash) => bakes.lightmap = hash,
+                HostCommand::Cells(hash) => bakes.cells = hash,
                 HostCommand::PathLines(lines) => paths.0 = lines,
                 HostCommand::BakesLanded => {
                     look.write(crate::tool::nav_bake::LookInTheCache);

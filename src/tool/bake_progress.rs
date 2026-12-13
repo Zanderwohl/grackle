@@ -60,6 +60,7 @@ impl<'a> Step<'a> {
 pub fn kind_name(kind: BakeKind) -> String {
     match kind {
         BakeKind::Rooms => get!("bakes.kind.rooms"),
+        BakeKind::Cells => get!("bakes.kind.cells"),
         BakeKind::Sunlight => get!("bakes.kind.sunlight"),
         BakeKind::Nav => get!("bakes.kind.nav"),
         BakeKind::Sight => get!("bakes.kind.sight"),
