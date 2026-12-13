@@ -122,6 +122,13 @@ the level plane it is on. Either is dragged across the view's plane in an
 orthographic one, and straight up and down with the modifier held
 (`up_and_down`).
 
+While a floating path is selected, and while the Floating Path tool has
+points placed, a gray dashed line runs from each node and control down to the
+first ground under it: a floor, a block's top or a flight of stairs
+(`draw_drops`, through `surface_below`). A point with no ground under it, or
+within 5 cm of it, has none. The lines are cast again only when the points,
+the volumes or the stairs change.
+
 The inspector shows the path's length, Reverse (the end becomes the start, and
 every span draws the same curve), Edit (grayed out on a loop), which takes up
 the path's own tool again from its end, so each click adds a span to the same

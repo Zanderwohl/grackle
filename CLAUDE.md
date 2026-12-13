@@ -3542,7 +3542,7 @@ is described below. A **floating path** is the same feature with
 space (an arc in the plane of its three nodes), its `PathLine` is its curve
 laid on nothing, and it is drawn by the Floating Path tool, in a toolbar
 cluster of its own, whose points start level with the one before and which
-the wheel raises and lowers (the camera takes the wheel with the modifier).
+the wheel raises and lowers (the camera takes the wheel with the modifier). While one is selected or being drawn, a gray dashed line runs from each of its points down to the ground under it (`draw_drops`).
 Path walkers, creeps and path textures follow floor paths only
 (`PathLay::on_the_floor`, `PathLay::followed`). Either kind turns into the other from the
 inspector (`transmogrify`), keeping every node's height, and new

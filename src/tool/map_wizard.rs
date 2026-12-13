@@ -400,7 +400,7 @@ impl MapWizard {
     }
 
     /// The points picked, after an extended path's end.
-    fn chain_points(&self, features: &FeatureTimeline) -> Vec<Vec3> {
+    pub fn chain_points(&self, features: &FeatureTimeline) -> Vec<Vec3> {
         let end = self.extended(features).and_then(|path| path.node_at(path.end()));
         end.into_iter().chain(self.points()).collect()
     }

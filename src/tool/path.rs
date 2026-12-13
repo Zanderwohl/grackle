@@ -15,7 +15,9 @@ use crate::editor::path::{drape, EditorPath, PathCurve, PathLay, PathLine, SpanK
 use crate::tool::bakes::BakedRoomGeometry;
 use crate::tool::map_wizard::MapPick;
 use crate::tool::show::GizmoVisibility;
-use crate::tool::tool_helpers::dashed_line;
+use crate::tool::map_wizard::MapWizard;
+use crate::tool::room::MapVolumes;
+use crate::tool::tool_helpers::{dashed_line, surface_below};
 use crate::tool::Tools;
 
 /// Meters from the first point within which a click closes the path.
@@ -24,13 +26,19 @@ const CLOSE_RADIUS: f32 = 0.3;
 /// Meters between the chevrons that show which way a path runs.
 const CHEVRON_SPACING: f32 = 2.0;
 
+/// The dashed lines from a floating path's points down to the ground.
+const DROP_COLOR: Color = Color::srgb_u8(160, 160, 160);
+
+/// A floating point within this many meters of the ground under it has no line down.
+const ON_THE_GROUND: f32 = 0.05;
+
 pub struct PathPlugin;
 
 impl Plugin for PathPlugin {
     fn build(&self, app: &mut App) {
         // Laid onto the floor in every mode, since a round is what will follow one.
         app.add_systems(Update, drape_paths)
-            .add_systems(Update, draw_paths.after(drape_paths).run_if(in_state(AppMode::Editor)));
+            .add_systems(Update, (draw_paths.after(drape_paths), draw_drops).run_if(in_state(AppMode::Editor)));
     }
 }
 
@@ -174,6 +182,54 @@ fn floors_under<'a>(run: &[Vec3], rooms: &'a Query<&BakedRoomGeometry>) -> Vec<&
         .filter(|room| room.bounds.is_some_and(|bounds| reaches(run, bounds)))
         .flat_map(|room| room.faces.iter())
         .collect()
+}
+
+/// The lines down from the points last asked about, kept while neither the
+/// points nor the map's volumes and stairs change, since each is a ray cast
+/// against the map.
+#[derive(Default)]
+struct Drops {
+    points: Vec<Vec3>,
+    volumes: Vec<crate::common::world_surface::Volume>,
+    stairs: Vec<crate::common::stairs::StairsShape>,
+    lines: Vec<(Vec3, Vec3)>,
+}
+
+/// Each point of the selected floating path, and each point placed so far by
+/// the Floating Path tool, with a gray dashed line down to the ground under it.
+fn draw_drops(
+    features: Res<FeatureTimeline>,
+    tool: Option<Res<State<Tools>>>,
+    wizard: Option<Res<MapWizard>>,
+    volumes: MapVolumes,
+    mut drops: Local<Drops>,
+    mut gizmos: Gizmos,
+) {
+    let selected = features
+        .selected_feature()
+        .and_then(|id| features.get_feature(&id))
+        .and_then(|feature| feature.object().path())
+        .filter(|path| path.lay() == PathLay::Floating);
+    let mut points: Vec<Vec3> = selected.map(|path| path.handles().into_iter().map(|(_, at, _)| at).collect()).unwrap_or_default();
+    if let (Some(tool), Some(wizard)) = (tool, wizard)
+        && *tool.get() == Tools::FloatingPath
+    {
+        points.extend(wizard.chain_points(&features));
+    }
+    if points.is_empty() {
+        return;
+    }
+    let (now, stairs) = (volumes.volumes(), volumes.stairs());
+    if drops.points != points || drops.volumes != now || drops.stairs != stairs {
+        drops.lines = points
+            .iter()
+            .filter_map(|at| Some((*at, surface_below(&volumes, *at).filter(|ground| at.y - ground.y > ON_THE_GROUND)?)))
+            .collect();
+        *drops = Drops { points, volumes: now, stairs, lines: std::mem::take(&mut drops.lines) };
+    }
+    for (at, ground) in &drops.lines {
+        dashed_line(&mut gizmos, *at, *ground, DROP_COLOR, 0.15, 0.1);
+    }
 }
 
 fn draw_paths(paths: Query<&PathLine>, visibility: Res<GizmoVisibility>, mut gizmos: Gizmos) {

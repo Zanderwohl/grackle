@@ -102,9 +102,13 @@ pub fn level_crossing(ray: Ray3d, height: f32, near: Vec3) -> Option<Vec3> {
     (t > 0.0).then(|| ray.get_point(t))
 }
 
-/// The first surface straight down from `at`, from the air.
+/// The first surface straight down from `at`, from the air: a floor, a block's
+/// top or a flight of stairs.
 pub fn surface_below(volumes: &MapVolumes, at: Vec3) -> Option<Vec3> {
-    nearest_wall(&volumes.volumes(), &Ray3d::new(at, Dir3::NEG_Y)).map(|(_, hit)| hit)
+    let down = Ray3d::new(at, Dir3::NEG_Y);
+    let stairs = world_surface::ray_from_inside(&volumes.stairs_faces(), &down);
+    let wall = nearest_wall(&volumes.volumes(), &down);
+    [wall, stairs].into_iter().flatten().min_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, hit)| hit)
 }
 
 /// A world-space cursor position from the current mouse input.
