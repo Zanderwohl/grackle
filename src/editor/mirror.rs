@@ -401,6 +401,10 @@ fn mirrored_copy(
     for (to, from) in copy.own_fields_mut().into_iter().zip(from.iter().skip(own)) {
         to.carry_from(*from);
     }
+    // Not serialized either, and it is the source's place in the list that decides it.
+    if let (Some(to), Some(from)) = (copy.defined_above_mut(), source.object().defined_above()) {
+        to.clone_from(from);
+    }
     COPYING.with_borrow_mut(|copying| copying.push(source.id()));
     copy.resolve_references(features);
     COPYING.with_borrow_mut(|copying| copying.pop());

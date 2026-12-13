@@ -228,7 +228,7 @@ fn dress_stamps(
         let name = spec
             .material
             .as_ref()
-            .and_then(|paint| palette.resolve(paint, side.copied()))
+            .and_then(|paint| palette.resolve(paint, side.copied(), &spec.defined))
             .filter(|paint| !refuses(Some(paint.name.as_str())));
         let wanted = match (name, library.as_mut()) {
             (None, _) | (_, None) => Wanted::Nothing,
@@ -323,7 +323,7 @@ mod tests {
     }
 
     fn a_stamp(app: &mut App, path: u64) -> Entity {
-        let spec = PathTextureSpec { path: FeatureId::from_raw(path), band: Band::default(), material: None };
+        let spec = PathTextureSpec { path: FeatureId::from_raw(path), band: Band::default(), material: None, defined: default() };
         app.world_mut().spawn(spec).id()
     }
 

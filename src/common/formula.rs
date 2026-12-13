@@ -38,7 +38,7 @@ fn compiled(source: &'static str) -> Result<Arc<Program>, Error> {
 
 static FAILED_AT_A_DISTANCE: Mutex<Option<HashSet<&'static str>>> = Mutex::new(None);
 
-fn intern(source: &str) -> Option<&'static str> {
+pub(crate) fn intern(source: &str) -> Option<&'static str> {
     if source.len() > LONGEST_SOURCE {
         return None;
     }

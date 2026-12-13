@@ -11,9 +11,10 @@ use bevy::asset::embedded_asset;
 use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
-use bevy::shader::ShaderRef;
+use bevy::shader::{load_shader_library, ShaderRef};
 
 use crate::common::sun_map::SunMapUniform;
+use crate::common::varied::VariedUniform;
 
 pub type LitMaterial = ExtendedMaterial<StandardMaterial, AirLit>;
 
@@ -58,6 +59,17 @@ pub struct AirLit {
     #[texture(112, dimension = "3d")]
     #[sampler(113)]
     pub air_light: Option<Handle<Image>>,
+    /// Which parameters differ across the map. Declared in `varied.wesl`.
+    #[uniform(116)]
+    pub varied: VariedUniform,
+    /// The material's maps at each level of those parameters, read through the mesh's UVs and
+    /// [`AirLit::triplanar_color`]'s sampler, which spares the pipeline one of its sixteen.
+    #[texture(117, dimension = "2d_array")]
+    pub varied_color: Option<Handle<Image>>,
+    #[texture(118, dimension = "2d_array")]
+    pub varied_metallic_roughness: Option<Handle<Image>>,
+    #[texture(119, dimension = "2d_array")]
+    pub varied_normal: Option<Handle<Image>>,
 }
 
 /// A `MeshTag` bit: lit by the sun map and by the air where it stands.
@@ -92,6 +104,17 @@ impl AirLit {
         self.triplanar_metallic_roughness = maps.metallic_roughness;
         self.triplanar_normal = maps.normal;
     }
+
+    /// `repeating` is any image whose sampler repeats. `layers` are color, metallic-roughness and
+    /// normal.
+    pub fn set_varied(&mut self, varied: VariedUniform, repeating: Handle<Image>, layers: [Handle<Image>; 3]) {
+        let [color, metallic_roughness, normal] = layers;
+        self.varied = varied;
+        self.triplanar_color = Some(repeating);
+        self.varied_color = Some(color);
+        self.varied_metallic_roughness = Some(metallic_roughness);
+        self.varied_normal = Some(normal);
+    }
 }
 
 impl MaterialExtension for AirLit {
@@ -117,6 +140,10 @@ pub struct AirLitPlugin;
 
 impl Plugin for AirLitPlugin {
     fn build(&self, app: &mut App) {
+        // It loads at once, and an app with no renderer has no shaders to load into.
+        if app.world().contains_resource::<Assets<Shader>>() {
+            load_shader_library!(app, "varied.wesl");
+        }
         embedded_asset!(app, "air_lit.wesl");
         app.add_plugins(MaterialPlugin::<LitMaterial>::default());
     }

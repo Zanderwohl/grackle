@@ -13,6 +13,8 @@ use crate::common::shortcuts::chords;
 use crate::common::PointResolutionError;
 use crate::constants::MAP_BLUEPRINT_EXTENSION;
 use crate::common::movement_rules::MovementRules;
+use crate::common::map_materials::MapMaterials;
+use crate::common::material_ref::MaterialRef;
 use crate::common::palette::{publish_palette, Palette};
 use crate::common::sky::{publish_sky, Brightness, SkyTime, SunPosition};
 use crate::editor::map_metadata::{publish_game_rules, publish_movement_rules, MapMetadata};
@@ -265,8 +267,27 @@ pub trait FeatureTrait: Send + Sync {
     fn weapons_named(&self) -> Vec<&str> { Vec::new() }
 
     /// The pack files this feature names, for what a map needs sent with it
-    /// ([`crate::common::resource`]). A material here may be a palette role.
+    /// ([`crate::common::resource`]). A painted material is listed by `painted` instead.
     fn resources_named(&self) -> Vec<crate::common::resource::Named> { Vec::new() }
+
+    /// The materials it draws with, each a pack's material, a palette role or a Material feature by
+    /// name.
+    fn painted(&self) -> Vec<&MaterialRef> { Vec::new() }
+
+    fn painted_mut(&mut self) -> Vec<&mut MaterialRef> { Vec::new() }
+
+    /// Materials it does not draw and keeps for what it may transmogrify into, so a rename reaches them.
+    fn kept_materials_mut(&mut self) -> Vec<&mut MaterialRef> { Vec::new() }
+
+    /// Where a painted feature keeps what the Material features above it define, of the names it can
+    /// draw.
+    fn defined_above(&self) -> Option<&MapMaterials> { None }
+
+    /// Written only by [`FeatureTimeline::hand_out_materials`] and a Mirror for its copies.
+    fn defined_above_mut(&mut self) -> Option<&mut MapMaterials> { None }
+
+    /// `Some` for a Material feature, which defines its material under the feature's name.
+    fn defines_material(&self) -> Option<&Option<MaterialRef>> { None }
 
     /// The volumes of air this feature stands up, as its entities carry them.
     /// Asked by picking, which works from features rather than entities.
@@ -390,6 +411,19 @@ pub enum PlanKey {
     Row(FeatureId, crate::editor::variables::RowId),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PlanFor {
+    /// Everything that keeps a feature below another, its materials included.
+    Order,
+    /// What a feature's entity is rebuilt for. Not a material: that repaints
+    /// ([`FeatureTimeline::hand_out_materials`]), and a rebuilt room would be baked and lit again.
+    Rebuild,
+    /// No dependencies, so a feature is always evaluated, in list order: a parent that is missing or
+    /// below it, or a variable that failed, then leaves it resolved against what stands, as an
+    /// unresolved point always has.
+    Evaluation,
+}
+
 impl PlanKey {
     pub fn feature(self) -> FeatureId {
         match self {
@@ -414,6 +448,8 @@ pub struct FeatureTimeline {
     /// The rollback bar: the last feature shown, `None` for the whole map. An id rather than a count, so
     /// an edit above it cannot move it. View state: not saved, not sent, not in undo snapshots.
     rollback: Option<FeatureId>,
+    /// The map's, as `sync_entities` last saw it, for which definitions a role paints with.
+    palette: Palette,
     pending_despawns: Vec<Entity>,
     field_problems: HashMap<FeatureId, String>,
     /// Bumped whenever `sync_entities` resolves, spawns or despawns a feature, which it does with
@@ -483,6 +519,7 @@ impl Default for FeatureTimeline {
             selection_anchor: None,
             selection_affected: None,
             rollback: None,
+            palette: Palette::default(),
             pending_despawns: vec![],
             field_problems: HashMap::new(),
             entity_generation: 0,
@@ -574,6 +611,21 @@ impl FeatureTimeline {
                 birdbrain::rename_member(current, mirror, &old, name).or(text)
             })
         };
+        if self.features[&id].object.defines_material().is_some() {
+            for below in self.feature_order.iter().skip_while(|below| **below != id).skip(1) {
+                let Some(feature) = self.features.get_mut(below) else { continue };
+                // A file edited by hand can define one name twice.
+                if feature.object.defines_material().is_some() && feature.name == old {
+                    break;
+                }
+                for paint in feature.object.painted_mut().into_iter().filter(|paint| paint.name == old) {
+                    paint.name = name.to_owned();
+                }
+                for paint in feature.object.kept_materials_mut().into_iter().filter(|paint| paint.name == old) {
+                    paint.name = name.to_owned();
+                }
+            }
+        }
         for feature in self.features.values_mut() {
             for field in feature.object.point_refs_mut().into_iter().flat_map(PointRef::fields_mut) {
                 field.rewrite(&rewrite);
@@ -623,13 +675,60 @@ impl FeatureTimeline {
     /// list a feature as its own parent. `Plan` refuses a repeated key, and a self-parent underflows
     /// the drag bounds, so both are left out.
     pub fn plan(&self) -> birdbrain::Plan<PlanKey> {
-        self.plan_of(true)
+        self.plan_of(PlanFor::Order)
     }
 
-    /// With `ordering` false a feature's node has no dependencies, so it is always evaluated, in
-    /// list order: a parent that is missing or below it, or a variable that failed, then leaves it
-    /// resolved against what stands, as an unresolved point always has.
-    fn plan_of(&self, ordering: bool) -> birdbrain::Plan<PlanKey> {
+    /// For each feature painted with something a Material feature above it defines, itself or through
+    /// a role, the features that define it.
+    fn material_links(&self) -> HashMap<FeatureId, Vec<FeatureId>> {
+        let mut defined: HashMap<&str, FeatureId> = HashMap::new();
+        let mut links = HashMap::new();
+        for (&id, feature) in self.feature_order.iter().filter_map(|id| Some((id, self.features.get(id)?))) {
+            let by: Vec<FeatureId> = feature
+                .object
+                .painted()
+                .into_iter()
+                .flat_map(|paint| self.palette.defined_names(&paint.name, |name| defined.contains_key(name)))
+                .map(|name| defined[name])
+                .collect();
+            if !by.is_empty() {
+                links.insert(id, by);
+            }
+            if feature.object.defines_material().is_some() {
+                defined.insert(feature.name(), id);
+            }
+        }
+        links
+    }
+
+    /// Gives each painted feature what is defined above it, and returns those where that changed. Only
+    /// what it can draw, so editing a definition leaves the features that do not use it alone.
+    fn hand_out_materials(&mut self) -> Vec<FeatureId> {
+        let mut defined = MapMaterials::default();
+        let mut changed = Vec::new();
+        for id in &self.feature_order {
+            let Some(feature) = self.features.get_mut(id) else { continue };
+            if let Some(material) = feature.object.defines_material() {
+                defined.define(&feature.name, material.clone());
+                continue;
+            }
+            let mut wanted = MapMaterials::default();
+            for paint in feature.object.painted() {
+                for name in self.palette.defined_names(&paint.name, |name| defined.defines(name)) {
+                    wanted.define(name, defined.get(name).cloned().flatten());
+                }
+            }
+            let Some(given) = feature.object.defined_above_mut() else { continue };
+            if *given != wanted {
+                *given = wanted;
+                changed.push(*id);
+            }
+        }
+        changed
+    }
+
+    fn plan_of(&self, purpose: PlanFor) -> birdbrain::Plan<PlanKey> {
+        let painted_by = if purpose == PlanFor::Order { self.material_links() } else { HashMap::new() };
         let mut seen = HashSet::new();
         let mut nodes = Vec::new();
         for &id in self.feature_order.iter().filter(|&&id| seen.insert(id)) {
@@ -648,13 +747,14 @@ impl FeatureTimeline {
                 continue;
             }
             let node = birdbrain::Node::new(PlanKey::Feature(id)).defining(feature.name());
-            nodes.push(match ordering {
-                true => {
-                    let parents = feature.parents().into_iter().filter(|parent| *parent != id).map(PlanKey::Feature);
+            nodes.push(match purpose {
+                PlanFor::Order | PlanFor::Rebuild => {
+                    let definers = painted_by.get(&id).cloned().unwrap_or_default();
+                    let parents = feature.parents().into_iter().chain(definers).filter(|parent| *parent != id).map(PlanKey::Feature);
                     let reads = feature.object.fields().into_iter().flat_map(|field| field.reads());
                     node.depending_on(parents).reading(reads)
                 }
-                false => node,
+                PlanFor::Evaluation => node,
             });
         }
         birdbrain::Plan::new(nodes).expect("repeated ids are left out")
@@ -1109,7 +1209,7 @@ impl FeatureTimeline {
     /// Every row, and the features in `only` (all of them for `None`). A field that fails leaves its
     /// feature as it last resolved.
     fn evaluate(&mut self, only: Option<&HashSet<FeatureId>>) {
-        let plan = self.plan_of(false);
+        let plan = self.plan_of(PlanFor::Evaluation);
         let inputs = birdbrain::Inputs::default().with_angles(birdbrain::Angles::Degrees);
         let features = &mut self.features;
         let mut host = |ctx: &birdbrain::Ctx<PlanKey, ()>| -> Result<birdbrain::Done<()>, Failure> {
@@ -1188,7 +1288,7 @@ impl FeatureTimeline {
     /// Follows readers, not list order, so a feature listed above its parent is still refreshed.
     fn queue_refresh_for(&mut self, roots: impl IntoIterator<Item = FeatureId>) {
         let mut readers: HashMap<FeatureId, Vec<FeatureId>> = HashMap::new();
-        for (dep, by) in self.plan().readers() {
+        for (dep, by) in self.plan_of(PlanFor::Rebuild).readers() {
             readers.entry(dep.feature()).or_default().extend(by.into_iter().map(|key| key.feature()));
         }
         let mut stack: Vec<FeatureId> = roots.into_iter().collect();
@@ -1520,12 +1620,27 @@ impl FeatureTimeline {
     }
 
     // `pub(crate)` so tests elsewhere can drive it.
-    pub(crate) fn sync_entities(mut features: ResMut<Self>, mut commands: Commands) {
+    pub(crate) fn sync_entities(mut features: ResMut<Self>, palette: Option<Res<Palette>>, mut commands: Commands) {
         // Entity bookkeeping is not an edit. Marked as a change, the timeline would read as edited every
         // frame, to the undo checkpoint and `map_sync`'s pre-filter alike.
+        let edited = features.is_changed();
+        let repainted_roles = palette.as_ref().is_some_and(|palette| palette.is_changed());
         let features = features.bypass_change_detection();
+        // Adopting a map replaces the timeline, its palette included.
+        if let Some(palette) = palette.filter(|palette| (edited || repainted_roles) && features.palette != **palette) {
+            features.palette = palette.clone();
+        }
         for entity in features.pending_despawns.drain(..) {
             commands.entity(entity).despawn();
+        }
+        // Here rather than per edit, since renaming, moving, deleting and undoing all change it.
+        let repainted = if edited || repainted_roles { features.hand_out_materials() } else { Vec::new() };
+        if !repainted.is_empty() {
+            // A Mirror's copies are painted as their sources are.
+            let mut affected = features.with_descendants(repainted.iter().copied());
+            affected.retain(|id| repainted.contains(id) || features.features[id].object.as_mirror().is_some());
+            features.evaluate(Some(&affected.iter().copied().collect()));
+            features.apply_standing(&affected, &mut commands);
         }
 
         let shown = features.shown_len();
@@ -1568,13 +1683,14 @@ impl FeatureTimeline {
         let edited: Vec<FeatureId> = edit_events.read().map(|event| event.feature_id).collect();
         if edited.is_empty() { return; }
         let affected = features.refresh_edited(edited);
+        features.apply_standing(&affected, &mut commands);
+    }
 
-        for id in &affected {
-            if let Some(mut feature) = features.features.remove(id) {
-                if let Some(entity) = feature.object.entity() {
-                    feature.object.apply_to_entity(&mut commands, entity);
-                }
-                features.features.insert(*id, feature);
+    fn apply_standing(&mut self, ids: &[FeatureId], commands: &mut Commands) {
+        for id in ids {
+            let Some(feature) = self.features.get_mut(id) else { continue };
+            if let Some(entity) = feature.object.entity() {
+                feature.object.apply_to_entity(commands, entity);
             }
         }
     }

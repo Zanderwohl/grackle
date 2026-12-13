@@ -121,6 +121,7 @@ pub enum Tools {
     #[default]
     Select,
     Variables,
+    Material,
     Point,
     PointLight,
     SpawnPoint,
@@ -153,6 +154,7 @@ impl Tools {
         match self {
             Self::Select => get!("tools.select"),
             Self::Variables => get!("tools.variables"),
+            Self::Material => get!("tools.material"),
             Self::Point => get!("tools.point"),
             Self::PointLight => get!("tools.point_light"),
             Self::SpawnPoint => get!("tools.spawn_point"),
@@ -184,6 +186,7 @@ impl Tools {
         match self {
             Self::Select => "cursor",
             Self::Variables => "assignments",
+            Self::Material => "paint_swatches",
             Self::Point => "axes",
             Self::PointLight => "light_bulb",
             Self::SpawnPoint => "t_pose",
@@ -283,6 +286,7 @@ impl ToolGroup {
 const TOOLBAR: &[ToolGroup] = &[
     ToolGroup::One(Tools::Select),
     ToolGroup::One(Tools::Variables),
+    ToolGroup::One(Tools::Material),
     ToolGroup::Split("points", &[Tools::Point, Tools::PointLight, Tools::SpawnPoint, Tools::SpectatorCamera, Tools::Decal]),
     ToolGroup::Split("props", &[Tools::Prop, Tools::WeaponPickup]),
     ToolGroup::Run(&[

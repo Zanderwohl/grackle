@@ -176,7 +176,11 @@ struct RestsOn(f32);
 /// An instance's colliders in the world, by role in [`ColliderRole::ALL`]'s order. Kept on every
 /// machine. A taken pickup has none.
 #[derive(Component, Clone, Debug, Default, PartialEq)]
-pub struct PlacedColliders([Vec<PropShape>; 5]);
+pub struct PlacedColliders {
+    shapes: [Vec<PropShape>; ColliderRole::ALL.len()],
+    /// One per shape playing [`ColliderRole::Hurts`], in the same order.
+    hurt_per_second: Vec<u32>,
+}
 
 impl PlacedColliders {
     pub fn of(baked: &BakedProp, at: &Transform) -> Self {
@@ -184,14 +188,52 @@ impl PlacedColliders {
         for collider in &baked.colliders {
             let shape = collider.placed(at);
             for role in &collider.roles {
-                placed.0[role.index()].push(shape.clone());
+                placed.push(*role, shape.clone(), collider.hurt_per_second);
             }
         }
         placed
     }
 
+    fn push(&mut self, role: ColliderRole, shape: PropShape, hurt_per_second: u32) {
+        self.shapes[role.index()].push(shape);
+        if role == ColliderRole::Hurts {
+            self.hurt_per_second.push(hurt_per_second);
+        }
+    }
+
     pub fn playing(&self, role: ColliderRole) -> &[PropShape] {
-        &self.0[role.index()]
+        &self.shapes[role.index()]
+    }
+
+    /// The highest rate among the overlapping shapes, so a prop of several shapes hurts as one.
+    fn hurt_per_second(&self, center: Vec3, half: Vec3) -> u32 {
+        self.playing(ColliderRole::Hurts)
+            .iter()
+            .zip(&self.hurt_per_second)
+            .filter(|(shape, _)| shape.overlaps(center, half))
+            .map(|(_, per_second)| *per_second)
+            .max()
+            .unwrap_or(0)
+    }
+}
+
+const PRICK_INTERVAL: f32 = 1.0;
+
+/// Counts down whether or not the body touches a hurting prop, so stepping off and back on does
+/// not hurt again early, and touching one hurts at once.
+#[derive(Component, Debug, Default)]
+pub struct Pricked {
+    until_next: f32,
+}
+
+impl Pricked {
+    fn tick(&mut self, dt: f32, touching: bool) -> bool {
+        self.until_next = (self.until_next - dt).max(0.0);
+        if !touching || self.until_next > 0.0 {
+            return false;
+        }
+        self.until_next = PRICK_INTERVAL;
+        true
     }
 }
 
@@ -260,6 +302,7 @@ impl Plugin for WorldPropPlugin {
             .add_message::<DamageDealt>()
             // Also `DamagePlugin`'s; here too for an app with no damage layer.
             .add_message::<crate::common::damage::Kill>()
+            .add_message::<crate::common::damage::Damage>()
             .add_systems(
                 Update,
                 // After the instances are stood up and taken down, so nothing inserts onto one
@@ -795,19 +838,29 @@ pub fn collide_with_props(
 #[allow(clippy::type_complexity)]
 fn act_on_bodies_touching_props(
     mut commands: Commands,
+    time: Res<Time<Fixed>>,
     instances: Query<&PlacedColliders>,
     mut bodies: Query<
-        (Entity, &PhysicsBody, &Stance, &crate::game::condition::Condition, Option<&mut crate::common::flame::Burning>),
+        (
+            Entity,
+            &PhysicsBody,
+            &Stance,
+            &crate::game::condition::Condition,
+            Option<&mut crate::common::flame::Burning>,
+            Option<&mut Pricked>,
+        ),
         (With<Player>, Without<crate::game::death::Dying>),
     >,
     mut kills: MessageWriter<crate::common::damage::Kill>,
+    mut damage: MessageWriter<crate::common::damage::Damage>,
 ) {
-    use crate::common::damage::{DamageSource, How, Kill};
+    use crate::common::damage::{Cause, Damage, DamageSource, How, Kill};
     use crate::common::flame::{Burning, FlameSpec};
+    let dt = time.delta_secs();
     let touching = |role: ColliderRole, center: Vec3, half: Vec3| {
         instances.iter().any(|placed| placed.playing(role).iter().any(|shape| shape.overlaps(center, half)))
     };
-    for (body, placed, stance, condition, burning) in &mut bodies {
+    for (body, placed, stance, condition, burning, pricked) in &mut bodies {
         if condition.noclip {
             continue;
         }
@@ -815,6 +868,28 @@ fn act_on_bodies_touching_props(
         if touching(ColliderRole::Kills, center, half) {
             kills.write(Kill { target: body, source: DamageSource::World, point: center, how: How::Kill });
             continue;
+        }
+        let per_second: u32 = instances.iter().map(|placed| placed.hurt_per_second(center, half)).sum();
+        let prick = match pricked {
+            Some(mut pricked) => pricked.tick(dt, per_second > 0),
+            None if per_second > 0 => {
+                let mut pricked = Pricked::default();
+                let prick = pricked.tick(dt, true);
+                commands.entity(body).try_insert(pricked);
+                prick
+            }
+            None => false,
+        };
+        if prick {
+            damage.write(Damage {
+                target: body,
+                source: DamageSource::World,
+                amount: per_second,
+                point: center,
+                from: None,
+                kill_shove: None,
+                cause: Cause::of(None, How::Prop),
+            });
         }
         if !touching(ColliderRole::Ignites, center, half) {
             continue;
@@ -1301,6 +1376,7 @@ mod tests {
         doc.push(crate::prop::feature::FeatureOp::Variables { next_row, rows });
         doc.push(crate::prop::feature::FeatureOp::Collider {
             roles: [crate::prop::collider::ColliderRole::Solid].into(),
+            hurt_per_second: crate::prop::collider::DEFAULT_HURT_PER_SECOND,
             shape: crate::prop::collider::ColliderShape::Box { size: Field::new("=(0.2, height, 0.2)") },
             placement: Default::default(),
         });
@@ -1357,6 +1433,7 @@ mod tests {
         });
         doc.push(crate::prop::feature::FeatureOp::Collider {
             roles: [crate::prop::collider::ColliderRole::Solid].into(),
+            hurt_per_second: crate::prop::collider::DEFAULT_HURT_PER_SECOND,
             shape: crate::prop::collider::ColliderShape::Box { size: Field::new("=(0.2, height, 0.2)") },
             placement: Default::default(),
         });
@@ -1537,6 +1614,7 @@ mod tests {
         for roles in [vec![ColliderRole::Solid, ColliderRole::Shots], vec![ColliderRole::Solid], vec![ColliderRole::Trigger]] {
             doc.push(FeatureOp::Collider {
                 roles: roles.into_iter().collect(),
+                hurt_per_second: crate::prop::collider::DEFAULT_HURT_PER_SECOND,
                 shape: ColliderShape::boxed([0.5; 3]),
                 placement: crate::prop::profile::Placement::new([0.0, 0.25, 0.0], [0.0, 0.5, 0.0]),
             });
@@ -1555,9 +1633,11 @@ mod tests {
 
     fn touching(world: &mut World, role: ColliderRole) -> Entity {
         let mut placed = PlacedColliders::default();
-        placed.0[role.index()].push(PropShape::sphere(Vec3::new(0.0, 1.0, 0.0), 0.5));
+        placed.push(role, PropShape::sphere(Vec3::new(0.0, 1.0, 0.0), 0.5), 25);
         world.spawn(placed);
         world.init_resource::<Messages<crate::common::damage::Kill>>();
+        world.init_resource::<Messages<crate::common::damage::Damage>>();
+        world.init_resource::<Time<Fixed>>();
         let inside = world.spawn((Player::default(), PhysicsBody::at(Vec3::new(0.0, 1.0, 0.7)), Stance::Standing)).id();
         world.spawn((Player::default(), PhysicsBody::at(Vec3::new(5.0, 1.0, 0.0)), Stance::Standing));
         world.run_system_once(act_on_bodies_touching_props).unwrap();
@@ -1580,6 +1660,25 @@ mod tests {
         let mut alight = world.query_filtered::<Entity, With<crate::common::flame::Burning>>();
         assert_eq!(alight.iter(&world).collect::<Vec<_>>(), vec![inside]);
         assert!(world.resource::<Messages<crate::common::damage::Kill>>().is_empty());
+    }
+
+    #[test]
+    fn a_hurting_collider_hurts_at_once_then_once_a_second() {
+        let mut world = World::new();
+        let inside = touching(&mut world, ColliderRole::Hurts);
+        let drain = |world: &mut World| -> Vec<(Entity, u32)> {
+            world.resource_mut::<Messages<crate::common::damage::Damage>>().drain().map(|hurt| (hurt.target, hurt.amount)).collect()
+        };
+        assert_eq!(drain(&mut world), vec![(inside, 25)]);
+        let tick = std::time::Duration::from_secs_f32(0.25);
+        for _ in 0..3 {
+            world.resource_mut::<Time<Fixed>>().advance_by(tick);
+            world.run_system_once(act_on_bodies_touching_props).unwrap();
+        }
+        assert!(drain(&mut world).is_empty(), "hurt again inside the second");
+        world.resource_mut::<Time<Fixed>>().advance_by(tick);
+        world.run_system_once(act_on_bodies_touching_props).unwrap();
+        assert_eq!(drain(&mut world), vec![(inside, 25)]);
     }
 
     fn rifle() -> (WeaponCatalog, Equipped) {

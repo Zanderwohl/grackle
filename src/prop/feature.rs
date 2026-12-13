@@ -333,6 +333,12 @@ pub enum FeatureOp {
     Collider {
         #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
         roles: BTreeSet<ColliderRole>,
+        /// Read only while `roles` has [`ColliderRole::Hurts`].
+        #[serde(
+            default = "crate::prop::collider::default_hurt_per_second",
+            skip_serializing_if = "crate::prop::collider::is_default_hurt_per_second"
+        )]
+        hurt_per_second: u32,
         shape: ColliderShape,
         placement: Placement,
     },
@@ -1774,9 +1780,10 @@ fn resolve_regions(
 
 fn collider_of(feature: &PropFeature) -> Option<(PropFeatureId, Collider)> {
     match &feature.op {
-        FeatureOp::Collider { roles, shape, placement } if feature.enabled => {
-            Some((feature.id, Collider { shape: shape.clone(), placement: placement.clone(), roles: roles.clone() }))
-        }
+        FeatureOp::Collider { roles, hurt_per_second, shape, placement } if feature.enabled => Some((
+            feature.id,
+            Collider { shape: shape.clone(), placement: placement.clone(), roles: roles.clone(), hurt_per_second: *hurt_per_second },
+        )),
         _ => None,
     }
 }
@@ -3226,6 +3233,7 @@ mod tests {
                 PropFeatureId(1),
                 FeatureOp::Collider {
                     roles: Default::default(),
+                    hurt_per_second: crate::prop::collider::DEFAULT_HURT_PER_SECOND,
                     shape: crate::prop::collider::ColliderShape::boxed([size; 3]),
                     placement: Default::default(),
                 },

@@ -660,6 +660,7 @@ fn how_name(how: How) -> String {
         How::Burn => get!("editor.rounds.how.burn"),
         How::Trigger => get!("editor.rounds.how.trigger"),
         How::Kill => get!("editor.rounds.how.kill"),
+        How::Prop => get!("editor.rounds.how.prop"),
         How::Exploded => get!("editor.rounds.how.exploded"),
     }
 }

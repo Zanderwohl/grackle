@@ -7,6 +7,8 @@ use crate::get;
 
 const PLACEHOLDER_GRAY: egui::Color32 = egui::Color32::from_gray(90);
 
+const OUTLINE_WIDTH: f32 = 3.0;
+
 #[derive(Clone, Copy)]
 pub enum Face<'a> {
     Picture(egui::TextureId),
@@ -27,6 +29,8 @@ pub struct Tile<'a> {
     pub badge: Option<&'a str>,
     pub tooltip: &'a str,
     pub selected: bool,
+    /// Drawn round the face.
+    pub outline: Option<egui::Color32>,
 }
 
 /// `size` is the face's; a caption is drawn above it. The response is the face's.
@@ -63,6 +67,9 @@ fn face(ui: &mut egui::Ui, size: egui::Vec2, tile: &Tile) -> egui::Response {
             painter.galley(rect.center() - galley.size() / 2.0, galley, egui::Color32::WHITE);
         }
         Face::NoPreview => no_preview(&ui.painter_at(rect), rect, tile.label),
+    }
+    if let Some(color) = tile.outline {
+        ui.painter_at(response.rect).rect_stroke(response.rect, 2.0, egui::Stroke::new(OUTLINE_WIDTH, color), egui::StrokeKind::Inside);
     }
     if let Some(badge) = tile.badge {
         let painter = ui.painter_at(response.rect);

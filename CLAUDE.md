@@ -1936,9 +1936,11 @@ loses nothing, and a held prop writes none of them.
 
 **A collider is a feature** (`FeatureOp::Collider`, [`src/prop/collider.rs`](src/prop/collider.rs))
 that makes no body: a box, a sphere or a capsule, placed and turned any way, made from the
-toolbar's collider group, and playing any of five **roles** — `trigger` (a pickup is taken
+toolbar's collider group, and playing any of six **roles** — `trigger` (a pickup is taken
 through it), `shots` (stops bullets, projectiles, blasts and sight; what a breakable is shot
-through), `solid` (bodies walk into it), `ignites` (sets a body alight, credited to the map) and
+through), `solid` (bodies walk into it), `hurts` (deals the collider's `hurt_per_second`, 10 by
+default, on touching and once a second after, credited to the map; a prop's shapes hurt as its
+highest one, and props add up), `ignites` (sets a body alight, credited to the map) and
 `kills` (kills outright). A new one plays `trigger` on a pickup and `shots` and `solid`
 otherwise. In the world each is exact however it is turned
 ([`src/game/collision/shape.rs`](src/game/collision/shape.rs), `PropShape`): a box is a `Hull`,
@@ -2434,24 +2436,55 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
 - **A picked material carries values for its graph's parameters** (`MaterialRef`,
   [`src/common/material_ref.rs`](src/common/material_ref.rs)): a room slot, a palette role's
   side, a path texture and a prop surface's texture each hold a name and `ParamSetting`s, a
-  number or an sRGB color, written as the bare name when none is given, so older files read
-  unchanged. Under the picker, `params_ui` puts a slider per number (over the graph's declared
-  range) and a color button per color; a value equal to the default is not stored. The
+  number, an sRGB color or an expression (below), written as the bare name when none is given, so older files read
+  unchanged. Under the picker, `params_ui` puts a field per number (a slider in the prop editor), over the
+  graph's declared range, and a color button per color; a value equal to the default is not stored. The
   declarations are read from the file by `publish_params`, again after a save. The library keys
-  a bake by name and values, so two values are two bakes, and binds them into the bake's
+  a bake by name and values (`BakeKey`), so two values are two bakes, and binds them into the bake's
   `EvalCtx`. A bake with values that no room slot, path texture or prop surface asks for is
   dropped, queued or baked (`evict_unwanted_bakes`), so dragging a slider leaves one bake behind;
   a new kind of thing drawing such a material is listed there. Joining waits for the library's
   queue to empty, since the manifest lists materials only by file. A label is
   `editor.material_picker.params.{name}`, else the graph's description. A role's own values are the ones a slot naming it draws with. The shipped params:
-  `tint` and `brightness` on the Bright Angel shale (`bright_angel_sandstone`, wall and floor),
+  `tint`, `brightness`, `band_contrast` (0 to 2: 0 is plain rock, and past 1 only the beds'
+  lightness and relief go on from their mean) and `band_thickness` (0.5 to 2 times as thick) on the
+  canyon rocks (`bright_angel_sandstone`, `redwall_sandstone` and `muav_limestone`, wall and floor),
+`pattern` on their floors (0 to 1: which of five noise fields shapes the terraces, one whole
+field at each quarter, so an expression of `x` and `z` breaks up the repeating peaks),
   `brightness` on `desert_sand`, `desert_stripes` and `dirt_path`, `wear` on
   `hardwood_floor_worn` (1 by default, 0 is the fresh floor) and on every vinyl tile floor (0 by
   default; `vinyl_wear`: dulled wax and a yellow film along the traffic, black heel marks, dirt
   packed into the tile edges, chipped corners). A param binds only where texture-graph takes
   one: a Mix's factor, a Wave's input, a ramp stop's color, the output's roughness and metallic.
-- **Not sent to clients.** Materials are pack content like props, but nothing
-  syncs them yet; a client without the file draws that slot as the default.
+- **A number parameter may be an expression of the position on the map**
+  ([`src/common/varied.rs`](src/common/varied.rs), `varied.wesl`): `=1 + 0.3 * sin(y * 45)`, a
+  birdbrain expression of `x`, `y` and `z`, the world position in meters, with angles in degrees.
+  A bake is a tile that repeats, so the material is baked at levels of each such parameter over its
+  declared range (5 for one, 3 × 3 for two, `MOST_AXES` at most) into texture arrays, and the shader
+  works the expression out per pixel on a stack machine and blends the levels either side. The
+  value is clamped to the declared range; where there is none (a division by zero) the graph's
+  default is drawn. `BakeKey` holds which parameters vary and not how, so a changed expression
+  needs no bake, and two expressions of one parameter share one (`Sheet`). One material's array is
+  about 20 MiB for one parameter and 36 MiB for two, beside its usual 4 MiB. An expression reading no position
+  is a plain number. Text, tuples and random functions are refused, and the map's variables are not
+  read. A prop draws one that reads a position at the default. A new birdbrain function is a case in
+  `varied.wesl` and in `the_shader_agrees_with_birdbrain`, which runs each on the GPU.
+- **A Material feature** (`MapMaterial`, [`src/editor/map_material.rs`](src/editor/map_material.rs), beside
+  Variables in the toolbar) sets a pack material's parameters once, under the feature's own name, for
+  the features below it to pick. Its name may be a pack material's or a role's, which it then shadows
+  for the features below it only, a role's own materials included; it is always based on a pack's
+  material, so one shadowing `brick` may be based on `brick`. Values stored on a consumer do not
+  count, and its parameter fields are hidden. The picker offers only those above the feature being
+  edited, outlined in orange. `FeatureTimeline::hand_out_materials`, run by `sync_entities` after any
+  change or a palette edit, copies what each painted feature can draw of the definitions above it into its `defined_above`
+  (`RoomSurfaces::defined`, `PathTextureSpec::defined`, not saved), which `Palette::resolve` reads
+  first, so an edit repaints and never rebuilds a room. A new feature that draws a material answers
+  `painted`, `painted_mut`, `defined_above` and `defined_above_mut`. Renaming one carries into what names
+  it below, a trigger's kept materials (`kept_materials_mut`) included, and it stays above what is painted
+  with it, through a role too. A role's own material is the palette's, not the feature's, so renaming a
+  definition that shadowed one stops the shadowing.
+- **Sent to clients by name.** The manifest lists every material a map is painted with (see "The
+  server's files reach its clients"); a client still without the file draws that slot as the default.
 
 ## Decals
 
@@ -4373,8 +4406,8 @@ deserialized, so a path off the wire never leaves a pack) and the BLAKE3 hash of
 files with one path and different hashes are different resources. `closure` walks what each file
 names from `match_roots(map)` — the map, the tables, every weapon file and the top-level clips —
 into a `Manifest`, reading names through the loader that owns each format: a feature answers
-`FeatureTrait::resources_named`, so **a feature that names a pack file must list it there**, or
-it is not sent. A role brings every material it paints with. `HashIndex` (`cache/hashes.bin`)
+`FeatureTrait::resources_named`, so **a feature that names a pack file must list it there**
+(a material it is painted with in `painted` instead), or it is not sent. A role brings every material it paints with. `HashIndex` (`cache/hashes.bin`)
 keeps each local file's hash by size and modified time.
 
 **The server's files are a pack in `Assets`** (stage 2): a `SessionPack` — a manifest over the
@@ -5139,7 +5172,7 @@ The core abstraction is `FeatureTrait` in
 [`src/editor/editable.rs`](src/editor/editable.rs) — a `#[typetag::serde]`
 trait object. Implementors today: `GlobalPoint`, `GracklePointLight`,
 `EditorRoom`, `FootprintRoom`, `FootprintBlock`, `EditorTrigger`, `EditorBlock`, `EditorStairs`, `SpawnPoint`, `SpectatorCamera`, `EditorDecal`, `Prop`, `WeaponPickup`,
-`AnimationDisplay`, `AnimationGrid`, `PathWalkers`, `Mirror` and `EditorPath`.
+`AnimationDisplay`, `AnimationGrid`, `PathWalkers`, `Mirror`, `MapMaterial` and `EditorPath`.
 
 A feature does not store bare coordinates. It stores `PointRef`s, each three
 axes, absolute or relative, and an optional **base**: an expression reading

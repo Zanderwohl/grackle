@@ -5,7 +5,7 @@ TextureGraphFile(
         description: None,
         authors: [],
         modified: "",
-        written_by: "grackle 0.1.0",
+        written_by: "grackle 0.1.7",
     ),
     graph: Graph(
         layers: [
@@ -21,6 +21,37 @@ TextureGraphFile(
             ),
             Layer(
                 id: 3,
+                name: "pattern zero",
+                kind: Color(Oklch(
+                    l: 0.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 4,
+                name: "pattern one",
+                kind: Color(Oklch(
+                    l: 1.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 5,
+                name: "pattern picked",
+                kind: Mix(Mix(
+                    a: Some(3),
+                    b: Some(4),
+                    mode: Blend,
+                    factor: Param("pattern"),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 6,
                 name: "surface",
                 kind: Noise(Noise(
                     dims: D2,
@@ -40,7 +71,271 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 4,
+                id: 7,
+                name: "surface 1",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 352,
+                    frequency: 2.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (2, 2, 0),
+                    fractal: Fractal(
+                        octaves: 4,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 8,
+                name: "surface 1 share ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.0,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.25,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 9,
+                name: "surface 1 share",
+                kind: Map(Map(
+                    value: Some(5),
+                    palette: Some(8),
+                )),
+            ),
+            Layer(
+                id: 10,
+                name: "surface to 1",
+                kind: Mix(Mix(
+                    a: Some(6),
+                    b: Some(7),
+                    mode: Blend,
+                    factor: Layer(9),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 11,
+                name: "surface 2",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 452,
+                    frequency: 2.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (2, 2, 0),
+                    fractal: Fractal(
+                        octaves: 4,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 12,
+                name: "surface 2 share ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.25,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.5,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 13,
+                name: "surface 2 share",
+                kind: Map(Map(
+                    value: Some(5),
+                    palette: Some(12),
+                )),
+            ),
+            Layer(
+                id: 14,
+                name: "surface to 2",
+                kind: Mix(Mix(
+                    a: Some(10),
+                    b: Some(11),
+                    mode: Blend,
+                    factor: Layer(13),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 15,
+                name: "surface 3",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 552,
+                    frequency: 2.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (2, 2, 0),
+                    fractal: Fractal(
+                        octaves: 4,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 16,
+                name: "surface 3 share ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.5,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.75,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 17,
+                name: "surface 3 share",
+                kind: Map(Map(
+                    value: Some(5),
+                    palette: Some(16),
+                )),
+            ),
+            Layer(
+                id: 18,
+                name: "surface to 3",
+                kind: Mix(Mix(
+                    a: Some(14),
+                    b: Some(15),
+                    mode: Blend,
+                    factor: Layer(17),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 19,
+                name: "surface 4",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 652,
+                    frequency: 2.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (2, 2, 0),
+                    fractal: Fractal(
+                        octaves: 4,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 20,
+                name: "surface 4 share ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.75,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 1.0,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 21,
+                name: "surface 4 share",
+                kind: Map(Map(
+                    value: Some(5),
+                    palette: Some(20),
+                )),
+            ),
+            Layer(
+                id: 22,
+                name: "surface to 4",
+                kind: Mix(Mix(
+                    a: Some(18),
+                    b: Some(19),
+                    mode: Blend,
+                    factor: Layer(21),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 23,
                 name: "cut ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -67,18 +362,299 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 5,
+                id: 24,
                 name: "cut",
                 kind: Map(Map(
-                    value: Some(3),
-                    palette: Some(4),
+                    value: Some(22),
+                    palette: Some(23),
                 )),
             ),
             Layer(
-                id: 6,
-                name: "beds at",
+                id: 25,
+                name: "middle",
+                kind: Color(Oklch(
+                    l: 0.5,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 26,
+                name: "no thickness",
+                kind: Color(Oklch(
+                    l: 0.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 27,
+                name: "a quarter",
+                kind: Color(Oklch(
+                    l: 0.25,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 28,
+                name: "thickness",
+                kind: Mix(Mix(
+                    a: Some(26),
+                    b: Some(27),
+                    mode: Blend,
+                    factor: Param("band_thickness"),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 29,
+                name: "stretch ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.125,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.15625,
+                            color: Const(Oklch(
+                                l: 0.8,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.1875,
+                            color: Const(Oklch(
+                                l: 0.6666667,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.21875,
+                            color: Const(Oklch(
+                                l: 0.5714286,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.25,
+                            color: Const(Oklch(
+                                l: 0.5,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.35,
+                            color: Const(Oklch(
+                                l: 0.35714287,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.5,
+                            color: Const(Oklch(
+                                l: 0.25,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 30,
+                name: "stretch",
+                kind: Map(Map(
+                    value: Some(28),
+                    palette: Some(29),
+                )),
+            ),
+            Layer(
+                id: 31,
+                name: "into fold ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.125,
+                            color: Const(Oklch(
+                                l: 0.9765626,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.15625,
+                            color: Const(Oklch(
+                                l: 0.78125006,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.1875,
+                            color: Const(Oklch(
+                                l: 0.5787038,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.21875,
+                            color: Const(Oklch(
+                                l: 0.2747253,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.25,
+                            color: Const(Oklch(
+                                l: 0.15625,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.35,
+                            color: Const(Oklch(
+                                l: 0.11160714,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.5,
+                            color: Const(Oklch(
+                                l: 0.078125,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 32,
+                name: "into fold",
+                kind: Map(Map(
+                    value: Some(28),
+                    palette: Some(31),
+                )),
+            ),
+            Layer(
+                id: 33,
+                name: "fold ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.125,
+                            color: Const(Oklch(
+                                l: 0.31999996,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.15625,
+                            color: Const(Oklch(
+                                l: 0.31999996,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.1875,
+                            color: Const(Oklch(
+                                l: 0.35999995,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.21875,
+                            color: Const(Oklch(
+                                l: 0.65,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.25,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.35,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.5,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 34,
+                name: "fold",
+                kind: Map(Map(
+                    value: Some(28),
+                    palette: Some(33),
+                )),
+            ),
+            Layer(
+                id: 35,
+                name: "bed profile at",
                 kind: Wave(Wave(
-                    input: Layer(5),
+                    input: Layer(24),
                     shape: Sawtooth,
                     frequency: 1.0,
                     phase: 0.0,
@@ -86,8 +662,8 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 7,
-                name: "beds draw",
+                id: 36,
+                name: "bed profile draw",
                 kind: Noise(Noise(
                     dims: D2,
                     seed_offset: 221,
@@ -106,15 +682,59 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 8,
-                name: "beds",
+                id: 37,
+                name: "bed profile",
                 kind: Map(Map(
-                    value: Some(6),
-                    palette: Some(7),
+                    value: Some(35),
+                    palette: Some(36),
                 )),
             ),
             Layer(
-                id: 9,
+                id: 38,
+                name: "beds wide furthest",
+                kind: Mix(Mix(
+                    a: Some(25),
+                    b: Some(37),
+                    mode: Blend,
+                    factor: Const(6.4),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 39,
+                name: "beds wide",
+                kind: Mix(Mix(
+                    a: Some(25),
+                    b: Some(38),
+                    mode: Blend,
+                    factor: Layer(32),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 40,
+                name: "beds back",
+                kind: Wave(Wave(
+                    input: Layer(39),
+                    shape: Triangle,
+                    frequency: 0.5,
+                    phase: -0.25,
+                    range: Unsigned,
+                )),
+            ),
+            Layer(
+                id: 41,
+                name: "beds",
+                kind: Mix(Mix(
+                    a: Some(25),
+                    b: Some(40),
+                    mode: Blend,
+                    factor: Layer(34),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 42,
                 name: "bedded ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -249,15 +869,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 10,
+                id: 43,
                 name: "bedded",
                 kind: Map(Map(
-                    value: Some(8),
-                    palette: Some(9),
+                    value: Some(41),
+                    palette: Some(42),
                 )),
             ),
             Layer(
-                id: 11,
+                id: 44,
                 name: "other ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -392,15 +1012,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 12,
+                id: 45,
                 name: "other",
                 kind: Map(Map(
-                    value: Some(8),
-                    palette: Some(11),
+                    value: Some(41),
+                    palette: Some(44),
                 )),
             ),
             Layer(
-                id: 13,
+                id: 46,
                 name: "burrows",
                 kind: Noise(Noise(
                     dims: D2,
@@ -420,10 +1040,10 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 14,
+                id: 47,
                 name: "flattened",
                 kind: Transform(Transform(
-                    source: Some(13),
+                    source: Some(46),
                     offset: (0.0, 0.0, 0.0),
                     rotate_uv: 0.0,
                     scale: (1.0, 2.0, 1.0),
@@ -432,7 +1052,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 15,
+                id: 48,
                 name: "blotches ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -459,15 +1079,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 16,
+                id: 49,
                 name: "blotches",
                 kind: Map(Map(
-                    value: Some(14),
-                    palette: Some(15),
+                    value: Some(47),
+                    palette: Some(48),
                 )),
             ),
             Layer(
-                id: 17,
+                id: 50,
                 name: "blotch share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -494,29 +1114,29 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 18,
+                id: 51,
                 name: "blotch share",
                 kind: Map(Map(
-                    value: Some(16),
-                    palette: Some(17),
+                    value: Some(49),
+                    palette: Some(50),
                 )),
             ),
             Layer(
-                id: 19,
+                id: 52,
                 name: "mottled",
                 kind: Mix(Mix(
-                    a: Some(10),
-                    b: Some(12),
+                    a: Some(43),
+                    b: Some(45),
                     mode: Blend,
-                    factor: Layer(18),
+                    factor: Layer(51),
                     space: LinearSrgb,
                 )),
             ),
             Layer(
-                id: 20,
+                id: 53,
                 name: "parting lines wave",
                 kind: Wave(Wave(
-                    input: Layer(8),
+                    input: Layer(41),
                     shape: Triangle,
                     frequency: 4.0,
                     phase: 0.25,
@@ -524,7 +1144,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 21,
+                id: 54,
                 name: "parting lines ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -551,15 +1171,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 22,
+                id: 55,
                 name: "parting lines",
                 kind: Map(Map(
-                    value: Some(20),
-                    palette: Some(21),
+                    value: Some(53),
+                    palette: Some(54),
                 )),
             ),
             Layer(
-                id: 23,
+                id: 56,
                 name: "partings noise",
                 kind: Noise(Noise(
                     dims: D2,
@@ -579,7 +1199,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 24,
+                id: 57,
                 name: "partings mask ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -606,26 +1226,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 25,
+                id: 58,
                 name: "partings mask",
                 kind: Map(Map(
-                    value: Some(23),
-                    palette: Some(24),
+                    value: Some(56),
+                    palette: Some(57),
                 )),
             ),
             Layer(
-                id: 26,
+                id: 59,
                 name: "partings",
                 kind: Mix(Mix(
                     a: Some(2),
-                    b: Some(22),
+                    b: Some(55),
                     mode: Blend,
-                    factor: Layer(25),
+                    factor: Layer(58),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 27,
+                id: 60,
                 name: "parting share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -652,15 +1272,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 28,
+                id: 61,
                 name: "parting share",
                 kind: Map(Map(
-                    value: Some(26),
-                    palette: Some(27),
+                    value: Some(59),
+                    palette: Some(60),
                 )),
             ),
             Layer(
-                id: 29,
+                id: 62,
                 name: "parting",
                 kind: Color(Oklch(
                     l: 0.3,
@@ -670,18 +1290,243 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 30,
+                id: 63,
                 name: "parted",
                 kind: Mix(Mix(
-                    a: Some(19),
-                    b: Some(29),
+                    a: Some(52),
+                    b: Some(62),
                     mode: Blend,
-                    factor: Layer(28),
+                    factor: Layer(61),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 31,
+                id: 64,
+                name: "no contrast",
+                kind: Color(Oklch(
+                    l: 0.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 65,
+                name: "a half",
+                kind: Color(Oklch(
+                    l: 0.5,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 66,
+                name: "contrast",
+                kind: Mix(Mix(
+                    a: Some(64),
+                    b: Some(65),
+                    mode: Blend,
+                    factor: Param("band_contrast"),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 67,
+                name: "contrast to 1 ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.0,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.5,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 68,
+                name: "contrast to 1",
+                kind: Map(Map(
+                    value: Some(66),
+                    palette: Some(67),
+                )),
+            ),
+            Layer(
+                id: 69,
+                name: "contrast past 1 ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.5,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 1.0,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 70,
+                name: "contrast past 1",
+                kind: Map(Map(
+                    value: Some(66),
+                    palette: Some(69),
+                )),
+            ),
+            Layer(
+                id: 71,
+                name: "mean bed",
+                kind: Color(Oklch(
+                    l: 0.57,
+                    chroma: 0.006,
+                    hue: OklabHue(90.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 72,
+                name: "faded",
+                kind: Mix(Mix(
+                    a: Some(71),
+                    b: Some(63),
+                    mode: Blend,
+                    factor: Layer(68),
+                    space: LinearSrgb,
+                )),
+            ),
+            Layer(
+                id: 73,
+                name: "bed lightness ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.0,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 1.0,
+                            color: Const(Oklch(
+                                l: 1.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 74,
+                name: "bed lightness",
+                kind: Map(Map(
+                    value: Some(63),
+                    palette: Some(73),
+                )),
+            ),
+            Layer(
+                id: 75,
+                name: "more lightness",
+                kind: Mix(Mix(
+                    a: Some(64),
+                    b: Some(74),
+                    mode: Blend,
+                    factor: Layer(70),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 76,
+                name: "less lightness ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.0,
+                            color: Const(Oklch(
+                                l: 0.0,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 1.0,
+                            color: Const(Oklch(
+                                l: 0.57,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 77,
+                name: "less lightness",
+                kind: Map(Map(
+                    value: Some(70),
+                    palette: Some(76),
+                )),
+            ),
+            Layer(
+                id: 78,
+                name: "lifted",
+                kind: Mix(Mix(
+                    a: Some(72),
+                    b: Some(75),
+                    mode: Add,
+                    factor: Const(0.5),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 79,
+                name: "contrasted",
+                kind: Mix(Mix(
+                    a: Some(78),
+                    b: Some(77),
+                    mode: Subtract,
+                    factor: Const(0.5),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 80,
                 name: "wash",
                 kind: Noise(Noise(
                     dims: D2,
@@ -701,7 +1546,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 32,
+                id: 81,
                 name: "washed ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -728,15 +1573,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 33,
+                id: 82,
                 name: "washed",
                 kind: Map(Map(
-                    value: Some(31),
-                    palette: Some(32),
+                    value: Some(80),
+                    palette: Some(81),
                 )),
             ),
             Layer(
-                id: 34,
+                id: 83,
                 name: "wash share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -763,15 +1608,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 35,
+                id: 84,
                 name: "wash share",
                 kind: Map(Map(
-                    value: Some(33),
-                    palette: Some(34),
+                    value: Some(82),
+                    palette: Some(83),
                 )),
             ),
             Layer(
-                id: 36,
+                id: 85,
                 name: "streak",
                 kind: Color(Oklch(
                     l: 0.76,
@@ -781,18 +1626,18 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 37,
+                id: 86,
                 name: "streaked",
                 kind: Mix(Mix(
-                    a: Some(30),
-                    b: Some(36),
+                    a: Some(79),
+                    b: Some(85),
                     mode: Blend,
-                    factor: Layer(35),
+                    factor: Layer(84),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 38,
+                id: 87,
                 name: "pitting",
                 kind: Noise(Noise(
                     dims: D2,
@@ -812,7 +1657,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 39,
+                id: 88,
                 name: "pits ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -839,15 +1684,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 40,
+                id: 89,
                 name: "pits",
                 kind: Map(Map(
-                    value: Some(38),
-                    palette: Some(39),
+                    value: Some(87),
+                    palette: Some(88),
                 )),
             ),
             Layer(
-                id: 41,
+                id: 90,
                 name: "pit share ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -874,15 +1719,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 42,
+                id: 91,
                 name: "pit share",
                 kind: Map(Map(
-                    value: Some(40),
-                    palette: Some(41),
+                    value: Some(89),
+                    palette: Some(90),
                 )),
             ),
             Layer(
-                id: 43,
+                id: 92,
                 name: "shade",
                 kind: Color(Oklch(
                     l: 0.28,
@@ -892,18 +1737,18 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 44,
+                id: 93,
                 name: "pitted",
                 kind: Mix(Mix(
-                    a: Some(37),
-                    b: Some(43),
+                    a: Some(86),
+                    b: Some(92),
                     mode: Blend,
-                    factor: Layer(42),
+                    factor: Layer(91),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 45,
+                id: 94,
                 name: "grain",
                 kind: Noise(Noise(
                     dims: D2,
@@ -923,7 +1768,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 46,
+                id: 95,
                 name: "speck ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -950,15 +1795,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 47,
+                id: 96,
                 name: "speck",
                 kind: Map(Map(
-                    value: Some(45),
-                    palette: Some(46),
+                    value: Some(94),
+                    palette: Some(95),
                 )),
             ),
             Layer(
-                id: 48,
+                id: 97,
                 name: "speck share",
                 kind: Color(Oklch(
                     l: 0.18,
@@ -968,18 +1813,67 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 49,
-                name: "color",
+                id: 98,
+                name: "natural",
                 kind: Mix(Mix(
-                    a: Some(44),
-                    b: Some(47),
+                    a: Some(93),
+                    b: Some(96),
                     mode: Blend,
-                    factor: Layer(48),
+                    factor: Layer(97),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 50,
+                id: 99,
+                name: "tint paint",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.0,
+                            color: Param("tint"),
+                        ),
+                        ColorStop(
+                            t: 1.0,
+                            color: Param("tint"),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 100,
+                name: "tinted",
+                kind: Mix(Mix(
+                    a: Some(98),
+                    b: Some(99),
+                    mode: Multiply,
+                    factor: Const(0.5),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 101,
+                name: "black",
+                kind: Color(Oklch(
+                    l: 0.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 102,
+                name: "brightened",
+                kind: Mix(Mix(
+                    a: Some(101),
+                    b: Some(100),
+                    mode: Blend,
+                    factor: Param("brightness"),
+                    space: LinearSrgb,
+                )),
+            ),
+            Layer(
+                id: 103,
                 name: "roughness ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1006,15 +1900,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 51,
+                id: 104,
                 name: "roughness",
                 kind: Map(Map(
-                    value: Some(45),
-                    palette: Some(50),
+                    value: Some(94),
+                    palette: Some(103),
                 )),
             ),
             Layer(
-                id: 52,
+                id: 105,
                 name: "ledges ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1149,15 +2043,15 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 53,
+                id: 106,
                 name: "ledges",
                 kind: Map(Map(
-                    value: Some(8),
-                    palette: Some(52),
+                    value: Some(41),
+                    palette: Some(105),
                 )),
             ),
             Layer(
-                id: 54,
+                id: 107,
                 name: "split ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1184,26 +2078,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 55,
+                id: 108,
                 name: "split",
                 kind: Map(Map(
-                    value: Some(26),
-                    palette: Some(54),
+                    value: Some(59),
+                    palette: Some(107),
                 )),
             ),
             Layer(
-                id: 56,
+                id: 109,
                 name: "cut 2",
                 kind: Mix(Mix(
-                    a: Some(53),
-                    b: Some(55),
+                    a: Some(106),
+                    b: Some(108),
                     mode: Subtract,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 57,
+                id: 110,
                 name: "knobs ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1230,26 +2124,47 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 58,
+                id: 111,
                 name: "knobs",
                 kind: Map(Map(
-                    value: Some(16),
-                    palette: Some(57),
+                    value: Some(49),
+                    palette: Some(110),
                 )),
             ),
             Layer(
-                id: 59,
+                id: 112,
                 name: "knobbly",
                 kind: Mix(Mix(
-                    a: Some(56),
-                    b: Some(58),
+                    a: Some(109),
+                    b: Some(111),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 60,
+                id: 113,
+                name: "flat",
+                kind: Color(Oklch(
+                    l: 0.64,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+            ),
+            Layer(
+                id: 114,
+                name: "relief",
+                kind: Mix(Mix(
+                    a: Some(113),
+                    b: Some(112),
+                    mode: Blend,
+                    factor: Param("band_contrast"),
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 115,
                 name: "pit depth ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1276,26 +2191,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 61,
+                id: 116,
                 name: "pit depth",
                 kind: Map(Map(
-                    value: Some(40),
-                    palette: Some(60),
+                    value: Some(89),
+                    palette: Some(115),
                 )),
             ),
             Layer(
-                id: 62,
+                id: 117,
                 name: "dissolved",
                 kind: Mix(Mix(
-                    a: Some(59),
-                    b: Some(61),
+                    a: Some(114),
+                    b: Some(116),
                     mode: Subtract,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 63,
+                id: 118,
                 name: "grit ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1322,26 +2237,26 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 64,
+                id: 119,
                 name: "grit",
                 kind: Map(Map(
-                    value: Some(45),
-                    palette: Some(63),
+                    value: Some(94),
+                    palette: Some(118),
                 )),
             ),
             Layer(
-                id: 65,
+                id: 120,
                 name: "gritty",
                 kind: Mix(Mix(
-                    a: Some(62),
-                    b: Some(64),
+                    a: Some(117),
+                    b: Some(119),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 66,
+                id: 121,
                 name: "chipping",
                 kind: Noise(Noise(
                     dims: D2,
@@ -1361,7 +2276,7 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 67,
+                id: 122,
                 name: "chips ramp",
                 kind: ColorRamp(ColorRamp(
                     stops: [
@@ -1388,29 +2303,29 @@ TextureGraphFile(
                 )),
             ),
             Layer(
-                id: 68,
+                id: 123,
                 name: "chips",
                 kind: Map(Map(
-                    value: Some(66),
-                    palette: Some(67),
+                    value: Some(121),
+                    palette: Some(122),
                 )),
             ),
             Layer(
-                id: 69,
+                id: 124,
                 name: "height",
                 kind: Mix(Mix(
-                    a: Some(65),
-                    b: Some(68),
+                    a: Some(120),
+                    b: Some(123),
                     mode: Add,
                     factor: Const(0.5),
                     space: Oklch,
                 )),
             ),
             Layer(
-                id: 70,
+                id: 125,
                 name: "normal",
                 kind: HeightToNormal(HeightToNormal(
-                    source: Some(69),
+                    source: Some(124),
                     strength: 0.005,
                 )),
             ),
@@ -1485,6 +2400,61 @@ TextureGraphFile(
             68,
             69,
             70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
         ],
         canvases: {
             "main": Canvas(
@@ -1493,82 +2463,185 @@ TextureGraphFile(
                     3: (0.0, 150.0),
                     4: (0.0, 300.0),
                     5: (260.0, 0.0),
-                    6: (520.0, 0.0),
-                    7: (0.0, 450.0),
-                    8: (780.0, 0.0),
-                    9: (0.0, 600.0),
-                    10: (1040.0, 0.0),
-                    11: (0.0, 750.0),
-                    12: (1040.0, 150.0),
-                    13: (0.0, 900.0),
-                    14: (260.0, 150.0),
-                    15: (0.0, 1050.0),
-                    16: (520.0, 150.0),
-                    17: (0.0, 1200.0),
-                    18: (780.0, 150.0),
-                    19: (1300.0, 0.0),
-                    20: (1040.0, 300.0),
-                    21: (0.0, 1350.0),
-                    22: (1300.0, 150.0),
-                    23: (0.0, 1500.0),
-                    24: (0.0, 1650.0),
-                    25: (260.0, 300.0),
-                    26: (1560.0, 0.0),
-                    27: (0.0, 1800.0),
-                    28: (1820.0, 0.0),
-                    29: (0.0, 1950.0),
-                    30: (2080.0, 0.0),
-                    31: (0.0, 2100.0),
-                    32: (0.0, 2250.0),
-                    33: (260.0, 450.0),
-                    34: (0.0, 2400.0),
-                    35: (520.0, 300.0),
-                    36: (0.0, 2550.0),
+                    6: (0.0, 450.0),
+                    7: (0.0, 600.0),
+                    8: (0.0, 750.0),
+                    9: (520.0, 0.0),
+                    10: (780.0, 0.0),
+                    11: (0.0, 900.0),
+                    12: (0.0, 1050.0),
+                    13: (520.0, 150.0),
+                    14: (1040.0, 0.0),
+                    15: (0.0, 1200.0),
+                    16: (0.0, 1350.0),
+                    17: (520.0, 300.0),
+                    18: (1300.0, 0.0),
+                    19: (0.0, 1500.0),
+                    20: (0.0, 1650.0),
+                    21: (520.0, 450.0),
+                    22: (1560.0, 0.0),
+                    23: (0.0, 1800.0),
+                    24: (1820.0, 0.0),
+                    25: (0.0, 1950.0),
+                    26: (0.0, 2100.0),
+                    27: (0.0, 2250.0),
+                    28: (260.0, 150.0),
+                    29: (0.0, 2400.0),
+                    30: (520.0, 600.0),
+                    31: (0.0, 2550.0),
+                    32: (520.0, 750.0),
+                    33: (0.0, 2700.0),
+                    34: (520.0, 900.0),
+                    35: (2080.0, 0.0),
+                    36: (0.0, 2850.0),
                     37: (2340.0, 0.0),
-                    38: (0.0, 2700.0),
-                    39: (0.0, 2850.0),
-                    40: (260.0, 600.0),
-                    41: (0.0, 3000.0),
-                    42: (520.0, 450.0),
-                    43: (0.0, 3150.0),
-                    44: (2600.0, 0.0),
-                    45: (0.0, 3300.0),
-                    46: (0.0, 3450.0),
-                    47: (260.0, 750.0),
-                    48: (0.0, 3600.0),
-                    49: (2860.0, 0.0),
-                    50: (0.0, 3750.0),
-                    51: (260.0, 900.0),
-                    52: (0.0, 3900.0),
-                    53: (1040.0, 450.0),
-                    54: (0.0, 4050.0),
-                    55: (1820.0, 150.0),
-                    56: (2080.0, 150.0),
-                    57: (0.0, 4200.0),
-                    58: (780.0, 300.0),
-                    59: (2340.0, 150.0),
-                    60: (0.0, 4350.0),
-                    61: (520.0, 600.0),
-                    62: (2600.0, 150.0),
-                    63: (0.0, 4500.0),
-                    64: (260.0, 1050.0),
-                    65: (2860.0, 150.0),
-                    66: (0.0, 4650.0),
+                    38: (2600.0, 0.0),
+                    39: (2860.0, 0.0),
+                    40: (3120.0, 0.0),
+                    41: (3380.0, 0.0),
+                    42: (0.0, 3000.0),
+                    43: (3640.0, 0.0),
+                    44: (0.0, 3150.0),
+                    45: (3640.0, 150.0),
+                    46: (0.0, 3300.0),
+                    47: (260.0, 300.0),
+                    48: (0.0, 3450.0),
+                    49: (520.0, 1050.0),
+                    50: (0.0, 3600.0),
+                    51: (780.0, 150.0),
+                    52: (3900.0, 0.0),
+                    53: (3640.0, 300.0),
+                    54: (0.0, 3750.0),
+                    55: (3900.0, 150.0),
+                    56: (0.0, 3900.0),
+                    57: (0.0, 4050.0),
+                    58: (260.0, 450.0),
+                    59: (4160.0, 0.0),
+                    60: (0.0, 4200.0),
+                    61: (4420.0, 0.0),
+                    62: (0.0, 4350.0),
+                    63: (4680.0, 0.0),
+                    64: (0.0, 4500.0),
+                    65: (0.0, 4650.0),
+                    66: (260.0, 600.0),
                     67: (0.0, 4800.0),
-                    68: (260.0, 1200.0),
-                    69: (3120.0, 0.0),
-                    70: (3380.0, 0.0),
+                    68: (520.0, 1200.0),
+                    69: (0.0, 4950.0),
+                    70: (520.0, 1350.0),
+                    71: (0.0, 5100.0),
+                    72: (4940.0, 0.0),
+                    73: (0.0, 5250.0),
+                    74: (4940.0, 150.0),
+                    75: (5200.0, 0.0),
+                    76: (0.0, 5400.0),
+                    77: (780.0, 300.0),
+                    78: (5460.0, 0.0),
+                    79: (5720.0, 0.0),
+                    80: (0.0, 5550.0),
+                    81: (0.0, 5700.0),
+                    82: (260.0, 750.0),
+                    83: (0.0, 5850.0),
+                    84: (520.0, 1500.0),
+                    85: (0.0, 6000.0),
+                    86: (5980.0, 0.0),
+                    87: (0.0, 6150.0),
+                    88: (0.0, 6300.0),
+                    89: (260.0, 900.0),
+                    90: (0.0, 6450.0),
+                    91: (520.0, 1650.0),
+                    92: (0.0, 6600.0),
+                    93: (6240.0, 0.0),
+                    94: (0.0, 6750.0),
+                    95: (0.0, 6900.0),
+                    96: (260.0, 1050.0),
+                    97: (0.0, 7050.0),
+                    98: (6500.0, 0.0),
+                    99: (0.0, 7200.0),
+                    100: (6760.0, 0.0),
+                    101: (0.0, 7350.0),
+                    102: (7020.0, 0.0),
+                    103: (0.0, 7500.0),
+                    104: (260.0, 1200.0),
+                    105: (0.0, 7650.0),
+                    106: (3640.0, 450.0),
+                    107: (0.0, 7800.0),
+                    108: (4420.0, 150.0),
+                    109: (4680.0, 150.0),
+                    110: (0.0, 7950.0),
+                    111: (780.0, 450.0),
+                    112: (4940.0, 300.0),
+                    113: (0.0, 8100.0),
+                    114: (5200.0, 150.0),
+                    115: (0.0, 8250.0),
+                    116: (520.0, 1800.0),
+                    117: (5460.0, 150.0),
+                    118: (0.0, 8400.0),
+                    119: (260.0, 1350.0),
+                    120: (5720.0, 150.0),
+                    121: (0.0, 8550.0),
+                    122: (0.0, 8700.0),
+                    123: (260.0, 1500.0),
+                    124: (5980.0, 150.0),
+                    125: (6240.0, 150.0),
                 },
-                output_pos: Some((3640.0, 0.0)),
+                output_pos: Some((7280.0, 0.0)),
             ),
         },
         output: Output(
-            color: Some(49),
-            roughness: Layer(51),
+            color: Some(102),
+            roughness: Layer(104),
             metallic: Const(0.0),
-            normal: Some(70),
+            normal: Some(125),
         ),
-        params: {},
-        next_id: 71,
+        params: {
+            "band_contrast": ParamDecl(
+                name: "band_contrast",
+                kind: Scalar(
+                    min: 0.0,
+                    max: 2.0,
+                ),
+                default: Scalar(1.0),
+                description: Some("Band contrast"),
+            ),
+            "band_thickness": ParamDecl(
+                name: "band_thickness",
+                kind: Scalar(
+                    min: 0.5,
+                    max: 2.0,
+                ),
+                default: Scalar(1.0),
+                description: Some("Band thickness"),
+            ),
+            "brightness": ParamDecl(
+                name: "brightness",
+                kind: Scalar(
+                    min: 0.5,
+                    max: 1.5,
+                ),
+                default: Scalar(1.0),
+                description: Some("Brightness"),
+            ),
+            "pattern": ParamDecl(
+                name: "pattern",
+                kind: Scalar(
+                    min: 0.0,
+                    max: 1.0,
+                ),
+                default: Scalar(0.0),
+                description: Some("Pattern"),
+            ),
+            "tint": ParamDecl(
+                name: "tint",
+                kind: Color,
+                default: Color(Oklch(
+                    l: 1.0,
+                    chroma: 0.0,
+                    hue: OklabHue(0.0),
+                    alpha: 1.0,
+                )),
+                description: Some("Tint"),
+            ),
+        },
+        next_id: 126,
     ),
 )

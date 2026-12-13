@@ -189,8 +189,20 @@ const DEFAULT_SIZE: f32 = 2.0;
 
 #[typetag::serde(name = "stairs")]
 impl FeatureTrait for EditorStairs {
-    fn resources_named(&self) -> Vec<crate::common::resource::Named> {
-        self.surfaces.named()
+    fn painted(&self) -> Vec<&crate::common::material_ref::MaterialRef> {
+        self.surfaces.painted()
+    }
+
+    fn painted_mut(&mut self) -> Vec<&mut crate::common::material_ref::MaterialRef> {
+        self.surfaces.painted_mut()
+    }
+
+    fn defined_above(&self) -> Option<&crate::common::map_materials::MapMaterials> {
+        Some(&self.surfaces.defined)
+    }
+
+    fn defined_above_mut(&mut self) -> Option<&mut crate::common::map_materials::MapMaterials> {
+        Some(&mut self.surfaces.defined)
     }
 
     fn get_point(&self, key: &str) -> Result<Vec3, PointResolutionError> {
@@ -238,10 +250,11 @@ impl FeatureTrait for EditorStairs {
         }
         ui.separator();
         ui.label(get!("editor.features.room.materials"));
+        let defined = crate::editor::map_material::defined_by(features, prior_feature_order);
         egui::Grid::new("stairs_materials").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {
             for slot in RoomSlot::ALL {
                 ui.label(get!(slot.name_key()));
-                changed |= material_button(ui, self.surfaces.slot_mut(slot), true);
+                changed |= material_button(ui, self.surfaces.slot_mut(slot), true, &defined);
                 ui.end_row();
             }
             ui.label(get!("editor.features.stairs.grain.title"));

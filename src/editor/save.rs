@@ -227,15 +227,18 @@ pub fn resources_named_by(timeline: &FeatureTimeline, metadata: &MapMetadata) ->
 
     let palette = &metadata.palette;
     let mut named = Vec::new();
+    let mut defined = std::collections::HashSet::new();
     for id in timeline.feature_order() {
         let Some(feature) = timeline.get_feature(id) else { continue };
-        for name in feature.object().resources_named() {
-            match name {
-                Named::Material(name) => match palette.materials_of_role(&name) {
-                    Some(materials) => named.extend(materials.into_iter().map(|material| Named::Material(material.to_owned()))),
-                    None => named.push(Named::Material(name)),
-                },
-                other => named.push(other),
+        named.extend(feature.object().resources_named());
+        if feature.object().defines_material().is_some() {
+            defined.insert(feature.name());
+        }
+        // A Material feature lists its own.
+        for paint in feature.object().painted().into_iter().filter(|paint| !defined.contains(paint.name.as_str())) {
+            match palette.materials_of_role(&paint.name) {
+                Some(materials) => named.extend(materials.into_iter().map(|material| Named::Material(material.to_owned()))),
+                None => named.push(Named::Material(paint.name.clone())),
             }
         }
     }
@@ -344,6 +347,9 @@ mod tests {
         timeline.apply_feature(Box::new(
             crate::editor::variables::Variables::default().with_row("story", "4").with_row("corner", "(1, story, 2)"),
         ));
+        timeline.apply_feature(Box::new(crate::editor::map_material::MapMaterial::of(
+            crate::common::material_ref::MaterialRef::named("concrete").with("tint", crate::common::material_ref::ParamSetting::Number(0.5)),
+        )));
         let min = timeline.apply_feature(Box::new(GlobalPoint::new(-2.0, 0.0, -2.0)));
         let max = timeline.apply_feature(Box::new(GlobalPoint::new(2.0, 3.0, 2.0)));
         let surfaces = crate::tool::room::RoomSurfaces {

@@ -11,6 +11,7 @@ use crate::common::path_texture::{Band, Grain};
 use crate::common::ray::PickBox;
 use crate::common::PointResolutionError;
 use crate::editor::editable::{insert_if_changed, Feature, FeatureId, FeatureTrait, PickedBy, BROKEN};
+use crate::common::map_materials::MapMaterials;
 use crate::common::material_ref::MaterialRef;
 use crate::material::picker::material_button;
 use crate::tool::room::RoomSlot;
@@ -25,8 +26,10 @@ const LONGEST: f32 = 50.0;
 pub struct PathTextureSpec {
     pub path: FeatureId,
     pub band: Band,
-    /// A material or a palette role; `None` stamps nothing.
+    /// A material, a palette role or a Material feature's name; `None` stamps nothing.
     pub material: Option<MaterialRef>,
+    /// What the Material features above define.
+    pub defined: MapMaterials,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +75,8 @@ pub struct PathTexture {
     material: Option<MaterialRef>,
     slots: Slots,
     grain: Grain,
+    #[serde(skip)]
+    defined: MapMaterials,
     /// The path's curve before draping, for the gizmo and pick boxes.
     #[serde(skip)]
     curve: Vec<Vec<Vec3>>,
@@ -91,6 +96,7 @@ impl PathTexture {
             material: None,
             slots: Slots::default(),
             grain: band.grain,
+            defined: MapMaterials::default(),
             curve: Vec::new(),
             entity: None,
         }
@@ -113,7 +119,7 @@ impl PathTexture {
     }
 
     pub fn spec(&self) -> PathTextureSpec {
-        PathTextureSpec { path: self.path, band: self.band(), material: self.material.clone() }
+        PathTextureSpec { path: self.path, band: self.band(), material: self.material.clone(), defined: self.defined.clone() }
     }
 
     /// Each run of the curve offset `by` meters to its right in plan, at every point.
@@ -162,7 +168,7 @@ impl FeatureTrait for PathTexture {
             });
         egui::Grid::new("path_texture").num_columns(2).show(ui, |ui| {
             ui.label(get!("editor.features.path_texture.material"));
-            changed |= material_button(ui, &mut self.material, true);
+            changed |= material_button(ui, &mut self.material, true, &crate::editor::map_material::defined_by(features, prior_feature_order));
             ui.end_row();
             let meters = |ui: &mut egui::Ui, key: &str, field: &mut crate::common::field::Field<f32>| {
                 ui.label(get!(key));
@@ -266,8 +272,20 @@ impl FeatureTrait for PathTexture {
         Vec::new()
     }
 
-    fn resources_named(&self) -> Vec<crate::common::resource::Named> {
-        self.material.iter().map(|paint| crate::common::resource::Named::Material(paint.name.clone())).collect()
+    fn painted(&self) -> Vec<&MaterialRef> {
+        self.material.iter().collect()
+    }
+
+    fn painted_mut(&mut self) -> Vec<&mut MaterialRef> {
+        self.material.iter_mut().collect()
+    }
+
+    fn defined_above(&self) -> Option<&MapMaterials> {
+        Some(&self.defined)
+    }
+
+    fn defined_above_mut(&mut self) -> Option<&mut MapMaterials> {
+        Some(&mut self.defined)
     }
 
     /// A slab as wide as the radius along each piece of the curve, level across it.

@@ -463,7 +463,7 @@ impl Library {
             let columns = ((width + spacing) / (tile_size.x + spacing)).floor().max(1.0) as usize;
             egui::ScrollArea::vertical().max_height(ui.available_height()).auto_shrink([false, false]).show(ui, |ui| {
                 if let Some(plain) = showing.plain.as_deref() {
-                    let tile = Tile { label: plain, face: Face::Text(plain), badge: None, tooltip: plain, selected: false };
+                    let tile = Tile { label: plain, face: Face::Text(plain), badge: None, tooltip: plain, selected: false, outline: None };
                     if preview_grid::tile(ui, tile_size, true, &tile).clicked() {
                         chosen = Some(FileAction::OpenPath(PathBuf::new()));
                     }
@@ -474,7 +474,7 @@ impl Library {
                             let pack = pack_name(&entry.pack);
                             let face = preview(entry).map_or(Face::NoPreview, Face::Picture);
                             let tooltip = entry.path.display().to_string();
-                            let tile = Tile { label: &entry.name, face, badge: Some(&pack), tooltip: &tooltip, selected: false };
+                            let tile = Tile { label: &entry.name, face, badge: Some(&pack), tooltip: &tooltip, selected: false, outline: None };
                             if preview_grid::tile(ui, tile_size, true, &tile).clicked() {
                                 chosen = Some(FileAction::OpenPath(entry.path.clone()));
                             }
