@@ -446,6 +446,7 @@ burn = "Afterburn"
 trigger = "Hurt trigger"
 kill = "Emptied"
 exploded = "Exploded"
+prop = "Hurting prop"
 
 [editor.metadata]
 title = "Metadata"
@@ -1861,11 +1862,13 @@ bound_twice = "{ bone } binds { feature }, which a bone above it already binds"
 box = "Box Collider"
 sphere = "Sphere Collider"
 capsule = "Capsule Collider"
+hurt_per_second = "Damage per second"
 
 [prop.collider.roles]
 trigger = "Triggers the prop's effect"
 shots = "Stops shots and blasts"
 solid = "Solid to bodies"
+hurts = "Hurts bodies"
 ignites = "Sets bodies alight"
 kills = "Kills bodies"
 

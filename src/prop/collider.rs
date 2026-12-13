@@ -129,6 +129,8 @@ pub enum ColliderRole {
     Shots,
     /// Bodies walk into it and stand on it.
     Solid,
+    /// Hurts a body touching it by the collider's `hurt_per_second`, once a second.
+    Hurts,
     /// Sets a body touching it alight.
     Ignites,
     /// Kills a body touching it outright.
@@ -136,8 +138,14 @@ pub enum ColliderRole {
 }
 
 impl ColliderRole {
-    pub const ALL: [ColliderRole; 5] =
-        [ColliderRole::Trigger, ColliderRole::Shots, ColliderRole::Solid, ColliderRole::Ignites, ColliderRole::Kills];
+    pub const ALL: [ColliderRole; 6] = [
+        ColliderRole::Trigger,
+        ColliderRole::Shots,
+        ColliderRole::Solid,
+        ColliderRole::Hurts,
+        ColliderRole::Ignites,
+        ColliderRole::Kills,
+    ];
 
     /// Its place in [`ColliderRole::ALL`].
     pub fn index(self) -> usize {
@@ -149,6 +157,7 @@ impl ColliderRole {
             ColliderRole::Trigger => get!("prop.collider.roles.trigger"),
             ColliderRole::Shots => get!("prop.collider.roles.shots"),
             ColliderRole::Solid => get!("prop.collider.roles.solid"),
+            ColliderRole::Hurts => get!("prop.collider.roles.hurts"),
             ColliderRole::Ignites => get!("prop.collider.roles.ignites"),
             ColliderRole::Kills => get!("prop.collider.roles.kills"),
         }
@@ -162,12 +171,23 @@ impl ColliderRole {
     }
 }
 
+pub const DEFAULT_HURT_PER_SECOND: u32 = 10;
+
+pub fn default_hurt_per_second() -> u32 {
+    DEFAULT_HURT_PER_SECOND
+}
+
+pub fn is_default_hurt_per_second(per_second: &u32) -> bool {
+    *per_second == DEFAULT_HURT_PER_SECOND
+}
+
 /// One collider as the prop's evaluation found it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Collider {
     pub shape: ColliderShape,
     pub placement: Placement,
     pub roles: BTreeSet<ColliderRole>,
+    pub hurt_per_second: u32,
 }
 
 impl Collider {
@@ -195,10 +215,18 @@ impl Collider {
     }
 
     pub fn color(&self) -> Color {
-        let drastic = [ColliderRole::Kills, ColliderRole::Ignites, ColliderRole::Solid, ColliderRole::Shots, ColliderRole::Trigger];
+        let drastic = [
+            ColliderRole::Kills,
+            ColliderRole::Ignites,
+            ColliderRole::Hurts,
+            ColliderRole::Solid,
+            ColliderRole::Shots,
+            ColliderRole::Trigger,
+        ];
         match drastic.into_iter().find(|role| self.has(*role)) {
             Some(ColliderRole::Kills) => Color::srgb(0.95, 0.15, 0.2),
             Some(ColliderRole::Ignites) => Color::srgb(1.0, 0.8, 0.1),
+            Some(ColliderRole::Hurts) => Color::srgb(0.85, 0.3, 0.75),
             Some(ColliderRole::Solid) => Color::srgb(1.0, 0.55, 0.1),
             Some(ColliderRole::Shots) => Color::srgb(0.35, 0.6, 1.0),
             Some(ColliderRole::Trigger) => Color::srgb(0.3, 0.9, 0.5),
@@ -239,6 +267,7 @@ mod tests {
             shape: ColliderShape::capsule(0.2, 2.0),
             placement: Placement::new([0.0, 0.5, 0.0], [0.0, 0.0, FRAC_PI_2]),
             roles: BTreeSet::from([ColliderRole::Solid]),
+            hurt_per_second: DEFAULT_HURT_PER_SECOND,
         };
         let prop = Transform::from_xyz(10.0, 0.0, 0.0).with_rotation(Quat::from_rotation_y(FRAC_PI_2));
         let placed = collider.placed(&prop);

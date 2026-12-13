@@ -1149,6 +1149,7 @@ fn toolbar(
     if let Some(index) = toolbar::split_button(ui, "prop_collider", colliders.len(), collider_name, None, Joins::NONE) {
         added = Some(FeatureOp::Collider {
             roles: ColliderRole::defaults(editor.doc().archetype),
+            hurt_per_second: crate::prop::collider::DEFAULT_HURT_PER_SECOND,
             shape: colliders[index].clone(),
             placement: Placement::at(0.0, colliders[index].half_extents().y, 0.0),
         });
@@ -2030,7 +2031,7 @@ fn feature_inspector(
 
         let main = feature.op.main_axis();
         match &mut feature.op {
-            FeatureOp::Collider { roles, shape, placement } => {
+            FeatureOp::Collider { roles, hurt_per_second, shape, placement } => {
                 section(ui, "shape", get!("prop.inspector.sections.shape"), |ui| {
                     changed |= collider_shape_ui(ui, shape);
                 });
@@ -2046,6 +2047,15 @@ fn feature_inspector(
                                 true => roles.insert(role),
                                 false => roles.remove(&role),
                             };
+                        }
+                        if role == ColliderRole::Hurts && playing {
+                            ui.horizontal(|ui| {
+                                ui.add_space(ui.spacing().indent);
+                                ui.label(get!("prop.collider.hurt_per_second"));
+                                changed |= ui
+                                    .add(egui::DragValue::new(hurt_per_second).range(1..=1000).speed(1))
+                                    .changed();
+                            });
                         }
                     }
                 });

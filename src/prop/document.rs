@@ -1826,11 +1826,13 @@ radius = 0.3
         use crate::prop::collider::{ColliderRole, ColliderShape};
         doc.push(FeatureOp::Collider {
             roles: [ColliderRole::Trigger, ColliderRole::Kills].into(),
+            hurt_per_second: crate::prop::collider::DEFAULT_HURT_PER_SECOND,
             shape: ColliderShape::capsule(0.2, 1.0),
             placement: crate::prop::profile::Placement::new([0.0, 0.1, 0.0], [0.3, 0.0, 0.0]),
         });
         doc.push(FeatureOp::Collider {
             roles: Default::default(),
+            hurt_per_second: crate::prop::collider::DEFAULT_HURT_PER_SECOND,
             shape: ColliderShape::sphere(0.05),
             placement: Default::default(),
         });
