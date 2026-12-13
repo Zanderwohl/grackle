@@ -2276,6 +2276,7 @@ reset = "Reset"
 band_contrast = "Band contrast"
 band_thickness = "Band thickness"
 brightness = "Brightness"
+pattern = "Pattern"
 tint = "Tint"
 wear = "Wear"
 

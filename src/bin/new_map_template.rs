@@ -141,6 +141,7 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
         floor: Some("tread_plate".into()),
         walls: Some("board_formed_concrete".into()),
         ceiling: Some("plaster".into()),
+        ..Default::default()
     };
     let room = timeline.apply_feature(Box::new(EditorRoom::from_point_refs(timeline.point(min, "", Vec3::ZERO), timeline.point(max, "", Vec3::ZERO)).with_surfaces(surfaces)));
 
@@ -205,6 +206,7 @@ fn demo_scene() -> (FeatureTimeline, MapMetadata) {
         floor: Some("tread_plate".into()),
         walls: Some(SPAWN_WALLS.into()),
         ceiling: Some("plaster".into()),
+        ..Default::default()
     };
     let nook = timeline.apply_feature(Box::new(
         EditorRoom::from_min_and_size(nook_corner, NOOK_M).with_surfaces(nook_surfaces),
@@ -292,11 +294,13 @@ fn arena() -> (FeatureTimeline, MapMetadata) {
         floor: Some("concrete".into()),
         walls: Some("board_formed_concrete".into()),
         ceiling: Some(SKYBOX.into()),
+        ..Default::default()
     };
     let corridor = RoomSurfaces {
         floor: Some("tread_plate".into()),
         walls: Some("plaster".into()),
         ceiling: Some("plaster".into()),
+        ..Default::default()
     };
     let volume = |timeline: &mut FeatureTimeline, name: &str, min: Vec3, max: Vec3, surfaces: Option<&RoomSurfaces>| {
         let room = EditorRoom::from_min_and_size(at(min.x, min.y, min.z), max - min);
@@ -397,6 +401,7 @@ fn arena() -> (FeatureTimeline, MapMetadata) {
         floor: Some(PIT.into()),
         walls: Some("board_formed_concrete".into()),
         ceiling: None,
+        ..Default::default()
     };
     for (side, sign) in [("East", 1.0_f32), ("West", -1.0)] {
         let (a, b) = (sign * Vec2::new(10.0, 3.0), sign * Vec2::new(14.0, 7.0));
@@ -413,6 +418,7 @@ fn arena() -> (FeatureTimeline, MapMetadata) {
         floor: Some("tread_plate".into()),
         walls: Some("plaster".into()),
         ceiling: Some("plaster".into()),
+        ..Default::default()
     };
     let mut spawns = Vec::new();
     let mut lights = Vec::new();
@@ -546,6 +552,7 @@ fn cloister() -> (FeatureTimeline, MapMetadata) {
         floor: Some(floor.into()),
         walls: Some(walls.into()),
         ceiling: Some(ceiling.into()),
+        ..Default::default()
     };
     let court = paint("concrete", "board_formed_concrete", SKYBOX);
     let indoors = paint("tread_plate", "plaster", "plaster");
@@ -841,6 +848,7 @@ fn waterworks() -> (FeatureTimeline, MapMetadata) {
         floor: Some(floor.into()),
         walls: Some(walls.into()),
         ceiling: Some(ceiling.into()),
+        ..Default::default()
     };
     let outdoors = paint("concrete", "board_formed_concrete", SKYBOX);
     let garden = paint("grid_green", "board_formed_concrete", SKYBOX);
@@ -1087,6 +1095,7 @@ fn showcase() -> (FeatureTimeline, MapMetadata) {
         floor: Some(floor.into()),
         walls: Some(walls.into()),
         ceiling: Some(ceiling.into()),
+        ..Default::default()
     };
 
     let palette = Palette {

@@ -2683,10 +2683,31 @@ impl Face {
 /// What a floor's beds are read along: a broad noise over `span` of the profile from `from`, so a
 /// floor shows that stretch of the beds a wall does. Picked per rock for a stretch with several
 /// beds in it, since a stretch inside one bed is a flat floor.
+///
+/// The noise is one of [`PATTERNS`] fields, picked by the `pattern` parameter at each step of
+/// `1 / (PATTERNS - 1)`: between steps it is a blend of the two either side. A parameter is baked at
+/// those steps when it varies across the map, so each level shows one field at full contrast; a
+/// blend of two independent fields is flatter, and its terraces fewer.
 fn cut_across(g: &mut Graph, seed: u32, from: f32, span: f32) -> LayerId {
-    let surface = g.add_unique("surface", tiling_fbm(seed, 2, 4)).unwrap();
+    declare_number(g, "pattern", "Pattern", 0.0, 1.0, 0.0);
+    let zero = solid(g, "pattern zero", gray(0.0));
+    let one = solid(g, "pattern one", gray(1.0));
+    // Blends of grays in Oklch are linear in L, which is what a Map reads.
+    let picked = by_param(g, "pattern picked", zero, one, "pattern", BlendSpace::Oklch);
+    let step = 1.0 / (PATTERNS - 1) as f32;
+    let mut surface = g.add_unique("surface", tiling_fbm(seed, 2, 4)).unwrap();
+    for k in 1..PATTERNS {
+        let next = g.add_unique(format!("surface {k}"), tiling_fbm(seed + 100 * k as u32, 2, 4)).unwrap();
+        let toward = (k - 1) as f32 * step;
+        let share = mapped(g, &format!("surface {k} share"), picked, &[(toward, gray(0.0)), (toward + step, gray(1.0))]);
+        surface = blend(g, &format!("surface to {k}"), surface, next, share);
+    }
     scaled(g, "cut", surface, from, from + span)
 }
+
+/// How many noise fields a floor's `pattern` picks between: as many as a parameter that varies
+/// alone is baked at, so every level is one whole field.
+const PATTERNS: usize = 5;
 
 /// Where water has stained the face: streaks down a wall, patches on a floor.
 fn runoff(g: &mut Graph, face: Face, seed: u32, frequency: u32, scale: f32) -> LayerId {
