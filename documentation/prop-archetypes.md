@@ -35,6 +35,7 @@ sphere or a capsule, each with a `Placement` (origin and turn, edited as
 | `trigger` | sets off the prop's own effect: a pickup is taken through it | `take_pickups` |
 | `shots` | stops bullets, projectiles, blasts and sight, and is what a breakable is shot through | `CollisionWorld::shots`, `box_breakables` |
 | `solid` | bodies walk into it and stand on it | `CollisionWorld::props` |
+| `hurts` | deals `hurt_per_second` (10 by default) on touching and once a second after, credited to the map | `act_on_bodies_touching_props` |
 | `ignites` | sets a body alight with the flamethrower's afterburn, credited to the map | `act_on_bodies_touching_props` |
 | `kills` | kills a body outright, as a Kill trigger does | `act_on_bodies_touching_props` |
 

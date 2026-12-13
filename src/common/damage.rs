@@ -258,6 +258,8 @@ pub enum How {
     Kill,
     /// Emptied outright by the explode key, which blows the body apart.
     Exploded,
+    /// A prop collider playing the Hurts role.
+    Prop,
 }
 
 /// A weapon cannot know whether a hit is fatal, only `apply_damage` can, so

@@ -29,7 +29,7 @@ pub fn icon_for<'a>(cause: &Cause, catalog: Option<&'a WeaponCatalog>) -> &'a st
     match cause.how {
         How::Burn => FLAME,
         How::Splash | How::Exploded => EXPLOSION,
-        How::Trigger | How::Kill => SKULL,
+        How::Trigger | How::Kill | How::Prop => SKULL,
         _ if cause.headshot => HEADSHOT,
         _ => cause.weapon.and_then(|weapon| catalog?.get(weapon)?.icon.as_deref()).unwrap_or(SKULL),
     }
