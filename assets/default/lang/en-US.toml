@@ -2269,6 +2269,7 @@ role = "Role"
 role_named = "{ name } (role)"
 feature_named = "{ name } (feature, from { material })"
 feature_plain = "{ name } (feature)"
+missing = "There is no material named { name }."
 reset = "Reset"
 
 [editor.material_picker.params]

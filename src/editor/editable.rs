@@ -276,7 +276,11 @@ pub trait FeatureTrait: Send + Sync {
 
     fn painted_mut(&mut self) -> Vec<&mut MaterialRef> { Vec::new() }
 
-    /// Where a painted feature keeps what the Material features above it define.
+    /// Materials it does not draw and keeps for what it may transmogrify into, so a rename reaches them.
+    fn kept_materials_mut(&mut self) -> Vec<&mut MaterialRef> { Vec::new() }
+
+    /// Where a painted feature keeps what the Material features above it define, of the names it can
+    /// draw.
     fn defined_above(&self) -> Option<&MapMaterials> { None }
 
     /// Written only by [`FeatureTimeline::hand_out_materials`] and a Mirror for its copies.
@@ -444,6 +448,8 @@ pub struct FeatureTimeline {
     /// The rollback bar: the last feature shown, `None` for the whole map. An id rather than a count, so
     /// an edit above it cannot move it. View state: not saved, not sent, not in undo snapshots.
     rollback: Option<FeatureId>,
+    /// The map's, as `sync_entities` last saw it, for which definitions a role paints with.
+    palette: Palette,
     pending_despawns: Vec<Entity>,
     field_problems: HashMap<FeatureId, String>,
     /// Bumped whenever `sync_entities` resolves, spawns or despawns a feature, which it does with
@@ -513,6 +519,7 @@ impl Default for FeatureTimeline {
             selection_anchor: None,
             selection_affected: None,
             rollback: None,
+            palette: Palette::default(),
             pending_despawns: vec![],
             field_problems: HashMap::new(),
             entity_generation: 0,
@@ -604,12 +611,19 @@ impl FeatureTimeline {
                 birdbrain::rename_member(current, mirror, &old, name).or(text)
             })
         };
-        let painted_with_it: Vec<FeatureId> =
-            self.material_links().into_iter().filter(|(_, defined_by)| defined_by.contains(&id)).map(|(painted, _)| painted).collect();
-        for painted in painted_with_it {
-            let Some(feature) = self.features.get_mut(&painted) else { continue };
-            for paint in feature.object.painted_mut().into_iter().filter(|paint| paint.name == old) {
-                paint.name = name.to_owned();
+        if self.features[&id].object.defines_material().is_some() {
+            for below in self.feature_order.iter().skip_while(|below| **below != id).skip(1) {
+                let Some(feature) = self.features.get_mut(below) else { continue };
+                // A file edited by hand can define one name twice.
+                if feature.object.defines_material().is_some() && feature.name == old {
+                    break;
+                }
+                for paint in feature.object.painted_mut().into_iter().filter(|paint| paint.name == old) {
+                    paint.name = name.to_owned();
+                }
+                for paint in feature.object.kept_materials_mut().into_iter().filter(|paint| paint.name == old) {
+                    paint.name = name.to_owned();
+                }
             }
         }
         for feature in self.features.values_mut() {
@@ -664,13 +678,19 @@ impl FeatureTimeline {
         self.plan_of(PlanFor::Order)
     }
 
-    /// For each feature painted with something a Material feature above it defines, the features that
-    /// define it.
+    /// For each feature painted with something a Material feature above it defines, itself or through
+    /// a role, the features that define it.
     fn material_links(&self) -> HashMap<FeatureId, Vec<FeatureId>> {
         let mut defined: HashMap<&str, FeatureId> = HashMap::new();
         let mut links = HashMap::new();
         for (&id, feature) in self.feature_order.iter().filter_map(|id| Some((id, self.features.get(id)?))) {
-            let by: Vec<FeatureId> = feature.object.painted().iter().filter_map(|paint| defined.get(paint.name.as_str()).copied()).collect();
+            let by: Vec<FeatureId> = feature
+                .object
+                .painted()
+                .into_iter()
+                .flat_map(|paint| self.palette.defined_names(&paint.name, |name| defined.contains_key(name)))
+                .map(|name| defined[name])
+                .collect();
             if !by.is_empty() {
                 links.insert(id, by);
             }
@@ -681,7 +701,8 @@ impl FeatureTimeline {
         links
     }
 
-    /// Gives each painted feature what is defined above it, and returns those where that changed.
+    /// Gives each painted feature what is defined above it, and returns those where that changed. Only
+    /// what it can draw, so editing a definition leaves the features that do not use it alone.
     fn hand_out_materials(&mut self) -> Vec<FeatureId> {
         let mut defined = MapMaterials::default();
         let mut changed = Vec::new();
@@ -691,12 +712,15 @@ impl FeatureTimeline {
                 defined.define(&feature.name, material.clone());
                 continue;
             }
-            let painted = !feature.object.painted().is_empty();
+            let mut wanted = MapMaterials::default();
+            for paint in feature.object.painted() {
+                for name in self.palette.defined_names(&paint.name, |name| defined.defines(name)) {
+                    wanted.define(name, defined.get(name).cloned().flatten());
+                }
+            }
             let Some(given) = feature.object.defined_above_mut() else { continue };
-            let nothing = MapMaterials::default();
-            let wanted = if painted { &defined } else { &nothing };
-            if given != wanted {
-                given.clone_from(wanted);
+            if *given != wanted {
+                *given = wanted;
                 changed.push(*id);
             }
         }
@@ -1596,19 +1620,25 @@ impl FeatureTimeline {
     }
 
     // `pub(crate)` so tests elsewhere can drive it.
-    pub(crate) fn sync_entities(mut features: ResMut<Self>, mut commands: Commands) {
+    pub(crate) fn sync_entities(mut features: ResMut<Self>, palette: Option<Res<Palette>>, mut commands: Commands) {
         // Entity bookkeeping is not an edit. Marked as a change, the timeline would read as edited every
         // frame, to the undo checkpoint and `map_sync`'s pre-filter alike.
         let edited = features.is_changed();
+        let repainted_roles = palette.as_ref().is_some_and(|palette| palette.is_changed());
         let features = features.bypass_change_detection();
+        // Adopting a map replaces the timeline, its palette included.
+        if let Some(palette) = palette.filter(|palette| (edited || repainted_roles) && features.palette != **palette) {
+            features.palette = palette.clone();
+        }
         for entity in features.pending_despawns.drain(..) {
             commands.entity(entity).despawn();
         }
         // Here rather than per edit, since renaming, moving, deleting and undoing all change it.
-        let repainted = if edited { features.hand_out_materials() } else { Vec::new() };
+        let repainted = if edited || repainted_roles { features.hand_out_materials() } else { Vec::new() };
         if !repainted.is_empty() {
             // A Mirror's copies are painted as their sources are.
-            let affected = features.with_descendants(repainted);
+            let mut affected = features.with_descendants(repainted.iter().copied());
+            affected.retain(|id| repainted.contains(id) || features.features[id].object.as_mirror().is_some());
             features.evaluate(Some(&affected.iter().copied().collect()));
             features.apply_standing(&affected, &mut commands);
         }

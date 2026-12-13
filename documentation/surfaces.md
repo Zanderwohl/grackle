@@ -118,6 +118,9 @@ above it, so an existing map can be repainted by adding one feature and moving i
 A definition is based on a pack's material, never on another definition or a role, so a lookup is one
 step and cannot loop.
 
+Renaming a definition renames it wherever a feature below names it. A palette role's own material is
+shared by the whole map, so it is not renamed, and a definition that shadowed one no longer does.
+
 ### A map ships as its blueprint; the bake is a cache
 
 There is **no compiled map file**. What it was for, and where that went:

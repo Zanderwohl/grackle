@@ -345,7 +345,7 @@ mod tests {
         let paint = MaterialRef::named("a").with("a", expression("1 / 4")).with("b", expression("y")).with("c", expression("nope")).with("d", expression("2 + 3"));
         let decls = ["a", "b", "c", "d"].map(|name| (name.to_owned(), ParamDecl::scalar(name, 0.0, 1.0, 0.0)));
         let bound = [("a", 0.25), ("d", 1.0)].map(|(name, n)| (name.to_owned(), ParamValue::Scalar(n)));
-        assert_eq!(bindings(&paint.params, &decls.into()), BTreeMap::from(bound), "held to the declared range");
+        assert_eq!(bindings(&paint.params, &decls.into()), BTreeMap::from(bound), "clamped to the declared range");
         assert_eq!(paint.bake_key().varied, ["b"]);
         assert_eq!(paint.bake_key().params.len(), 2);
     }

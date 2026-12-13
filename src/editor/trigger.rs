@@ -66,6 +66,10 @@ impl EditorTrigger {
 
 #[typetag::serde(name = "trigger")]
 impl FeatureTrait for EditorTrigger {
+    fn kept_materials_mut(&mut self) -> Vec<&mut crate::common::material_ref::MaterialRef> {
+        self.volume.painted_mut()
+    }
+
     fn get_point(&self, key: &str) -> Result<Vec3, PointResolutionError> {
         self.volume.get_point(key)
     }

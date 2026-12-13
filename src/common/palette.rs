@@ -128,6 +128,14 @@ impl Palette {
         defined.get(&paint.name).map_or(Some(paint), Option::as_ref)
     }
 
+    /// The names [`Palette::resolve`] may find defined for something painted with `name`, on any side.
+    pub fn defined_names<'a>(&'a self, name: &'a str, is_defined: impl Fn(&str) -> bool) -> Vec<&'a str> {
+        if is_defined(name) {
+            return vec![name];
+        }
+        self.materials_of_role(name).unwrap_or_default().into_iter().filter(|material| is_defined(material)).collect()
+    }
+
     /// What a room's slot is painted with. The one resolution: drawing it and baking its light
     /// both ask this.
     pub fn paint<'a>(&'a self, surfaces: &'a RoomSurfaces, slot: RoomSlot, side: Option<Side>) -> Option<&'a MaterialRef> {

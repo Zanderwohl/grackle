@@ -322,6 +322,7 @@ impl Plugin for MaterialEditorPlugin {
             // Ungated: it has to run in whatever mode the process started in.
             .add_systems(Update, start_in_the_material_editor)
             .add_systems(Update, picker::publish_choices.run_if(in_state(AppMode::Editor)))
+            .add_systems(OnExit(AppMode::Editor), picker::forget_previewed)
             .add_systems(Update, prop_textures::publish_choices.run_if(in_state(AppMode::Prop)))
             .add_systems(Update, picker::publish_params.run_if(in_state(AppMode::Editor).or_else(in_state(AppMode::Prop))))
             // Ungated: a prop is drawn in every mode that shows one.

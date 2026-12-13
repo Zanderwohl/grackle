@@ -75,9 +75,9 @@ pub struct PathTexture {
     material: Option<MaterialRef>,
     slots: Slots,
     grain: Grain,
-    /// The path's curve before draping, for the gizmo and pick boxes.
     #[serde(skip)]
     defined: MapMaterials,
+    /// The path's curve before draping, for the gizmo and pick boxes.
     #[serde(skip)]
     curve: Vec<Vec<Vec3>>,
     #[serde(skip)]

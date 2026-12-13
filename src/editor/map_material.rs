@@ -106,6 +106,7 @@ mod tests {
     use crate::common::team::Side;
     use crate::editor::editable::{FeatureTimeline, PointRef};
     use crate::editor::editor_room::EditorRoom;
+    use crate::editor::footprint_room::FootprintRoom;
     use crate::editor::map_metadata::MapMetadata;
     use crate::editor::mirror::{Mirror, MirrorCopy, Symmetry};
     use crate::tool::room::{Room, RoomSlot, RoomSurfaces};
@@ -212,6 +213,80 @@ mod tests {
         let app = app(map);
         assert_eq!(walls(&app, above), Some("cliff".into()), "it never read the definition");
         assert_eq!(walls(&app, below), Some(bright("brick", 0.5)));
+    }
+
+    /// Breaks if a feature painted with a role is not tied to what defines the role's material.
+    #[test]
+    fn a_definition_stays_above_what_a_role_paints_with_it() {
+        let mut map = FeatureTimeline::default();
+        let definition = map.apply_feature(Box::new(MapMaterial::of("brick")));
+        assert!(map.rename(definition, "painted_brick_orange"));
+        let room = map.apply_feature(a_room(crate::common::palette::TEAM_BRICK));
+        assert_eq!(map.dependants(definition), [room]);
+        assert!(!map.move_to(definition, 1));
+        assert_eq!(walls(&app(map), room), Some("brick".into()));
+    }
+
+    #[test]
+    fn a_palette_edit_hands_out_again() {
+        let mut map = FeatureTimeline::default();
+        let definition = map.apply_feature(Box::new(MapMaterial::of(bright("brick", 0.5))));
+        assert!(map.rename(definition, "cliff"));
+        let room = map.apply_feature(a_room("trim"));
+        let mut app = app(map);
+        let mut palette = Palette::default();
+        palette.roles.insert("trim".into(), crate::common::palette::RolePaint { unsided: Some("cliff".into()), ..default() });
+        app.insert_resource(palette.clone());
+        app.update();
+        let entity = timeline(&mut app).get_feature(&room).unwrap().object().entity().unwrap();
+        let surfaces = app.world().get::<RoomSurfaces>(entity).unwrap();
+        assert_eq!(palette.paint(surfaces, RoomSlot::Walls, None), Some(&bright("brick", 0.5)));
+    }
+
+    #[test]
+    fn a_rename_reaches_the_materials_a_trigger_keeps() {
+        let mut map = FeatureTimeline::default();
+        let definition = map.apply_feature(Box::new(MapMaterial::of("brick")));
+        assert!(map.rename(definition, "cliff"));
+        let room = map.apply_feature(a_room("cliff"));
+        assert!(map.transmogrify(room, &crate::tool::Tools::Trigger));
+        assert!(map.rename(definition, "bluff"));
+        assert!(map.transmogrify(room, &crate::tool::Tools::Room));
+        assert_eq!(walls(&app(map), room), Some("brick".into()));
+    }
+
+    /// Breaks if an edit marks a room that does not use the definition, or any volume, as changed.
+    #[test]
+    fn an_edit_touches_only_what_uses_it() {
+        #[derive(Resource, Default)]
+        struct Seen(usize, usize);
+        let mut map = FeatureTimeline::default();
+        let definition = map.apply_feature(Box::new(MapMaterial::of("brick")));
+        assert!(map.rename(definition, "cliff"));
+        map.apply_feature(a_room("cliff"));
+        map.apply_feature(a_room("concrete"));
+        let mut plan = FootprintRoom::new(PointRef::absolute(10.0, 0.0, 10.0), 3.0)
+            .with_surfaces(RoomSurfaces { walls: Some("cliff".into()), ..default() });
+        let corners = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)].map(|(x, z)| plan.add_local_corner(Vec2::new(x, z)));
+        for side in 0..4 {
+            plan.add_line(corners[side], corners[(side + 1) % 4]);
+        }
+        plan.resolve_references(&HashMap::default());
+        assert!(plan.name_region_at(Vec2::new(12.0, 12.0)));
+        map.apply_feature(Box::new(plan));
+        let mut app = app(map);
+        assert_eq!(app.world_mut().query::<&Room>().iter(app.world()).count(), 3);
+        app.init_resource::<Seen>().add_systems(
+            PostUpdate,
+            |rooms: Query<(), Changed<Room>>, surfaces: Query<(), Changed<RoomSurfaces>>, mut seen: ResMut<Seen>| {
+                *seen = Seen(rooms.iter().count(), surfaces.iter().count());
+            },
+        );
+        app.update();
+        redefine(&mut app, definition, bright("brick", 0.5));
+        app.update();
+        let seen = app.world().resource::<Seen>();
+        assert_eq!((seen.0, seen.1), (0, 2));
     }
 
     #[test]

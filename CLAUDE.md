@@ -2471,13 +2471,15 @@ GPU path draws them ([`src/material/library.rs`](src/material/library.rs),
   material, so one shadowing `brick` may be based on `brick`. Values stored on a consumer do not
   count, and its parameter fields are hidden. The picker offers only those above the feature being
   edited, outlined in orange. `FeatureTimeline::hand_out_materials`, run by `sync_entities` after any
-  change, copies what is defined above each painted feature into its `defined_above`
+  change or a palette edit, copies what each painted feature can draw of the definitions above it into its `defined_above`
   (`RoomSurfaces::defined`, `PathTextureSpec::defined`, not saved), which `Palette::resolve` reads
   first, so an edit repaints and never rebuilds a room. A new feature that draws a material answers
-  `painted`, `painted_mut`, `defined_above` and `defined_above_mut`. Renaming one carries into what is
-  painted with it, and it stays above those in the list.
-- **Not sent to clients.** Materials are pack content like props, but nothing
-  syncs them yet; a client without the file draws that slot as the default.
+  `painted`, `painted_mut`, `defined_above` and `defined_above_mut`. Renaming one carries into what names
+  it below, a trigger's kept materials (`kept_materials_mut`) included, and it stays above what is painted
+  with it, through a role too. A role's own material is the palette's, not the feature's, so renaming a
+  definition that shadowed one stops the shadowing.
+- **Sent to clients by name.** The manifest lists every material a map is painted with (see "The
+  server's files reach its clients"); a client still without the file draws that slot as the default.
 
 ## Decals
 

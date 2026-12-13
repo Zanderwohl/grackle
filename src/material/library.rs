@@ -240,6 +240,16 @@ impl MaterialLibrary {
         true
     }
 
+    /// Takes out of the queue what needs no bake: an expression changed on a parameter that already
+    /// varies.
+    fn draw_queued(&mut self, standard: &mut Assets<LitMaterial>) {
+        for name in std::mem::take(&mut self.queue) {
+            if !self.draw_from_sheet(name.clone(), standard) {
+                self.queue.push_back(name);
+            }
+        }
+    }
+
     /// Frees its bake too, unless another entry draws from it.
     fn drop_entry(&mut self, name: &MaterialRef, baked: &mut BakedTextures, standard: &mut Assets<LitMaterial>) {
         let Some(Some(entry)) = self.entries.remove(name) else { return };
@@ -445,18 +455,14 @@ pub fn run_bakes(
     if library.baking.is_none() && library.queue.is_empty() {
         return;
     }
+    library.draw_queued(&mut standard);
     if let Some((_, task)) = &mut library.baking {
         let Some(done) = future::block_on(future::poll_once(task)) else { return };
         library.baking = None;
         library.finish(done, &mut baked, &mut standard);
     }
-    // An expression changed on a parameter that already varies needs no bake.
-    while let Some(name) = library.queue.pop_front() {
-        if !library.draw_from_sheet(name.clone(), &mut standard) {
-            library.queue.push_front(name);
-            break;
-        }
-    }
+    // Again, for what the bake that just landed can draw.
+    library.draw_queued(&mut standard);
     if library.baker.is_none() {
         library.baker = device.baker().map(|baker| {
             let mapper = MaterialMapper::new(&baker.ctx().device);
@@ -667,6 +673,11 @@ mod tests {
         let uniform = |name| standard.get(&library.get(name).unwrap().material).unwrap().extension.varied;
         assert_eq!(uniform(&a).shape, UVec4::new(1, 5, 0, 0));
         assert_ne!(uniform(&a), uniform(&b));
+        let c = varied("brightness", "z");
+        library.queue.extend([MaterialRef::named("not_baked"), c.clone()]);
+        library.draw_queued(&mut standard);
+        assert_eq!(library.queue, [MaterialRef::named("not_baked")], "one needing a bake holds back no other");
+        library.drop_entry(&c, &mut baked, &mut standard);
         library.drop_entry(&a, &mut baked, &mut standard);
         assert_eq!(library.sheets.len(), 1);
         library.drop_entry(&b, &mut baked, &mut standard);

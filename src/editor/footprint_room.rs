@@ -558,8 +558,8 @@ impl FootprintRoom {
             };
             let mut child = commands.entity(child);
             match fill {
-                Fill::Solid => child.insert(Block(room.clone())),
-                Fill::Air => child.insert(room.clone()),
+                Fill::Solid => insert_if_changed(&mut child, Block(room.clone())),
+                Fill::Air => insert_if_changed(&mut child, room.clone()),
             };
             insert_if_changed(&mut child, self.surfaces.clone());
         }

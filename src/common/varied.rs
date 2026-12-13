@@ -17,6 +17,8 @@ pub const MOST_AXES: usize = 2;
 const MOST_OPS: usize = 64;
 /// `varied.wesl`'s `STACK`.
 const STACK: usize = 16;
+/// `varied.wesl`'s, which stands for infinity.
+const ENDLESS: f32 = 1.0e30;
 /// Two ops to a vector.
 const CODE: usize = MOST_AXES * MOST_OPS / 2;
 
@@ -194,7 +196,7 @@ impl VariedUniform {
 /// The op's number in `varied.wesl`, and its operand.
 fn encoded(op: ScalarOp) -> (u32, u32) {
     match op {
-        ScalarOp::Push(n) => (0, (n as f32).to_bits()),
+        ScalarOp::Push(n) => (0, (n as f32).clamp(-ENDLESS, ENDLESS).to_bits()),
         ScalarOp::Input(slot) => (1, slot as u32),
         ScalarOp::Neg => (2, 0),
         ScalarOp::Not => (3, 0),
@@ -307,6 +309,14 @@ mod tests {
             "hypot(x, z)", "radians(y * 40)", "degrees(y / 40)", "step(1, y)", "min(x, y, z)", "max(x, y, z)", "max(y)",
             "clamp(y, -1, 1)", "lerp(x, y, 0.25)", "inverse_lerp(-3, 5, y)", "smoothstep(-2, 4, y)",
             "if y > 0 then sqrt(y) else 0", "1 + 0.3 * sin(y * 40) * cos(x * 10 + z * 25)", "sqrt(-1 - y * y)",
+            // A NaN or an infinity partway through.
+            "min(sqrt(y), 1)", "min(1, sqrt(y))", "max(sqrt(y), 0)", "max(0, sqrt(y))", "clamp(sqrt(y), 0.25, 1)",
+            "max(ln(y), -2)", "min(1 / y, 3)", "max(-1 / y, 3)", "1 / (1 / y)", "0 * sqrt(y)", "0 * (1 / y)",
+            "if sqrt(y) > 0 then 1 else 2", "if sqrt(y) != sqrt(y) then 1 else 2", "if sqrt(y) <= 5 then 1 else 2",
+            "if 1 / y == 1 / y then 1 else 2", "sqrt(y) ^ 0", "1 ^ sqrt(y)", "0.5 ^ (1 / y)", "(1 / y) ^ -1", "exp(-1 / abs(y))",
+            "min(exp(y * 100), 4)", "atan(1 / y)", "atan2(1 / abs(y), x)", "hypot(1 / y, sqrt(y))",
+            "step(sqrt(y), 1)", "smoothstep(0, sqrt(y), 1)", "sign(-1 / abs(y))", "5 % (1 / y)", "lerp(0, 1 / y, 0)",
+            "sin(1 / y) + 1", "1 / y - 1 / y", "round(y / 0)", "min(1 / abs(y), y) + 1", "max(1 / abs(y), y)",
         ];
         let points: Vec<Vec3> = [-7.25f32, -2.0, -0.5, 0.0, 0.3, 1.0, 2.5, 6.0]
             .into_iter()
