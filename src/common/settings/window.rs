@@ -507,6 +507,7 @@ impl SettingsWindow {
             });
             ui.end_row();
         });
+        ui.checkbox(&mut self.draft.use_bsp_culling, get!("settings.developer.use_bsp_culling"));
         ui.add_space(15.0);
         ui.heading(get!("settings.developer.scrolling"));
         ui.add_space(5.0);

@@ -101,6 +101,7 @@ pub fn describe(path: &LogicalPath, bytes: &[u8]) -> Result<Described, String> {
         | ResourceKind::Music
         | ResourceKind::Attribution
         | ResourceKind::Lightmap
+        | ResourceKind::Cells
         | ResourceKind::Postcard => Ok(Described::default()),
         ResourceKind::Prop => {
             let doc = crate::prop::document::parse(text()?).map_err(|e| e.to_string())?;

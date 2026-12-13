@@ -12,6 +12,7 @@ use bevy::shader::ShaderRef;
 use crate::common::app_mode::AppMode;
 use crate::common::camera_filter::{in_force, CameraFilter};
 use crate::common::{render_layers, world_surface};
+use crate::game::cell_culling::{CulledWithParent, PartTheSlots, SlotPiece};
 use crate::game::decal::PaintedOn;
 use crate::game::forward_camera::ForwardCamera;
 use crate::game::player::PlayerCamera;
@@ -28,7 +29,7 @@ impl Plugin for WireframePlugin {
         app.add_plugins(MaterialPlugin::<WireframeMaterial>::default())
             .add_systems(Startup, warm_up_the_wires)
             // After every bake, so a wall rebuilt this frame is never drawn solid.
-            .add_systems(PostUpdate, (draw_the_wires, blacken_the_view).before(VisibilitySystems::VisibilityPropagate));
+            .add_systems(PostUpdate, (draw_the_wires.after(PartTheSlots), blacken_the_view).before(VisibilitySystems::VisibilityPropagate).before(bevy::asset::AssetEventSystems));
     }
 }
 
@@ -49,10 +50,14 @@ impl Material for WireframeMaterial {
     }
 }
 
-/// A child of its [`BakedRoomGeometry`], so rebaking the room despawns it.
+/// A child of its [`RoomSlotMesh`], so it goes and is culled with the wall.
 #[derive(Component)]
-#[require(Unreplayed)]
+#[require(Unreplayed, CulledWithParent)]
 struct Wires;
+
+/// On a [`RoomSlotMesh`] whose [`Wires`] stand.
+#[derive(Component)]
+struct Wired;
 
 /// Both ends of the line are one point, so nothing is rasterized.
 fn warm_up_the_wires(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<WireframeMaterial>>) {
@@ -72,15 +77,16 @@ type OnTheWalls = Or<(With<RoomSlotMesh>, With<PaintedOn>)>;
 
 /// Hides walls by putting them on no render layer. A kill cam replays recorded `Visibility`, so
 /// walls hidden that way would stay hidden when the filter changes during one.
-
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn draw_the_wires(
     mut commands: Commands,
     filter: Res<CameraFilter>,
     mode: Res<State<AppMode>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<WireframeMaterial>>,
-    bakes: Query<(Entity, Ref<BakedRoomGeometry>)>,
-    wires: Query<Entity, With<Wires>>,
+    bakes: Query<&BakedRoomGeometry>,
+    bare: Query<(Entity, &ChildOf, &RoomSlotMesh, Option<&SlotPiece>), Without<Wired>>,
+    wires: Query<(Entity, &ChildOf), With<Wires>>,
     solid: Query<Entity, (OnTheWalls, Without<RenderLayers>)>,
     hidden: Query<Entity, (OnTheWalls, With<RenderLayers>)>,
     mut material: Local<Option<Handle<WireframeMaterial>>>,
@@ -94,21 +100,24 @@ fn draw_the_wires(
         for wall in &hidden {
             commands.entity(wall).remove::<RenderLayers>();
         }
-        for wires in &wires {
+        for (wires, wall) in &wires {
             commands.entity(wires).despawn();
+            commands.entity(wall.parent()).remove::<Wired>();
         }
     } else {
         for wall in &solid {
             commands.entity(wall).insert(RenderLayers::none());
         }
         let material = material.get_or_insert_with(|| materials.add(WireframeMaterial {}));
-        for (bake, baked) in &bakes {
-            if (*up && !baked.is_changed()) || baked.faces.is_empty() {
-                continue;
-            }
-            commands.entity(bake).with_child((
+        for (wall, room, slot, piece) in &bare {
+            let Ok(baked) = bakes.get(room.parent()) else { continue };
+            let faces: Vec<usize> = match piece {
+                Some(piece) => piece.faces.clone(),
+                None => world_surface::faces_of_slot(&baked.faces, slot.slot).collect(),
+            };
+            commands.entity(wall).insert(Wired).with_child((
                 Wires,
-                Mesh3d(meshes.add(world_surface::wire_mesh(&baked.faces))),
+                Mesh3d(meshes.add(world_surface::wire_mesh(faces.iter().map(|&index| &baked.faces[index])))),
                 MeshMaterial3d(material.clone()),
                 NotShadowCaster,
             ));
@@ -188,6 +197,27 @@ mod tests {
 
         set(&mut app, CameraFilter::Wireframe);
         assert_eq!(state(&mut app), (1, false));
+    }
+
+    /// Breaks if the lines of a wall that is culled are drawn, or the reverse.
+    #[test]
+    fn the_wires_are_culled_with_their_walls() {
+        use crate::game::cell_culling::tests::{self as culling, NEAR};
+        let mut app = culling::app(|app| {
+            app.add_plugins(bevy::state::app::StatesPlugin)
+                .init_asset::<WireframeMaterial>()
+                .insert_state(AppMode::Play)
+                .insert_resource(CameraFilter::Wireframe)
+                .add_systems(PostUpdate, draw_the_wires.after(PartTheSlots));
+        });
+        let left = culling::seen_by(&mut app, PlayerCamera, NEAR);
+        let walls = app.world_mut().query_filtered::<(), With<RoomSlotMesh>>().iter(app.world()).count();
+        let mut wires = app.world_mut().query_filtered::<(Entity, &ChildOf), With<Wires>>();
+        let (shown, hidden): (Vec<_>, Vec<_>) = wires.iter(app.world()).partition(|(wires, _)| left.contains(wires));
+        assert!(!shown.is_empty() && !hidden.is_empty());
+        assert!(shown.iter().all(|(_, wall)| left.contains(&wall.parent())));
+        assert!(hidden.iter().all(|(_, wall)| !left.contains(&wall.parent())));
+        assert_eq!(shown.len() + hidden.len(), walls, "a wall has no wires, or two");
     }
 
     /// Breaks if the replay moves the lines or the walls out of sight when the filter changes

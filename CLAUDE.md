@@ -290,10 +290,11 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/unlock/` | The crate-drop prototype. Orthogonal — see above. |
 | `src/bin/` | `grackle_server` (the dedicated server; `grackle` stays `default-run`), `ensure_lang` (fills missing translation keys), `new_map_template` (writes the new-map, arena, cloister, waterworks and showcase blueprints), `map_stats` (bakes a blueprint's nav graph headless and prints its statistics and top-down charts of each field), `decal_images` (rasterizes the default pack's decal SVGs), `bake_body_clips` (seeds a pack's body animations from the pose functions they replace, and writes the clips `seed::WRITTEN` generates key by key), `default_materials` (writes the default pack's materials), `crate_drop`. |
 | `deploy/` | The dedicated server's `Dockerfile`, a `compose.yaml` running two servers from one `assets/`, and the example `server-config.toml`. |
+| `crates/map_cells/` | The BSP tree over the map's walls and which of its cells see which; math only, compiled optimized in every profile. |
 | `scripts/` | `encode_sounds.sh` (encodes every pack's sounds to Ogg Vorbis; see [documentation/sounds.md](documentation/sounds.md)). |
 | `assets/default/` | The default pack: `lang/`, `blueprints/`, `servers/` (example `--server-config` files), `images/backgrounds/title/` (main-menu backgrounds). |
 | `assets/user/` | The user pack: gitignored, made at startup with `blueprints/`, `props/` and `images/backgrounds/title/`, last in `default_packs()` so it overrides the shipped one. A new map or prop is saved here unless the document already has a folder. Also holds `settings.toml`, the player settings, `shortcuts.toml`, `server.toml` (the Server tab), `recent.toml` (the File menu's Recent lists) and `stats.toml`: this machine's player's running totals (deaths, frags, assists, healing, points, seconds seated, matches joined and completed) under `[{profile}.lifetime]` and `[{profile}.maps.{name}.{hash}]`, profile 0 being the usual player, added to as each match ends or is left ([`src/game/career.rs`](src/game/career.rs), the app binary only). |
-| `cache/` | Gitignored, in the write folder (the working directory unless `--write-dir` or `GRACKLE_WRITE_DIR` names another; [`src/common/write_dir.rs`](src/common/write_dir.rs), which `logs/` and `downloads/` follow too), derived from the packs and maps: `thumbnails/{pack}/props/{name}.png`, `nav/{hash}.bin`, `lightmap/{hash}.bin`, `postcards/{pack}/{map}/*.png`, `rounds/{pack}/{map}/*.jsonl`, `trash/{kind}/` (deleted pack files, kept 30 days). What is about one pack file is filed under its pack and name ([`src/common/cache_path.rs`](src/common/cache_path.rs)); a file in no pack under `_no_pack/`, and a map with no file under `_no_pack/untitled` (its postcards in `_no_pack/untitled_{hash}`, so two unsaved maps keep a set each). Safe to delete, though the trash is the only copy of what is in it. |
+| `cache/` | Gitignored, in the write folder (the working directory unless `--write-dir` or `GRACKLE_WRITE_DIR` names another; [`src/common/write_dir.rs`](src/common/write_dir.rs), which `logs/` and `downloads/` follow too), derived from the packs and maps: `thumbnails/{pack}/props/{name}.png`, `nav/{hash}.bin`, `lightmap/{hash}.bin`, `cells/{hash}.bin`, `postcards/{pack}/{map}/*.png`, `rounds/{pack}/{map}/*.jsonl`, `trash/{kind}/` (deleted pack files, kept 30 days). What is about one pack file is filed under its pack and name ([`src/common/cache_path.rs`](src/common/cache_path.rs)); a file in no pack under `_no_pack/`, and a map with no file under `_no_pack/untitled` (its postcards in `_no_pack/untitled_{hash}`, so two unsaved maps keep a set each). Safe to delete, though the trash is the only copy of what is in it. |
 | `downloads/` | Gitignored: what servers sent, `objects/{ab}/{rest of hash}.{ext}`, and a record per connection in `sessions/{server}/{started}.toml` listing its rounds' maps and every object it used; never a pack (see "Naming pack files across machines"). Pruned at startup. |
 | `logs/` | Gitignored: the log's file drain, one file per launch, and the Bakes panel's ECS dumps (`grackle_ecsdump_{stamp}.txt`, whose path the panel shows as a link that selects the file in the file manager), all deleted after the days set in Settings → Developer. |
 | `screenshots/` | Gitignored, made at startup: `F12` saves the window as drawn, HUD and egui included, as `{date}_{time}_{millisecond}.png` ([`src/common/screenshot.rs`](src/common/screenshot.rs)). |
@@ -2645,6 +2646,18 @@ plugins also stand alone in tests. **Not a `DirectionalLight`**: Bevy applies on
 draws whatever the mesh's render layers, so it lit every wall unshadowed and
 washed the lightmaps out.
 
+**The BSP bake** ([`src/tool/cell_bake.rs`](src/tool/cell_bake.rs), `crates/map_cells`,
+[documentation/cell-culling.md](documentation/cell-culling.md)) divides the map's air into convex
+cells and works out which see which, so the play camera and the forward camera leave out the walls
+no line from them reaches ([`src/game/cell_culling.rs`](src/game/cell_culling.rs)). It has its own
+checkbox in the Bakes panel, is keyed by the volumes alone in `cache/cells/`, is sent to clients as
+the lightmap is, and **nothing waits for it**: without it, or with Settings → Developer → **Use BSP
+tree culling** off, everything is drawn. A slot's walls are parted into a `RoomSlotMesh` per set of
+cells that sees them (`SlotPiece`, `SeenFrom`), so **a room may have several children of one slot**,
+and code that stands up or dresses a slot must not assume one. Culling edits the camera's
+`VisibleEntities` after `CheckVisibility`, never an entity's visibility, since other cameras draw the
+same meshes. Only walls, stairs and paint are culled. The server app uses none of it yet.
+
 **Postcards are the last bake** ([`src/tool/postcard_bake.rs`](src/tool/postcard_bake.rs)):
 photographs of the map rendered at 1152×768 whatever the window's size and halved to 576×384 — the size a card prints its picture at, so nothing resamples it again — with no HUD, one through each
 spectator camera at its own vertical field of view and one orthographic from straight above, turned
@@ -4233,7 +4246,7 @@ tick whatever the host's window is doing. The roles split by `World`:
   ([`src/common/host_commands.rs`](src/common/host_commands.rs), [`src/server/commands.rs`](src/server/commands.rs)),
   client-to-server messages believed only from the `HostLink`: the map's blueprint text
   (`HostMap`, sent outside Play by byte comparison, and always before a `Play`), `Play` and
-  `EndRound`, the Server tab's settings and listing, the sun bake's hash, every path's draped line
+  `EndRound`, the Server tab's settings and listing, the sun bake's and the BSP bake's hashes, every path's draped line
   (the server bakes no rooms to drape onto), `BakesLanded`, the printed postcards and `Close`.
   Only the last mode request in a server frame counts. The server mounts
   a kept map's lock from `HostMap`'s file path, as the window does. The server is built from a `ServerSetup` the window gathers when hosting starts
@@ -4388,15 +4401,16 @@ the objects it used, and what no record younger than Settings → Developer → 
 **The server's files reach its clients** (stage 3,
 [`resource::sync`](src/common/resource/sync.rs)): the authority rebuilds a
 `Manifest` — the closure of the live map, which is walked but not sent, plus the
-map each round started on, the sun bake standing, as `lightmap/{hash}.bin`, and
+map each round started on, the sun bake standing, as `lightmap/{hash}.bin`, the BSP bake
+standing, as `cells/{hash}.bin`, and
 the printed postcards, as `postcards/{slot}_{hash}.png` — when what the map names,
-a saved prop, the catalog, a round, the sun bake or the postcards change, and sends it on connect and on change. A client compares it with its
+a saved prop, the catalog, a round, either bake or the postcards change, and sends it on connect and on change. A client compares it with its
 store and its own packs (by size, then hash; a local file with the same bytes
 is copied into the store), sends a `Want` naming only the hashes it lacks,
 takes `Chunk`s and, once every file is stored,
 mounts the session pack and writes `PacksChanged`, on which each loader reads
 again, the prop cache and the material library forget what they baked, and a
-lightmap goes where the sun bake looks. Each round's map is kept and listed in
+lightmap and the cells go where their bakes look. Each round's map is kept and listed in
 `downloads/sessions/{server}/{started}.toml`. Not being a client any more
 unmounts it. Client-to-server messages carry hashes only, and a `Want` is
 answered only for hashes in the current manifest. `Fetch` is the client's

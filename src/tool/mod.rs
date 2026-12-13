@@ -45,6 +45,7 @@ pub mod stairs_drag;
 pub mod movement;
 pub mod bakes;
 pub mod bake_job;
+pub mod cell_bake;
 pub mod sun_bake;
 pub mod postcard_bake;
 pub mod nav_bake;
@@ -66,6 +67,7 @@ impl Plugin for ToolPlugin {
             .init_state::<Tools>()
             .add_plugins(ShowPlugin)
             .add_plugins(BakePlugin)
+            .add_plugins(cell_bake::CellBakePlugin)
             .add_plugins(sun_bake::SunBakePlugin)
             .add_plugins(nav_bake::NavBakePlugin)
             .add_plugins(nav_overlay::NavOverlayPlugin)

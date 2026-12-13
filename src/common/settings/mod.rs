@@ -33,6 +33,8 @@ pub struct Settings {
     pub wheel_speed: u32,
     /// Percent. As `wheel_speed`, for whatever reports its scrolling in pixels.
     pub trackpad_speed: u32,
+    /// Leave out the walls the BSP bake says no line from the view reaches.
+    pub use_bsp_culling: bool,
 }
 
 impl Default for Settings {
@@ -45,6 +47,7 @@ impl Default for Settings {
             camera_filter: CameraFilter::None,
             wheel_speed: DEFAULT_SCROLL_SPEED,
             trackpad_speed: DEFAULT_SCROLL_SPEED,
+            use_bsp_culling: true,
         }
     }
 }
@@ -136,6 +139,7 @@ mod tests {
             camera_filter: CameraFilter::Normal,
             wheel_speed: 150,
             trackpad_speed: 50,
+            use_bsp_culling: false,
         };
         let text = toml::to_string_pretty(&settings).unwrap();
         assert_eq!(toml::from_str::<Settings>(&text).unwrap(), settings);

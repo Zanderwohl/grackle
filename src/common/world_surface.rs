@@ -231,7 +231,7 @@ pub fn mesh(faces: &[Face], grain: Option<&Grain>, lightmap_uv: impl Fn(usize, V
 }
 
 /// The edges of [`mesh`]'s triangles, with shared edges drawn once.
-pub fn wire_mesh(faces: &[Face]) -> Mesh {
+pub fn wire_mesh<'a>(faces: impl IntoIterator<Item = &'a Face>) -> Mesh {
     let mut drawn = HashSet::new();
     let mut positions: Vec<[f32; 3]> = Vec::new();
     let mut edge = |a: Vec3, b: Vec3| {
@@ -279,14 +279,28 @@ pub fn world_uv(normal: Vec3, point: Vec3) -> [f32; 2] {
 /// every one opened up by a neighbor — is left out. `UV_1` is into one
 /// [`Atlas`] of all of `faces`, which every slot shares.
 pub fn slot_meshes(faces: &[Face], grain: Option<&Grain>) -> Vec<(RoomSlot, Mesh)> {
-    let atlas = Atlas::of(faces);
-    RoomSlot::ALL
+    let slots: Vec<(RoomSlot, Vec<usize>)> = RoomSlot::ALL
         .into_iter()
-        .filter_map(|slot| {
-            let mine: Vec<usize> =
-                (0..faces.len()).filter(|&index| RoomSlot::of(faces[index].plane.normal) == slot).collect();
+        .map(|slot| (slot, faces_of_slot(faces, slot).collect()))
+        .filter(|(_, mine): &(_, Vec<usize>)| !mine.is_empty())
+        .collect();
+    let meshes = piece_meshes(faces, grain, slots.iter().map(|(_, mine)| mine.as_slice()));
+    slots.iter().map(|(slot, _)| *slot).zip(meshes).collect()
+}
+
+pub fn faces_of_slot(faces: &[Face], slot: RoomSlot) -> impl Iterator<Item = usize> {
+    (0..faces.len()).filter(move |&index| RoomSlot::of(faces[index].plane.normal) == slot)
+}
+
+/// [`mesh`] once per piece, each a list of indices into `faces`. All share the [`Atlas`] of the
+/// whole of `faces`, so one lightmap serves them.
+pub fn piece_meshes<'a>(faces: &[Face], grain: Option<&Grain>, pieces: impl IntoIterator<Item = &'a [usize]>) -> Vec<Mesh> {
+    let atlas = Atlas::of(faces);
+    pieces
+        .into_iter()
+        .map(|mine| {
             let shown: Vec<Face> = mine.iter().map(|&index| faces[index].clone()).collect();
-            (!mine.is_empty()).then(|| (slot, mesh(&shown, grain, |index, point| atlas.uv(mine[index], point))))
+            mesh(&shown, grain, |index, point| atlas.uv(mine[index], point))
         })
         .collect()
 }

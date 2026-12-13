@@ -63,6 +63,7 @@ pub mod flame;
 pub mod flinch;
 pub mod forward_camera;
 pub mod camera_filter;
+pub mod cell_culling;
 pub mod histogram;
 pub mod hitscan;
 pub mod melee;

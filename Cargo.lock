@@ -4854,6 +4854,7 @@ dependencies = [
  "image",
  "lazy_static",
  "lightyear",
+ "map_cells",
  "objc2 0.6.4",
  "objc2-app-kit 0.3.1",
  "pollster",
@@ -6769,6 +6770,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a1b95cd5421ec55b445b5ae102f5ea0e768de1f82bd3001e11f426c269c3aea"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "map_cells"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
 ]
 
 [[package]]
