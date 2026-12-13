@@ -25,7 +25,7 @@ use std::hash::{Hash, Hasher};
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
-use bevy::pbr::Lightmap;
+use bevy::mesh::MeshTag;
 use std::time::Duration;
 
 use bevy::platform::time::Instant;
@@ -33,7 +33,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
 use crate::common::air_light::{AirBake, AirLight};
-use crate::common::air_lit::LitMaterial;
+use crate::common::air_lit::{retag, LitMaterial};
 use crate::common::app_mode::AppMode;
 use crate::common::lightmap::{self, daylight, Atlas, LightmapBake, TexelSample};
 use crate::common::sky_light::{self, SkyLightQueue, SkyLightRequest};
@@ -106,13 +106,6 @@ impl Default for SunBake {
 }
 
 impl SunBake {
-    /// The light standing for `room`, if it is for the layout `faces_hash` charts.
-    pub fn light_for(&self, room: Entity, faces_hash: u64) -> Option<&Handle<Image>> {
-        if self.skips_the_bake() {
-            return None;
-        }
-        self.lit.get(&room).filter(|light| light.faces_hash == faces_hash).map(|light| &light.image)
-    }
 
     pub fn auto(&self) -> bool {
         self.bake.auto()
@@ -199,7 +192,7 @@ impl SunBake {
     }
 
     /// A bake off the CPU: on to the sky pass where there is one, else landed as it is.
-    fn finished(&mut self, baked: BakedSun, queue: Option<&mut SkyLightQueue>, images: &mut Assets<Image>) {
+    fn finished(&mut self, baked: BakedSun, queue: Option<&mut SkyLightQueue>) {
         let hash = self.bake.baked().unwrap_or_default();
         match (queue, &baked.sky_pass) {
             (Some(queue), Some(inputs)) => {
@@ -209,16 +202,16 @@ impl SunBake {
                 queue.progress = (0, sky_light::DIRECTIONS);
                 self.waiting = Some(WaitingForSky { hash, baked });
             }
-            _ => self.landed(hash, baked, images),
+            _ => self.landed(hash, baked),
         }
     }
 
     /// Lands the bake waiting for sky light once the pass has answered for it.
-    fn take_the_sky(&mut self, queue: Option<&mut SkyLightQueue>, images: &mut Assets<Image>) {
+    fn take_the_sky(&mut self, queue: Option<&mut SkyLightQueue>) {
         let Some(queue) = queue else {
             // The pass went away: land what there is.
             if let Some(waiting) = self.waiting.take() {
-                self.landed(waiting.hash, waiting.baked, images);
+                self.landed(waiting.hash, waiting.baked);
             }
             return;
         };
@@ -238,39 +231,29 @@ impl SunBake {
             }
             from += count;
         }
-        self.landed(waiting.hash, waiting.baked, images);
+        self.landed(waiting.hash, waiting.baked);
     }
 
-    /// Lands every room of a bake, as one replacement for the whole map's light. A room whose
-    /// layout is the one already lit is written into the same image, so its `Lightmap` never
-    /// changes: Bevy reads a new handle only by a removal and an insertion, a frame unlit.
-    fn land(&mut self, baked: BakedSun, images: &mut Assets<Image>) {
+    /// Lands every room of a bake, as one replacement for the whole map's light.
+    fn land(&mut self, baked: BakedSun) {
         self.generation += 1;
         self.air = baked.air;
         for room in baked.rooms {
-            let new = lightmap_image(room.atlas.size, &room.light);
-            let image = match self.lit.get(&room.room).filter(|old| old.faces_hash == room.faces_hash) {
-                Some(old) if images.insert(&old.image, new.clone()).is_ok() => old.image.clone(),
-                _ => images.add(new),
-            };
-            self.lit.insert(
-                room.room,
-                RoomLight { faces_hash: room.faces_hash, atlas: room.atlas, light: room.light, image },
-            );
+            self.lit.insert(room.room, RoomLight { faces_hash: room.faces_hash, atlas: room.atlas, light: room.light });
         }
     }
 
     /// Writes a finished bake to disk, then lands it.
-    fn landed(&mut self, hash: u64, baked: BakedSun, images: &mut Assets<Image>) {
+    fn landed(&mut self, hash: u64, baked: BakedSun) {
         if self.use_disk && baked.sky_pass.is_some() {
             let rooms = baked.rooms.iter().map(|room| CachedRoom { faces_hash: room.faces_hash, light: room.light.clone() });
             bake_cache::write(CACHE_FOLDER, hash, CachedSun { rooms: rooms.collect(), air: baked.air.to_list() });
         }
-        self.land(baked, images);
+        self.land(baked);
     }
 
     /// Lands the light of `snapshot` from disk, if it was written there. Looked for once per hash.
-    fn take_from_cache(&mut self, snapshot: &Snapshot, bakes: &Query<(Entity, &BakedRoomGeometry)>, images: &mut Assets<Image>) {
+    fn take_from_cache(&mut self, snapshot: &Snapshot, bakes: &Query<(Entity, &BakedRoomGeometry)>) {
         if !self.use_disk || self.bake.baked() == Some(snapshot.hash) || self.looked_up == Some(snapshot.hash) {
             return;
         }
@@ -282,7 +265,7 @@ impl SunBake {
         };
         info!("Read sunlight for {} room(s) from the cache", baked.rooms.len());
         self.bake.adopt(snapshot.hash);
-        self.land(baked, images);
+        self.land(baked);
     }
 
     #[cfg(test)]
@@ -331,9 +314,9 @@ pub struct ClearSunlight;
 struct RoomLight {
     faces_hash: u64,
     atlas: Atlas,
-    /// Kept so an edit can carry it over without baking.
+    /// Row by row from the top of the atlas. Kept so an edit can carry it over without baking,
+    /// and copied onto the [`LightSheet`].
     light: Vec<Vec3>,
-    image: Handle<Image>,
 }
 
 struct BakedSun {
@@ -613,15 +596,75 @@ impl Job {
     }
 }
 
-/// Half floats: light runs well past 1, and a 32-bit float texture is not filterable everywhere.
-fn lightmap_image(size: UVec2, light: &[Vec3]) -> Image {
-    let data = light
-        .iter()
-        .flat_map(|texel| [texel.x, texel.y, texel.z, 1.0])
-        .flat_map(|channel| half::f16::from_f32(channel).to_le_bytes())
-        .collect();
+/// Every room's light on one texture, which every [`LitMaterial`] binds, and where each room's
+/// atlas is on it. A mesh finds its room's atlas by its `MeshTag` ([`lightmap::sheet_tag`]).
+/// Bevy's own `Lightmap` costs a bind group per entity made again every frame, which on a map
+/// cut into many wall pieces was most of the frame. See documentation/sun.md.
+#[derive(Resource, Default)]
+pub struct LightSheet {
+    pub image: Option<Handle<Image>>,
+    /// Texels each way.
+    pub size: UVec2,
+    /// By room, the layout its light is for and its atlas's corner.
+    corners: HashMap<Entity, (u64, UVec2)>,
+    /// The sun bake's generation and whether it was skipped.
+    built_from: Option<(u64, bool)>,
+    /// Rooms left off for want of room, last warned about.
+    left_off: usize,
+}
+
+impl LightSheet {
+    /// Where `room`'s atlas is, if the light on the sheet is for the layout `faces_hash` charts.
+    pub fn corner(&self, room: Entity, faces_hash: u64) -> Option<UVec2> {
+        self.corners.get(&room).filter(|(hash, _)| *hash == faces_hash).map(|(_, corner)| *corner)
+    }
+
+    /// The material's uniform: texels each way, and 1 in `z` while there is a sheet.
+    pub fn uniform(&self) -> Vec4 {
+        self.size.as_vec2().extend(if self.image.is_some() { 1.0 } else { 0.0 }).extend(0.0)
+    }
+}
+
+fn build_the_light_sheet(state: Res<SunBake>, mut sheet: ResMut<LightSheet>, mut images: ResMut<Assets<Image>>) {
+    let now = (state.generation, state.skips_the_bake());
+    if sheet.built_from == Some(now) {
+        return;
+    }
+    sheet.built_from = Some(now);
+    let rooms: Vec<(&Entity, &RoomLight)> = if now.1 { Vec::new() } else { state.lit.iter().collect() };
+    if rooms.is_empty() {
+        if sheet.image.is_some() || !sheet.corners.is_empty() {
+            sheet.image = None;
+            sheet.size = UVec2::ZERO;
+            sheet.corners.clear();
+        }
+        return;
+    }
+    let packed = lightmap::Sheet::pack(&rooms.iter().map(|(_, light)| light.atlas.size).collect::<Vec<_>>());
+    let left_off = packed.corners.iter().filter(|corner| corner.is_none()).count();
+    if left_off > 0 && left_off != sheet.left_off {
+        warn!("{left_off} room(s) do not fit on the {} texel light sheet, so they are drawn with the ambient", lightmap::SHEET_LIMIT);
+    }
+    sheet.left_off = left_off;
+    // Half floats: light runs well past 1, and a 32-bit float texture is not filterable everywhere.
+    const TEXEL_BYTES: usize = 8;
+    let width = packed.size.x as usize;
+    let mut data = vec![0u8; width * packed.size.y as usize * TEXEL_BYTES];
+    sheet.corners.clear();
+    for ((room, light), corner) in rooms.iter().zip(&packed.corners) {
+        let Some(corner) = corner else { continue };
+        sheet.corners.insert(**room, (light.faces_hash, *corner));
+        let row = light.atlas.size.x as usize;
+        for (j, texels) in light.light.chunks(row).enumerate() {
+            let start = ((corner.y as usize + j) * width + corner.x as usize) * TEXEL_BYTES;
+            let bytes = texels.iter().flat_map(|texel| [texel.x, texel.y, texel.z, 1.0]).flat_map(|channel| half::f16::from_f32(channel).to_le_bytes());
+            for (into, byte) in data[start..start + row * TEXEL_BYTES].iter_mut().zip(bytes) {
+                *into = byte;
+            }
+        }
+    }
     let mut image = Image::new(
-        Extent3d { width: size.x, height: size.y, depth_or_array_layers: 1 },
+        Extent3d { width: packed.size.x, height: packed.size.y, depth_or_array_layers: 1 },
         TextureDimension::D2,
         data,
         TextureFormat::Rgba16Float,
@@ -629,7 +672,8 @@ fn lightmap_image(size: UVec2, light: &[Vec3]) -> Image {
         RenderAssetUsages::RENDER_WORLD,
     );
     image.sampler = ImageSampler::linear();
-    image
+    sheet.image = Some(images.add(image));
+    sheet.size = packed.size;
 }
 
 /// A room rebuilt since its light was baked keeps that light, laid onto its new layout. No rays,
@@ -640,7 +684,6 @@ fn carry_light_over(
     bakes: Query<&BakedRoomGeometry>,
     rooms: Query<(), Or<(With<Room>, With<Block>, With<Stairs>)>>,
     brightness: Res<Brightness>,
-    mut images: ResMut<Assets<Image>>,
     rebaked: Query<(), Changed<BakedRoomGeometry>>,
     mut gone_rooms: RemovedComponents<Room>,
     mut gone_blocks: RemovedComponents<Block>,
@@ -666,8 +709,7 @@ fn carry_light_over(
         }
         let atlas = Atlas::of(&baked.faces);
         let light = atlas.carry_over(&old.atlas, &old.light, brightness.ambient);
-        let image = images.add(lightmap_image(atlas.size, &light));
-        state.lit.insert(baked.room, RoomLight { faces_hash: baked.faces_hash, atlas, light, image });
+        state.lit.insert(baked.room, RoomLight { faces_hash: baked.faces_hash, atlas, light });
         changed = true;
     }
     if changed {
@@ -696,7 +738,6 @@ fn auto_bake_sunlight(
         RemovedComponents<RoomSurfaces>,
         RemovedComponents<Side>,
     ),
-    mut images: ResMut<Assets<Image>>,
     mut queue: Option<ResMut<SkyLightQueue>>,
 ) {
     let state = &mut *state;
@@ -725,9 +766,9 @@ fn auto_bake_sunlight(
     }
     // A bake running when the mode changed still lands, and shows once Sunlight Bake is back.
     if let Some(baked) = state.bake.poll() {
-        state.finished(baked, queue.as_deref_mut(), &mut images);
+        state.finished(baked, queue.as_deref_mut());
     }
-    state.take_the_sky(queue.as_deref_mut(), &mut images);
+    state.take_the_sky(queue.as_deref_mut());
     // Half-rebuilt rooms leave holes for light to come through, so the bake waits for them. While
     // the bake is skipped nothing reads it.
     if inputs_changed && !state.skips_the_bake() {
@@ -744,7 +785,7 @@ fn auto_bake_sunlight(
         Some(snapshot) => snapshot,
         None => Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness, queue.is_some()),
     };
-    state.take_from_cache(&snapshot, &bakes, &mut images);
+    state.take_from_cache(&snapshot, &bakes);
     // The rooms waited for the map to settle before rebuilding, so their part of the wait is
     // counted from the edit, not from the rebuild.
     let changed_at = rooms.last_edit().max(state.painted_at);
@@ -765,17 +806,16 @@ fn bake_sunlight_for_the_round(
     sun: Res<SunPosition>,
     sky: Res<SkyTime>,
     brightness: Res<Brightness>,
-    mut images: ResMut<Assets<Image>>,
     mut queue: Option<ResMut<SkyLightQueue>>,
 ) {
     if state.skips_the_bake() {
         return;
     }
     let snapshot = Snapshot::take(&bakes, &paint, &palette, &sun, *sky, *brightness, queue.is_some());
-    state.take_from_cache(&snapshot, &bakes, &mut images);
+    state.take_from_cache(&snapshot, &bakes);
     // The sky pass takes frames, so a round started on this bake has its sky light a moment later.
     if let Some(baked) = state.bake.for_the_round(snapshot.hash, || snapshot.job(&bakes, &labels)) {
-        state.finished(baked, queue.as_deref_mut(), &mut images);
+        state.finished(baked, queue.as_deref_mut());
     }
 }
 
@@ -783,68 +823,26 @@ fn report_sunlight(state: Res<SunBake>, queue: Option<Res<SkyLightQueue>>, mut p
     bake_job::report(&mut progress, BakeKind::Sunlight, state.status(queue.as_deref()));
 }
 
-/// Every frame, as `paint_rooms` is: a slot takes its room's lightmap while it is drawn with a
-/// `LitMaterial`, the only material here that reads one, and while that light is for the
-/// layout its `UV_1` is. A sky slot never has one.
-#[allow(clippy::type_complexity, clippy::too_many_arguments)]
-fn attach_lightmaps(
+/// Every frame, as `paint_rooms` is: a slot drawn with a `LitMaterial` is tagged with its room's
+/// corner on the [`LightSheet`] while the light there is for the layout its `UV_1` charts.
+#[allow(clippy::type_complexity)]
+fn put_slots_on_the_sheet(
     mut commands: Commands,
-    state: Res<SunBake>,
-    mut slots: Query<(Entity, Ref<ChildOf>, Option<Mut<MeshMaterial3d<LitMaterial>>>, Option<Ref<Lightmap>>), With<RoomSlotMesh>>,
+    sheet: Res<LightSheet>,
+    mut slots: Query<(Entity, Ref<ChildOf>, Option<Ref<MeshMaterial3d<LitMaterial>>>, Option<Mut<MeshTag>>), With<RoomSlotMesh>>,
     bakes: Query<&BakedRoomGeometry>,
     rebaked: Query<(), Changed<BakedRoomGeometry>>,
-    mut unmaterialed: RemovedComponents<MeshMaterial3d<LitMaterial>>,
-    mut unlit: RemovedComponents<Lightmap>,
-    mut seen: Local<Option<u64>>,
 ) {
-    // With nothing it reads changed, only a slot whose own components changed needs looking at.
-    let removed = unmaterialed.read().count() + unlit.read().count() > 0;
-    let everything = removed || !rebaked.is_empty() || *seen != Some(state.generation);
-    *seen = Some(state.generation);
-    for (entity, parent, material, drawn) in &mut slots {
-        if !everything
-            && !parent.is_changed()
-            && material.as_ref().is_none_or(|material| !material.is_changed())
-            && drawn.as_ref().is_none_or(|drawn| !drawn.is_changed())
-        {
+    let everything = sheet.is_changed() || !rebaked.is_empty();
+    for (entity, parent, material, tag) in &mut slots {
+        if !everything && !parent.is_changed() && material.as_ref().is_none_or(|material| !material.is_changed()) {
             continue;
         }
-        let Some(mut material) = material else {
-            if drawn.is_some() {
-                commands.entity(entity).remove::<Lightmap>();
-            }
-            continue;
-        };
-        let wanted = bakes.get(parent.parent()).ok().and_then(|baked| state.light_for(baked.room, baked.faces_hash));
-        keep_lightmap(&mut commands, entity, wanted, drawn.as_deref(), &mut material);
+        let corner = material
+            .and_then(|_| bakes.get(parent.parent()).ok())
+            .and_then(|baked| sheet.corner(baked.room, baked.faces_hash));
+        retag(entity, corner.map(lightmap::sheet_tag), tag, &mut commands);
     }
-}
-
-/// Gives `entity` the lightmap `wanted`, or takes its own away, for anything drawn with a
-/// `LitMaterial` that takes a room's light: wall slots and decal pieces.
-///
-/// Two things about Bevy 0.20 shape this. Adding or removing a `Lightmap` does not re-specialize
-/// the mesh's pipeline, so the bind group and pipeline disagree and wgpu stops the frame; marking
-/// the material changed is what does. And a lightmap's image is only read when the component
-/// first arrives, so a new image is a removal one frame and an insertion the next.
-pub fn keep_lightmap(
-    commands: &mut Commands,
-    entity: Entity,
-    wanted: Option<&Handle<Image>>,
-    drawn: Option<&Lightmap>,
-    material: &mut Mut<MeshMaterial3d<LitMaterial>>,
-) {
-    match (wanted, drawn) {
-        (Some(image), Some(drawn)) if drawn.image == *image => return,
-        (None, None) => return,
-        (Some(image), None) => {
-            commands.entity(entity).insert(Lightmap { image: image.clone(), uv_rect: Rect::new(0.0, 0.0, 1.0, 1.0), bicubic_sampling: false });
-        }
-        (_, Some(_)) => {
-            commands.entity(entity).remove::<Lightmap>();
-        }
-    }
-    material.set_changed();
 }
 
 pub struct SunBakePlugin;
@@ -852,12 +850,13 @@ pub struct SunBakePlugin;
 impl Plugin for SunBakePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SunBake>()
+            .init_resource::<LightSheet>()
             .add_message::<BakeSunlight>()
             .add_message::<ClearSunlight>()
             // Ungated, as the room bake is: the map can change during a round.
             .add_systems(
                 Update,
-                (auto_bake_sunlight, report_sunlight, carry_light_over, attach_lightmaps)
+                (auto_bake_sunlight, report_sunlight, carry_light_over, build_the_light_sheet, put_slots_on_the_sheet)
                     .chain()
                     .after(BakePlugin::auto_bake_rooms),
             )
@@ -909,17 +908,25 @@ mod tests {
         app.update();
     }
 
-    fn lightmaps(app: &App) -> Vec<AssetId<Image>> {
-        app.world().resource::<SunBake>().lit.values().map(|light| light.image.id()).collect()
+    fn lit_rooms(app: &App) -> usize {
+        app.world().resource::<SunBake>().lit.len()
+    }
+
+    fn generation(app: &App) -> u64 {
+        app.world().resource::<SunBake>().generation()
+    }
+
+    fn on_the_sheet(tag: Option<&MeshTag>) -> bool {
+        tag.is_some_and(|tag| tag.value & lightmap::LIGHTMAPPED != 0)
     }
 
     fn light(app: &App) -> Vec<Vec<Vec3>> {
         app.world().resource::<SunBake>().lit.values().map(|light| light.light.clone()).collect()
     }
 
-    /// Slots drawn with a lightmap right now.
+    /// Slots drawn with their room's light off the sheet right now.
     fn lit_slots(app: &mut App) -> usize {
-        app.world_mut().query_filtered::<(), (With<RoomSlotMesh>, With<Lightmap>)>().iter(app.world()).count()
+        app.world_mut().query_filtered::<Option<&MeshTag>, With<RoomSlotMesh>>().iter(app.world()).filter(|tag| on_the_sheet(*tag)).count()
     }
 
     fn the_room(app: &mut App) -> Entity {
@@ -931,20 +938,18 @@ mod tests {
     fn a_second_round_on_an_unchanged_map_reuses_the_light() {
         let mut app = headless();
         enter(&mut app, AppMode::Play);
-        let first = lightmaps(&app);
-        assert_eq!(first.len(), 1, "the round started unlit");
+        assert_eq!(lit_rooms(&app), 1, "the round started unlit");
+        let first = generation(&app);
 
         enter(&mut app, AppMode::Editor);
         enter(&mut app, AppMode::Play);
-        assert_eq!(lightmaps(&app), first, "an unchanged map was baked again");
+        assert_eq!(generation(&app), first, "an unchanged map was baked again");
 
         let before = light(&app);
         enter(&mut app, AppMode::Editor);
         app.world_mut().resource_mut::<SunPosition>().altitude = 20.0;
         enter(&mut app, AppMode::Play);
         assert_ne!(light(&app), before, "the sun moved and the light did not");
-        // Written into the image already drawn, so no slot loses its lightmap to a new handle.
-        assert_eq!(lightmaps(&app), first);
     }
 
     #[test]
@@ -1002,9 +1007,10 @@ mod tests {
         assert!(app.world().resource::<SunBake>().lit.contains_key(&flight), "the flight lost its light");
         let unlit = app
             .world_mut()
-            .query_filtered::<&ChildOf, (With<RoomSlotMesh>, Without<Lightmap>)>()
+            .query_filtered::<(&ChildOf, Option<&MeshTag>), With<RoomSlotMesh>>()
             .iter(app.world())
-            .map(|parent| parent.parent())
+            .filter(|(_, tag)| !on_the_sheet(*tag))
+            .map(|(parent, _)| parent.parent())
             .collect::<Vec<_>>();
         let mut bakes = app.world_mut().query::<&BakedRoomGeometry>();
         assert!(unlit.iter().all(|baked| bakes.get(app.world(), *baked).ok().is_none_or(|baked| baked.room != flight)), "a stair slot is drawn without its lightmap");
@@ -1091,7 +1097,7 @@ mod tests {
         app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Halfbright);
         enter(&mut app, AppMode::Play);
         app.update();
-        assert!(lightmaps(&app).is_empty(), "a round in halfbright was baked");
+        assert_eq!(lit_rooms(&app), 0, "a round in halfbright was baked");
         assert_eq!(lit_slots(&mut app), 0);
         let status = app.world().resource::<BakeProgress>().get(BakeKind::Sunlight).cloned().unwrap();
         assert_eq!(status.state, BakeState::Skipped);
@@ -1100,8 +1106,8 @@ mod tests {
         app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Sunlight);
         enter(&mut app, AppMode::Play);
         app.update();
-        let first = lightmaps(&app);
-        assert_eq!(first.len(), 1, "the round out of halfbright started unlit");
+        assert_eq!(lit_rooms(&app), 1, "the round out of halfbright started unlit");
+        let first = light(&app);
 
         enter(&mut app, AppMode::Editor);
         app.world_mut().resource_mut::<SunBake>().set_mode(LightMode::Halfbright);
@@ -1112,7 +1118,7 @@ mod tests {
         app.update();
         app.update();
         assert!(lit_slots(&mut app) > 0, "the baked light did not come back");
-        assert_eq!(lightmaps(&app), first, "leaving halfbright baked again");
+        assert_eq!(light(&app), first, "leaving halfbright baked again");
     }
 
     /// Moving between the two flat modes bakes nothing, and going back puts the kept light back.
@@ -1121,8 +1127,8 @@ mod tests {
         let mut app = headless();
         enter(&mut app, AppMode::Play);
         app.update();
-        let first = lightmaps(&app);
-        assert_eq!(first.len(), 1);
+        assert_eq!(lit_rooms(&app), 1);
+        let first = light(&app);
 
         enter(&mut app, AppMode::Editor);
         for mode in [LightMode::Fullbright, LightMode::Halfbright] {
@@ -1138,7 +1144,7 @@ mod tests {
         app.update();
         app.update();
         assert!(lit_slots(&mut app) > 0, "the baked light did not come back");
-        assert_eq!(lightmaps(&app), first, "leaving the flat modes baked again");
+        assert_eq!(light(&app), first, "leaving the flat modes baked again");
     }
 
     #[test]
@@ -1182,7 +1188,7 @@ mod tests {
         app.world_mut().write_message(ClearSunlight);
         app.update();
         app.update();
-        assert!(lightmaps(&app).is_empty());
+        assert_eq!(lit_rooms(&app), 0);
         assert_eq!(lit_slots(&mut app), 0);
     }
 }

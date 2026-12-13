@@ -363,7 +363,7 @@ differ from stage 3's by under 0.03% RMS.
 - [x] A `SunMap` resource (image and `SunMapUniform`), bound into every `LitMaterial` by `keep_the_sun_on_lit_materials`
 - [x] `sun_visibility` in WESL: blocker search, then a filter as wide as the penumbra, on a fixed sunflower pattern; outside the bounds is shade
 - [x] `LitMaterial` lights by it; `OpenSky` is removed, and the tag's top bit now means "the map applies"
-- [x] Room slot meshes on `LitMaterial` (`map_lit`, `flags.y`), which reads the lightmap and adds the sun term; the library, the pit, the room bake's plain material, the light filter's white, `paint_rooms` and `attach_lightmaps` follow
+- [x] Room slot meshes on `LitMaterial` (`map_lit`, `flags.y`), which reads the lightmap and adds the sun term; the library, the pit, the room bake's plain material, the light filter's white, `paint_rooms` and `put_slots_on_the_sheet` follow
 - [x] Decals and path textures add the sun term (`DecalMaterial::Lit`, `path_texture::blended`)
 - [x] The sun term is dropped from the lightmap bake (`sun_reaching`, `SUN_RAYS`); bump the lightmap cache's `FORMAT`
 - [x] Fullbright and Halfbright draw no sun term (`flags.x` is 0)

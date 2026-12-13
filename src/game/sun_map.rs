@@ -360,7 +360,6 @@ fn warm_up_the_sun_map(
         WarmUp,
         Mesh3d(meshes.add(wall)),
         MeshMaterial3d(lit.add(crate::common::air_lit::map_lit(StandardMaterial::default()))),
-        bevy::pbr::Lightmap { image: images.add(Image::default()), uv_rect: Rect::new(0.0, 0.0, 1.0, 1.0), bicubic_sampling: false },
         RenderLayers::layer(crate::common::render_layers::WARM_UP),
         NoFrustumCulling,
         NotShadowCaster,

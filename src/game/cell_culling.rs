@@ -12,7 +12,7 @@ use bevy::camera::primitives::Aabb;
 use bevy::camera::visibility::{VisibilitySystems, VisibleEntities};
 use bevy::ecs::entity::EntityHashMap;
 use bevy::light::NotShadowCaster;
-use bevy::pbr::Lightmap;
+use bevy::mesh::MeshTag;
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use map_cells::{CellSet, Cells};
@@ -118,7 +118,7 @@ fn part_the_slots(
         (Option<&SeenFrom>, Has<SlotPiece>),
         Option<&MeshMaterial3d<LitMaterial>>,
         Option<&MeshMaterial3d<SkyMaterial>>,
-        Option<&Lightmap>,
+        Option<&MeshTag>,
         Has<NotShadowCaster>,
     )>,
     children: Query<&Children>,
@@ -161,7 +161,7 @@ fn part_the_slots(
         let grain = stairs.and_then(|stairs| stairs.grain);
         let shown = world_surface::piece_meshes(&geometry.faces, grain.as_ref(), pieces.iter().map(|(_, _, faces)| faces.as_slice()));
         for ((dress, seen, faces), mesh) in pieces.into_iter().zip(shown) {
-            let (_, _, slot, _, lit, sky, lightmap, no_shadow) = dress;
+            let (_, _, slot, _, lit, sky, tag, no_shadow) = dress;
             let mut piece = commands.spawn((
                 RoomSlotMesh { room: slot.room, slot: slot.slot },
                 SlotPiece { faces },
@@ -176,8 +176,9 @@ fn part_the_slots(
             if let Some(sky) = *sky {
                 piece.insert(sky.clone());
             }
-            if let Some(lightmap) = *lightmap {
-                piece.insert(lightmap.clone());
+            // Its place on the light sheet, or it is drawn with the ambient for a frame.
+            if let Some(tag) = *tag {
+                piece.insert(tag.clone());
             }
             if *no_shadow {
                 piece.insert(NotShadowCaster);

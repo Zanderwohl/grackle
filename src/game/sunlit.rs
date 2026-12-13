@@ -20,12 +20,12 @@ use crate::common::render_layers::VIEWMODEL;
 use crate::common::skeleton::rig::Skeleton;
 use crate::common::lightmap::BASE_AMBIENT;
 use crate::common::sky::{Brightness, SunPosition};
-use crate::common::air_lit::{AirMapUniform, LitMaterial, LIT_WHERE_IT_STANDS};
+use crate::common::air_lit::{retag, AirMapUniform, LitMaterial, LIT_WHERE_IT_STANDS};
 use crate::game::projectile::Projectile;
 use crate::game::viewmodel::{ViewmodelArm, ViewmodelPart};
 use crate::game::world_prop::WorldProp;
 use crate::common::sun_map::SunMap;
-use crate::tool::sun_bake::SunBake;
+use crate::tool::sun_bake::{LightSheet, SunBake};
 
 /// The air's light as a texture, and where it is. Built again when the sun bake lands.
 #[derive(Resource, Default, Clone, Debug)]
@@ -89,11 +89,12 @@ fn keep_the_sun_on_lit_materials(
     brightness: Res<Brightness>,
     map: Res<SunMap>,
     air: Res<AirMap>,
+    sheet: Res<LightSheet>,
     mut events: MessageReader<AssetEvent<LitMaterial>>,
     mut materials: ResMut<Assets<LitMaterial>>,
 ) {
     let added = events.read().any(|event| matches!(event, AssetEvent::Added { .. }));
-    if !(added || position.is_changed() || brightness.is_changed() || map.is_changed() || air.is_changed()) {
+    if !(added || position.is_changed() || brightness.is_changed() || map.is_changed() || air.is_changed() || sheet.is_changed()) {
         return;
     }
     // Bevy's diffuse is albedo / π × illuminance and a texel is albedo × value, so × π matches a
@@ -115,6 +116,8 @@ fn keep_the_sun_on_lit_materials(
                 || lit.fine_depth != map.fine_image
                 || lit.air_map != air.uniform
                 || lit.air_light != air.image
+                || lit.light_sheet != sheet.uniform()
+                || lit.light_sheet_image != sheet.image
         })
         .map(|(id, _)| id)
         .collect();
@@ -128,27 +131,9 @@ fn keep_the_sun_on_lit_materials(
             lit.fine_depth = map.fine_image.clone();
             lit.air_map = air.uniform;
             lit.air_light = air.image.clone();
+            lit.light_sheet = sheet.uniform();
+            lit.light_sheet_image = sheet.image.clone();
         }
-    }
-}
-
-/// In place where the mesh already has a tag, so a body walking through changing light costs no
-/// commands. `try_`: a part can be despawned later in the frame its tag was asked for, as a body is
-/// rebuilt or a projectile goes off.
-fn retag(entity: Entity, tag: Option<u32>, current: Option<Mut<MeshTag>>, commands: &mut Commands) {
-    match (tag, current) {
-        (Some(wanted), Some(mut current)) => {
-            if current.value != wanted {
-                current.value = wanted;
-            }
-        }
-        (Some(wanted), None) => {
-            commands.entity(entity).try_insert(MeshTag::new(wanted));
-        }
-        (None, Some(_)) => {
-            commands.entity(entity).try_remove::<MeshTag>();
-        }
-        (None, None) => {}
     }
 }
 
@@ -228,6 +213,7 @@ impl Plugin for SunlitPlugin {
         // Ungated: bodies stand in the editor too.
         app.init_resource::<SunMap>()
             .init_resource::<AirMap>()
+            .init_resource::<LightSheet>()
             .add_systems(
                 Update,
                 (follow_the_map_ambient, build_the_air_map, keep_the_sun_on_lit_materials, light_what_moves)

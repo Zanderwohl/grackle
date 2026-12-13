@@ -1,13 +1,16 @@
 //! The material that the sun map lights: standard, with the sun added where the map says it
 //! reaches. A mesh tagged [`LIT_WHERE_IT_STANDS`] also has its ambient scaled by the air's light
 //! where each pixel is ([`AirMapUniform`]). A mesh with no tag draws as plain standard unless its
-//! material is [`map_lit`], as a wall's is, whose lightmap stands in for the ambient.
+//! material is [`map_lit`], as a wall's is. A mesh tagged
+//! [`LIGHTMAPPED`](crate::common::lightmap::LIGHTMAPPED) reads its light off the light sheet in
+//! place of the ambient.
 //! See documentation/lighting.md.
 //!
 //! A material with a [`Triplanar`] texture samples it on the three planes of the mesh's own space,
 //! blended by the normal, rather than through the mesh's UVs; prop surfaces are drawn this way.
 
 use bevy::asset::embedded_asset;
+use bevy::mesh::MeshTag;
 use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
@@ -62,6 +65,15 @@ pub struct AirLit {
     /// Which parameters differ across the map. Declared in `varied.wesl`.
     #[uniform(116)]
     pub varied: VariedUniform,
+    /// [`crate::tool::sun_bake::LightSheet::uniform`]: texels each way, and 1 in `z` while there
+    /// is a sheet.
+    #[uniform(120)]
+    pub light_sheet: Vec4,
+    /// Every room's light, read through [`AirLit::air_light`]'s sampler, which spares the pipeline
+    /// one of its sixteen. A mesh tagged [`crate::common::lightmap::LIGHTMAPPED`] reads its
+    /// `UV_1` there in place of the ambient.
+    #[texture(121)]
+    pub light_sheet_image: Option<Handle<Image>>,
     /// The material's maps at each level of those parameters, read through the mesh's UVs and
     /// [`AirLit::triplanar_color`]'s sampler, which spares the pipeline one of its sixteen.
     #[texture(117, dimension = "2d_array")]
@@ -74,6 +86,26 @@ pub struct AirLit {
 
 /// A `MeshTag` bit: lit by the sun map and by the air where it stands.
 pub const LIT_WHERE_IT_STANDS: u32 = 1 << 31;
+
+/// In place where the mesh already has a tag, so a body walking through changing light costs no
+/// commands. `try_`: a part can be despawned later in the frame its tag was asked for, as a body is
+/// rebuilt or a projectile goes off.
+pub fn retag(entity: Entity, tag: Option<u32>, current: Option<Mut<MeshTag>>, commands: &mut Commands) {
+    match (tag, current) {
+        (Some(wanted), Some(mut current)) => {
+            if current.value != wanted {
+                current.value = wanted;
+            }
+        }
+        (Some(wanted), None) => {
+            commands.entity(entity).try_insert(MeshTag::new(wanted));
+        }
+        (None, Some(_)) => {
+            commands.entity(entity).try_remove::<MeshTag>();
+        }
+        (None, None) => {}
+    }
+}
 
 /// Where the air's light is in the world.
 #[derive(Clone, Copy, Debug, Default, PartialEq, ShaderType, Reflect)]

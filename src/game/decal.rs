@@ -13,7 +13,7 @@ use bevy::asset::RenderAssetUsages;
 use bevy::image::{CompressedImageFormats, ImageSampler, ImageSamplerDescriptor, ImageType};
 use bevy::light::NotShadowCaster;
 use bevy::mesh::VertexAttributeValues;
-use bevy::pbr::Lightmap;
+use bevy::mesh::MeshTag;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
@@ -32,7 +32,9 @@ use crate::game::ragdoll::{GibImpact, GIB_SPLAT_SPEED};
 use crate::tool::bakes::BakedRoomGeometry;
 use crate::tool::room::{RoomSlot, RoomSurfaces};
 use crate::common::air_lit::{map_lit, LitMaterial};
-use crate::tool::sun_bake::{keep_lightmap, SunBake};
+use crate::common::air_lit::retag;
+use crate::common::lightmap::sheet_tag;
+use crate::tool::sun_bake::LightSheet;
 
 #[derive(Component, Clone, Copy, Debug)]
 #[require(Uncut, Transform, Visibility)]
@@ -512,17 +514,17 @@ fn follow_rebakes(
     }
 }
 
-/// Every frame, as `attach_lightmaps` does for walls, through the same [`keep_lightmap`]: decal
-/// pieces and path texture pieces alike.
+/// Every frame, as walls are put on the light sheet: decal pieces and path texture pieces alike,
+/// each at its room's corner while the light there is for the layout it was cut against.
 pub fn light_decals(
     mut commands: Commands,
-    sun: Option<Res<SunBake>>,
-    mut pieces: Query<(Entity, &Charted, &PaintedOn, &mut MeshMaterial3d<LitMaterial>, Option<&Lightmap>), With<Lit>>,
+    sheet: Option<Res<LightSheet>>,
+    mut pieces: Query<(Entity, &Charted, &PaintedOn, Option<Mut<MeshTag>>), (With<Lit>, With<MeshMaterial3d<LitMaterial>>)>,
     bakes: Query<&BakedRoomGeometry>,
 ) {
-    for (entity, charted, painted, mut material, drawn) in &mut pieces {
-        let wanted = sun.as_ref().zip(bakes.get(painted.0).ok()).and_then(|(sun, baked)| sun.light_for(baked.room, charted.0));
-        keep_lightmap(&mut commands, entity, wanted, drawn, &mut material);
+    for (entity, charted, painted, tag) in &mut pieces {
+        let corner = sheet.as_ref().zip(bakes.get(painted.0).ok()).and_then(|(sheet, baked)| sheet.corner(baked.room, charted.0));
+        retag(entity, corner.map(sheet_tag), tag, &mut commands);
     }
 }
 
@@ -766,7 +768,7 @@ fn age_transients(
     }
 }
 
-/// Every decal material, with and without a lightmap, for [`crate::game::warm_up`].
+/// Every decal material, for [`crate::game::warm_up`].
 fn warm_up_decals(
     mut commands: Commands,
     art: Res<DecalArt>,
@@ -788,7 +790,6 @@ fn warm_up_decals(
     };
     let mesh = meshes.add(point.mesh());
     let blended = lit.add(blended_material(images.add(Image::default())));
-    let lightmap = images.add(Image::default());
     let piece = |commands: &mut Commands| {
         commands.spawn((
             crate::game::warm_up::WarmUp,
@@ -804,13 +805,8 @@ fn warm_up_decals(
         let entity = piece(&mut commands);
         commands.entity(entity).insert(MeshMaterial3d(material));
     }
-    for lightmapped in [false, true] {
-        let entity = piece(&mut commands);
-        commands.entity(entity).insert(MeshMaterial3d(blended.clone()));
-        if lightmapped {
-            commands.entity(entity).insert(Lightmap { image: lightmap.clone(), uv_rect: Rect::new(0.0, 0.0, 1.0, 1.0), bicubic_sampling: false });
-        }
-    }
+    let entity = piece(&mut commands);
+    commands.entity(entity).insert(MeshMaterial3d(blended));
     // A path texture's piece: a library material's three maps, blended, with tangents, lit.
     let stamp = point.mesh().with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, vec![[1.0, 0.0, 0.0, 1.0]; 3]);
     let map = images.add(Image::default());
@@ -827,7 +823,6 @@ fn warm_up_decals(
         crate::game::warm_up::WarmUp,
         Mesh3d(meshes.add(stamp)),
         MeshMaterial3d(lit.add(crate::game::path_texture::blended(&library_like))),
-        Lightmap { image: lightmap, uv_rect: Rect::new(0.0, 0.0, 1.0, 1.0), bicubic_sampling: false },
         layer,
         NoFrustumCulling,
         NotShadowCaster,

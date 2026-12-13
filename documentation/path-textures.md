@@ -14,7 +14,7 @@ is at the bottom.
   only consumer.
 - A room's slots are `StandardMaterial`s from `MaterialLibrary`, with world-space
   `UV_0` in tiles of `MATERIAL_TILE_METERS` and a lightmap on `UV_1`
-  (`world_surface::slot_meshes`, `paint_rooms`, `attach_lightmaps`).
+  (`world_surface::slot_meshes`, `paint_rooms`, `put_slots_on_the_sheet`).
 - Decals ([decals.md](decals.md)) cut a box out of the baked faces into one
   piece per room, `PaintedOn` that room's `BakedRoomGeometry`, lifted 1 mm,
   blended and lit by the room's lightmap (`light_decals`).
@@ -53,7 +53,7 @@ fragment, with no extra draw, but:
 - the mask must come from somewhere per fragment: a texture per slot, which is
   the full atlas bake surfaces.md plans and has not built, or a path in a
   storage buffer, which WebGL 2 does not have;
-- it rewrites `paint_rooms`, `attach_lightmaps` and every warm-up for one
+- it rewrites `paint_rooms`, `put_slots_on_the_sheet` and every warm-up for one
   feature.
 
 The atlas bake in surfaces.md is the right home for this later: once walls bake
@@ -142,7 +142,7 @@ pool if a long path shows up in the frame time.
 `PaintedOn` and `light_decals` are shared, not copied: `light_decals` lights any
 mesh carrying `PaintedOn`, `Lit` and `Charted` (the room's `faces_hash` its
 `UV_1` was cut against), so a path texture piece takes its room's lightmap by the
-same `keep_lightmap`.
+same `MeshTag` on the light sheet.
 
 The code is [`src/game/path_texture.rs`](../src/game/path_texture.rs): a
 `Stamp` on the feature's entity records when it last changed and the box its

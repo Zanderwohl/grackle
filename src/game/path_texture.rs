@@ -232,7 +232,7 @@ fn dress_stamps(
             .filter(|paint| !refuses(Some(paint.name.as_str())));
         let wanted = match (name, library.as_mut()) {
             (None, _) | (_, None) => Wanted::Nothing,
-            (Some(name), Some(library)) => match library.request_first(name).map(|entry| entry.material.clone()) {
+            (Some(name), Some(library)) => match library.bypass_change_detection().request_first(name).map(|entry| entry.material.clone()) {
                 Some(source) => {
                     used.insert(source.id());
                     match blends.0.get(&source.id()) {

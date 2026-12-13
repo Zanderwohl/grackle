@@ -2509,7 +2509,7 @@ the lasting decals on it and drops the transient ones.
 - **Transient marks are drawn, not sent**: every machine places them from the `Effect`s and
   `DamageDealt`s it already gets. They are `AlphaMode::Multiply` and unlit, so they take no
   light and overlap in any order; sprays and map decals blend, lit by their room's lightmap
-  (`light_decals`, as `attach_lightmaps` does walls).
+  (`light_decals`, as `put_slots_on_the_sheet` does walls).
 - **Sprays** ([`src/game/spray.rs`](src/game/spray.rs)): a client paints a 512×512 picture (a
   disk in its HUD color, its name in black, "Player" when blank) and sends it as a PNG; the server
   numbers each link's owner (`SprayOwner`, the host is 0) and relays every picture. `Y` places a
@@ -2638,6 +2638,11 @@ and **light is replaced, never dropped**: `SunBake` keeps it by `Room` entity,
 which outlives every rebuild of its meshes, and a rebuilt room has its old light
 carried onto its new layout (`Atlas::carry_over`) until a bake lands — so F5 on
 an unchanged map is free. Only the clear beside the Sunlight button forgets it.
+**Every room's light is on one texture, the light sheet** (`LightSheet`), which every
+`LitMaterial` binds; a lightmapped mesh's `MeshTag` holds `lightmap::LIGHTMAPPED` and its room's
+corner there (`sheet_tag`), and its `UV_1` is in texels from that corner. **Nothing uses Bevy's
+`Lightmap`**: on Metal it costs a bind group per entity, made again every frame, which was 7 ms a
+frame on a map cut into BSP wall pieces.
 The Bakes panel's **Light** section, above the nav graph's, picks a `LightMode`
 (`SunBake::mode`, not saved): **Sunlight Bake**, whose auto-bake switch and button sit under the
 choice and are grayed out otherwise, **Fullbright** or **Halfbright**, the last two for testing.

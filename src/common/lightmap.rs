@@ -215,10 +215,12 @@ impl Atlas {
         &self.charts[self.chart_of[index]]
     }
 
-    /// Where `point`, on face `index`, is in the atlas, 0 to 1.
+    /// Where `point`, on face `index`, is in the atlas, in texels from its top left corner. In
+    /// texels rather than 0 to 1, so the shader finds it on the [`Sheet`] by adding the atlas's
+    /// corner there.
     pub fn uv(&self, index: usize, point: Vec3) -> Vec2 {
         let chart = self.chart(index);
-        (chart.lattice(point) - chart.origin.as_vec2() + chart.at.as_vec2()) / self.size.as_vec2()
+        chart.lattice(point) - chart.origin.as_vec2() + chart.at.as_vec2()
     }
 
     /// Light per texel, row by row from the top of the atlas.
@@ -516,6 +518,58 @@ impl Atlas {
     }
 }
 
+/// Texels a side, at most, of the one texture every room's light is packed into: what every GPU
+/// this runs on takes, and what a `MeshTag` has room for ([`SHEET_TAG_BITS`]).
+pub const SHEET_LIMIT: u32 = 8192;
+
+/// Bits of a `MeshTag` for each of the corner's two coordinates.
+pub const SHEET_TAG_BITS: u32 = 15;
+
+/// A `MeshTag` bit: the mesh's `UV_1` is on the light sheet, at the corner in the tag's low bits.
+pub const LIGHTMAPPED: u32 = 1 << 30;
+
+/// The tag for a mesh whose room's atlas is at `corner` on the sheet.
+pub fn sheet_tag(corner: UVec2) -> u32 {
+    LIGHTMAPPED | corner.x | corner.y << SHEET_TAG_BITS
+}
+
+/// Where each room's atlas goes on the one texture that holds every room's light. Bevy gives a
+/// `Lightmap` a bind group per entity, made again every frame, so walls read this sheet instead.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sheet {
+    /// Each atlas's top left corner, in the order the sizes were given; `None` for one that did
+    /// not fit under [`SHEET_LIMIT`].
+    pub corners: Vec<Option<UVec2>>,
+    pub size: UVec2,
+}
+
+impl Sheet {
+    /// Shelf-packed, tallest first, as [`Atlas::of`] packs charts.
+    pub fn pack(sizes: &[UVec2]) -> Sheet {
+        let area: u64 = sizes.iter().map(|size| size.x as u64 * size.y as u64).sum();
+        let widest = sizes.iter().map(|size| size.x).max().unwrap_or(1);
+        let width = widest.max((area as f64).sqrt().ceil() as u32).min(SHEET_LIMIT);
+        let mut order: Vec<usize> = (0..sizes.len()).collect();
+        order.sort_by_key(|&index| (std::cmp::Reverse((sizes[index].y, sizes[index].x)), index));
+        let mut corners = vec![None; sizes.len()];
+        let (mut x, mut y, mut shelf, mut used) = (0, 0, 0, UVec2::ONE);
+        for index in order {
+            let size = sizes[index];
+            if x + size.x > width {
+                (x, y, shelf) = (0, y + shelf, 0);
+            }
+            if x + size.x > SHEET_LIMIT || y + size.y > SHEET_LIMIT {
+                continue;
+            }
+            corners[index] = Some(UVec2::new(x, y));
+            used = used.max(UVec2::new(x + size.x, y + size.y));
+            x += size.x;
+            shelf = shelf.max(size.y);
+        }
+        Sheet { corners, size: used }
+    }
+}
+
 /// What a room's faces are, for telling whether a layout or a bake is still theirs. Stable across
 /// builds, since it keys the lightmap cache.
 pub fn faces_hash(faces: &[Face]) -> u64 {
@@ -590,6 +644,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_sheet_keeps_atlases_apart_and_inside_it() {
+        let sizes = [UVec2::new(30, 10), UVec2::new(5, 40), UVec2::new(12, 12), UVec2::new(1, 1)];
+        let sheet = Sheet::pack(&sizes);
+        let rects: Vec<(UVec2, UVec2)> = sheet.corners.iter().zip(&sizes).map(|(at, size)| (at.unwrap(), at.unwrap() + *size)).collect();
+        for (i, a) in rects.iter().enumerate() {
+            assert!(a.1.cmple(sheet.size).all());
+            for b in &rects[i + 1..] {
+                assert!(a.1.x <= b.0.x || b.1.x <= a.0.x || a.1.y <= b.0.y || b.1.y <= a.0.y, "{a:?} overlaps {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_atlas_past_the_limit_is_left_off_the_sheet() {
+        let sheet = Sheet::pack(&[UVec2::new(SHEET_LIMIT + 1, 4), UVec2::new(4, 4)]);
+        assert_eq!(sheet.corners, vec![None, Some(UVec2::ZERO)]);
+        assert_eq!(sheet_tag(UVec2::new(SHEET_LIMIT - 1, 3)) & !LIGHTMAPPED, SHEET_LIMIT - 1 | 3 << SHEET_TAG_BITS);
+    }
+
     /// Every vertex lands inside its own chart, and not in its padding.
     #[test]
     fn a_faces_uvs_stay_in_its_chart() {
@@ -598,8 +672,8 @@ mod tests {
         let atlas = Atlas::of(&faces);
         for (index, face) in faces.iter().enumerate() {
             let chart = atlas.chart(index);
-            let lo = (chart.at.as_vec2() + PADDING as f32) / atlas.size.as_vec2();
-            let hi = (chart.at + chart.size).as_vec2() / atlas.size.as_vec2() - PADDING as f32 / atlas.size.as_vec2();
+            let lo = chart.at.as_vec2() + PADDING as f32;
+            let hi = (chart.at + chart.size).as_vec2() - PADDING as f32;
             for vertex in &face.vertices {
                 let uv = atlas.uv(index, *vertex);
                 assert!(uv.cmpge(lo - 1e-5).all() && uv.cmple(hi + 1e-5).all(), "{uv} outside {lo}..{hi}");

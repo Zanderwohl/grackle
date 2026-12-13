@@ -5,7 +5,7 @@ import bevy_pbr::render::{
     mesh_functions::{get_tag, get_world_from_local, get_local_from_world, mesh_normal_local_to_world},
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, apply_pbr_lighting, calculate_tbn_mikktspace, main_pass_post_lighting_processing},
+    pbr_functions::{alpha_discard, apply_pbr_lighting, calculate_diffuse_color, calculate_tbn_mikktspace, main_pass_post_lighting_processing},
     pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import grackle::common::varied::{varied, level_at};
@@ -35,6 +35,10 @@ struct Sun {
 @group(constants::MATERIAL_BIND_GROUP) @binding(118) var varied_metallic_roughness: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(119) var varied_normal: texture_2d_array<f32>;
 
+// `tool::sun_bake::LightSheet::uniform`: texels each way, and 1 in `z` while there is a sheet.
+@group(constants::MATERIAL_BIND_GROUP) @binding(120) var<uniform> light_sheet: vec4<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(121) var light_sheet_image: texture_2d<f32>;
+
 // `common::sun_map::SunMapUniform`.
 struct SunMap {
     u: vec4<f32>,
@@ -60,6 +64,9 @@ struct AirMap {
 
 // `common::air_lit::LIT_WHERE_IT_STANDS`.
 const LIT_WHERE_IT_STANDS: u32 = 0x80000000u;
+// `common::lightmap::LIGHTMAPPED` and `SHEET_TAG_BITS`.
+const LIGHTMAPPED: u32 = 0x40000000u;
+const SHEET_TAG_BITS: u32 = 15u;
 
 const FILTER_LIGHT: u32 = 2u;
 
@@ -288,6 +295,18 @@ fn ambient_scale(tag: u32, p: vec3<f32>) -> vec3<f32> {
     return sampled.rgb / sampled.w / air_map.size.w;
 }
 
+// The light a lightmapped mesh's `UV_1` reads off the sheet: its atlas's corner is in the tag, and
+// `UV_1` is in texels from that corner. Black where there is no sheet or no lightmap.
+fn sheet_light(tag: u32, in: VertexOutput) -> vec3<f32> {
+    var light = vec3<f32>(0.0);
+    @if(VERTEX_UVS_B) {
+        let mask = (1u << SHEET_TAG_BITS) - 1u;
+        let corner = vec2<f32>(f32(tag & mask), f32((tag >> SHEET_TAG_BITS) & mask));
+        light = textureSampleLevel(light_sheet_image, air_sampler, (corner + in.uv_b) / light_sheet.xy, 0.0).rgb;
+    }
+    return light;
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
@@ -310,10 +329,25 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let tag = get_tag(in.instance_index);
     // Bevy scales its ambient term by the diffuse occlusion, so this rescales it in place.
     pbr_input.diffuse_occlusion *= ambient_scale(tag, in.world_position.xyz);
+    // A lightmap stands in for the ambient, as Bevy's own does with the ambient set not to reach
+    // lightmapped meshes.
+    let lightmapped = (tag & LIGHTMAPPED) != 0u && light_sheet.z > 0.0;
+    if lightmapped {
+        pbr_input.diffuse_occlusion = vec3<f32>(0.0);
+    }
 
     var out: FragmentOutput;
     if (pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         out.color = apply_pbr_lighting(pbr_input);
+        if lightmapped {
+            let diffuse_color = calculate_diffuse_color(
+                pbr_input.material.base_color.rgb,
+                pbr_input.material.metallic,
+                pbr_input.material.specular_transmission,
+                pbr_input.material.diffuse_transmission,
+            );
+            out.color += vec4<f32>(sheet_light(tag, in) * diffuse_color * view.exposure, 0.0);
+        }
         let n_dot_l = max(dot(pbr_input.N, sun.toward.xyz), 0.0);
         if (sun_map.flags.y == 1u || (tag & LIT_WHERE_IT_STANDS) != 0u) && n_dot_l > 0.0 {
             // Lambertian, as Bevy's diffuse is. Not scaled by (1 - metallic): with no specular term

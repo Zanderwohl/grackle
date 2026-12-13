@@ -119,8 +119,9 @@ pub(super) fn texture_prop_surfaces(
     let Some(surfaces) = surfaces else { return };
     for (texture, handle) in surfaces.textured() {
         let key = texture.material();
-        // Ahead of the pickers' previews: these are being drawn.
-        let Some(entry) = library.request_first(&key) else { continue };
+        // Ahead of the pickers' previews: these are being drawn. Not marked changed for a request,
+        // or every reader of the library runs again every frame.
+        let Some(entry) = library.bypass_change_detection().request_first(&key) else { continue };
         if given.get(&handle.id()) == Some(&entry.color_map()) {
             continue;
         }

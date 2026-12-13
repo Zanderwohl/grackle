@@ -53,11 +53,11 @@ function both call, not two that agree today.
 
 ### What is baked, per texel
 
-Bevy's `Lightmap` is a texture of diffuse indirect light on a mesh's second UV
-set, and it **replaces** the ambient term on that mesh
-(`GlobalAmbientLight::affects_lightmapped_meshes = false`). Point lights keep
-lighting lightmapped meshes in real time (`affects_lightmapped_mesh_diffuse`
-stays `true`). So the lightmap holds everything that is not a point light:
+A lightmap is a texture of diffuse indirect light read through a mesh's second UV
+set, and it **replaces** the ambient term on that mesh, as Bevy's own `Lightmap`
+does with `GlobalAmbientLight::affects_lightmapped_meshes = false`. Point lights
+keep lighting lightmapped meshes in real time. So the lightmap holds everything
+that is not a point light:
 
 1. **Sun**: visibility × `N·L` × the sun's color. A few jittered rays per texel
    inside the sun's disc give a soft edge, and supersampling the texel keeps a
@@ -126,8 +126,19 @@ rays planned. A step is one row of a chart, or 16 air samples, so a big room
 reports as it goes and a wasm chunk is not one room long. The one ray from each
 surface a gather ray meets, asking whether the sun is on it, is not counted.
 
-One atlas **per room**, packed from that room's faces. Each slot mesh of the
-room gets a `Lightmap` pointing at it, with `ATTRIBUTE_UV_1` into it.
+One atlas **per room**, packed from that room's faces, with `ATTRIBUTE_UV_1`
+into it in texels. Every room's atlas is then packed onto one **light sheet**
+(`LightSheet`, `lightmap::Sheet`), rebuilt from each room's CPU copy of its light
+whenever the light changes, and bound by every `LitMaterial`. Each lightmapped
+mesh carries a `MeshTag` holding `LIGHTMAPPED` and its room's corner on the
+sheet (`lightmap::sheet_tag`); `air_lit.wesl` reads `(corner + UV_1) / size`
+there and drops the ambient. A wall slot gets its tag from
+`put_slots_on_the_sheet`, a decal or path texture piece from `light_decals`.
+
+Not Bevy's `Lightmap`: without bindless textures, which Metal lacks, Bevy gives
+each entity with one a slab of its own and creates a bind group per slab, per
+phase, every frame, visible or not. On the canyon map, its 1,446 wall pieces
+cost about 7 ms a frame that way.
 
 ### The room bake owns the layout, the sun bake owns the pixels
 
@@ -233,15 +244,11 @@ As [surfaces.md](surfaces.md) says of every bake: nothing gameplay-related reads
 a baked texel. Whether a body is in the sun decides how it is drawn, never
 whether it can be seen.
 
-### Two things Bevy 0.20 does not do
-
-Adding or removing a `Lightmap` does not re-specialize a mesh's pipeline: only
-a changed mesh or material does, and a mismatch is a wgpu validation error that
-stops the frame. And a lightmap's image is read only when the component first
-arrives. So `attach_lightmaps` marks the material changed whenever it adds or
-removes one, and a bake that lands on a room whose layout is unchanged writes
-into the image already drawn rather than handing it a new one — Bevy writes a
-same-sized image into its existing texture — so no slot goes a frame unlit.
+A `MeshTag` is per-instance data, so changing one needs no new pipeline or bind
+group; a new sheet is a new image handle written into every `LitMaterial`
+(`keep_the_sun_on_lit_materials`), as the air map is. A room whose atlas does not
+fit under `SHEET_LIMIT` texels is left off the sheet, with a warning, and drawn
+with the ambient.
 
 ## Checklist
 
@@ -254,7 +261,7 @@ same-sized image into its existing texture — so no slot goes a frame unlit.
 - [x] Sun visibility per texel, at its center; supersample if edges step
 - [x] Sky gather and one bounce at 1 m, combined onto the sun lattice (`LitSurface::ambient`)
 - [x] Entering Play on an unchanged map reuses the last bake rather than baking again (light is kept by room)
-- [x] Lightmap images per room, `Lightmap` on each slot mesh, removed when a room is rebaked (`tool/sun_bake.rs`)
+- [x] Every room's light on one sheet, found by each mesh's `MeshTag` (`tool/sun_bake.rs`, `LightSheet`)
 - [x] The sun bake in `BakeSystems::All`, after rooms; a Bakes-panel checkbox for auto, debounced
 - [x] Measure it on the demo scene: 3 rooms, 34 583 texels, 240 ms in a debug build with the sun alone and 740 ms with sky and bounce, so auto-bake is on
 - [x] Off the main thread, on the async compute pool; light kept and carried over until a bake replaces it; a clear beside the Sunlight button

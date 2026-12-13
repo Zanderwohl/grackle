@@ -15,7 +15,6 @@ use texture_graph_core::{EvalCtx, Graph, ParamKind, ParamValue};
 use texture_graph_gpu::{Baker, MaterialMapper, MaterialMaps, SRGB_VIEW};
 
 use bevy::light::NotShadowCaster;
-use bevy::pbr::Lightmap;
 
 use super::gpu::{BakedTextures, BevyDevice, Encoding, Sampling};
 use super::pit::{Pit, PIT};
@@ -563,6 +562,9 @@ pub fn paint_rooms(
         return;
     }
     *painted = Painted { once: true, waiting: false, white: white.is_some() };
+    // A request only queues a bake, which `run_bakes` takes without being told; marked changed
+    // here, the library would make this pass run again every frame.
+    let library = library.bypass_change_detection();
     for (entity, part, drawn, drawn_as_sky) in &parts {
         let named =
             rooms.get(part.room).ok().and_then(|(surfaces, side)| palette.paint(surfaces, part.slot, side.copied()));
@@ -570,7 +572,7 @@ pub fn paint_rooms(
             if !drawn_as_sky {
                 commands
                     .entity(entity)
-                    .remove::<(MeshMaterial3d<LitMaterial>, Lightmap)>()
+                    .remove::<MeshMaterial3d<LitMaterial>>()
                     .insert((MeshMaterial3d(sky.material.clone()), NotShadowCaster));
             }
             continue;
