@@ -20,7 +20,7 @@ use crate::game::replay::HeldBursts;
 use crate::game::held::{HeldModel, WeaponInHand};
 use crate::game::hitscan::aim;
 use crate::game::player::{LocalPlayer, Player, ViewMode, Watched};
-use crate::game::recoil::{start_recoil, ShotSeen};
+use crate::game::recoil::ShotSeen;
 use crate::game::viewmodel::ApparentMuzzle;
 use crate::game::warm_up::{self, WarmUp};
 
@@ -314,12 +314,13 @@ pub struct GustRingPlugin;
 
 impl Plugin for GustRingPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         warm_up::ensure(app);
         if !app.is_plugin_added::<HanabiPlugin>() {
             app.add_plugins(HanabiPlugin);
         }
         app.add_systems(Startup, (make_the_look, warm_up_the_ring).chain())
-            .add_systems(Update, (end_the_rings, blow_rings.after(start_recoil)).chain().run_if(crate::common::app_mode::simulating))
+            .add_systems(Update, (end_the_rings, blow_rings.after(crate::game::phases::AnimationSystems::Start)).chain().run_if(crate::common::app_mode::simulating))
             .add_systems(OnExit(AppMode::Play), clear_the_rings)
             .add_systems(OnExit(AppMode::Weapon), clear_the_rings);
     }

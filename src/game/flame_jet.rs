@@ -34,7 +34,7 @@ use crate::game::held::{HeldModel, WeaponInHand};
 use crate::game::hitscan::{aim, eye};
 use crate::game::player::{LocalPlayer, PhysicsBody, Player, ViewMode, Watched};
 use crate::game::ragdoll::{DiedBurning, Ragdoll};
-use crate::game::recoil::{start_recoil, ShotSeen};
+use crate::game::recoil::ShotSeen;
 use crate::game::viewmodel::ApparentMuzzle;
 use crate::game::warm_up::{self, WarmUp};
 use crate::game::weapon::Button;
@@ -760,6 +760,7 @@ pub struct FlameJetPlugin;
 
 impl Plugin for FlameJetPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         warm_up::ensure(app);
         if !app.is_plugin_added::<HanabiPlugin>() {
             app.add_plugins(HanabiPlugin);
@@ -767,7 +768,7 @@ impl Plugin for FlameJetPlugin {
         app.add_systems(Startup, (make_the_look, warm_up_the_flames).chain())
             .add_systems(
                 Update,
-                (light_the_jets.after(start_recoil), aim_the_jets)
+                (light_the_jets.after(crate::game::phases::AnimationSystems::Start), aim_the_jets)
                     .chain()
                     .run_if(crate::common::app_mode::simulating),
             )

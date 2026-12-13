@@ -28,10 +28,12 @@ impl Plugin for FlamePlugin {
         crate::common::net::ensure_sets(app);
         app.init_resource::<crate::game::shot_random::ShotRandom>();
         app
-            .add_systems(FixedUpdate, (fire_flame, burn).in_set(DamageSystems::Deal))
+            // Lit, then burned, so a tick's afterburn reads the timers its flames left.
+            .add_systems(FixedUpdate, (fire_flame, burn).chain().in_set(DamageSystems::Deal))
             .add_systems(
                 PostUpdate,
                 draw_flame_cone
+                    .after(crate::game::replay::ReplaySystems)
                     .run_if(crate::common::app_mode::simulating)
                     .run_if(resource_exists::<GizmoConfigStore>)
                     .run_if(|show: Option<Res<crate::game::skeleton::ShowBones>>| show.is_some_and(|show| show.0)),

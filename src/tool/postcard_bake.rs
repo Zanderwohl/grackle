@@ -1059,7 +1059,7 @@ impl Plugin for PostcardBakePlugin {
                 Update,
                 (bake_postcards, finish_reading_postcards, report_postcards, publish_postcard_choices.run_if(in_state(AppMode::Editor)))
                     .chain()
-                    .after(crate::tool::bakes::BakePlugin::auto_bake_rooms),
+                    .after(crate::tool::bakes::BakeSystems::Rooms),
             );
     }
 }

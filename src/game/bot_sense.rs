@@ -19,9 +19,7 @@ use crate::game::bot_fight::{Aim, Footwork, Reflexes};
 use crate::game::bot_think::Drives;
 use crate::game::collision::CollisionWorld;
 use crate::game::creep::Creep;
-use crate::game::damage::DamageSystems;
 use crate::game::death::Dying;
-use crate::game::hitbox::update_hitboxes;
 use crate::game::nav::{CellId, NavGraph};
 use crate::common::weapon::{Equipped, WeaponCatalog};
 use crate::game::player::{PhysicsBody, Player};
@@ -420,14 +418,15 @@ pub struct BotSensePlugin;
 impl Plugin for BotSensePlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::game::phases::ensure(app);
         app.add_message::<Effect>()
             .add_message::<DamageDealt>()
             .init_resource::<ShowBots>()
             .add_systems(
                 FixedUpdate,
+                // In `React`: a bot senses the tick's hits, shots and deaths once they are settled.
                 sense
-                    .after(DamageSystems::Apply)
-                    .after(update_hitboxes)
+                    .in_set(crate::game::phases::TickSystems::React)
                     .in_set(NetSystems::Authority)
                     .run_if(in_state(AppMode::Play)),
             )

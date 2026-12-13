@@ -30,11 +30,15 @@ pub struct EcsDump {
     pub written: Option<std::path::PathBuf>,
 }
 
-/// Everything rebuilt from the map before a round starts. A set so a new kind
-/// of bake joins by naming it, and the round setup orders after all of them.
+/// Bakes as sets, so a new kind of bake joins by naming one rather than a system.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BakeSystems {
+    /// In `OnEnter(AppMode::Play)`: everything rebuilt from the map before a round starts, which
+    /// the round setup orders after.
     All,
+    /// In `Update`: room and stair meshes rebuilt as the map changes, which whatever is cut from
+    /// or lit on their faces (decals, path textures, sunlight, postcards) orders after.
+    Rooms,
 }
 
 pub struct BakePlugin;
@@ -57,7 +61,12 @@ impl Plugin for BakePlugin {
             .add_systems(Update, (Self::post_startup, Self::clear_room_geometry).run_if(in_state(AppMode::Editor)))
             .add_systems(Update, (dump_ecs, finish_the_ecs_dump).chain().run_if(in_state(AppMode::Editor)))
             // Ungated: the map can be edited during a round.
-            .add_systems(Update, (Self::bake_room_geometry, Self::auto_bake_rooms, Self::auto_bake_stairs, Self::report_rooms).chain())
+            .add_systems(
+                Update,
+                (Self::bake_room_geometry, Self::auto_bake_rooms, Self::auto_bake_stairs, Self::report_rooms)
+                    .chain()
+                    .in_set(BakeSystems::Rooms),
+            )
             .configure_sets(OnEnter(AppMode::Play), BakeSystems::All)
             .add_systems(
                 OnEnter(AppMode::Play),

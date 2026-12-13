@@ -9,7 +9,7 @@
 use bevy::prelude::*;
 
 use crate::common::weapon::{Ammo, Equipped, WeaponCatalog};
-use crate::game::held::{perform_weapon_clips, HeldModel, Performance, WeaponClip};
+use crate::game::held::{HeldModel, Performance, WeaponClip};
 use crate::game::player::{LocalPlayer, Watched};
 use crate::game::viewmodel::Viewmodel;
 
@@ -21,11 +21,12 @@ pub struct ReloadingPlugin;
 
 impl Plugin for ReloadingPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         app.add_systems(
             Update,
             perform_reloads
                 .after(crate::game::recoil::start_recoil)
-                .before(perform_weapon_clips)
+                .in_set(crate::game::phases::AnimationSystems::Start)
                 .run_if(crate::common::app_mode::simulating),
         );
     }

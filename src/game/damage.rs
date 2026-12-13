@@ -58,6 +58,7 @@ pub struct DamagePlugin;
 impl Plugin for DamagePlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::game::phases::ensure(app);
         app
             .add_message::<Damage>()
             .add_message::<Kill>()

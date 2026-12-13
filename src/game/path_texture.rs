@@ -283,7 +283,7 @@ impl Plugin for PathTexturePlugin {
             Update,
             (notice_changes, cut_stamps, dress_stamps)
                 .chain()
-                .after(crate::tool::bakes::BakePlugin::auto_bake_rooms)
+                .after(crate::tool::bakes::BakeSystems::Rooms)
                 .before(light_decals),
         );
     }

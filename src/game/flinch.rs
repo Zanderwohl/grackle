@@ -74,6 +74,7 @@ pub struct FlinchPlugin;
 
 impl Plugin for FlinchPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         app.init_resource::<FlinchClips>()
             .init_resource::<crate::common::clip_file::NamedClips>()
             .add_systems(Startup, load_flinch_clips)
@@ -86,7 +87,7 @@ impl Plugin for FlinchPlugin {
                 Update,
                 (start_flinches, end_flinches)
                     .chain()
-                    .before(crate::game::held::fade_the_layers)
+                    .in_set(crate::game::phases::AnimationSystems::Start)
                     .run_if(crate::common::app_mode::simulating),
             );
     }

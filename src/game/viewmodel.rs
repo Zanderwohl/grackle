@@ -33,7 +33,7 @@ use crate::common::skeleton::play::{apply_stack, grip_offsets, ClipStack, Frames
 use crate::prop::rig::{place_part, OnPropBone};
 use crate::game::held::{perform, HeldModel, HeldPart, Performance, SharedWeaponClips};
 use crate::game::sights::{shown, Rechamber, Sights};
-use crate::game::player::{place_camera, PlayerCamera, ViewMode, Viewed, PLAY_CAMERA_ORDER};
+use crate::game::player::{PlayerCamera, ViewMode, Viewed, PLAY_CAMERA_ORDER};
 use crate::common::skeleton::anatomy::EYE_UP_THE_HEAD;
 use crate::prop::hold::{grip_hands, HoldSpec};
 
@@ -138,13 +138,15 @@ pub struct ViewmodelPlugin;
 
 impl Plugin for ViewmodelPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         app.init_resource::<ApparentMuzzle>()
-            // Straight after the view is aimed, so a shot dressed this frame
-            // starts from where the barrel is drawn this frame.
+            // Straight after the view is aimed and widened, so a shot dressed this frame starts
+            // from where the barrel is drawn this frame, carried across to this frame's field
+            // of view.
             .add_systems(
                 RunFixedMainLoop,
                 find_the_apparent_muzzle
-                    .after(place_camera)
+                    .after(crate::game::player::widen_the_view)
                     .in_set(RunFixedMainLoopSystems::AfterFixedMainLoop)
                     .run_if(crate::common::app_mode::simulating),
             )
@@ -165,7 +167,7 @@ impl Plugin for ViewmodelPlugin {
                 .chain()
                 .in_set(ViewmodelSystems)
                 // After the shots of this frame are seen.
-                .after(crate::game::sights::time_the_rechamber)
+                .after(crate::game::phases::AnimationSystems::Start)
                 .run_if(crate::common::app_mode::simulating),
         );
     }

@@ -27,7 +27,7 @@ use crate::common::skeleton::play::ClipStack;
 use crate::game::held::{place_held_weapons, HeldModel, HeldPart, WeaponInHand};
 use crate::prop::rig::place_part;
 use crate::game::player::{LocalPlayer, Watched};
-use crate::game::recoil::{start_recoil, ShotSeen};
+use crate::game::recoil::ShotSeen;
 use crate::game::viewmodel::{Viewmodel, ViewmodelCamera, VIEWMODEL_LAYER};
 use crate::game::warm_up::{self, WarmUp};
 use crate::prop::hold::MuzzleFlashSpec;
@@ -244,6 +244,7 @@ pub struct MuzzleFlashPlugin;
 
 impl Plugin for MuzzleFlashPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         embedded_asset!(app, "muzzle_flash.wesl");
         warm_up::ensure(app);
         app.add_plugins(MaterialPlugin::<MuzzleFlashMaterial>::default())
@@ -252,7 +253,7 @@ impl Plugin for MuzzleFlashPlugin {
             .add_systems(
                 Update,
                 light_flashes
-                    .after(start_recoil)
+                    .after(crate::game::phases::AnimationSystems::Start)
                     .run_if(crate::common::app_mode::simulating),
             )
             // Ungated, so a flash lit as a round ends still finishes and goes.

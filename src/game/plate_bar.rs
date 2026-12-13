@@ -35,9 +35,13 @@ pub struct PlateBarPlugin;
 
 impl Plugin for PlateBarPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::plate::ensure_sets(app);
         app.add_systems(
             PostUpdate,
-            (move_the_divides.before(bevy::ui::UiSystems::Layout), (paint_the_bars, pulse_for_attention).chain().after(bevy::ui::UiSystems::Layout)),
+            (
+                move_the_divides.before(bevy::ui::UiSystems::Layout),
+                (paint_the_bars, pulse_for_attention).chain().in_set(crate::game::plate::PlateSystems::Paint),
+            ),
         );
     }
 }

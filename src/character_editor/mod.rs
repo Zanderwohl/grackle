@@ -1350,6 +1350,7 @@ pub struct CharacterEditorPlugin;
 
 impl Plugin for CharacterEditorPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         let mut gizmos = GizmoConfig { render_layers: RenderLayers::layer(render_layers::CHARACTER_VIEW), ..default() };
         // Over the body, which the boxes surround.
         gizmos.depth_bias = -1.0;
@@ -1368,7 +1369,7 @@ impl Plugin for CharacterEditorPlugin {
             .add_systems(
                 Update,
                 (
-                    (pose_the_body, walk_in_place).chain().before(crate::game::skeleton::advance_animators),
+                    (pose_the_body, walk_in_place).chain().in_set(crate::game::phases::AnimationSystems::Start),
                     (size_the_views, place_the_cameras, measure_the_labels, tint_the_labels),
                     (know_the_rig_on_disk, carry_renames_into_clips, answer_file_requests, note_the_clips).chain(),
                     (model::read_the_model, model::pick_in_the_view, model::hide_the_body_while_modeling).chain(),

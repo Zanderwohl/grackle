@@ -887,7 +887,9 @@ afterburn, the explosion for splash, `kill_headshot` for a headshot and the skul
 a node with `PlateText` children, given its leaning panel after layout, repainted when its size
 or `swatch` changes, its text black or white by `Swatch::text`. Its lines and panel stay hidden
 until the panel is laid out; the plate's own `Visibility` is its owner's, which is how a name tag
-hides one that is off screen. Name tags and the watched and killer banners are plates too. A **`PlateBar`**
+hides one that is off screen. Name tags and the watched and killer banners are plates too. After
+layout, `PlateSystems::Fit` scales and places panels to fit the window, then
+`PlateSystems::Paint` paints plates at the size and scale they ended up with. A **`PlateBar`**
 ([`src/game/plate_bar.rs`](src/game/plate_bar.rs)) is a plate's panel as a bar: its swatch over
 `t` of its width (or height, `BottomToTop`) from the end its `BarDirection` fills from, and the swatch at a fifth of its
 chroma over the rest, the colored panel drawn whole inside a node that clips it, so `t` moves only
@@ -2622,7 +2624,8 @@ progress. With it on, `CalculateRoomGeometry` only skips the wait (a round
 held for its bakes writes it; rebuilding everything at once would stall the
 frame the budget protects) and the panel's Bake is grayed out; Clear forgets what was
 seen, so it is a rebuild from scratch. Entering Play still bakes everything at
-once.
+once. The room and stair bake is `BakeSystems::Rooms` in `Update`, and whatever is cut from or
+lit on their faces (decals, path textures, sunlight, postcards) runs after that set.
 
 **Sunlight is the second bake** ([`src/tool/sun_bake.rs`](src/tool/sun_bake.rs),
 [documentation/sun.md](documentation/sun.md)): a lightmap per room, the light
@@ -2874,9 +2877,30 @@ schedules is deliberate:
 
 | Schedule | What runs there | Why |
 | --- | --- | --- |
-| `BeforeFixedMainLoop` | `gather_input`, `gather_aim`, `place_camera` | Aim at 64 Hz is latency you can feel; input gathered here reaches the same frame's steps. |
+| `BeforeFixedMainLoop` | `gather_input`, `gather_aim` | Aim at 64 Hz is latency you can feel; input gathered here reaches the same frame's steps. |
 | `FixedUpdate` | `step_player`, collision rebuild | Everything deciding where a body ends up, so the same inputs give the same trajectory at any frame rate. |
-| `AfterFixedMainLoop` | `sample_states`, `interpolate_bodies` | Draws between steps, so 64 Hz does not visibly step on a 144 Hz display; a body a client does not predict is drawn from its `StateBuffer` instead. |
+| `AfterFixedMainLoop` | `sample_states`, `interpolate_bodies`, `place_camera` | Draws between steps, so 64 Hz does not visibly step on a 144 Hz display; a body a client does not predict is drawn from its `StateBuffer` instead. |
+
+**A tick runs in phases** ([`src/game/phases.rs`](src/game/phases.rs)), sets chained in
+`FixedUpdate`, and a system joins a phase rather than naming the systems it must follow:
+
+| Phase | What is in it |
+| --- | --- |
+| `TickSystems::Prepare` | The collision rebuild, `collide_with_props`, conditions and taunts ending, bot seats retired. |
+| `TickSystems::Move` | `step_player`. |
+| `TickSystems::Pose` | The animation clock, strides, `follow_stance`, `update_hitboxes`, `record_hitboxes`. |
+| `TickSystems::Act` | Switching, sights, barrels, reloads, `pull_trigger`, `announce_shots`, sprays, laser dots. |
+| `DamageSystems::Deal`, `Apply`, `Resolve` | See "Damage, weapons and projectiles". |
+| `TickSystems::React` | Corpses shoved, stepped and retired; bots' `sense`, `think` and `fight`. |
+
+The phases carry no run conditions: a system's side is still its `NetSystems` set. Order inside a
+phase is still a named `.after`. In `Update`, `AnimationSystems::Start` (recoil, reloads,
+flinches, a hovered portrait's taunt) runs before `AnimationSystems::Pose` (the pose chain, from
+`describe_player_bodies` to `commit_poses`), and whatever a shot lights follows `Start`. A plugin
+that uses a phase calls `phases::ensure`, since plugins stand alone in tests.
+`report_ambiguities` (ignored, in `src/server/tests.rs`) lists, per schedule, every pair of
+Grackle systems whose access conflicts and whose order nothing states; run it with
+`--ignored --nocapture` after adding systems.
 
 Two rules that follow, and both are easy to break by accident:
 
@@ -3679,7 +3703,8 @@ Particles cannot be recorded, so `Time<EffectSimulation>` runs at the
 replay's speed instead and catches up afterward; the emitters' idle timers
 count on it, a burst waits for that clock to reach it (`HeldBursts`), and an
 emitter that follows a body is replayed like a mesh. A rocket trail samples its
-projectile's live path at the particles' time.
+projectile's live path at the particles' time. Anything that reads a `GlobalTransform` to draw
+(gizmos, name tags) runs after `ReplaySystems`, so it draws what the replay shows.
 Without `Replay` nothing is recorded and the history is empty. Two parts of the
 shape are not placeholders, and both live in
 [`src/game/respawn.rs`](src/game/respawn.rs):
@@ -3730,7 +3755,7 @@ The order inside a tick is stated as **sets, not as named systems**
 **A shot leaves after the move**: `pull_trigger` runs after `step_player`, a
 projectile is launched, flown its first tick and set off in the tick it is
 fired (`fire_projectiles` and `step_projectiles` chained, `explode` after
-them and after `update_hitboxes`), and the blast's push is taken on the next
+them, the boxes updated in `TickSystems::Pose` before any of it), and the blast's push is taken on the next
 move. The nav bake's rocket jumps are worked out in that order, so it is not
 tidiness. A body's box for blasts and shots is its hull, wherever a duck
 draws the feet.

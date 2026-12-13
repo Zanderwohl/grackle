@@ -98,11 +98,13 @@ pub struct ConditionPlugin;
 impl Plugin for ConditionPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::game::phases::ensure(app);
         app.add_systems(
             FixedUpdate,
+            // Before the step, so the tick moves and fires under the conditions in force for it.
             (toggle_conditions, end_taunts)
                 .chain()
-                .before(crate::game::weapon::pull_trigger)
+                .in_set(crate::game::phases::TickSystems::Prepare)
                 .run_if(crate::common::app_mode::simulating)
                 .in_set(crate::common::net::NetSystems::Authority),
         )

@@ -239,6 +239,7 @@ pub struct RemoteTimePlugin;
 impl Plugin for RemoteTimePlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::game::phases::ensure(app);
         app.init_resource::<RenderTick>()
             .add_systems(PreUpdate, forget_the_render_tick.before(advance_the_render_tick))
             .add_systems(
@@ -259,7 +260,7 @@ impl Plugin for RemoteTimePlugin {
                 FixedUpdate,
                 record_hitboxes
                     .after(crate::game::hitbox::update_hitboxes)
-                    .before(crate::game::damage::DamageSystems::Deal)
+                    .in_set(crate::game::phases::TickSystems::Pose)
                     .in_set(NetSystems::Authority),
             );
     }

@@ -21,10 +21,9 @@ use crate::common::hitbox::Hitboxes;
 use crate::common::hitscan::{trace, Hit, HitZone};
 use crate::game::collision::CollisionWorld;
 use crate::game::damage::DamageSystems;
-use crate::game::hitbox::update_hitboxes;
 use crate::game::flame_jet::nozzle;
 use crate::game::held::{HeldModel, WeaponInHand};
-use crate::game::player::{step_player, Duck, LocalPlayer, PhysicsBody, Player, ViewMode, Watched};
+use crate::game::player::{Duck, LocalPlayer, PhysicsBody, Player, ViewMode, Watched};
 use crate::game::viewmodel::ApparentMuzzle;
 use crate::game::ragdoll::{Push, RagdollShove};
 use crate::common::weapon::{HitscanSpec, HitscanTrail, WeaponAction};
@@ -43,19 +42,18 @@ pub struct HitscanPlugin;
 
 impl Plugin for HitscanPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         app.init_resource::<crate::game::shot_random::ShotRandom>();
         app
             .add_systems(
                 FixedUpdate,
                 fire_hitscan
-                    .after(update_hitboxes)
-                    .after(step_player)
                     .in_set(DamageSystems::Deal),
             )
             .add_message::<ShotPath>()
             // Ungated: a client fires nothing but has to draw every shot. After
             // the clips, so a held muzzle is where this frame's pose put it.
-            .add_systems(Update, (mark_tracers.after(crate::game::held::play_the_clips), fade_tracers))
+            .add_systems(Update, (mark_tracers.after(crate::game::phases::AnimationSystems::Pose), fade_tracers))
             .add_systems(
                 PostUpdate,
                 (
@@ -65,6 +63,7 @@ impl Plugin for HitscanPlugin {
                 )
                     .run_if(|show: Res<crate::game::hitbox::ShowHitboxes>| show.0)
                     .after(TransformSystems::Propagate)
+                    .after(crate::game::replay::ReplaySystems)
                     .run_if(crate::common::app_mode::simulating)
                     .run_if(resource_exists::<GizmoConfigStore>),
             )

@@ -46,11 +46,11 @@ pub struct ExplosionPlugin;
 
 impl Plugin for ExplosionPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         app
             .add_message::<Explosion>()
-            // After the projectiles, so a shot fired this tick goes off this tick, and after the
-            // boxes, so it is measured from where this tick's step left each body.
-            .add_systems(FixedUpdate, explode.in_set(DamageSystems::Deal).after(crate::game::projectile::step_projectiles).after(crate::game::hitbox::update_hitboxes))
+            // After the projectiles, so a shot fired this tick goes off this tick.
+            .add_systems(FixedUpdate, explode.in_set(DamageSystems::Deal).after(crate::game::projectile::step_projectiles))
             .add_systems(Update, (mark_blasts, fade_blast_marks))
             .add_systems(
                 PostUpdate,

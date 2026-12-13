@@ -19,7 +19,8 @@ pub struct MedallionPlugin;
 
 impl Plugin for MedallionPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostUpdate, paint_the_medallions.after(bevy::ui::UiSystems::Layout));
+        crate::game::plate::ensure_sets(app);
+        app.add_systems(PostUpdate, paint_the_medallions.in_set(crate::game::plate::PlateSystems::Paint));
     }
 }
 

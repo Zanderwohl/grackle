@@ -207,6 +207,7 @@ impl Plugin for ScorePlugin {
                 FixedUpdate,
                 // Before the reaping, while a hit's target still says who it was.
                 (record_damage, record_frags)
+                    .chain()
                     .run_if(crate::common::match_phase::live)
                     .after(crate::game::death::announce_the_dead)
                     .before(crate::game::death::reap_the_dead)

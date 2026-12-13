@@ -72,7 +72,7 @@ impl Scalding {
 }
 
 #[allow(clippy::type_complexity)]
-fn act_on_bodies_in_triggers(
+pub(crate) fn act_on_bodies_in_triggers(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
     triggers: Query<&TriggerVolume>,

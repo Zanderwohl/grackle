@@ -29,11 +29,34 @@ pub const fn padding_with_room(room: f32) -> UiRect {
     }
 }
 
+/// Plates after layout: panels are scaled and placed to fit the window, then painted at the size
+/// and scale they ended up with.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PlateSystems {
+    Fit,
+    Paint,
+}
+
+#[derive(Resource, Default)]
+struct PlateSetsConfigured;
+
+/// Configure [`PlateSystems`]. Every plugin that puts a system in one calls it.
+pub fn ensure_sets(app: &mut App) {
+    if app.world().contains_resource::<PlateSetsConfigured>() {
+        return;
+    }
+    app.init_resource::<PlateSetsConfigured>().configure_sets(
+        PostUpdate,
+        (PlateSystems::Fit, PlateSystems::Paint).chain().after(bevy::ui::UiSystems::Layout),
+    );
+}
+
 pub struct PlatePlugin;
 
 impl Plugin for PlatePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostUpdate, (join_the_rows, (paint_the_plates, follow_the_lean)).chain().after(bevy::ui::UiSystems::Layout));
+        ensure_sets(app);
+        app.add_systems(PostUpdate, (join_the_rows, (paint_the_plates, follow_the_lean)).chain().in_set(PlateSystems::Paint));
     }
 }
 

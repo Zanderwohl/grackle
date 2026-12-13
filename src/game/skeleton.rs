@@ -38,7 +38,7 @@ use crate::game::viewmodel::ViewmodelPlugin;
 use crate::game::hitbox::HitboxPlugin;
 use crate::game::weapon::WeaponPlugin;
 use crate::game::player::{
-    step_player, Inputs, LocalPlayer, PhysicsBody, Player, ViewMode, PLAYER_HALF,
+    Inputs, LocalPlayer, PhysicsBody, Player, ViewMode, PLAYER_HALF,
 };
 
 /// Where a skeleton's feet sit relative to the entity carrying it.
@@ -58,6 +58,7 @@ pub struct SkeletonPlugin;
 
 impl Plugin for SkeletonPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         crate::common::assets::ensure_packs_changed(app);
@@ -124,7 +125,7 @@ impl Plugin for SkeletonPlugin {
                 crate::game::held::play_the_clips,
                 crate::game::held::grip_the_weapon,
                 commit_poses,
-            ).chain())
+            ).chain().in_set(crate::game::phases::AnimationSystems::Pose))
             // After propagation, so a rig is drawn where its body is now,
             // after `interpolate_bodies`. Gated because a gizmo is not an
             // entity, so the prop editor's hiding cannot reach it.
@@ -132,6 +133,7 @@ impl Plugin for SkeletonPlugin {
                 PostUpdate,
                 draw_skeletons
                     .after(TransformSystems::Propagate)
+                    .after(crate::game::replay::ReplaySystems)
                     .run_if(showing_the_world),
             )
         ;
@@ -148,19 +150,17 @@ pub struct GameTimePlugin;
 impl Plugin for GameTimePlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::game::phases::ensure(app);
         app
             .init_resource::<AnimationClock>()
-            // On the tick: every viewer of a body has to agree on the clock.
+            // On the tick: every viewer of a body has to agree on the clock. In `Pose`, after the
+            // step, since a stride advances on the ground the step covered.
             .add_systems(FixedUpdate, (
                 // Not on replayed ticks: nothing rolls the clock or a stride
                 // back, so a replay would advance them twice.
-                (
-                    advance_animation_clock,
-                    // After the step, since it advances on the ground the step covered.
-                    advance_gaits.after(step_player),
-                ).in_set(crate::common::net::NetSystems::NotReplayed),
-                follow_stance.after(step_player),
-            ).run_if(crate::common::app_mode::simulating))
+                (advance_animation_clock, advance_gaits).in_set(crate::common::net::NetSystems::NotReplayed),
+                follow_stance,
+            ).in_set(crate::game::phases::TickSystems::Pose).run_if(crate::common::app_mode::simulating))
         ;
     }
 }

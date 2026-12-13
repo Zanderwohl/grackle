@@ -731,7 +731,8 @@ pub struct BotFightPlugin;
 impl Plugin for BotFightPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
-        app.add_systems(FixedUpdate, fight.after(think).in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)));
+        crate::game::phases::ensure(app);
+        app.add_systems(FixedUpdate, fight.after(think).in_set(crate::game::phases::TickSystems::React).in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)));
     }
 }
 

@@ -858,7 +858,7 @@ impl Plugin for SunBakePlugin {
                 Update,
                 (auto_bake_sunlight, report_sunlight, carry_light_over, build_the_light_sheet, put_slots_on_the_sheet)
                     .chain()
-                    .after(BakePlugin::auto_bake_rooms),
+                    .after(BakeSystems::Rooms),
             )
             .add_systems(
                 OnEnter(AppMode::Play),

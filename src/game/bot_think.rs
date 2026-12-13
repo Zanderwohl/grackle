@@ -836,7 +836,8 @@ pub struct BotThinkPlugin;
 impl Plugin for BotThinkPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
-        app.add_systems(FixedUpdate, think.after(sense).in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)));
+        crate::game::phases::ensure(app);
+        app.add_systems(FixedUpdate, think.after(sense).in_set(crate::game::phases::TickSystems::React).in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)));
     }
 }
 

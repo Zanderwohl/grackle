@@ -72,6 +72,7 @@ impl Plugin for NameTagPlugin {
                 // Where bodies and the camera are drawn this frame, and a new
                 // name laid out in the frame it is written.
                 .after(TransformSystems::Propagate)
+                .after(crate::game::replay::ReplaySystems)
                 .before(bevy::ui::UiSystems::Layout)
                 .run_if(in_state(AppMode::Play)),
         );

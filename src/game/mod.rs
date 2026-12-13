@@ -13,6 +13,7 @@ use crate::editor::multicam::Multicam;
 use crate::game::collision::CollisionWorld;
 use crate::game::ragdoll::RagdollPlugin;
 use crate::game::pause_menu::PauseMenuPlugin;
+use crate::game::phases::TickSystems;
 use crate::game::reset::reset_for_play;
 use crate::game::respawn::OurIdentity;
 use crate::game::player::{
@@ -87,6 +88,7 @@ pub mod replay;
 pub mod weapon;
 pub mod weapon_select;
 pub mod weapon_select_hud;
+pub mod phases;
 pub mod player;
 pub mod net_bodies;
 pub mod menu;
@@ -143,6 +145,7 @@ pub struct GamePlugin;
 
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
         crate::common::assets::ensure_packs_changed(app);
@@ -248,7 +251,7 @@ impl Plugin for GamePlugin {
             // the next frame's fixed loop before `Update` does. Any later and
             // the latch's zero overwrites the spawn point's facing.
             .add_systems(PreUpdate, aim_the_view_at_our_body.run_if(in_state(AppMode::Play)))
-            .add_systems(PreUpdate, measure_eyes.in_set(crate::common::net::NetSystems::Authority))
+            .add_systems(PreUpdate, measure_eyes.before(aim_the_view_at_our_body).in_set(crate::common::net::NetSystems::Authority))
             .add_systems(RunFixedMainLoop, (
                 // Owns `Z`, and the digits and `Q` while it is up, so it reads them first.
                 crate::game::voice_menu::answer_the_voice_keys,
@@ -273,11 +276,15 @@ impl Plugin for GamePlugin {
             // (`step_player` picks bodies by `Simulated`) and walks into its
             // own copy of the walls. Lightyear re-runs `FixedUpdate` to replay
             // a rollback, so nothing here may consume what it reads.
-            .add_systems(FixedUpdate, (
+            .add_systems(
+                FixedUpdate,
                 // A round's only: the weapon editor's range collides with a stage of its own.
-                rebuild_collision_when_rooms_change.run_if(in_state(AppMode::Play)),
-                step_player.run_if(crate::common::app_mode::simulating),
-            ).chain())
+                rebuild_collision_when_rooms_change.run_if(in_state(AppMode::Play)).in_set(TickSystems::Prepare),
+            )
+            .add_systems(
+                FixedUpdate,
+                step_player.run_if(crate::common::app_mode::simulating).in_set(TickSystems::Move),
+            )
             // `interpolate_bodies` is not gated on Play: a replicated display
             // body in an editor animation grid would otherwise sit at the
             // origin until a round starts.

@@ -23,7 +23,7 @@ use crate::common::weapon::{
     Ammo, Cadence, Cost, Equipped, Magazine, Mounted, WeaponAction, WeaponCatalog, WeaponId,
 };
 use crate::game::condition::Condition;
-use crate::game::damage::{DamagePlugin, DamageSystems};
+use crate::game::damage::DamagePlugin;
 use crate::game::explosion::ExplosionPlugin;
 use crate::game::airblast::AirblastPlugin;
 use crate::game::flame::FlamePlugin;
@@ -145,6 +145,7 @@ pub struct WeaponPlugin;
 impl Plugin for WeaponPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
+        crate::game::phases::ensure(app);
         app
             // Damage plus the two things that read it.
             .add_plugins((DamagePlugin, ExplosionPlugin))
@@ -159,8 +160,7 @@ impl Plugin for WeaponPlugin {
                     .chain()
                     // After the move, so a shot leaves from where this tick put the body: the
                     // order the nav bake's rocket jumps are worked out in.
-                    .after(crate::game::player::step_player)
-                    .before(DamageSystems::Deal)
+                    .in_set(crate::game::phases::TickSystems::Act)
                     .run_if(crate::common::app_mode::simulating)
                     .in_set(NetSystems::Authority),
             )
@@ -169,8 +169,8 @@ impl Plugin for WeaponPlugin {
                 FixedUpdate,
                 crate::game::spin::spin_the_barrels
                     .after(select_weapons)
-                    .after(crate::game::player::step_player)
                     .before(pull_trigger)
+                    .in_set(crate::game::phases::TickSystems::Act)
                     .run_if(crate::common::app_mode::simulating),
             )
             // Drawing, on every machine.
@@ -179,15 +179,15 @@ impl Plugin for WeaponPlugin {
                 FixedUpdate,
                 crate::game::sights::work_the_sights
                     .after(select_weapons)
-                    .after(crate::game::player::step_player)
                     .before(pull_trigger)
+                    .in_set(crate::game::phases::TickSystems::Act)
                     .run_if(crate::common::app_mode::simulating),
             )
             .add_systems(
                 FixedUpdate,
                 crate::game::laser_dot::aim_the_laser_dots
                     .after(crate::game::sights::work_the_sights)
-                    .after(crate::game::hitbox::update_hitboxes)
+                    .in_set(crate::game::phases::TickSystems::Act)
                     .run_if(crate::common::app_mode::simulating)
                     .in_set(NetSystems::Authority),
             )

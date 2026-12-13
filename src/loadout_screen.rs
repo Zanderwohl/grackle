@@ -215,6 +215,7 @@ pub struct LoadoutScreenPlugin;
 impl Plugin for LoadoutScreenPlugin {
     fn build(&self, app: &mut App) {
         keybind::ensure(app);
+        crate::game::plate::ensure_sets(app);
         app.init_resource::<LoadoutScreen>()
             .init_resource::<Portrait>()
             .init_resource::<DisplayFont>()
@@ -225,7 +226,7 @@ impl Plugin for LoadoutScreenPlugin {
                 Update,
                 (open_or_close, stand_the_portrait, dress_the_portrait, want_pictures, show_or_hide, fill_the_pictures, take_the_names).chain(),
             )
-            .add_systems(PostUpdate, (fit_the_panel, hug_the_edges).chain().after(bevy::ui::UiSystems::Layout))
+            .add_systems(PostUpdate, (fit_the_panel, hug_the_edges).chain().in_set(crate::game::plate::PlateSystems::Fit))
             .add_systems(OnExit(AppMode::MainMenu), close);
     }
 }

@@ -32,9 +32,10 @@ pub struct AirblastPlugin;
 
 impl Plugin for AirblastPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         app.add_systems(
             FixedUpdate,
-            airblast.in_set(DamageSystems::Deal).before(crate::game::projectile::step_projectiles).after(crate::game::hitbox::update_hitboxes),
+            airblast.in_set(DamageSystems::Deal).before(crate::game::projectile::step_projectiles),
         );
     }
 }

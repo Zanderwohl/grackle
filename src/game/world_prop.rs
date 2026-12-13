@@ -297,7 +297,7 @@ impl Plugin for WorldPropPlugin {
                 // collision world of its own swapped in.
                 collide_with_props
                     .after(crate::game::rebuild_collision_when_rooms_change)
-                    .before(crate::game::player::step_player)
+                    .in_set(crate::game::phases::TickSystems::Prepare)
                     .run_if(not(in_state(AppMode::Weapon))),
             )
             // Ungated: a client draws what it is sent.
@@ -315,7 +315,10 @@ impl Plugin for WorldPropPlugin {
             )
             .add_systems(
                 FixedUpdate,
+                // After the triggers, so a body that a trigger and a prop both reach ends the tick
+                // with the same `Burning` every time.
                 act_on_bodies_touching_props
+                    .after(crate::game::trigger::act_on_bodies_in_triggers)
                     .in_set(crate::game::damage::DamageSystems::Deal)
                     .run_if(in_state(AppMode::Play))
                     .in_set(crate::common::net::NetSystems::Authority),

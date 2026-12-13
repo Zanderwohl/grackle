@@ -1320,3 +1320,57 @@ fn a_hosted_server_reads_its_nav_graph_from_the_windows_cache() {
     assert!(SERVER_NAV_CELLS.load(std::sync::atomic::Ordering::Relaxed) > 0, "the server never read the window's nav graph");
     assert!(!SERVER_BAKED_NAV.load(std::sync::atomic::Ordering::Relaxed), "the server baked a nav graph or sightlines");
 }
+
+/// Prints every pair of Grackle systems whose order is undecided and whose access conflicts.
+#[test]
+#[ignore]
+fn report_ambiguities() {
+    use bevy::ecs::schedule::ScheduleLabel;
+    use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings};
+    let text = std::fs::read("assets/default/blueprints/arena.gmb").expect("the arena map");
+    let setup = ServerSetup::for_map(free_port(), crate::common::host_commands::HostMap {
+        blueprint: text,
+        opened: 1,
+        path: Some("assets/default/blueprints/arena.gmb".into()),
+    });
+    let (_window_half, server_half) = CrossbeamIo::new_pair();
+    let mut server = app(setup, HostIo(server_half));
+    server.finish();
+    server.cleanup();
+    let labels: Vec<bevy::ecs::schedule::InternedScheduleLabel> = vec![
+        PreUpdate.intern(), FixedPreUpdate.intern(), FixedUpdate.intern(), FixedPostUpdate.intern(),
+        RunFixedMainLoop.intern(), Update.intern(), PostUpdate.intern(), Last.intern(),
+    ];
+    let world = server.world_mut();
+    for label in labels {
+        let mut schedules = world.remove_resource::<Schedules>().unwrap();
+        let ignored = schedules.ignored_scheduling_ambiguities.clone();
+        if let Some(schedule) = schedules.get_mut(label) {
+            schedule.set_build_settings(ScheduleBuildSettings {
+                ambiguity_detection: LogLevel::Error,
+                use_shortnames: false,
+                ..default()
+            });
+            let graph = schedule.graph_mut();
+            graph.initialize(world);
+            let text = match graph.build_schedule(world, &ignored) {
+                Ok(_) => String::new(),
+                Err(error) => error.to_string(graph, world),
+            };
+            let mut ours = 0;
+            let mut lines = text.lines().peekable();
+            while let Some(line) = lines.next() {
+                let line = line.trim();
+                if let Some(rest) = line.strip_prefix("-- ") {
+                    let on = lines.peek().map(|l| l.trim().to_owned()).unwrap_or_default();
+                    if rest.matches("grackle::").count() >= 2 {
+                        ours += 1;
+                        println!("AMB {label:?} | {rest} | {on}");
+                    }
+                }
+            }
+            println!("TOTAL {label:?} {ours}");
+        }
+        world.insert_resource(schedules);
+    }
+}

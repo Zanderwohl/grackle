@@ -28,7 +28,8 @@ use crate::game::bot_fight::{Aim, Footwork};
 use crate::game::bot_sense::BotMind;
 use crate::game::nav::{CellId, Leap, Link, LinkKind, NavGraph};
 use crate::game::nav_field::Field;
-use crate::game::player::{step_player, Inputs, PhysicsBody, Player, PlayerInput};
+use crate::game::phases::TickSystems;
+use crate::game::player::{Inputs, PhysicsBody, Player, PlayerInput};
 use crate::tool::nav_bake::NavBake;
 
 /// Meters across the floor within which a cell counts as reached.
@@ -817,12 +818,13 @@ impl Plugin for BotPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
+        crate::game::phases::ensure(app);
         app.init_resource::<RoundSettings>()
             .init_resource::<ShowBots>()
             .add_systems(Startup, seat_the_startup_bots)
             .add_systems(Update, (toggle_bot_routes, draw_bot_routes).chain().run_if(in_state(AppMode::Play)))
             .add_systems(FixedPreUpdate, steer_bots.in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)))
-            .add_systems(FixedUpdate, retire_bots.before(step_player).in_set(NetSystems::Authority))
+            .add_systems(FixedUpdate, retire_bots.in_set(TickSystems::Prepare).in_set(NetSystems::Authority))
             .add_systems(Update, reroll_for_the_skill.in_set(NetSystems::Authority))
             .add_systems(Update, fill_empty_slots.in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)));
     }

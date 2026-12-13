@@ -12,9 +12,8 @@ use crate::common::team::Allegiances;
 use crate::common::weapon::{MeleeSpec, WeaponAction};
 use crate::game::collision::CollisionWorld;
 use crate::game::damage::DamageSystems;
-use crate::game::hitbox::update_hitboxes;
 use crate::game::hitscan::eye;
-use crate::game::player::{step_player, PhysicsBody, Player};
+use crate::game::player::{PhysicsBody, Player};
 use crate::game::ragdoll::{Push, RagdollShove};
 use crate::game::weapon::WeaponActionFired;
 
@@ -22,9 +21,10 @@ pub struct MeleePlugin;
 
 impl Plugin for MeleePlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
         app.add_systems(
             FixedUpdate,
-            swing.after(update_hitboxes).after(step_player).in_set(DamageSystems::Deal),
+            swing.in_set(DamageSystems::Deal),
         );
     }
 }

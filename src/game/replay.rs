@@ -157,6 +157,12 @@ fn on_the_world(layers: Option<&RenderLayers>) -> bool {
     layers.is_none_or(|layers| layers.intersects(&RenderLayers::layer(render_layers::WORLD)))
 }
 
+/// Where a replayed transform is written over the live one, in `PostUpdate`. Anything that
+/// reads a `GlobalTransform` to draw what is on screen (gizmos, name tags) orders after it, so
+/// it draws what the replay shows.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ReplaySystems;
+
 pub struct ReplayPlugin;
 
 impl Plugin for ReplayPlugin {
@@ -168,6 +174,7 @@ impl Plugin for ReplayPlugin {
                 PostUpdate,
                 (record, play)
                     .chain()
+                    .in_set(ReplaySystems)
                     .after(TransformSystems::Propagate)
                     .after(VisibilitySystems::VisibilityPropagate)
                     .before(VisibilitySystems::CheckVisibility),

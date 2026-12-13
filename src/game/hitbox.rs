@@ -24,7 +24,7 @@ use crate::common::skeleton::ik::{animator_pose_into, ducked_pose_into};
 use crate::common::skeleton::rig::{Pose, ScratchPose};
 use crate::common::skeleton::play::{apply_stack_where, ClipStack, Frames, Layer};
 use crate::common::skeleton::state::{AnimationState, BodyRequests};
-use crate::game::player::{step_player, LocalPlayer, PhysicsBody, Player, ViewMode};
+use crate::game::player::{LocalPlayer, PhysicsBody, Player, ViewMode};
 use crate::game::skeleton::{
     advance_animation_clock, advance_gaits, look, skeleton_root, stand_where_claimed_into, SkeletonRoot,
 };
@@ -41,14 +41,17 @@ impl Plugin for HitboxPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
+        crate::game::phases::ensure(app);
         app
             .init_resource::<ShowHitboxes>()
             .add_systems(Update, toggle_hitboxes)
+            // In `Pose`, so a body is boxed where this tick's step left it, against this tick's
+            // clock, stride and stance.
             .add_systems(FixedUpdate, update_hitboxes
                 .after(advance_animation_clock)
                 .after(advance_gaits)
-                // So a body is boxed where this tick's step left it.
-                .after(step_player)
+                .after(crate::game::skeleton::follow_stance)
+                .in_set(crate::game::phases::TickSystems::Pose)
                 // A replay steps only the client's own movement, which reads no
                 // boxes, and the clock it would box against is not rolled back.
                 .in_set(crate::common::net::NetSystems::NotReplayed)
@@ -60,6 +63,7 @@ impl Plugin for HitboxPlugin {
                 PostUpdate,
                 draw_hitboxes
                     .after(TransformSystems::Propagate)
+                    .after(crate::game::replay::ReplaySystems)
                     .run_if(showing_the_world)
                     .run_if(resource_exists::<GizmoConfigStore>),
             )

@@ -15,7 +15,7 @@ use crate::common::effects::Effect;
 use crate::common::net::{NetRole, NetSystems};
 use crate::common::weapon::{Ammo, AmmoState, Cadence, Equipped, WeaponCatalog, WeaponId};
 use crate::game::condition::Condition;
-use crate::game::held::{perform_weapon_clips, HeldModel, Performance, WeaponClip};
+use crate::game::held::{HeldModel, Performance, WeaponClip};
 use crate::game::player::{LocalPlayer, Watched};
 use crate::game::viewmodel::Viewmodel;
 use crate::game::weapon::{pull_trigger, spend, Button, WeaponActionFired};
@@ -34,11 +34,13 @@ impl Plugin for RecoilPlugin {
     fn build(&self, app: &mut App) {
         crate::common::net::ensure_sets(app);
         crate::common::keybind::ensure(app);
+        crate::game::phases::ensure(app);
         app.add_message::<ShotSeen>()
             .add_systems(
                 FixedUpdate,
                 announce_shots
                     .after(pull_trigger)
+                    .in_set(crate::game::phases::TickSystems::Act)
                     .run_if(crate::common::app_mode::simulating)
                     .in_set(NetSystems::Authority),
             )
@@ -51,7 +53,7 @@ impl Plugin for RecoilPlugin {
                     crate::game::sights::time_the_rechamber,
                 )
                     .chain()
-                    .before(perform_weapon_clips)
+                    .in_set(crate::game::phases::AnimationSystems::Start)
                     .run_if(crate::common::app_mode::simulating),
             );
     }

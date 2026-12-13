@@ -133,6 +133,8 @@ pub struct ClassPickerPlugin;
 
 impl Plugin for ClassPickerPlugin {
     fn build(&self, app: &mut App) {
+        crate::game::phases::ensure(app);
+        crate::game::plate::ensure_sets(app);
         crate::common::keybind::ensure(app);
         app.init_resource::<ClassPicker>()
             .init_resource::<PortraitStudio>()
@@ -157,12 +159,12 @@ impl Plugin for ClassPickerPlugin {
                             .or_else(resource_changed::<TeamOptions>)
                             .or_else(resource_changed::<Keymap>),
                     ),
-                    taunt_while_hovered,
+                    taunt_while_hovered.in_set(crate::game::phases::AnimationSystems::Start),
                     report_the_choice,
                 )
                     .chain(),
             )
-            .add_systems(PostUpdate, (fit_the_names, fit_the_panel).after(bevy::ui::UiSystems::Layout))
+            .add_systems(PostUpdate, (fit_the_names, fit_the_panel).in_set(crate::game::plate::PlateSystems::Fit))
             .add_systems(OnExit(AppMode::Play), put_it_down);
     }
 }

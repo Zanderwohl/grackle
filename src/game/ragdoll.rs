@@ -74,7 +74,6 @@ use crate::common::player_color::PlayerColor;
 use crate::common::team::Team;
 use crate::game::body_mesh::BodyTint;
 use crate::game::collision::{CollisionWorld, Touched};
-use crate::game::damage::DamageSystems;
 use crate::game::death::{announce_the_dead, reap_the_dead, Dying};
 use crate::game::player::PhysicsBody;
 use crate::game::skeleton::{skeleton_root, SkeletonRoot};
@@ -1297,6 +1296,7 @@ impl Plugin for RagdollPlugin {
         crate::common::net::ensure_sets(app);
         crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Play));
         crate::common::net::NetSetsExt::net_sets_in(app, OnExit(AppMode::Weapon));
+        crate::game::phases::ensure(app);
         app
             .add_message::<RagdollShove>()
             .add_message::<GibImpact>()
@@ -1305,19 +1305,20 @@ impl Plugin for RagdollPlugin {
             //
             // On the tick, in order: `raise_ragdolls` before `reap_the_dead`,
             // or there is no pose left to copy; `shove_ragdolls` after all of
-            // `DamageSystems::Deal`, so the killing shot lands on the corpse it
-            // made; `step_ragdolls` last, so a shove takes effect the tick it
-            // arrives.
+            // the damage, so the killing shot lands on the corpse it made;
+            // `step_ragdolls` last, so a shove takes effect the tick it arrives.
             .add_systems(FixedUpdate, (
                 // The authority makes the corpse; everybody else is sent it.
                 raise_ragdolls
                     .after(announce_the_dead)
                     .before(reap_the_dead)
                     .in_set(NetSystems::Authority),
-                shove_ragdolls.after(DamageSystems::Deal),
-                // Not on replayed ticks: a corpse is not predicted.
-                (step_ragdolls, report_gib_impacts).chain().in_set(NetSystems::NotReplayed),
-                retire_ragdolls.in_set(NetSystems::Authority),
+                (
+                    shove_ragdolls,
+                    // Not on replayed ticks: a corpse is not predicted.
+                    (step_ragdolls, report_gib_impacts).chain().in_set(NetSystems::NotReplayed),
+                    retire_ragdolls.in_set(NetSystems::Authority),
+                ).chain().in_set(crate::game::phases::TickSystems::React),
             ).chain().run_if(crate::common::app_mode::simulating))
             // Ungated: a corpse arrives from the wire whenever, with no rig
             // until this runs.

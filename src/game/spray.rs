@@ -408,6 +408,7 @@ pub struct SpraySyncPlugin;
 impl Plugin for SpraySyncPlugin {
     fn build(&self, app: &mut App) {
         crate::common::channels::ensure(app);
+        crate::game::phases::ensure(app);
         app.register_message::<SprayPicture>().add_direction(NetworkDirection::ClientToServer);
         app.register_message::<SprayPictureOf>().add_direction(NetworkDirection::ServerToClient);
     }
@@ -441,7 +442,7 @@ impl Plugin for SprayPlugin {
             .add_systems(OnExit(AppMode::Play), clear_sprays.in_set(NetSystems::Authority))
             .add_systems(
                 FixedUpdate,
-                spray.in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)).after(crate::game::player::step_player),
+                spray.in_set(NetSystems::Authority).run_if(in_state(AppMode::Play)).in_set(crate::game::phases::TickSystems::Act),
             );
     }
 }

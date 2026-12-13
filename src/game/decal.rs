@@ -866,7 +866,7 @@ impl Plugin for DecalPlugin {
                     light_decals,
                 )
                     .chain()
-                    .after(crate::tool::bakes::BakePlugin::auto_bake_rooms),
+                    .after(crate::tool::bakes::BakeSystems::Rooms),
             )
             .add_systems(OnEnter(AppMode::Play), clear_transients)
             .add_systems(OnExit(AppMode::Play), clear_transients);
