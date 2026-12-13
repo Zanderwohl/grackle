@@ -1,0 +1,2125 @@
+Blueprint(
+    metadata: Metadata(
+        display_name: None,
+        authors: [
+            "anonymous",
+        ],
+        game_mode: "arena",
+        movement: Movement(
+            sprint: Always,
+            gravity: 20.0,
+        ),
+        palette: Palette(
+            roles: {},
+        ),
+        sky: Day,
+        sun: SunPosition(
+            altitude: 50.0,
+            azimuth: 320.0,
+        ),
+        brightness: Brightness(
+            ambient: 100.0,
+            sun: 1500.0,
+            sky: 600.0,
+        ),
+        music: [],
+        postcards: (Some(BuiltIn(Top)), Some(SpectatorCamera(
+            feature: FeatureId(
+                _id: 4,
+            ),
+            copy: None,
+        )), None),
+    ),
+    next_id: 62,
+    features: [
+        Feature(
+            id: FeatureId(
+                _id: 0,
+            ),
+            name: "Map Origin",
+            object: {
+                "global_point": GlobalPoint(
+                    location: PointRef(
+                        x: Absolute(0.0),
+                        y: Absolute(0.0),
+                        z: Absolute(0.0),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 1,
+            ),
+            name: "Starter Room",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        base: Some("=`Map Origin`"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    max: PointRef(
+                        x: Absolute(16.0),
+                        y: Absolute(5.0),
+                        z: Absolute(16.0),
+                    ),
+                    surfaces: RoomSurfaces(
+                        floor: Some("linoleum_large_orange"),
+                        walls: Some("red_brick"),
+                        ceiling: Some("plaster"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 2,
+            ),
+            name: "Spawn Point A",
+            object: {
+                "spawn_point": SpawnPoint(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.bottom_center"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 12,
+            ),
+            name: "Spawn Point B",
+            object: {
+                "spawn_point": SpawnPoint(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.bottom_center"),
+                        x: Relative(2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 13,
+            ),
+            name: "Spawn Point C",
+            object: {
+                "spawn_point": SpawnPoint(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.bottom_center"),
+                        x: Relative(-2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 14,
+            ),
+            name: "Spawn Point D",
+            object: {
+                "spawn_point": SpawnPoint(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.bottom_center"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(2.0),
+                    ),
+                    yaw: 0.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 15,
+            ),
+            name: "Spawn Point E",
+            object: {
+                "spawn_point": SpawnPoint(
+                    location: PointRef(
+                        base: Some("=`Spawn Point D`.center"),
+                        x: Relative(2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 16,
+            ),
+            name: "Spawn Point F",
+            object: {
+                "spawn_point": SpawnPoint(
+                    location: PointRef(
+                        base: Some("=`Spawn Point D`.center"),
+                        x: Relative(-2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 3,
+            ),
+            name: "Starter Light",
+            object: {
+                "grackle_point_light": GracklePointLight(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.top_center"),
+                        x: Relative(0.0),
+                        y: Relative(-0.5),
+                        z: Relative(0.0),
+                    ),
+                    intensity: 1000000.0,
+                    radius: 0.1,
+                    range: 20.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 4,
+            ),
+            name: "Overlook Camera",
+            object: {
+                "spectator_camera": SpectatorCamera(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.top_center"),
+                        x: Relative(7.0),
+                        y: Relative(-0.5),
+                        z: Relative(7.0),
+                    ),
+                    rotation: Vec3(-0.33983693, 0.7853982, 0.0),
+                    fov: 90.0,
+                    order: 1000,
+                    viewers: Viewers(
+                        unassigned: true,
+                        free_for_all: true,
+                        red: true,
+                        blue: true,
+                        yellow: true,
+                        green: true,
+                        local_team: true,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 5,
+            ),
+            name: "Flamethrower",
+            object: {
+                "weapon_pickup": WeaponPickup(
+                    location: PointRef(
+                        x: Absolute(3.0049114),
+                        y: Absolute(0.0),
+                        z: Absolute(2.0),
+                    ),
+                    yaw: 0.0,
+                    weapon: "flamethrower",
+                    respawn: 15.0,
+                    ammo: 0.5,
+                    style: tf2,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 6,
+            ),
+            name: "Pill Launcher",
+            object: {
+                "weapon_pickup": WeaponPickup(
+                    location: PointRef(
+                        base: Some("=Flamethrower"),
+                        x: Relative(2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                    weapon: "pill_launcher",
+                    respawn: 15.0,
+                    ammo: 0.5,
+                    style: tf2,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 7,
+            ),
+            name: "Rocket Launcher",
+            object: {
+                "weapon_pickup": WeaponPickup(
+                    location: PointRef(
+                        base: Some("=`Pill Launcher`"),
+                        x: Relative(2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                    weapon: "rocket_launcher",
+                    respawn: 15.0,
+                    ammo: 0.5,
+                    style: tf2,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 8,
+            ),
+            name: "RPG",
+            object: {
+                "weapon_pickup": WeaponPickup(
+                    location: PointRef(
+                        base: Some("=`Rocket Launcher`"),
+                        x: Relative(2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                    weapon: "rpg",
+                    respawn: 15.0,
+                    ammo: 0.5,
+                    style: tf2,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 9,
+            ),
+            name: "Shotgun",
+            object: {
+                "weapon_pickup": WeaponPickup(
+                    location: PointRef(
+                        base: Some("=RPG"),
+                        x: Relative(2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                    weapon: "shotgun",
+                    respawn: 15.0,
+                    ammo: 0.5,
+                    style: tf2,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 10,
+            ),
+            name: "Sniper Rifle",
+            object: {
+                "weapon_pickup": WeaponPickup(
+                    location: PointRef(
+                        base: Some("=Shotgun"),
+                        x: Relative(2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                    weapon: "sniper_rifle",
+                    respawn: 15.0,
+                    ammo: 0.5,
+                    style: tf2,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 60,
+            ),
+            name: "weapon_pickup_60",
+            object: {
+                "weapon_pickup": WeaponPickup(
+                    location: PointRef(
+                        base: Some("=`Sniper Rifle`"),
+                        x: Relative(1.9950886),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    yaw: 0.0,
+                    weapon: "minigun",
+                    respawn: 15.0,
+                    ammo: 0.5,
+                    style: tf2,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 17,
+            ),
+            name: "Window 1a",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        x: Absolute(2.5),
+                        y: Absolute(1.0),
+                        z: Absolute(-0.0),
+                    ),
+                    max: PointRef(
+                        x: Relative(2.2000003),
+                        y: Relative(3.0),
+                        z: Relative(-0.2),
+                    ),
+                    max_base: OwnMin,
+                    surfaces: RoomSurfaces(
+                        floor: Some("red_brick"),
+                        walls: Some("red_brick"),
+                        ceiling: Some("red_brick"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 18,
+            ),
+            name: "Window 1b",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        base: Some("=`Window 1a`.min"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    max: PointRef(
+                        base: Some("=`Window 1a`.back_top_right"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(-0.1),
+                    ),
+                    surfaces: RoomSurfaces(
+                        floor: Some("skybox"),
+                        walls: Some("skybox"),
+                        ceiling: Some("skybox"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 11,
+            ),
+            name: "room_11",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        base: Some("=`Starter Room`.front_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(-3.0),
+                    ),
+                    max: PointRef(
+                        x: Relative(-2.0),
+                        y: Relative(3.0),
+                        z: Relative(-10.0),
+                    ),
+                    max_base: OwnMin,
+                    surfaces: RoomSurfaces(
+                        floor: Some("linoleum_large_orange"),
+                        walls: Some("red_brick"),
+                        ceiling: Some("plaster"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 19,
+            ),
+            name: "prop_19",
+            object: {
+                "prop": Prop(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.back_bottom_edge"),
+                        x: Relative(-1.0),
+                        y: Relative(0.0),
+                        z: Relative(-1.5),
+                    ),
+                    rotation: Vec3(0.0, 0.0, 0.0),
+                    model: "ammo_pack",
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 20,
+            ),
+            name: "prop_20",
+            object: {
+                "prop": Prop(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.back_bottom_edge"),
+                        x: Relative(-1.0),
+                        y: Relative(0.0),
+                        z: Relative(2.0),
+                    ),
+                    rotation: Vec3(0.0, 0.0, 0.0),
+                    model: "health_pack",
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 21,
+            ),
+            name: "prop_21",
+            object: {
+                "prop": Prop(
+                    location: PointRef(
+                        base: Some("=`Starter Room`.back_bottom_left"),
+                        x: Relative(-1.0),
+                        y: Relative(0.0),
+                        z: Relative(-1.0),
+                    ),
+                    rotation: Vec3(0.0, 0.0, 0.0),
+                    model: "barrel",
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 22,
+            ),
+            name: "room_22",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        base: Some("=room_11.front_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(3.0),
+                    ),
+                    max: PointRef(
+                        x: Relative(-6.5),
+                        y: Relative(7.0),
+                        z: Relative(-16.0),
+                    ),
+                    max_base: OwnMin,
+                    surfaces: RoomSurfaces(
+                        floor: Some(Given(
+                            name: "linoleum_tiles",
+                            params: {
+                                "wear": Number(0.35),
+                            },
+                        )),
+                        walls: Some("cinder_block"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 23,
+            ),
+            name: "room_23",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        base: Some("=room_22.front_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(-2.0),
+                        z: Relative(0.0),
+                    ),
+                    max: PointRef(
+                        base: Some("=room_22.front_top_right"),
+                        x: Relative(-17.5),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    surfaces: RoomSurfaces(
+                        floor: Some("hardwood_floor_worn"),
+                        walls: Some("cinder_block"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 24,
+            ),
+            name: "room_24",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        base: Some("=room_23.top_center"),
+                        x: Relative(-2.0),
+                        y: Relative(0.0),
+                        z: Relative(-2.0),
+                    ),
+                    max: PointRef(
+                        x: Relative(4.0),
+                        y: Relative(0.5),
+                        z: Relative(4.0),
+                    ),
+                    max_base: OwnMin,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 25,
+            ),
+            name: "room_25",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        base: Some("=room_24.front_top_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    max: PointRef(
+                        base: Some("=room_24.back_top_right"),
+                        x: Relative(0.0),
+                        y: Relative(0.5),
+                        z: Relative(0.0),
+                    ),
+                    surfaces: RoomSurfaces(
+                        floor: Some("skybox"),
+                        walls: Some("plaster_blue"),
+                        ceiling: Some("skybox"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 26,
+            ),
+            name: "stairs_26",
+            object: {
+                "stairs": EditorStairs(
+                    start: PointRef(
+                        x: Absolute(-14.0),
+                        y: Absolute(-2.0),
+                        z: Absolute(0.0),
+                    ),
+                    end: PointRef(
+                        x: Absolute(-8.5),
+                        y: Absolute(-2.0),
+                        z: Absolute(0.0),
+                    ),
+                    width: PointRef(
+                        x: Absolute(-8.5),
+                        y: Absolute(-2.0),
+                        z: Absolute(2.0),
+                    ),
+                    height: PointRef(
+                        x: Absolute(-8.5),
+                        y: Absolute(0.0),
+                        z: Absolute(0.0),
+                    ),
+                    style: StairsStyle(
+                        steps: false,
+                        rise: 0.25,
+                        thick: true,
+                        thickness: 0.1,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 27,
+            ),
+            name: "block_27",
+            object: {
+                "block": EditorBlock(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            base: Some("=room_23.front_bottom_left"),
+                            x: Relative(0.0),
+                            y: Relative(0.0),
+                            z: Relative(0.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(3.0),
+                            y: Relative(2.0),
+                            z: Relative(-3.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 28,
+            ),
+            name: "block_28",
+            object: {
+                "block": EditorBlock(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            x: Absolute(-25.0),
+                            y: Absolute(-2.0),
+                            z: Absolute(8.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(2.0),
+                            y: Relative(2.0),
+                            z: Relative(-2.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 29,
+            ),
+            name: "stairs_29",
+            object: {
+                "stairs": EditorStairs(
+                    start: PointRef(
+                        base: Some("=block_28.front_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(3.0),
+                    ),
+                    end: PointRef(
+                        base: Some("=block_28.front_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    width: PointRef(
+                        base: Some("=block_28.back_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    height: PointRef(
+                        base: Some("=block_28.front_top_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    style: StairsStyle(
+                        steps: true,
+                        rise: 0.25,
+                        thick: true,
+                        thickness: 0.1,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 30,
+            ),
+            name: "block_30",
+            object: {
+                "block": EditorBlock(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            x: Absolute(-25.0),
+                            y: Absolute(-2.0),
+                            z: Absolute(2.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(2.0),
+                            y: Relative(2.0),
+                            z: Relative(-2.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 31,
+            ),
+            name: "block_31",
+            object: {
+                "block": EditorBlock(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            base: Some("=block_28.back_top_right"),
+                            x: Relative(-0.39999962),
+                            y: Relative(-0.0),
+                            z: Relative(0.0),
+                        ),
+                        max: PointRef(
+                            base: Some("=block_30.front_top_left"),
+                            x: Relative(0.5),
+                            y: Relative(-0.3),
+                            z: Relative(0.0),
+                        ),
+                        surfaces: RoomSurfaces(
+                            floor: Some("hardwood_floor_worn"),
+                        ),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 35,
+            ),
+            name: "block_35",
+            object: {
+                "block": EditorBlock(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            x: Absolute(-21.0),
+                            y: Absolute(-2.0),
+                            z: Absolute(5.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(2.0),
+                            y: Relative(2.0),
+                            z: Relative(2.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 36,
+            ),
+            name: "stairs_36",
+            object: {
+                "stairs": EditorStairs(
+                    start: PointRef(
+                        base: Some("=block_35.min"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(-3.0),
+                    ),
+                    end: PointRef(
+                        base: Some("=block_35.min"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    width: PointRef(
+                        base: Some("=block_35.back_bottom_right"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    height: PointRef(
+                        base: Some("=block_35.front_top_right"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    style: StairsStyle(
+                        steps: false,
+                        rise: 0.25,
+                        thick: true,
+                        thickness: 0.1,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 37,
+            ),
+            name: "stairs_37",
+            object: {
+                "stairs": EditorStairs(
+                    start: PointRef(
+                        base: Some("=block_35.front_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(3.0),
+                    ),
+                    end: PointRef(
+                        base: Some("=block_35.front_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    width: PointRef(
+                        base: Some("=block_35.back_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    height: PointRef(
+                        base: Some("=block_35.front_top_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    style: StairsStyle(
+                        steps: false,
+                        rise: 0.25,
+                        thick: true,
+                        thickness: 0.1,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 38,
+            ),
+            name: "Death Pit",
+            object: {
+                "editor_room": EditorRoom(
+                    min: PointRef(
+                        x: Absolute(-21.0),
+                        y: Absolute(-2.0),
+                        z: Absolute(12.0),
+                    ),
+                    max: PointRef(
+                        x: Relative(2.0),
+                        y: Relative(-5.0),
+                        z: Relative(1.0),
+                    ),
+                    max_base: OwnMin,
+                    surfaces: RoomSurfaces(
+                        floor: Some("linoleum_large_red"),
+                        walls: Some("cinder_block"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 50,
+            ),
+            name: "Death Pit Trigger",
+            object: {
+                "trigger": EditorTrigger(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            base: Some("=`Death Pit`.back_bottom_right"),
+                            x: Relative(0.0),
+                            y: Relative(0.0),
+                            z: Relative(0.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(-2.0),
+                            y: Relative(1.0),
+                            z: Relative(1.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                    effect: Kill,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 39,
+            ),
+            name: "point_light_39",
+            object: {
+                "grackle_point_light": GracklePointLight(
+                    location: PointRef(
+                        base: Some("=`Death Pit`.front_bottom_edge"),
+                        x: Relative(1.1328545),
+                        y: Relative(1.4000001),
+                        z: Relative(0.0),
+                    ),
+                    intensity: 1000000.0,
+                    radius: 0.1,
+                    range: 5.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 40,
+            ),
+            name: "block_40",
+            object: {
+                "block": EditorBlock(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            x: Absolute(-18.0),
+                            y: Absolute(-2.0),
+                            z: Absolute(15.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(2.0),
+                            y: Relative(1.0),
+                            z: Relative(1.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 41,
+            ),
+            name: "stairs_41",
+            object: {
+                "stairs": EditorStairs(
+                    start: PointRef(
+                        base: Some("=block_30.back_bottom_right"),
+                        x: Relative(2.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    end: PointRef(
+                        base: Some("=block_30.back_bottom_right"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    width: PointRef(
+                        base: Some("=block_30.back_bottom_left"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    height: PointRef(
+                        base: Some("=block_30.back_top_right"),
+                        x: Relative(0.0),
+                        y: Relative(0.0),
+                        z: Relative(0.0),
+                    ),
+                    style: StairsStyle(
+                        steps: true,
+                        rise: 0.25,
+                        thick: true,
+                        thickness: 0.1,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 44,
+            ),
+            name: "prop_44",
+            object: {
+                "prop": Prop(
+                    location: PointRef(
+                        base: Some("=room_22.back_bottom_right"),
+                        x: Relative(-1.0),
+                        y: Relative(0.0),
+                        z: Relative(1.0),
+                    ),
+                    rotation: Vec3(0.0, 0.0, 0.0),
+                    model: "health_pack",
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 45,
+            ),
+            name: "prop_45",
+            object: {
+                "prop": Prop(
+                    location: PointRef(
+                        base: Some("=room_22.back_bottom_right"),
+                        x: Relative(-1.0),
+                        y: Relative(0.0),
+                        z: Relative(2.0),
+                    ),
+                    rotation: Vec3(0.0, 0.0, 0.0),
+                    model: "ammo_pack",
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 46,
+            ),
+            name: "prop_46",
+            object: {
+                "prop": Prop(
+                    location: PointRef(
+                        base: Some("=room_22.back_bottom_left"),
+                        x: Relative(-1.0),
+                        y: Relative(0.0),
+                        z: Relative(-1.0),
+                    ),
+                    rotation: Vec3(0.0, 0.0, 0.0),
+                    model: "health_pack",
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 47,
+            ),
+            name: "prop_47",
+            object: {
+                "prop": Prop(
+                    location: PointRef(
+                        base: Some("=room_22.back_bottom_left"),
+                        x: Relative(-1.0),
+                        y: Relative(-0.0),
+                        z: Relative(-2.0),
+                    ),
+                    rotation: Vec3(0.0, 0.0, 0.0),
+                    model: "ammo_pack",
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 48,
+            ),
+            name: "point_light_48",
+            object: {
+                "grackle_point_light": GracklePointLight(
+                    location: PointRef(
+                        base: Some("=prop_44"),
+                        x: Relative(0.0),
+                        y: Relative(2.5),
+                        z: Relative(0.0),
+                    ),
+                    intensity: 120000.0,
+                    radius: 0.1,
+                    range: 5.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 49,
+            ),
+            name: "point_light_49",
+            object: {
+                "grackle_point_light": GracklePointLight(
+                    location: PointRef(
+                        base: Some("=prop_46"),
+                        x: Relative(0.0),
+                        y: Relative(2.5),
+                        z: Relative(0.0),
+                    ),
+                    intensity: 120000.0,
+                    radius: 0.1,
+                    range: 20.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 51,
+            ),
+            name: "point_light_51",
+            object: {
+                "grackle_point_light": GracklePointLight(
+                    location: PointRef(
+                        base: Some("=block_27.top_center"),
+                        x: Relative(0.0),
+                        y: Relative(2.5),
+                        z: Relative(0.0),
+                    ),
+                    intensity: 20000.0,
+                    radius: 0.1,
+                    range: 5.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 52,
+            ),
+            name: "point_light_52",
+            object: {
+                "grackle_point_light": GracklePointLight(
+                    location: PointRef(
+                        base: Some("=block_35.top_center"),
+                        x: Relative(0.0),
+                        y: Relative(2.5),
+                        z: Relative(0.0),
+                    ),
+                    intensity: 25000.0,
+                    radius: 0.1,
+                    range: 5.0,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 53,
+            ),
+            name: "block_53",
+            object: {
+                "block": EditorBlock(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            x: Absolute(-14.0),
+                            y: Absolute(-2.0),
+                            z: Absolute(15.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(2.0),
+                            y: Relative(2.0),
+                            z: Relative(1.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 54,
+            ),
+            name: "footprint_block_54",
+            object: {
+                "footprint_block": FootprintBlock(
+                    plan: FootprintRoom(
+                        origin: PointRef(
+                            x: Absolute(-12.0),
+                            y: Absolute(-2.0),
+                            z: Absolute(14.0),
+                        ),
+                        height: 2.0,
+                        next_id: 15,
+                        corners: [
+                            Corner(
+                                id: SketchId(0),
+                                at: PointRef(
+                                    x: Relative(0.0),
+                                    y: Relative(0.0),
+                                    z: Relative(0.0),
+                                ),
+                            ),
+                            Corner(
+                                id: SketchId(1),
+                                at: PointRef(
+                                    x: Relative(-1.0),
+                                    y: Relative(0.0),
+                                    z: Relative(-1.0),
+                                ),
+                            ),
+                            Corner(
+                                id: SketchId(2),
+                                at: PointRef(
+                                    x: Relative(-2.0),
+                                    y: Relative(0.0),
+                                    z: Relative(0.0),
+                                ),
+                            ),
+                            Corner(
+                                id: SketchId(3),
+                                at: PointRef(
+                                    x: Relative(-2.0),
+                                    y: Relative(0.0),
+                                    z: Relative(-1.0),
+                                ),
+                            ),
+                            Corner(
+                                id: SketchId(4),
+                                at: PointRef(
+                                    x: Relative(-2.0),
+                                    y: Relative(0.0),
+                                    z: Relative(-2.0),
+                                ),
+                            ),
+                            Corner(
+                                id: SketchId(5),
+                                at: PointRef(
+                                    x: Relative(-1.0),
+                                    y: Relative(0.0),
+                                    z: Relative(-2.0),
+                                ),
+                            ),
+                            Corner(
+                                id: SketchId(6),
+                                at: PointRef(
+                                    x: Relative(0.0),
+                                    y: Relative(0.0),
+                                    z: Relative(-1.0),
+                                ),
+                            ),
+                        ],
+                        lines: [
+                            Line(
+                                id: SketchId(7),
+                                a: SketchId(0),
+                                b: SketchId(1),
+                            ),
+                            Line(
+                                id: SketchId(8),
+                                a: SketchId(1),
+                                b: SketchId(2),
+                            ),
+                            Line(
+                                id: SketchId(9),
+                                a: SketchId(2),
+                                b: SketchId(3),
+                            ),
+                            Line(
+                                id: SketchId(10),
+                                a: SketchId(3),
+                                b: SketchId(4),
+                            ),
+                            Line(
+                                id: SketchId(11),
+                                a: SketchId(4),
+                                b: SketchId(5),
+                            ),
+                            Line(
+                                id: SketchId(12),
+                                a: SketchId(5),
+                                b: SketchId(6),
+                            ),
+                            Line(
+                                id: SketchId(13),
+                                a: SketchId(6),
+                                b: SketchId(0),
+                            ),
+                        ],
+                        regions: [
+                            SketchRegion(
+                                id: SketchId(14),
+                                hint: [
+                                    -13.25,
+                                    12.5,
+                                ],
+                                bounds: [
+                                    Bound(
+                                        entity: SketchId(7),
+                                        side: left,
+                                    ),
+                                    Bound(
+                                        entity: SketchId(8),
+                                        side: left,
+                                    ),
+                                    Bound(
+                                        entity: SketchId(9),
+                                        side: left,
+                                    ),
+                                    Bound(
+                                        entity: SketchId(10),
+                                        side: left,
+                                    ),
+                                    Bound(
+                                        entity: SketchId(11),
+                                        side: left,
+                                    ),
+                                    Bound(
+                                        entity: SketchId(12),
+                                        side: left,
+                                    ),
+                                    Bound(
+                                        entity: SketchId(13),
+                                        side: left,
+                                    ),
+                                ],
+                            ),
+                        ],
+                        rooms: [
+                            SketchId(14),
+                        ],
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 55,
+            ),
+            name: "footprint_room_55",
+            object: {
+                "footprint_room": FootprintRoom(
+                    origin: PointRef(
+                        x: Absolute(-14.0),
+                        y: Absolute(-3.7),
+                        z: Absolute(12.0),
+                    ),
+                    height: 1.7,
+                    next_id: 21,
+                    corners: [
+                        Corner(
+                            id: SketchId(0),
+                            at: PointRef(
+                                x: Relative(0.0),
+                                y: Relative(0.0),
+                                z: Relative(0.0),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(1),
+                            at: PointRef(
+                                x: Relative(-1.0),
+                                y: Relative(0.0),
+                                z: Relative(-0.5),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(2),
+                            at: PointRef(
+                                x: Relative(-1.0),
+                                y: Relative(0.0),
+                                z: Relative(-2.0),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(3),
+                            at: PointRef(
+                                x: Relative(0.0),
+                                y: Relative(0.0),
+                                z: Relative(-2.0),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(4),
+                            at: PointRef(
+                                x: Relative(0.5),
+                                y: Relative(0.0),
+                                z: Relative(-1.5),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(5),
+                            at: PointRef(
+                                x: Relative(1.5),
+                                y: Relative(0.0),
+                                z: Relative(-1.5),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(6),
+                            at: PointRef(
+                                x: Relative(2.0),
+                                y: Relative(0.0),
+                                z: Relative(-1.8999996),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(7),
+                            at: PointRef(
+                                x: Relative(2.0),
+                                y: Relative(0.0),
+                                z: Relative(0.0),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(8),
+                            at: PointRef(
+                                x: Relative(2.0),
+                                y: Relative(0.0),
+                                z: Relative(1.0),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(9),
+                            at: PointRef(
+                                x: Relative(1.0),
+                                y: Relative(0.0),
+                                z: Relative(0.0),
+                            ),
+                        ),
+                    ],
+                    lines: [
+                        Line(
+                            id: SketchId(10),
+                            a: SketchId(0),
+                            b: SketchId(1),
+                        ),
+                        Line(
+                            id: SketchId(11),
+                            a: SketchId(1),
+                            b: SketchId(2),
+                        ),
+                        Line(
+                            id: SketchId(12),
+                            a: SketchId(2),
+                            b: SketchId(3),
+                        ),
+                        Line(
+                            id: SketchId(13),
+                            a: SketchId(3),
+                            b: SketchId(4),
+                        ),
+                        Line(
+                            id: SketchId(14),
+                            a: SketchId(4),
+                            b: SketchId(5),
+                        ),
+                        Line(
+                            id: SketchId(15),
+                            a: SketchId(5),
+                            b: SketchId(6),
+                        ),
+                        Line(
+                            id: SketchId(16),
+                            a: SketchId(6),
+                            b: SketchId(7),
+                        ),
+                        Line(
+                            id: SketchId(17),
+                            a: SketchId(7),
+                            b: SketchId(8),
+                        ),
+                        Line(
+                            id: SketchId(18),
+                            a: SketchId(8),
+                            b: SketchId(9),
+                        ),
+                        Line(
+                            id: SketchId(19),
+                            a: SketchId(9),
+                            b: SketchId(0),
+                        ),
+                    ],
+                    regions: [
+                        SketchRegion(
+                            id: SketchId(20),
+                            hint: [
+                                -13.5,
+                                11.0,
+                            ],
+                            bounds: [
+                                Bound(
+                                    entity: SketchId(10),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(11),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(12),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(13),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(14),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(15),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(16),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(17),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(18),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(19),
+                                    side: left,
+                                ),
+                            ],
+                        ),
+                    ],
+                    rooms: [
+                        SketchId(20),
+                    ],
+                    surfaces: RoomSurfaces(
+                        floor: Some("linoleum_large_red"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 56,
+            ),
+            name: "trigger_56",
+            object: {
+                "trigger": EditorTrigger(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            x: Absolute(-15.0),
+                            y: Absolute(-3.7),
+                            z: Absolute(10.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(3.0),
+                            y: Relative(0.70000005),
+                            z: Relative(3.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                    effect: Kill,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 57,
+            ),
+            name: "prop_57",
+            object: {
+                "prop": Prop(
+                    location: PointRef(
+                        x: Absolute(-13.0),
+                        y: Absolute(-2.0),
+                        z: Absolute(9.5),
+                    ),
+                    rotation: Vec3(0.0, 0.0, 0.0),
+                    model: "barrel",
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 58,
+            ),
+            name: "trigger_58",
+            object: {
+                "trigger": EditorTrigger(
+                    volume: EditorRoom(
+                        min: PointRef(
+                            x: Absolute(-12.0),
+                            y: Absolute(-2.0),
+                            z: Absolute(8.0),
+                        ),
+                        max: PointRef(
+                            x: Relative(-2.0),
+                            y: Relative(1.0),
+                            z: Relative(-2.0),
+                        ),
+                        max_base: OwnMin,
+                    ),
+                    effect: Ignite(
+                        seconds: 4.0,
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 42,
+            ),
+            name: "path_42",
+            object: {
+                "path": EditorPath(
+                    next_id: 50,
+                    start: SketchId(0),
+                    nodes: [
+                        Node(
+                            id: SketchId(0),
+                            at: PointRef(
+                                x: Absolute(-24.5),
+                                y: Absolute(0.0),
+                                z: Absolute(15.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(1),
+                            at: PointRef(
+                                x: Absolute(-24.5),
+                                y: Absolute(0.0),
+                                z: Absolute(13.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(2),
+                            at: PointRef(
+                                x: Absolute(-24.5),
+                                y: Absolute(-2.0),
+                                z: Absolute(12.3),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(3),
+                            at: PointRef(
+                                x: Absolute(-24.1),
+                                y: Absolute(-2.0),
+                                z: Absolute(11.2),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(4),
+                            at: PointRef(
+                                x: Absolute(-24.1),
+                                y: Absolute(0.0),
+                                z: Absolute(7.8),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(5),
+                            at: PointRef(
+                                x: Absolute(-24.0),
+                                y: Absolute(0.0),
+                                z: Absolute(1.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(6),
+                            at: PointRef(
+                                x: Absolute(-23.1),
+                                y: Absolute(0.0),
+                                z: Absolute(1.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(7),
+                            at: PointRef(
+                                x: Absolute(-21.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(1.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(8),
+                            at: PointRef(
+                                x: Absolute(-20.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(2.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(9),
+                            at: PointRef(
+                                x: Absolute(-20.0),
+                                y: Absolute(0.0),
+                                z: Absolute(5.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(10),
+                            at: PointRef(
+                                x: Absolute(-20.0),
+                                y: Absolute(-0.0),
+                                z: Absolute(7.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(11),
+                            at: PointRef(
+                                x: Absolute(-20.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(10.1),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(12),
+                            at: PointRef(
+                                x: Absolute(-20.1),
+                                y: Absolute(-2.0),
+                                z: Absolute(11.8),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(13),
+                            at: PointRef(
+                                x: Absolute(-20.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(13.400001),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(14),
+                            at: PointRef(
+                                x: Absolute(-20.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(15.6),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(29),
+                            at: PointRef(
+                                x: Absolute(-20.292892),
+                                y: Absolute(-2.0),
+                                z: Absolute(1.2928932),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(30),
+                            at: PointRef(
+                                x: Absolute(-17.7),
+                                y: Absolute(-1.0),
+                                z: Absolute(15.5),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(31),
+                            at: PointRef(
+                                x: Absolute(-16.300001),
+                                y: Absolute(-1.0),
+                                z: Absolute(15.5),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(32),
+                            at: PointRef(
+                                x: Absolute(-13.900001),
+                                y: Absolute(0.0),
+                                z: Absolute(15.5),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(33),
+                            at: PointRef(
+                                x: Absolute(-13.400001),
+                                y: Absolute(0.0),
+                                z: Absolute(12.5),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(34),
+                            at: PointRef(
+                                x: Absolute(-13.1),
+                                y: Absolute(-2.0),
+                                z: Absolute(9.8),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(35),
+                            at: PointRef(
+                                x: Absolute(-13.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(5.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(36),
+                            at: PointRef(
+                                x: Absolute(-15.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(3.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(37),
+                            at: PointRef(
+                                x: Absolute(-17.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(5.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(38),
+                            at: PointRef(
+                                x: Absolute(-17.0),
+                                y: Absolute(-2.0),
+                                z: Absolute(9.0),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(48),
+                            at: PointRef(
+                                x: Absolute(-13.573531),
+                                y: Absolute(-2.0),
+                                z: Absolute(3.5735312),
+                            ),
+                        ),
+                        Node(
+                            id: SketchId(49),
+                            at: PointRef(
+                                x: Absolute(-16.438549),
+                                y: Absolute(-2.0),
+                                z: Absolute(3.5614498),
+                            ),
+                        ),
+                    ],
+                    spans: [
+                        Span(
+                            id: SketchId(15),
+                            to: SketchId(1),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(16),
+                            to: SketchId(2),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(17),
+                            to: SketchId(3),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(18),
+                            to: SketchId(4),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(19),
+                            to: SketchId(5),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(20),
+                            to: SketchId(6),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(21),
+                            to: SketchId(7),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(22),
+                            to: SketchId(8),
+                            shape: Arc(
+                                through: SketchId(29),
+                            ),
+                        ),
+                        Span(
+                            id: SketchId(23),
+                            to: SketchId(9),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(24),
+                            to: SketchId(10),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(25),
+                            to: SketchId(11),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(26),
+                            to: SketchId(12),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(27),
+                            to: SketchId(13),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(28),
+                            to: SketchId(14),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(39),
+                            to: SketchId(30),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(40),
+                            to: SketchId(31),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(41),
+                            to: SketchId(32),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(42),
+                            to: SketchId(33),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(43),
+                            to: SketchId(34),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(44),
+                            to: SketchId(35),
+                            shape: Line,
+                        ),
+                        Span(
+                            id: SketchId(45),
+                            to: SketchId(36),
+                            shape: Arc(
+                                through: SketchId(48),
+                            ),
+                        ),
+                        Span(
+                            id: SketchId(46),
+                            to: SketchId(37),
+                            shape: Arc(
+                                through: SketchId(49),
+                            ),
+                        ),
+                        Span(
+                            id: SketchId(47),
+                            to: SketchId(38),
+                            shape: Line,
+                        ),
+                    ],
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 43,
+            ),
+            name: "path_walkers_43",
+            object: {
+                "path_walkers": PathWalkers(
+                    path: FeatureId(
+                        _id: 42,
+                    ),
+                    every: 2.0,
+                    most: 8,
+                    order: Shuffle,
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 59,
+            ),
+            name: "footprint_room_59",
+            object: {
+                "footprint_room": FootprintRoom(
+                    origin: PointRef(
+                        x: Absolute(-14.0),
+                        y: Absolute(-2.0),
+                        z: Absolute(8.0),
+                    ),
+                    height: 1.4,
+                    next_id: 9,
+                    corners: [
+                        Corner(
+                            id: SketchId(0),
+                            at: PointRef(
+                                x: Relative(0.0),
+                                y: Relative(0.0),
+                                z: Relative(0.0),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(1),
+                            at: PointRef(
+                                x: Relative(0.0),
+                                y: Relative(0.0),
+                                z: Relative(-2.0),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(2),
+                            at: PointRef(
+                                x: Relative(2.0),
+                                y: Relative(0.0),
+                                z: Relative(-2.0),
+                            ),
+                        ),
+                        Corner(
+                            id: SketchId(3),
+                            at: PointRef(
+                                x: Relative(2.0),
+                                y: Relative(0.0),
+                                z: Relative(0.0),
+                            ),
+                        ),
+                    ],
+                    lines: [
+                        Line(
+                            id: SketchId(4),
+                            a: SketchId(0),
+                            b: SketchId(1),
+                        ),
+                        Line(
+                            id: SketchId(5),
+                            a: SketchId(1),
+                            b: SketchId(2),
+                        ),
+                        Line(
+                            id: SketchId(6),
+                            a: SketchId(2),
+                            b: SketchId(3),
+                        ),
+                        Line(
+                            id: SketchId(7),
+                            a: SketchId(3),
+                            b: SketchId(0),
+                        ),
+                    ],
+                    regions: [
+                        SketchRegion(
+                            id: SketchId(8),
+                            hint: [
+                                -13.0,
+                                7.0,
+                            ],
+                            bounds: [
+                                Bound(
+                                    entity: SketchId(4),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(5),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(6),
+                                    side: left,
+                                ),
+                                Bound(
+                                    entity: SketchId(7),
+                                    side: left,
+                                ),
+                            ],
+                        ),
+                    ],
+                    rooms: [
+                        SketchId(8),
+                    ],
+                    surfaces: RoomSurfaces(
+                        floor: Some("linoleum_large_red"),
+                    ),
+                ),
+            },
+        ),
+        Feature(
+            id: FeatureId(
+                _id: 61,
+            ),
+            name: "spectator_camera_61",
+            object: {
+                "spectator_camera": SpectatorCamera(
+                    location: PointRef(
+                        base: Some("=room_22.back_top_right"),
+                        x: Relative(-1.0),
+                        y: Relative(-2.0),
+                        z: Relative(2.0),
+                    ),
+                    rotation: Vec3(-0.2844213, 2.1988754, 0.0),
+                    fov: 90.0,
+                    order: 1000,
+                    viewers: Viewers(
+                        unassigned: true,
+                        free_for_all: true,
+                        red: true,
+                        blue: true,
+                        yellow: true,
+                        green: true,
+                        local_team: true,
+                    ),
+                ),
+            },
+        ),
+    ],
+)

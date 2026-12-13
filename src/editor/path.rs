@@ -676,19 +676,24 @@ fn bezier_defaults(a: Vec3, b: Vec3, incoming: Option<Vec2>) -> [Vec3; 2] {
     ]
 }
 
-/// Each [`DRAPE_STEP`] sample is dropped from [`REACH_UP`] above it onto the
-/// first walkable face under it, then lifted [`LIFT`]. A sample with no floor
-/// under it keeps its height.
-pub fn drape<'a>(curve: &[Vec3], faces: impl Iterator<Item = &'a Face>) -> Vec<Vec3> {
+/// Where `curve` is laid onto the floor: [`drape`] answers one point per sample, in order.
+pub fn samples(curve: &[Vec3]) -> Vec<Vec3> {
     let mut dense: Vec<Vec3> = Vec::new();
     for pair in curve.windows(2) {
         let pieces = ((pair[1] - pair[0]).xz().length() / DRAPE_STEP).ceil().max(1.0) as usize;
         dense.extend((0..pieces).map(|i| pair[0].lerp(pair[1], i as f32 / pieces as f32)));
     }
     dense.extend(curve.last());
+    dense
+}
+
+/// Each [`DRAPE_STEP`] sample is dropped from [`REACH_UP`] above it onto the
+/// first walkable face under it, then lifted [`LIFT`]. A sample with no floor
+/// under it keeps its height.
+pub fn drape<'a>(curve: &[Vec3], faces: impl Iterator<Item = &'a Face>) -> Vec<Vec3> {
     let floors: Vec<&Face> = faces.filter(|face| face.plane.normal.y >= FLOOR).collect();
     let grid = FloorGrid::of(&floors);
-    dense
+    samples(curve)
         .into_iter()
         .map(|point| {
             let from = point + Vec3::Y * REACH_UP;

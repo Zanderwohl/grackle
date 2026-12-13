@@ -120,12 +120,26 @@ reached within 10 cm, once the route to it ends on the ground, since a route end
 nav cell holding its goal (cells are 50 cm across), or once the bot has gone past it by
 less than 2 m, since a cell on a slope can be half a cell behind its point and turning back
 for it at a run circles it. `walk_paths` runs before `steer_bots`, so a bot at a point is
-sent on in the same tick. A point no nav cell is under, such as one draped onto the floor
-of a pit, is passed over for the next point a cell is under. Where a skipped point lies more
-than a step below both sides, that is a gap: one of at most 3.5 m that rises no more than
-0.6 m is jumped. Within 2 m of the near edge the bot runs straight at the far side and jumps
-where the floor ends 15 cm ahead of it (`BotIntent::jump`); farther off, it is routed back to
-the edge first. A point counts as reached or passed only within 1.5 m up or down, so a point
+sent on in the same tick. A point no nav cell is under is passed over for the next point a cell is under.
+
+**Obstacles are found as the walker is sent** (`Course::lay`), from the drawn curve, the line laid
+on the floor and the map's collision, at the line's 25 cm samples. Where the line lies more than a
+step under the curve and comes back within 6 m, and the floor there is more than a step below both
+sides, the path was drawn over a **hole**: it has a point on either side and none down in it. A
+path with a node at the hole's bottom is followed down. Where the line goes up more than a step
+between two samples, or a wall stands across it and a body fits again within 6 m, there is a
+**block**. Neither keeps any points inside it.
+
+Within 2 m of an obstacle's near side the bot runs along the line across it, and each tick flies the
+jump it would make through `step`, the body's own movement, uncrouched and then crouched in the air,
+as a player can (`Ground::lands`). It jumps a block as soon as that lands on top or beyond, and a
+hole as soon as it lands 30 cm past the far edge, else as near the edge as still gets over, so it
+can stop on a narrow far side. With no such jump it looks up to 20 ticks ahead for a run-up that
+ends in one, every eighth tick since that flies many, and meanwhile eases back to the start of the
+longest run-up there is floor for, up to 1.5 m. After three seconds without one it is routed round
+over the nav graph, so a block too tall to jump is walked round. Having fallen off a block, it goes
+back to where the path climbed from that floor. Knocked more than 2 m from the near side, it is
+routed back to it first. A point counts as reached or passed only within 1.5 m up or down, so a point
 on a bridge is not passed from under it. While it replays a leap of its
 route, `walk_paths` leaves its intent alone, since a new goal would replan and cut the leap
 off in the air. `BotIntent::rush` keeps the

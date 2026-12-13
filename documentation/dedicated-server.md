@@ -67,7 +67,7 @@ pack's copy, so the next pack down's copy plays instead.
 
 - `rotation_mode = "allowed"` plays `maps.allow`, in its order.
 - `rotation_mode = "not_denied"` plays every blueprint in every pack, in name order. That includes
-  `new`, `demo` and `showcase` unless `maps.deny` lists them.
+  `new`, `range` and `showcase` unless `maps.deny` lists them.
 - A map in `maps.deny` is never played in either mode.
 
 A voting mode is planned as a third value of `rotation_mode`.

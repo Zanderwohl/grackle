@@ -487,7 +487,7 @@ mod tests {
 
     #[test]
     fn no_shipped_map_has_a_point_that_does_not_resolve() {
-        for name in ["new", "demo", "arena", "cloister", "waterworks", "showcase"] {
+        for name in ["new", "range", "arena", "cloister", "waterworks", "showcase"] {
             let path = PathBuf::from(format!("assets/default/blueprints/{name}.{MAP_BLUEPRINT_EXTENSION}"));
             let mut timeline = load(&path).unwrap().timeline;
             timeline.resolve_all();
@@ -591,7 +591,7 @@ mod tests {
     /// headroom. Do not pin coordinates here.
     #[test]
     fn a_new_map_can_be_stood_in_lit_and_spawned_into() {
-        for name in ["new", "demo", "arena", "cloister", "waterworks", "showcase"] {
+        for name in ["new", "range", "arena", "cloister", "waterworks", "showcase"] {
             let path = PathBuf::from(format!("assets/default/blueprints/{name}.{MAP_BLUEPRINT_EXTENSION}"));
             can_be_stood_in_lit_and_spawned_into(&path);
         }
@@ -644,7 +644,7 @@ mod tests {
         use crate::common::rotation::quat_from_euler;
         use crate::game::collision::CollisionWorld;
 
-        for name in ["new", "demo", "arena", "cloister", "waterworks", "showcase"] {
+        for name in ["new", "range", "arena", "cloister", "waterworks", "showcase"] {
             let path = PathBuf::from(format!("assets/default/blueprints/{name}.{MAP_BLUEPRINT_EXTENSION}"));
             let mut timeline = load(&path).unwrap().timeline;
             timeline.resolve_all();

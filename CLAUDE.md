@@ -288,7 +288,7 @@ shape is a new producer and not a rewrite of every consumer — see
 | `src/lang_editor/` | The lang editor: a pack's strings for one language. See "Editing a lang file". |
 | `src/common/` | Shared: i18n, geometry, rays, gamemodes, items. |
 | `src/unlock/` | The crate-drop prototype. Orthogonal — see above. |
-| `src/bin/` | `grackle_server` (the dedicated server; `grackle` stays `default-run`), `ensure_lang` (fills missing translation keys), `new_map_template` (writes the new-map, demo-scene, arena, cloister, waterworks and showcase blueprints), `map_stats` (bakes a blueprint's nav graph headless and prints its statistics and top-down charts of each field), `decal_images` (rasterizes the default pack's decal SVGs), `bake_body_clips` (seeds a pack's body animations from the pose functions they replace, and writes the clips `seed::WRITTEN` generates key by key), `default_materials` (writes the default pack's materials), `crate_drop`. |
+| `src/bin/` | `grackle_server` (the dedicated server; `grackle` stays `default-run`), `ensure_lang` (fills missing translation keys), `new_map_template` (writes the new-map, arena, cloister, waterworks and showcase blueprints), `map_stats` (bakes a blueprint's nav graph headless and prints its statistics and top-down charts of each field), `decal_images` (rasterizes the default pack's decal SVGs), `bake_body_clips` (seeds a pack's body animations from the pose functions they replace, and writes the clips `seed::WRITTEN` generates key by key), `default_materials` (writes the default pack's materials), `crate_drop`. |
 | `deploy/` | The dedicated server's `Dockerfile`, a `compose.yaml` running two servers from one `assets/`, and the example `server-config.toml`. |
 | `scripts/` | `encode_sounds.sh` (encodes every pack's sounds to Ogg Vorbis; see [documentation/sounds.md](documentation/sounds.md)). |
 | `assets/default/` | The default pack: `lang/`, `blueprints/`, `servers/` (example `--server-config` files), `images/backgrounds/title/` (main-menu backgrounds). |
@@ -442,11 +442,11 @@ light half a meter under its `top_plane_center`, each named. What a new map has 
 the test at the bottom of [`save.rs`](src/editor/save.rs) checks, of this and
 the demo scene alike. Don't pin coordinates there.
 
-**File → Demo Maps → Demo Scene** (`demo.gmb`, map editor only) is the busy one: an
-animation grid, which is why its room is 24 m square, pickups, and a spawn
-nook on each side wall, Red's authored and Blue's made by a Mirror, with walls
-naming the `spawn_walls` role — the smallest map that exercises sides,
-mirroring and the palette at once. Both open untitled, so a save asks where.
+**File → Demo Maps → Demo Scene** (`range.gmb`, map editor only) is a free-for-all practice range:
+every weapon pickup, stairs, blocks, pits, triggers, and a path with Path Walkers on it that goes up
+ramps, over blocks and across holes. It was made in the editor and is edited there, not written by
+`new_map_template`; `a_walker_finishes_the_demo_maps_path` runs a walker along its path, so keep a
+path, a spawn and a Kill trigger in it. Both open untitled, so a save asks where.
 
 **`arena.gmb`** (Foundry) is a free-for-all map for bots, opened with `--map`:
 a 40 m hall open to the sky, a stepped platform in the middle ringed by a
@@ -494,7 +494,7 @@ after adding a role or a material. It opens untitled from **File → Demo Maps �
 Showcase**, as the demo scene does (`ExampleMap`). `every_showcase_spawn_stands_clear_and_walks_everywhere` walks
 it, Mirror copies included.
 
-All six are text and diff like it. Still, don't edit them by saving over them
+All but `range.gmb` are text and diff like it. Still, don't edit them by saving over them
 from the editor — they are written by
 `cargo run --bin new_map_template`
 ([`src/bin/new_map_template.rs`](src/bin/new_map_template.rs)), run from the
@@ -3499,8 +3499,9 @@ damage from the map at its end. A walker is a bot body (`BotOf` a `PathWalkerSea
 its `Identity`, so it is named and on the scoreboard) with no senses, so `think` and `fight`
 pass it over; `walk_paths` routes it over the nav graph to one point after another a meter
 apart, with `BotIntent::rush` so it never eases in, and walks straight at each without a graph.
-A point with no nav cell under it (one draped onto a pit's floor) is passed over, and a gap that
-skips is jumped at its edge (`BotIntent::jump`).
+A hole the path is drawn over (floor well under the drawn curve, with no point down in it) and a
+block it goes onto or through are found as the walker is sent (`Course::lay`), and jumped when
+the jump, flown ahead through `step`, lands; after three seconds without one it is routed round.
 
 **Creeps** ([`src/editor/creeps.rs`](src/editor/creeps.rs), [`src/game/creep.rs`](src/game/creep.rs)),
 beside Path Walkers, send armed bots down a path in groups (`group_size` every `spawn_interval`
