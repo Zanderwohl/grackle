@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use bevy::camera::primitives::Aabb;
 use bevy::camera::visibility::{VisibilitySystems, VisibleEntities};
+use bevy::ecs::entity::EntityHashMap;
 use bevy::light::NotShadowCaster;
 use bevy::pbr::Lightmap;
 use bevy::platform::time::Instant;
@@ -34,6 +35,10 @@ const BUDGET: Duration = Duration::from_millis(3);
 /// Half the size in meters of the box round the eye, so that an eye on a plane between two cells is
 /// in both.
 const EYE: f32 = 0.05;
+
+/// How long a cell's walls stay drawn after the eye leaves it. A cell centimeters thick may see far
+/// more than its neighbors, and its walls flashed as the eye passed through.
+const LINGER: Duration = Duration::from_secs(1);
 
 /// Meters a piece of paint's box is grown by, since it lies on a wall, at the edge of its cells.
 const PAINT: f32 = 0.02;
@@ -206,23 +211,51 @@ fn is_on(settings: Option<&Settings>) -> bool {
 
 /// An eye in no cell, inside a wall or outside the map, is shown everything.
 #[allow(clippy::type_complexity)]
+#[derive(Default)]
+struct RecentEyes {
+    generation: u64,
+    /// When the eye was last in each set of cells. `None` is in no cell.
+    eyes: Vec<(Duration, Option<CellSet>)>,
+}
+
+impl RecentEyes {
+    /// `None` if the eye was in no cell lately, so everything is drawn.
+    fn join(&mut self, now: Duration, generation: u64, eye: Option<CellSet>) -> Option<CellSet> {
+        if self.generation != generation {
+            *self = RecentEyes { generation, eyes: Vec::new() };
+        }
+        self.eyes.retain(|(at, _)| now.saturating_sub(*at) < LINGER);
+        match self.eyes.iter_mut().find(|(_, past)| *past == eye) {
+            Some((at, _)) => *at = now,
+            None => self.eyes.push((now, eye)),
+        }
+        let mut eyes = self.eyes.iter().map(|(_, cells)| cells.as_ref());
+        let mut all = eyes.next()??.clone();
+        for cells in eyes {
+            all.join(cells?);
+        }
+        Some(all)
+    }
+}
+
 fn cull_by_cell(
     bake: Res<CellBake>,
     settings: Option<Res<Settings>>,
-    mut cameras: Query<(&GlobalTransform, &mut VisibleEntities), Or<(With<PlayerCamera>, With<ForwardCamera>)>>,
+    time: Res<Time<Real>>,
+    mut cameras: Query<(Entity, &GlobalTransform, &mut VisibleEntities), Or<(With<PlayerCamera>, With<ForwardCamera>)>>,
     seen: Query<&SeenFrom>,
     wires: Query<&ChildOf, With<CulledWithParent>>,
+    mut recent: Local<EntityHashMap<RecentEyes>>,
 ) {
+    recent.retain(|camera, _| cameras.contains(*camera));
     let Some(cells) = bake.cells() else { return };
     if !is_on(settings.as_deref()) {
         return;
     }
-    for (eye, mut visible) in &mut cameras {
+    for (camera, eye, mut visible) in &mut cameras {
         let eye = eye.translation();
-        if cells.at(eye).is_none() {
-            continue;
-        }
-        let from = cells.in_box(eye, Vec3::splat(EYE));
+        let eye = cells.at(eye).map(|_| cells.in_box(eye, Vec3::splat(EYE)));
+        let Some(from) = recent.entry(camera).or_default().join(time.elapsed(), bake.generation(), eye) else { continue };
         visible.get_mut(std::any::TypeId::of::<Mesh3d>()).retain(|&entity| {
             let whose = wires.get(entity).map_or(entity, ChildOf::parent);
             let Ok(seen) = seen.get(whose) else { return true };
@@ -322,6 +355,40 @@ pub mod tests {
         assert!(!shows(&app, &left, near.0, near.1) && shows(&app, &left, far.0, far.1));
         let left = seen_by(&mut app, ForwardCamera, FAR);
         assert!(!shows(&app, &left, near.0, near.1));
+    }
+
+    /// Breaks if walls blink as the eye crosses into a cell and back, or are never dropped.
+    #[test]
+    fn walls_stay_drawn_for_a_while_after_the_eye_leaves_their_cells() {
+        let mut app = app(|_| ());
+        let [near, far] = [NEAR, FAR].map(|eye| seen_by(&mut app, PlayerCamera, eye));
+        let all: Vec<Entity> = app.world_mut().query_filtered::<Entity, With<Mesh3d>>().iter(app.world()).collect();
+        let step = LINGER / 4;
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(step));
+        let camera = app.world_mut().spawn((PlayerCamera, Transform::default(), VisibleEntities::default())).id();
+        let mut look = |eye: Vec3| -> Vec<Entity> {
+            let mut visible = VisibleEntities::default();
+            all.iter().for_each(|&entity| visible.push(entity, std::any::TypeId::of::<Mesh3d>()));
+            app.world_mut().entity_mut(camera).insert((visible, Transform::from_translation(eye)));
+            app.update();
+            app.world().get::<VisibleEntities>(camera).unwrap().get(std::any::TypeId::of::<Mesh3d>()).to_vec()
+        };
+        let both = all.iter().filter(|entity| near.contains(entity) || far.contains(entity)).count();
+        assert!(near.len() < both && far.len() < both && both <= all.len());
+
+        assert_eq!(look(NEAR), near);
+        for _ in 0..3 {
+            assert_eq!(look(FAR).len(), both, "dropped at once");
+            assert_eq!(look(NEAR).len(), both, "dropped at once");
+        }
+        (0..4).for_each(|_| drop(look(FAR)));
+        assert_eq!(look(FAR), far, "never dropped");
+
+        let in_the_rock = Vec3::new(2.0, 1.5, 8.0);
+        assert_eq!(look(in_the_rock).len(), all.len());
+        assert_eq!(look(FAR).len(), all.len(), "dropped at once on leaving the rock");
+        (0..4).for_each(|_| drop(look(FAR)));
+        assert_eq!(look(FAR), far, "never dropped");
     }
 
     /// Breaks if a camera that is not the player's loses a wall, or cells of another map cull one.

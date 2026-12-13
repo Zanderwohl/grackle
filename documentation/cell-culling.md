@@ -60,8 +60,12 @@ and particles are never culled this way.
   postcards draw the same meshes from other places.
 - An eye in no cell, inside a wall or outside the map, is shown everything.
 - An eye within 5 cm of a plane between cells looks out of both.
+- What the eye's cells see stays drawn for a second after the eye leaves them (`LINGER`), and so does
+  everything after it leaves a wall. Some cells are centimeters thick and see far more than the cells
+  beside them, so hundreds of pieces came and went in a few frames as the eye flew through one,
+  which the wireframe showed as flicker.
 - The **Wireframe** camera filter draws lines per piece, culled with the piece, so it shows exactly
-  what is drawn. Fly through a map with it to see the culling.
+  what is drawn. Fly through a map with it to see the culling, a second behind the eye.
 
 Settings → Developer → **Use BSP tree culling**, on by default, turns the culling off on this
 machine. It does not stop the bake.

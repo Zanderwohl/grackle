@@ -64,6 +64,10 @@ impl CellSet {
         self.0.iter().zip(&other.0).any(|(a, b)| a & b != 0)
     }
 
+    pub fn join(&mut self, other: &CellSet) {
+        self.add(&other.0);
+    }
+
     fn insert(&mut self, cell: u32) {
         self.0[cell as usize / 64] |= 1 << (cell % 64);
     }
