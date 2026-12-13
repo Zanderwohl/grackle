@@ -180,11 +180,13 @@ pub struct PlacedColliders {
     shapes: [Vec<PropShape>; ColliderRole::ALL.len()],
     /// One per shape playing [`ColliderRole::Hurts`], in the same order.
     hurt_per_second: Vec<u32>,
+    /// The instance's origin, which its hurt is drawn as coming from.
+    origin: Vec3,
 }
 
 impl PlacedColliders {
     pub fn of(baked: &BakedProp, at: &Transform) -> Self {
-        let mut placed = PlacedColliders::default();
+        let mut placed = PlacedColliders { origin: at.translation, ..default() };
         for collider in &baked.colliders {
             let shape = collider.placed(at);
             for role in &collider.roles {
@@ -869,7 +871,15 @@ fn act_on_bodies_touching_props(
             kills.write(Kill { target: body, source: DamageSource::World, point: center, how: How::Kill });
             continue;
         }
-        let per_second: u32 = instances.iter().map(|placed| placed.hurt_per_second(center, half)).sum();
+        let mut per_second = 0;
+        let mut worst: Option<(u32, Vec3)> = None;
+        for placed in &instances {
+            let rate = placed.hurt_per_second(center, half);
+            per_second += rate;
+            if rate > 0 && worst.is_none_or(|(most, _)| rate > most) {
+                worst = Some((rate, placed.origin));
+            }
+        }
         let prick = match pricked {
             Some(mut pricked) => pricked.tick(dt, per_second > 0),
             None if per_second > 0 => {
@@ -886,7 +896,7 @@ fn act_on_bodies_touching_props(
                 source: DamageSource::World,
                 amount: per_second,
                 point: center,
-                from: None,
+                from: worst.map(|(_, origin)| origin),
                 kill_shove: None,
                 cause: Cause::of(None, How::Prop),
             });
@@ -1632,7 +1642,7 @@ mod tests {
     }
 
     fn touching(world: &mut World, role: ColliderRole) -> Entity {
-        let mut placed = PlacedColliders::default();
+        let mut placed = PlacedColliders { origin: Vec3::new(0.0, 0.5, 0.0), ..default() };
         placed.push(role, PropShape::sphere(Vec3::new(0.0, 1.0, 0.0), 0.5), 25);
         world.spawn(placed);
         world.init_resource::<Messages<crate::common::damage::Kill>>();
@@ -1642,6 +1652,15 @@ mod tests {
         world.spawn((Player::default(), PhysicsBody::at(Vec3::new(5.0, 1.0, 0.0)), Stance::Standing));
         world.run_system_once(act_on_bodies_touching_props).unwrap();
         inside
+    }
+
+    #[test]
+    fn a_hurting_collider_hurts_from_the_props_origin() {
+        let mut world = World::new();
+        touching(&mut world, ColliderRole::Hurts);
+        let hurts: Vec<_> = world.resource_mut::<Messages<crate::common::damage::Damage>>().drain().collect();
+        assert_eq!(hurts.len(), 1, "{hurts:?}");
+        assert_eq!(hurts[0].from, Some(Vec3::new(0.0, 0.5, 0.0)));
     }
 
     #[test]
