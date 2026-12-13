@@ -146,7 +146,7 @@ impl CurrentKeyboardInput {
 }
 
 /// Further than this between press and release is a drag, not a click.
-const CLICK_SLOP: f32 = 4.0;
+pub const CLICK_SLOP: f32 = 4.0;
 
 impl CurrentMouseInput {
     /// The view a scroll acts on: the one a drag started in, since a drag may leave it, else the

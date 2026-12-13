@@ -43,6 +43,7 @@ impl MovementPlugin {
         mouse_input: Res<CurrentMouseInput>,
         keyboard_input: Res<CurrentKeyboardInput>,
         mut cameras: Query<(&mut Transform, &mut Projection), With<Multicam>>,
+        views: Query<(Entity, &Multicam)>,
         mut scroll: Scroll,
         baked: Query<&BakedRoomGeometry>,
         tool: Option<Res<State<crate::tool::Tools>>>,
@@ -50,8 +51,10 @@ impl MovementPlugin {
         let notches = scroll.notches(keyboard_input.modify);
         // The Floating Path tool's wheel raises and lowers its next point, so the
         // camera takes the wheel only with the modifier, as it would without one.
+        // A side view, where the wheel does not lift, keeps it.
+        let lifting = crate::tool::tool_helpers::lifts_with_the_wheel(mouse_input.scrolled_view(), &views);
         let (wheel_ours, modify) = match tool.as_deref().map(State::get) {
-            Some(crate::tool::Tools::FloatingPath) => (keyboard_input.modify, false),
+            Some(crate::tool::Tools::FloatingPath) if lifting => (keyboard_input.modify, false),
             _ => (true, keyboard_input.modify),
         };
         if notches != 0.0

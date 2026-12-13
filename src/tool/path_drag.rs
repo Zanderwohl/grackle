@@ -197,6 +197,10 @@ impl PathDragState {
             return;
         };
 
+        // Snapping would move a node off the grid on a click, which must edit nothing.
+        if !state.moved && mouse_input.travel <= crate::editor::input::CLICK_SLOP {
+            return;
+        }
         let Some(at) = handle_positions(&features, &feature_id).into_iter().find(|(h, _)| h.node == grabbed).map(|(_, at)| at) else { return };
         let lay = features.get_feature(&feature_id).and_then(|feature| feature.object().path()).map(|path| path.lay());
         let wanted = match (keyboard.modify, lay) {

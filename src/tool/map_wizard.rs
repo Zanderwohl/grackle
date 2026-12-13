@@ -554,7 +554,7 @@ fn run_map_wizard(
     let Some(entry) = entry_for(tool.get()) else { return };
     let wizard = &mut *wizard;
     // With the modifier the wheel is the camera's (`MovementPlugin`).
-    if entry.tool == Tools::FloatingPath && mouse.in_camera.is_some() && !keyboard.is_some_and(|keyboard| keyboard.modify) {
+    if entry.tool == Tools::FloatingPath && lifts_with_the_wheel(mouse.scrolled_view(), &cameras) && !keyboard.is_some_and(|keyboard| keyboard.modify) {
         wizard.lift += notches * LIFT_PER_NOTCH;
     }
     // The Library is up until a model is chosen.
@@ -679,7 +679,7 @@ fn pick_a_point(
         }
         _ => compute_cursor(mouse, cameras, suggestion, true, SNAP, volumes),
     };
-    wizard.below = wizard.cursor.filter(|_| floating).and_then(|at| surface_below(volumes, at));
+    wizard.below = wizard.cursor.filter(|_| floating).and_then(|at| surface_below(&volumes.volumes(), &volumes.stairs_faces(), at));
     let picked = wizard.picker.update(mouse, actions, features, wizard.cursor, Some(SNAP), |at| (entry.place)(&points, at));
     let pick = match picked {
         Picked::Nothing => return Taken::Nothing,

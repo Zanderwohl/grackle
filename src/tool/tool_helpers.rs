@@ -62,11 +62,17 @@ pub fn snap_vec3(v: Vec3, granularity: f32) -> Vec3 {
     )
 }
 
-/// Sine of the shallowest angle between the perspective view's ray and a level
-/// plane at which the ray's crossing is used. Nearer edge-on, a crossing runs
-/// off toward the horizon with the slightest motion, so the point on the ray
-/// nearest the last position, at the plane's height, is used instead.
-const SHALLOWEST_CROSSING: f32 = 0.087;
+/// Sine of the angle between the perspective view's ray and a level plane below
+/// which a crossing may run off toward the horizon with the slightest motion.
+const SHALLOW_CROSSING: f32 = 0.087;
+
+/// At a shallow angle, a crossing further than this many times the distance to
+/// the last position, or than [`LEVEL_REACH`], is not used: the point on the
+/// ray nearest the last position, at the plane's height, is used instead.
+const FURTHEST_CROSSING: f32 = 4.0;
+
+/// Meters from the camera past which a shallow crossing is never used.
+const LEVEL_REACH: f32 = 500.0;
 
 /// The cursor on the level plane at `height`: where the ray meets it in the
 /// perspective view (or, seen nearly edge on, beside `last_position` along the
@@ -90,24 +96,32 @@ pub fn level_cursor(mouse_input: &CurrentMouseInput, cameras: &Query<(Entity, &M
 }
 
 /// Where `ray` crosses the level plane at `height`, or, where it is nearly edge
-/// on to it, the point on the ray nearest `near`. `None` when the plane is
-/// behind the ray, or `near` is.
+/// on to it and the crossing is far off or behind, the point on the ray nearest
+/// `near`. `None` when the plane is behind the ray, or `near` is.
 pub fn level_crossing(ray: Ray3d, height: f32, near: Vec3) -> Option<Vec3> {
     let direction = Vec3::from(ray.direction);
-    if direction.y.abs() < SHALLOWEST_CROSSING {
-        let along = (near - ray.origin).dot(direction);
-        return (along > 0.0).then(|| ray.get_point(along));
-    }
     let t = (height - ray.origin.y) / direction.y;
-    (t > 0.0).then(|| ray.get_point(t))
+    let reach = (FURTHEST_CROSSING * ray.origin.distance(near)).min(LEVEL_REACH);
+    if direction.y.abs() >= SHALLOW_CROSSING || (t > 0.0 && t <= reach) {
+        return (t > 0.0).then(|| ray.get_point(t));
+    }
+    let along = (near - ray.origin).dot(direction);
+    (along > 0.0).then(|| ray.get_point(along))
+}
+
+/// Whether `view` shows a level plane face on or in perspective, where the
+/// wheel raises and lowers a floating point. A side view shows height itself,
+/// so it keeps the wheel for its camera.
+pub fn lifts_with_the_wheel(view: Option<Entity>, cameras: &Query<(Entity, &Multicam)>) -> bool {
+    view.and_then(|view| cameras.get(view).ok()).is_some_and(|(_, multicam)| matches!(multicam.axis, CameraAxis::None | CameraAxis::Y))
 }
 
 /// The first surface straight down from `at`, from the air: a floor, a block's
 /// top or a flight of stairs.
-pub fn surface_below(volumes: &MapVolumes, at: Vec3) -> Option<Vec3> {
+pub fn surface_below(volumes: &[world_surface::Volume], stairs: &[world_surface::Face], at: Vec3) -> Option<Vec3> {
     let down = Ray3d::new(at, Dir3::NEG_Y);
-    let stairs = world_surface::ray_from_inside(&volumes.stairs_faces(), &down);
-    let wall = nearest_wall(&volumes.volumes(), &down);
+    let stairs = world_surface::ray_from_inside(stairs, &down);
+    let wall = nearest_wall(volumes, &down);
     [wall, stairs].into_iter().flatten().min_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, hit)| hit)
 }
 
@@ -402,5 +416,9 @@ mod level_tests {
         let at = level_crossing(level, 2.0, Vec3::new(3.0, 2.0, -10.0)).unwrap();
         assert!(at.distance(Vec3::new(0.0, 2.01, -10.0)) < 1e-4, "{at}");
         assert!(level_crossing(level, 2.0, Vec3::new(0.0, 2.0, 10.0)).is_none(), "the last point is behind the camera");
+        // Just above the plane, looking 3° down: the near crossing is used, not the last point's depth.
+        let shallow = Ray3d::new(Vec3::new(0.0, 2.5, 0.0), Dir3::new(Vec3::new(0.0, -3f32.to_radians().tan(), -1.0)).unwrap());
+        let at = level_crossing(shallow, 2.0, Vec3::new(0.0, 2.0, -20.0)).unwrap();
+        assert!((at.y - 2.0).abs() < 1e-4 && (at.z + 9.54).abs() < 0.05, "{at}");
     }
 }

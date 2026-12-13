@@ -84,8 +84,10 @@ each, and draw the same way but for where a point goes:
   (`level_cursor`), so each point starts at the height of the last. The wheel
   raises or lowers the next point by 20 cm a notch (`MapWizard::lift`, snapped
   to 10 cm, and back to nothing as each point is placed or taken back), and the
-  camera takes the wheel only with the modifier held. Where the perspective
-  view sees the plane nearly edge on (within 5°), the point is the one on the
+  camera takes the wheel only with the modifier held, or over a side view, which
+  shows height itself (`lifts_with_the_wheel`). Where the perspective view sees
+  the plane nearly edge on (within 5°) and the crossing is behind the camera or
+  more than four times as far as the point before, the point is the one on the
   ray nearest the point before, at its height (`level_crossing`). A side view puts the point at the mouse's height. A ring
   marks the next point, a dashed line runs down from it to the surface under
   it, and another to the plane of the point before when the wheel has moved
@@ -125,9 +127,10 @@ orthographic one, and straight up and down with the modifier held
 While a floating path is selected, and while the Floating Path tool has
 points placed, a gray dashed line runs from each node and control down to the
 first ground under it: a floor, a block's top or a flight of stairs
-(`draw_drops`, through `surface_below`). A point with no ground under it, or
-within 5 cm of it, has none. The lines are cast again only when the points,
-the volumes or the stairs change.
+(`draw_drops`, through `surface_below`), unless paths are hidden in the Show
+menu. A point with no ground under it, or within 5 cm of it, has none. A
+point's line is cast again only when it moves or a room, block or flight
+changes.
 
 The inspector shows the path's length, Reverse (the end becomes the start, and
 every span draws the same curve), Edit (grayed out on a loop), which takes up

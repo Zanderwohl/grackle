@@ -16,7 +16,7 @@ use crate::tool::bakes::BakedRoomGeometry;
 use crate::tool::map_wizard::MapPick;
 use crate::tool::show::GizmoVisibility;
 use crate::tool::map_wizard::MapWizard;
-use crate::tool::room::MapVolumes;
+use crate::tool::room::{Block, MapVolumes, Room, VolumeOrder};
 use crate::tool::tool_helpers::{dashed_line, surface_below};
 use crate::tool::Tools;
 
@@ -184,15 +184,21 @@ fn floors_under<'a>(run: &[Vec3], rooms: &'a Query<&BakedRoomGeometry>) -> Vec<&
         .collect()
 }
 
-/// The lines down from the points last asked about, kept while neither the
-/// points nor the map's volumes and stairs change, since each is a ray cast
-/// against the map.
+/// The ground under each point last asked about. Each is a ray cast against
+/// the map, so a point is cast again only when it moves or the map changes.
 #[derive(Default)]
 struct Drops {
-    points: Vec<Vec3>,
-    volumes: Vec<crate::common::world_surface::Volume>,
-    stairs: Vec<crate::common::stairs::StairsShape>,
-    lines: Vec<(Vec3, Vec3)>,
+    grounds: Vec<(Vec3, Option<Vec3>)>,
+    /// Rooms, blocks and flights last seen, so a removal is a change.
+    volumes: usize,
+}
+
+/// What a drop line is cast against: the rooms, blocks and flights of stairs.
+#[derive(bevy::ecs::system::SystemParam)]
+struct MapShape<'w, 's> {
+    volumes: MapVolumes<'w, 's>,
+    counted: Query<'w, 's, (), Or<(With<Room>, With<Block>, With<crate::common::stairs::Stairs>)>>,
+    changed: Query<'w, 's, (), Or<(Changed<Room>, Changed<Block>, Changed<crate::common::stairs::Stairs>, Changed<VolumeOrder>)>>,
 }
 
 /// Each point of the selected floating path, and each point placed so far by
@@ -201,10 +207,14 @@ fn draw_drops(
     features: Res<FeatureTimeline>,
     tool: Option<Res<State<Tools>>>,
     wizard: Option<Res<MapWizard>>,
-    volumes: MapVolumes,
+    visibility: Res<GizmoVisibility>,
+    map: MapShape,
     mut drops: Local<Drops>,
     mut gizmos: Gizmos,
 ) {
+    if !visibility.paths {
+        return;
+    }
     let selected = features
         .selected_feature()
         .and_then(|id| features.get_feature(&id))
@@ -219,16 +229,27 @@ fn draw_drops(
     if points.is_empty() {
         return;
     }
-    let (now, stairs) = (volumes.volumes(), volumes.stairs());
-    if drops.points != points || drops.volumes != now || drops.stairs != stairs {
-        drops.lines = points
+    let counted = map.counted.iter().len();
+    let map_changed = !map.changed.is_empty() || counted != drops.volumes;
+    let known = |at: &Vec3| (!map_changed).then(|| drops.grounds.iter().find(|(seen, _)| seen == at).map(|(_, ground)| *ground)).flatten();
+    if points.len() != drops.grounds.len() || map_changed || points.iter().zip(&drops.grounds).any(|(at, (seen, _))| at != seen) {
+        let mut cast: Option<(Vec<_>, Vec<_>)> = None;
+        let grounds = points
             .iter()
-            .filter_map(|at| Some((*at, surface_below(&volumes, *at).filter(|ground| at.y - ground.y > ON_THE_GROUND)?)))
+            .map(|at| {
+                let ground = known(at).unwrap_or_else(|| {
+                    let (volumes, stairs) = cast.get_or_insert_with(|| (map.volumes.volumes(), map.volumes.stairs_faces()));
+                    surface_below(volumes, stairs, *at).filter(|ground| at.y - ground.y > ON_THE_GROUND)
+                });
+                (*at, ground)
+            })
             .collect();
-        *drops = Drops { points, volumes: now, stairs, lines: std::mem::take(&mut drops.lines) };
+        *drops = Drops { grounds, volumes: counted };
     }
-    for (at, ground) in &drops.lines {
-        dashed_line(&mut gizmos, *at, *ground, DROP_COLOR, 0.15, 0.1);
+    for (at, ground) in &drops.grounds {
+        if let Some(ground) = ground {
+            dashed_line(&mut gizmos, *at, *ground, DROP_COLOR, 0.15, 0.1);
+        }
     }
 }
 

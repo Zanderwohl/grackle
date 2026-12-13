@@ -756,10 +756,6 @@ impl MapVolumes<'_, '_> {
         self.ordered().into_iter().map(|(_, volume)| volume).collect()
     }
 
-    pub fn stairs(&self) -> Vec<crate::common::stairs::StairsShape> {
-        self.stairs.iter().map(|stairs| stairs.0).collect()
-    }
-
     /// Every flight of stairs' faces. Not volumes: a flight cuts nothing.
     pub fn stairs_faces(&self) -> Vec<world_surface::Face> {
         self.stairs.iter().flat_map(|stairs| stairs.0.faces()).collect()
