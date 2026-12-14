@@ -1618,16 +1618,17 @@ impl AnimTabs<'_> {
                     }
                 });
                 if let Some(pole) = pole {
-                    for (label, angle) in [("anim.axis.yaw", &mut pole.yaw), ("anim.axis.pitch", &mut pole.pitch)] {
-                        ui.horizontal(|ui| {
+                    egui::Grid::new("anim_pole_table").num_columns(2).show(ui, |ui| {
+                        for (label, angle) in [("anim.axis.yaw", &mut pole.yaw), ("anim.axis.pitch", &mut pole.pitch)] {
                             ui.label(get!(label));
                             let mut degrees = angle.to_degrees();
-                            if ui.add(egui::DragValue::new(&mut degrees).speed(0.5).max_decimals(1).suffix("°")).changed() {
+                            if field(ui, egui::DragValue::new(&mut degrees).speed(0.5).fixed_decimals(2).suffix("°")).changed() {
                                 *angle = degrees.to_radians();
                                 changed = true;
                             }
-                        });
-                    }
+                            ui.end_row();
+                        }
+                    });
                 }
             }
             _ => {}
@@ -1681,18 +1682,31 @@ impl AnimTabs<'_> {
 
         let mut changed = false;
         // Several keys keep their spacing and are moved on the strip.
-        if picked.len() == 1 {
-            ui.horizontal(|ui| {
+        if picked.len() != 1 {
+            ui.label(get!("anim.at", "time", format!("{:.3}", key.at)));
+        }
+
+        let weight = matches!(track.channel, Channel::Weight { .. });
+        let labels = match (weight, angles) {
+            (true, _) => &["anim.channel.weight"][..],
+            (false, true) => &["anim.axis.pitch", "anim.axis.yaw", "anim.axis.roll"][..],
+            (false, false) => &["anim.axis.x", "anim.axis.y", "anim.axis.z"][..],
+        };
+        let combine = match first.lane {
+            Lane::Place => track.combine,
+            Lane::Turn => track.channel.turn().map_or(track.combine, |turn| turn.combine),
+        };
+        let beneath = free_values(combine, self.handles.iter().find(|handle| {
+            handle.track == first.track && handle.lane == first.lane && (handle.time - key.at).abs() < KEY_ON_THE_PLAYHEAD
+        }));
+        let mut reframed = None;
+        // A table of a key toggle, a label, a field and whatever goes beside it, so the fields line up.
+        egui::Grid::new("anim_key_table").num_columns(4).show(ui, |ui| {
+            if picked.len() == 1 {
+                ui.label("");
                 ui.label(get!("anim.label.at"));
                 let mut at = key.at;
-                if ui
-                    .add(
-                        egui::DragValue::new(&mut at)
-                            .speed(0.005)
-                            .range(0.0..=clip.length)
-                            .max_decimals(3),
-                    )
-                    .changed()
+                if field(ui, egui::DragValue::new(&mut at).speed(0.005).range(0.0..=clip.length).max_decimals(3)).changed()
                     // A time another key holds is passed over, since the field moves the key a step at a
                     // time and replacing would delete every key it crossed.
                     && clip.tracks.get(first.track).is_some_and(|track| {
@@ -1714,27 +1728,10 @@ impl AnimTabs<'_> {
                         self.reselect = Some(KeyAt { track: first.track, lane: first.lane, key });
                     }
                 }
-            });
-        } else {
-            ui.label(get!("anim.at", "time", format!("{:.3}", key.at)));
-        }
-        ui.separator();
+                ui.end_row();
+            }
 
-        let weight = matches!(track.channel, Channel::Weight { .. });
-        let labels = match (weight, angles) {
-            (true, _) => &["anim.channel.weight"][..],
-            (false, true) => &["anim.axis.pitch", "anim.axis.yaw", "anim.axis.roll"][..],
-            (false, false) => &["anim.axis.x", "anim.axis.y", "anim.axis.z"][..],
-        };
-        let combine = match first.lane {
-            Lane::Place => track.combine,
-            Lane::Turn => track.channel.turn().map_or(track.combine, |turn| turn.combine),
-        };
-        let beneath = free_values(combine, self.handles.iter().find(|handle| {
-            handle.track == first.track && handle.lane == first.lane && (handle.time - key.at).abs() < KEY_ON_THE_PLAYHEAD
-        }));
-        for (index, label) in labels.iter().enumerate() {
-            ui.horizontal(|ui| {
+            for (index, label) in labels.iter().enumerate() {
                 let axis = &mut key.to[index];
                 let keyed = !matches!(axis, Axis::Free);
                 if key_toggle(ui, keyed).clicked() {
@@ -1764,15 +1761,15 @@ impl AnimTabs<'_> {
                             false => stored,
                         };
                         let drag = match angles {
-                            true => egui::DragValue::new(&mut shown).speed(0.25).max_decimals(2).suffix("°"),
-                            false => egui::DragValue::new(&mut shown).speed(0.005).max_decimals(4),
+                            true => egui::DragValue::new(&mut shown).speed(0.25).fixed_decimals(2).suffix("°"),
+                            false => egui::DragValue::new(&mut shown).speed(0.005).fixed_decimals(2),
                         };
                         let dragged = ui
                             .scope(|ui| {
                                 if !keyed {
                                     ui.visuals_mut().override_text_color = Some(ui.visuals().weak_text_color());
                                 }
-                                ui.add(drag).changed()
+                                field(ui, drag).changed()
                             })
                             .inner;
                         if dragged {
@@ -1805,13 +1802,12 @@ impl AnimTabs<'_> {
                         changed = true;
                     }
                 }
-            });
-        }
+                ui.end_row();
+            }
 
-        // A point may be measured from another space than its track's, and blends there in the world.
-        let mut reframed = None;
-        if matches!(track.channel, Channel::Effector { .. } | Channel::Weapon { .. } | Channel::LookAt { .. }) {
-            ui.horizontal(|ui| {
+            // A point may be measured from another space than its track's, and blends there in the world.
+            if matches!(track.channel, Channel::Effector { .. } | Channel::Weapon { .. } | Channel::LookAt { .. }) {
+                ui.label("");
                 ui.label(get!("anim.label.key_space"));
                 // The frame in use, starred where it is the track's, which the key follows.
                 let default = track.space;
@@ -1837,8 +1833,9 @@ impl AnimTabs<'_> {
                         }
                     });
                 });
-            });
-        }
+                ui.end_row();
+            }
+        });
 
         ui.separator();
         ui.horizontal(|ui| {
@@ -2451,6 +2448,13 @@ fn combine_row(ui: &mut Ui, id: &str, label: &str, combine: &mut Combine) -> boo
 }
 
 /// A diamond, filled while the axis is keyed.
+/// Points wide, so the Inspector's number fields line up in their tables.
+const FIELD_WIDTH: f32 = 80.0;
+
+fn field(ui: &mut Ui, drag: egui::DragValue) -> egui::Response {
+    ui.add_sized([FIELD_WIDTH, ui.spacing().interact_size.y], drag)
+}
+
 fn key_toggle(ui: &mut Ui, keyed: bool) -> egui::Response {
     let size = ui.spacing().interact_size.y * 0.6;
     let (rect, response) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::click());

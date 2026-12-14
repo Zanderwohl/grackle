@@ -1311,7 +1311,7 @@ left_leg = "Left leg"
 [anim.axis]
 free = "Free"
 keyed = "Keyed"
-ground = "On the ground"
+ground = "On ground"
 x = "Across"
 y = "Up"
 z = "Along"
