@@ -70,8 +70,7 @@ impl SpanKind {
     }
 }
 
-/// Whether a path lies on the floor or floats where its nodes are. Which tool
-/// draws it, and its kind's name, follow from it.
+/// Whether a path lies on the floor or floats where its nodes are.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PathLay {
     /// Drawn in plan, its height interpolated between nodes, then laid onto the floor.
@@ -93,14 +92,12 @@ impl PathLay {
         }
     }
 
-    /// Whether `feature` is a floor path: what walkers, creeps and path
-    /// textures follow. None reads a floating path yet.
+    /// Walkers, creeps and path textures follow floor paths only.
     pub fn on_the_floor(feature: &dyn FeatureTrait) -> bool {
         feature.path().is_some_and(|path| path.lay == PathLay::Floor)
     }
 
-    /// Whether a path's entity, by its lay, is followed on the floor. A path
-    /// entity without one has not been dressed yet and counts as a floor path.
+    /// A path entity with no `PathLay` yet counts as a floor path.
     pub fn followed(lay: Option<&PathLay>) -> bool {
         lay.is_none_or(|lay| *lay == PathLay::Floor)
     }
@@ -408,9 +405,7 @@ impl EditorPath {
         Ok((curve, a.y, b.y, note))
     }
 
-    /// The span as points in the world: on a floor path its height
-    /// interpolated by distance along it between its ends' heights, on a
-    /// floating one drawn through its nodes in space.
+    /// On a floor path, height is interpolated by distance between the span's ends.
     fn span_points(&self, index: usize) -> Result<(Vec<Vec3>, Option<Problem>), Problem> {
         if self.lay == PathLay::Floating {
             return self.span_in_space(index);

@@ -49,9 +49,8 @@ impl MovementPlugin {
         tool: Option<Res<State<crate::tool::Tools>>>,
     ) {
         let notches = scroll.notches(keyboard_input.modify);
-        // The Floating Path tool's wheel raises and lowers its next point, so the
-        // camera takes the wheel only with the modifier, as it would without one.
-        // A side view, where the wheel does not lift, keeps it.
+        // Over a view where the Floating Path tool lifts its next point, the
+        // camera takes the wheel only with the modifier, and reads it as a plain scroll.
         let lifting = crate::tool::tool_helpers::lifts_with_the_wheel(mouse_input.scrolled_view(), &views);
         let (wheel_ours, modify) = match tool.as_deref().map(State::get) {
             Some(crate::tool::Tools::FloatingPath) if lifting => (keyboard_input.modify, false),

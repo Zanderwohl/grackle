@@ -26,7 +26,6 @@ const CLOSE_RADIUS: f32 = 0.3;
 /// Meters between the chevrons that show which way a path runs.
 const CHEVRON_SPACING: f32 = 2.0;
 
-/// The dashed lines from a floating path's points down to the ground.
 const DROP_COLOR: Color = Color::srgb_u8(160, 160, 160);
 
 /// A floating point within this many meters of the ground under it has no line down.
@@ -193,7 +192,6 @@ struct Drops {
     volumes: usize,
 }
 
-/// What a drop line is cast against: the rooms, blocks and flights of stairs.
 #[derive(bevy::ecs::system::SystemParam)]
 struct MapShape<'w, 's> {
     volumes: MapVolumes<'w, 's>,

@@ -109,9 +109,8 @@ pub fn level_crossing(ray: Ray3d, height: f32, near: Vec3) -> Option<Vec3> {
     (along > 0.0).then(|| ray.get_point(along))
 }
 
-/// Whether `view` shows a level plane face on or in perspective, where the
-/// wheel raises and lowers a floating point. A side view shows height itself,
-/// so it keeps the wheel for its camera.
+/// The perspective and top views. A side view shows height itself, so its
+/// camera keeps the wheel.
 pub fn lifts_with_the_wheel(view: Option<Entity>, cameras: &Query<(Entity, &Multicam)>) -> bool {
     view.and_then(|view| cameras.get(view).ok()).is_some_and(|(_, multicam)| matches!(multicam.axis, CameraAxis::None | CameraAxis::Y))
 }

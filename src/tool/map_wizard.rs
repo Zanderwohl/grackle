@@ -32,7 +32,6 @@ const SNAP: f32 = 0.1;
 /// Meters the wheel raises or lowers a floating path's next point by, a notch.
 const LIFT_PER_NOTCH: f32 = 0.2;
 
-/// Draws a path: the floor path's tool or the floating path's.
 pub fn draws_a_path(tool: &Tools) -> bool {
     PathLay::of_tool(tool).is_some()
 }

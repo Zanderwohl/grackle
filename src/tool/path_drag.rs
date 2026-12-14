@@ -50,13 +50,11 @@ pub struct PathDragState {
     /// A node added, removed or turned into a control makes a new set.
     tracked: Option<(FeatureId, Vec<PathHandle>)>,
     grabbed: Option<SketchId>,
-    /// The grabbed handle has moved since it was grabbed. A press let go
-    /// without moving is a click, which selection answers as one.
+    /// A press let go without moving is a click, which selection answers.
     moved: bool,
-    /// A handle was let go this frame. Selection runs in no set order with
-    /// [`PathDragState::drag`], so the release still counts as part of the
-    /// drag, and a Shift held through a vertical drag picks no named point.
-    /// Only after a handle moved: a Shift-click on a node still picks it.
+    /// Set on the frame a moved handle is let go. Selection runs in no set
+    /// order with [`PathDragState::drag`], so this keeps the Shift of a
+    /// vertical drag from picking a named point on release.
     let_go: bool,
 }
 
@@ -197,7 +195,7 @@ impl PathDragState {
             return;
         };
 
-        // Snapping would move a node off the grid on a click, which must edit nothing.
+        // Snapping on a click would move an off-grid node.
         if !state.moved && mouse_input.travel <= crate::editor::input::CLICK_SLOP {
             return;
         }
