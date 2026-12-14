@@ -291,7 +291,7 @@ fn arm_the_inset(
         grips,
         performance.as_deref().map(|performance| &performance.0).zip(models.clips()),
     );
-    let (reached, posed) = (stood.reached, stood.arm_bones(&skeleton));
+    let (reached, posed) = (stood.reached, &stood.arms);
 
     for (_, arm, mut transform, mut visibility) in &mut arms {
         // An arm that did not reach is left where it was: across the screen in front of the eye.
