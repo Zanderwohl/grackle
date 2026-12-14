@@ -321,6 +321,30 @@ Notes from stage 2:
 An animator keys a hand's place and rotation on one "Right arm" track, drags its arrows and rings
 together in the viewport, and moving the track up or down the list leaves the pose unchanged.
 
+## Fifth revision: frames and poles
+
+- [x] "Measured from" is **Frame**. The Inspector's Track section has no On (the strip's header
+      has it), no Limb (chosen with the track) and no Frame.
+- [x] A track's Frame is a submenu of its header's right-click menu, the one in use checked.
+      Choosing another carries every key on the track's frame into it (`play::reframe`): the point
+      or turn is resolved in the old frame at the key's time, with the tracks above applied, and
+      read back in the new one. A free axis is keyed with what it held; a grounded height stays
+      grounded where the new frame is upright; a key with a frame of its own is left alone. The
+      Grip frame is a hand's grip point on the weapon as the tracks above move it.
+- [x] A key's Frame names the frame it uses, starred where it is the track's. Choosing another
+      carries the picked keys into it the same way (`play::reframe_keys`); the starred one stores
+      no frame on the key.
+- [x] A unit change rescales the place keys (`play::reunit`).
+- [x] `pole` is `{ yaw, pitch }` in radians, edited in degrees; `humiliated.gpa` and
+      `taunt_twirl.gpa` converted.
+- [x] With the pole set on the picked track: a magenta arrow along it from the limb's root joint
+      and a cyan one along the way the middle joint bends (the pole's part square to the reach),
+      each the limb's full length, drawn over the body.
+
+Known limits: the conversion reads the pose beneath the clip at the playhead for every key, so
+under a moving underlay a key in a bone's frame can shift a little; a foot-timed track's keys are
+read at the same clip time as their own time.
+
 ## Follow-ups, not in this revision
 
 - Stride clips are scrubbed and played against a seconds ruler.

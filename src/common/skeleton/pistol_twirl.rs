@@ -14,7 +14,7 @@ use std::f32::consts::{PI, TAU};
 
 use bevy::prelude::*;
 
-use super::clip::{Axis, ChainRef, Channel, Clip, Clock, Combine, Controller, Key, Space, Track, Turn, Unit};
+use super::clip::{Axis, ChainRef, Channel, Clip, Clock, Combine, Controller, Key, Pole, Space, Track, Turn, Unit};
 use super::seed::{fit, keyed};
 use super::Interpolation;
 use crate::common::rotation::quat_from_euler;
@@ -71,10 +71,10 @@ const FINGER: f32 = 0.12;
 /// The support hand on the hip: wrist, where the hand points, and the elbow's pole.
 const HIP_WRIST: Vec3 = Vec3::new(-0.2, -0.38, 0.03);
 const HIP_HAND: Vec3 = Vec3::new(-0.13, -0.5, -0.05);
-const HIP_ELBOW: [f32; 3] = [-1.0, -0.2, 0.6];
+const HIP_ELBOW: Vec3 = Vec3::new(-1.0, -0.2, 0.6);
 /// The support wrist at the hold on the reference build.
 const SUPPORT_WRIST: Vec3 = Vec3::new(-0.02, -0.12, -0.26);
-const SPIN_ELBOW: [f32; 3] = [1.0, -1.0, 0.2];
+const SPIN_ELBOW: Vec3 = Vec3::new(1.0, -1.0, 0.2);
 
 /// Beats, (seconds, share).
 const LEFT_TO_HIP: &[(f32, f32)] = &[(0.0, 0.0), (0.12, 0.0), (0.48, 1.0), (3.45, 1.0), (3.9, 0.0), (4.0, 0.0)];
@@ -243,7 +243,7 @@ pub fn clip() -> Clip {
             rotation(super::rig::bone::HEAD, HEAD_WATCH, HEAD_IN, HEAD_BLOW, HEAD_PLEASED),
             track(Space::Shoulders, Channel::Effector {
                 chain: ChainRef::RIGHT_ARM,
-                pole: Some(SPIN_ELBOW),
+                pole: Some(Pole::toward(SPIN_ELBOW)),
                 keys: fitted(sampled(&|at| trigger_hand(at).0), POINT_TOLERANCE),
                 turn: Default::default(),
             }),
@@ -253,7 +253,7 @@ pub fn clip() -> Clip {
             }),
             track(Space::Shoulders, Channel::Effector {
                 chain: ChainRef::LEFT_ARM,
-                pole: Some(HIP_ELBOW),
+                pole: Some(Pole::toward(HIP_ELBOW)),
                 keys: fitted(sampled(&|at| support_hand(at).0), POINT_TOLERANCE),
                 turn: Default::default(),
             }),

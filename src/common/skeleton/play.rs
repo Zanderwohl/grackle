@@ -786,6 +786,43 @@ pub struct TrackHandle {
     pub kind: HandleKind,
     /// Where a limb's tip ends up when `at` is out of its reach. Effectors only.
     pub short_of: Option<Vec3>,
+    /// A set pole and what the limb made of it. Effectors with a pole only.
+    pub pole: Option<PoleReading>,
+}
+
+/// From the limb's root joint: the set pole's direction, and the way the middle joint bends once
+/// solved, the set pole's component square to the reach. Directions in the frame `frames` was built
+/// in; `bends` is `None` for a straight limb.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PoleReading {
+    pub from: Vec3,
+    pub set: Vec3,
+    pub bends: Option<Vec3>,
+    /// The limb's whole length, tip included, in meters.
+    pub length: f32,
+}
+
+fn read_pole(skeleton: &Skeleton, after: &Pose, body: &Transform, chain: &ik::Chain, pole: Vec3) -> Option<PoleReading> {
+    let bones = skeleton.posed_bones(after, body);
+    let at = |name: &str| skeleton.index_of(name).map(|index| bones[index]);
+    let root = at(chain.upper)?;
+    let bend = at(chain.bones().nth(1)?)?;
+    let tip = chain_tip(skeleton, after, body, chain)?;
+    let reach = (tip - root.head).try_normalize()?;
+    let off = bend.head - root.head;
+    let rest = skeleton.posed_bones(&Pose::rest(), &Transform::IDENTITY);
+    let length = chain
+        .bones()
+        .chain(chain.tip)
+        .filter_map(|name| skeleton.index_of(name))
+        .map(|index| rest[index].head.distance(rest[index].tail))
+        .sum();
+    Some(PoleReading {
+        from: root.head,
+        set: pole.normalize_or_zero(),
+        bends: (off - reach * off.dot(reach)).try_normalize(),
+        length,
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -832,18 +869,23 @@ pub fn track_handles(
             HandleKind::Move { frame: frame.rotation, scale, local }
         };
         let mut short_of = None;
+        let mut pole_reading = None;
         let kind_and_place = match &track.channel {
             Channel::Effector { chain, pole, .. } => (|| {
+                let authored = *pole;
                 let limb = skeleton.anatomy().limb(chain.key())?;
                 let tip = chain_tip(skeleton, before, &frames.body, &limb.chain)?;
                 let target = sample_point(keys, time, length, looping, track, tip, frames, skeleton, before);
                 if let Some(target) = target {
                     // Solved alone, so a later track or layer moving the limb is not taken for a miss.
-                    let pole = frames.body.rotation * pole.map(Vec3::from_array).unwrap_or(limb.pole);
+                    let pole = frames.body.rotation * pole.map(|pole| pole.direction()).unwrap_or(limb.pole);
                     let mut alone = before.clone();
                     if ik::solve(skeleton, &mut alone, &frames.body, &limb.chain, target, pole) == Reach::Short {
                         short_of = chain_tip(skeleton, &alone, &frames.body, &limb.chain);
                     }
+                }
+                if let Some(set) = authored {
+                    pole_reading = read_pole(skeleton, after, &frames.body, &limb.chain, frames.body.rotation * set.direction());
                 }
                 let at = target.unwrap_or(tip);
                 let frame = frames.of_on(space, skeleton, before)?;
@@ -879,7 +921,7 @@ pub fn track_handles(
             Channel::Weight { .. } | Channel::PropBone { .. } | Channel::PropBoneOffset { .. } => None,
         };
         if let Some((kind, at)) = kind_and_place {
-            handles.push(TrackHandle { track: index, lane: Lane::Place, time, at, kind, short_of });
+            handles.push(TrackHandle { track: index, lane: Lane::Place, time, at, kind, short_of, pole: pole_reading });
         }
 
         // The tip or the weapon as the clip left it, and its rotation at rest in the body's frame.
@@ -914,11 +956,181 @@ pub fn track_handles(
                 }
             };
             if let Some(kind) = kind {
-                handles.push(TrackHandle { track: index, lane: Lane::Turn, time, at, kind, short_of: None });
+                handles.push(TrackHandle { track: index, lane: Lane::Turn, time, at, kind, short_of: None, pole: None });
             }
         }
     }
     handles
+}
+
+/// Set `track`'s unit to `to`, rescaling its place keys so each stays as long on `skeleton`.
+pub fn reunit(track: &mut super::clip::Track, to: Unit, skeleton: &Skeleton) {
+    let factor = meters_per(track.unit, skeleton) / meters_per(to, skeleton);
+    for key in track.channel.keys_mut() {
+        for axis in &mut key.to {
+            *axis = match *axis {
+                Axis::Value(value) => Axis::Value(value * factor),
+                Axis::Ground { clearance } => Axis::Ground { clearance: clearance * factor },
+                Axis::Free => Axis::Free,
+            };
+        }
+    }
+    track.unit = to;
+}
+
+/// What [`reframe`] measures keys against: the body's frames, the pose beneath the clip, the weapon
+/// at rest and each hand's grip on it in the weapon's frame.
+pub struct Reframing<'a> {
+    pub skeleton: &'a Skeleton,
+    pub before: &'a Pose,
+    pub frames: &'a Frames<'a>,
+    pub weapon: Option<Transform>,
+    pub grips: [Transform; 2],
+}
+
+/// Set `track`'s frame to `to`, rewriting each key that uses it so the clip poses the same at that
+/// key's time (see [`carry_keys`]). A key with a frame of its own keeps it and its numbers.
+pub fn reframe(clip: &mut Clip, track: usize, to: Space, how: &Reframing) {
+    let Some(from) = clip.tracks.get(track).map(|spec| spec.space) else { return };
+    if from == to {
+        return;
+    }
+    carry_keys(clip, track, how, |_, _, key| key.space.is_none().then_some((from, to)));
+    clip.tracks[track].space = to;
+}
+
+/// Give the picked keys of `track` the frame `to` (`None` is the track's own), each rewritten so
+/// the clip poses the same at its time (see [`carry_keys`]).
+pub fn reframe_keys(clip: &mut Clip, track: usize, picked: &[(Lane, usize)], to: Option<Space>, how: &Reframing) {
+    let Some(own) = clip.tracks.get(track).map(|spec| spec.space) else { return };
+    let new = to.unwrap_or(own);
+    carry_keys(clip, track, how, |lane, index, key| {
+        picked.contains(&(lane, index)).then_some((key.space.unwrap_or(own), new))
+    });
+    for (lane, index) in picked {
+        if let Some(key) = clip.tracks[track].channel.lane_mut(*lane).and_then(|keys| keys.get_mut(*index)) {
+            key.space = to;
+        }
+    }
+}
+
+/// Rewrite the keys of `track` that `moving` names, from the frame it gives as old to the one it
+/// gives as new, so each makes the same point or turn at its time: resolved in the old frame, with
+/// the tracks above applied, and read back in the new one. A free axis whose value then changes is
+/// keyed; a grounded height stays grounded where the new frame is upright. A key whose frame is
+/// missing at its time (no weapon held) keeps its numbers. Frames themselves are left to the caller.
+fn carry_keys(clip: &mut Clip, track: usize, how: &Reframing, moving: impl Fn(Lane, usize, &Key) -> Option<(Space, Space)>) {
+    let Some(spec) = clip.tracks.get(track).cloned() else { return };
+    let Reframing { skeleton, before, frames, weapon, grips } = *how;
+    let above = Clip { tracks: clip.tracks[..track].to_vec(), ..clip.clone() };
+    let scale = meters_per(spec.unit, skeleton);
+    let anatomy = skeleton.anatomy();
+    let limb = match &spec.channel {
+        Channel::Effector { chain, .. } => anatomy.limb(chain.key()).copied(),
+        _ => None,
+    };
+    let hand = limb.and_then(|limb| (0..2).find(|hand| anatomy.hand(*hand).is_some_and(|other| other.name == limb.name)));
+
+    let posed = |clip: &Clip, time: f32| {
+        let mut pose = before.clone();
+        let mut held = weapon;
+        apply_masked_into(clip, time, skeleton, &mut pose, frames, held.as_mut(), Regions::NONE, None);
+        (pose, held)
+    };
+    let frame_of = |space: Space, pose: &Pose, held: Option<Transform>| match space {
+        // `grip_offsets` reads a grip key as an offset from that hand's grip, in the weapon's axes.
+        Space::Grip => {
+            let held = held?;
+            let grip = grips[hand?];
+            Some(Transform::from_translation(held.transform_point(grip.translation)).with_rotation(held.rotation))
+        }
+        space => frames.of_on(space, skeleton, pose),
+    };
+    let tip = |pose: &Pose, held: Option<Transform>| match &spec.channel {
+        Channel::Effector { .. } => chain_tip(skeleton, pose, &frames.body, &limb?.chain),
+        Channel::LookAt { bone, .. } => Some(skeleton.posed_bone(pose, &frames.body, skeleton.index_of(bone)?).tail),
+        Channel::Weapon { .. } => held.map(|held| held.translation),
+        _ => None,
+    };
+
+    let mut channel = spec.channel.clone();
+    if let Some(keys) = channel.lane_mut(Lane::Place) {
+        for (index, key) in keys.iter_mut().enumerate() {
+            let Some((from, to)) = moving(Lane::Place, index, key).filter(|(from, to)| from != to) else { continue };
+            let (pose, held) = posed(&above, key.at);
+            let (Some(old), Some(new), Some(tip)) = (frame_of(from, &pose, held), frame_of(to, &pose, held), tip(&pose, held))
+            else {
+                continue;
+            };
+            key.to = reframed_point(key.to, tip, &old, &new, scale, spec.combine, (from == Space::Grip, to == Space::Grip), frames.ground);
+        }
+    }
+
+    // A composing turn is about the tip's own axes, which no frame changes; a grip has no turn.
+    if channel.turn().is_some_and(|turn| turn.combine == Combine::Replace) {
+        let mut unturned = spec.clone();
+        if let Some(turn) = unturned.channel.turn_mut() {
+            turn.keys.clear();
+        }
+        let through = Clip { tracks: clip.tracks[..track].iter().cloned().chain([unturned]).collect(), ..clip.clone() };
+        let tip_bone = limb.and_then(|limb| skeleton.index_of(limb.chain.tip?));
+        let turned = |pose: &Pose, held: Option<Transform>| match &spec.channel {
+            Channel::Effector { .. } => tip_bone.map(|index| {
+                let current = skeleton.posed_bone(pose, &frames.body, index).rotation;
+                (current, skeleton.posed_bone(&Pose::rest(), &Transform::IDENTITY, index).rotation)
+            }),
+            Channel::Weapon { .. } => held.map(|held| (held.rotation, Quat::IDENTITY)),
+            _ => None,
+        };
+        if let Some(turn) = channel.turn_mut() {
+            for (index, key) in turn.keys.iter_mut().enumerate() {
+                let Some((from, to)) = moving(Lane::Turn, index, key)
+                    .filter(|(from, to)| from != to && *from != Space::Grip && *to != Space::Grip)
+                else {
+                    continue;
+                };
+                let (pose, held) = posed(&above, key.at);
+                let (Some(old), Some(new)) = (frame_of(from, &pose, held), frame_of(to, &pose, held)) else { continue };
+                let (solved, solved_weapon) = posed(&through, key.at);
+                let Some((current, natural)) = turned(&solved, solved_weapon) else { continue };
+                let beneath = old.rotation.inverse() * current * natural.inverse();
+                let angles = quat_from_euler(angles_for(key.to, beneath));
+                let carried = new.rotation.inverse() * old.rotation * angles;
+                key.to = crate::common::rotation::euler_from_quat(carried).to_array().map(Axis::Value);
+            }
+        }
+    }
+    clip.tracks[track].channel = channel;
+}
+
+/// One place key's numbers in `new` for the point it makes in `old`. `grip` says which of the two is
+/// a grip, whose keys are offsets with a free axis at zero.
+#[allow(clippy::too_many_arguments)]
+fn reframed_point(
+    to: [Axis; 3],
+    tip: Vec3,
+    old: &Transform,
+    new: &Transform,
+    scale: f32,
+    combine: Combine,
+    grip: (bool, bool),
+    ground: &dyn Fn(Vec3) -> f32,
+) -> [Axis; 3] {
+    let offset = Vec3::from_array(to.map(|axis| axis.value().unwrap_or(0.0)));
+    let local = match (combine, grip.0) {
+        (Combine::Compose, _) => new.rotation.inverse() * (old.rotation * offset * scale) / scale,
+        (Combine::Replace, true) => new.to_matrix().inverse().transform_point3(old.transform_point(offset * scale)) / scale,
+        (Combine::Replace, false) => {
+            let at = resolve_point(to, tip, old, scale, Combine::Replace, ground);
+            new.to_matrix().inverse().transform_point3(at) / scale
+        }
+    };
+    let upright = (new.rotation * Vec3::Y).dot(Vec3::Y) > 1.0 - 1e-5;
+    std::array::from_fn(|axis| match to[axis] {
+        Axis::Ground { clearance } if axis == 1 && upright && !grip.1 => Axis::Ground { clearance },
+        Axis::Free if combine == Combine::Compose && local[axis].abs() < 1e-6 => Axis::Free,
+        _ => Axis::Value(local[axis]),
+    })
 }
 
 /// Clip time within which a key counts as the one under the playhead.
@@ -1087,7 +1299,7 @@ pub(crate) fn apply_masked_into(
                 };
                 if let Some(target) = sample_point(keys, time, length, looping, track, tip, frames, skeleton, pose) {
                     // Authored and default poles alike are in the body's frame.
-                    let pole = frames.body.rotation * pole.map(Vec3::from_array).unwrap_or(limb.pole);
+                    let pole = frames.body.rotation * pole.map(|pole| pole.direction()).unwrap_or(limb.pole);
                     // Out of reach, the limb points at the target: the clip placed it there, unlike a
                     // grip, which `reach_or_leave` lets go of.
                     let reach = ik::solve(skeleton, pose, &frames.body, &solved, target, pole);
@@ -1696,6 +1908,149 @@ mod tests {
 
         let near = shoulder + Vec3::new(0.0, -0.2, -0.3);
         assert_eq!(handle_for(near).short_of, None, "a target in reach was marked");
+    }
+
+    /// Fails if carrying a track into another frame moves anything at its keys: an arm keyed in the
+    /// body's frame, over a weapon that moves, is carried into every other frame and back, and the
+    /// hand and the weapon end up where they were.
+    #[test]
+    fn a_track_carried_into_another_frame_poses_the_same_at_its_keys() {
+        use super::super::clip::Turn;
+        let rig = default_humanoid().clone();
+        let ground = |_: Vec3| 0.0;
+        let carry = Transform::from_xyz(0.0, 1.45, 0.0).with_rotation(Quat::from_rotation_y(0.3));
+        let weapon = Transform::from_xyz(0.2, 1.25, -0.4).with_rotation(Quat::from_rotation_x(0.2));
+        let frames = Frames { weapon: Some(weapon), ..Frames::standing(Transform::IDENTITY, carry, &ground) };
+        let key = |at: f32, to: [Axis; 3]| Key { at, to, ease: Interpolation::Linear, space: None };
+        let v = Axis::Value;
+        let original = Clip {
+            length: 1.0,
+            tracks: vec![
+                Track {
+                    combine: Combine::Compose,
+                    space: Space::Carry,
+                    ..Track::of(Channel::Weapon {
+                        keys: vec![key(0.0, [v(0.0); 3]), key(0.5, [v(0.1), v(-0.05), v(0.08)])],
+                        turn: Turn::of(Combine::Replace, vec![key(0.5, [v(0.2), v(-0.3), v(0.1)])]),
+                    })
+                },
+                Track {
+                    space: Space::Body,
+                    ..Track::of(Channel::Effector {
+                        chain: ChainRef::LEFT_ARM,
+                        pole: None,
+                        keys: vec![
+                            key(0.0, [v(-0.2), v(1.2), v(-0.3)]),
+                            key(0.5, [Axis::Free, v(1.3), v(-0.35)]),
+                            key(1.0, [v(-0.15), Axis::Ground { clearance: 1.1 }, v(-0.3)]),
+                        ],
+                        turn: Turn::of(Combine::Replace, vec![key(0.5, [v(0.4), Axis::Free, v(-0.2)])]),
+                    })
+                },
+            ],
+            ..Clip::default()
+        };
+        let how = Reframing { skeleton: &rig, before: &Pose::rest(), frames: &frames, weapon: Some(weapon), grips: [Transform::IDENTITY, Transform::from_xyz(0.0, 0.0, -0.25)] };
+        let posed = |clip: &Clip, at: f32| {
+            let mut pose = Pose::rest();
+            let mut held = weapon;
+            apply(clip, at, &rig, &mut pose, &frames, Some(&mut held));
+            let hand = rig.posed_bone(&pose, &Transform::IDENTITY, rig.index_of(bone::HAND_L).unwrap());
+            (hand.head, hand.rotation, held)
+        };
+        let bone = Space::Bone(super::super::clip::BoneRef(bone::CHEST));
+        for (track, frame) in [
+            (1, Space::Shoulders),
+            (1, Space::Carry),
+            (1, Space::Weapon),
+            (1, bone),
+            (0, Space::Body),
+            (0, Space::Weapon),
+        ] {
+            let mut carried = original.clone();
+            reframe(&mut carried, track, frame, &how);
+            assert_eq!(carried.tracks[track].space, frame);
+            let mut back = carried.clone();
+            reframe(&mut back, track, original.tracks[track].space, &how);
+            for at in [0.0, 0.5, 1.0] {
+                let (hand, turned, held) = posed(&original, at);
+                for (clip, name) in [(&carried, "carried"), (&back, "carried back")] {
+                    let (moved, turned_now, held_now) = posed(clip, at);
+                    assert!(moved.distance(hand) < 1e-3, "{name} into {frame:?}: the hand moved {} m at {at}", moved.distance(hand));
+                    assert!(held_now.translation.distance(held.translation) < 1e-4, "{name} into {frame:?}: the weapon moved at {at}");
+                    // The grip has no turn, so a turn lane carried there does nothing.
+                    assert!(turned_now.angle_between(turned) < 1e-3, "{name} into {frame:?}: the hand turned at {at}");
+                    assert!(held_now.rotation.angle_between(held.rotation) < 1e-3, "{name} into {frame:?}: the weapon turned at {at}");
+                }
+            }
+        }
+
+        // One key at a time: a key given a frame of its own is carried into it, and back to the track's.
+        for frame in [Space::Shoulders, Space::Weapon, bone] {
+            let mut keyed = original.clone();
+            reframe_keys(&mut keyed, 1, &[(Lane::Place, 1), (Lane::Turn, 0)], Some(frame), &how);
+            assert_eq!(keyed.tracks[1].channel.keys()[1].space, Some(frame));
+            assert_eq!(keyed.tracks[1].channel.keys()[0].space, None, "a key not picked keeps the track's frame");
+            let mut back = keyed.clone();
+            reframe_keys(&mut back, 1, &[(Lane::Place, 1), (Lane::Turn, 0)], None, &how);
+            assert_eq!(back.tracks[1].channel.keys()[1].space, None);
+            for at in [0.0, 0.5, 1.0] {
+                let (hand, turned, _) = posed(&original, at);
+                for (clip, name) in [(&keyed, "a key carried"), (&back, "a key carried back")] {
+                    let (moved, turned_now, _) = posed(clip, at);
+                    assert!(moved.distance(hand) < 1e-3, "{name} into {frame:?}: the hand moved {} m at {at}", moved.distance(hand));
+                    assert!(turned_now.angle_between(turned) < 1e-3, "{name} into {frame:?}: the hand turned at {at}");
+                }
+            }
+        }
+
+        // `apply` leaves a grip track to the hold, so the grip is checked by the point it names: an
+        // offset from the support grip on the weapon as the tracks above move it.
+        let mut gripped = original.clone();
+        reframe(&mut gripped, 1, Space::Grip, &how);
+        for (index, at) in [0.0, 0.5, 1.0].into_iter().enumerate() {
+            let wanted = track_targets(&original, at, &rig, &Pose::rest(), &frames).into_iter().find(|(track, _)| *track == 1).unwrap().1;
+            let (_, _, held) = posed(&Clip { tracks: original.tracks[..1].to_vec(), ..original.clone() }, at);
+            let offset = Vec3::from_array(gripped.tracks[1].channel.keys()[index].to.map(|axis| axis.value().unwrap()));
+            let grip = held.transform_point(how.grips[1].translation) + held.rotation * offset;
+            assert!(grip.distance(wanted) < 1e-4, "the grip key names {grip}, not {wanted}, at {at}");
+        }
+    }
+
+    /// Fails if the pole the editor draws is not the one set, or the bend it draws is not where the
+    /// elbow went: square to the reach, on the set pole's side.
+    #[test]
+    fn a_set_pole_reads_back_with_the_bend_it_made() {
+        use super::super::clip::Pole;
+        let rig = default_humanoid().clone();
+        let ground = |_: Vec3| 0.0;
+        let frames = Frames::standing(Transform::IDENTITY, Transform::IDENTITY, &ground);
+        let set = Vec3::new(1.0, -0.5, 0.3).normalize();
+        let shoulder = rig.posed_bones(&Pose::rest(), &Transform::IDENTITY).into_iter().find(|bone| bone.name == bone::UPPER_ARM_R).unwrap().head;
+        let target = shoulder + Vec3::new(0.05, -0.15, -0.35);
+        let clip = Clip {
+            length: 1.0,
+            tracks: vec![Track {
+                space: Space::Body,
+                ..Track::of(Channel::Effector {
+                    chain: ChainRef::RIGHT_ARM,
+                    pole: Some(Pole::toward(set)),
+                    keys: vec![Key::all(0.0, target.to_array(), Interpolation::Linear)],
+                    turn: Default::default(),
+                })
+            }],
+            ..Clip::default()
+        };
+        let mut after = Pose::rest();
+        apply(&clip, 0.0, &rig, &mut after, &frames, None);
+        let pole = track_handles(&clip, 0.0, &rig, &Pose::rest(), &after, &frames, None)[0].pole.expect("a pole reading");
+        assert!(pole.set.dot(set) > 0.9999, "{} is not the pole set", pole.set);
+        assert!(pole.from.distance(shoulder) < 1e-4, "drawn from {} rather than the shoulder", pole.from);
+        let bends = pole.bends.expect("a bent arm");
+        let reach = (target - shoulder).normalize();
+        assert!(bends.dot(reach).abs() < 1e-3, "the bend is not square to the reach");
+        assert!(bends.dot(set) > 0.0, "the elbow went away from the pole");
+        assert!(pole.length > rig.anatomy().arm * 0.8, "{} is short of an arm", pole.length);
     }
 
     /// Fails if a ring's reading of a replacing turn is not the key's own angles: a free axis would

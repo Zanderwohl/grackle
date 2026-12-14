@@ -191,6 +191,22 @@ pub struct FigureReadings {
     pub weapon_at_rest: Option<Transform>,
     /// The playing clips' moves of each grip, as the viewmodel's arms are solved with.
     pub grips: crate::common::skeleton::play::Grips,
+    /// What the strip's clip was measured against this frame, so its keys can be carried into
+    /// another frame without moving.
+    pub frames: Option<FrameReading>,
+}
+
+/// The frames a clip's tracks are read in, in world space, and the pose beneath the clip.
+#[derive(Clone, Debug)]
+pub struct FrameReading {
+    pub body: Transform,
+    pub carry: Transform,
+    pub weapon: Option<Transform>,
+    /// The floor's height.
+    pub ground: f32,
+    pub before: Pose,
+    /// Each hand's grip on the weapon, in the weapon's frame, trigger hand first.
+    pub grips: [Transform; 2],
 }
 
 /// A rig the figure stands up as instead of its class's: in the animation editor, the rig whose
@@ -227,6 +243,7 @@ pub fn pose_the_figure(
     let holding = stage.holding && !beneath.hides_weapon;
     if let Some(readings) = readings.as_deref_mut() {
         readings.weapon_at_rest = None;
+        readings.frames = None;
         readings.handles.clear();
         readings.grips = Default::default();
     }
@@ -319,6 +336,16 @@ pub fn pose_the_figure(
                         .and_then(|stance| crate::common::skeleton::gait::footfalls(inputs.stride, stance, skeleton.anatomy()))
                 }),
             };
+            if let Some(readings) = readings.as_deref_mut() {
+                readings.frames = Some(FrameReading {
+                    body: frames.body,
+                    carry: frames.carry,
+                    weapon: frames.weapon,
+                    ground: root.translation.y,
+                    before: standing.clone(),
+                    grips: [hold.grip_frame(), hold.loose_support_frame()],
+                });
+            }
             let weapon = holding.then_some(&mut placed);
             let before = standing.clone();
             apply_stack(&performance.0, clips, skeleton, &mut standing, &frames, weapon);
@@ -334,6 +361,11 @@ pub fn pose_the_figure(
                             use crate::common::skeleton::play::HandleKind;
                             handle.at = into_the_figure.transform_point3(handle.at);
                             handle.short_of = handle.short_of.map(|tip| into_the_figure.transform_point3(tip));
+                            if let Some(pole) = &mut handle.pole {
+                                pole.from = into_the_figure.transform_point3(pole.from);
+                                pole.set = turn_back * pole.set;
+                                pole.bends = pole.bends.map(|bends| turn_back * bends);
+                            }
                             match &mut handle.kind {
                                 HandleKind::Move { frame, .. } | HandleKind::Turn { frame, .. } => *frame = turn_back * *frame,
                             }

@@ -401,6 +401,29 @@ impl Turn {
     }
 }
 
+/// Which way a limb's middle joint bends, as seen from the limb's root joint: a direction in the
+/// body's frame, as two angles in radians. `yaw` turns left from straight ahead, `pitch` lifts above
+/// level. The solver takes [`Pole::direction`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Pole {
+    #[serde(with = "crate::prop::nice_f32::scalar")]
+    pub yaw: f32,
+    #[serde(with = "crate::prop::nice_f32::scalar")]
+    pub pitch: f32,
+}
+
+impl Pole {
+    pub fn direction(self) -> bevy::math::Vec3 {
+        bevy::math::Quat::from_euler(bevy::math::EulerRot::YXZ, self.yaw, self.pitch, 0.0) * bevy::math::Vec3::NEG_Z
+    }
+
+    /// The pole along `direction`, which need not be of unit length. Straight ahead for zero.
+    pub fn toward(direction: bevy::math::Vec3) -> Pole {
+        let Some(direction) = direction.try_normalize() else { return Pole::default() };
+        Pole { yaw: (-direction.x).atan2(-direction.z), pitch: direction.y.clamp(-1.0, 1.0).asin() }
+    }
+}
+
 /// Which of a track's key lists: where the thing goes, or how it is turned ([`Turn`]). Only an
 /// effector and the weapon have a turn lane; every other channel has only `Place`, whatever its
 /// keys mean.
@@ -440,7 +463,7 @@ pub enum Channel {
         chain: ChainRef,
         /// Which way the elbow or knee points. Defaults per chain when absent.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        pole: Option<[f32; 3]>,
+        pole: Option<Pole>,
         #[serde(default)]
         keys: Vec<Key>,
         /// How the chain's tip is turned once it is solved.
@@ -1458,4 +1481,19 @@ mod tests {
         assert!((looping.wrap(2.5) - 0.5).abs() < 1e-6);
         assert!((once.wrap(2.5) - 2.5).abs() < 1e-6);
     }
+
+    /// Fails if a pole read as two angles points another way than the vector it came from.
+    #[test]
+    fn a_pole_turns_into_its_angles_and_back() {
+        use bevy::math::Vec3;
+        for direction in [Vec3::new(1.0, -1.0, 0.2), Vec3::new(-1.0, -0.2, 0.6), Vec3::NEG_Z, Vec3::X, Vec3::new(0.0, 0.3, 1.0)] {
+            let back = Pole::toward(direction).direction();
+            assert!(back.dot(direction.normalize()) > 1.0 - 1e-6, "{direction} came back as {back}");
+        }
+        let left = Pole { yaw: std::f32::consts::FRAC_PI_2, pitch: 0.0 }.direction();
+        assert!(left.dot(Vec3::NEG_X) > 0.999, "a quarter turn of yaw is to the body's left: {left}");
+        let up = Pole { yaw: 0.0, pitch: 0.5 }.direction();
+        assert!(up.y > 0.4, "pitch lifts: {up}");
+    }
+
 }

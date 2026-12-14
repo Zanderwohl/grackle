@@ -429,7 +429,14 @@ space. An `Effector` or `Weapon` track may carry a `turn` lane (`clip::Turn`, it
 combine): the tip's or weapon's rotation in the track's space, applied inside the track right after
 the solve, so a hand faces that way wherever the arm went and whatever order the tracks are in.
 Replacing, all zeros is the tip as it is at rest against that space. An effector keyed out of reach
-points the limb at its target; only a weapon grip lets go (`ik::reach_or_leave`).
+points the limb at its target; only a weapon grip lets go (`ik::reach_or_leave`). An effector's `pole`
+is two angles (`clip::Pole`, yaw left of straight ahead and pitch above level, in the body's frame,
+seen from the limb's root joint); the solver takes `Pole::direction`. While the picked track has
+one, the viewport draws it from the root joint, a limb's length long, beside the way the middle
+joint really bends (`PoleReading`). **A track's frame is set from its header's menu on the strip**
+(`play::reframe`), which rewrites each key that uses the track's frame so the clip poses the same
+at that key, with the tracks above it applied; a key's own frame is changed the same way
+(`play::reframe_keys`), and a unit by rescaling (`play::reunit`).
 
 Usability is decided by `CollisionWorld::fits` — the body box must be in the
 map and touching no wall. There is no separate notion of "headroom": a low

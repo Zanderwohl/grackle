@@ -144,6 +144,8 @@ struct AnimTabs<'a> {
     selection: &'a TimelineSelection,
     /// The strip's clip at the playhead, as the figure poses it: what a free axis reads.
     handles: &'a [TrackHandle],
+    /// What the clip is measured against, for carrying a track into another frame.
+    frames: Option<&'a crate::prop::figure::FrameReading>,
     mode: &'a mut Option<AppMode>,
     /// Answered outside the closure that drew the menu.
     file: Option<FileAction>,
@@ -1129,6 +1131,7 @@ impl AnimTabs<'_> {
 
         let points = |x: f32, y: f32| egui::pos2(x / zoom, y / zoom);
         let mut asked: Option<(usize, crate::anim::TrackOp)> = None;
+        let mut reframed: Option<(usize, Space)> = None;
         let mut picked_header: Option<(usize, Lane)> = None;
 
         for (slot, track) in clip.tracks.iter().enumerate() {
@@ -1154,6 +1157,28 @@ impl AnimTabs<'_> {
                 picked_header = Some((slot, lane));
             }
             row.context_menu(|ui| {
+                if matches!(track.channel, Channel::Effector { .. } | Channel::Weapon { .. } | Channel::LookAt { .. }) {
+                    ui.menu_button(get!("anim.label.space"), |ui| {
+                        let mut offer = |ui: &mut Ui, space: Space, label: String| {
+                            let mut on = track.space == space;
+                            if ui.checkbox(&mut on, label).clicked() {
+                                if track.space != space {
+                                    reframed = Some((slot, space));
+                                }
+                                ui.close_kind(UiKind::Menu);
+                            }
+                        };
+                        for space in [Space::Body, Space::Carry, Space::Shoulders, Space::Weapon, Space::Grip, Space::Eye] {
+                            offer(ui, space, space_label(space));
+                        }
+                        ui.menu_button(get!("anim.space.bone"), |ui| {
+                            for bone in rig.bones() {
+                                offer(ui, Space::Bone(crate::common::skeleton::clip::BoneRef(bone.name)), bone.name.to_string());
+                            }
+                        });
+                    });
+                    ui.separator();
+                }
                 for op in [
                     crate::anim::TrackOp::Toggle,
                     crate::anim::TrackOp::Duplicate,
@@ -1225,6 +1250,9 @@ impl AnimTabs<'_> {
             }
         }
 
+        if let Some((slot, space)) = reframed {
+            self.reframe(slot, space);
+        }
         if let Some((slot, lane)) = picked_header {
             // A header picks only the track, so the Inspector cannot show one track's settings above another's
             // key.
@@ -1241,6 +1269,75 @@ impl AnimTabs<'_> {
             }
             self.anim.track = landed;
         }
+    }
+
+    /// Each picked key of a track with a frame is put in `space`, which is starred as no frame of
+    /// its own where it is that track's.
+    fn reframe_keys(&mut self, picked: &[KeyAt], space: Space) {
+        let tracks: std::collections::BTreeSet<usize> = picked.iter().map(|key| key.track).collect();
+        self.carrying(|clip, how| {
+            for track in tracks.iter().copied() {
+                let Some(spec) = clip.tracks.get(track) else { continue };
+                if !matches!(spec.channel, Channel::Effector { .. } | Channel::Weapon { .. } | Channel::LookAt { .. }) {
+                    continue;
+                }
+                let to = (spec.space != space).then_some(space);
+                let keys: Vec<(Lane, usize)> =
+                    picked.iter().filter(|key| key.track == track).map(|key| (key.lane, key.key)).collect();
+                match how {
+                    Some(how) => crate::common::skeleton::play::reframe_keys(clip, track, &keys, to, how),
+                    None => {
+                        for (lane, index) in keys {
+                            if let Some(key) = clip.tracks[track].channel.lane_mut(lane).and_then(|keys| keys.get_mut(index)) {
+                                key.space = to;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /// Carries the track's keys with it where the figure gives a reading of its frames; without a
+    /// figure the numbers stay as they are.
+    fn reframe(&mut self, track: usize, space: Space) {
+        self.carrying(|clip, how| match how {
+            Some(how) => crate::common::skeleton::play::reframe(clip, track, space, how),
+            None => {
+                if let Some(spec) = clip.tracks.get_mut(track) {
+                    spec.space = space;
+                }
+            }
+        });
+    }
+
+    /// One undo step of `change`, handed what the figure says the clip is measured against, or
+    /// `None` without a figure.
+    fn carrying(&mut self, change: impl FnOnce(&mut Clip, Option<&crate::common::skeleton::play::Reframing>)) {
+        let rig = self.rig();
+        let reading = self.frames.cloned();
+        self.one_step(|clip| match reading {
+            Some(reading) => {
+                let ground = move |_: Vec3| reading.ground;
+                let frames = crate::common::skeleton::play::Frames {
+                    body: reading.body,
+                    carry: reading.carry,
+                    weapon: reading.weapon,
+                    eye: None,
+                    ground: &ground,
+                    footfalls: None,
+                };
+                let how = crate::common::skeleton::play::Reframing {
+                    skeleton: &rig,
+                    before: &reading.before,
+                    frames: &frames,
+                    weapon: reading.weapon,
+                    grips: reading.grips,
+                };
+                change(clip, Some(&how));
+            }
+            None => change(clip, None),
+        });
     }
 
     /// One undo step of its own, whatever gesture was open before.
@@ -1412,33 +1509,14 @@ impl AnimTabs<'_> {
         let mut edited = clip.tracks[index].clone();
         let mut changed = false;
 
-        changed |= ui
-            .checkbox(&mut edited.enabled, get!("anim.label.enabled"))
-            .changed();
-
         // Space and unit are not offered for a rotation (stated in the bone's rest frame) or a root offset
         // (a displacement in hip-heights with no frame).
         let positional = matches!(
             edited.channel,
             Channel::Effector { .. } | Channel::Weapon { .. } | Channel::LookAt { .. }
         );
+        // The frame is set from the track's menu on the strip, where it is carried with its keys.
         if positional {
-            ui.horizontal(|ui| {
-                ui.label(get!("anim.label.space"));
-                egui::ComboBox::from_id_salt("anim_space")
-                    .selected_text(space_label(edited.space))
-                    .show_ui(ui, |ui| {
-                        for space in [Space::Body, Space::Carry, Space::Shoulders, Space::Weapon, Space::Grip, Space::Eye] {
-                            changed |= ui.selectable_value(&mut edited.space, space, space_label(space)).changed();
-                        }
-                        ui.menu_button(get!("anim.space.bone"), |ui| {
-                            for bone in rig.bones() {
-                                let space = Space::Bone(crate::common::skeleton::clip::BoneRef(bone.name));
-                                changed |= ui.selectable_value(&mut edited.space, space, bone.name).changed();
-                            }
-                        });
-                    });
-            });
             ui.horizontal(|ui| {
                 ui.label(get!("anim.label.unit"));
                 egui::ComboBox::from_id_salt("anim_unit")
@@ -1450,9 +1528,11 @@ impl AnimTabs<'_> {
                             Unit::ArmLengths,
                             Unit::HipHeights,
                         ] {
-                            changed |= ui
-                                .selectable_value(&mut edited.unit, unit, get!(unit_key(unit)))
-                                .changed();
+                            if ui.selectable_label(edited.unit == unit, get!(unit_key(unit))).clicked() && edited.unit != unit {
+                                // Rescaled with it, so a switch of unit does not move a key.
+                                crate::common::skeleton::play::reunit(&mut edited, unit, &rig);
+                                changed = true;
+                            }
                         }
                     });
             });
@@ -1525,38 +1605,30 @@ impl AnimTabs<'_> {
                         });
                 });
             }
+            // The limb is chosen with the track and not changed afterward.
             Channel::Effector { chain, pole, .. } => {
                 // Absent is the chain's own default, almost always right.
                 ui.horizontal(|ui| {
                     let mut set = pole.is_some();
                     if ui.checkbox(&mut set, get!("anim.label.pole")).changed() {
                         // Seeded with the default, so switching the override on changes nothing until edited.
-                        let seed = rig
-                            .anatomy()
-                            .limb(chain.key())
-                            .map_or(Vec3::NEG_Z, |limb| limb.pole);
-                        *pole = set.then_some(seed.to_array());
+                        let seed = rig.anatomy().limb(chain.key()).map_or(Vec3::NEG_Z, |limb| limb.pole);
+                        *pole = set.then_some(crate::common::skeleton::clip::Pole::toward(seed));
                         changed = true;
                     }
-                    if let Some(pole) = pole {
-                        for value in pole.iter_mut() {
-                            changed |= ui
-                                .add(egui::DragValue::new(value).speed(0.01).max_decimals(3))
-                                .changed();
-                        }
-                    }
                 });
-                ui.horizontal(|ui| {
-                    ui.label(get!("anim.label.chain"));
-                    egui::ComboBox::from_id_salt("anim_chain")
-                        .selected_text(chain.label())
-                        .show_ui(ui, |ui| {
-                            for limb in &rig.anatomy().limbs {
-                                let option = ChainRef::named(limb.name);
-                                changed |= ui.selectable_value(chain, option, option.label()).changed();
+                if let Some(pole) = pole {
+                    for (label, angle) in [("anim.axis.yaw", &mut pole.yaw), ("anim.axis.pitch", &mut pole.pitch)] {
+                        ui.horizontal(|ui| {
+                            ui.label(get!(label));
+                            let mut degrees = angle.to_degrees();
+                            if ui.add(egui::DragValue::new(&mut degrees).speed(0.5).max_decimals(1).suffix("°")).changed() {
+                                *angle = degrees.to_radians();
+                                changed = true;
                             }
                         });
-                });
+                    }
+                }
             }
             _ => {}
         }
@@ -1737,20 +1809,31 @@ impl AnimTabs<'_> {
         }
 
         // A point may be measured from another space than its track's, and blends there in the world.
+        let mut reframed = None;
         if matches!(track.channel, Channel::Effector { .. } | Channel::Weapon { .. } | Channel::LookAt { .. }) {
             ui.horizontal(|ui| {
                 ui.label(get!("anim.label.key_space"));
-                let shown = key.space.map_or_else(|| get!("anim.space.track"), space_label);
-                egui::ComboBox::from_id_salt("anim_key_space").selected_text(shown).show_ui(ui, |ui| {
-                    changed |= ui.selectable_value(&mut key.space, None, get!("anim.space.track")).changed();
-                    for space in [Space::Body, Space::Carry, Space::Shoulders, Space::Weapon, Space::Eye] {
-                        changed |= ui.selectable_value(&mut key.space, Some(space), space_label(space)).changed();
+                // The frame in use, starred where it is the track's, which the key follows.
+                let default = track.space;
+                let named = |space: Space, label: String| match space == default {
+                    true => format!("{label}*"),
+                    false => label,
+                };
+                let in_use = key.space.unwrap_or(default);
+                let mut choose = |ui: &mut Ui, space: Space, label: String| {
+                    if ui.selectable_label(in_use == space, named(space, label)).clicked() && in_use != space {
+                        reframed = Some(space);
                     }
-                    let rig = self.rig();
+                };
+                let rig = self.rig();
+                egui::ComboBox::from_id_salt("anim_key_space").selected_text(named(in_use, space_label(in_use))).show_ui(ui, |ui| {
+                    let grip = (default == Space::Grip).then_some(Space::Grip);
+                    for space in [Space::Body, Space::Carry, Space::Shoulders, Space::Weapon, Space::Eye].into_iter().chain(grip) {
+                        choose(ui, space, space_label(space));
+                    }
                     ui.menu_button(get!("anim.space.bone"), |ui| {
                         for bone in rig.bones() {
-                            let space = Some(Space::Bone(crate::common::skeleton::clip::BoneRef(bone.name)));
-                            changed |= ui.selectable_value(&mut key.space, space, bone.name).changed();
+                            choose(ui, Space::Bone(crate::common::skeleton::clip::BoneRef(bone.name)), bone.name.to_string());
                         }
                     });
                 });
@@ -1776,6 +1859,11 @@ impl AnimTabs<'_> {
                 });
         });
 
+        // Carried rather than written, so the keys do not move; one undo step.
+        if let Some(space) = reframed {
+            self.reframe_keys(&picked, space);
+            return;
+        }
         if !changed {
             return;
         }
@@ -1941,6 +2029,7 @@ fn panels(
         cursor: &mut cursor,
         selection: &selection,
         handles: &files.readings.handles,
+        frames: files.readings.frames.as_ref(),
         mode: &mut requested,
         clear_keys: false,
         select_keys: None,
@@ -2589,6 +2678,7 @@ mod tests {
             at: Vec3::ZERO,
             kind: HandleKind::Move { frame: Quat::IDENTITY, scale: 1.0, local: Vec3::new(0.1, 0.2, 0.3) },
             short_of: None,
+            pole: None,
         };
         assert_eq!(free_values(Combine::Replace, Some(&handle)), [Some(0.1), Some(0.2), Some(0.3)]);
         assert_eq!(free_values(Combine::Compose, Some(&handle)), [Some(0.0); 3]);

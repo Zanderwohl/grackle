@@ -13,7 +13,7 @@ enabled = true
 [tracks.channel]
 channel = "effector"
 chain = "right_arm"
-pole = [1.0, -0.6, 0.2]
+pole = { yaw = -1.7681919, pitch = -0.5318081 }
 
 [[tracks.channel.keys]]
 at = 0.0
@@ -51,7 +51,7 @@ enabled = true
 [tracks.channel]
 channel = "effector"
 chain = "left_arm"
-pole = [-1.0, -0.6, 0.2]
+pole = { yaw = 1.7681919, pitch = -0.5318081 }
 
 [[tracks.channel.keys]]
 at = 0.0

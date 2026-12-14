@@ -1192,8 +1192,26 @@ fn draw_the_targets(
                 gizmos.line(figure.transform_point(tip), at, out_of_reach);
             }
         }
+        // The picked limb's set pole, and the way its middle joint bends.
+        let Some(pole) = readings
+            .handles
+            .iter()
+            .find(|handle| Some(handle.track) == anim.track)
+            .and_then(|handle| handle.pole)
+        else {
+            continue;
+        };
+        let (_, turn, _) = figure.to_scale_rotation_translation();
+        let from = figure.transform_point(pole.from);
+        gizmos.arrow(from, from + turn * pole.set * pole.length, POLE_SET);
+        if let Some(bends) = pole.bends {
+            gizmos.arrow(from, from + turn * bends * pole.length, POLE_BENDS);
+        }
     }
 }
+
+const POLE_SET: Color = Color::srgb(0.95, 0.4, 0.85);
+const POLE_BENDS: Color = Color::srgb(0.35, 0.85, 0.95);
 
 fn draw_the_swept_aim(
     anim: Res<AnimEditor>,

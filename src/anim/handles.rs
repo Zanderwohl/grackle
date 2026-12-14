@@ -365,7 +365,7 @@ mod tests {
             track: 0,
             key: 0,
             from,
-            handle: TrackHandle { track: 0, lane: Lane::Place, time: 0.0, at: Vec3::ZERO, kind, short_of: None },
+            handle: TrackHandle { track: 0, lane: Lane::Place, time: 0.0, at: Vec3::ZERO, kind, short_of: None, pole: None },
             anchor: Vec3::ZERO,
             axis,
             figure: Quat::IDENTITY,
