@@ -39,6 +39,14 @@ const MOVE_SECONDS: f32 = 0.5;
 const FLY_OUT_SECONDS: f32 = 0.5;
 /// How much later each card sets off than the one before.
 const STAGGER: f32 = 0.25;
+/// The stagger while the cards come or go because the pause menu opened or closed, and whenever
+/// every card leaves: the round going live or a first body, which should feel sudden.
+const QUICK_STAGGER: f32 = 0.1;
+/// The most seconds between the first card setting off and the last.
+const MOST_SPREAD: f32 = 0.5;
+/// Seconds after the pause menu opens or closes in which the cards still move at its stagger,
+/// since a tip prints and the menu's panel is laid out a few frames after the press.
+const PAUSE_WINDOW: f32 = 0.5;
 /// The most seconds the cards' clock moves in one frame, so a hitch slows a flight rather than
 /// skipping it.
 const MOST_STEP: f32 = 1.0 / 20.0;
@@ -169,6 +177,14 @@ impl Card {
     /// The same card, straight below the bottom of `window` with room to spare for any tilt.
     fn below(&self, window: Vec2) -> Card {
         Card { center: Vec2::new(self.center.x, window.y + self.width * 0.65), ..*self }
+    }
+}
+
+/// Seconds between one card setting off and the next, for `count` cards.
+fn stagger(base: f32, count: usize) -> f32 {
+    match count {
+        0 | 1 => base,
+        _ => base.min(MOST_SPREAD / (count - 1) as f32),
     }
 }
 
@@ -331,6 +347,9 @@ struct Layout {
     /// This frame's cards and kept-clear boxes, kept so a frame allocates nothing.
     shown: Vec<(Handle<Image>, Spot)>,
     seen_taken: Vec<Rect>,
+    /// Whether the pause menu was up last frame, and the clock when it last opened or closed.
+    paused: bool,
+    pause_toggled_at: Option<f32>,
 }
 
 pub struct PostcardHudPlugin;
@@ -424,6 +443,14 @@ fn show_the_postcards(
     let settled = real - layout.window_since >= SETTLE_SECONDS;
     layout.clock += time.delta_secs().min(MOST_STEP);
     let now = layout.clock;
+    if layout.paused != held.pause {
+        layout.paused = held.pause;
+        layout.pause_toggled_at = Some(now);
+    }
+    if layout.pause_toggled_at.is_some_and(|at| now - at > PAUSE_WINDOW) && !liminal.printing() {
+        layout.pause_toggled_at = None;
+    }
+    let base = if layout.pause_toggled_at.is_some() { QUICK_STAGGER } else { STAGGER };
 
     // No card is up or leaving, so there is nothing to lay out.
     if shown.is_empty() && layout.pictures.is_empty() && roots.is_empty() {
@@ -454,17 +481,20 @@ fn show_the_postcards(
         layout.pictures.clone_from(&shown);
     }
     if layout.pictures != shown || (staying == 0) == !shown.is_empty() {
+        let out_base = if shown.is_empty() { QUICK_STAGGER } else { base };
         for (_, mut root) in &mut roots {
             if root.leaving_until.is_none() {
-                let last = layout.pictures.len().saturating_sub(1) as f32;
-                root.leaving_until = Some(now + last * STAGGER + FLY_OUT_SECONDS);
+                let count = layout.pictures.len();
+                let last = count.saturating_sub(1) as f32;
+                root.leaving_until = Some(now + last * stagger(out_base, count) + FLY_OUT_SECONDS);
             }
         }
+        let out = stagger(out_base, layout.pictures.len());
         for (mut card, ..) in &mut cards {
             if !card.leaving {
                 card.leaving = true;
                 let from = card.flight.at(now);
-                let started = now + card.index as f32 * STAGGER;
+                let started = now + card.index as f32 * out;
                 card.flight = Flight { from, to: from.below(window), started, seconds: FLY_OUT_SECONDS, ease: ease_in_quart };
             }
         }
@@ -473,7 +503,7 @@ fn show_the_postcards(
         layout.cards = lay_out(window, &taken, &spots(&shown));
         layout.taken.clone_from(&taken);
         if !shown.is_empty() {
-            fly_in(&mut commands, &layout, &shown, window, now);
+            fly_in(&mut commands, &layout, &shown, window, now, stagger(base, shown.len()));
         }
     } else if !shown.is_empty()
         && lays_out_again(
@@ -488,12 +518,13 @@ fn show_the_postcards(
         layout.window = window;
         layout.cards = lay_out(window, &taken, &spots(&shown));
         layout.taken.clone_from(&taken);
+        let moving = stagger(base, layout.cards.len());
         for (mut card, ..) in cards.iter_mut().filter(|(card, ..)| !card.leaving) {
             let from = card.flight.at(now);
             let to = layout.cards.get(card.index).copied().flatten().unwrap_or_else(|| from.below(window));
             // Only a card at rest waits its turn; one already moving turns toward its new place.
             let started = match card.flight.landed(now) {
-                true => now + card.index as f32 * STAGGER,
+                true => now + card.index as f32 * moving,
                 false => card.flight.started.max(now),
             };
             card.flight = Flight { from, to, started, seconds: MOVE_SECONDS, ease: ease_in_out_quart };
@@ -538,7 +569,7 @@ fn card_node(card: &Card) -> Node {
 }
 
 /// A card with no place waits below the screen.
-fn fly_in(commands: &mut Commands, layout: &Layout, shown: &[(Handle<Image>, Spot)], window: Vec2, now: f32) {
+fn fly_in(commands: &mut Commands, layout: &Layout, shown: &[(Handle<Image>, Spot)], window: Vec2, now: f32, stagger: f32) {
     let waiting_place = Card { center: Vec2::new(window.x / 2.0, window.y), width: SHORTEST * window.y * 1.5, angle: 0.0 };
     commands
         .spawn((
@@ -554,7 +585,7 @@ fn fly_in(commands: &mut Commands, layout: &Layout, shown: &[(Handle<Image>, Spo
                 let flight = Flight {
                     from: to.below(window),
                     to,
-                    started: now + index as f32 * STAGGER,
+                    started: now + index as f32 * stagger,
                     seconds: FLY_IN_SECONDS,
                     ease: ease_out_quart,
                 };
@@ -717,6 +748,15 @@ mod tests {
             for width in [0.0, 2000.0] {
                 assert!(tilt(1.0, Vec2::new(0.0, y), width, WINDOW).abs() <= STEEPEST.to_radians() + 1e-6);
             }
+        }
+    }
+
+    #[test]
+    fn no_set_of_cards_spreads_past_the_most() {
+        assert_eq!(stagger(STAGGER, 2), STAGGER);
+        assert_eq!(stagger(QUICK_STAGGER, 5), QUICK_STAGGER);
+        for count in 2..=8 {
+            assert!(stagger(STAGGER, count) * (count - 1) as f32 <= MOST_SPREAD + 1e-6);
         }
     }
 

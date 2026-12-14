@@ -2744,7 +2744,7 @@ own checkbox in the Bakes panel, on by default; a round never waits for it. `Pos
 added in `launch.rs`, since it renders.
 
 **The chosen postcards are on the HUD** while nobody is fighting — the pre-game, between rounds,
-and while the team picker, the class picker or the pause menu is up ([`src/game/postcards.rs`](src/game/postcards.rs)); when none of those holds they fly out off the bottom (easeInQuart, a quarter second apart). Up to
+and while the team picker, the class picker or the pause menu is up ([`src/game/postcards.rs`](src/game/postcards.rs)); when none of those holds they fly out off the bottom (easeInQuart, a quarter second apart, or a tenth when every card leaves or within half a second of the pause menu opening or closing; however many cards, the last sets off at most half a second after the first). Up to
 three are laid out tilted — 4° at the tallest to 20° at the smallest, up to 8° more toward the
 bottom of the window, never past 30° — in the space left by every visible node marked
 `KeptClear` — the pickers' and the pause menu's panels, the scoreboards and the banner's lines. A new piece of
@@ -2752,9 +2752,9 @@ pre-game UI is marked too, or a card may land on it. The kill feed is not: cards
 and under the pickers, since a feed line coming and going moved them. Cards are placed as large as
 fit, up to a third of the window high, each as near its zone's anchor as it can be. The cards are
 `PrintedPostcards` (below), replaced only as a whole set, and a new set flies in from below the
-screen (easeOutQuart, each card a quarter second after the one before), on a clock that moves at most
+screen (easeOutQuart, each card a quarter second after the one before, staggered as they fly out), on a clock that moves at most
 a twentieth of a second a frame so a hitch slows a flight rather than skipping it; and each card stays one entity
-that moves to its place in a new layout (easeInOutQuart), again a quarter second apart. A layout is redone for every new window
+that moves to its place in a new layout (easeInOutQuart), staggered the same way. A layout is redone for every new window
 size once the window has held it for 0.3 s — always, so cards a small window had no room for, which
 wait below the screen, come back — and, with the window still, when a card stops fitting or what is
 kept clear changes while a card waits for room (`lays_out_again`). `PostcardHudPlugin` is added in
