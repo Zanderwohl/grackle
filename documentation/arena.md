@@ -382,10 +382,10 @@ reading `Died`:
 | Who killed | Killer | Victim |
 | --- | --- | --- |
 | somebody else | +1 frag | +1 death |
-| yourself | — | −1 frag, +1 death |
-| nobody (the world) | — | −1 frag, +1 death |
+| yourself | — | +1 death |
+| nobody (the world) | — | +1 death |
 
-A kill also counts in `kills`, which a suicide never takes from, and
+A death never takes a frag away; it costs a point (`POINTS_PER_DEATH`). A kill also counts in `kills`, and
 `Died.assist` is an assist to whoever it names, unless that is the victim or
 the killer. In a team mode this records too — the numbers are true whatever the mode, and what a
 mode does with them is its own business.

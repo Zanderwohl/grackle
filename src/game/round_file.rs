@@ -323,7 +323,7 @@ struct Person {
 
 impl Person {
     fn frags(&self) -> i32 {
-        self.kills as i32 - self.suicides as i32
+        self.kills as i32
     }
 }
 
@@ -720,8 +720,8 @@ not json at all
         let players = tables.table(TableKind::Players).unwrap();
         let ann = row(players, "Ann");
         assert_eq!(ann[column(players, "kills")].text, "1");
-        assert_eq!(ann[column(players, "suicides")].text, "1", "a death to the map costs a frag");
-        assert_eq!(ann[column(players, "frags")].text, "0");
+        assert_eq!(ann[column(players, "suicides")].text, "1", "a death to the map is a suicide");
+        assert_eq!(ann[column(players, "frags")].text, "1", "and costs no frag");
         assert_eq!(ann[column(players, "dealt")].text, "125");
         let bo = row(players, "Bo");
         assert_eq!(bo[column(players, "assists")].text, "1");
