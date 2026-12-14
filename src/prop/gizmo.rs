@@ -484,8 +484,8 @@ fn pick_in_the_viewport(
                 face: hit.map(|(_, _, distance)| distance),
                 project: |p: Vec3| camera.world_to_viewport(at, p).ok(),
             };
-            let hidden_sketches = editor.hidden_sketches();
-            let mut candidates = candidates_under(evaluated, &pointer, hit, scale, &hidden_sketches);
+            let hidden_guides = editor.hidden_guides();
+            let mut candidates = candidates_under(evaluated, &pointer, hit, scale, &hidden_guides);
             Some(match tool.task {
                 None => candidates.next(),
                 Some(task) => candidates.find(|pick| accepts(task, editor.picks(), &tool.marks, pick, editor.doc(), evaluated)),
@@ -592,9 +592,9 @@ fn candidates_under<'a, P: Fn(Vec3) -> Option<Vec2>>(
     pointer: &'a Pointer<P>,
     hit: Option<(crate::prop::feature::BodyRef, &'a crate::prop::solid::Polygon, f32)>,
     pixels_per_meter: Option<f32>,
-    hidden_sketches: &'a [crate::prop::feature::PropFeatureId],
+    hidden_guides: &'a [crate::prop::feature::PropFeatureId],
 ) -> impl Iterator<Item = Pick> + 'a {
-    let shown = move || evaluated.sketches.iter().filter(move |placed| !hidden_sketches.contains(&placed.id));
+    let shown = move || evaluated.sketches.iter().filter(move |placed| !hidden_guides.contains(&placed.id));
     let geom = |pickable: &crate::prop::reference::Pickable| Pick::Geom(pickable.reference.clone());
     let finders: Vec<Box<dyn Fn() -> Option<Pick> + 'a>> = vec![
         Box::new(move || corner_under(&evaluated.pickables, pointer).map(geom)),
@@ -637,10 +637,18 @@ fn candidates_under<'a, P: Fn(Vec3) -> Option<Vec2>>(
             });
             segment_under(axes, pointer)
         }),
-        Box::new(move || shown_plane_under(&evaluated.planes, pixels_per_meter, pointer).map(Pick::Plane)),
+        Box::new(move || {
+            let planes: Vec<_> = evaluated
+                .planes
+                .iter()
+                .filter(|datum| datum.id.feature().is_none_or(|id| !hidden_guides.contains(&id)))
+                .cloned()
+                .collect();
+            shown_plane_under(&planes, pixels_per_meter, pointer).map(Pick::Plane)
+        }),
         Box::new(move || {
             evaluated
-                .region_in_front_of(pointer.ray, pointer.face, hidden_sketches)
+                .region_in_front_of(pointer.ray, pointer.face, hidden_guides)
                 .map(|(sketch, region)| Pick::Region { sketch, region: region.name.clone() })
         }),
         // A named face stands for its body; a polygon with no face is

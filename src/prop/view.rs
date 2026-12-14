@@ -530,9 +530,10 @@ fn draw_the_bench(
         }
     }
     // The sketch being edited is drawn by the session, from the document. A clip is not keyed against
-    // sketches, so the animation editor draws none.
+    // sketches or planes, so the animation editor draws neither.
+    let animating = *mode.get() == AppMode::Animation;
     let sketches = build.evaluated.sketches.iter().filter(|placed| {
-        *mode.get() != AppMode::Animation && Some(placed.id) != session.editing() && !editor.is_sketch_hidden(placed.id)
+        !animating && Some(placed.id) != session.editing() && !editor.is_guide_hidden(placed.id)
     });
     for placed in sketches {
         let color = match picked_features.contains(&placed.id) {
@@ -576,7 +577,11 @@ fn draw_the_bench(
             PLANE
         }
     };
-    for datum in build.evaluated.planes.iter().filter(|datum| datum.id.feature().is_some()) {
+    if animating {
+        return;
+    }
+    let made = build.evaluated.planes.iter().filter(|datum| datum.id.feature().is_some_and(|id| !editor.is_guide_hidden(id)));
+    for datum in made {
         draw_square(&mut gizmos, &datum.corners, plane_color(&Pick::Plane(datum.id)));
     }
     let origins: Vec<Datum> = build.evaluated.planes.iter().filter(|datum| datum.id.feature().is_none()).cloned().collect();

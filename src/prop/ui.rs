@@ -683,8 +683,8 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
         Rename { body: BodyRef, name: String },
         ToggleHidden { body: BodyRef },
         Start { body: BodyRef, tool: Tool },
-        PickSketch { sketch: PropFeatureId },
-        ToggleSketch { sketch: PropFeatureId },
+        PickGuide { guide: PropFeatureId },
+        ToggleGuide { guide: PropFeatureId },
     }
     let mut action: Option<ProductAction> = None;
     egui::ScrollArea::vertical().id_salt("prop_products").auto_shrink([false, false]).show(ui, |ui| {
@@ -738,28 +738,28 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
             }
         }
 
-        // Shown and hidden here only; a sketch is removed by deleting its feature.
-        let sketches: Vec<(PropFeatureId, String)> = build
-            .evaluated
-            .sketches
-            .iter()
-            .filter_map(|placed| Some((placed.id, editor.doc().feature(placed.id)?.name.clone())))
-            .collect();
-        if !sketches.is_empty() {
-            egui::CollapsingHeader::new(get!("prop.products.sketches")).id_salt("prop_product_sketches").show(ui, |ui| {
-                let picked = editor.picked_features(&build.evaluated);
-                for (sketch, name) in &sketches {
-                    let hidden = editor.is_sketch_hidden(*sketch);
+        // Shown and hidden here only; a sketch or plane is removed by deleting its feature.
+        let name_of = |id: PropFeatureId| editor.doc().feature(id).map(|feature| (id, feature.name.clone()));
+        let sketches: Vec<_> = build.evaluated.sketches.iter().filter_map(|placed| name_of(placed.id)).collect();
+        let planes: Vec<_> = build.evaluated.planes.iter().filter_map(|datum| name_of(datum.id.feature()?)).collect();
+        let picked = editor.picked_features(&build.evaluated);
+        for (label, salt, guides) in [("prop.products.sketches", "prop_product_sketches", sketches), ("prop.products.planes", "prop_product_planes", planes)] {
+            if guides.is_empty() {
+                continue;
+            }
+            egui::CollapsingHeader::new(get!(label)).id_salt(salt).show(ui, |ui| {
+                for (guide, name) in &guides {
+                    let hidden = editor.is_guide_hidden(*guide);
                     let response = ui
                         .scope(|ui| {
                             if hidden {
                                 ui.multiply_opacity(0.4);
                             }
-                            list_row::row(ui, picked.contains(sketch), name.as_str(), None)
+                            list_row::row(ui, picked.contains(guide), name.as_str(), None)
                         })
                         .inner;
                     if response.clicked() {
-                        action = Some(ProductAction::PickSketch { sketch: *sketch });
+                        action = Some(ProductAction::PickGuide { guide: *guide });
                     }
                     response.context_menu(|ui| {
                         let verb = match hidden {
@@ -768,7 +768,7 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
                         };
                         if ui.button(verb).clicked() {
                             ui.close_kind(UiKind::Menu);
-                            action = Some(ProductAction::ToggleSketch { sketch: *sketch });
+                            action = Some(ProductAction::ToggleGuide { guide: *guide });
                         }
                     });
                 }
@@ -783,8 +783,8 @@ fn product_list(ui: &mut Ui, editor: &mut PropEditor, build: &PropBuild, request
         },
         Some(ProductAction::Rename { body, name }) => editor.edit(|doc| doc.name_product(body, &name, &build.evaluated)),
         Some(ProductAction::ToggleHidden { body }) => editor.toggle_hidden(body, &build.evaluated),
-        Some(ProductAction::PickSketch { sketch }) => editor.select(sketch),
-        Some(ProductAction::ToggleSketch { sketch }) => editor.toggle_sketch_hidden(sketch),
+        Some(ProductAction::PickGuide { guide }) => editor.select(guide),
+        Some(ProductAction::ToggleGuide { guide }) => editor.toggle_guide_hidden(guide),
         // With the product picked, the tool has what it needs and finishes as it starts.
         Some(ProductAction::Start { body, tool }) => {
             editor.select_pick(Pick::Body(body));
