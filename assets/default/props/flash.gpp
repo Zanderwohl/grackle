@@ -4912,6 +4912,86 @@ feature = 55
 index = 1
 of = 2
 
+[[features]]
+id = 166
+name = "Rocket body"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.034
+height = 0.36
+
+[features.op.placement]
+origin = [
+    0.0,
+    0.33,
+    0.08,
+]
+rotation = [
+    -1.5707964,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.36,
+    0.4,
+    0.26,
+]
+
+[[features]]
+id = 167
+name = "Rocket nose"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "cone"
+sides = 12
+radius = 0.034
+height = 0.12
+
+[features.op.placement]
+origin = [
+    0.0,
+    0.33,
+    -0.16,
+]
+rotation = [
+    -1.5707964,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+tint = [
+    0.55,
+    0.47,
+    0.33,
+]
+
+[[features]]
+id = 168
+name = "Rocket"
+enabled = true
+
+[features.op]
+feature = "union"
+bodies = [
+    166,
+    167,
+]
+
 [hold]
 grip = [
     0.075,
@@ -5065,6 +5145,16 @@ feature = 32
 index = 0
 of = 5
 
+[[bones]]
+name = "round"
+pivot = [
+    0.0,
+    0.33,
+    0.26,
+]
+parts = [168]
+round = true
+
 [animations.clips.deploy]
 name_key = "anim.clips.deploy"
 length = 0.45
@@ -5153,7 +5243,7 @@ name_key = "anim.clips.fire"
 length = 0.4
 clock = "seconds"
 looping = false
-note = "The rocket launcher's own kick in first person: heavier and slower than the shared recoil, as a tube that throws a rocket should be. In the viewmodel the carry is the framed weapon, so this moves it in eye space."
+note = "The rocket launcher's own kick in first person: heavier and slower than the shared recoil, as a tube that throws a rocket should be. In the viewmodel the carry turns with the framed weapon, so this moves it along the framing."
 
 [[animations.clips.fire.tracks]]
 combine = "compose"
@@ -5448,3 +5538,40 @@ to = [
     0.000499138,
 ]
 ease = "spline"
+
+[[animations.clips.reload.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload.tracks.channel]
+channel = "prop_bone_offset"
+bone = "round"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.2
+to = [
+    0.0,
+    0.0,
+    0.5,
+]
+ease = "smoother_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.24
+to = [
+    0.0,
+    0.0,
+    0.3,
+]
+ease = "smoother_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.36
+to = [
+    0.0,
+    0.0,
+    0.0,
+]
+ease = "smoother_step"

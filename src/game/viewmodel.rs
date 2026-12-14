@@ -324,7 +324,8 @@ fn perform_viewmodel_clips(
 /// Every frame: the placement is a fraction of the frustum, so it changes with
 /// the window's aspect, and toward the sighted framing as far as the sights are
 /// shown up. Then the viewmodel's clips move it, in eye space:
-/// `Space::Carry` is the framed weapon and `Space::Eye` the camera.
+/// `Space::Carry` is where a body holding the framed weapon would have its carry (`carry_in_view`),
+/// and `Space::Eye` the camera.
 fn place_the_viewmodel(
     clips: Res<Assets<Clip>>,
     catalog: Option<Res<WeaponCatalog>>,
@@ -359,7 +360,7 @@ fn place_the_viewmodel(
         let Ok((mut viewmodel, stack)) = views.get_mut(view.parent()) else { continue };
 
         let framed = spec.transform_raised(perspective.fov, size.x / size.y, raised);
-        let placed = played(framed, stack, skeleton, &clips);
+        let placed = played(framed, held.hold(), stack, skeleton, &clips);
         if viewmodel.weapon != Some(placed) {
             viewmodel.weapon = Some(placed);
         }
@@ -382,14 +383,14 @@ fn place_the_viewmodel(
 }
 
 /// `framed` moved by whatever the stack is playing.
-fn played(framed: Transform, stack: &ClipStack, skeleton: &Skeleton, clips: &Assets<Clip>) -> Transform {
+fn played(framed: Transform, hold: &HoldSpec, stack: &ClipStack, skeleton: &Skeleton, clips: &Assets<Clip>) -> Transform {
     if stack.0.is_empty() {
         return framed;
     }
     let ground = |_: Vec3| 0.0;
     let frames = Frames {
         body: eye_space(skeleton),
-        carry: framed,
+        carry: carry_in_view(skeleton, hold, &framed),
         weapon: Some(framed),
         eye: Some(Transform::IDENTITY),
         ground: &ground,
@@ -550,9 +551,8 @@ fn place_the_viewmodel_arms(
         viewmodel.arms_placed_for = (!clip_moves_an_arm).then_some(key);
 
         let skeleton: &Skeleton = &skeleton;
-        let (root, pose, reached) =
-            stand_and_grip(skeleton, held.hold(), &weapon, &framed, viewmodel.grips, Some((stack, &clips)));
-        let posed = skeleton.posed_bones(&pose, &root);
+        let stood = stand_and_grip(skeleton, held.hold(), &weapon, &framed, viewmodel.grips, Some((stack, &clips)));
+        let (reached, posed) = (stood.reached, stood.arm_bones(skeleton));
 
         for child in children.iter() {
             let Ok((arm, mut transform, mut visibility)) = parts.get_mut(child) else { continue };
@@ -562,7 +562,7 @@ fn place_the_viewmodel_arms(
             };
             visibility.set_if_neq(wanted);
 
-            let bone = &posed[arm.bone];
+            let bone = &posed[arm.hand][arm.bone];
             // The mesh is already bone-sized; a scale would skew its normals.
             transform.set_if_neq(Transform {
                 translation: bone.head,
@@ -573,12 +573,30 @@ fn place_the_viewmodel_arms(
     }
 }
 
+/// Where the viewmodel's rig stands and how its arms are posed.
+pub(crate) struct Stood {
+    pub root: Transform,
+    pub pose: Pose,
+    pub reached: [Reach; 2],
+    /// Each arm's root, trigger hand first: `root`, or for an arm a clip poses, [`held_root`].
+    pub arm_roots: [Transform; 2],
+}
+
+impl Stood {
+    /// Each arm's bones, trigger hand first.
+    pub fn arm_bones(&self, skeleton: &Skeleton) -> [Vec<crate::common::skeleton::PosedBone>; 2] {
+        self.arm_roots.map(|root| skeleton.posed_bones(&self.pose, &root))
+    }
+}
+
 /// Stands the rig by its eye, or by its carry when a hand that should grip cannot reach from the
 /// eye: the raptor's eye is half a meter above its shoulders, and a humanoid's support hand falls
 /// short of most two-handed weapons' framing. Only forearms are drawn, so where the shoulders end
 /// up is not seen. From rest, because the camera does not bob.
 ///
-/// A clip on `played` with a track on an arm then poses that arm, on a one-handed weapon too.
+/// A clip on `played` with a track on an arm then poses that arm, on a one-handed weapon too,
+/// from [`held_root`], so its keys land where a body's do. From the eye a key can be out of the
+/// arm's reach.
 pub(crate) fn stand_and_grip(
     skeleton: &Skeleton,
     hold: &HoldSpec,
@@ -586,7 +604,7 @@ pub(crate) fn stand_and_grip(
     framed: &Transform,
     grips: crate::common::skeleton::play::Grips,
     played: Option<(&ClipStack, &Assets<Clip>)>,
-) -> (Transform, Pose, [Reach; 2]) {
+) -> Stood {
     let grip = |root: Transform, weapon: &Transform, grips| {
         let mut pose = Pose::rest();
         let reached = grip_hands(skeleton, &mut pose, &root, hold, weapon, [true; 2], grips);
@@ -594,26 +612,29 @@ pub(crate) fn stand_and_grip(
     };
     let root = stance(skeleton, hold, framed, |root| grip(root, framed, Default::default()).2);
     let (root, mut pose, mut reached) = grip(root, weapon, grips);
-    let Some((stack, clips)) = played else { return (root, pose, reached) };
-    let moved = arms_moved(stack, clips, skeleton);
-    if moved == [false; 2] {
-        return (root, pose, reached);
-    }
+    let mut arm_roots = [root; 2];
+    let moved = played.map_or([false; 2], |(stack, clips)| arms_moved(stack, clips, skeleton));
+    let Some((stack, clips)) = played.filter(|_| moved != [false; 2]) else {
+        return Stood { root, pose, reached, arm_roots };
+    };
 
+    let held_by = held_root(skeleton, hold, framed).unwrap_or(root);
+    let (_, held_pose, held_reached) = grip(held_by, weapon, grips);
     let ground = |_: Vec3| 0.0;
+    // As a body's clips read them: the weapon before any clip moves it.
     let frames = Frames {
-        body: root,
-        carry: *framed,
-        weapon: Some(*weapon),
+        body: held_by,
+        carry: carry_in_view(skeleton, hold, framed),
+        weapon: Some(*framed),
         eye: Some(Transform::IDENTITY),
         ground: &ground,
         footfalls: None,
     };
-    let gripped = reached.map(|reach| reach == Reach::Reached);
+    let gripped = held_reached.map(|reach| reach == Reach::Reached);
     // A free arm blended at partial weight is partway to the rest pose, a forearm across the
     // screen, so a free arm's clips play at full weight.
     let clipped = |full: bool| {
-        let mut clipped = pose.clone();
+        let mut clipped = held_pose.clone();
         let mut whole;
         let stack = if full {
             whole = stack.clone();
@@ -638,8 +659,17 @@ pub(crate) fn stand_and_grip(
             skeleton.set_joint(&mut pose, index, skeleton.joint(from, index));
         }
         reached[hand] = Reach::Reached;
+        arm_roots[hand] = held_by;
     }
-    (root, pose, reached)
+    Stood { root, pose, reached, arm_roots }
+}
+
+/// The root of a body whose hold puts the weapon at `framed`, so the weapon sits where it would
+/// against the body in third person.
+fn held_root(skeleton: &Skeleton, hold: &HoldSpec, framed: &Transform) -> Option<Transform> {
+    let at_rest =
+        crate::prop::hold::weapon_transform(skeleton, &Pose::rest(), &Transform::IDENTITY, hold, Quat::IDENTITY)?;
+    Some(framed.mul_transform(Transform::from_matrix(at_rest.to_matrix().inverse())))
 }
 
 /// Trigger hand first. Grip and weight tracks act on the grip, not the arm. Layers below
@@ -690,6 +720,12 @@ fn carry_space(skeleton: &Skeleton, hold: &HoldSpec, weapon: &Transform) -> Opti
     let carry = skeleton.anatomy().carry?;
     let pivot = skeleton.posed_bone(&Pose::rest(), &Transform::IDENTITY, carry).tail;
     Some(Transform::from_translation(weapon.translation - hold.carry(skeleton.anatomy().arm) - pivot))
+}
+
+/// The carry frame of the body [`held_root`] stands.
+fn carry_in_view(skeleton: &Skeleton, hold: &HoldSpec, framed: &Transform) -> Transform {
+    let carry = crate::prop::hold::carry_frame(skeleton, &Pose::rest(), &Transform::IDENTITY, Quat::IDENTITY);
+    held_root(skeleton, hold, framed).zip(carry).map_or(*framed, |(root, carry)| root.mul_transform(carry))
 }
 
 /// Where the rig's root goes for its eye to sit at the camera. No rotation:
@@ -788,7 +824,7 @@ mod tests {
                     continue;
                 }
                 let skeleton = builds.rig_for(class);
-                let (_, _, reached) = stand_and_grip(&skeleton, &hold, &weapon, &weapon, Default::default(), None);
+                let reached = stand_and_grip(&skeleton, &hold, &weapon, &weapon, Default::default(), None).reached;
                 assert_eq!(reached, [Reach::Reached; 2], "{class:?} on {}", path.display());
             }
         }
@@ -809,7 +845,7 @@ mod tests {
             }
             let hold = doc.hold.for_class(Some(Class::Raptor));
             let weapon = doc.viewmodel.transform(VIEWMODEL_FOV, 16.0 / 9.0);
-            let (_, _, reached) = stand_and_grip(&skeleton, &hold, &weapon, &weapon, Default::default(), None);
+            let reached = stand_and_grip(&skeleton, &hold, &weapon, &weapon, Default::default(), None).reached;
             assert_eq!(reached[0], Reach::Reached, "the raptor's trigger hand misses {}", path.display());
             assert_eq!(
                 reached[1] == Reach::Reached,
@@ -840,9 +876,9 @@ mod tests {
                     reload.clone(),
                     time,
                 )]);
-                let weapon = played(framed, &stack, &skeleton, &clips);
+                let weapon = played(framed, &hold, &stack, &skeleton, &clips);
                 let grips = grip_offsets(&stack, &clips, &skeleton);
-                let (_, _, reached) = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, None);
+                let reached = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, None).reached;
                 // A hidden arm below the frame is not seen.
                 let target = weapon.transform_point(hold.loose_support_frame().translation + grips[1]);
                 let below_the_frame = -target.y > -target.z * (VIEWMODEL_FOV / 2.0).tan();
@@ -886,19 +922,20 @@ mod tests {
             reload,
             time,
         )]);
-        let weapon = played(framed, &stack, &skeleton, &clips);
+        let weapon = played(framed, &hold, &stack, &skeleton, &clips);
         let grips = grip_offsets(&stack, &clips, &skeleton);
 
-        let (_, _, alone) = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, None);
+        let alone = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, None).reached;
         assert_ne!(alone[1], Reach::Reached, "the grip places the free hand, so this test has lost its point");
 
-        let (root, pose, reached) = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, Some((&stack, &clips)));
+        let stood = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, Some((&stack, &clips)));
+        let (root, pose, reached) = (stood.arm_roots[1], &stood.pose, stood.reached);
         assert_eq!(reached[1], Reach::Reached, "the free arm is hidden");
         let keyed = sample_key(&keys, time, reload_clip.length, reload_clip.looping).unwrap();
         let scale = meters_per(track.unit, &skeleton);
         let limb = skeleton.anatomy().hand(1).unwrap();
         let lower = skeleton.index_of(limb.chain.lower).expect("the left arm's forearm is in the rig");
-        let hand = skeleton.posed_bones(&pose, &root)[lower].tail;
+        let hand = skeleton.posed_bones(pose, &root)[lower].tail;
         let wanted = root.transform_point(Vec3::from_array(keyed.map(|axis| match axis {
             Axis::Value(at) => at * scale,
             _ => 0.0,
@@ -907,6 +944,71 @@ mod tests {
         let half = (VIEWMODEL_FOV / 2.0).tan();
         let on_screen = hand.z < 0.0 && hand.y.abs() < -hand.z * half && hand.x.abs() < -hand.z * half * 16.0 / 9.0;
         assert!(on_screen, "the left hand is off screen at {hand}");
+    }
+
+    /// Fails if a hand keyed in the weapon's or the carry's frame lands somewhere else on the
+    /// weapon in first person than on a body in third person.
+    #[test]
+    fn a_hand_keyed_on_the_weapon_lands_on_it_in_both_views() {
+        use crate::common::skeleton::clip::{Axis, Channel, ChainRef, Combine, Key, Space, Track, Unit};
+        use crate::common::skeleton::interpolation::Interpolation;
+        use crate::common::skeleton::play::{Layer, Playing};
+        use crate::prop::hold::{carry_frame, weapon_transform};
+        let doc = document::parse(include_str!("../../assets/default/props/flash.gpp")).unwrap();
+        let class = Class::Mercenary;
+        let skeleton = crate::common::class::ClassBuilds::shipped().rig_for(class);
+        let hold = doc.hold.for_class(Some(class));
+        let reload = &doc.animations.clips["reload"];
+        let weapon_track = reload.tracks.iter().find(|track| matches!(track.channel, Channel::Weapon { .. })).unwrap();
+        let limb = skeleton.anatomy().hand(1).unwrap();
+        let lower = skeleton.index_of(limb.chain.lower).unwrap();
+        let time = 0.5;
+
+        for (space, at) in [(Space::Weapon, [-0.08, 0.06, -0.35]), (Space::Carry, [0.05, -0.05, -0.45])] {
+            let arm = Track {
+                combine: Combine::Replace,
+                space,
+                unit: Unit::Meters,
+                channel: Channel::Effector {
+                    chain: ChainRef::named(limb.name),
+                    pole: None,
+                    keys: vec![Key { at: 0.0, to: at.map(Axis::Value), ease: Interpolation::Linear, space: None }],
+                    turn: Default::default(),
+                },
+                ..weapon_track.clone()
+            };
+            let clip = Clip { tracks: vec![weapon_track.clone(), arm], ..reload.clone() };
+            let mut clips = Assets::<Clip>::default();
+            let stack = ClipStack(vec![Playing::new(Layer::Weapon, clips.add(clip), time)]);
+
+            let rest = Pose::rest();
+            let at_rest = weapon_transform(&skeleton, &rest, &Transform::IDENTITY, &hold, Quat::IDENTITY).unwrap();
+            let ground = |_: Vec3| 0.0;
+            let frames = Frames {
+                body: Transform::IDENTITY,
+                carry: carry_frame(&skeleton, &rest, &Transform::IDENTITY, Quat::IDENTITY).unwrap(),
+                weapon: Some(at_rest),
+                eye: None,
+                ground: &ground,
+                footfalls: None,
+            };
+            let mut body = Pose::rest();
+            let mut moved = at_rest;
+            apply_stack(&stack, &clips, &skeleton, &mut body, &frames, Some(&mut moved));
+            let third = skeleton.posed_bones(&body, &Transform::IDENTITY)[lower].tail;
+            let on_the_body = at_rest.to_matrix().inverse().transform_point3(third);
+
+            let framed = doc.viewmodel.transform(VIEWMODEL_FOV, 16.0 / 9.0);
+            let weapon = played(framed, &hold, &stack, &skeleton, &clips);
+            let grips = grip_offsets(&stack, &clips, &skeleton);
+            let stood = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, Some((&stack, &clips)));
+            let first = stood.arm_bones(&skeleton)[1][lower].tail;
+            let in_view = framed.to_matrix().inverse().transform_point3(first);
+            assert!(
+                (on_the_body - in_view).length() < 0.02,
+                "{space:?}: the hand is at {on_the_body} on the body's weapon and {in_view} on the viewmodel's",
+            );
+        }
     }
 
     /// Breaks if the stop sign's face is not on the crosshair at the bottom of its first-person
@@ -928,7 +1030,8 @@ mod tests {
                 fire.clone(),
                 0.22,
             )]);
-            let drawn = played(framed, &stack, &skeleton, &clips).transform_point(face);
+            let hold = doc.hold.for_class(Some(Class::Mercenary));
+            let drawn = played(framed, &hold, &stack, &skeleton, &clips).transform_point(face);
             let off = Vec2::new(drawn.x, drawn.y) / -drawn.z;
             assert!(drawn.z < -0.2 && off.length() < 0.05, "at {aspect}: the face is drawn at {drawn:?}");
         }
@@ -942,7 +1045,7 @@ mod tests {
         let weapon = ViewmodelSpec::default().transform(VIEWMODEL_FOV, 16.0 / 9.0);
         for class in crate::common::class::ClassBuilds::shipped().humanoids() {
             let skeleton = humanoid(crate::common::class::ClassBuilds::shipped().of(class));
-            let (root, _, _) = stand_and_grip(&skeleton, &hold, &weapon, &weapon, Default::default(), None);
+            let root = stand_and_grip(&skeleton, &hold, &weapon, &weapon, Default::default(), None).root;
             assert_eq!(root, eye_space(&skeleton), "{class:?} was stood by its carry");
         }
     }
@@ -1345,11 +1448,11 @@ mod tests {
                     0.5,
                 )
             }]);
-            let (root, pose, reached) =
+            let stood =
                 stand_and_grip(&skeleton, &hold, &framed, &framed, Default::default(), Some((&stack, &clips)));
-            assert_eq!(reached[1], Reach::Reached, "the free arm is hidden at weight {weight}");
+            assert_eq!(stood.reached[1], Reach::Reached, "the free arm is hidden at weight {weight}");
             let lower = skeleton.index_of(skeleton.anatomy().hand(1).unwrap().chain.lower).unwrap();
-            skeleton.posed_bones(&pose, &root)[lower].tail
+            stood.arm_bones(&skeleton)[1][lower].tail
         };
         let (fading, whole) = (hand_at(0.3), hand_at(1.0));
         assert!((fading - whole).length() < 1e-4, "the fading hand is at {fading}, the whole clip's at {whole}");

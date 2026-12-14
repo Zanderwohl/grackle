@@ -283,7 +283,7 @@ fn arm_the_inset(
     let (_, drawn) = weapon_placements(*mode.get(), readings.as_deref(), held.as_deref());
     let weapon = Transform::from_matrix(eye.to_matrix().inverse() * drawn.to_matrix());
     let grips = readings.as_deref().map(|readings| readings.grips).unwrap_or_default();
-    let (root, pose, reached) = stand_and_grip(
+    let stood = stand_and_grip(
         &skeleton,
         &hold,
         &weapon,
@@ -291,7 +291,7 @@ fn arm_the_inset(
         grips,
         performance.as_deref().map(|performance| &performance.0).zip(models.clips()),
     );
-    let posed = skeleton.posed_bones(&pose, &root);
+    let (reached, posed) = (stood.reached, stood.arm_bones(&skeleton));
 
     for (_, arm, mut transform, mut visibility) in &mut arms {
         // An arm that did not reach is left where it was: across the screen in front of the eye.
@@ -300,7 +300,7 @@ fn arm_the_inset(
             false => Visibility::Hidden,
         };
         visibility.set_if_neq(wanted);
-        let Some(bone) = posed.get(arm.bone) else { continue };
+        let Some(bone) = posed[arm.hand].get(arm.bone) else { continue };
         transform.set_if_neq(Transform { translation: bone.head, rotation: bone.rotation, ..default() });
     }
 }

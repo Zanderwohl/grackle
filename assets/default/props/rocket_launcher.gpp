@@ -373,7 +373,7 @@ name_key = "anim.clips.fire"
 length = 0.4
 clock = "seconds"
 looping = false
-note = "The rocket launcher's own kick in first person: heavier and slower than the shared recoil, as a tube that throws a rocket should be. In the viewmodel the carry is the framed weapon, so this moves it in eye space."
+note = "The rocket launcher's own kick in first person: heavier and slower than the shared recoil, as a tube that throws a rocket should be. In the viewmodel the carry turns with the framed weapon, so this moves it along the framing."
 
 [[animations.clips.fire.tracks]]
 combine = "compose"

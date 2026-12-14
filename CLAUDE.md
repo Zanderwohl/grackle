@@ -957,6 +957,11 @@ A rig whose trigger hand cannot reach the weapon from its eye (the raptor's
 eye is half a meter above its shoulders) is stood **by its carry** instead,
 set back from the weapon by the hold's carry, so its hands are where a match's
 hold puts them (`stand_and_grip`).
+**An arm a clip poses is solved from the body a match's hold would put behind
+the framed weapon** (`held_root`), and drawn from there, against the frames a
+body's clips read: `Weapon` is the weapon before any clip moves it, `Carry`
+that body's carry (`carry_in_view`). A key on the weapon then lands on the same
+spot of it in both views; from the eye it is often out of the arm's reach.
 
 Three consequences: only **forearms and hands** are drawn, since an upper arm
 runs back to a shoulder beside the camera and at a 5 mm near plane reads as a

@@ -297,7 +297,7 @@ outside its layer's claim is a problem `Clip::problems` reports.
       `ClipStack` of its own and plays its `deploy` and `fire` or `alt_fire`.
       Either falls back to the shared `animations/recoil.gpa`, and the arms are
       solved onto wherever the clips put the weapon. In the viewmodel
-      `Space::Carry` is the framed weapon and `Space::Eye` the camera.
+      `Space::Carry` is the carry of a body holding the framed weapon, and `Space::Eye` the camera.
 - [x] A fire clip on the rocket launcher.
 - [x] The apparent muzzle reads the weapon as drawn, kick and all (a frame
       old, since it runs before `Update` places this frame's).
