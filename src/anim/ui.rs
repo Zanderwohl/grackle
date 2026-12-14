@@ -1285,7 +1285,11 @@ impl AnimTabs<'_> {
                 let keys: Vec<(Lane, usize)> =
                     picked.iter().filter(|key| key.track == track).map(|key| (key.lane, key.key)).collect();
                 match how {
-                    Some(how) => crate::common::skeleton::play::reframe_keys(clip, track, &keys, to, how),
+                    Some(how) => {
+                        if !crate::common::skeleton::play::reframe_keys(clip, track, &keys, to, how) {
+                            info!("Keys on track {track} were left in their frame: the frame is not there at every key's time");
+                        }
+                    }
                     None => {
                         for (lane, index) in keys {
                             if let Some(key) = clip.tracks[track].channel.lane_mut(lane).and_then(|keys| keys.get_mut(index)) {
@@ -1302,7 +1306,11 @@ impl AnimTabs<'_> {
     /// figure the numbers stay as they are.
     fn reframe(&mut self, track: usize, space: Space) {
         self.carrying(|clip, how| match how {
-            Some(how) => crate::common::skeleton::play::reframe(clip, track, space, how),
+            Some(how) => {
+                if !crate::common::skeleton::play::reframe(clip, track, space, how) {
+                    info!("Track {track} was left in its frame: the frame is not there at every key's time");
+                }
+            }
             None => {
                 if let Some(spec) = clip.tracks.get_mut(track) {
                     spec.space = space;
@@ -1823,8 +1831,12 @@ impl AnimTabs<'_> {
                 };
                 let rig = self.rig();
                 egui::ComboBox::from_id_salt("anim_key_space").selected_text(named(in_use, space_label(in_use))).show_ui(ui, |ui| {
-                    let grip = (default == Space::Grip).then_some(Space::Grip);
-                    for space in [Space::Body, Space::Carry, Space::Shoulders, Space::Weapon, Space::Eye].into_iter().chain(grip) {
+                    // A grip track's keys are all read as offsets from the grip, whatever their own frame.
+                    if default == Space::Grip {
+                        choose(ui, Space::Grip, space_label(Space::Grip));
+                        return;
+                    }
+                    for space in [Space::Body, Space::Carry, Space::Shoulders, Space::Weapon, Space::Eye] {
                         choose(ui, space, space_label(space));
                     }
                     ui.menu_button(get!("anim.space.bone"), |ui| {

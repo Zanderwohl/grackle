@@ -328,8 +328,10 @@ together in the viewport, and moving the track up or down the list leaves the po
 - [x] A track's Frame is a submenu of its header's right-click menu, the one in use checked.
       Choosing another carries every key on the track's frame into it (`play::reframe`): the point
       or turn is resolved in the old frame at the key's time, with the tracks above applied, and
-      read back in the new one. A free axis is keyed with what it held; a grounded height stays
-      grounded where the new frame is upright; a key with a frame of its own is left alone. The
+      read back in the new one. A free axis is keyed with its value there; a grounded height stays
+      grounded where the new frame is upright; a key with a frame of its own is left alone. A change
+      is refused where some key's frame is missing at its time (the eye in the editor, the weapon
+      with none in hand), and a replacing turn key moved onto a grip keeps its old frame as its own. The
       Grip frame is a hand's grip point on the weapon as the tracks above move it.
 - [x] A key's Frame names the frame it uses, starred where it is the track's. Choosing another
       carries the picked keys into it the same way (`play::reframe_keys`); the starred one stores

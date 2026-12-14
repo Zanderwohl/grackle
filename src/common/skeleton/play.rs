@@ -989,38 +989,50 @@ pub struct Reframing<'a> {
 }
 
 /// Set `track`'s frame to `to`, rewriting each key that uses it so the clip poses the same at that
-/// key's time (see [`carry_keys`]). A key with a frame of its own keeps it and its numbers.
-pub fn reframe(clip: &mut Clip, track: usize, to: Space, how: &Reframing) {
-    let Some(from) = clip.tracks.get(track).map(|spec| spec.space) else { return };
+/// key's time (see [`carry_keys`]). A key with a frame of its own keeps it and its numbers. Refused,
+/// returning `false` and changing nothing, where a key cannot be carried.
+pub fn reframe(clip: &mut Clip, track: usize, to: Space, how: &Reframing) -> bool {
+    let Some(from) = clip.tracks.get(track).map(|spec| spec.space) else { return false };
     if from == to {
-        return;
+        return true;
     }
-    carry_keys(clip, track, how, |_, _, key| key.space.is_none().then_some((from, to)));
+    if !carry_keys(clip, track, how, |_, _, key| key.space.is_none().then_some((from, to))) {
+        return false;
+    }
     clip.tracks[track].space = to;
+    true
 }
 
 /// Give the picked keys of `track` the frame `to` (`None` is the track's own), each rewritten so
-/// the clip poses the same at its time (see [`carry_keys`]).
-pub fn reframe_keys(clip: &mut Clip, track: usize, picked: &[(Lane, usize)], to: Option<Space>, how: &Reframing) {
-    let Some(own) = clip.tracks.get(track).map(|spec| spec.space) else { return };
+/// the clip poses the same at its time (see [`carry_keys`]). Refused, returning `false` and changing
+/// nothing, where a key cannot be carried.
+pub fn reframe_keys(clip: &mut Clip, track: usize, picked: &[(Lane, usize)], to: Option<Space>, how: &Reframing) -> bool {
+    let Some(own) = clip.tracks.get(track).map(|spec| spec.space) else { return false };
     let new = to.unwrap_or(own);
-    carry_keys(clip, track, how, |lane, index, key| {
+    let carried = carry_keys(clip, track, how, |lane, index, key| {
         picked.contains(&(lane, index)).then_some((key.space.unwrap_or(own), new))
     });
+    if !carried {
+        return false;
+    }
     for (lane, index) in picked {
         if let Some(key) = clip.tracks[track].channel.lane_mut(*lane).and_then(|keys| keys.get_mut(*index)) {
             key.space = to;
         }
     }
+    true
 }
 
 /// Rewrite the keys of `track` that `moving` names, from the frame it gives as old to the one it
 /// gives as new, so each makes the same point or turn at its time: resolved in the old frame, with
 /// the tracks above applied, and read back in the new one. A free axis whose value then changes is
-/// keyed; a grounded height stays grounded where the new frame is upright. A key whose frame is
-/// missing at its time (no weapon held) keeps its numbers. Frames themselves are left to the caller.
-fn carry_keys(clip: &mut Clip, track: usize, how: &Reframing, moving: impl Fn(Lane, usize, &Key) -> Option<(Space, Space)>) {
-    let Some(spec) = clip.tracks.get(track).cloned() else { return };
+/// keyed; a grounded height stays grounded where the new frame is upright. A replacing turn key
+/// moved onto a grip, which has no turn, keeps its old frame as its own. Where a key's frame is
+/// missing at its time (no weapon in hand, or the eye in the editor), nothing is changed and `false`
+/// is returned. Frames themselves are left to the caller.
+fn carry_keys(clip: &mut Clip, track: usize, how: &Reframing, moving: impl Fn(Lane, usize, &Key) -> Option<(Space, Space)>) -> bool {
+    let Some(spec) = clip.tracks.get(track).cloned() else { return false };
+    let mut every = true;
     let Reframing { skeleton, before, frames, weapon, grips } = *how;
     let above = Clip { tracks: clip.tracks[..track].to_vec(), ..clip.clone() };
     let scale = meters_per(spec.unit, skeleton);
@@ -1060,6 +1072,7 @@ fn carry_keys(clip: &mut Clip, track: usize, how: &Reframing, moving: impl Fn(La
             let (pose, held) = posed(&above, key.at);
             let (Some(old), Some(new), Some(tip)) = (frame_of(from, &pose, held), frame_of(to, &pose, held), tip(&pose, held))
             else {
+                every = false;
                 continue;
             };
             key.to = reframed_point(key.to, tip, &old, &new, scale, spec.combine, (from == Space::Grip, to == Space::Grip), frames.ground);
@@ -1084,15 +1097,24 @@ fn carry_keys(clip: &mut Clip, track: usize, how: &Reframing, moving: impl Fn(La
         };
         if let Some(turn) = channel.turn_mut() {
             for (index, key) in turn.keys.iter_mut().enumerate() {
-                let Some((from, to)) = moving(Lane::Turn, index, key)
-                    .filter(|(from, to)| from != to && *from != Space::Grip && *to != Space::Grip)
+                let Some((from, to)) = moving(Lane::Turn, index, key).filter(|(from, to)| from != to && *from != Space::Grip)
                 else {
                     continue;
                 };
+                if to == Space::Grip {
+                    key.space = Some(from);
+                    continue;
+                }
                 let (pose, held) = posed(&above, key.at);
-                let (Some(old), Some(new)) = (frame_of(from, &pose, held), frame_of(to, &pose, held)) else { continue };
+                let (Some(old), Some(new)) = (frame_of(from, &pose, held), frame_of(to, &pose, held)) else {
+                    every = false;
+                    continue;
+                };
                 let (solved, solved_weapon) = posed(&through, key.at);
-                let Some((current, natural)) = turned(&solved, solved_weapon) else { continue };
+                let Some((current, natural)) = turned(&solved, solved_weapon) else {
+                    every = false;
+                    continue;
+                };
                 let beneath = old.rotation.inverse() * current * natural.inverse();
                 let angles = quat_from_euler(angles_for(key.to, beneath));
                 let carried = new.rotation.inverse() * old.rotation * angles;
@@ -1100,7 +1122,10 @@ fn carry_keys(clip: &mut Clip, track: usize, how: &Reframing, moving: impl Fn(La
             }
         }
     }
-    clip.tracks[track].channel = channel;
+    if every {
+        clip.tracks[track].channel = channel;
+    }
+    every
 }
 
 /// One place key's numbers in `new` for the point it makes in `old`. `grip` says which of the two is
@@ -2006,8 +2031,15 @@ mod tests {
 
         // `apply` leaves a grip track to the hold, so the grip is checked by the point it names: an
         // offset from the support grip on the weapon as the tracks above move it.
+        // The eye is not among the frames, so nothing is carried and the track stays where it was.
+        let mut eyed = original.clone();
+        assert!(!reframe(&mut eyed, 1, Space::Eye, &how));
+        assert_eq!(eyed, original, "a refused change of frame changed the clip");
+
         let mut gripped = original.clone();
-        reframe(&mut gripped, 1, Space::Grip, &how);
+        assert!(reframe(&mut gripped, 1, Space::Grip, &how));
+        let turn = gripped.tracks[1].channel.turn().unwrap();
+        assert!(turn.keys.iter().all(|key| key.space == Some(Space::Body)), "a turn key went onto the grip, which has no turn");
         for (index, at) in [0.0, 0.5, 1.0].into_iter().enumerate() {
             let wanted = track_targets(&original, at, &rig, &Pose::rest(), &frames).into_iter().find(|(track, _)| *track == 1).unwrap().1;
             let (_, _, held) = posed(&Clip { tracks: original.tracks[..1].to_vec(), ..original.clone() }, at);
