@@ -173,6 +173,133 @@ items as they land; anything struck out was decided against, with why.
 - [ ] A ring on a replacing track with free axes writes all three; it could
       keep the free ones free when they did not change.
 
+## Fourth revision: a limb's place and turn on one track
+
+### Why the split hurts
+
+An animator moving a hand wants to say where it is and which way it faces, on one track. Today
+that takes two tracks, and the second one's meaning depends on where it sits in the list:
+
+- An `Effector` key is a place only. `ik::solve` keeps the tip's world rotation from before the
+  solve (`keep_tip`), so the hand comes out facing however the layers beneath left it.
+- A `Rotation` track on `hand.r` turns the hand in its parent's frame. Listed after the effector,
+  the turn is relative to the solved forearm. Listed before it, the turn is relative to where the
+  forearm was before the solve, and the solve then keeps that world rotation. Neither reading is
+  "the hand faces this way relative to the body", and moving a track up or down changes the pose.
+- The weapon is split the same way, into `Weapon` and `WeaponRotation`. They are separate rows with
+  separate enable switches, and each can be duplicated, moved or deleted without the other.
+
+### The shape
+
+`Effector` and `Weapon` each get an optional **turn lane**, a second key list on the same track:
+
+```toml
+[tracks.channel]
+channel = "effector"
+chain = "right_arm"
+
+[[tracks.channel.keys]]
+at = 0.0
+to = [0.1, 1.2, -0.3]
+
+[tracks.channel.turn]
+combine = "replace"
+
+[[tracks.channel.turn.keys]]
+at = 0.0
+to = [0.0, 0.5, 0.0]
+```
+
+- `turn` is `Turn { combine, keys }`, left out of the file while it has no keys, so a clip without
+  turns reads and writes as it does now.
+- The lane has its **own combine**, since the shipped files need it: in `flash.gpp`'s `deploy`
+  the weapon's place composes and its rotation replaces. Space, timing and the enable switch are
+  the track's and are shared. Unit applies to places only.
+- **`WeaponRotation` is removed.** A one-off script merges each shipped `weapon_rotation` track into
+  the `weapon` track of the same clip as its turn lane, carrying its combine (no migration code;
+  see the format rule). Every shipped pair already shares its space and timing. `pistol_twirl.rs`
+  writes a turn lane, and `bake_body_clips` rewrites `taunt_twirl.gpa` from it.
+- `Rotation` tracks on a hand or foot with no effector (the wave, the shadowbox, the raptor's feet)
+  stay as they are: turning a bone in its parent's frame is still a tool of its own.
+  `humiliated.gpa` and `flash.gpp`'s `reload` pair an arm effector with a hand `Rotation` track.
+  They keep posing as now; moving them into turn lanes needs their angles expressed in the track's
+  space, which is not part of this revision.
+
+### What a turn key means
+
+- **It is applied inside its track, right after the solve**, so the order of tracks no longer
+  decides it. It is applied whether or not the limb reached.
+- **Replace**: the tip's world rotation is `frame * turn * natural`, where `frame` is the track's
+  space and `natural` is the tip's rotation in the body's frame in the rest pose. So all zeros is the
+  hand turned as it is at rest, relative to the track's space. A free axis keeps what was beneath,
+  through `angles_for`, as `WeaponRotation` does now.
+- **Compose**: the tip's rotation is multiplied by the turn, about the tip's own axes, as the weapon
+  composes now.
+- **A key in a space of its own** blends with its neighbors in world space, as `WeaponRotation`'s
+  keys do now. The weapon and the effector share one function for all of this, taken from
+  `WeaponRotation`'s arm in `apply_masked_into`.
+- **For the weapon `natural` is identity**, so the converted numbers pose the weapon exactly as the
+  `weapon_rotation` tracks they came from.
+- The tip is turned with `ik::set_world_rotation_at`, as the grip turns a hand
+  (`prop::hold`).
+
+### The editor
+
+- **A key is addressed by its lane**: `KeyAt { track, lane, key }`, with `Lane::Place` and
+  `Lane::Turn`, and `Channel::lane`/`lane_mut`. `Channel::keys` stays the place lane, for playback
+  code that reads only that.
+- **The strip draws a track with a turn lane as two rows**, Position and Rotation, under one
+  header naming the track ("Right arm"). An `Effector` or `Weapon` track always shows its Rotation
+  row, empty or not, so a turn can be keyed without a menu. `row_top(slot)` becomes a map from
+  `(track, lane)` to a row.
+- **Selection, nudging, the box select, the key menu and copy and paste go by lane.** A copied key
+  pastes into a lane of the same kind (angles or places), as it does into a track now.
+- **The Inspector's Track section** has a Rotation combine row for a track with a turn lane. The Key
+  section's rows are unchanged; whether a key is angles is a question about its lane, not its
+  channel (`KeyEdit::write_across` and the mixed-selection count ask the lane).
+- **The viewport shows both sets of handles on the tip**: arrows for the place key on the playhead
+  and rings for the turn key on the playhead. `track_handles` returns one `TrackHandle` per lane,
+  each naming its lane, and `free_values` reads a turn lane's free axes from the tip's rotation.
+- **Problems**: a Ground axis in a turn lane is a problem, as on any rotation.
+- The New Track menu loses "Weapon rotation".
+
+### Not in this revision
+
+- Moving `humiliated.gpa`'s and `flash.gpp`'s `reload`'s hand `Rotation` tracks into turn lanes.
+- A turn lane on `LookAt`, which already turns its bone.
+- Folding a track's lanes into one row.
+
+### Checklist
+
+#### Stage 1: data and playback
+
+- [ ] `Turn { combine, keys }` as `turn` on `Effector` and `Weapon`, left out of the file while
+      empty.
+- [ ] The rotation-in-a-space function, taken from `WeaponRotation`'s arm and used by the weapon's
+      turn lane and, after the solve, by the effector's.
+- [ ] Before removing `WeaponRotation`: a one-off check that samples every shipped clip at many
+      times, before and after the merge, and finds the same poses and weapon placements.
+- [ ] Merge the shipped `weapon_rotation` tracks into turn lanes; remove `WeaponRotation`;
+      `pistol_twirl.rs` writes a turn lane and `bake_body_clips` rewrites `taunt_twirl.gpa`.
+- [ ] Tests: a hand turned in the body's space faces the same way whatever order the tracks are
+      in and wherever the arm goes, reached or not; a turn of all zeros is the hand's rest rotation
+      relative to the space; a composed turn turns about the hand's own axes.
+
+#### Stage 2: the editor
+
+- [ ] `KeyAt::lane`, `Lane`, `Channel::lane` and `lane_mut`.
+- [ ] Two rows on the strip for a track with a turn lane.
+- [ ] Selection, nudging, box select, the key menu and copy and paste by lane.
+- [ ] The Inspector: Rotation combine on the track, key kind by lane.
+- [ ] A handle per lane in the viewport; `free_values` for a turn lane.
+- [ ] Strings: `anim.lane.position`, `anim.lane.rotation`, `anim.label.turn_combine`; drop
+      `anim.channel.weapon_rotation`.
+
+#### Done means
+
+An animator keys a hand's place and rotation on one "Right arm" track, drags its arrows and rings
+together in the viewport, and moving the track up or down the list leaves the pose unchanged.
+
 ## Follow-ups, not in this revision
 
 - Stride clips are scrubbed and played against a seconds ruler.
