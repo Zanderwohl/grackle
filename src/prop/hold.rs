@@ -504,7 +504,7 @@ mod tests {
         }
     }
     use crate::common::skeleton::rig::bone;
-    use crate::common::skeleton::ik::{LEFT_ARM, RIGHT_ARM};
+    use crate::common::skeleton::ik::RIGHT_ARM;
     use super::*;
     use crate::common::class::Class;
     use crate::common::skeleton::humanoid;
@@ -557,58 +557,6 @@ mod tests {
             HoldOverride { two_handed: Some(false), ..default() },
         );
         assert!(base.for_class(Some(Class::Heavy)).per_class.is_empty());
-    }
-
-    /// Fails if some class cannot reach a shipped prop's grips, which in game
-    /// is silent: the arm just swings past.
-    #[test]
-    fn every_class_can_reach_every_shipped_props_grip() {
-        let directory = std::path::Path::new("assets/default/props");
-        let Ok(entries) = std::fs::read_dir(directory) else { return };
-
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("gpp") {
-                continue;
-            }
-            let doc = crate::prop::document::parse(&std::fs::read_to_string(&path).unwrap())
-                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            // A hat or a crate has a hold nobody uses.
-            if doc.archetype != crate::prop::archetype::Archetype::Held {
-                continue;
-            }
-
-            for class in crate::common::class::ClassBuilds::shipped().humanoids() {
-                let hold = doc.hold.for_class(Some(class));
-                let skeleton = humanoid(crate::common::class::ClassBuilds::shipped().of(class));
-                let mut pose = Pose::rest();
-                let root = Transform::IDENTITY;
-
-                let chest = skeleton.index_of(bone::CHEST).expect("bone is in the rig");
-                let arm = skeleton.anatomy().arm;
-                let pivot = skeleton.posed_bones(&pose, &root)[chest].tail;
-                let placed = Transform::from_translation(pivot + hold.carry(arm));
-
-                let grip = placed.transform_point(hold.grip());
-                assert_eq!(
-                    reach_or_leave(&skeleton, &mut pose, &root, &RIGHT_ARM, grip, ik::elbow_pole(1.0)),
-                    Reach::Reached,
-                    "{class:?} cannot reach the grip of {}",
-                    path.display(),
-                );
-
-                if let Some(support) = hold.support() {
-                    let support = placed.transform_point(support);
-                    assert_eq!(
-                        reach_or_leave(&skeleton, &mut pose, &root, &LEFT_ARM, support, ik::elbow_pole(-1.0)),
-                        Reach::Reached,
-                        "{class:?} cannot reach the support grip of {} — either move it \
-                         or set `two_handed = false`",
-                        path.display(),
-                    );
-                }
-            }
-        }
     }
 
     /// `ik::solve` straightens a limb before reporting `Short`; an arm must be

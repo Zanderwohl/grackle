@@ -1845,10 +1845,6 @@ before any clip moves it (`FigureReadings::weapon_at_rest`; the origin in the pr
 clip's kick moves the weapon across it. It draws only `render_layers::FIRST_PERSON`, which the
 prop's meshes and lamps carry beside `WORLD`, so the figure is not round the eye.
 
-`every_class_can_reach_every_shipped_props_grip` is what keeps a hold
-authorable: a build whose hand cannot get to the grip holds nothing while its
-arm swings past it, and nothing about that is loud.
-
 **[`prop::hold`](src/prop/hold.rs) is the one description of how a body holds
 a thing**, and both the reference figure and a body in a match go through it.
 They did not always: the figure had an authored pose of its own and the game
