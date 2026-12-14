@@ -2980,7 +2980,7 @@ command = "The command to describe."
 
 [console.commands.kill]
 summary = "Kills players."
-description = "Kills each named player who is alive. Anybody can kill themself, by @me or by their own name, which costs a frag as the suicide key does. The host and operators can kill anybody else, and that kill is credited to the map."
+description = "Kills each named player who is alive. Anybody can kill themself, by @me or by their own name, which costs a point as the suicide key does. The host and operators can kill anybody else, and that kill is credited to the map."
 
 [console.commands.kill.args]
 user = "The player or players to kill."

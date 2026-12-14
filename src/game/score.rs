@@ -40,10 +40,9 @@ pub struct Standing {
     pub name: String,
     pub team: Option<Team>,
     pub color: PlayerColor,
-    /// What the frag limit counts. Negative is possible: killing yourself
-    /// costs one.
+    /// What the frag limit counts. A death costs a point, never a frag.
     pub frags: i32,
-    /// Other people killed; unlike `frags`, a suicide takes none away.
+    /// Other people killed.
     pub kills: u32,
     pub assists: u32,
     pub deaths: u32,
@@ -146,24 +145,21 @@ impl Standing {
         standings[index].deaths += 1;
         standings[index].streak = 0;
         standings[index].kill_times.clear();
-        match died.killer {
-            DamageSource::Player(killer) if killer != victim => {
-                if let Some(killer) = standings.iter_mut().find(|standing| standing.id == killer) {
-                    killer.frags += 1;
-                    killer.kills += 1;
-                    killer.streak += 1;
-                    killer.kill_times.retain(|&at| now - at <= MULTI_KILL_SECONDS);
-                    killer.kill_times.push(now);
-                    if let Some(multi) = MultiKill::of(killer.kill_times.len() as u32) {
-                        feats.push(RoundEvent::MultiKill { who: killer.speaker(), multi });
-                    }
-                    if let Some(streak) = Streak::at(killer.streak) {
-                        feats.push(RoundEvent::Streak { who: killer.speaker(), streak });
-                    }
-                }
+        if let DamageSource::Player(killer) = died.killer
+            && killer != victim
+            && let Some(killer) = standings.iter_mut().find(|standing| standing.id == killer)
+        {
+            killer.frags += 1;
+            killer.kills += 1;
+            killer.streak += 1;
+            killer.kill_times.retain(|&at| now - at <= MULTI_KILL_SECONDS);
+            killer.kill_times.push(now);
+            if let Some(multi) = MultiKill::of(killer.kill_times.len() as u32) {
+                feats.push(RoundEvent::MultiKill { who: killer.speaker(), multi });
             }
-            // Yourself, or the map.
-            _ => standings[index].frags -= 1,
+            if let Some(streak) = Streak::at(killer.streak) {
+                feats.push(RoundEvent::Streak { who: killer.speaker(), streak });
+            }
         }
         if let Some(DamageSource::Player(helper)) = died.assist
             && helper != victim
@@ -662,10 +658,10 @@ mod tests {
     }
 
     #[test]
-    fn killing_yourself_or_dying_to_the_map_costs_a_frag() {
+    fn killing_yourself_or_dying_to_the_map_costs_points_not_frags() {
         let all = after(&[died(2, DamageSource::Player(PlayerId(2))), died(2, DamageSource::World)]);
-        assert_eq!((all[2].frags, all[2].deaths), (-2, 2));
-        assert_eq!(all[2].shown_frags(), 0);
+        assert_eq!((all[2].frags, all[2].deaths), (0, 2));
+        assert_eq!(all[2].points(), 2 * POINTS_PER_DEATH);
     }
 
     #[test]
@@ -673,7 +669,7 @@ mod tests {
         let mut death = died(2, DamageSource::Player(PlayerId(0)));
         death.assist = Some(DamageSource::Player(PlayerId(1)));
         let all = after(&[death, died(0, DamageSource::Player(PlayerId(0)))]);
-        assert_eq!((all[0].kills, all[0].frags, all[0].assists), (1, 0, 0));
+        assert_eq!((all[0].kills, all[0].frags, all[0].assists), (1, 1, 0));
         assert_eq!((all[1].kills, all[1].assists), (0, 1));
     }
 
@@ -686,7 +682,7 @@ mod tests {
         pit.assist = Some(DamageSource::Player(PlayerId(1)));
         let all = after(&[suicide, pit]);
         assert_eq!((all[1].kills, all[1].assists, all[1].points()), (0, 2, 2 * POINTS_PER_ASSIST));
-        assert_eq!((all[2].frags, all[2].deaths), (-2, 2));
+        assert_eq!((all[2].frags, all[2].deaths), (0, 2));
     }
 
     #[test]
