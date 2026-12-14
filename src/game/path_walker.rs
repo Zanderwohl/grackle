@@ -454,6 +454,8 @@ impl Crossing {
 /// What a walker on its path is after this tick: where to go, look and press, with every
 /// field `fight` writes left at its default. `None` once it is past its last point.
 pub fn march(walker: &mut PathWalker, graph: Option<&NavGraph>, ground: Option<Ground>, physics: &PhysicsBody, stance: Stance, player: &Player, route: &BotRoute) -> Option<BotIntent> {
+    // With bots off no graph is baked, and an empty one has no point on it to walk to.
+    let graph = graph.filter(|graph| !graph.cells().is_empty());
     let feet = feet_of(physics, stance);
     let straight_at = |at: Vec3| BotIntent { look_at: Some(at + Vec3::Y * player.eye), advance: 1.0, sprint: true, rush: true, ..default() };
     let routed_to = |at: Vec3| BotIntent { goal: Some(Goal::Place(at)), sprint: true, rush: true, ..default() };
@@ -974,6 +976,20 @@ mod tests {
             assert!(walked.finished, "from {start}: ended at {:?}", walked.feet.last());
             assert!(walked.lowest() > -2.2, "from {start}: fell to {}", walked.lowest());
         }
+    }
+
+    /// Breaks if a walker on a map with an empty nav graph, as when bots are off, skips ahead to
+    /// the first obstacle rather than following its path.
+    #[test]
+    fn an_empty_graph_is_no_graph() {
+        let points = vec![Vec3::ZERO, Vec3::new(0.0, 0.0, 1.0), Vec3::new(0.0, 0.0, 2.0), Vec3::new(0.0, 0.0, 4.0)];
+        let mut walker = PathWalker::new(Course { points, leaps: vec![(3, Obstacle::Hole)] });
+        let stance = Stance::Standing;
+        let physics = PhysicsBody::at(body_center_from_feet(Vec3::ZERO));
+        let player = Player { ground: Some(Vec3::Y), ..default() };
+        let empty = NavGraph::reachable(Vec::new(), Vec::new(), &[]);
+        march(&mut walker, Some(&empty), None, &physics, stance, &player, &BotRoute::default()).unwrap();
+        assert_eq!(walker.next, 1);
     }
 
     /// Breaks if a walker passes a point on a level over its head.
