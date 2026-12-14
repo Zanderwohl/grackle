@@ -13,9 +13,17 @@ use crate::game::held::{HeldModel, Performance, WeaponClip};
 use crate::game::player::{LocalPlayer, Watched};
 use crate::game::viewmodel::Viewmodel;
 
-/// Seconds of reload left last frame, to tell a start from a countdown.
-#[derive(Component, Clone, Copy, Debug, Default)]
-pub struct ReloadSeen(pub f32);
+/// The reload as last seen, and whether each view owes its clip a start once
+/// its kick is done.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
+pub struct ReloadSeen {
+    /// Seconds left last frame, to tell a start from a countdown.
+    left: f32,
+    /// Seconds the reload took when it started.
+    whole: f32,
+    body_waits: bool,
+    view_waits: bool,
+}
 
 pub struct ReloadingPlugin;
 
@@ -35,6 +43,10 @@ impl Plugin for ReloadingPlugin {
 /// A rise of more than this is a reload beginning; otherwise it only counts down.
 const STARTED: f32 = 1e-4;
 
+/// A reload that waited out a kick plays whole over the time left, but no faster
+/// than this many times its pace; past that it starts partway.
+const MOST_HURRIED: f32 = 2.0;
+
 pub(crate) fn perform_reloads(
     catalog: Res<WeaponCatalog>,
     mut bodies: Query<
@@ -44,52 +56,66 @@ pub(crate) fn perform_reloads(
     mut views: Query<&mut Performance, With<Viewmodel>>,
 ) {
     for (equipped, ammo, held, mut performance, mut seen, ours, watched) in &mut bodies {
-        let ours = ours || watched;
         let left = equipped.held().and_then(|id| ammo.at(id)).map_or(0.0, |state| state.reloading);
-        let was = seen.0;
-        // The reload the last shot starts waits out that shot's kick. `seen`
-        // stays behind, so the rise is still seen and the reload joins partway.
-        if left > was + STARTED && performance.clip().is_some_and(WeaponClip::is_kick) {
-            continue;
+        let mut next = *seen;
+        let starts = left > seen.left + STARTED;
+        if starts {
+            // A reload rising from nothing is its first round; the next round of one goes round
+            // again from just above zero.
+            next.whole = catalog.held_by(equipped).map_or(0.0, |weapon| {
+                weapon.magazine.first_reload.filter(|_| seen.left <= 0.0).unwrap_or(weapon.magazine.reload)
+            });
         }
-        if was != left {
-            seen.0 = left;
-        }
-        let starts = left > was + STARTED;
-        let ends = left <= 0.0 && was > 0.0;
-        if !starts && !ends {
-            continue;
-        }
-        // A reload rising from nothing is its first round; the next round of one goes round again
-        // from just above zero.
-        let whole = catalog.held_by(equipped).map(|weapon| weapon.magazine.first_reload.filter(|_| was <= 0.0).unwrap_or(weapon.magazine.reload));
-        let Some(whole) = whole else {
-            continue;
-        };
+        next.left = left;
 
         let own_or_shared = |name: &str| match held.has_clip(name) {
             true => WeaponClip::Prop(name.to_string()),
             false => WeaponClip::Reload,
         };
+        let reload = Reload { starts, left, whole: next.whole };
+        reload.follow(&mut performance, own_or_shared("body_reload"), &mut next.body_waits);
+        if ours || watched {
+            let view = own_or_shared("reload");
+            for mut viewmodel in &mut views {
+                reload.follow(&mut viewmodel, view.clone(), &mut next.view_waits);
+            }
+        }
 
-        if starts && whole > 0.0 {
-            let from = 1.0 - left / whole;
-            performance.start_fitted(own_or_shared("body_reload"), from, whole);
-            if ours {
-                let view = own_or_shared("reload");
-                for mut viewmodel in &mut views {
-                    viewmodel.start_fitted(view.clone(), from, whole);
-                }
-            }
-        } else if ends {
-            // Cut short by a shot or a switch.
-            performance.stop(&own_or_shared("body_reload"));
-            if ours {
-                let view = own_or_shared("reload");
-                for mut viewmodel in &mut views {
-                    viewmodel.stop(&view);
-                }
-            }
+        if next != *seen {
+            *seen = next;
+        }
+    }
+}
+
+struct Reload {
+    /// It rose this frame.
+    starts: bool,
+    left: f32,
+    whole: f32,
+}
+
+impl Reload {
+    /// Plays `clip` on one view while the reload lasts. A kick, whether it came
+    /// before the reload was seen or after, plays out first, and the reload's
+    /// clip then plays whole over what is left of it.
+    fn follow(&self, performance: &mut Performance, clip: WeaponClip, waits: &mut bool) {
+        if self.left <= 0.0 || self.whole <= 0.0 {
+            // Done, or cut short by a shot or a switch.
+            *waits = false;
+            performance.stop(&clip);
+            return;
+        }
+        if performance.clip().is_some_and(WeaponClip::is_kick) {
+            *waits = true;
+            return;
+        }
+        if self.starts {
+            *waits = false;
+            performance.start_fitted(clip, 1.0 - self.left / self.whole, self.whole);
+        } else if *waits {
+            *waits = false;
+            let over = self.left.max(self.whole / MOST_HURRIED);
+            performance.start_fitted(clip, 1.0 - self.left / over, over);
         }
     }
 }
@@ -178,21 +204,59 @@ mod tests {
         assert_eq!(at, 0.0, "the next shell did not start the clip again");
     }
 
-    /// The reload waits out the last shot's kick, then joins partway.
+    /// The reload waits out the last shot's kick, then plays whole over what is left.
     #[test]
     fn a_reload_waits_for_the_last_shots_kick() {
         let mut world = World::new();
-        let (body, _) = a_reloader(&mut world);
+        let (body, view) = a_reloader(&mut world);
         world.get_mut::<Performance>(body).unwrap().start(WeaponClip::Recoil);
+        world.get_mut::<Performance>(view).unwrap().start(WeaponClip::Recoil);
 
         reloading(&mut world, body, RELOAD_SECONDS);
         assert_eq!(playing(&world, body), Some(WeaponClip::Recoil), "the reload cut the kick");
+        assert_eq!(playing(&world, view), Some(WeaponClip::Recoil), "the reload cut the viewmodel's kick");
 
         world.get_mut::<Performance>(body).unwrap().stop(&WeaponClip::Recoil);
         reloading(&mut world, body, RELOAD_SECONDS * 0.75);
         assert_eq!(playing(&world, body), Some(WeaponClip::Reload), "the reload never started");
+        assert_eq!(playing(&world, view), Some(WeaponClip::Recoil), "the viewmodel's kick was cut by the body's ending");
+        let body_at = world.get::<Performance>(body).unwrap();
+        assert_eq!(body_at.time_into(1.0), Some(0.0), "the reload did not start from its beginning");
+
+        world.get_mut::<Performance>(view).unwrap().stop(&WeaponClip::Recoil);
+        reloading(&mut world, body, RELOAD_SECONDS * 0.7);
+        assert_eq!(playing(&world, view), Some(WeaponClip::Reload), "the viewmodel's reload never started");
+        assert_eq!(world.get::<Performance>(view).unwrap().time_into(1.0), Some(0.0));
+    }
+
+    /// A kick seen after the reload started takes over, and the reload comes back after it.
+    #[test]
+    fn a_reload_comes_back_after_a_late_kick() {
+        let mut world = World::new();
+        let (body, _) = a_reloader(&mut world);
+
+        reloading(&mut world, body, RELOAD_SECONDS);
+        world.get_mut::<Performance>(body).unwrap().start(WeaponClip::Recoil);
+        reloading(&mut world, body, RELOAD_SECONDS * 0.9);
+        assert_eq!(playing(&world, body), Some(WeaponClip::Recoil));
+
+        world.get_mut::<Performance>(body).unwrap().stop(&WeaponClip::Recoil);
+        reloading(&mut world, body, RELOAD_SECONDS * 0.8);
+        assert_eq!(playing(&world, body), Some(WeaponClip::Reload), "the reload stayed lost under the kick");
+    }
+
+    /// Little left after a kick, the clip runs at most twice its pace and starts partway.
+    #[test]
+    fn a_reload_after_a_long_kick_is_hurried_only_so_far() {
+        let mut world = World::new();
+        let (body, _) = a_reloader(&mut world);
+        world.get_mut::<Performance>(body).unwrap().start(WeaponClip::Recoil);
+        reloading(&mut world, body, RELOAD_SECONDS);
+
+        world.get_mut::<Performance>(body).unwrap().stop(&WeaponClip::Recoil);
+        reloading(&mut world, body, RELOAD_SECONDS / 4.0);
         let at = world.get::<Performance>(body).unwrap().time_into(1.0).unwrap();
-        assert!((at - 0.25).abs() < 1e-5, "joined at {at}, not a quarter in");
+        assert!((at - 0.5).abs() < 1e-5, "started at {at}, not halfway at twice the pace");
     }
 
     /// A fitted clip takes the reload's length, however long it was authored.
