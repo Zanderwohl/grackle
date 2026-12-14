@@ -4951,6 +4951,17 @@ grip = [
     0.07000000029802322,
     0.03400000184774399,
 ]
+support = [
+    0.0,
+    -0.46000000834465027,
+    0.0,
+]
+support_rotation = [
+    -3.0892326831817627,
+    0.0872664600610733,
+    -1.5707963705062866,
+]
+two_handed = true
 carry = [
     0.25,
     -0.23999999463558197,
@@ -4973,7 +4984,7 @@ rotation = [
 at = [
     0.0,
     0.3300605,
-    -0.565,
+    -0.585,
 ]
 
 [muzzle.flash]
@@ -5098,16 +5109,25 @@ to = [
     -0.01,
     -0.031241588,
 ]
-ease = "linear"
+ease = "smoother_step"
+
+[[animations.clips.deploy.tracks.channel.keys]]
+at = 0.19
+to = [
+    "free",
+    0.05,
+    "free",
+]
+ease = "smoother_step"
 
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.45
 to = [
-    0.0,
-    0.0,
-    0.0,
+    "free",
+    "free",
+    "free",
 ]
-ease = "linear"
+ease = "smoother_step"
 
 [animations.clips.deploy.tracks.channel.turn]
 combine = "replace"
@@ -5247,11 +5267,11 @@ to = [
 ease = "linear"
 
 [[animations.clips.recoil.tracks.channel.keys]]
-at = 0.05
+at = 0.049999997
 to = [
     "free",
     0.06,
-    0.2,
+    0.01262708,
 ]
 ease = "cubic_out"
 
@@ -5277,9 +5297,9 @@ to = [
 ease = "linear"
 
 [[animations.clips.recoil.tracks.channel.turn.keys]]
-at = 0.05
+at = 0.049999997
 to = [
-    0.3,
+    0.061086524,
     "free",
     "free",
 ]
@@ -5395,11 +5415,11 @@ channel = "effector"
 chain = "left_arm"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = -0.0
+at = 0.0
 to = [
-    "free",
-    "free",
-    0.047834247,
+    -0.32390332,
+    1.1234293,
+    -0.1757086,
 ]
 ease = "spline"
 
@@ -5415,11 +5435,12 @@ ease = "spline"
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.24
 to = [
-    -0.01,
-    1.7243407,
+    -0.00019717216,
+    0.10434055,
     -0.3303856,
 ]
 ease = "spline"
+space = "carry"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.28
@@ -5427,6 +5448,15 @@ to = [
     -0.17960542,
     1.7266774,
     -0.38,
+]
+ease = "spline"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.82
+to = [
+    -0.32390332,
+    1.1234293,
+    -0.1757086,
 ]
 ease = "spline"
 
@@ -5441,10 +5471,28 @@ channel = "rotation"
 bone = "hand.l"
 
 [[animations.clips.reload.tracks.channel.keys]]
+at = 0.0
+to = [
+    0.06035042,
+    -2.842401,
+    0.0002625979,
+]
+ease = "spline"
+
+[[animations.clips.reload.tracks.channel.keys]]
 at = 0.24
 to = [
     -1.0179667,
     -2.8428411,
     0.000499138,
+]
+ease = "spline"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.82
+to = [
+    0.06035042,
+    -2.842401,
+    0.0002625979,
 ]
 ease = "spline"
