@@ -431,6 +431,7 @@ fn draw_the_bench(
     doomed: Res<DoomedPick>,
     session: Res<SketchSession>,
     tool: Res<ActiveTool>,
+    mode: Res<State<AppMode>>,
     mut rig: Local<Option<(u64, crate::prop::rig::PropRig)>>,
     mut regions: Local<RegionHatching>,
     cameras: Query<(&Camera, &GlobalTransform, &Projection, &Multicam)>,
@@ -528,8 +529,12 @@ fn draw_the_bench(
             draw_turn(&mut gizmos, middle, along, degrees, marker * 4.0);
         }
     }
-    // The sketch being edited is drawn by the session, from the document.
-    for placed in build.evaluated.sketches.iter().filter(|placed| Some(placed.id) != session.editing()) {
+    // The sketch being edited is drawn by the session, from the document. A clip is not keyed against
+    // sketches, so the animation editor draws none.
+    let sketches = build.evaluated.sketches.iter().filter(|placed| {
+        *mode.get() != AppMode::Animation && Some(placed.id) != session.editing() && !editor.is_sketch_hidden(placed.id)
+    });
+    for placed in sketches {
         let color = match picked_features.contains(&placed.id) {
             true => PICKED,
             false => SKETCH,

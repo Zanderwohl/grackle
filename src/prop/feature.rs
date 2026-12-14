@@ -1270,13 +1270,15 @@ impl Evaluated {
     /// in front of it. A region on a face wins over that face: picking it is
     /// the reason it was drawn there.
     pub fn region_under(&self, ray: Ray3d) -> Option<(PropFeatureId, &Region)> {
-        self.region_in_front_of(ray, self.face_distance(ray))
+        self.region_in_front_of(ray, self.face_distance(ray), &[])
     }
 
     /// [`Evaluated::region_under`] with the nearest face's distance already cast for.
-    pub fn region_in_front_of(&self, ray: Ray3d, face: Option<f32>) -> Option<(PropFeatureId, &Region)> {
+    /// Passing over the sketches in `hidden`.
+    pub fn region_in_front_of(&self, ray: Ray3d, face: Option<f32>, hidden: &[PropFeatureId]) -> Option<(PropFeatureId, &Region)> {
         self.sketches
             .iter()
+            .filter(|placed| !hidden.contains(&placed.id))
             .filter_map(|placed| {
                 let hit = placed.plane.hit(ray)?;
                 let distance = hit.distance(ray.origin);

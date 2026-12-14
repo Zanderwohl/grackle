@@ -629,6 +629,8 @@ pub struct PropEditor {
     /// Products hidden from the viewport while modeling, drawn as wireframe.
     /// View state, as the rollback bar is; the game never reads it.
     hidden: Vec<HiddenBody>,
+    /// Sketches left undrawn in the viewport, by feature. View state, as `hidden` is.
+    hidden_sketches: Vec<PropFeatureId>,
     pub path: Option<PathBuf>,
     pub dirty: bool,
     /// Bumped on every change, as a cue to look; the viewport compares the
@@ -664,6 +666,7 @@ impl Default for PropEditor {
             rollback: None,
             peek: None,
             hidden: vec![],
+            hidden_sketches: vec![],
             path: None,
             dirty: false,
             generation: 0,
@@ -783,6 +786,23 @@ impl PropEditor {
 
     pub fn is_hidden(&self, body: BodyRef) -> bool {
         self.hidden.iter().any(|hidden| hidden.body == body)
+    }
+
+    pub fn hidden_sketches(&self) -> Vec<PropFeatureId> {
+        self.hidden_sketches.clone()
+    }
+
+    pub fn is_sketch_hidden(&self, sketch: PropFeatureId) -> bool {
+        self.hidden_sketches.contains(&sketch)
+    }
+
+    pub fn toggle_sketch_hidden(&mut self, sketch: PropFeatureId) {
+        match self.hidden_sketches.iter().position(|hidden| *hidden == sketch) {
+            Some(at) => {
+                self.hidden_sketches.remove(at);
+            }
+            None => self.hidden_sketches.push(sketch),
+        }
     }
 
     /// Needs no rebuild: the stage hides the body's meshes each frame.
@@ -1045,6 +1065,7 @@ impl PropEditor {
         let doc = &self.doc;
         self.picks.retain(|pick| pick.features().all(|id| doc.feature(id).is_some()));
         self.hidden.retain(|hidden| doc.feature(hidden.body.feature).is_some());
+        self.hidden_sketches.retain(|sketch| doc.feature(*sketch).is_some());
     }
 
     /// `(target, tool)` when exactly two picks stand for two different
@@ -1083,6 +1104,7 @@ impl PropEditor {
         self.clear_selection();
         self.rollback = None;
         self.hidden.clear();
+        self.hidden_sketches.clear();
         self.path = path;
         self.generation += 1;
         self.opened += 1;

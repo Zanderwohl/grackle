@@ -2114,6 +2114,7 @@ result = "Result"
 
 [prop.products]
 none = "No bodies"
+sketches = "Sketches"
 hide = "Hide"
 show = "Show"
 
