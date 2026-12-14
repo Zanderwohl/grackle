@@ -571,7 +571,6 @@ impl Channel {
         }
     }
 
-    /// Whether a lane's keys are Euler angles.
     pub fn lane_is_rotation(&self, lane: Lane) -> bool {
         match lane {
             Lane::Place => self.is_rotation(),
@@ -1264,7 +1263,7 @@ mod tests {
 
     /// Keys left out of order are a segment the sampler reads backwards.
     #[test]
-    fn normalising_puts_keys_back_in_order() {
+    fn normalizing_puts_keys_back_in_order() {
         let mut clip = a_clip();
         let Channel::Effector { keys, .. } = &mut clip.tracks[0].channel else {
             panic!("the fixture's first track is an effector");

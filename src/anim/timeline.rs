@@ -467,12 +467,10 @@ pub fn rows(clip: &Clip) -> impl Iterator<Item = (usize, Lane)> + '_ {
         .flat_map(|(track, spec)| spec.channel.lanes().iter().map(move |lane| (track, *lane)))
 }
 
-/// The row a track's lane is drawn on.
 pub fn row_of(clip: &Clip, track: usize, lane: Lane) -> Option<usize> {
     rows(clip).position(|row| row == (track, lane))
 }
 
-/// The track and lane drawn at `y`.
 pub fn lane_at(view: &TimelineView, clip: &Clip, y: f32) -> Option<(usize, Lane)> {
     rows(clip).nth(row_at(view, y)?)
 }

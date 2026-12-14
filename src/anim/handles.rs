@@ -163,7 +163,6 @@ fn dragged(held: &Held, ray: Ray3d) -> Option<Key> {
     Some(key)
 }
 
-/// One lane's handle, with a key on the playhead to write.
 #[derive(Clone, Copy, Debug)]
 struct Found {
     lane: Lane,
@@ -172,7 +171,6 @@ struct Found {
     combine: Combine,
 }
 
-/// A found handle as drawn this frame.
 struct Shown {
     lane: Lane,
     anchor: Vec3,

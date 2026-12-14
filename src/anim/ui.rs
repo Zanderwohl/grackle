@@ -1523,7 +1523,6 @@ impl AnimTabs<'_> {
             edited.channel,
             Channel::Effector { .. } | Channel::Weapon { .. } | Channel::LookAt { .. }
         );
-        // The frame is set from the track's menu on the strip, where it is carried with its keys.
         if positional {
             ui.horizontal(|ui| {
                 ui.label(get!("anim.label.unit"));
@@ -1613,7 +1612,6 @@ impl AnimTabs<'_> {
                         });
                 });
             }
-            // The limb is chosen with the track and not changed afterward.
             Channel::Effector { chain, pole, .. } => {
                 // Absent is the chain's own default, almost always right.
                 ui.horizontal(|ui| {
@@ -1708,7 +1706,7 @@ impl AnimTabs<'_> {
             handle.track == first.track && handle.lane == first.lane && (handle.time - key.at).abs() < KEY_ON_THE_PLAYHEAD
         }));
         let mut reframed = None;
-        // A table of a key toggle, a label, a field and whatever goes beside it, so the fields line up.
+        // A table, so the fields line up.
         egui::Grid::new("anim_key_table").num_columns(4).show(ui, |ui| {
             if picked.len() == 1 {
                 ui.label("");
@@ -2490,7 +2488,6 @@ fn key_toggle(ui: &mut Ui, keyed: bool) -> egui::Response {
     }))
 }
 
-/// The viewport's arrow and ring color for an axis.
 fn axis_color(index: usize) -> egui::Color32 {
     let [r, g, b, _] = crate::prop::gizmo::AXIS_COLORS[index].to_srgba().to_u8_array();
     egui::Color32::from_rgb(r, g, b)

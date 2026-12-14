@@ -988,9 +988,8 @@ pub struct Reframing<'a> {
     pub grips: [Transform; 2],
 }
 
-/// Set `track`'s frame to `to`, rewriting each key that uses it so the clip poses the same at that
-/// key's time (see [`carry_keys`]). A key with a frame of its own keeps it and its numbers. Refused,
-/// returning `false` and changing nothing, where a key cannot be carried.
+/// Set `track`'s frame to `to`, rewriting each key that uses it (see [`carry_keys`]). A key with a
+/// frame of its own is left alone. `false`, with nothing changed, where a key cannot be carried.
 pub fn reframe(clip: &mut Clip, track: usize, to: Space, how: &Reframing) -> bool {
     let Some(from) = clip.tracks.get(track).map(|spec| spec.space) else { return false };
     if from == to {
@@ -1003,9 +1002,8 @@ pub fn reframe(clip: &mut Clip, track: usize, to: Space, how: &Reframing) -> boo
     true
 }
 
-/// Give the picked keys of `track` the frame `to` (`None` is the track's own), each rewritten so
-/// the clip poses the same at its time (see [`carry_keys`]). Refused, returning `false` and changing
-/// nothing, where a key cannot be carried.
+/// Give the picked keys of `track` the frame `to` (`None` is the track's own), each rewritten (see
+/// [`carry_keys`]). `false`, with nothing changed, where a key cannot be carried.
 pub fn reframe_keys(clip: &mut Clip, track: usize, picked: &[(Lane, usize)], to: Option<Space>, how: &Reframing) -> bool {
     let Some(own) = clip.tracks.get(track).map(|spec| spec.space) else { return false };
     let new = to.unwrap_or(own);
@@ -1023,13 +1021,11 @@ pub fn reframe_keys(clip: &mut Clip, track: usize, picked: &[(Lane, usize)], to:
     true
 }
 
-/// Rewrite the keys of `track` that `moving` names, from the frame it gives as old to the one it
-/// gives as new, so each makes the same point or turn at its time: resolved in the old frame, with
-/// the tracks above applied, and read back in the new one. A free axis whose value then changes is
-/// keyed; a grounded height stays grounded where the new frame is upright. A replacing turn key
-/// moved onto a grip, which has no turn, keeps its old frame as its own. Where a key's frame is
-/// missing at its time (no weapon in hand, or the eye in the editor), nothing is changed and `false`
-/// is returned. Frames themselves are left to the caller.
+/// Rewrite the keys of `track` that `moving` maps to an old and a new frame, so each makes the same
+/// point or turn at its time with the tracks above applied. A free axis is keyed; a grounded height
+/// stays grounded where the new frame is upright. A replacing turn key moved onto a grip, which has
+/// no turn, keeps its old frame as its own. Where a key's frame is missing at its time, nothing
+/// changes and `false` is returned. Setting the frames themselves is the caller's.
 fn carry_keys(clip: &mut Clip, track: usize, how: &Reframing, moving: impl Fn(Lane, usize, &Key) -> Option<(Space, Space)>) -> bool {
     let Some(spec) = clip.tracks.get(track).cloned() else { return false };
     let mut every = true;
@@ -2003,7 +1999,6 @@ mod tests {
                     let (moved, turned_now, held_now) = posed(clip, at);
                     assert!(moved.distance(hand) < 1e-3, "{name} into {frame:?}: the hand moved {} m at {at}", moved.distance(hand));
                     assert!(held_now.translation.distance(held.translation) < 1e-4, "{name} into {frame:?}: the weapon moved at {at}");
-                    // The grip has no turn, so a turn lane carried there does nothing.
                     assert!(turned_now.angle_between(turned) < 1e-3, "{name} into {frame:?}: the hand turned at {at}");
                     assert!(held_now.rotation.angle_between(held.rotation) < 1e-3, "{name} into {frame:?}: the weapon turned at {at}");
                 }
@@ -2879,16 +2874,16 @@ mod tests {
                 let (start, end) = (keys[from].at, keys[to].at);
                 let whole = quat_from_euler(Vec3::from_array(angles[from])).angle_between(quat_from_euler(Vec3::from_array(angles[to])));
                 let mut previous = sample_turn(&keys, start, 0.25, false, turn).expect("a turn");
-                let mut travelled = 0.0;
+                let mut traveled = 0.0;
                 for step in 1..=50 {
                     let now = sample_turn(&keys, start + (end - start) * step as f32 / 50.0, 0.25, false, turn).expect("a turn");
-                    travelled += previous.angle_between(now);
+                    traveled += previous.angle_between(now);
                     previous = now;
                 }
                 let allowed = if ease == Interpolation::Spline { 1.25 } else { 1.001 };
                 assert!(
-                    travelled < whole * allowed + 1e-3,
-                    "{ease:?}: keys {from} to {to} turned {travelled} rad where {whole} rad was the way",
+                    traveled < whole * allowed + 1e-3,
+                    "{ease:?}: keys {from} to {to} turned {traveled} rad where {whole} rad was the way",
                 );
             }
         }
