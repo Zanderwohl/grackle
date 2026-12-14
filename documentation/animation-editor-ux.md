@@ -161,6 +161,12 @@ items as they land; anything struck out was decided against, with why.
 - [x] Key handles draw over the body and everything else (`KeyHandleGizmos`, depth bias −1).
 - [x] An effector keyed out of reach points the limb at it, arms included; only a weapon grip
       lets go (`reach_or_leave`).
+- [x] A key's axes are a diamond (filled while keyed), the axis name in its handle's color and a
+      number. A free axis shows, dimmed, what the layer beneath puts there (`free_values`, from the
+      figure's `TrackHandle` for a key on the playhead); dragging it or clicking the diamond keys
+      it. Ground is a checkbox on the vertical axis; a weight key shows its one number.
+- [x] An effector whose target is out of reach is orange in the view, with a line from where the
+      limb's tip ends up (`TrackHandle::short_of`), and its header says so.
 - [ ] The First-Person view draws no forearms or hands, which a match's
       viewmodel does.
 - [ ] Handles for prop-bone tracks (posed by `prop::rig`, not `apply`).

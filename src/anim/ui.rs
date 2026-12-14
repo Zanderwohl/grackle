@@ -14,7 +14,7 @@ use crate::common::skeleton::clip::{
     Axis, ChainRef, Channel, Clip, ClipProblem, Clock, Combine, Controller, Key, Space, StateAnimation, Timing, Track,
     Unit,
 };
-use crate::common::skeleton::play::Layer;
+use crate::common::skeleton::play::{HandleKind, Layer, TrackHandle, KEY_ON_THE_PLAYHEAD};
 use crate::common::skeleton::state::AnimationState;
 use crate::common::skeleton::Interpolation;
 use strum::IntoEnumIterator;
@@ -126,6 +126,7 @@ struct AnimFiles<'w, 's> {
     library: ResMut<'w, crate::common::library::Library>,
     clipboard: Option<ResMut<'w, bevy_egui::EguiClipboard>>,
     handle_grab: Res<'w, crate::anim::handles::KeyHandleGrab>,
+    readings: Res<'w, crate::prop::figure::FigureReadings>,
 }
 
 struct AnimTabs<'a> {
@@ -141,6 +142,8 @@ struct AnimTabs<'a> {
     stage: &'a mut FigureStage,
     cursor: &'a mut TimelineCursor,
     selection: &'a TimelineSelection,
+    /// The strip's clip at the playhead, as the figure poses it: what a free axis reads.
+    handles: &'a [TrackHandle],
     mode: &'a mut Option<AppMode>,
     /// Answered outside the closure that drew the menu.
     file: Option<FileAction>,
@@ -1156,11 +1159,14 @@ impl AnimTabs<'_> {
                 }
             });
 
-            let notes: Vec<&str> = problems
+            let mut notes: Vec<String> = problems
                 .iter()
                 .filter(|problem| problem.track == Some(slot))
-                .map(|problem| problem.message.as_str())
+                .map(|problem| problem.message.clone())
                 .collect();
+            if self.handles.iter().any(|handle| handle.track == slot && handle.short_of.is_some()) {
+                notes.push(get!("anim.out_of_reach"));
+            }
             let picked = self.anim.track == Some(slot);
 
             ui.scope_builder(
@@ -1619,65 +1625,83 @@ impl AnimTabs<'_> {
         }
         ui.separator();
 
-        let labels = match angles {
-            true => ["anim.axis.pitch", "anim.axis.yaw", "anim.axis.roll"],
-            false => ["anim.axis.x", "anim.axis.y", "anim.axis.z"],
+        let weight = matches!(track.channel, Channel::Weight { .. });
+        let labels = match (weight, angles) {
+            (true, _) => &["anim.channel.weight"][..],
+            (false, true) => &["anim.axis.pitch", "anim.axis.yaw", "anim.axis.roll"][..],
+            (false, false) => &["anim.axis.x", "anim.axis.y", "anim.axis.z"][..],
         };
+        let beneath = free_values(track.combine, self.handles.iter().find(|handle| {
+            handle.track == first.track && (handle.time - key.at).abs() < KEY_ON_THE_PLAYHEAD
+        }));
         for (index, label) in labels.iter().enumerate() {
             ui.horizontal(|ui| {
-                ui.label(get!(*label));
                 let axis = &mut key.to[index];
-
-                let mut kind = match axis {
-                    Axis::Free => 0,
-                    Axis::Ground { .. } => 1,
-                    Axis::Value(_) => 2,
-                };
-                let before = kind;
-                egui::ComboBox::from_id_salt(("anim_axis", index))
-                    .selected_text(get!(match kind {
-                        0 => "anim.axis.free",
-                        1 => "anim.axis.ground",
-                        _ => "anim.axis.value",
-                    }))
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut kind, 0, get!("anim.axis.free"));
-                        // Only a vertical place has a floor under it.
-                        if index == 1 && !angles {
-                            ui.selectable_value(&mut kind, 1, get!("anim.axis.ground"));
-                        }
-                        ui.selectable_value(&mut kind, 2, get!("anim.axis.value"));
-                    });
-
-                if kind != before {
-                    // Keeps the typed number when switching kinds.
-                    let carried = axis.offset().unwrap_or(0.0);
-                    *axis = match kind {
-                        0 => Axis::Free,
-                        1 => Axis::Ground { clearance: carried },
-                        _ => Axis::Value(carried),
+                let keyed = !matches!(axis, Axis::Free);
+                if key_toggle(ui, keyed).clicked() {
+                    *axis = match keyed {
+                        true => Axis::Free,
+                        false => Axis::Value(beneath[index].unwrap_or(0.0)),
                     };
                     changed = true;
                 }
+                let color = match weight {
+                    true => ui.visuals().text_color(),
+                    false => axis_color(index),
+                };
+                ui.label(egui::RichText::new(get!(*label)).color(color));
 
-                if let Some(stored) = axis.offset() {
-                    // Degrees in the UI, radians stored.
-                    let mut shown = match angles {
-                        true => stored.to_degrees(),
-                        false => stored,
-                    };
-                    let drag = match angles {
-                        true => egui::DragValue::new(&mut shown).speed(0.25).max_decimals(2),
-                        false => egui::DragValue::new(&mut shown).speed(0.005).max_decimals(4),
-                    };
-                    if ui.add(drag).changed() {
-                        let number = match angles {
-                            true => shown.to_radians(),
-                            false => shown,
+                // A free axis shows what the layer beneath puts there; dragging it keys it.
+                let stored = match *axis {
+                    Axis::Value(value) => Some(value),
+                    Axis::Ground { clearance } => Some(clearance),
+                    Axis::Free => beneath[index],
+                };
+                match stored {
+                    Some(stored) => {
+                        // Degrees in the UI, radians stored.
+                        let mut shown = match angles {
+                            true => stored.to_degrees(),
+                            false => stored,
                         };
-                        *axis = match axis {
-                            Axis::Ground { .. } => Axis::Ground { clearance: number },
-                            _ => Axis::Value(number),
+                        let drag = match angles {
+                            true => egui::DragValue::new(&mut shown).speed(0.25).max_decimals(2).suffix("°"),
+                            false => egui::DragValue::new(&mut shown).speed(0.005).max_decimals(4),
+                        };
+                        let dragged = ui
+                            .scope(|ui| {
+                                if !keyed {
+                                    ui.visuals_mut().override_text_color = Some(ui.visuals().weak_text_color());
+                                }
+                                ui.add(drag).changed()
+                            })
+                            .inner;
+                        if dragged {
+                            let number = match angles {
+                                true => shown.to_radians(),
+                                false => shown,
+                            };
+                            *axis = match axis {
+                                Axis::Ground { .. } => Axis::Ground { clearance: number },
+                                _ => Axis::Value(number),
+                            };
+                            changed = true;
+                        }
+                    }
+                    None => {
+                        ui.weak(get!("anim.axis.free"));
+                    }
+                }
+
+                // Only a vertical place has a floor under it.
+                if index == 1 && !angles && !weight {
+                    let mut grounded = axis.is_ground();
+                    if ui.checkbox(&mut grounded, get!("anim.axis.ground")).changed() {
+                        // Keeps the typed number across the switch.
+                        let carried = axis.offset().unwrap_or(0.0);
+                        *axis = match grounded {
+                            true => Axis::Ground { clearance: carried },
+                            false => Axis::Value(carried),
                         };
                         changed = true;
                     }
@@ -1889,6 +1913,7 @@ fn panels(
         stage: &mut stage,
         cursor: &mut cursor,
         selection: &selection,
+        handles: &files.readings.handles,
         mode: &mut requested,
         clear_keys: false,
         select_keys: None,
@@ -2282,6 +2307,50 @@ fn combine_key(combine: Combine) -> &'static str {
     }
 }
 
+/// What each free axis of a key takes from the layer beneath, in the key's own units (radians for
+/// a turn). Composing, nothing; replacing, the figure's reading, which is only there for a key on the
+/// playhead.
+fn free_values(combine: Combine, handle: Option<&TrackHandle>) -> [Option<f32>; 3] {
+    match (combine, handle.map(|handle| handle.kind)) {
+        (Combine::Compose, _) => [Some(0.0); 3],
+        (Combine::Replace, Some(HandleKind::Move { local, .. })) => local.to_array().map(Some),
+        (Combine::Replace, Some(HandleKind::Turn { now, .. })) => {
+            crate::common::rotation::euler_from_quat(now).to_array().map(Some)
+        }
+        (Combine::Replace, None) => [None; 3],
+    }
+}
+
+/// A diamond, filled while the axis is keyed.
+fn key_toggle(ui: &mut Ui, keyed: bool) -> egui::Response {
+    let size = ui.spacing().interact_size.y * 0.6;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::click());
+    let visuals = ui.style().interact(&response);
+    let center = rect.center();
+    let half = size * 0.45;
+    let diamond = vec![
+        center + egui::vec2(0.0, -half),
+        center + egui::vec2(half, 0.0),
+        center + egui::vec2(0.0, half),
+        center + egui::vec2(-half, 0.0),
+    ];
+    let fill = match keyed {
+        true => visuals.fg_stroke.color,
+        false => egui::Color32::TRANSPARENT,
+    };
+    ui.painter().add(egui::Shape::convex_polygon(diamond, fill, visuals.fg_stroke));
+    response.on_hover_text(get!(match keyed {
+        true => "anim.axis.keyed",
+        false => "anim.axis.free",
+    }))
+}
+
+/// The viewport's arrow and ring color for an axis.
+fn axis_color(index: usize) -> egui::Color32 {
+    let [r, g, b, _] = crate::prop::gizmo::AXIS_COLORS[index].to_srgba().to_u8_array();
+    egui::Color32::from_rgb(r, g, b)
+}
+
 /// A track that drives a bone or limb is chosen in a submenu, so it arrives pointing at the right
 /// thing.
 enum NewTrack {
@@ -2472,6 +2541,22 @@ mod tests {
     }
 
     /// Touching one field on several keys must not collapse them onto the first key's target.
+    /// Fails if a free axis reads anything but the figure's number on a replacing track, or no
+    /// change on a composing one.
+    #[test]
+    fn a_free_axis_reads_what_is_beneath_it() {
+        let handle = TrackHandle {
+            track: 0,
+            time: 0.0,
+            at: Vec3::ZERO,
+            kind: HandleKind::Move { frame: Quat::IDENTITY, scale: 1.0, local: Vec3::new(0.1, 0.2, 0.3) },
+            short_of: None,
+        };
+        assert_eq!(free_values(Combine::Replace, Some(&handle)), [Some(0.1), Some(0.2), Some(0.3)]);
+        assert_eq!(free_values(Combine::Compose, Some(&handle)), [Some(0.0); 3]);
+        assert_eq!(free_values(Combine::Replace, None), [None; 3], "a key off the playhead has no reading");
+    }
+
     #[test]
     fn a_multi_key_edit_writes_only_what_changed() {
         let mut clip = two_tracks();

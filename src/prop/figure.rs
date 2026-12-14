@@ -333,6 +333,7 @@ pub fn pose_the_figure(
                         .map(|mut handle| {
                             use crate::common::skeleton::play::HandleKind;
                             handle.at = into_the_figure.transform_point3(handle.at);
+                            handle.short_of = handle.short_of.map(|tip| into_the_figure.transform_point3(tip));
                             match &mut handle.kind {
                                 HandleKind::Move { frame, .. } | HandleKind::Turn { frame, .. } => *frame = turn_back * *frame,
                             }

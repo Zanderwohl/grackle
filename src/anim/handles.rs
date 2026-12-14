@@ -297,7 +297,7 @@ mod tests {
             track: 0,
             key: 0,
             from,
-            handle: TrackHandle { track: 0, time: 0.0, at: Vec3::ZERO, kind },
+            handle: TrackHandle { track: 0, time: 0.0, at: Vec3::ZERO, kind, short_of: None },
             anchor: Vec3::ZERO,
             axis,
             figure: Quat::IDENTITY,

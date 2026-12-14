@@ -1080,6 +1080,7 @@ disconnect = "Disconnect"
 [anim]
 no_clips = "No animation selected."
 no_key = "No key picked."
+out_of_reach = "The target is out of reach."
 many_keys = "{ count } keys picked; editing writes to all of them."
 at = "At { time } s"
 leaving = "Leaving"
@@ -1307,8 +1308,8 @@ left_leg = "Left leg"
 
 [anim.axis]
 free = "Free"
-ground = "Ground"
-value = "Value"
+keyed = "Keyed"
+ground = "On the ground"
 x = "Across"
 y = "Up"
 z = "Along"

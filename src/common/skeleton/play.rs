@@ -778,6 +778,8 @@ pub struct TrackHandle {
     pub time: f32,
     pub at: Vec3,
     pub kind: HandleKind,
+    /// Where a limb's tip ends up when `at` is out of its reach. Effectors only.
+    pub short_of: Option<Vec3>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -823,11 +825,21 @@ pub fn track_handles(
             let local = frame.to_matrix().inverse().transform_point3(at) / scale;
             HandleKind::Move { frame: frame.rotation, scale, local }
         };
+        let mut short_of = None;
         let kind_and_place = match &track.channel {
-            Channel::Effector { chain, .. } => (|| {
+            Channel::Effector { chain, pole, .. } => (|| {
                 let limb = skeleton.anatomy().limb(chain.key())?;
                 let tip = chain_tip(skeleton, before, &frames.body, &limb.chain)?;
-                let at = sample_point(keys, time, length, looping, track, tip, frames, skeleton, before).unwrap_or(tip);
+                let target = sample_point(keys, time, length, looping, track, tip, frames, skeleton, before);
+                if let Some(target) = target {
+                    // Solved alone, so a later track or layer moving the limb is not taken for a miss.
+                    let pole = frames.body.rotation * pole.map(Vec3::from_array).unwrap_or(limb.pole);
+                    let mut alone = before.clone();
+                    if ik::solve(skeleton, &mut alone, &frames.body, &limb.chain, target, pole) == Reach::Short {
+                        short_of = chain_tip(skeleton, &alone, &frames.body, &limb.chain);
+                    }
+                }
+                let at = target.unwrap_or(tip);
                 let frame = frames.of_on(space, skeleton, before)?;
                 Some((moving(at, frame, scale), at))
             })(),
@@ -872,7 +884,7 @@ pub fn track_handles(
             Channel::Weight { .. } | Channel::PropBone { .. } | Channel::PropBoneOffset { .. } => None,
         };
         if let Some((kind, at)) = kind_and_place {
-            handles.push(TrackHandle { track: index, time, at, kind });
+            handles.push(TrackHandle { track: index, time, at, kind, short_of });
         }
     }
     handles
@@ -1510,6 +1522,44 @@ mod tests {
         let hand = find(bone::FOREARM_R).tail;
         let pointing = (hand - shoulder).normalize().dot((target - shoulder).normalize());
         assert!(pointing > 0.99, "the arm points {pointing} of the way at its target");
+    }
+
+    /// Fails if the editor's handle does not say where an out-of-reach arm ends up, or says so of
+    /// one that reaches.
+    #[test]
+    fn a_handle_marks_only_a_target_out_of_reach() {
+        let rig = default_humanoid().clone();
+        let ground = |_: Vec3| 0.0;
+        let frames = Frames::standing(Transform::IDENTITY, Transform::IDENTITY, &ground);
+        let handle_for = |target: Vec3| {
+            let clip = Clip {
+                length: 1.0,
+                tracks: vec![Track {
+                    combine: Combine::Replace,
+                    space: Space::Body,
+                    unit: Unit::Meters,
+                    enabled: true,
+                    timing: Default::default(),
+                    channel: Channel::Effector {
+                        chain: ChainRef::RIGHT_ARM,
+                        pole: None,
+                        keys: vec![Key::all(0.0, target.to_array(), Interpolation::Linear)],
+                    },
+                }],
+                ..Clip::default()
+            };
+            let mut after = Pose::rest();
+            apply(&clip, 0.0, &rig, &mut after, &frames, None);
+            track_handles(&clip, 0.0, &rig, &Pose::rest(), &after, &frames, None)[0]
+        };
+
+        let far = Vec3::new(0.3, 1.4, -5.0);
+        let tip = handle_for(far).short_of.expect("a target five meters off was reached");
+        let shoulder = rig.posed_bones(&Pose::rest(), &Transform::IDENTITY).into_iter().find(|bone| bone.name == bone::UPPER_ARM_R).unwrap().head;
+        assert!((tip - shoulder).normalize().dot((far - shoulder).normalize()) > 0.99, "the tip is not toward the target");
+
+        let near = shoulder + Vec3::new(0.0, -0.2, -0.3);
+        assert_eq!(handle_for(near).short_of, None, "a target in reach was marked");
     }
 
     /// Re-solving onto an unchanged tip rewrites the roll, so a silent clip

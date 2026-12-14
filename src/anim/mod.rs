@@ -1163,20 +1163,31 @@ fn preview_beneath(
 }
 
 /// Each target the strip's clip aims a limb or bone at, the picked track's larger.
+/// Drawn over the body, as the handles are. A target out of its limb's reach is orange, with a line
+/// from where the limb's tip ends up.
 fn draw_the_targets(
     anim: Res<AnimEditor>,
     targets: Res<crate::prop::figure::FigureTargets>,
+    readings: Res<crate::prop::figure::FigureReadings>,
     figures: Query<&GlobalTransform, With<crate::prop::figure::ScaleFigureMarker>>,
-    mut gizmos: Gizmos,
+    mut gizmos: Gizmos<handles::KeyHandleGizmos>,
 ) {
+    let out_of_reach = Color::srgb_u8(220, 140, 60);
     for figure in &figures {
         for (track, at) in &targets.0 {
             let picked = anim.track == Some(*track);
-            let (radius, color) = match picked {
-                true => (0.04, Color::srgb(1.0, 0.85, 0.2)),
-                false => (0.025, Color::srgb(0.7, 0.7, 0.75)),
+            let short_of = readings.handles.iter().find(|handle| handle.track == *track).and_then(|handle| handle.short_of);
+            let (radius, color) = match (picked, short_of.is_some()) {
+                (true, false) => (0.04, Color::srgb(1.0, 0.85, 0.2)),
+                (false, false) => (0.025, Color::srgb(0.7, 0.7, 0.75)),
+                (true, true) => (0.04, out_of_reach),
+                (false, true) => (0.025, out_of_reach),
             };
-            gizmos.sphere(Isometry3d::from_translation(figure.transform_point(*at)), radius, color);
+            let at = figure.transform_point(*at);
+            gizmos.sphere(Isometry3d::from_translation(at), radius, color);
+            if let Some(tip) = short_of {
+                gizmos.line(figure.transform_point(tip), at, out_of_reach);
+            }
         }
     }
 }
