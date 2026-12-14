@@ -293,18 +293,28 @@ Notes from stage 1:
   them where the rotation track stood. Every merged clip read back equal to the in-memory merge and
   posed the same, body and weapon, at 65 times across its length.
 - `bake_body_clips` finds the merged `taunt_twirl.gpa` already a faithful seeding.
-- Until stage 2 a turn lane's keys are kept through every edit but not shown: the weapon has no
-  rings in the viewport, and the strip and Inspector show only places.
 
 #### Stage 2: the editor
 
-- [ ] `KeyAt::lane`, `Lane`, `Channel::lane` and `lane_mut`.
-- [ ] Two rows on the strip for a track with a turn lane.
-- [ ] Selection, nudging, box select, the key menu and copy and paste by lane.
-- [ ] The Inspector: Rotation combine on the track, key kind by lane.
-- [ ] A handle per lane in the viewport; `free_values` for a turn lane.
-- [ ] Strings: `anim.lane.position`, `anim.lane.rotation`, `anim.label.turn_combine`; drop
-      `anim.channel.weapon_rotation`.
+- [x] `KeyAt::lane`, `Lane`, `Channel::lane` and `lane_mut`.
+- [x] Two rows on the strip for a track with a turn lane.
+- [x] Selection, nudging, box select, the key menu and copy and paste by lane.
+- [x] The Inspector: Rotation combine on the track, key kind by lane.
+- [x] A handle per lane in the viewport; `free_values` for a turn lane.
+- [x] Strings: `anim.lane.position`, `anim.lane.rotation`, `anim.label.turn_combine` (and
+      `anim.label.place_combine` for the other row); drop `anim.channel.weapon_rotation`.
+
+Notes from stage 2:
+
+- Set Key with nothing selected keys the picked track's picked lane: the row of the header or
+  the key last clicked. A lane the track does not have falls back to its place.
+- Copied turn keys paste onto any angles in the same space, a bone's rotation included; a unit
+  is compared only for places.
+- A replacing turn's rings turn `frame * now`, the tip without its rest turn, so at rest they lie
+  along the space's axes and a ring's angles are the Inspector's. A composing turn's rings are
+  the tip's own axes.
+- Checked by tests and a minute's run of `--anim` with no errors. Dragging the rings by hand is
+  not checked here.
 
 #### Done means
 

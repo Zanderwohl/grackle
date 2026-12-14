@@ -1101,6 +1101,8 @@ enabled = "On"
 space = "Measured from"
 unit = "In"
 combine = "Onto the layer beneath"
+place_combine = "Position onto the layer beneath"
+turn_combine = "Rotation onto the layer beneath"
 bone = "Bone"
 chain = "Limb"
 note = "Note"
@@ -1127,6 +1129,10 @@ taunt_length = "Lasts"
 taunt_icon = "Icon"
 taunt_view = "Camera"
 taunt_rig_clip = "On a { rig }"
+
+[anim.lane]
+position = "Position"
+rotation = "Rotation"
 
 [anim.panels]
 library = "Library"

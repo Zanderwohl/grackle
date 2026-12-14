@@ -13,7 +13,7 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::anatomy::PerFoot;
-use super::clip::{Axis, Channel, Clip, Combine, Controller, Key, Space, Unit};
+use super::clip::{Axis, Channel, Clip, Combine, Controller, Key, Lane, Space, Unit};
 use super::ik::{self, Chain, Reach};
 use super::interpolation::Interpolation;
 use super::rig::{Pose, Skeleton};
@@ -263,18 +263,23 @@ pub(crate) fn angles_onto(to: [Axis; 3]) -> Vec3 {
 /// through the new key); an empty track gets three free axes, eased by spline. Returns the new
 /// key's index, or that of the key already at `at`.
 pub fn key_the_channel(channel: &mut Channel, at: f32, length: f32, looping: bool) -> usize {
+    key_the_lane(channel, super::clip::Lane::Place, at, length, looping).unwrap_or(0)
+}
+
+/// [`key_the_channel`] on one lane; `None` for a lane the channel does not have.
+pub fn key_the_lane(channel: &mut Channel, lane: super::clip::Lane, at: f32, length: f32, looping: bool) -> Option<usize> {
     let at = at.clamp(0.0, length);
-    let keys = channel.keys_mut();
+    let keys = channel.lane_mut(lane)?;
     // A track holds one key at a time; keying where one stands picks that one.
     if let Some(had) = keys.iter().position(|key| (key.at - at).abs() < super::clip::SAME_TIME) {
-        return had;
+        return Some(had);
     }
 
     let to = sample_key(keys, at, length, looping).unwrap_or([Axis::Free; 3]);
     let ease = keys.last().map_or(Interpolation::Spline, |key| key.ease);
     keys.push(Key { at, to, ease, space: None });
     keys.sort_by(|a, b| a.at.total_cmp(&b.at));
-    keys.iter().position(|key| key.at == at).unwrap_or(0)
+    keys.iter().position(|key| key.at == at)
 }
 
 /// How many meters one of `unit` is on this body.
@@ -774,6 +779,7 @@ pub fn track_targets(clip: &Clip, time: f32, skeleton: &Skeleton, pose: &Pose, f
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrackHandle {
     pub track: usize,
+    pub lane: super::clip::Lane,
     /// On the track's own clock, so a foot-timed track's key is found by its own time.
     pub time: f32,
     pub at: Vec3,
@@ -792,9 +798,9 @@ pub enum HandleKind {
     Turn { frame: Quat, now: Quat },
 }
 
-/// [`TrackHandle`]s for `clip` at `time`. `before` is the pose beneath the clip and `after` the
-/// pose once it is applied; `weapon` is where the weapon is once it is applied. Prop bones and
-/// weights have none.
+/// [`TrackHandle`]s for `clip` at `time`, one per lane. `before` is the pose beneath the clip and
+/// `after` the pose once it is applied; `weapon` is where the weapon is once it is applied. Prop
+/// bones and weights have none.
 #[allow(clippy::too_many_arguments)]
 pub fn track_handles(
     clip: &Clip,
@@ -873,7 +879,43 @@ pub fn track_handles(
             Channel::Weight { .. } | Channel::PropBone { .. } | Channel::PropBoneOffset { .. } => None,
         };
         if let Some((kind, at)) = kind_and_place {
-            handles.push(TrackHandle { track: index, time, at, kind, short_of });
+            handles.push(TrackHandle { track: index, lane: Lane::Place, time, at, kind, short_of });
+        }
+
+        // The tip or the weapon as the clip left it, and its rotation at rest in the body's frame.
+        let turned = match &track.channel {
+            Channel::Effector { chain, .. } => (|| {
+                let tip = skeleton.index_of(skeleton.anatomy().limb(chain.key())?.chain.tip?)?;
+                let posed = skeleton.posed_bone(after, &frames.body, tip);
+                let natural = skeleton.posed_bone(&Pose::rest(), &Transform::IDENTITY, tip).rotation;
+                Some((posed.head, posed.rotation, natural))
+            })(),
+            Channel::Weapon { .. } => weapon.map(|placed| (placed.translation, placed.rotation, Quat::IDENTITY)),
+            _ => None,
+        };
+        if let (Some(lane), Some((at, current, natural))) = (track.channel.turn(), turned) {
+            let space = lane
+                .keys
+                .iter()
+                .find(|key| (key.at - time).abs() < KEY_ON_THE_PLAYHEAD)
+                .and_then(|key| key.space)
+                .unwrap_or(track.space);
+            // `frame * now` is what a ring turns: the tip without its rest turn when replacing, so a
+            // key's angles are about the space's axes, and the tip itself when composing.
+            let kind = match lane.combine {
+                Combine::Replace => frames.of_on(space, skeleton, before).map(|frame| {
+                    let now = frame.rotation.inverse() * current * natural.inverse();
+                    HandleKind::Turn { frame: frame.rotation, now }
+                }),
+                Combine::Compose => {
+                    let now = sample_turn(&lane.keys, time, length, looping, |key| Some(quat_from_euler(angles_onto(key.to))))
+                        .unwrap_or(Quat::IDENTITY);
+                    Some(HandleKind::Turn { frame: current * now.inverse(), now })
+                }
+            };
+            if let Some(kind) = kind {
+                handles.push(TrackHandle { track: index, lane: Lane::Turn, time, at, kind, short_of: None });
+            }
         }
     }
     handles
@@ -1654,6 +1696,36 @@ mod tests {
 
         let near = shoulder + Vec3::new(0.0, -0.2, -0.3);
         assert_eq!(handle_for(near).short_of, None, "a target in reach was marked");
+    }
+
+    /// Fails if a ring's reading of a replacing turn is not the key's own angles: a free axis would
+    /// then key a different turn from the one shown, and a drag would jump.
+    #[test]
+    fn a_turn_handle_reads_back_the_keyed_angles() {
+        let rig = default_humanoid().clone();
+        let ground = |_: Vec3| 0.0;
+        let frames = Frames::standing(Transform::IDENTITY, Transform::IDENTITY, &ground);
+        let angles = [0.3, -0.4, 0.2];
+        let turn = super::super::clip::Turn::of(Combine::Replace, vec![Key::all(0.0, angles, Interpolation::Linear)]);
+        let track = |channel| Track { space: Space::Body, ..Track::of(channel) };
+        let clip = Clip {
+            length: 1.0,
+            tracks: vec![
+                track(Channel::Effector { chain: ChainRef::RIGHT_ARM, pole: None, keys: vec![], turn: turn.clone() }),
+                track(Channel::Weapon { keys: vec![], turn }),
+            ],
+            ..Clip::default()
+        };
+        let mut after = Pose::rest();
+        apply(&clip, 0.0, &rig, &mut after, &frames, None);
+        let weapon = Transform::from_rotation(quat_from_euler(Vec3::from_array(angles)));
+        let handles = track_handles(&clip, 0.0, &rig, &Pose::rest(), &after, &frames, Some(weapon));
+        let wanted = quat_from_euler(Vec3::from_array(angles));
+        for track in [0, 1] {
+            let handle = handles.iter().find(|handle| handle.track == track && handle.lane == Lane::Turn).expect("a turn handle");
+            let HandleKind::Turn { now, .. } = handle.kind else { panic!("a turn lane's handle is a ring") };
+            assert!(now.angle_between(wanted) < 1e-4, "track {track}: {now} is not {wanted}");
+        }
     }
 
     /// Re-solving onto an unchanged tip rewrites the roll, so a silent clip

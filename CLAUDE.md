@@ -1805,14 +1805,17 @@ animator would pose it (`FigureBeneath`), and a taunt can be previewed
 **Moving**: at its speed, turning no faster than it allows after an aim swept
 side to side.
 
-**The key under the playhead on the picked track has handles in the viewport**
+**The keys under the playhead on the picked track have handles in the viewport**
 ([`src/anim/handles.rs`](src/anim/handles.rs)): arrows along its space's axes on
-a point track (effector, look-at, weapon, root), rings about the bone's or
-weapon's own axes on a rotation track. Picking one key takes the playhead to it.
-What a drag means is `play::track_handles`, worked out as the figure is posed
-(`FigureHandles`): a unit on axis `k` moves the point `scale` meters along the
-frame's axis `k` whether the track replaces or composes, and a turn is
-`frame * now`. A ring writes all three angles. Prop bones and weights have none.
+a point lane (effector, look-at, weapon, root), rings on a rotation track's bone and on a turn
+lane's hand or weapon, both at once on a track keyed in both lanes. Picking one key takes the
+playhead to it. What a drag means is `play::track_handles`, a handle per lane, worked out as the
+figure is posed (`FigureHandles`): a unit on axis `k` moves the point `scale` meters along the
+frame's axis `k` whether the track replaces or composes, and a turn is `frame * now`. A ring
+writes all three angles. Prop bones and weights have none. **A key is addressed by its lane**
+(`KeyAt { track, lane, key }`, `clip::Lane`): an effector or weapon track is two rows on the
+strip, Position and Rotation, under one header, and selection, drags, Set Key, the key menu and
+the Inspector each work on one lane.
 **A right click on the strip's lanes** is a menu
 ([`src/anim/key_menu.rs`](src/anim/key_menu.rs)): Add Key and Paste on an empty
 spot, Duplicate (the next free grid step), Copy, Paste and Delete on a key, each

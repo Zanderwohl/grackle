@@ -21,8 +21,8 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
 use crate::common::app_mode::AppMode;
-use crate::common::skeleton::clip::Clip;
-use crate::common::skeleton::play::{key_the_channel, Layer, LayerClaims, Playing, Regions};
+use crate::common::skeleton::clip::{Clip, Lane};
+use crate::common::skeleton::play::{key_the_lane, Layer, LayerClaims, Playing, Regions};
 use crate::common::skeleton::state::AnimationState;
 use crate::common::taunt::{TauntSpec, TauntTurning};
 use crate::prop::document::PropEditor;
@@ -52,6 +52,8 @@ pub struct AnimEditor {
     pub selected: Option<String>,
     /// Separate from the key selection, so a track with no keys can still be picked.
     pub track: Option<usize>,
+    /// Which of the picked track's lanes Set Key keys when nothing is selected.
+    pub lane: Lane,
     /// The exception, so `Default` snaps. Alt during a drag does the same for one drag.
     pub free_drag: bool,
     /// Preview a blended state's whole blend at this heading. Radians; `None` is the edited variant
@@ -410,7 +412,7 @@ fn timeline_input(
                     let from_time = clip
                         .tracks
                         .get(hit.track)
-                        .and_then(|track| track.channel.keys().get(hit.key))
+                        .and_then(|track| track.channel.lane(hit.lane).get(hit.key))
                         .map_or(0.0, |key| key.at);
                     grab.0 = Some(Grab::Keys {
                         from_x: at.x,
@@ -481,8 +483,8 @@ fn timeline_input(
 }
 
 /// `None` for an empty selection means "no opinion", so a track picked by its header stays picked.
-pub fn track_of_the_selection(selection: &TimelineSelection) -> Option<usize> {
-    selection.0.iter().next().map(|picked| picked.track)
+pub fn track_of_the_selection(selection: &TimelineSelection) -> Option<(usize, Lane)> {
+    selection.0.iter().next().map(|picked| (picked.track, picked.lane))
 }
 
 /// What a left press on the strip takes hold of.
@@ -525,9 +527,10 @@ fn follow_the_key_selection(
     if !selection.is_changed() {
         return;
     }
-    if let Some(track) = track_of_the_selection(&selection) {
-        if anim.track != Some(track) {
+    if let Some((track, lane)) = track_of_the_selection(&selection) {
+        if anim.track != Some(track) || anim.lane != lane {
             anim.track = Some(track);
+            anim.lane = lane;
         }
     }
     // Read from the document, not `ShownClip`, which a drag this frame has already left behind.
@@ -547,7 +550,7 @@ pub fn time_of_the_one_key(selection: &TimelineSelection, clip: Option<&Clip>) -
     if track.timing.foot().is_some() {
         return None;
     }
-    track.channel.keys().get(picked.key).map(|key| key.at)
+    track.channel.lane(picked.lane).get(picked.key).map(|key| key.at)
 }
 
 /// Not while egui wants the keyboard, which `Actions` already knows: a space typed into the note is
@@ -664,10 +667,11 @@ fn dragged_tracks(clip: &Clip, selection: &TimelineSelection) -> Vec<DraggedTrac
         let Some(track) = clip.tracks.get(picked.track) else {
             continue;
         };
-        match tracks.iter_mut().find(|held| held.track == picked.track) {
+        match tracks.iter_mut().find(|held| held.track == picked.track && held.lane == picked.lane) {
             Some(held) => held.held.push(picked.key),
             None => tracks.push(DraggedTrack {
                 track: picked.track,
+                lane: picked.lane,
                 original: track.channel.clone(),
                 held: vec![picked.key],
             }),
@@ -703,13 +707,12 @@ fn nudge_the_selection(
                 continue;
             };
             // From the original every frame: an accumulated drag drifts on every clamp and cannot come back to
-            // where it started.
-            track.channel = dragged.original.clone();
-            for key in track.channel.nudge(&dragged.held, by, length) {
-                landed.insert(KeyAt {
-                    track: dragged.track,
-                    key,
-                });
+            // where it started. Only the dragged lane is put back, since both lanes of a track may be
+            // dragged together.
+            let Some(keys) = track.channel.lane_mut(dragged.lane) else { continue };
+            *keys = dragged.original.lane(dragged.lane).to_vec();
+            for key in track.channel.nudge(dragged.lane, &dragged.held, by, length) {
+                landed.insert(KeyAt { track: dragged.track, lane: dragged.lane, key });
             }
         }
     });
@@ -736,6 +739,7 @@ fn edit_keys(
 
     let time = cursor.time;
     let picked_track = anim.track;
+    let picked_lane = anim.lane;
     let mut picked = std::mem::take(&mut selection.0);
 
     // One step per press, opened and closed here, since a keypress is not an ongoing gesture.
@@ -744,34 +748,33 @@ fn edit_keys(
     let selection = &mut picked;
 
     if removing {
-        // Back to front per track, so one removal cannot shift another's index.
-        for track in 0..clip.tracks.len() {
-            let doomed: Vec<usize> = selection
-                .iter()
-                .filter(|picked| picked.track == track)
-                .map(|picked| picked.key)
-                .collect();
-            if !doomed.is_empty() {
-                clip.tracks[track].channel.remove_keys(&doomed);
-            }
-        }
+        key_menu::delete(clip, selection);
         selection.clear();
     } else {
-        // On every track the selection touches, else the picked track, else all tracks.
-        let tracks: Vec<usize> = match (selection.is_empty(), picked_track) {
-            (true, Some(track)) if track < clip.tracks.len() => vec![track],
-            (true, _) => (0..clip.tracks.len()).collect(),
+        // On every lane the selection touches, else the picked track's picked lane, else every
+        // track's place.
+        let lanes: Vec<(usize, Lane)> = match (selection.is_empty(), picked_track) {
+            (true, Some(track)) if track < clip.tracks.len() => {
+                // A lane picked on another track may be one this track lacks.
+                let lane = match clip.tracks[track].channel.lanes().contains(&picked_lane) {
+                    true => picked_lane,
+                    false => Lane::Place,
+                };
+                vec![(track, lane)]
+            }
+            (true, _) => (0..clip.tracks.len()).map(|track| (track, Lane::Place)).collect(),
             (false, _) => {
-                let mut tracks: Vec<usize> = selection.iter().map(|picked| picked.track).collect();
-                tracks.dedup();
-                tracks
+                let mut lanes: Vec<(usize, Lane)> = selection.iter().map(|picked| (picked.track, picked.lane)).collect();
+                lanes.dedup();
+                lanes
             }
         };
         let mut landed = std::collections::BTreeSet::new();
-        for track in tracks {
+        for (track, lane) in lanes {
             let Some(spec) = clip.tracks.get_mut(track) else { continue };
-            let key = key_the_channel(&mut spec.channel, time, length, looping);
-            landed.insert(KeyAt { track, key });
+            if let Some(key) = key_the_lane(&mut spec.channel, lane, time, length, looping) {
+                landed.insert(KeyAt { track, lane, key });
+            }
         }
         *selection = landed;
     }
@@ -1236,7 +1239,7 @@ mod tests {
         };
         let row = view.rect.min.y + timeline::row_top(0) + timeline::ROW_HEIGHT / 2.0;
         let key_x = view.x_of(0.5);
-        assert_eq!(pressed_on(&view, Some(&clip), 0.5, Vec2::new(key_x, row)), Some(Pressed::Key(KeyAt { track: 0, key: 0 })));
+        assert_eq!(pressed_on(&view, Some(&clip), 0.5, Vec2::new(key_x, row)), Some(Pressed::Key(KeyAt { track: 0, lane: Lane::Place, key: 0 })));
         let beside = key_x + timeline::grab_radius() * 0.5 + 8.0;
         let playhead = view.time_at(beside);
         assert_eq!(pressed_on(&view, Some(&clip), playhead, Vec2::new(beside, row)), Some(Pressed::Playhead));
@@ -1348,6 +1351,7 @@ mod tests {
             source: ClipSource::Prop,
             selected: Some("fire".into()),
             track: None,
+            lane: Lane::Place,
             free_drag: false,
             blend_preview: None,
             underlay: None,
@@ -1368,6 +1372,7 @@ mod tests {
         let clip = editor.doc().animations.get("fire").unwrap();
         vec![DraggedTrack {
             track: 0,
+            lane: Lane::Place,
             original: clip.tracks[0].channel.clone(),
             held: keys.to_vec(),
         }]
@@ -1491,9 +1496,9 @@ mod tests {
     fn the_key_selection_names_its_track_or_says_nothing() {
         let mut selection = TimelineSelection::default();
         assert_eq!(track_of_the_selection(&selection), None);
-        selection.0.insert(KeyAt { track: 2, key: 1 });
-        selection.0.insert(KeyAt { track: 3, key: 0 });
-        assert_eq!(track_of_the_selection(&selection), Some(2));
+        selection.0.insert(KeyAt { track: 2, lane: Lane::Place, key: 1 });
+        selection.0.insert(KeyAt { track: 3, lane: Lane::Place, key: 0 });
+        assert_eq!(track_of_the_selection(&selection), Some((2, Lane::Place)));
     }
 
     #[test]
@@ -1541,7 +1546,7 @@ mod tests {
     fn one_drag_is_one_undo_step() {
         let (mut editor, anim) = editor_with_a_clip(&[0.0, 0.5]);
         let mut selection = TimelineSelection::default();
-        selection.0.insert(KeyAt { track: 0, key: 0 });
+        selection.0.insert(KeyAt { track: 0, lane: Lane::Place, key: 0 });
         let tracks = holding(&editor, &[0]);
 
         let mut last = None;
@@ -1575,7 +1580,7 @@ mod tests {
         let before = times(&editor);
 
         let mut selection = TimelineSelection::default();
-        selection.0.insert(KeyAt { track: 0, key: 1 });
+        selection.0.insert(KeyAt { track: 0, lane: Lane::Place, key: 1 });
         let tracks = holding(&editor, &[1]);
 
         let mut last = None;
@@ -1601,7 +1606,7 @@ mod tests {
     fn the_selection_follows_a_key_across_its_neighbor() {
         let (mut editor, anim) = editor_with_a_clip(&[0.1, 0.4, 0.9]);
         let mut selection = TimelineSelection::default();
-        selection.0.insert(KeyAt { track: 0, key: 0 });
+        selection.0.insert(KeyAt { track: 0, lane: Lane::Place, key: 0 });
         let tracks = holding(&editor, &[0]);
 
         nudge_the_selection(
@@ -1618,7 +1623,7 @@ mod tests {
         assert_eq!(times(&editor), vec![0.4, 0.6, 0.9]);
         assert_eq!(
             selection.0.iter().copied().collect::<Vec<_>>(),
-            vec![KeyAt { track: 0, key: 1 }],
+            vec![KeyAt { track: 0, lane: Lane::Place, key: 1 }],
             "the selection did not follow the key it was holding",
         );
     }
@@ -1633,7 +1638,7 @@ mod tests {
     fn a_key_held_still_writes_nothing() {
         let (mut editor, anim) = editor_with_a_clip(&[0.0, 0.5]);
         let mut selection = TimelineSelection::default();
-        selection.0.insert(KeyAt { track: 0, key: 0 });
+        selection.0.insert(KeyAt { track: 0, lane: Lane::Place, key: 0 });
         let tracks = holding(&editor, &[0]);
         let mut clips = body::BodyClips::default();
         let mut last = None;

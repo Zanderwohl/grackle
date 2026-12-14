@@ -16,7 +16,7 @@
 use bevy::ecs::system::RunSystemOnce;
 use bevy::prelude::*;
 
-use crate::common::skeleton::clip::Clip;
+use crate::common::skeleton::clip::{Clip, Lane};
 
 pub const RULER_HEIGHT: f32 = 20.0;
 pub const ROW_HEIGHT: f32 = 22.0;
@@ -134,6 +134,7 @@ pub struct TimelineCursor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct KeyAt {
     pub track: usize,
+    pub lane: Lane,
     pub key: usize,
 }
 
@@ -146,7 +147,8 @@ pub struct DraggedTrack {
     /// The channel as the drag began. Every frame recomputes from this; accumulating drifts on every
     /// clamp and re-sort.
     pub original: crate::common::skeleton::clip::Channel,
-    /// Indices into `original`.
+    pub lane: Lane,
+    /// Indices into `original`'s lane.
     pub held: Vec<usize>,
 }
 
@@ -457,6 +459,24 @@ pub fn row_at(view: &TimelineView, y: f32) -> Option<usize> {
     (local >= 0.0).then(|| (local / ROW_HEIGHT) as usize)
 }
 
+/// The strip's rows, top to bottom: a row per lane, each track's lanes together.
+pub fn rows(clip: &Clip) -> impl Iterator<Item = (usize, Lane)> + '_ {
+    clip.tracks
+        .iter()
+        .enumerate()
+        .flat_map(|(track, spec)| spec.channel.lanes().iter().map(move |lane| (track, *lane)))
+}
+
+/// The row a track's lane is drawn on.
+pub fn row_of(clip: &Clip, track: usize, lane: Lane) -> Option<usize> {
+    rows(clip).position(|row| row == (track, lane))
+}
+
+/// The track and lane drawn at `y`.
+pub fn lane_at(view: &TimelineView, clip: &Clip, y: f32) -> Option<(usize, Lane)> {
+    rows(clip).nth(row_at(view, y)?)
+}
+
 /// The ruler scrubs and the lanes select; a click on an empty lane starts a band.
 pub fn over_ruler(view: &TimelineView, at: Vec2) -> bool {
     view.rect.contains(at) && at.y < view.rect.min.y + RULER_HEIGHT && at.x >= view.lanes_left()
@@ -464,28 +484,26 @@ pub fn over_ruler(view: &TimelineView, at: Vec2) -> bool {
 
 /// Geometric, from the same `x_of` the layout uses, and testable without a renderer.
 pub fn key_at(view: &TimelineView, clip: &Clip, at: Vec2) -> Option<KeyAt> {
-    let track = row_at(view, at.y)?;
-    let channel = &clip.tracks.get(track)?.channel;
-
-    channel
-        .key_times()
-        .into_iter()
-        .enumerate()
-        .find(|(_, time)| (view.x_of(*time) - at.x).abs() <= KEY_SIZE)
-        .map(|(key, _)| KeyAt { track, key })
+    let (track, lane) = lane_at(view, clip, at.y)?;
+    clip.tracks[track]
+        .channel
+        .lane(lane)
+        .iter()
+        .position(|key| (view.x_of(key.at) - at.x).abs() <= KEY_SIZE)
+        .map(|key| KeyAt { track, lane, key })
 }
 
 pub fn keys_within(view: &TimelineView, clip: &Clip, band: Rect) -> Vec<KeyAt> {
     let mut found = Vec::new();
-    for (track, spec) in clip.tracks.iter().enumerate() {
-        let top = view.rect.min.y + row_top(track);
+    for (slot, (track, lane)) in rows(clip).enumerate() {
+        let top = view.rect.min.y + row_top(slot);
         if top + ROW_HEIGHT < band.min.y || top > band.max.y {
             continue;
         }
-        for (key, time) in spec.channel.key_times().into_iter().enumerate() {
-            let x = view.x_of(time);
+        for (key, spec) in clip.tracks[track].channel.lane(lane).iter().enumerate() {
+            let x = view.x_of(spec.at);
             if x >= band.min.x && x <= band.max.x {
-                found.push(KeyAt { track, key });
+                found.push(KeyAt { track, lane, key });
             }
         }
     }
@@ -560,10 +578,11 @@ pub fn lay_out_the_timeline(
 
     let clip = clip.as_deref().and_then(|shown| shown.0.as_ref());
     let tracks = clip.map_or(0, |clip| clip.tracks.len());
+    let row_count = clip.map_or(0, |clip| rows(clip).count());
     let keys: usize = clip.map_or(0, |clip| {
         clip.tracks.iter().map(|track| track.channel.key_count()).sum()
     });
-    reserve(&mut commands, camera, root, &mut pools, tracks, keys);
+    reserve(&mut commands, camera, root, &mut pools, row_count, keys);
 
     let rect = view.rect;
     place(&mut nodes, root, |node| {
@@ -678,30 +697,35 @@ pub fn lay_out_the_timeline(
         .filter(|track| *track < tracks);
     if let Some(header) = pools.picked_row {
         place(&mut nodes, header, |node| {
-            match picked_track {
-                Some(track) => {
+            let spans = picked_track.zip(clip).and_then(|(track, clip)| {
+                Some((row_of(clip, track, Lane::Place)?, clip.tracks[track].channel.lanes().len()))
+            });
+            match spans {
+                Some((first, count)) => {
                     node.display = Display::Flex;
                     node.left = Val::Px(0.0);
-                    node.top = Val::Px(row_top(track));
+                    node.top = Val::Px(row_top(first));
                     node.width = Val::Px((lanes - 1.0).max(0.0));
-                    node.height = Val::Px(ROW_HEIGHT);
+                    node.height = Val::Px(ROW_HEIGHT * count as f32);
                 }
                 None => node.display = Display::None,
             }
         });
     }
     let mut key_slot = 0;
+    let mut shown_rows = clip.map(rows);
     for slot in 0..pools.rows.len() {
         let stripe = pools.rows[slot];
-        let Some(track) = clip.and_then(|clip| clip.tracks.get(slot)) else {
+        let Some((index, lane)) = shown_rows.as_mut().and_then(|rows| rows.next()) else {
             place(&mut nodes, stripe, |node| {
                 node.display = Display::None;
             });
             continue;
         };
+        let Some(track) = clip.map(|clip| &clip.tracks[index]) else { continue };
 
         let top = row_top(slot);
-        let picked = picked_track == Some(slot);
+        let picked = picked_track == Some(index);
         if let Ok(mut color) = colors.get_mut(stripe) {
             let wanted = match picked {
                 true => paint::ROW_PICKED_LANE,
@@ -712,15 +736,15 @@ pub fn lay_out_the_timeline(
             }
         }
         place(&mut nodes, stripe, |node| {
-            // Every other row, and the picked one.
-            node.display = if slot % 2 == 1 || picked { Display::Flex } else { Display::None };
+            // Every other track, so a track's lanes read as one band, and the picked one.
+            node.display = if index % 2 == 1 || picked { Display::Flex } else { Display::None };
             node.position_type = PositionType::Absolute;
             node.left = Val::Px(0.0);
             node.top = Val::Px(top);
             node.width = Val::Px(rect.width());
             node.height = Val::Px(ROW_HEIGHT);
         });
-        for (index, at) in track.channel.keys().iter().map(|key| key.at).enumerate() {
+        for (key_index, at) in track.channel.lane(lane).iter().map(|key| key.at).enumerate() {
             let Some(key) = pools.keys.get(key_slot).copied() else {
                 break;
             };
@@ -729,10 +753,7 @@ pub fn lay_out_the_timeline(
 
             // Lit rather than outlined: an outline on a nine-pixel mark reads as a smudge.
             let picked = selection.as_deref().is_some_and(|picked| {
-                picked.0.contains(&KeyAt {
-                    track: slot,
-                    key: index,
-                })
+                picked.0.contains(&KeyAt { track: index, lane, key: key_index })
             });
             if let Ok(mut color) = colors.get_mut(key) {
                 let wanted = match (picked, track.enabled) {
@@ -1222,5 +1243,33 @@ mod tests {
         assert_eq!(format_time(2.0, 1.0), "2");
         assert_eq!(format_time(0.25, 0.05), "0.25");
         assert_eq!(format_time(0.125, 0.005), "0.125");
+    }
+
+    /// Fails if a turn lane's keys are found on the place row, or a track below a two-lane track is
+    /// read a row off.
+    #[test]
+    fn a_track_with_a_turn_lane_takes_two_rows() {
+        let key = |at: f32| Key::all(at, [0.0; 3], Interpolation::Linear);
+        let clip = Clip {
+            length: 1.0,
+            tracks: vec![
+                Track::of(Channel::Weapon {
+                    keys: vec![key(0.25)],
+                    turn: crate::common::skeleton::clip::Turn::of(Combine::Replace, vec![key(0.5)]),
+                }),
+                Track::of(Channel::Root { keys: vec![key(0.75)] }),
+            ],
+            ..Clip::default()
+        };
+        assert_eq!(rows(&clip).collect::<Vec<_>>(), vec![(0, Lane::Place), (0, Lane::Turn), (1, Lane::Place)]);
+        assert_eq!(row_of(&clip, 1, Lane::Place), Some(2));
+
+        let view = TimelineView { rect: Rect::new(0.0, 0.0, 800.0, 200.0), ..TimelineView::default() };
+        let at = |time: f32, row: usize| Vec2::new(view.x_of(time), row_top(row) + ROW_HEIGHT / 2.0);
+        assert_eq!(key_at(&view, &clip, at(0.5, 1)), Some(KeyAt { track: 0, lane: Lane::Turn, key: 0 }));
+        assert_eq!(key_at(&view, &clip, at(0.5, 0)), None, "the turn's key is not on the place row");
+        assert_eq!(key_at(&view, &clip, at(0.75, 2)), Some(KeyAt { track: 1, lane: Lane::Place, key: 0 }));
+        let band = keys_within(&view, &clip, Rect::from_corners(at(0.0, 0), at(1.0, 1)));
+        assert_eq!(band.len(), 2, "both of the weapon's lanes, not the root");
     }
 }

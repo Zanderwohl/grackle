@@ -1,6 +1,6 @@
-//! Arrows and rings on the key under the playhead, for the picked track: an arrow moves a point
-//! track's target along one axis of its space, a ring turns a rotation track's bone or weapon about
-//! one of its own axes. A drag writes the key from the values it had when grabbed, so it never
+//! Arrows and rings on the keys under the playhead, for the picked track: an arrow moves a point
+//! track's target along one axis of its space, a ring turns a bone, a hand or the weapon about one
+//! of its axes. A track with a place and a turn keyed there shows both. A drag writes the key from the values it had when grabbed, so it never
 //! compounds, and is one undo step.
 //!
 //! The [`TrackHandle`]s come from posing the figure (`prop::figure::FigureReadings`), so a handle
@@ -12,7 +12,7 @@ use crate::anim::body::BodyClips;
 use crate::anim::timeline::{ShownClip, TimelineCursor};
 use crate::anim::{edit_selected, AnimEditor};
 use crate::common::rotation::euler_from_quat;
-use crate::common::skeleton::clip::{Axis, Combine, Key};
+use crate::common::skeleton::clip::{Axis, Combine, Key, Lane};
 use crate::common::skeleton::play::{HandleKind, TrackHandle, KEY_ON_THE_PLAYHEAD};
 use crate::editor::input::CurrentMouseInput;
 use crate::prop::document::PropEditor;
@@ -37,10 +37,11 @@ const STEEPEST_GRAZE: f32 = 0.1;
 #[derive(Default, Reflect, GizmoConfigGroup)]
 pub struct KeyHandleGizmos;
 
+/// An axis of one lane's handle; whether it moves or turns is the handle's kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Grip {
-    Move(usize),
-    Turn(usize),
+struct Grip {
+    lane: Lane,
+    axis: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -105,15 +106,24 @@ fn on_the_ring(ray: Ray3d, center: Vec3, axis: Vec3, radius: f32) -> Option<(f32
     Some((offset.dot(b).atan2(offset.dot(a)), (offset.length() - radius).abs()))
 }
 
-fn nearest(ray: Ray3d, anchor: Vec3, axes: [Vec3; 3], turning: bool, reach: f32) -> Option<Grip> {
-    let candidates: Vec<(Grip, f32)> = match turning {
-        false => (0..3).map(|axis| (Grip::Move(axis), ray_point_distance(&ray, anchor + axes[axis] * reach))).collect(),
-        true => (0..3)
-            .filter_map(|axis| on_the_ring(ray, anchor, axes[axis], reach * RING).map(|(_, off)| (Grip::Turn(axis), off)))
-            .collect(),
-    };
-    candidates
-        .into_iter()
+fn turning(handle: &TrackHandle) -> bool {
+    matches!(handle.kind, HandleKind::Turn { .. })
+}
+
+/// The axis nearest the pointer, over every lane's handle.
+fn nearest(ray: Ray3d, shown: &[Shown], reach: f32) -> Option<Grip> {
+    shown
+        .iter()
+        .flat_map(|shown| {
+            (0..3).filter_map(move |axis| {
+                let grip = Grip { lane: shown.lane, axis };
+                let distance = match turning(&shown.handle) {
+                    false => ray_point_distance(&ray, shown.anchor + shown.axes[axis] * reach),
+                    true => on_the_ring(ray, shown.anchor, shown.axes[axis], reach * RING)?.1,
+                };
+                Some((grip, distance))
+            })
+        })
         .filter(|(_, distance)| *distance < reach * PICK)
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(grip, _)| grip)
@@ -135,37 +145,65 @@ fn moved_axis(from: Axis, already: f32, by: f32, combine: Combine) -> Axis {
 /// The grabbed key as the pointer now drags it.
 fn dragged(held: &Held, ray: Ray3d) -> Option<Key> {
     let mut key = held.from;
-    match (held.grip, held.handle.kind) {
-        (Grip::Move(axis), HandleKind::Move { scale, local, .. }) => {
+    let axis = held.grip.axis;
+    match held.handle.kind {
+        HandleKind::Move { scale, local, .. } => {
             let along = closest_param_on_axis(ray, held.anchor, held.axis)?;
             let by = (along - held.grabbed_at) / scale;
             key.to[axis] = moved_axis(held.from.to[axis], local[axis], by, held.combine);
         }
-        (Grip::Turn(_), HandleKind::Turn { frame, now }) => {
+        HandleKind::Turn { frame, now } => {
             let (angle, _) = on_the_ring(ray, held.anchor, held.axis, held.reach * RING)?;
             let about = held.figure.inverse() * held.axis;
             let turn = Quat::from_axis_angle(about, angle - held.grabbed_at);
             let turned = frame.inverse() * turn * frame * now;
             key.to = euler_from_quat(turned).to_array().map(Axis::Value);
         }
-        _ => return None,
     }
     Some(key)
 }
 
-fn under_the_playhead(
-    anim: &AnimEditor,
-    shown: &ShownClip,
-    handles: &FigureReadings,
-) -> Option<(usize, usize, TrackHandle, Combine)> {
+/// One lane's handle, with a key on the playhead to write.
+#[derive(Clone, Copy, Debug)]
+struct Found {
+    lane: Lane,
+    key: usize,
+    handle: TrackHandle,
+    combine: Combine,
+}
+
+/// A found handle as drawn this frame.
+struct Shown {
+    lane: Lane,
+    anchor: Vec3,
+    axes: [Vec3; 3],
+    handle: TrackHandle,
+}
+
+fn under_the_playhead(anim: &AnimEditor, shown: &ShownClip, handles: &FigureReadings) -> Option<(usize, Vec<Found>)> {
     if anim.blend_preview.is_some() {
         return None;
     }
     let track = anim.track?;
     let spec = shown.0.as_ref()?.tracks.get(track)?;
-    let handle = *handles.handles.iter().find(|handle| handle.track == track)?;
-    let key = spec.channel.keys().iter().position(|key| (key.at - handle.time).abs() < KEY_ON_THE_PLAYHEAD)?;
-    Some((track, key, handle, spec.combine))
+    let found: Vec<Found> = handles
+        .handles
+        .iter()
+        .filter(|handle| handle.track == track)
+        .filter_map(|handle| {
+            let key = spec.channel.lane(handle.lane).iter().position(|key| (key.at - handle.time).abs() < KEY_ON_THE_PLAYHEAD)?;
+            let combine = match handle.lane {
+                Lane::Place => spec.combine,
+                Lane::Turn => spec.channel.turn()?.combine,
+            };
+            Some(Found { lane: handle.lane, key, handle: *handle, combine })
+        })
+        .collect();
+    (!found.is_empty()).then_some((track, found))
+}
+
+fn key_in(shown: &ShownClip, track: usize, lane: Lane, key: usize) -> Option<Key> {
+    shown.0.as_ref()?.tracks.get(track)?.channel.lane(lane).get(key).copied()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -184,7 +222,9 @@ pub fn drag_the_key_handles(
     let found = under_the_playhead(&anim, &shown, &handles).zip(figures.iter().next().copied());
     let let_go = mouse.released == Some(MouseButton::Left) || mouse.pressed != Some(MouseButton::Left);
     let lost = match (&grab.held, &found) {
-        (Some(held), Some(((track, key, ..), _))) => held.track != *track || held.key != *key,
+        (Some(held), Some(((track, found), _))) => {
+            *track != held.track || !found.iter().any(|found| found.lane == held.grip.lane && found.key == held.key)
+        }
         (Some(_), None) => true,
         (None, _) => false,
     };
@@ -192,7 +232,7 @@ pub fn drag_the_key_handles(
         editor.end_gesture();
         clips.end_gesture();
     }
-    let Some(((track, key, handle, combine), figure)) = found else {
+    let Some(((track, found), figure)) = found else {
         if grab.hovered {
             grab.hovered = false;
         }
@@ -200,22 +240,28 @@ pub fn drag_the_key_handles(
     };
 
     let (_, figure_turn, _) = figure.to_scale_rotation_translation();
-    let anchor = figure.transform_point(handle.at);
-    let turning = matches!(handle.kind, HandleKind::Turn { .. });
+    let mut drawn: Vec<Shown> = found
+        .iter()
+        .map(|found| Shown {
+            lane: found.lane,
+            anchor: figure.transform_point(found.handle.at),
+            axes: axes(&found.handle, figure_turn),
+            handle: found.handle,
+        })
+        .collect();
     if let Some(ray) = mouse.world_pos
         && grab.held.is_none()
     {
-        let reach = ((anchor - ray.origin).length() * REACH).clamp(LEAST_REACH, MOST_REACH);
+        let reach = ((drawn[0].anchor - ray.origin).length() * REACH).clamp(LEAST_REACH, MOST_REACH);
         if (grab.reach - reach).abs() > 1e-4 {
             grab.reach = reach;
         }
     }
     let reach = grab.held.as_ref().map_or(grab.reach, |held| held.reach);
-    let axes = axes(&handle, figure_turn);
 
     let under = match &grab.held {
         Some(_) => None,
-        None => mouse.world_pos.and_then(|ray| nearest(ray, anchor, axes, turning, reach)),
+        None => mouse.world_pos.and_then(|ray| nearest(ray, &drawn, reach)),
     };
     if grab.hovered != under.is_some() {
         grab.hovered = under.is_some();
@@ -224,30 +270,47 @@ pub fn drag_the_key_handles(
     if let (Some(ray), Some(grip)) = (mouse.world_pos, under)
         && mouse.just_pressed
         && mouse.pressed == Some(MouseButton::Left)
-        && let Some(from) = shown.0.as_ref().and_then(|clip| clip.tracks.get(track)?.channel.keys().get(key).copied())
+        && let Some(found) = found.iter().find(|found| found.lane == grip.lane)
+        && let Some(shown_lane) = drawn.iter().find(|shown| shown.lane == grip.lane)
+        && let Some(from) = key_in(&shown, track, grip.lane, found.key)
     {
-        let axis = match grip {
-            Grip::Move(index) | Grip::Turn(index) => axes[index],
-        };
-        let grabbed_at = match grip {
-            Grip::Move(_) => closest_param_on_axis(ray, anchor, axis),
-            Grip::Turn(_) => on_the_ring(ray, anchor, axis, reach * RING).map(|(angle, _)| angle),
+        let (anchor, axis) = (shown_lane.anchor, shown_lane.axes[grip.axis]);
+        let grabbed_at = match turning(&found.handle) {
+            false => closest_param_on_axis(ray, anchor, axis),
+            true => on_the_ring(ray, anchor, axis, reach * RING).map(|(angle, _)| angle),
         };
         if let Some(grabbed_at) = grabbed_at {
             // A drag fighting playback would land on a moving key.
             cursor.playing = false;
-            grab.held = Some(Held { grip, track, key, from, handle, anchor, axis, figure: figure_turn, combine, reach, grabbed_at });
+            grab.held = Some(Held {
+                grip,
+                track,
+                key: found.key,
+                from,
+                handle: found.handle,
+                anchor,
+                axis,
+                figure: figure_turn,
+                combine: found.combine,
+                reach,
+                grabbed_at,
+            });
         }
     }
 
     if let (Some(ray), Some(held)) = (mouse.world_pos, grab.held.as_ref())
         && let Some(moved) = dragged(held, ray)
     {
-        let now = shown.0.as_ref().and_then(|clip| clip.tracks.get(track)?.channel.keys().get(key).copied());
+        let (lane, key) = (held.grip.lane, held.key);
         // A button kept down with the pointer still is not an edit.
-        if now != Some(moved) {
+        if key_in(&shown, track, lane, key) != Some(moved) {
             edit_selected(&anim, &mut editor, &mut clips, |clip| {
-                if let Some(slot) = clip.tracks.get_mut(track).and_then(|spec| spec.channel.keys_mut().get_mut(key)) {
+                if let Some(slot) = clip
+                    .tracks
+                    .get_mut(track)
+                    .and_then(|spec| spec.channel.lane_mut(lane))
+                    .and_then(|keys| keys.get_mut(key))
+                {
                     *slot = moved;
                 }
             });
@@ -255,25 +318,30 @@ pub fn drag_the_key_handles(
     }
 
     let lit = grab.held.as_ref().map(|held| held.grip).or(under);
-    let color = |grip: Grip, axis: usize| match lit == Some(grip) {
+    let color = |grip: Grip| match lit == Some(grip) {
         true => HIGHLIGHT,
-        false => AXIS_COLORS[axis],
+        false => AXIS_COLORS[grip.axis],
     };
-    let axes = match &grab.held {
-        Some(held) => axes_of_held(held),
-        None => axes,
-    };
-    for (index, axis) in axes.iter().enumerate() {
-        match turning {
-            false => {
-                gizmos.arrow(anchor, anchor + *axis * reach, color(Grip::Move(index), index));
-            }
-            true => {
-                gizmos.circle(
-                    Isometry3d::new(anchor, Quat::from_rotation_arc(Vec3::Z, *axis)),
-                    reach * RING,
-                    color(Grip::Turn(index), index),
-                );
+    if let Some(held) = &grab.held
+        && let Some(shown) = drawn.iter_mut().find(|shown| shown.lane == held.grip.lane)
+    {
+        shown.axes = axes_of_held(held);
+        shown.anchor = held.anchor;
+    }
+    for shown in &drawn {
+        for (index, axis) in shown.axes.iter().enumerate() {
+            let grip = Grip { lane: shown.lane, axis: index };
+            match turning(&shown.handle) {
+                false => {
+                    gizmos.arrow(shown.anchor, shown.anchor + *axis * reach, color(grip));
+                }
+                true => {
+                    gizmos.circle(
+                        Isometry3d::new(shown.anchor, Quat::from_rotation_arc(Vec3::Z, *axis)),
+                        reach * RING,
+                        color(grip),
+                    );
+                }
             }
         }
     }
@@ -297,7 +365,7 @@ mod tests {
             track: 0,
             key: 0,
             from,
-            handle: TrackHandle { track: 0, time: 0.0, at: Vec3::ZERO, kind, short_of: None },
+            handle: TrackHandle { track: 0, lane: Lane::Place, time: 0.0, at: Vec3::ZERO, kind, short_of: None },
             anchor: Vec3::ZERO,
             axis,
             figure: Quat::IDENTITY,
@@ -314,14 +382,14 @@ mod tests {
         let from = Key { at: 0.0, to: [Axis::Value(1.0), Axis::Free, Axis::Free], ease: Interpolation::Linear, space: None };
         // Straight down onto x = 0.25.
         let ray = Ray3d::new(Vec3::new(0.25, 3.0, 0.0), Dir3::NEG_Y);
-        let moved = dragged(&held(Grip::Move(0), kind, from, Combine::Replace, Vec3::X), ray).unwrap();
+        let moved = dragged(&held(Grip { lane: Lane::Place, axis: 0 }, kind, from, Combine::Replace, Vec3::X), ray).unwrap();
         assert_eq!(moved.to[0], Axis::Value(1.5), "a quarter meter is half a unit");
         assert_eq!(moved.to[1], Axis::Free, "an axis not dragged stays free");
 
         let ray = Ray3d::new(Vec3::new(3.0, 0.25, 0.0), Dir3::NEG_X);
-        let replaced = dragged(&held(Grip::Move(1), kind, from, Combine::Replace, Vec3::Y), ray).unwrap();
+        let replaced = dragged(&held(Grip { lane: Lane::Place, axis: 1 }, kind, from, Combine::Replace, Vec3::Y), ray).unwrap();
         assert_eq!(replaced.to[1], Axis::Value(2.5), "a free axis on a replacing track starts where the target is");
-        let composed = dragged(&held(Grip::Move(1), kind, from, Combine::Compose, Vec3::Y), ray).unwrap();
+        let composed = dragged(&held(Grip { lane: Lane::Place, axis: 1 }, kind, from, Combine::Compose, Vec3::Y), ray).unwrap();
         assert_eq!(composed.to[1], Axis::Value(0.5), "a free axis on a composing track starts from no change");
     }
 
@@ -333,7 +401,7 @@ mod tests {
         let kind = HandleKind::Turn { frame, now };
         let from = Key::all(0.0, euler_from_quat(now).to_array(), Interpolation::Linear);
         let axis = frame * now * Vec3::X;
-        let mut grab = held(Grip::Turn(0), kind, from, Combine::Replace, axis);
+        let mut grab = held(Grip { lane: Lane::Place, axis: 0 }, kind, from, Combine::Replace, axis);
         let ray_at = |angle: f32| {
             let a = axis.any_orthonormal_vector();
             let b = axis.cross(a);

@@ -401,6 +401,26 @@ impl Turn {
     }
 }
 
+/// Which of a track's key lists: where the thing goes, or how it is turned ([`Turn`]). Only an
+/// effector and the weapon have a turn lane; every other channel has only `Place`, whatever its
+/// keys mean.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lane {
+    #[default]
+    Place,
+    Turn,
+}
+
+impl Lane {
+    pub fn name_key(self) -> &'static str {
+        match self {
+            Lane::Place => "anim.lane.position",
+            Lane::Turn => "anim.lane.rotation",
+        }
+    }
+}
+
 /// What a track drives.
 ///
 /// Internally tagged for a readable file; see the module doc on the wire.
@@ -488,17 +508,57 @@ impl Channel {
         }
     }
 
-    pub fn key_count(&self) -> usize {
-        match self {
-            Channel::Rotation { keys, .. }
-            | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys, .. }
-            | Channel::Root { keys }
-            | Channel::LookAt { keys, .. }
-            | Channel::Weight { keys, .. }
-            | Channel::PropBone { keys, .. }
-            | Channel::PropBoneOffset { keys, .. } => keys.len(),
+    pub fn has_turn(&self) -> bool {
+        matches!(self, Channel::Effector { .. } | Channel::Weapon { .. })
+    }
+
+    pub fn lanes(&self) -> &'static [Lane] {
+        match self.has_turn() {
+            true => &[Lane::Place, Lane::Turn],
+            false => &[Lane::Place],
         }
+    }
+
+    pub fn turn(&self) -> Option<&Turn> {
+        match self {
+            Channel::Effector { turn, .. } | Channel::Weapon { turn, .. } => Some(turn),
+            _ => None,
+        }
+    }
+
+    pub fn turn_mut(&mut self) -> Option<&mut Turn> {
+        match self {
+            Channel::Effector { turn, .. } | Channel::Weapon { turn, .. } => Some(turn),
+            _ => None,
+        }
+    }
+
+    /// Empty for a lane the channel does not have.
+    pub fn lane(&self, lane: Lane) -> &[Key] {
+        match lane {
+            Lane::Place => self.keys(),
+            Lane::Turn => self.turn().map_or(&[], |turn| &turn.keys),
+        }
+    }
+
+    pub fn lane_mut(&mut self, lane: Lane) -> Option<&mut Vec<Key>> {
+        match lane {
+            Lane::Place => Some(self.keys_mut()),
+            Lane::Turn => self.turn_mut().map(|turn| &mut turn.keys),
+        }
+    }
+
+    /// Whether a lane's keys are Euler angles.
+    pub fn lane_is_rotation(&self, lane: Lane) -> bool {
+        match lane {
+            Lane::Place => self.is_rotation(),
+            Lane::Turn => true,
+        }
+    }
+
+    /// Every lane's keys.
+    pub fn key_count(&self) -> usize {
+        self.keys().len() + self.turn().map_or(0, |turn| turn.keys.len())
     }
 
     pub fn key_times(&self) -> Vec<f32> {
@@ -554,8 +614,8 @@ impl Channel {
     /// every moved key stays inside `0..=within`, so moved keys keep their spacing
     /// and never meet each other. A key that stays and that a moved key lands on is
     /// replaced, as a paste replaces one.
-    pub fn nudge(&mut self, held: &[usize], by: f32, within: f32) -> Vec<usize> {
-        let keys = self.keys_mut();
+    pub fn nudge(&mut self, lane: Lane, held: &[usize], by: f32, within: f32) -> Vec<usize> {
+        let Some(keys) = self.lane_mut(lane) else { return Vec::new() };
         let moving = |index: usize| held.contains(&index);
         let (earliest, latest) = keys
             .iter()
@@ -591,25 +651,14 @@ impl Channel {
     }
 
     /// Removed back to front so a removal does not shift later indices.
-    pub fn remove_keys(&mut self, indices: &[usize]) {
+    pub fn remove_keys(&mut self, lane: Lane, indices: &[usize]) {
         let mut doomed: Vec<usize> = indices.to_vec();
         doomed.sort_unstable();
         doomed.dedup();
-
-        match self {
-            Channel::Rotation { keys, .. }
-            | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys, .. }
-            | Channel::Root { keys }
-            | Channel::LookAt { keys, .. }
-            | Channel::Weight { keys, .. }
-            | Channel::PropBone { keys, .. }
-            | Channel::PropBoneOffset { keys, .. } => {
-                for index in doomed.iter().rev() {
-                    if *index < keys.len() {
-                        keys.remove(*index);
-                    }
-                }
+        let Some(keys) = self.lane_mut(lane) else { return };
+        for index in doomed.iter().rev() {
+            if *index < keys.len() {
+                keys.remove(*index);
             }
         }
     }
@@ -626,6 +675,9 @@ impl Channel {
             | Channel::Weight { keys, .. }
             | Channel::PropBone { keys, .. }
             | Channel::PropBoneOffset { keys, .. } => keys.sort_by(|a, b| a.at.total_cmp(&b.at)),
+        }
+        if let Some(turn) = self.turn_mut() {
+            turn.keys.sort_by(|a, b| a.at.total_cmp(&b.at));
         }
     }
 }
@@ -810,15 +862,17 @@ impl Clip {
             if !track.timing.is_default() && self.clock != Clock::Stride {
                 on_track(get!("anim.problem.foot_timing_off_stride"));
             }
-            let times = track.channel.key_times();
-            for at in &times {
-                if *at < 0.0 || *at > self.length {
-                    on_track(get!("anim.problem.outside", "at", at.to_string()));
+            for lane in track.channel.lanes() {
+                let times: Vec<f32> = track.channel.lane(*lane).iter().map(|key| key.at).collect();
+                for at in &times {
+                    if *at < 0.0 || *at > self.length {
+                        on_track(get!("anim.problem.outside", "at", at.to_string()));
+                    }
                 }
-            }
-            for pair in times.windows(2) {
-                if pair[1] - pair[0] < SAME_TIME {
-                    on_track(get!("anim.problem.same_time", "at", pair[0].to_string()));
+                for pair in times.windows(2) {
+                    if pair[1] - pair[0] < SAME_TIME {
+                        on_track(get!("anim.problem.same_time", "at", pair[0].to_string()));
+                    }
                 }
             }
         }
@@ -1275,7 +1329,7 @@ mod tests {
     #[test]
     fn a_key_dragged_across_its_neighbor_is_followed() {
         let mut channel = point_track(&[0.0, 0.25, 0.5]);
-        let landed = channel.nudge(&[0], 0.4, 1.0);
+        let landed = channel.nudge(Lane::Place, &[0], 0.4, 1.0);
 
         assert_eq!(times(&channel), vec![0.25, 0.4, 0.5]);
         assert_eq!(landed, vec![1], "the moved key was not followed");
@@ -1288,7 +1342,7 @@ mod tests {
     #[test]
     fn dragging_several_keys_moves_them_as_one() {
         let mut channel = point_track(&[0.0, 0.2, 0.8]);
-        channel.nudge(&[0, 1], 0.1, 1.0);
+        channel.nudge(Lane::Place, &[0, 1], 0.1, 1.0);
         assert_eq!(times(&channel), vec![0.1, 0.3, 0.8]);
     }
 
@@ -1297,11 +1351,11 @@ mod tests {
     #[test]
     fn a_drag_stops_at_the_ends() {
         let mut channel = point_track(&[0.25, 0.5]);
-        channel.nudge(&[0, 1], -10.0, 1.0);
+        channel.nudge(Lane::Place, &[0, 1], -10.0, 1.0);
         assert_eq!(times(&channel), vec![0.0, 0.25]);
 
         let mut channel = point_track(&[0.25, 0.5]);
-        channel.nudge(&[0, 1], 10.0, 1.0);
+        channel.nudge(Lane::Place, &[0, 1], 10.0, 1.0);
         assert_eq!(times(&channel), vec![0.75, 1.0]);
     }
 
@@ -1310,7 +1364,7 @@ mod tests {
     fn a_key_dropped_on_another_replaces_it() {
         // Quarters, so the landing is exact.
         let mut channel = point_track(&[0.25, 0.5, 0.75]);
-        let landed = channel.nudge(&[0], 0.25, 1.0);
+        let landed = channel.nudge(Lane::Place, &[0], 0.25, 1.0);
 
         assert_eq!(times(&channel), vec![0.5, 0.75], "two keys stand at one time");
         assert_eq!(landed, vec![0]);
@@ -1335,7 +1389,7 @@ mod tests {
     #[test]
     fn removing_keys_takes_the_ones_asked_for() {
         let mut channel = point_track(&[0.0, 0.1, 0.2, 0.3, 0.4]);
-        channel.remove_keys(&[1, 3]);
+        channel.remove_keys(Lane::Place, &[1, 3]);
         assert_eq!(times(&channel), vec![0.0, 0.2, 0.4]);
     }
 
@@ -1343,7 +1397,7 @@ mod tests {
     #[test]
     fn removing_nonsense_indices_does_not_panic() {
         let mut channel = point_track(&[0.0, 0.5]);
-        channel.remove_keys(&[1, 1, 9]);
+        channel.remove_keys(Lane::Place, &[1, 1, 9]);
         assert_eq!(times(&channel), vec![0.0]);
     }
 

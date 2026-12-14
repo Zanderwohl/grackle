@@ -11,7 +11,7 @@ use crate::anim::timeline::{KeyAt, TimelineCursor, TimelineSelection, TimelineVi
 use crate::anim::body::{BodyClipDialog, BodyClips};
 use crate::anim::{edit_selected, selected_clip, AnimEditor, ClipSource};
 use crate::common::skeleton::clip::{
-    Axis, ChainRef, Channel, Clip, ClipProblem, Clock, Combine, Controller, Key, Space, StateAnimation, Timing, Track,
+    Axis, ChainRef, Channel, Clip, ClipProblem, Clock, Combine, Controller, Key, Lane, Space, StateAnimation, Timing, Track,
     Unit,
 };
 use crate::common::skeleton::play::{HandleKind, Layer, TrackHandle, KEY_ON_THE_PLAYHEAD};
@@ -180,6 +180,7 @@ impl Doomed {
 #[derive(Debug, Clone)]
 struct LaneMenu {
     track: usize,
+    lane: Lane,
     /// The key's time, or where on the lane was clicked, snapped as a drag is.
     time: f32,
     key: Option<KeyAt>,
@@ -1121,28 +1122,36 @@ impl AnimTabs<'_> {
     ///
     /// `strip` is in Bevy logical pixels; `zoom` converts it to egui points.
     fn track_headers(&mut self, ui: &mut Ui, strip: Rect, zoom: f32) {
-        use crate::anim::timeline::{row_top, track_name, NAMES_WIDTH, ROW_HEIGHT};
+        use crate::anim::timeline::{row_of, row_top, track_name, NAMES_WIDTH, ROW_HEIGHT};
         let Some(clip) = self.clip() else { return };
         let rig = self.rig();
         let problems = self.problems_of(&clip, &rig);
 
         let points = |x: f32, y: f32| egui::pos2(x / zoom, y / zoom);
         let mut asked: Option<(usize, crate::anim::TrackOp)> = None;
-        let mut picked_header: Option<usize> = None;
+        let mut picked_header: Option<(usize, Lane)> = None;
 
         for (slot, track) in clip.tracks.iter().enumerate() {
-            let top = strip.min.y + row_top(slot);
-            if top + ROW_HEIGHT > strip.max.y {
+            let Some(first) = row_of(&clip, slot, Lane::Place) else { continue };
+            let lanes = track.channel.lanes();
+            let top = strip.min.y + row_top(first);
+            if top + ROW_HEIGHT * lanes.len() as f32 > strip.max.y {
                 break;
             }
             let rect = egui::Rect::from_min_max(
                 points(strip.min.x, top),
-                points(strip.min.x + NAMES_WIDTH - 1.0, top + ROW_HEIGHT),
+                points(strip.min.x + NAMES_WIDTH - 1.0, top + ROW_HEIGHT * lanes.len() as f32),
             );
 
             let row = ui.interact(rect, Id::new(("anim_header", slot)), egui::Sense::click());
             if row.clicked() {
-                picked_header = Some(slot);
+                // Which lane's row was clicked, so Set Key keys that lane.
+                let lane = row
+                    .interact_pointer_pos()
+                    .map(|at| ((at.y * zoom - top) / ROW_HEIGHT) as usize)
+                    .and_then(|index| lanes.get(index).copied())
+                    .unwrap_or(Lane::Place);
+                picked_header = Some((slot, lane));
             }
             row.context_menu(|ui| {
                 for op in [
@@ -1169,37 +1178,58 @@ impl AnimTabs<'_> {
             }
             let picked = self.anim.track == Some(slot);
 
-            ui.scope_builder(
-                UiBuilder::new()
-                    .max_rect(rect.shrink2(egui::vec2(4.0 / zoom, 0.0)))
-                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    let mut on = track.enabled;
-                    if ui.checkbox(&mut on, "").changed() {
-                        asked = Some((slot, crate::anim::TrackOp::Toggle));
-                    }
-                    let name = egui::RichText::new(track_name(track)).size(11.0);
-                    let name = match (track.enabled, picked) {
-                        (false, _) => name.weak(),
-                        (true, true) => name.strong(),
-                        (true, false) => name,
-                    };
-                    ui.add(egui::Label::new(name).selectable(false).truncate());
-                    if !notes.is_empty() {
+            for (index, lane) in lanes.iter().enumerate() {
+                let lane_top = top + ROW_HEIGHT * index as f32;
+                let lane_rect = egui::Rect::from_min_max(
+                    points(strip.min.x, lane_top),
+                    points(strip.min.x + NAMES_WIDTH - 1.0, lane_top + ROW_HEIGHT),
+                );
+                ui.scope_builder(
+                    UiBuilder::new()
+                        .max_rect(lane_rect.shrink2(egui::vec2(4.0 / zoom, 0.0)))
+                        .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        if index == 0 {
+                            let mut on = track.enabled;
+                            if ui.checkbox(&mut on, "").changed() {
+                                asked = Some((slot, crate::anim::TrackOp::Toggle));
+                            }
+                        }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.colored_label(PROBLEM_COLOR, "⚠")
-                                .on_hover_text(notes.join("\n"));
+                            if lanes.len() > 1 {
+                                let name = egui::RichText::new(get!(lane.name_key())).size(10.0);
+                                let name = match picked && self.anim.lane == *lane {
+                                    true => name,
+                                    false => name.weak(),
+                                };
+                                ui.add(egui::Label::new(name).selectable(false));
+                            }
+                            if index == 0 && !notes.is_empty() {
+                                ui.colored_label(PROBLEM_COLOR, "⚠").on_hover_text(notes.join("\n"));
+                            }
+                            if index == 0 {
+                                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                    let name = egui::RichText::new(track_name(track)).size(11.0);
+                                    let name = match (track.enabled, picked) {
+                                        (false, _) => name.weak(),
+                                        (true, true) => name.strong(),
+                                        (true, false) => name,
+                                    };
+                                    ui.add(egui::Label::new(name).selectable(false).truncate());
+                                });
+                            }
                         });
-                    }
-                },
-            );
+                    },
+                );
+            }
         }
 
-        if let Some(slot) = picked_header {
+        if let Some((slot, lane)) = picked_header {
             // A header picks only the track, so the Inspector cannot show one track's settings above another's
             // key.
             self.anim.track = Some(slot);
+            self.anim.lane = lane;
             self.clear_keys = true;
         }
         if let Some((slot, op)) = asked {
@@ -1232,7 +1262,7 @@ impl AnimTabs<'_> {
         clipboard: Option<&mut bevy_egui::EguiClipboard>,
     ) -> Option<String> {
         use crate::anim::key_menu::CopiedKeys;
-        use crate::anim::timeline::{key_at, over_ruler, row_at, snap_step};
+        use crate::anim::timeline::{key_at, lane_at, over_ruler, snap_step};
         let zoom = ctx.zoom_factor();
         let mut open = None;
         let clicked = ctx.input(|input| input.pointer.secondary_clicked().then(|| input.pointer.interact_pos()).flatten());
@@ -1241,11 +1271,11 @@ impl AnimTabs<'_> {
             && let Some(clip) = self.clip()
         {
             let at = Vec2::new(pos.x * zoom, pos.y * zoom);
-            let track = row_at(view, at.y).filter(|track| *track < clip.tracks.len());
-            if let (true, Some(track)) = (view.over_lanes(at) && !over_ruler(view, at), track) {
+            let row = lane_at(view, &clip, at.y);
+            if let (true, Some((track, lane))) = (view.over_lanes(at) && !over_ruler(view, at), row) {
                 let hit = key_at(view, &clip, at);
                 let time = match hit {
-                    Some(hit) => clip.tracks[track].channel.keys()[hit.key].at,
+                    Some(hit) => clip.tracks[track].channel.lane(lane)[hit.key].at,
                     None => {
                         let time = view.time_at(at.x);
                         let time = match self.anim.free_drag {
@@ -1264,7 +1294,7 @@ impl AnimTabs<'_> {
                     self.select_keys = Some([hit].into());
                 }
                 let pasted = clipboard.and_then(|clipboard| clipboard.get_text()).and_then(|text| CopiedKeys::from_text(&text));
-                *menu = Some(LaneMenu { track, time, key: hit, clipboard: pasted });
+                *menu = Some(LaneMenu { track, lane, time, key: hit, clipboard: pasted });
                 open = Some(egui::SetOpenCommand::Bool(true));
             }
         }
@@ -1272,16 +1302,16 @@ impl AnimTabs<'_> {
         let target = menu.clone()?;
         let clip = self.clip()?;
         let spec = clip.tracks.get(target.track)?;
-        let channel = &spec.channel;
+        let keys = spec.channel.lane(target.lane);
         // An undo or a drag since the click may have moved the key's index onto another key.
-        if target.key.is_some_and(|key| channel.keys().get(key.key).is_none_or(|had| had.at != target.time)) {
+        if target.key.is_some_and(|key| keys.get(key.key).is_none_or(|had| had.at != target.time)) {
             *menu = None;
             return None;
         }
         let step = snap_step(view.pixels_per_second);
-        let fits = target.clipboard.as_ref().is_some_and(|copied| copied.fits(spec));
+        let fits = target.clipboard.as_ref().is_some_and(|copied| copied.fits(spec, target.lane));
         let room = target.key.is_some_and(|key| {
-            crate::anim::key_menu::free_slot(channel.keys(), target.time, step, clip.length).is_some() && key.key < channel.key_count()
+            crate::anim::key_menu::free_slot(keys, target.time, step, clip.length).is_some() && key.key < keys.len()
         });
 
         let mut chosen = None;
@@ -1334,7 +1364,7 @@ impl AnimTabs<'_> {
         match (action, target.key) {
             (LaneAction::Add, _) => {
                 let mut landed = None;
-                self.one_step(|clip| landed = key_menu::add(clip, target.track, target.time));
+                self.one_step(|clip| landed = key_menu::add(clip, target.track, target.lane, target.time));
                 self.select_keys = Some(landed.into_iter().collect());
             }
             (LaneAction::Duplicate, Some(key)) => {
@@ -1347,15 +1377,15 @@ impl AnimTabs<'_> {
             (LaneAction::Copy, Some(key)) => {
                 let keys: Vec<usize> = picked(self.selection, key)
                     .into_iter()
-                    .filter(|picked| picked.track == key.track)
+                    .filter(|picked| picked.track == key.track && picked.lane == key.lane)
                     .map(|picked| picked.key)
                     .collect();
-                return key_menu::copy(&self.clip()?, key.track, &keys)?.to_text();
+                return key_menu::copy(&self.clip()?, key.track, key.lane, &keys)?.to_text();
             }
             (LaneAction::Paste, _) => {
                 let copied = target.clipboard.clone()?;
                 let mut landed = Default::default();
-                self.one_step(|clip| landed = key_menu::paste(clip, target.track, target.time, &copied));
+                self.one_step(|clip| landed = key_menu::paste(clip, target.track, target.lane, target.time, &copied));
                 self.select_keys = Some(landed);
             }
             (LaneAction::Delete, Some(key)) => {
@@ -1441,22 +1471,15 @@ impl AnimTabs<'_> {
             });
         }
 
-        ui.horizontal(|ui| {
-            ui.label(get!("anim.label.combine"));
-            egui::ComboBox::from_id_salt("anim_combine")
-                .selected_text(get!(combine_key(edited.combine)))
-                .show_ui(ui, |ui| {
-                    for combine in [Combine::Replace, Combine::Compose] {
-                        changed |= ui
-                            .selectable_value(
-                                &mut edited.combine,
-                                combine,
-                                get!(combine_key(combine)),
-                            )
-                            .changed();
-                    }
-                });
-        });
+        let has_turn = edited.channel.has_turn();
+        let place_label = match has_turn {
+            true => "anim.label.place_combine",
+            false => "anim.label.combine",
+        };
+        changed |= combine_row(ui, "anim_combine", place_label, &mut edited.combine);
+        if let Some(turn) = edited.channel.turn_mut() {
+            changed |= combine_row(ui, "anim_turn_combine", "anim.label.turn_combine", &mut turn.combine);
+        }
 
         match &mut edited.channel {
             Channel::Rotation { bone, .. } | Channel::LookAt { bone, .. } => {
@@ -1565,8 +1588,8 @@ impl AnimTabs<'_> {
         let Some(clip) = self.clip() else { return };
         let Some(track) = clip.tracks.get(first.track) else { return };
 
-        let angles = track.channel.is_rotation();
-        let Some(mut key) = track.channel.keys().get(first.key).copied() else {
+        let angles = track.channel.lane_is_rotation(first.lane);
+        let Some(mut key) = track.channel.lane(first.lane).get(first.key).copied() else {
             return;
         };
         let original = key;
@@ -1577,7 +1600,7 @@ impl AnimTabs<'_> {
             .filter(|at| {
                 clip.tracks
                     .get(at.track)
-                    .is_some_and(|track| track.channel.is_rotation() != angles)
+                    .is_some_and(|track| track.channel.lane_is_rotation(at.lane) != angles)
             })
             .count();
         if others > 0 {
@@ -1601,7 +1624,7 @@ impl AnimTabs<'_> {
                     // A time another key holds is passed over, since the field moves the key a step at a
                     // time and replacing would delete every key it crossed.
                     && clip.tracks.get(first.track).is_some_and(|track| {
-                        track.channel.keys().iter().enumerate().all(|(index, other)| {
+                        track.channel.lane(first.lane).iter().enumerate().all(|(index, other)| {
                             index == first.key || (other.at - at).abs() >= crate::common::skeleton::clip::SAME_TIME
                         })
                     })
@@ -1611,12 +1634,12 @@ impl AnimTabs<'_> {
                     self.edit(|clip| {
                         let length = clip.length;
                         if let Some(track) = clip.tracks.get_mut(first.track) {
-                            landed = track.channel.nudge(&[first.key], by, length).first().copied();
+                            landed = track.channel.nudge(first.lane, &[first.key], by, length).first().copied();
                         }
                     });
                     // Through `nudge`, so the track re-sorts and the pick follows the key.
                     if let Some(key) = landed {
-                        self.reselect = Some(KeyAt { track: first.track, key });
+                        self.reselect = Some(KeyAt { track: first.track, lane: first.lane, key });
                     }
                 }
             });
@@ -1631,8 +1654,12 @@ impl AnimTabs<'_> {
             (false, true) => &["anim.axis.pitch", "anim.axis.yaw", "anim.axis.roll"][..],
             (false, false) => &["anim.axis.x", "anim.axis.y", "anim.axis.z"][..],
         };
-        let beneath = free_values(track.combine, self.handles.iter().find(|handle| {
-            handle.track == first.track && (handle.time - key.at).abs() < KEY_ON_THE_PLAYHEAD
+        let combine = match first.lane {
+            Lane::Place => track.combine,
+            Lane::Turn => track.channel.turn().map_or(track.combine, |turn| turn.combine),
+        };
+        let beneath = free_values(combine, self.handles.iter().find(|handle| {
+            handle.track == first.track && handle.lane == first.lane && (handle.time - key.at).abs() < KEY_ON_THE_PLAYHEAD
         }));
         for (index, label) in labels.iter().enumerate() {
             ui.horizontal(|ui| {
@@ -2321,6 +2348,19 @@ fn free_values(combine: Combine, handle: Option<&TrackHandle>) -> [Option<f32>; 
     }
 }
 
+fn combine_row(ui: &mut Ui, id: &str, label: &str, combine: &mut Combine) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.label(get!(label));
+        egui::ComboBox::from_id_salt(id).selected_text(get!(combine_key(*combine))).show_ui(ui, |ui| {
+            for option in [Combine::Replace, Combine::Compose] {
+                changed |= ui.selectable_value(combine, option, get!(combine_key(option))).changed();
+            }
+        });
+    });
+    changed
+}
+
 /// A diamond, filled while the axis is keyed.
 fn key_toggle(ui: &mut Ui, keyed: bool) -> egui::Response {
     let size = ui.spacing().interact_size.y * 0.6;
@@ -2445,10 +2485,10 @@ impl KeyEdit {
     pub fn write_across(&self, clip: &mut Clip, picked: &[KeyAt], angles: bool) {
         for at in picked {
             let Some(track) = clip.tracks.get_mut(at.track) else { continue };
-            if track.channel.is_rotation() != angles {
+            if track.channel.lane_is_rotation(at.lane) != angles {
                 continue;
             }
-            let Some(key) = track.channel.keys_mut().get_mut(at.key) else { continue };
+            let Some(key) = track.channel.lane_mut(at.lane).and_then(|keys| keys.get_mut(at.key)) else { continue };
             for (axis, written) in self.axes.iter().enumerate() {
                 if let Some(written) = written {
                     key.to[axis] = *written;
@@ -2544,6 +2584,7 @@ mod tests {
     fn a_free_axis_reads_what_is_beneath_it() {
         let handle = TrackHandle {
             track: 0,
+            lane: Lane::Place,
             time: 0.0,
             at: Vec3::ZERO,
             kind: HandleKind::Move { frame: Quat::IDENTITY, scale: 1.0, local: Vec3::new(0.1, 0.2, 0.3) },
@@ -2557,7 +2598,7 @@ mod tests {
     #[test]
     fn a_multi_key_edit_writes_only_what_changed() {
         let mut clip = two_tracks();
-        let picked = [KeyAt { track: 0, key: 0 }, KeyAt { track: 0, key: 1 }];
+        let picked = [KeyAt { track: 0, lane: Lane::Place, key: 0 }, KeyAt { track: 0, lane: Lane::Place, key: 1 }];
         let before = clip.tracks[0].channel.keys()[0];
         let mut after = before;
         after.to[1] = Axis::ON_THE_GROUND;
@@ -2576,7 +2617,7 @@ mod tests {
     #[test]
     fn a_multi_key_edit_skips_keys_of_another_kind() {
         let mut clip = two_tracks();
-        let picked = [KeyAt { track: 0, key: 0 }, KeyAt { track: 1, key: 0 }];
+        let picked = [KeyAt { track: 0, lane: Lane::Place, key: 0 }, KeyAt { track: 1, lane: Lane::Place, key: 0 }];
         let before = clip.tracks[0].channel.keys()[0];
         let mut after = before;
         after.to[0] = Axis::Value(9.0);
