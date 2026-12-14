@@ -226,6 +226,7 @@ fn arm_the_inset(
     cameras: Query<(Entity, &Camera, &Transform, &Projection), With<FirstPersonCamera>>,
     mut armed: ResMut<InsetArms>,
     mut arms: Query<(Entity, &InsetArm, &mut Transform, &mut Visibility), Without<FirstPersonCamera>>,
+    performance: Option<Res<crate::prop::figure::FigurePerformance>>,
     (mut cache, mut palette, mut meshes, mut materials, mut models): (
         ResMut<BodyMeshCache>,
         ResMut<BodyMaterials>,
@@ -282,7 +283,14 @@ fn arm_the_inset(
     let (_, drawn) = weapon_placements(*mode.get(), readings.as_deref(), held.as_deref());
     let weapon = Transform::from_matrix(eye.to_matrix().inverse() * drawn.to_matrix());
     let grips = readings.as_deref().map(|readings| readings.grips).unwrap_or_default();
-    let (root, pose, reached) = stand_and_grip(&skeleton, &hold, &weapon, &in_view, grips);
+    let (root, pose, reached) = stand_and_grip(
+        &skeleton,
+        &hold,
+        &weapon,
+        &in_view,
+        grips,
+        performance.as_deref().map(|performance| &performance.0).zip(models.clips()),
+    );
     let posed = skeleton.posed_bones(&pose, &root);
 
     for (_, arm, mut transform, mut visibility) in &mut arms {

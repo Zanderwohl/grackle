@@ -255,6 +255,11 @@ pub struct BodyModels<'w> {
 }
 
 impl BodyModels<'_> {
+    /// A system with `BodyModels` cannot also take `Res<Assets<Clip>>`.
+    pub fn clips(&self) -> Option<&Assets<Clip>> {
+        self.clips.as_deref()
+    }
+
     pub fn model(&mut self, build: &Build, meshes: &mut Assets<Mesh>, materials: &mut Assets<LitMaterial>) -> Option<&BakedProp> {
         let name = build.model.as_deref()?;
         let (Some(cache), Some(packs), Some(surfaces), Some(clips)) =
