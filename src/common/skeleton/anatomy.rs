@@ -18,9 +18,6 @@ pub struct Limb {
     /// Which way the middle joint bends when nothing says, in the body's frame.
     pub pole: Vec3,
     pub region: Regions,
-    /// Out of reach, straighten toward the target rather than stay put. False for an arm, since a
-    /// straightened arm reads as broken.
-    pub straightens: bool,
 }
 
 #[derive(Clone, Copy, Debug)]

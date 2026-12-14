@@ -33,6 +33,10 @@ const PICK: f32 = 0.15;
 /// off to the horizon.
 const STEEPEST_GRAZE: f32 = 0.1;
 
+/// Drawn over everything, so the body a handle moves never hides it.
+#[derive(Default, Reflect, GizmoConfigGroup)]
+pub struct KeyHandleGizmos;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Grip {
     Move(usize),
@@ -175,7 +179,7 @@ pub fn drag_the_key_handles(
     mut editor: ResMut<PropEditor>,
     mut clips: ResMut<BodyClips>,
     mut grab: ResMut<KeyHandleGrab>,
-    mut gizmos: Gizmos,
+    mut gizmos: Gizmos<KeyHandleGizmos>,
 ) {
     let found = under_the_playhead(&anim, &shown, &handles).zip(figures.iter().next().copied());
     let let_go = mouse.released == Some(MouseButton::Left) || mouse.pressed != Some(MouseButton::Left);

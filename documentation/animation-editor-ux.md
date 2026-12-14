@@ -158,6 +158,9 @@ items as they land; anything struck out was decided against, with why.
       each undoable.
 - [x] Prop button on the menu bar opens the Library and switches the prop.
 - [x] First-Person layout after the single view, prop modes only.
+- [x] Key handles draw over the body and everything else (`KeyHandleGizmos`, depth bias −1).
+- [x] An effector keyed out of reach points the limb at it, arms included; only a weapon grip
+      lets go (`reach_or_leave`).
 - [ ] The First-Person view draws no forearms or hands, which a match's
       viewmodel does.
 - [ ] Handles for prop-bone tracks (posed by `prop::rig`, not `apply`).

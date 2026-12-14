@@ -1048,11 +1048,9 @@ pub(crate) fn apply_masked_into(
                 // Authored and default poles alike are in the body's frame.
                 let pole = frames.body.rotation * pole.map(Vec3::from_array).unwrap_or(limb.pole);
 
-                let reach = if limb.straightens {
-                    ik::solve(skeleton, pose, &frames.body, &solved, target, pole)
-                } else {
-                    ik::reach_or_leave(skeleton, pose, &frames.body, &solved, target, pole)
-                };
+                // Out of reach, the limb points at the target: the clip placed it there, unlike a
+                // grip, which `reach_or_leave` lets go of.
+                let reach = ik::solve(skeleton, pose, &frames.body, &solved, target, pole);
                 if let Some(reaches) = reaches.as_deref_mut() {
                     reaches.push(reach);
                 }
@@ -1477,6 +1475,41 @@ mod tests {
         let mut pose = Pose::rest();
         let reaches = apply(&clip, 0.0, &rig, &mut pose, &frames, None);
         assert_eq!(reaches, vec![Reach::Short], "a floor out of reach was reached");
+    }
+
+    /// Fails if an arm keyed out of reach is put back as it was rather than pointed at its target.
+    #[test]
+    fn an_arm_out_of_reach_points_at_its_target() {
+        let rig = default_humanoid().clone();
+        let target = Vec3::new(0.3, 1.4, -5.0);
+        let clip = Clip {
+            length: 1.0,
+            tracks: vec![Track {
+                combine: Combine::Replace,
+                space: Space::Body,
+                unit: Unit::Meters,
+                enabled: true,
+                timing: Default::default(),
+                channel: Channel::Effector {
+                    chain: ChainRef::RIGHT_ARM,
+                    pole: None,
+                    keys: vec![Key::all(0.0, target.to_array(), Interpolation::Linear)],
+                },
+            }],
+            ..Clip::default()
+        };
+        let ground = |_: Vec3| 0.0;
+        let frames = Frames::standing(Transform::IDENTITY, Transform::IDENTITY, &ground);
+        let mut pose = Pose::rest();
+        let reaches = apply(&clip, 0.0, &rig, &mut pose, &frames, None);
+        assert_eq!(reaches, vec![Reach::Short]);
+
+        let posed = rig.posed_bones(&pose, &Transform::IDENTITY);
+        let find = |name: &str| posed.iter().find(|bone| bone.name == name).unwrap();
+        let shoulder = find(bone::UPPER_ARM_R).head;
+        let hand = find(bone::FOREARM_R).tail;
+        let pointing = (hand - shoulder).normalize().dot((target - shoulder).normalize());
+        assert!(pointing > 0.99, "the arm points {pointing} of the way at its target");
     }
 
     /// Re-solving onto an unchanged tip rewrites the roll, so a silent clip

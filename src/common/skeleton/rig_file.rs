@@ -250,6 +250,7 @@ pub struct LimbEntry {
     /// hock, is accepted.
     #[serde(default)]
     pub bends_away: Vec<String>,
+    /// Only picks the default pole: forward, as a knee, rather than an elbow's.
     #[serde(default)]
     pub straightens: bool,
 }
@@ -506,7 +507,6 @@ pub fn build_rig(file: &RigFile, build: &Build) -> Result<Skeleton, String> {
                 side: limb.side,
                 pole,
                 region: regions[upper],
-                straightens: limb.straightens,
             })
         })
         .collect::<Result<Vec<_>, String>>()?;

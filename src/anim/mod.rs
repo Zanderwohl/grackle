@@ -109,6 +109,7 @@ impl Plugin for AnimPlugin {
             .init_resource::<crate::prop::figure::FigureTargets>()
             .init_resource::<crate::prop::figure::FigureReadings>()
             .init_resource::<handles::KeyHandleGrab>()
+            .insert_gizmo_config(handles::KeyHandleGizmos, GizmoConfig { depth_bias: -1.0, ..default() })
             .init_resource::<crate::common::clip_file::NamedClips>()
             .init_resource::<crate::common::skeleton::play::LayerClaims>()
             .init_resource::<crate::common::taunt::Taunts>()
