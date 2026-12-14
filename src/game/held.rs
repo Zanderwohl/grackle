@@ -1143,6 +1143,7 @@ mod tests {
                         ease: Interpolation::Linear,
                         space: None,
                     }],
+                    turn: Default::default(),
                 },
             }],
             ..Clip::default()

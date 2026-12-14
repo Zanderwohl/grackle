@@ -540,16 +540,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.deploy.tracks]]
+[animations.clips.deploy.tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips.deploy.tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips.deploy.tracks.channel.keys]]
+[[animations.clips.deploy.tracks.channel.turn.keys]]
 at = 0.0
 to = [
     -0.9,
@@ -558,7 +552,7 @@ to = [
 ]
 ease = "cubic_out"
 
-[[animations.clips.deploy.tracks.channel.keys]]
+[[animations.clips.deploy.tracks.channel.turn.keys]]
 at = 0.5
 to = [
     0.0,
@@ -637,16 +631,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.fire.tracks]]
+[animations.clips.fire.tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips.fire.tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips.fire.tracks.channel.keys]]
+[[animations.clips.fire.tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -655,7 +643,7 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.fire.tracks.channel.keys]]
+[[animations.clips.fire.tracks.channel.turn.keys]]
 at = 0.05
 to = [
     0.28,
@@ -664,7 +652,7 @@ to = [
 ]
 ease = "cubic_out"
 
-[[animations.clips.fire.tracks.channel.keys]]
+[[animations.clips.fire.tracks.channel.turn.keys]]
 at = 0.22
 to = [
     0.0,
@@ -673,7 +661,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.fire.tracks.channel.keys]]
+[[animations.clips.fire.tracks.channel.turn.keys]]
 at = 0.3
 to = [
     -0.05,
@@ -682,7 +670,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.fire.tracks.channel.keys]]
+[[animations.clips.fire.tracks.channel.turn.keys]]
 at = 0.45
 to = [
     -0.05,
@@ -691,7 +679,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.fire.tracks.channel.keys]]
+[[animations.clips.fire.tracks.channel.turn.keys]]
 at = 0.55
 to = [
     0.0,
@@ -825,16 +813,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.recoil.tracks]]
+[animations.clips.recoil.tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips.recoil.tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips.recoil.tracks.channel.keys]]
+[[animations.clips.recoil.tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -843,7 +825,7 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.recoil.tracks.channel.keys]]
+[[animations.clips.recoil.tracks.channel.turn.keys]]
 at = 0.05
 to = [
     0.28,
@@ -852,7 +834,7 @@ to = [
 ]
 ease = "cubic_out"
 
-[[animations.clips.recoil.tracks.channel.keys]]
+[[animations.clips.recoil.tracks.channel.turn.keys]]
 at = 0.22
 to = [
     0.0,
@@ -861,7 +843,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.recoil.tracks.channel.keys]]
+[[animations.clips.recoil.tracks.channel.turn.keys]]
 at = 0.3
 to = [
     -0.05,
@@ -870,7 +852,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.recoil.tracks.channel.keys]]
+[[animations.clips.recoil.tracks.channel.turn.keys]]
 at = 0.45
 to = [
     -0.05,
@@ -879,7 +861,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.recoil.tracks.channel.keys]]
+[[animations.clips.recoil.tracks.channel.turn.keys]]
 at = 0.6
 to = [
     0.0,
@@ -1013,16 +995,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.reload.tracks]]
+[animations.clips.reload.tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips.reload.tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips.reload.tracks.channel.keys]]
+[[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -1031,7 +1007,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.reload.tracks.channel.keys]]
+[[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.25
 to = [
     0.12,
@@ -1040,7 +1016,7 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.reload.tracks.channel.keys]]
+[[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.75
 to = [
     0.12,
@@ -1049,7 +1025,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.reload.tracks.channel.keys]]
+[[animations.clips.reload.tracks.channel.turn.keys]]
 at = 1.0
 to = [
     0.0,
@@ -1192,16 +1168,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.body_reload.tracks]]
+[animations.clips.body_reload.tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips.body_reload.tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips.body_reload.tracks.channel.keys]]
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -1210,7 +1180,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.body_reload.tracks.channel.keys]]
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 0.25
 to = [
     0.12,
@@ -1219,7 +1189,7 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.body_reload.tracks.channel.keys]]
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 0.75
 to = [
     0.12,
@@ -1228,7 +1198,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.body_reload.tracks.channel.keys]]
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 1.0
 to = [
     0.0,

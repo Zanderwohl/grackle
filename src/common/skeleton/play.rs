@@ -513,7 +513,7 @@ impl Regions {
             Channel::Effector { chain, .. } => {
                 skeleton.anatomy().limb(chain.key()).map_or(Regions::NONE, |limb| limb.region)
             }
-            Channel::Weapon { .. } | Channel::WeaponRotation { .. } => Regions::WEAPON,
+            Channel::Weapon { .. } => Regions::WEAPON,
             Channel::Root { .. } => Regions::LEGS,
             Channel::LookAt { bone, .. } => Regions::of_bone(skeleton, bone),
             Channel::Weight { controller, .. } => Regions::of_controller(*controller),
@@ -870,17 +870,6 @@ pub fn track_handles(
                 };
                 Some((HandleKind::Turn { frame: posed.rotation * now.inverse(), now }, posed.head))
             })(),
-            Channel::WeaponRotation { .. } => (|| {
-                let placed = weapon?;
-                let now = match track.combine {
-                    Combine::Replace => {
-                        let frame = frames.of_on(space, skeleton, before)?;
-                        frame.rotation.inverse() * placed.rotation
-                    }
-                    Combine::Compose => sample_turn(keys, time, length, looping, |key| Some(quat_from_euler(angles_onto(key.to))))?,
-                };
-                Some((HandleKind::Turn { frame: placed.rotation * now.inverse(), now }, placed.translation))
-            })(),
             Channel::Weight { .. } | Channel::PropBone { .. } | Channel::PropBoneOffset { .. } => None,
         };
         if let Some((kind, at)) = kind_and_place {
@@ -1046,7 +1035,7 @@ pub(crate) fn apply_masked_into(
                 skeleton.set_joint(pose, index, rotation);
             }
 
-            Channel::Effector { chain, pole, keys } => {
+            Channel::Effector { chain, pole, keys, turn } => {
                 let Some(limb) = skeleton.anatomy().limb(chain.key()).copied() else {
                     continue;
                 };
@@ -1054,17 +1043,26 @@ pub(crate) fn apply_masked_into(
                 let Some(tip) = chain_tip(skeleton, pose, &frames.body, &solved) else {
                     continue;
                 };
-                let Some(target) = sample_point(keys, time, length, looping, track, tip, frames, skeleton, pose) else {
-                    continue;
-                };
-                // Authored and default poles alike are in the body's frame.
-                let pole = frames.body.rotation * pole.map(Vec3::from_array).unwrap_or(limb.pole);
-
-                // Out of reach, the limb points at the target: the clip placed it there, unlike a
-                // grip, which `reach_or_leave` lets go of.
-                let reach = ik::solve(skeleton, pose, &frames.body, &solved, target, pole);
-                if let Some(reaches) = reaches.as_deref_mut() {
-                    reaches.push(reach);
+                if let Some(target) = sample_point(keys, time, length, looping, track, tip, frames, skeleton, pose) {
+                    // Authored and default poles alike are in the body's frame.
+                    let pole = frames.body.rotation * pole.map(Vec3::from_array).unwrap_or(limb.pole);
+                    // Out of reach, the limb points at the target: the clip placed it there, unlike a
+                    // grip, which `reach_or_leave` lets go of.
+                    let reach = ik::solve(skeleton, pose, &frames.body, &solved, target, pole);
+                    if let Some(reaches) = reaches.as_deref_mut() {
+                        reaches.push(reach);
+                    }
+                }
+                // After the solve, so the turn is the tip's whatever the arm did.
+                if let Some(index) = solved.tip.and_then(|tip| skeleton.index_of(tip))
+                    && !turn.keys.is_empty()
+                {
+                    let natural = skeleton.posed_bone(&Pose::rest(), &Transform::IDENTITY, index).rotation;
+                    let current = skeleton.posed_bone(pose, &frames.body, index).rotation;
+                    let turning = Turning { track, time, length, looping, frames, skeleton, pose };
+                    if let Some(rotation) = turning.turn(turn, current, natural) {
+                        ik::set_world_rotation_at(skeleton, pose, &frames.body, index, rotation);
+                    }
                 }
             }
 
@@ -1109,7 +1107,7 @@ pub(crate) fn apply_masked_into(
                 }
             }
 
-            Channel::Weapon { keys } => {
+            Channel::Weapon { keys, turn } => {
                 let Some(placed) = weapon.as_deref_mut() else {
                     continue;
                 };
@@ -1118,41 +1116,58 @@ pub(crate) fn apply_masked_into(
                 {
                     placed.translation = target;
                 }
+                let turning = Turning { track, time, length, looping, frames, skeleton, pose };
+                if let Some(rotation) = turning.turn(turn, placed.rotation, Quat::IDENTITY) {
+                    placed.rotation = rotation;
+                }
             }
+        }
+    }
+}
 
-            Channel::WeaponRotation { keys } => {
-                let Some(placed) = weapon.as_deref_mut() else {
-                    continue;
+/// What a turn lane is read against: its track's settings and the pose as it stands.
+struct Turning<'a> {
+    track: &'a super::clip::Track,
+    time: f32,
+    length: f32,
+    looping: bool,
+    frames: &'a Frames<'a>,
+    skeleton: &'a Skeleton,
+    pose: &'a Pose,
+}
+
+impl Turning<'_> {
+    /// The world rotation `lane` gives a thing whose world rotation is `current`. Replacing, all
+    /// zeros in a space is `natural` turned with that space's frame; a free axis keeps `current`'s.
+    /// Composing, the turn is about the thing's own axes. `None` while the lane says nothing.
+    fn turn(&self, lane: &super::clip::Turn, current: Quat, natural: Quat) -> Option<Quat> {
+        let Turning { track, time, length, looping, frames, skeleton, pose } = *self;
+        let keys = &lane.keys;
+        match lane.combine {
+            // Keys in spaces of their own are turned between in world space, as a point's are.
+            Combine::Replace => {
+                let in_frame = |space: Space| {
+                    let frame = frames.of_on(space, skeleton, pose)?.rotation;
+                    Some((frame, frame.inverse() * current * natural.inverse()))
                 };
-                match track.combine {
-                    // Keys in spaces of their own are turned between in world space, as a point's are.
-                    Combine::Replace if keys.iter().any(|key| key.space.is_some()) => {
-                        let beneath = placed.rotation;
-                        let turned = |key: &Key| {
-                            let frame = frames.of_on(key.space.unwrap_or(track.space), skeleton, pose)?;
-                            Some(frame.rotation * quat_from_euler(angles_for(key.to, frame.rotation.inverse() * beneath)))
-                        };
-                        if let Some(turn) = sample_turn(keys, time, length, looping, turned) {
-                            placed.rotation = turn;
-                        }
-                    }
-                    // In the track's own space; free axes keep the hold's.
-                    Combine::Replace => {
-                        if let Some(frame) = frames.of_on(track.space, skeleton, pose) {
-                            let beneath = frame.rotation.inverse() * placed.rotation;
-                            let turned = |key: &Key| Some(quat_from_euler(angles_for(key.to, beneath)));
-                            if let Some(turn) = sample_turn(keys, time, length, looping, turned) {
-                                placed.rotation = frame.rotation * turn;
-                            }
-                        }
-                    }
-                    Combine::Compose => {
-                        let turned = |key: &Key| Some(quat_from_euler(angles_onto(key.to)));
-                        if let Some(turn) = sample_turn(keys, time, length, looping, turned) {
-                            placed.rotation *= turn;
-                        }
+                match keys.iter().any(|key| key.space.is_some()) {
+                    true => sample_turn(keys, time, length, looping, |key: &Key| {
+                        let (frame, beneath) = in_frame(key.space.unwrap_or(track.space))?;
+                        Some(frame * quat_from_euler(angles_for(key.to, beneath)))
+                    })
+                    .map(|turn| turn * natural),
+                    false => {
+                        let (frame, beneath) = in_frame(track.space)?;
+                        let turn = sample_turn(keys, time, length, looping, |key: &Key| {
+                            Some(quat_from_euler(angles_for(key.to, beneath)))
+                        })?;
+                        Some(frame * turn * natural)
                     }
                 }
+            }
+            Combine::Compose => {
+                let turn = sample_turn(keys, time, length, looping, |key: &Key| Some(quat_from_euler(angles_onto(key.to))))?;
+                Some(current * turn)
             }
         }
     }
@@ -1459,6 +1474,7 @@ mod tests {
                         ease: Interpolation::Linear,
                         space: None,
                     }],
+                    turn: Default::default(),
                 },
             }],
             ..Clip::default()
@@ -1506,6 +1522,7 @@ mod tests {
                     chain: ChainRef::RIGHT_ARM,
                     pole: None,
                     keys: vec![Key::all(0.0, target.to_array(), Interpolation::Linear)],
+                    turn: Default::default(),
                 },
             }],
             ..Clip::default()
@@ -1522,6 +1539,82 @@ mod tests {
         let hand = find(bone::FOREARM_R).tail;
         let pointing = (hand - shoulder).normalize().dot((target - shoulder).normalize());
         assert!(pointing > 0.99, "the arm points {pointing} of the way at its target");
+    }
+
+    fn turned_arm(place: [Axis; 3], turn: crate::common::skeleton::clip::Turn) -> Clip {
+        Clip {
+            length: 1.0,
+            tracks: vec![Track {
+                combine: Combine::Replace,
+                space: Space::Body,
+                unit: Unit::Meters,
+                enabled: true,
+                timing: Default::default(),
+                channel: Channel::Effector {
+                    chain: ChainRef::RIGHT_ARM,
+                    pole: None,
+                    keys: vec![Key { at: 0.0, to: place, ease: Interpolation::Linear, space: None }],
+                    turn,
+                },
+            }],
+            ..Clip::default()
+        }
+    }
+
+    fn hand_after(clip: &Clip, body: Transform) -> Quat {
+        let rig = default_humanoid().clone();
+        let ground = |_: Vec3| 0.0;
+        let frames = Frames::standing(body, body, &ground);
+        let mut pose = Pose::rest();
+        apply(clip, 0.0, &rig, &mut pose, &frames, None);
+        let hand = rig.index_of(bone::HAND_R).unwrap();
+        rig.posed_bone(&pose, &body, hand).rotation
+    }
+
+    /// Fails if a hand turned in the body's space faces another way when the arm reaches somewhere
+    /// else, or out of reach, or not at all.
+    #[test]
+    fn a_turned_hand_faces_the_same_way_wherever_the_arm_goes() {
+        let angles = [0.3, -0.8, 0.5];
+        let turn = crate::common::skeleton::clip::Turn::of(Combine::Replace, vec![Key::all(0.0, angles, Interpolation::Linear)]);
+        let body = Transform::from_rotation(Quat::from_rotation_y(0.9));
+        let rig = default_humanoid();
+        let hand = rig.index_of(bone::HAND_R).unwrap();
+        let natural = rig.posed_bone(&Pose::rest(), &Transform::IDENTITY, hand).rotation;
+        let wanted = body.rotation * crate::common::rotation::quat_from_euler(Vec3::from_array(angles)) * natural;
+        for place in [
+            [Axis::Value(0.3), Axis::Value(1.3), Axis::Value(-0.3)],
+            [Axis::Value(-0.2), Axis::Value(1.6), Axis::Value(-0.2)],
+            [Axis::Value(0.3), Axis::Value(1.4), Axis::Value(-5.0)],
+            [Axis::Free; 3],
+        ] {
+            let got = hand_after(&turned_arm(place, turn.clone()), body);
+            assert!(got.angle_between(wanted) < 1e-4, "with the target at {place:?} the hand is {} off", got.angle_between(wanted));
+        }
+    }
+
+    /// Fails if a turn of all zeros is anything but the hand as it is at rest, against the body.
+    #[test]
+    fn a_turn_of_zeros_is_the_hand_at_rest() {
+        let turn = crate::common::skeleton::clip::Turn::of(Combine::Replace, vec![Key::all(0.0, [0.0; 3], Interpolation::Linear)]);
+        let body = Transform::from_rotation(Quat::from_rotation_y(-0.4));
+        let rig = default_humanoid();
+        let hand = rig.index_of(bone::HAND_R).unwrap();
+        let natural = rig.posed_bone(&Pose::rest(), &Transform::IDENTITY, hand).rotation;
+        let got = hand_after(&turned_arm([Axis::Free; 3], turn), body);
+        assert!(got.angle_between(body.rotation * natural) < 1e-4);
+    }
+
+    /// Fails if a composed turn turns about anything but the hand's own axes.
+    #[test]
+    fn a_composed_turn_is_about_the_hands_own_axes() {
+        let place = [Axis::Value(0.3), Axis::Value(1.3), Axis::Value(-0.3)];
+        let beneath = hand_after(&turned_arm(place, Default::default()), Transform::IDENTITY);
+        let angles = [0.0, 0.0, 0.6];
+        let turn = crate::common::skeleton::clip::Turn::of(Combine::Compose, vec![Key::all(0.0, angles, Interpolation::Linear)]);
+        let got = hand_after(&turned_arm(place, turn), Transform::IDENTITY);
+        let wanted = beneath * crate::common::rotation::quat_from_euler(Vec3::from_array(angles));
+        assert!(got.angle_between(wanted) < 1e-4);
     }
 
     /// Fails if the editor's handle does not say where an out-of-reach arm ends up, or says so of
@@ -1544,6 +1637,7 @@ mod tests {
                         chain: ChainRef::RIGHT_ARM,
                         pole: None,
                         keys: vec![Key::all(0.0, target.to_array(), Interpolation::Linear)],
+                        turn: Default::default(),
                     },
                 }],
                 ..Clip::default()
@@ -1584,6 +1678,7 @@ mod tests {
                         ease: Interpolation::Linear,
                         space: None,
                     }],
+                    turn: Default::default(),
                 },
             }],
             ..Clip::default()
@@ -1772,6 +1867,7 @@ mod tests {
                         ease: Interpolation::Linear,
                         space: None,
                     }],
+                    turn: Default::default(),
                 },
             }],
             ..Clip::default()
@@ -1807,6 +1903,7 @@ mod tests {
                 timing: Default::default(),
                 channel: Channel::Weapon {
                     keys: vec![Key { at: 0.0, to: [Axis::Value(1.0); 3], ease: Interpolation::Linear, space: None }],
+                    turn: Default::default(),
                 },
             }],
             ..Clip::default()
@@ -1827,16 +1924,17 @@ mod tests {
                 Key { at: 0.0, to: [Axis::Value(0.0), Axis::Free, Axis::Free], ease: Interpolation::Linear, space: None },
                 Key { at: 1.0, to: [Axis::Value(1.0), Axis::Free, Axis::Free], ease: Interpolation::Linear, space: None },
             ],
+            turn: Default::default(),
         };
 
         let before = sample_key(
-            match &channel { Channel::Weapon { keys } => keys, _ => unreachable!() },
+            match &channel { Channel::Weapon { keys, .. } => keys, _ => unreachable!() },
             0.25, 1.0, false,
         );
 
         let landed = key_the_channel(&mut channel, 0.25, 1.0, false);
 
-        let Channel::Weapon { keys } = &channel else { unreachable!() };
+        let Channel::Weapon { keys, .. } = &channel else { unreachable!() };
         assert_eq!(keys.len(), 3, "the key was not added");
         assert_eq!(keys[landed].at, 0.25, "the key did not land where it was asked for");
         assert_eq!(
@@ -1857,9 +1955,9 @@ mod tests {
             })
             .collect();
 
-        let mut channel = Channel::Weapon { keys };
+        let mut channel = Channel::Weapon { keys, turn: Default::default() };
         key_the_channel(&mut channel, 0.25, 1.0, false);
-        let Channel::Weapon { keys } = &channel else { unreachable!() };
+        let Channel::Weapon { keys, .. } = &channel else { unreachable!() };
 
         for (step, was) in before.iter().enumerate() {
             let now = sample_key(keys, step as f32 / 20.0, 1.0, false).unwrap()[0]
@@ -1887,6 +1985,7 @@ mod tests {
                     chain: ChainRef::LEFT_ARM,
                     pole: None,
                     keys: vec![Key::all(0.0, [0.0, -0.1, 0.2], Interpolation::Linear)],
+                    turn: Default::default(),
                 },
                 ..Track::rotation(bone::CHEST)
             }],
@@ -2274,7 +2373,7 @@ mod tests {
                 Track {
                     space: Space::Carry,
                     unit: Unit::ArmLengths,
-                    ..Track::of(Channel::Effector { chain: ChainRef::LEFT_ARM, pole: None, keys: vec![key([x, -0.3, -0.4])] })
+                    ..Track::of(Channel::Effector { chain: ChainRef::LEFT_ARM, pole: None, keys: vec![key([x, -0.3, -0.4])], turn: Default::default() })
                 },
             ],
             ..Clip::default()
@@ -2339,9 +2438,10 @@ mod tests {
     /// Set Key on a key adds no second key at its time.
     #[test]
     fn keying_where_a_key_stands_adds_none() {
-        let mut channel = Channel::Weapon { keys: keys(&[0.0, 0.5, 1.0]) };
+        let mut channel = Channel::Weapon { keys: keys(&[0.0, 0.5, 1.0]), turn: Default::default() };
         let index = key_the_channel(&mut channel, 0.5, 1.0, false);
         assert_eq!(index, 1);
         assert_eq!(channel.keys().len(), 3);
     }
 }
+

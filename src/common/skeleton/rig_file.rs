@@ -995,6 +995,7 @@ to = [0.0, -0.6, 0.1]
             chain: ChainRef::LEFT_LEG,
             pole: None,
             keys: vec![key(0.0, in_body, None), key(1.0, on_pelvis, Some(Space::Bone(BoneRef::named("pelvis"))))],
+            turn: Default::default(),
         };
         let clip = Clip { length: 1.0, tracks: vec![track], ..Clip::default() };
         let ground = |_: Vec3| 0.0;

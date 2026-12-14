@@ -1231,7 +1231,7 @@ mod tests {
         };
         let clip = Clip {
             length: 2.0,
-            tracks: vec![Track::of(Channel::Weapon { keys: vec![Key::all(0.5, [0.0; 3], Interpolation::Linear)] })],
+            tracks: vec![Track::of(Channel::Weapon { keys: vec![Key::all(0.5, [0.0; 3], Interpolation::Linear)], turn: Default::default() })],
             ..Clip::default()
         };
         let row = view.rect.min.y + timeline::row_top(0) + timeline::ROW_HEIGHT / 2.0;
@@ -1335,6 +1335,7 @@ mod tests {
                                 space: None,
                             })
                             .collect(),
+                            turn: Default::default(),
                     },
                 }],
                 ..Clip::default()

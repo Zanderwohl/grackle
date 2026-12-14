@@ -2362,7 +2362,7 @@ enum NewTrack {
 fn new_tracks(
     rig: &crate::common::skeleton::Skeleton,
     prop_bones: &[crate::prop::rig::PropBone],
-) -> [(&'static str, NewTrack); 9] {
+) -> [(&'static str, NewTrack); 8] {
     let bones = rig
         .bones()
         .iter()
@@ -2382,7 +2382,7 @@ fn new_tracks(
         .iter()
         .map(|limb| {
             let chain = ChainRef::named(limb.name);
-            (chain.label(), Channel::Effector { chain, pole: None, keys: Vec::new() })
+            (chain.label(), Channel::Effector { chain, pole: None, keys: Vec::new(), turn: Default::default() })
         })
         .collect();
     let looks = rig
@@ -2408,11 +2408,7 @@ fn new_tracks(
         ("anim.channel.weight", NewTrack::Choose(weights)),
         ("anim.channel.effector", NewTrack::Choose(limbs)),
         ("anim.channel.root", NewTrack::One(Channel::Root { keys: Vec::new() })),
-        ("anim.channel.weapon", NewTrack::One(Channel::Weapon { keys: Vec::new() })),
-        (
-            "anim.channel.weapon_rotation",
-            NewTrack::One(Channel::WeaponRotation { keys: Vec::new() }),
-        ),
+        ("anim.channel.weapon", NewTrack::One(Channel::Weapon { keys: Vec::new(), turn: Default::default() })),
         ("anim.channel.prop_bone", NewTrack::Choose(turns)),
         ("anim.channel.prop_bone_offset", NewTrack::Choose(slides)),
     ]
@@ -2526,6 +2522,7 @@ mod tests {
                     timing: Default::default(),
                     channel: Channel::Weapon {
                         keys: vec![key(0.0, [0.1, 0.2, 0.3]), key(0.5, [0.4, 0.5, 0.6])],
+                        turn: Default::default(),
                     },
                 },
                 Track {
@@ -2612,7 +2609,7 @@ mod tests {
                 kinds.insert(channel.kind_key());
             }
         }
-        assert_eq!(kinds.len(), 9, "a kind of track cannot be made: {kinds:?}");
+        assert_eq!(kinds.len(), 8, "a kind of track cannot be made: {kinds:?}");
     }
 
     #[test]

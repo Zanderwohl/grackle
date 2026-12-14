@@ -1560,6 +1560,7 @@ mod tests {
                                 space: None,
                             },
                         ],
+                        turn: Default::default(),
                     },
                 }],
             },

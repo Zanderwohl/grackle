@@ -509,16 +509,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.body_reload.tracks]]
+[animations.clips.body_reload.tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips.body_reload.tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips.body_reload.tracks.channel.keys]]
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -527,7 +521,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.body_reload.tracks.channel.keys]]
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 0.22
 to = [
     0.15,
@@ -536,7 +530,7 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.body_reload.tracks.channel.keys]]
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 0.78
 to = [
     0.15,
@@ -545,7 +539,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.body_reload.tracks.channel.keys]]
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 1.0
 to = [
     0.0,
@@ -727,16 +721,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips."body_reload@raptor".tracks]]
+[animations.clips."body_reload@raptor".tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips."body_reload@raptor".tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips."body_reload@raptor".tracks.channel.keys]]
+[[animations.clips."body_reload@raptor".tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -745,7 +733,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips."body_reload@raptor".tracks.channel.keys]]
+[[animations.clips."body_reload@raptor".tracks.channel.turn.keys]]
 at = 0.22
 to = [
     0.15,
@@ -754,7 +742,7 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips."body_reload@raptor".tracks.channel.keys]]
+[[animations.clips."body_reload@raptor".tracks.channel.turn.keys]]
 at = 0.78
 to = [
     0.15,
@@ -763,7 +751,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips."body_reload@raptor".tracks.channel.keys]]
+[[animations.clips."body_reload@raptor".tracks.channel.turn.keys]]
 at = 1.0
 to = [
     0.0,
@@ -945,16 +933,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.reload.tracks]]
+[animations.clips.reload.tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips.reload.tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips.reload.tracks.channel.keys]]
+[[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -963,7 +945,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.reload.tracks.channel.keys]]
+[[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.22
 to = [
     0.15,
@@ -972,7 +954,7 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips.reload.tracks.channel.keys]]
+[[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.78
 to = [
     0.15,
@@ -981,7 +963,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips.reload.tracks.channel.keys]]
+[[animations.clips.reload.tracks.channel.turn.keys]]
 at = 1.0
 to = [
     0.0,
@@ -1163,16 +1145,10 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips."reload@raptor".tracks]]
+[animations.clips."reload@raptor".tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[animations.clips."reload@raptor".tracks.channel]
-channel = "weapon_rotation"
-
-[[animations.clips."reload@raptor".tracks.channel.keys]]
+[[animations.clips."reload@raptor".tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -1181,7 +1157,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips."reload@raptor".tracks.channel.keys]]
+[[animations.clips."reload@raptor".tracks.channel.turn.keys]]
 at = 0.22
 to = [
     0.15,
@@ -1190,7 +1166,7 @@ to = [
 ]
 ease = "linear"
 
-[[animations.clips."reload@raptor".tracks.channel.keys]]
+[[animations.clips."reload@raptor".tracks.channel.turn.keys]]
 at = 0.78
 to = [
     0.15,
@@ -1199,7 +1175,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[animations.clips."reload@raptor".tracks.channel.keys]]
+[[animations.clips."reload@raptor".tracks.channel.turn.keys]]
 at = 1.0
 to = [
     0.0,

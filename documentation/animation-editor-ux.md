@@ -273,17 +273,28 @@ to = [0.0, 0.5, 0.0]
 
 #### Stage 1: data and playback
 
-- [ ] `Turn { combine, keys }` as `turn` on `Effector` and `Weapon`, left out of the file while
+- [x] `Turn { combine, keys }` as `turn` on `Effector` and `Weapon`, left out of the file while
       empty.
-- [ ] The rotation-in-a-space function, taken from `WeaponRotation`'s arm and used by the weapon's
+- [x] The rotation-in-a-space function, taken from `WeaponRotation`'s arm and used by the weapon's
       turn lane and, after the solve, by the effector's.
-- [ ] Before removing `WeaponRotation`: a one-off check that samples every shipped clip at many
+- [x] Before removing `WeaponRotation`: a one-off check that samples every shipped clip at many
       times, before and after the merge, and finds the same poses and weapon placements.
-- [ ] Merge the shipped `weapon_rotation` tracks into turn lanes; remove `WeaponRotation`;
+- [x] Merge the shipped `weapon_rotation` tracks into turn lanes; remove `WeaponRotation`;
       `pistol_twirl.rs` writes a turn lane and `bake_body_clips` rewrites `taunt_twirl.gpa`.
-- [ ] Tests: a hand turned in the body's space faces the same way whatever order the tracks are
+- [x] Tests: a hand turned in the body's space faces the same way whatever order the tracks are
       in and wherever the arm goes, reached or not; a turn of all zeros is the hand's rest rotation
       relative to the space; a composed turn turns about the hand's own axes.
+
+Notes from stage 1:
+
+- The merge was done with `toml_edit`, not by parsing and writing the files again: the prop files
+  do not write back as they read (old `boolean` features, clip order), and that would have been
+  unrelated churn. Copied tables were rebuilt without their old positions, or `toml_edit` writes
+  them where the rotation track stood. Every merged clip read back equal to the in-memory merge and
+  posed the same, body and weapon, at 65 times across its length.
+- `bake_body_clips` finds the merged `taunt_twirl.gpa` already a faithful seeding.
+- Until stage 2 a turn lane's keys are kept through every edit but not shown: the weapon has no
+  rings in the viewport, and the strip and Inspector show only places.
 
 #### Stage 2: the editor
 

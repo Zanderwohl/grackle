@@ -11,8 +11,8 @@ characters first, and to make editing taunts complete. Tick items as they land.
 **A prop can be animated, but only rigidly, and only while it is held.** A
 `.gpp` carries a `ClipSet` (`PropDoc.animations`). The game plays `deploy`,
 `fire`/`alt_fire` (viewmodel), `recoil`/`alt_recoil`, `reload` and
-`body_reload` from it. Those clips move the weapon *as a whole* (`Channel::Weapon`,
-`WeaponRotation`, as a deviation from the carry) and the arms (`Space::Grip`,
+`body_reload` from it. Those clips move the weapon *as a whole* (`Channel::Weapon`, its
+place and its `turn` lane, as a deviation from the carry) and the arms (`Space::Grip`,
 effectors). Nothing on a prop moves by itself: `baked::parts` makes one mesh
 per body per surface and keeps no part identity, and `place_held_weapons`,
 `float_pickups` and hats write one transform to every part. A magazine, a hinge

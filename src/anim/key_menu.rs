@@ -155,7 +155,7 @@ mod tests {
             length: 1.0,
             tracks: vec![
                 Track::of(Channel::Rotation { bone: "spine".into(), keys: vec![key(0.0, 0.1), key(0.5, 0.2)] }),
-                Track::of(Channel::Weapon { keys: vec![key(0.2, 1.0)] }),
+                Track::of(Channel::Weapon { keys: vec![key(0.2, 1.0)], turn: Default::default() }),
             ],
             ..Clip::default()
         }

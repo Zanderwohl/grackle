@@ -425,7 +425,11 @@ its `Weight` tracks turn down the procedural passes — feet planted, head
 following the aim, hands on the weapon (`play::controller_weight`). The look
 yields the head to any layer above the weapon that claims it. A key may name
 its own space; between keys in different spaces the target blends in world
-space.
+space. An `Effector` or `Weapon` track may carry a `turn` lane (`clip::Turn`, its own
+combine): the tip's or weapon's rotation in the track's space, applied inside the track right after
+the solve, so a hand faces that way wherever the arm went and whatever order the tracks are in.
+Replacing, all zeros is the tip as it is at rest against that space. An effector keyed out of reach
+points the limb at its target; only a weapon grip lets go (`ik::reach_or_leave`).
 
 Usability is decided by `CollisionWorld::fits` — the body box must be in the
 map and touching no wall. There is no separate notion of "headroom": a low
@@ -1044,7 +1048,8 @@ caught, and raised barrel-up before the mouth to be blown across, written by
 [`pistol_twirl`](src/common/skeleton/pistol_twirl.rs) through `bake_body_clips`;
 its tests play the shipped clip through the game's hold and grip on every
 humanoid build. With `weapon = "shown"` its clip moves the
-weapon with `Weapon`, `WeaponRotation` and `PropBone` tracks and the grip
+weapon with a `Weapon` track (its place, and its turn in the track's `turn` lane) and
+`PropBone` tracks and the grip
 follows, so it should claim `weapon` and leave the arms that hold it unclaimed.
 **Nobody switches weapons while taunting** (`Condition::may_switch_weapons`):
 `select_weapons` drops the request, the selector stays shut, and a weapon

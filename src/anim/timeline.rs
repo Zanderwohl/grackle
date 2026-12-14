@@ -912,6 +912,7 @@ mod tests {
                             space: None,
                         })
                         .collect(),
+                        turn: Default::default(),
                 },
             }],
             ..Clip::default()

@@ -49,16 +49,10 @@ to = [
 ]
 ease = "linear"
 
-[[tracks]]
+[tracks.channel.turn]
 combine = "compose"
-space = "carry"
-unit = "meters"
-enabled = true
 
-[tracks.channel]
-channel = "weapon_rotation"
-
-[[tracks.channel.keys]]
+[[tracks.channel.turn.keys]]
 at = 0.0
 to = [
     0.0,
@@ -67,7 +61,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[tracks.channel.keys]]
+[[tracks.channel.turn.keys]]
 at = 0.2
 to = [
     -0.5,
@@ -76,7 +70,7 @@ to = [
 ]
 ease = "linear"
 
-[[tracks.channel.keys]]
+[[tracks.channel.turn.keys]]
 at = 0.8
 to = [
     -0.5,
@@ -85,7 +79,7 @@ to = [
 ]
 ease = "smoother_step"
 
-[[tracks.channel.keys]]
+[[tracks.channel.turn.keys]]
 at = 1.0
 to = [
     0.0,

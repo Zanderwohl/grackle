@@ -14,7 +14,7 @@ use std::f32::consts::{PI, TAU};
 
 use bevy::prelude::*;
 
-use super::clip::{Axis, ChainRef, Channel, Clip, Clock, Combine, Controller, Key, Space, Track, Unit};
+use super::clip::{Axis, ChainRef, Channel, Clip, Clock, Combine, Controller, Key, Space, Track, Turn, Unit};
 use super::seed::{fit, keyed};
 use super::Interpolation;
 use crate::common::rotation::quat_from_euler;
@@ -245,6 +245,7 @@ pub fn clip() -> Clip {
                 chain: ChainRef::RIGHT_ARM,
                 pole: Some(SPIN_ELBOW),
                 keys: fitted(sampled(&|at| trigger_hand(at).0), POINT_TOLERANCE),
+                turn: Default::default(),
             }),
             track(Space::Shoulders, Channel::LookAt {
                 bone: super::rig::bone::HAND_R.into(),
@@ -254,13 +255,16 @@ pub fn clip() -> Clip {
                 chain: ChainRef::LEFT_ARM,
                 pole: Some(HIP_ELBOW),
                 keys: fitted(sampled(&|at| support_hand(at).0), POINT_TOLERANCE),
+                turn: Default::default(),
             }),
             track(Space::Shoulders, Channel::LookAt {
                 bone: super::rig::bone::HAND_L.into(),
                 keys: fitted(sampled(&|at| support_hand(at).1), POINT_TOLERANCE),
             }),
-            track(Space::Shoulders, Channel::Weapon { keys: placed }),
-            track(Space::Shoulders, Channel::WeaponRotation { keys: fitted(sampled(&weapon_angles), ANGLE_TOLERANCE) }),
+            track(Space::Shoulders, Channel::Weapon {
+                keys: placed,
+                turn: Turn::of(Combine::Replace, fitted(sampled(&weapon_angles), ANGLE_TOLERANCE)),
+            }),
             track(Space::Body, Channel::Weight { controller: Controller::Hold, keys: weight }),
         ],
     }

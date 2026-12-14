@@ -381,6 +381,26 @@ impl Key {
     }
 }
 
+/// A track's second key list: how the thing it places is turned, as Euler angles in the track's
+/// space. Its own combine, since a place may compose while its turn replaces.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Turn {
+    #[serde(default)]
+    pub combine: Combine,
+    #[serde(default)]
+    pub keys: Vec<Key>,
+}
+
+impl Turn {
+    pub fn is_unused(&self) -> bool {
+        self.keys.is_empty() && self.combine == Combine::default()
+    }
+
+    pub fn of(combine: Combine, keys: Vec<Key>) -> Turn {
+        Turn { combine, keys }
+    }
+}
+
 /// What a track drives.
 ///
 /// Internally tagged for a readable file; see the module doc on the wire.
@@ -403,17 +423,18 @@ pub enum Channel {
         pole: Option<[f32; 3]>,
         #[serde(default)]
         keys: Vec<Key>,
+        /// How the chain's tip is turned once it is solved.
+        #[serde(default, skip_serializing_if = "Turn::is_unused")]
+        turn: Turn,
     },
     /// Where the weapon is, as a deviation from the hold's carry. The hands
     /// follow because `grip_the_weapon` solves both arms onto it afterward.
     Weapon {
         #[serde(default)]
         keys: Vec<Key>,
-    },
-    /// How the weapon is turned there.
-    WeaponRotation {
-        #[serde(default)]
-        keys: Vec<Key>,
+        /// How the weapon is turned there.
+        #[serde(default, skip_serializing_if = "Turn::is_unused")]
+        turn: Turn,
     },
     /// Where the whole body sits, in hip-heights: [`Pose::root_offset`]. Its own
     /// channel because a root offset is a displacement in the body's own frame
@@ -460,7 +481,6 @@ impl Channel {
             Channel::Rotation { .. } => "anim.channel.rotation",
             Channel::Effector { .. } => "anim.channel.effector",
             Channel::Weapon { .. } => "anim.channel.weapon",
-            Channel::WeaponRotation { .. } => "anim.channel.weapon_rotation",
             Channel::LookAt { .. } => "anim.channel.look_at",
             Channel::Weight { .. } => "anim.channel.weight",
             Channel::PropBone { .. } => "anim.channel.prop_bone",
@@ -471,9 +491,8 @@ impl Channel {
     pub fn key_count(&self) -> usize {
         match self {
             Channel::Rotation { keys, .. }
-            | Channel::WeaponRotation { keys }
             | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys }
+            | Channel::Weapon { keys, .. }
             | Channel::Root { keys }
             | Channel::LookAt { keys, .. }
             | Channel::Weight { keys, .. }
@@ -485,9 +504,8 @@ impl Channel {
     pub fn key_times(&self) -> Vec<f32> {
         match self {
             Channel::Rotation { keys, .. }
-            | Channel::WeaponRotation { keys }
             | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys }
+            | Channel::Weapon { keys, .. }
             | Channel::Root { keys }
             | Channel::LookAt { keys, .. }
             | Channel::Weight { keys, .. }
@@ -499,9 +517,8 @@ impl Channel {
     pub fn keys(&self) -> &[Key] {
         match self {
             Channel::Rotation { keys, .. }
-            | Channel::WeaponRotation { keys }
             | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys }
+            | Channel::Weapon { keys, .. }
             | Channel::Root { keys }
             | Channel::LookAt { keys, .. }
             | Channel::Weight { keys, .. }
@@ -513,9 +530,8 @@ impl Channel {
     pub fn keys_mut(&mut self) -> &mut Vec<Key> {
         match self {
             Channel::Rotation { keys, .. }
-            | Channel::WeaponRotation { keys }
             | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys }
+            | Channel::Weapon { keys, .. }
             | Channel::Root { keys }
             | Channel::LookAt { keys, .. }
             | Channel::Weight { keys, .. }
@@ -527,7 +543,7 @@ impl Channel {
     pub fn is_rotation(&self) -> bool {
         matches!(
             self,
-            Channel::Rotation { .. } | Channel::WeaponRotation { .. } | Channel::PropBone { .. }
+            Channel::Rotation { .. } | Channel::PropBone { .. }
         )
     }
 
@@ -582,9 +598,8 @@ impl Channel {
 
         match self {
             Channel::Rotation { keys, .. }
-            | Channel::WeaponRotation { keys }
             | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys }
+            | Channel::Weapon { keys, .. }
             | Channel::Root { keys }
             | Channel::LookAt { keys, .. }
             | Channel::Weight { keys, .. }
@@ -604,9 +619,8 @@ impl Channel {
     pub fn sort(&mut self) {
         match self {
             Channel::Rotation { keys, .. }
-            | Channel::WeaponRotation { keys }
             | Channel::Effector { keys, .. }
-            | Channel::Weapon { keys }
+            | Channel::Weapon { keys, .. }
             | Channel::Root { keys }
             | Channel::LookAt { keys, .. }
             | Channel::Weight { keys, .. }
@@ -751,7 +765,7 @@ impl Clip {
                 Channel::Rotation { bone, .. } if !known_bone(bone) => {
                     on_track(get!("anim.problem.unknown_bone", "bone", bone.clone()));
                 }
-                Channel::Rotation { keys, .. } | Channel::WeaponRotation { keys } | Channel::PropBone { keys, .. } => {
+                Channel::Rotation { keys, .. } | Channel::PropBone { keys, .. } => {
                     for key in keys {
                         // An angle has no floor under it.
                         if key.to.iter().any(|axis| axis.is_ground()) {
@@ -759,7 +773,7 @@ impl Clip {
                         }
                     }
                 }
-                Channel::Effector { keys, .. } | Channel::Weapon { keys } => {
+                Channel::Effector { keys, turn, .. } | Channel::Weapon { keys, turn } => {
                     for key in keys {
                         // Sideways has no floor; rejected rather than given an invented meaning.
                         if key.to[0].is_ground() || key.to[2].is_ground() {
@@ -768,6 +782,11 @@ impl Clip {
                                 "at",
                                 key.at.to_string()
                             ));
+                        }
+                    }
+                    for key in &turn.keys {
+                        if key.to.iter().any(|axis| axis.is_ground()) {
+                            on_track(get!("anim.problem.ground_angle", "at", key.at.to_string()));
                         }
                     }
                 }
@@ -1088,6 +1107,7 @@ mod tests {
                                 space: None,
                             },
                         ],
+                        turn: Default::default(),
                     },
                 },
                 Track {
@@ -1200,6 +1220,7 @@ mod tests {
                     ease: Interpolation::Linear,
                     space: None,
                 }],
+                turn: Default::default(),
             },
         });
 
@@ -1245,6 +1266,7 @@ mod tests {
                     space: None,
                 })
                 .collect(),
+                turn: Default::default(),
         }
     }
 
@@ -1259,7 +1281,7 @@ mod tests {
         assert_eq!(landed, vec![1], "the moved key was not followed");
 
         // And it is still the key it was: the value traveled with the time.
-        let Channel::Weapon { keys } = &channel else { unreachable!() };
+        let Channel::Weapon { keys, .. } = &channel else { unreachable!() };
         assert_eq!(keys[1].to[0], Axis::Value(0.0), "a key's value was left behind");
     }
 
@@ -1292,7 +1314,7 @@ mod tests {
 
         assert_eq!(times(&channel), vec![0.5, 0.75], "two keys stand at one time");
         assert_eq!(landed, vec![0]);
-        let Channel::Weapon { keys } = &channel else { unreachable!() };
+        let Channel::Weapon { keys, .. } = &channel else { unreachable!() };
         assert_eq!(keys[0].to[0], Axis::Value(0.25), "the key that stayed won over the one dropped on it");
     }
 
@@ -1331,9 +1353,8 @@ mod tests {
     fn every_channel_holds_the_same_kind_of_key() {
         let mut channels = vec![
             Channel::Rotation { bone: "chest".into(), keys: vec![] },
-            Channel::WeaponRotation { keys: vec![] },
-            Channel::Effector { chain: ChainRef::RIGHT_ARM, pole: None, keys: vec![] },
-            Channel::Weapon { keys: vec![] },
+            Channel::Effector { chain: ChainRef::RIGHT_ARM, pole: None, keys: vec![], turn: Default::default() },
+            Channel::Weapon { keys: vec![], turn: Default::default() },
             Channel::Root { keys: vec![] },
         ];
 
@@ -1346,7 +1367,7 @@ mod tests {
         }
 
         let angles: Vec<bool> = channels.iter().map(|c| c.is_rotation()).collect();
-        assert_eq!(angles, vec![true, true, false, false, false]);
+        assert_eq!(angles, vec![true, false, false, false]);
     }
 
     #[test]
