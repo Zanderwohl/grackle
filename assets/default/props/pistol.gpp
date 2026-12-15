@@ -1,6 +1,6 @@
 name_key = "weapon.names.pistol"
 taunt = "twirl"
-next_id = 12
+next_id = 60
 
 [[features]]
 id = 0
@@ -25,18 +25,14 @@ origin = [
     -0.055,
 ]
 rotation = [
-    0.21,
+    -0.21,
     0.0,
     0.0,
 ]
 
 [features.op.surface]
-style = "plastic"
-tint = [
-    0.12,
-    0.12,
-    0.13,
-]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
 
 [[features]]
 id = 1
@@ -49,7 +45,7 @@ feature = "primitive"
 [features.op.shape]
 kind = "box"
 size = [
-    0.028,
+    0.032,
     0.024,
     0.16,
 ]
@@ -67,12 +63,8 @@ rotation = [
 ]
 
 [features.op.surface]
-style = "plastic"
-tint = [
-    0.12,
-    0.12,
-    0.13,
-]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
 
 [[features]]
 id = 2
@@ -85,7 +77,7 @@ feature = "primitive"
 [features.op.shape]
 kind = "box"
 size = [
-    0.03,
+    0.032,
     0.036,
     0.2,
 ]
@@ -104,11 +96,7 @@ rotation = [
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.105, 0.115, 0.14]
 
 [[features]]
 id = 3
@@ -138,11 +126,7 @@ rotation = [
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.105, 0.115, 0.14]
 
 [[features]]
 id = 4
@@ -184,12 +168,8 @@ rotation = [
 ]
 
 [features.op.surface]
-style = "plastic"
-tint = [
-    0.12,
-    0.12,
-    0.13,
-]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
 
 [[features]]
 id = 6
@@ -220,12 +200,8 @@ rotation = [
 ]
 
 [features.op.surface]
-style = "plastic"
-tint = [
-    0.12,
-    0.12,
-    0.13,
-]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
 
 [[features]]
 id = 7
@@ -268,11 +244,7 @@ rotation = [
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
+tint = [0.48, 0.5, 0.54]
 
 [[features]]
 id = 9
@@ -304,11 +276,7 @@ rotation = [
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.105, 0.115, 0.14]
 
 [[features]]
 id = 10
@@ -340,11 +308,7 @@ rotation = [
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.105, 0.115, 0.14]
 
 [[features]]
 id = 11
@@ -357,30 +321,1002 @@ feature = "primitive"
 [features.op.shape]
 kind = "box"
 size = [
-    0.036,
-    0.012,
-    0.056,
+    0.032,
+    0.007,
+    0.05,
 ]
 
 [features.op.placement]
 origin = [
     0.0,
-    0.048,
-    -0.042,
+    0.047895,
+    -0.041763,
 ]
 rotation = [
-    0.21,
+    -0.21,
     0.0,
     0.0,
 ]
 
 [features.op.surface]
-style = "plastic"
-tint = [
-    0.12,
-    0.12,
-    0.13,
-]
+style = "metal"
+tint = [0.105, 0.115, 0.14]
+
+[[features]]
+id = 12
+name = "Upper flat"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.034, 0.024, 0.196]
+
+[features.op.placement]
+origin = [0.0, 0.21, -0.093]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.31, 0.33, 0.37]
+
+[[features]]
+id = 13
+name = "Crown"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.023, 0.003, 0.188]
+
+[features.op.placement]
+origin = [0.0, 0.229, -0.092]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
+
+[[features]]
+id = 14
+name = "Lower step"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.025, 0.016, 0.037]
+
+[features.op.placement]
+origin = [0.0, 0.185, -0.174]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
+
+[[features]]
+id = 15
+name = "Grip shoulder"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.031, 0.024, 0.057]
+
+[features.op.placement]
+origin = [0.0, 0.166, -0.061]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
+
+[[features]]
+id = 16
+name = "Back sweep"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.023, 0.011, 0.039]
+
+[features.op.placement]
+origin = [0.0, 0.177, -0.001]
+rotation = [-0.24, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
+
+[[features]]
+id = 17
+name = "Spur"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.008, 0.024]
+
+[features.op.placement]
+origin = [0.0, 0.214, 0.014]
+rotation = [-0.42, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.31, 0.33, 0.37]
+
+[[features]]
+id = 18
+name = "Spur root"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.017, 0.013]
+
+[features.op.placement]
+origin = [0.0, 0.207, 0.009]
+rotation = [-0.32, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.21, 0.25]
+
+[[features]]
+id = 19
+name = "Silver flute 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.035, 0.025, 0.002]
+
+[features.op.placement]
+origin = [0.0, 0.21, -0.042]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 20
+name = "Silver flute 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.035, 0.025, 0.002]
+
+[features.op.placement]
+origin = [0.0, 0.21, -0.038]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 21
+name = "Silver flute 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.035, 0.025, 0.002]
+
+[features.op.placement]
+origin = [0.0, 0.21, -0.034]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 22
+name = "Silver flute 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.035, 0.025, 0.002]
+
+[features.op.placement]
+origin = [0.0, 0.21, -0.03]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 23
+name = "Silver flute 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.035, 0.025, 0.002]
+
+[features.op.placement]
+origin = [0.0, 0.21, -0.026]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 24
+name = "Silver flute 6"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.035, 0.025, 0.002]
+
+[features.op.placement]
+origin = [0.0, 0.21, -0.022]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 25
+name = "Silver flute 7"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.035, 0.025, 0.002]
+
+[features.op.placement]
+origin = [0.0, 0.21, -0.018]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 26
+name = "Left walnut rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.004, 0.105, 0.043]
+
+[features.op.placement]
+origin = [-0.016, 0.11, -0.055]
+rotation = [-0.21, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.29, 0.13, 0.095]
+
+[[features]]
+id = 27
+name = "Left walnut panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.101, 0.039]
+
+[features.op.placement]
+origin = [-0.018, 0.11, -0.055]
+rotation = [-0.21, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.53, 0.265, 0.155]
+
+[[features]]
+id = 28
+name = "Left grain 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.073, 0.0016]
+
+[features.op.placement]
+origin = [-0.0194, 0.1146973, -0.0713381]
+rotation = [-0.182, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.62, 0.325, 0.18]
+
+[[features]]
+id = 29
+name = "Left grain 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.03, 0.0016]
+
+[features.op.placement]
+origin = [-0.0194, 0.0813001, -0.0601299]
+rotation = [-0.25, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.43, 0.19, 0.12]
+
+[[features]]
+id = 30
+name = "Left grain 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.042, 0.0016]
+
+[features.op.placement]
+origin = [-0.0194, 0.1329916, -0.0670577]
+rotation = [-0.157, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.62, 0.325, 0.18]
+
+[[features]]
+id = 31
+name = "Left grain 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.052, 0.0016]
+
+[features.op.placement]
+origin = [-0.0194, 0.0940631, -0.0434235]
+rotation = [-0.16999999999999998, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.43, 0.19, 0.12]
+
+[[features]]
+id = 32
+name = "Left grain 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.051, 0.0016]
+
+[features.op.placement]
+origin = [-0.0194, 0.1293365, -0.0458294]
+rotation = [-0.255, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.62, 0.325, 0.18]
+
+[[features]]
+id = 33
+name = "Left grain 6"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.026, 0.0016]
+
+[features.op.placement]
+origin = [-0.0194, 0.0828079, -0.0338673]
+rotation = [-0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.43, 0.19, 0.12]
+
+[[features]]
+id = 34
+name = "Left upper diamond"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.016, 0.016]
+
+[features.op.placement]
+origin = [-0.0196, 0.1452091, -0.0625046]
+rotation = [0.5753980000000001, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.37, 0.16, 0.105]
+
+[[features]]
+id = 35
+name = "Left upper stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.004
+height = 0.002
+
+[features.op.placement]
+origin = [-0.0202, 0.1452091, -0.0625046]
+rotation = [0.0, 0.0, 1.5707964]
+
+[features.op.surface]
+style = "metal"
+tint = [0.105, 0.115, 0.14]
+
+[[features]]
+id = 36
+name = "Left upper glint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.002, 0.002, 0.006]
+
+[features.op.placement]
+origin = [-0.021, 0.1452091, -0.0625046]
+rotation = [0.09, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 37
+name = "Left lower diamond"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.016, 0.016]
+
+[features.op.placement]
+origin = [-0.0196, 0.0747909, -0.0474954]
+rotation = [0.5753980000000001, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.37, 0.16, 0.105]
+
+[[features]]
+id = 38
+name = "Left lower stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.004
+height = 0.002
+
+[features.op.placement]
+origin = [-0.0202, 0.0747909, -0.0474954]
+rotation = [0.0, 0.0, 1.5707964]
+
+[features.op.surface]
+style = "metal"
+tint = [0.105, 0.115, 0.14]
+
+[[features]]
+id = 39
+name = "Left lower glint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.002, 0.002, 0.006]
+
+[features.op.placement]
+origin = [-0.021, 0.0747909, -0.0474954]
+rotation = [0.09, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 40
+name = "Left medallion rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.009
+height = 0.002
+
+[features.op.placement]
+origin = [-0.02, 0.1119561, -0.0554169]
+rotation = [0.0, 0.0, 1.5707964]
+
+[features.op.surface]
+style = "metal"
+tint = [0.31, 0.16, 0.07]
+
+[[features]]
+id = 41
+name = "Left brass medallion"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.0075
+height = 0.002
+
+[features.op.placement]
+origin = [-0.021, 0.1119561, -0.0554169]
+rotation = [0.0, 0.0, 1.5707964]
+
+[features.op.surface]
+style = "metal"
+tint = [0.91, 0.64, 0.28]
+
+[[features]]
+id = 42
+name = "Left inlay"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.002, 0.006, 0.006]
+
+[features.op.placement]
+origin = [-0.022, 0.1119561, -0.0554169]
+rotation = [0.5753980000000001, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.83, 0.49]
+
+[[features]]
+id = 43
+name = "Right walnut rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.004, 0.105, 0.043]
+
+[features.op.placement]
+origin = [0.016, 0.11, -0.055]
+rotation = [-0.21, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.29, 0.13, 0.095]
+
+[[features]]
+id = 44
+name = "Right walnut panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.101, 0.039]
+
+[features.op.placement]
+origin = [0.018, 0.11, -0.055]
+rotation = [-0.21, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.53, 0.265, 0.155]
+
+[[features]]
+id = 45
+name = "Right grain 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.073, 0.0016]
+
+[features.op.placement]
+origin = [0.0194, 0.1146973, -0.0713381]
+rotation = [-0.182, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.62, 0.325, 0.18]
+
+[[features]]
+id = 46
+name = "Right grain 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.03, 0.0016]
+
+[features.op.placement]
+origin = [0.0194, 0.0813001, -0.0601299]
+rotation = [-0.25, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.43, 0.19, 0.12]
+
+[[features]]
+id = 47
+name = "Right grain 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.042, 0.0016]
+
+[features.op.placement]
+origin = [0.0194, 0.1329916, -0.0670577]
+rotation = [-0.157, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.62, 0.325, 0.18]
+
+[[features]]
+id = 48
+name = "Right grain 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.052, 0.0016]
+
+[features.op.placement]
+origin = [0.0194, 0.0940631, -0.0434235]
+rotation = [-0.16999999999999998, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.43, 0.19, 0.12]
+
+[[features]]
+id = 49
+name = "Right grain 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.051, 0.0016]
+
+[features.op.placement]
+origin = [0.0194, 0.1293365, -0.0458294]
+rotation = [-0.255, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.62, 0.325, 0.18]
+
+[[features]]
+id = 50
+name = "Right grain 6"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.026, 0.0016]
+
+[features.op.placement]
+origin = [0.0194, 0.0828079, -0.0338673]
+rotation = [-0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.43, 0.19, 0.12]
+
+[[features]]
+id = 51
+name = "Right upper diamond"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.016, 0.016]
+
+[features.op.placement]
+origin = [0.0196, 0.1452091, -0.0625046]
+rotation = [0.5753980000000001, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.37, 0.16, 0.105]
+
+[[features]]
+id = 52
+name = "Right upper stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.004
+height = 0.002
+
+[features.op.placement]
+origin = [0.0202, 0.1452091, -0.0625046]
+rotation = [0.0, 0.0, 1.5707964]
+
+[features.op.surface]
+style = "metal"
+tint = [0.105, 0.115, 0.14]
+
+[[features]]
+id = 53
+name = "Right upper glint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.002, 0.002, 0.006]
+
+[features.op.placement]
+origin = [0.021, 0.1452091, -0.0625046]
+rotation = [0.09, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 54
+name = "Right lower diamond"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.001, 0.016, 0.016]
+
+[features.op.placement]
+origin = [0.0196, 0.0747909, -0.0474954]
+rotation = [0.5753980000000001, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.37, 0.16, 0.105]
+
+[[features]]
+id = 55
+name = "Right lower stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.004
+height = 0.002
+
+[features.op.placement]
+origin = [0.0202, 0.0747909, -0.0474954]
+rotation = [0.0, 0.0, 1.5707964]
+
+[features.op.surface]
+style = "metal"
+tint = [0.105, 0.115, 0.14]
+
+[[features]]
+id = 56
+name = "Right lower glint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.002, 0.002, 0.006]
+
+[features.op.placement]
+origin = [0.021, 0.0747909, -0.0474954]
+rotation = [0.09, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.5, 0.54]
+
+[[features]]
+id = 57
+name = "Right medallion rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.009
+height = 0.002
+
+[features.op.placement]
+origin = [0.02, 0.1119561, -0.0554169]
+rotation = [0.0, 0.0, 1.5707964]
+
+[features.op.surface]
+style = "metal"
+tint = [0.31, 0.16, 0.07]
+
+[[features]]
+id = 58
+name = "Right brass medallion"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.0075
+height = 0.002
+
+[features.op.placement]
+origin = [0.021, 0.1119561, -0.0554169]
+rotation = [0.0, 0.0, 1.5707964]
+
+[features.op.surface]
+style = "metal"
+tint = [0.91, 0.64, 0.28]
+
+[[features]]
+id = 59
+name = "Right inlay"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.002, 0.006, 0.006]
+
+[features.op.placement]
+origin = [0.022, 0.1119561, -0.0554169]
+rotation = [0.5753980000000001, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.83, 0.49]
 
 [hold]
 grip = [
@@ -448,11 +1384,7 @@ pivot = [
     0.211,
     -0.093,
 ]
-parts = [
-    2,
-    9,
-    10,
-]
+parts = [2, 9, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25]
 
 [[bones]]
 name = "magazine"

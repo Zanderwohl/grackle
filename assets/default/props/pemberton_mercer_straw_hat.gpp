@@ -1,0 +1,374 @@
+name_key = "prop.names.pemberton_mercer_straw_hat"
+archetype = "hat"
+next_id = 19
+
+[[features]]
+id = 0
+name = "Brim center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.288, 0.014, 0.46]
+
+[features.op.placement]
+origin = [0.0, 0.007, 0.0]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.85, 0.61, 0.335]
+
+[[features]]
+id = 1
+name = "Left curl"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.096, 0.014, 0.46]
+
+[features.op.placement]
+origin = [-0.179, 0.026, 0.0]
+rotation = [0.0, 0.0, -0.46]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.85, 0.61, 0.335]
+
+[[features]]
+id = 2
+name = "Left sweep"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 0
+tool = 1
+
+[[features]]
+id = 3
+name = "Right curl"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.096, 0.014, 0.46]
+
+[features.op.placement]
+origin = [0.179, 0.026, 0.0]
+rotation = [0.0, 0.0, 0.46]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.85, 0.61, 0.335]
+
+[[features]]
+id = 4
+name = "Right sweep"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 2
+tool = 3
+
+[[features]]
+id = 5
+name = "Brim outline"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.205
+height = 0.1
+
+[features.op.placement]
+origin = [0.0, 0.03, 0.0]
+rotation = [0.0, 0.19635, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.85, 0.61, 0.335]
+
+[[features]]
+id = 6
+name = "Turned brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 4
+tool = 5
+
+[[features]]
+id = 7
+name = "Woven crown"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.134
+height = 0.177
+
+[features.op.placement]
+origin = [0.0, 0.1025, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.85, 0.61, 0.335]
+
+[[features]]
+id = 8
+name = "Crown shoulder"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.131
+height = 0.013
+
+[features.op.placement]
+origin = [0.0, 0.1975, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.85, 0.61, 0.335]
+
+[[features]]
+id = 9
+name = "Crown recess"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.109
+height = 0.035
+
+[features.op.placement]
+origin = [0.0, 0.2025, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.85, 0.61, 0.335]
+
+[[features]]
+id = 10
+name = "Sunken top"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 8
+tool = 9
+
+[[features]]
+id = 11
+name = "Rolled straw"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.127
+height = 0.005
+
+[features.op.placement]
+origin = [0.0, 0.2065, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.746, 0.44]
+
+[[features]]
+id = 12
+name = "Inner opening"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.113
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.2095, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.746, 0.44]
+
+[[features]]
+id = 13
+name = "Crown binding"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 11
+tool = 12
+
+[[features]]
+id = 14
+name = "Lower ribbon seam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.14
+height = 0.005
+
+[features.op.placement]
+origin = [0.0, 0.0175, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.395, 0.198, 0.1]
+
+[[features]]
+id = 15
+name = "Grosgrain ribbon"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.139
+height = 0.038
+
+[features.op.placement]
+origin = [0.0, 0.039, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.29, 0.14, 0.095]
+
+[[features]]
+id = 16
+name = "Upper ribbon seam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.14
+height = 0.005
+
+[features.op.placement]
+origin = [0.0, 0.0605, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.395, 0.198, 0.1]
+
+[[features]]
+id = 17
+name = "Folded ribbon"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.009, 0.037, 0.072]
+
+[features.op.placement]
+origin = [-0.137, 0.039, 0.0]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.29, 0.14, 0.095]
+
+[[features]]
+id = 18
+name = "Ribbon keeper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.043, 0.018]
+
+[features.op.placement]
+origin = [-0.142, 0.039, 0.0]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.395, 0.198, 0.1]
+
+[hat]
+offset = [0.0, -0.011, 0.0]
+rotation = [0.0, 0.0, 0.0]

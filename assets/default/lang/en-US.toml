@@ -1833,6 +1833,13 @@ turn = "Turn"
 beside = "Put beside the prop"
 
 [prop.names]
+calvary_hat = "Calvary Hat"
+pemberton_mercer_straw_hat = "Pemberton-Mercer Straw Hat"
+union_cap = "Union Cap"
+union_cowboy_hat = "Union Cowboy Hat"
+cowboy_hat = "Cowboy Hat"
+ten_gallon_hat = "Ten-Gallon Hat"
+future_pistol = "Future Pistol"
 top_hat = "Top Hat"
 crate = "Crate"
 health_pack = "Health Pack"

@@ -1,0 +1,294 @@
+name_key = "prop.names.ten_gallon_hat"
+archetype = "hat"
+next_id = 15
+
+[[features]]
+id = 0
+name = "Brim center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.296, 0.016, 0.56]
+
+[features.op.placement]
+origin = [0.0, 0.008, 0.0]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.785, 0.535]
+
+[[features]]
+id = 1
+name = "Left turn"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.16, 0.016, 0.56]
+
+[features.op.placement]
+origin = [-0.204, 0.05, 0.0]
+rotation = [0.0, 0.0, -0.61]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.785, 0.535]
+
+[[features]]
+id = 2
+name = "Left brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 0
+tool = 1
+
+[[features]]
+id = 3
+name = "Right turn"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.16, 0.016, 0.56]
+
+[features.op.placement]
+origin = [0.204, 0.05, 0.0]
+rotation = [0.0, 0.0, 0.61]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.785, 0.535]
+
+[[features]]
+id = 4
+name = "Right brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 2
+tool = 3
+
+[[features]]
+id = 5
+name = "Brim outline"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.265
+height = 0.2
+
+[features.op.placement]
+origin = [0.0, 0.06, 0.0]
+rotation = [0.0, 0.19635, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.785, 0.535]
+
+[[features]]
+id = 6
+name = "Trim brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 4
+tool = 5
+
+[[features]]
+id = 7
+name = "Crown base"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.135
+height = 0.073
+
+[features.op.placement]
+origin = [0.0, 0.0525, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.785, 0.535]
+
+[[features]]
+id = 8
+name = "Upper crown"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.124
+height = 0.18
+
+[features.op.placement]
+origin = [0.0, 0.179, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.785, 0.535]
+
+[[features]]
+id = 9
+name = "Cattleman crease"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.047
+height = 0.33
+
+[features.op.placement]
+origin = [0.0, 0.284, 0.0]
+rotation = [1.570796, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.785, 0.535]
+
+[[features]]
+id = 10
+name = "Creased crown"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 8
+tool = 9
+
+[[features]]
+id = 11
+name = "Leather band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.14
+height = 0.041
+
+[features.op.placement]
+origin = [0.0, 0.0375, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.39, 0.125, 0.065]
+
+[[features]]
+id = 12
+name = "Gold braid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.141
+height = 0.008
+
+[features.op.placement]
+origin = [0.0, 0.062, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[[features]]
+id = 13
+name = "Concho"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.03
+height = 0.012
+
+[features.op.placement]
+origin = [0.0, 0.04, -0.14]
+rotation = [1.570796, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[[features]]
+id = 14
+name = "Turquoise inlay"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.024, 0.024, 0.006]
+
+[features.op.placement]
+origin = [0.0, 0.04, -0.148]
+rotation = [0.0, 0.0, 0.785398]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.06, 0.58, 0.56]
+
+[hat]
+offset = [0.0, -0.011, 0.0]
+rotation = [0.0, 0.0, 0.0]

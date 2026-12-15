@@ -491,6 +491,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn shotgun_reload_opens_shows_a_shell_and_returns_to_rest_in_both_views() {
+        let doc = crate::prop::document::parse(include_str!("../../assets/default/props/shotgun.gpp")).unwrap();
+        assert!(problems(&doc.bones).is_empty());
+        let rig = PropRig::of(&doc.bones);
+        let hinge = rig.index_of("hinge").unwrap();
+        let shell = rig.index_of("shell").unwrap();
+        for name in ["reload", "body_reload"] {
+            let clip = &doc.animations.clips[name];
+            let sample = |time| {
+                let mut pose = PropPose::rest(&rig);
+                apply_clip(clip, time, &rig, &mut pose);
+                rig.deltas(&pose)
+            };
+            let open = sample(0.57);
+            assert!((open[hinge].rotation * Vec3::NEG_Z).y < -0.5);
+            assert!(open[shell].translation.distance(open[hinge].translation) > 0.08);
+            let seated = sample(0.7);
+            assert!(seated[shell].translation.distance(seated[hinge].translation) < 1e-5);
+            for time in [0.0, clip.length] {
+                for delta in sample(time) {
+                    assert!(delta.translation.length() < 1e-5);
+                    assert!(delta.rotation.angle_between(Quat::IDENTITY) < 1e-5);
+                }
+            }
+        }
+    }
+
     fn round_rig() -> PropRig {
         let mut round = PropBone::new("round", Vec3::ZERO);
         round.round = true;

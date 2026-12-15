@@ -1,0 +1,608 @@
+name_key = "prop.names.union_cowboy_hat"
+archetype = "hat"
+next_id = 33
+
+[[features]]
+id = 0
+name = "Felt center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.294, 0.015, 0.57]
+
+[features.op.placement]
+origin = [0.0, 0.008, 0.0]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.085, 0.117, 0.247]
+
+[[features]]
+id = 1
+name = "Left felt curl"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.19, 0.015, 0.57]
+
+[features.op.placement]
+origin = [-0.209, 0.051, 0.0]
+rotation = [0.0, 0.0, -0.56]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.085, 0.117, 0.247]
+
+[[features]]
+id = 2
+name = "Left felt sweep"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 0
+tool = 1
+
+[[features]]
+id = 3
+name = "Right felt curl"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.19, 0.015, 0.57]
+
+[features.op.placement]
+origin = [0.209, 0.051, 0.0]
+rotation = [0.0, 0.0, 0.56]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.085, 0.117, 0.247]
+
+[[features]]
+id = 4
+name = "Right felt sweep"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 2
+tool = 3
+
+[[features]]
+id = 5
+name = "Felt trim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.253
+height = 0.19
+
+[features.op.placement]
+origin = [0.0, 0.055, 0.0]
+rotation = [0.0, 0.19635, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.085, 0.117, 0.247]
+
+[[features]]
+id = 6
+name = "Felt outline"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 4
+tool = 5
+
+[[features]]
+id = 7
+name = "Binding center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.294, 0.021, 0.57]
+
+[features.op.placement]
+origin = [0.0, 0.008, 0.0]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.058, 0.062, 0.083]
+
+[[features]]
+id = 8
+name = "Left binding curl"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.19, 0.021, 0.57]
+
+[features.op.placement]
+origin = [-0.209, 0.051, 0.0]
+rotation = [0.0, 0.0, -0.56]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.058, 0.062, 0.083]
+
+[[features]]
+id = 9
+name = "Left binding sweep"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 7
+tool = 8
+
+[[features]]
+id = 10
+name = "Right binding curl"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.19, 0.021, 0.57]
+
+[features.op.placement]
+origin = [0.209, 0.051, 0.0]
+rotation = [0.0, 0.0, 0.56]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.058, 0.062, 0.083]
+
+[[features]]
+id = 11
+name = "Right binding sweep"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 9
+tool = 10
+
+[[features]]
+id = 12
+name = "Binding trim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.262
+height = 0.19
+
+[features.op.placement]
+origin = [0.0, 0.055, 0.0]
+rotation = [0.0, 0.19635, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.058, 0.062, 0.083]
+
+[[features]]
+id = 13
+name = "Binding outline"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 11
+tool = 12
+
+[[features]]
+id = 14
+name = "Inside edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.251
+height = 0.21
+
+[features.op.placement]
+origin = [0.0, 0.055, 0.0]
+rotation = [0.0, 0.19635, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.058, 0.062, 0.083]
+
+[[features]]
+id = 15
+name = "Black rolled edge"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 13
+tool = 14
+
+[[features]]
+id = 16
+name = "Navy felt crown"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.134
+height = 0.2035
+
+[features.op.placement]
+origin = [0.0, 0.11725, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.085, 0.117, 0.247]
+
+[[features]]
+id = 17
+name = "Left pinch"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.12, 0.31, 0.35]
+
+[features.op.placement]
+origin = [-0.157, 0.183, 0.0]
+rotation = [0.0, 0.0, -0.434]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.085, 0.117, 0.247]
+
+[[features]]
+id = 18
+name = "Left taper"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 16
+tool = 17
+
+[[features]]
+id = 19
+name = "Right pinch"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.12, 0.31, 0.35]
+
+[features.op.placement]
+origin = [0.157, 0.183, 0.0]
+rotation = [0.0, 0.0, 0.434]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.085, 0.117, 0.247]
+
+[[features]]
+id = 20
+name = "Right taper"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 18
+tool = 19
+
+[[features]]
+id = 21
+name = "Center fold"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 10
+radius = 0.052
+height = 0.32
+
+[features.op.placement]
+origin = [0.0, 0.244, 0.0]
+rotation = [1.570796, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.085, 0.117, 0.247]
+
+[[features]]
+id = 22
+name = "Creased crown"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 20
+tool = 21
+
+[[features]]
+id = 23
+name = "Gold braid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.141
+height = 0.011
+
+[features.op.placement]
+origin = [0.0, 0.0285, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.645, 0.052]
+
+[[features]]
+id = 24
+name = "Cord knot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.014
+height = 0.025
+
+[features.op.placement]
+origin = [0.0, 0.032, -0.143]
+rotation = [0.0, 0.0, 1.24]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.645, 0.052]
+
+[[features]]
+id = 25
+name = "Left cord tail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.012, 0.128]
+
+[features.op.placement]
+origin = [-0.047, 0.025, -0.19]
+rotation = [0.0, 0.73, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.645, 0.052]
+
+[[features]]
+id = 26
+name = "Left brass tip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.014, 0.018]
+
+[features.op.placement]
+origin = [-0.091, 0.025, -0.239]
+rotation = [0.0, 0.73, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[[features]]
+id = 27
+name = "Left insignia bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.097, 0.007, 0.007]
+
+[features.op.placement]
+origin = [0.0, 0.091, -0.135]
+rotation = [0.0, 0.0, -0.435]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[[features]]
+id = 28
+name = "Left insignia foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.019, 0.014, 0.009]
+
+[features.op.placement]
+origin = [-0.037, 0.074, -0.134]
+rotation = [0.0, 0.0, 0.435]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[[features]]
+id = 29
+name = "Right cord tail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.012, 0.128]
+
+[features.op.placement]
+origin = [0.047, 0.025, -0.19]
+rotation = [0.0, -0.73, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.645, 0.052]
+
+[[features]]
+id = 30
+name = "Right brass tip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.014, 0.018]
+
+[features.op.placement]
+origin = [0.091, 0.025, -0.239]
+rotation = [0.0, -0.73, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[[features]]
+id = 31
+name = "Right insignia bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.097, 0.007, 0.007]
+
+[features.op.placement]
+origin = [0.0, 0.091, -0.132]
+rotation = [0.0, 0.0, 0.435]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[[features]]
+id = 32
+name = "Right insignia foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.019, 0.014, 0.009]
+
+[features.op.placement]
+origin = [0.037, 0.074, -0.134]
+rotation = [0.0, 0.0, -0.435]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[hat]
+offset = [0.0, -0.011, 0.0]
+rotation = [0.0, 0.0, 0.0]

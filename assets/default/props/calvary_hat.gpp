@@ -1,0 +1,416 @@
+name_key = "prop.names.calvary_hat"
+archetype = "hat"
+next_id = 19
+
+[[features]]
+id = 0
+name = "Bound brim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.247
+height = 0.014
+
+[features.op.placement]
+origin = [0.0, 0.007, 0.0]
+rotation = [0.0, 0.19635, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.095, 0.097, 0.117]
+
+[[features]]
+id = 1
+name = "Felt brim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.239
+height = 0.004
+
+[features.op.placement]
+origin = [0.0, 0.016, 0.0]
+rotation = [0.0, 0.19635, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.155, 0.157, 0.18]
+
+[[features]]
+id = 2
+name = "Lower crown"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.135
+height = 0.085
+
+[features.op.placement]
+origin = [0.0, 0.0605, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.155, 0.157, 0.18]
+
+[[features]]
+id = 3
+name = "Upper crown"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.127
+height = 0.087
+
+[features.op.placement]
+origin = [0.0, 0.1465, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.155, 0.157, 0.18]
+
+[[features]]
+id = 4
+name = "Center pinch"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.051
+height = 0.31
+
+[features.op.placement]
+origin = [0.0, 0.212, 0.0]
+rotation = [1.570796, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.155, 0.157, 0.18]
+
+[[features]]
+id = 5
+name = "Dented crown"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 3
+tool = 4
+
+[[features]]
+id = 6
+name = "Black ribbon"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.138
+height = 0.046
+
+[features.op.placement]
+origin = [0.0, 0.041, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.095, 0.097, 0.117]
+
+[[features]]
+id = 7
+name = "Lower yellow cord"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.146
+height = 0.012
+
+[features.op.placement]
+origin = [0.0, 0.033, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.81, 0.085]
+
+[[features]]
+id = 8
+name = "Upper yellow cord"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.146
+height = 0.012
+
+[features.op.placement]
+origin = [0.0, 0.05, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.81, 0.085]
+
+[[features]]
+id = 9
+name = "Left knot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.019
+height = 0.029
+
+[features.op.placement]
+origin = [-0.014, 0.041, -0.151]
+rotation = [0.0, 0.0, -0.47]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.81, 0.085]
+
+[[features]]
+id = 10
+name = "Left binding"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.031, 0.026, 0.026]
+
+[features.op.placement]
+origin = [-0.026, 0.033, -0.168]
+rotation = [0.0, 0.55, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.665, 0.045]
+
+[[features]]
+id = 11
+name = "Left tassel 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.017, 0.083]
+
+[features.op.placement]
+origin = [-0.03967, 0.029, -0.20665]
+rotation = [0.0, 0.34, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.81, 0.085]
+
+[[features]]
+id = 12
+name = "Left tassel 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.022, 0.083]
+
+[features.op.placement]
+origin = [-0.04743, 0.029, -0.20295]
+rotation = [0.0, 0.55, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.88, 0.17]
+
+[[features]]
+id = 13
+name = "Left tassel 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.019, 0.083]
+
+[features.op.placement]
+origin = [-0.05425, 0.029, -0.19772]
+rotation = [0.0, 0.76, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.81, 0.085]
+
+[[features]]
+id = 14
+name = "Right knot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.019
+height = 0.029
+
+[features.op.placement]
+origin = [0.014, 0.041, -0.151]
+rotation = [0.0, 0.0, 0.47]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.81, 0.085]
+
+[[features]]
+id = 15
+name = "Right binding"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.031, 0.026, 0.026]
+
+[features.op.placement]
+origin = [0.026, 0.033, -0.168]
+rotation = [0.0, -0.55, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.665, 0.045]
+
+[[features]]
+id = 16
+name = "Right tassel 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.017, 0.083]
+
+[features.op.placement]
+origin = [0.03967, 0.029, -0.20665]
+rotation = [0.0, -0.34, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.81, 0.085]
+
+[[features]]
+id = 17
+name = "Right tassel 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.022, 0.083]
+
+[features.op.placement]
+origin = [0.04743, 0.029, -0.20295]
+rotation = [0.0, -0.55, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.88, 0.17]
+
+[[features]]
+id = 18
+name = "Right tassel 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.019, 0.083]
+
+[features.op.placement]
+origin = [0.05425, 0.029, -0.19772]
+rotation = [0.0, -0.76, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [1.0, 0.81, 0.085]
+
+[hat]
+offset = [0.0, -0.011, 0.0]
+rotation = [0.0, 0.0, 0.0]

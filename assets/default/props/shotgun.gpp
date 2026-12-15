@@ -1,81 +1,31 @@
 name_key = "weapon.names.shotgun"
-next_id = 14
+next_id = 57
 
 [[features]]
 id = 0
-name = "Grip"
+name = "Left blue steel"
 enabled = true
 
 [features.op]
 feature = "primitive"
 
 [features.op.shape]
-kind = "box"
-size = [
-    0.036,
-    0.12,
-    0.055,
-]
+kind = "prism"
+sides = 12
+radius = 0.024
+height = 0.555
 
 [features.op.placement]
-origin = [
-    0.0,
-    -0.1,
-    0.42,
-]
-rotation = [
-    0.21,
-    0.0,
-    0.0,
-]
-
-[features.op.surface]
-style = "wood"
-tint = [
-    0.38,
-    0.21,
-    0.11,
-]
-
-[[features]]
-id = 1
-name = "Receiver"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "box"
-size = [
-    0.046,
-    0.072,
-    0.18,
-]
-
-[features.op.placement]
-origin = [
-    0.0,
-    -0.004,
-    0.36,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [-0.024, 0.012, -0.171]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.145, 0.17, 0.205]
 
 [[features]]
-id = 2
-name = "Barrel tube"
+id = 1
+name = "Left dark inset"
 enabled = true
 
 [features.op]
@@ -85,31 +35,41 @@ feature = "primitive"
 kind = "prism"
 sides = 12
 radius = 0.018
-height = 0.72
+height = 0.003
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.012,
-    -0.09,
-]
-rotation = [
-    -1.5707964,
-    0.0,
-    0.0,
-]
+origin = [-0.024, 0.012, -0.449]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.045, 0.05, 0.065]
+
+[[features]]
+id = 2
+name = "Left collar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.025
+height = 0.032
+
+[features.op.placement]
+origin = [-0.024, 0.012, 0.088]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
 
 [[features]]
 id = 3
-name = "Bore"
+name = "Left bright line"
 enabled = true
 
 [features.op]
@@ -118,43 +78,20 @@ feature = "primitive"
 [features.op.shape]
 kind = "prism"
 sides = 12
-radius = 0.012
-height = 0.8
+radius = 0.0255
+height = 0.004
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.012,
-    -0.09,
-]
-rotation = [
-    -1.5707964,
-    0.0,
-    0.0,
-]
+origin = [-0.024, 0.012, 0.072]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.47, 0.5, 0.54]
 
 [[features]]
 id = 4
-name = "Barrel"
-enabled = true
-
-[features.op]
-feature = "boolean"
-op = "subtract"
-target = 2
-tool = 3
-
-[[features]]
-id = 5
-name = "Magazine tube"
+name = "Right blue steel"
 enabled = true
 
 [features.op]
@@ -163,32 +100,608 @@ feature = "primitive"
 [features.op.shape]
 kind = "prism"
 sides = 12
-radius = 0.015
-height = 0.65
+radius = 0.024
+height = 0.555
 
 [features.op.placement]
-origin = [
-    0.0,
-    -0.026,
-    -0.055,
-]
-rotation = [
-    -1.5707964,
-    0.0,
-    0.0,
-]
+origin = [0.024, 0.012, -0.171]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
+tint = [0.145, 0.17, 0.205]
+
+[[features]]
+id = 5
+name = "Right dark inset"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.018
+height = 0.003
+
+[features.op.placement]
+origin = [0.024, 0.012, -0.449]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.045, 0.05, 0.065]
 
 [[features]]
 id = 6
-name = "Pump"
+name = "Right collar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.025
+height = 0.032
+
+[features.op.placement]
+origin = [0.024, 0.012, 0.088]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 7
+name = "Right bright line"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.0255
+height = 0.004
+
+[features.op.placement]
+origin = [0.024, 0.012, 0.072]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 8
+name = "Top rib"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.015, 0.012, 0.551]
+
+[features.op.placement]
+origin = [0.0, 0.028, -0.171]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 9
+name = "Rib glint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.005, 0.002, 0.548]
+
+[features.op.placement]
+origin = [0.0, 0.034, -0.171]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 10
+name = "Brass bead"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.007, 0.008, 0.009]
+
+[features.op.placement]
+origin = [0.0, 0.038, -0.426]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.89, 0.59, 0.22]
+
+[[features]]
+id = 11
+name = "Under rib"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.011, 0.193]
+
+[features.op.placement]
+origin = [0.0, -0.011, -0.345]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 12
+name = "Brass tip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.014, 0.016]
+
+[features.op.placement]
+origin = [0.0, -0.011, -0.424]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.89, 0.59, 0.22]
+
+[[features]]
+id = 13
+name = "Walnut fore-end"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.071, 0.033, 0.392]
+
+[features.op.placement]
+origin = [0.0, -0.022, -0.069]
+rotation = [0.055, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 14
+name = "Lower facet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.06, 0.01, 0.34]
+
+[features.op.placement]
+origin = [0.0, -0.04, -0.044]
+rotation = [0.055, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 15
+name = "Fore-end streak"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.073, 0.004, 0.203]
+
+[features.op.placement]
+origin = [0.0, -0.019, -0.091]
+rotation = [0.04, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 16
+name = "Fore-end pin plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.075, 0.012, 0.038]
+
+[features.op.placement]
+origin = [0.0, -0.03, -0.115]
+rotation = [0.055, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 17
+name = "Pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.004
+height = 0.078
+
+[features.op.placement]
+origin = [0.0, -0.03, -0.115]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 18
+name = "Walnut body"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.075, 0.065, 0.175]
+
+[features.op.placement]
+origin = [0.0, -0.019, 0.174]
+rotation = [0.12, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 19
+name = "Sloping wrist"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.056, 0.061, 0.26]
+
+[features.op.placement]
+origin = [0.0, -0.06, 0.344]
+rotation = [0.32, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 20
+name = "Comb"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.06, 0.052, 0.362]
+
+[features.op.placement]
+origin = [0.0, -0.0905, 0.6]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 21
+name = "Comb slope"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "wedge"
+size = [0.362, 0.026, 0.06]
+
+[features.op.placement]
+origin = [0.0, -0.0515, 0.6]
+rotation = [0.0, -1.5707963, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 22
+name = "Flared walnut cheek"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "wedge"
+size = [0.362, 0.12, 0.06]
+
+[features.op.placement]
+origin = [0.0, -0.176, 0.6]
+rotation = [0.0, -1.5707963, 3.1415925]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 23
+name = "Sole"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.061, 0.007, 0.379]
+
+[features.op.placement]
+origin = [0.0, -0.176, 0.6]
+rotation = [0.32, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 24
+name = "Heel plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.065, 0.177, 0.013]
+
+[features.op.placement]
+origin = [0.0, -0.15, 0.784]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.145, 0.17, 0.205]
+
+[[features]]
+id = 25
+name = "Heel return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.064, 0.009, 0.041]
+
+[features.op.placement]
+origin = [0.0, -0.065, 0.77]
+rotation = [0.07, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 26
+name = "Walnut grain 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.062, 0.004, 0.251]
+
+[features.op.placement]
+origin = [0.0, -0.078, 0.609]
+rotation = [0.082, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 27
+name = "Walnut grain 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.062, 0.004, 0.115]
+
+[features.op.placement]
+origin = [0.0, -0.097, 0.689]
+rotation = [0.09, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 28
+name = "Walnut grain 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.062, 0.004, 0.269]
+
+[features.op.placement]
+origin = [0.0, -0.121, 0.594]
+rotation = [0.21, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 29
+name = "Walnut grain 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.062, 0.004, 0.174]
+
+[features.op.placement]
+origin = [0.0, -0.143, 0.658]
+rotation = [0.21, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 30
+name = "Walnut grain 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.062, 0.004, 0.08]
+
+[features.op.placement]
+origin = [0.0, -0.184, 0.722]
+rotation = [0.28, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 31
+name = "Steel spine"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.026, 0.011, 0.125]
+
+[features.op.placement]
+origin = [0.0, 0.012, 0.162]
+rotation = [0.12, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 32
+name = "Lock plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.079, 0.027, 0.179]
+
+[features.op.placement]
+origin = [0.0, -0.018, 0.199]
+rotation = [0.22, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 33
+name = "Lock plate highlight"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.08, 0.004, 0.139]
+
+[features.op.placement]
+origin = [0.0, -0.011, 0.199]
+rotation = [0.22, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 34
+name = "Plate tail"
 enabled = true
 
 [features.op]
@@ -197,32 +710,108 @@ feature = "primitive"
 [features.op.shape]
 kind = "prism"
 sides = 10
-radius = 0.03
-height = 0.16
+radius = 0.013
+height = 0.081
 
 [features.op.placement]
-origin = [
-    0.0,
-    -0.022,
-    0.19,
-]
-rotation = [
-    -1.5707964,
-    0.0,
-    0.0,
-]
+origin = [0.0, -0.037, 0.285]
+rotation = [0.0, 0.0, 1.5707963]
 
 [features.op.surface]
-style = "wood"
-tint = [
-    0.38,
-    0.21,
-    0.11,
-]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
 
 [[features]]
-id = 7
-name = "Barrel clamp"
+id = 35
+name = "Tail stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.006
+height = 0.084
+
+[features.op.placement]
+origin = [0.0, -0.037, 0.285]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 36
+name = "Hammer boss"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.026
+height = 0.087
+
+[features.op.placement]
+origin = [0.0, 0.0, 0.131]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.145, 0.17, 0.205]
+
+[[features]]
+id = 37
+name = "Boss rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 10
+radius = 0.016
+height = 0.09
+
+[features.op.placement]
+origin = [0.0, 0.0, 0.131]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 38
+name = "Boss stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.009
+height = 0.094
+
+[features.op.placement]
+origin = [0.0, 0.0, 0.131]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 39
+name = "Left sweep"
 enabled = true
 
 [features.op]
@@ -230,35 +819,19 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "box"
-size = [
-    0.04,
-    0.062,
-    0.016,
-]
+size = [0.015, 0.055, 0.019]
 
 [features.op.placement]
-origin = [
-    0.0,
-    -0.007,
-    -0.34,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [-0.034, 0.021, 0.119]
+rotation = [-0.42, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
+tint = [0.19, 0.23, 0.29]
 
 [[features]]
-id = 8
-name = "Guard"
+id = 40
+name = "Left crest"
 enabled = true
 
 [features.op]
@@ -266,35 +839,19 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "box"
-size = [
-    0.012,
-    0.034,
-    0.064,
-]
+size = [0.017, 0.016, 0.034]
 
 [features.op.placement]
-origin = [
-    0.0,
-    -0.055,
-    0.345,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [-0.034, 0.047, 0.105]
+rotation = [0.29, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.19, 0.23, 0.29]
 
 [[features]]
-id = 9
-name = "Guard opening"
+id = 41
+name = "Left spur"
 enabled = true
 
 [features.op]
@@ -302,45 +859,218 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "box"
-size = [
-    0.02,
-    0.026,
-    0.048,
-]
+size = [0.013, 0.038, 0.01]
 
 [features.op.placement]
-origin = [
-    0.0,
-    -0.06,
-    0.345,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [-0.034, 0.06, 0.125]
+rotation = [0.51, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.17,
-    0.18,
-    0.2,
-]
+tint = [0.145, 0.17, 0.205]
 
 [[features]]
-id = 10
-name = "Trigger guard"
+id = 42
+name = "Left tip"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "subtract"
-target = 8
-tool = 9
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.016, 0.009, 0.016]
+
+[features.op.placement]
+origin = [-0.034, 0.076, 0.135]
+rotation = [0.27, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
 
 [[features]]
-id = 11
+id = 43
+name = "Right sweep"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.015, 0.055, 0.019]
+
+[features.op.placement]
+origin = [0.034, 0.021, 0.119]
+rotation = [-0.42, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 44
+name = "Right crest"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.016, 0.034]
+
+[features.op.placement]
+origin = [0.034, 0.047, 0.105]
+rotation = [0.29, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 45
+name = "Right spur"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.038, 0.01]
+
+[features.op.placement]
+origin = [0.034, 0.06, 0.125]
+rotation = [0.51, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.145, 0.17, 0.205]
+
+[[features]]
+id = 46
+name = "Right tip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.016, 0.009, 0.016]
+
+[features.op.placement]
+origin = [0.034, 0.076, 0.135]
+rotation = [0.27, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 47
+name = "Guard bow 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.007, 0.03557299494980466]
+
+[features.op.placement]
+origin = [0.0, -0.0575, 0.124]
+rotation = [1.2587542052323633, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 48
+name = "Guard bow 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.007, 0.030018512172212592]
+
+[features.op.placement]
+origin = [0.0, -0.0815, 0.1395]
+rotation = [0.6805212246672144, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 49
+name = "Guard bow 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.007, 0.046185645763378365]
+
+[features.op.placement]
+origin = [0.0, -0.092, 0.1715]
+rotation = [0.09275632018814374, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 50
+name = "Guard bow 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.007, 0.031635642126552704]
+
+[features.op.placement]
+origin = [0.0, -0.091, 0.207]
+rotation = [-0.21109333322274654, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 51
+name = "Guard bow 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.007, 0.04020215047547655]
+
+[features.op.placement]
+origin = [0.0, -0.073, 0.232]
+rotation = [-0.9380474917927135, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.47, 0.5, 0.54]
+
+[[features]]
+id = 52
 name = "Trigger"
 enabled = true
 
@@ -349,35 +1079,19 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "box"
-size = [
-    0.006,
-    0.022,
-    0.008,
-]
+size = [0.009, 0.008, 0.033364452901377954]
 
 [features.op.placement]
-origin = [
-    0.0,
-    -0.058,
-    0.352,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [0.0, -0.0605, 0.1855]
+rotation = [1.8717165611553217, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
+tint = [0.09, 0.11, 0.15]
 
 [[features]]
-id = 12
-name = "Bead"
+id = 53
+name = "Trigger curl"
 enabled = true
 
 [features.op]
@@ -385,67 +1099,92 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "box"
-size = [
-    0.006,
-    0.006,
-    0.006,
-]
+size = [0.009, 0.006, 0.016601470508735446]
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.033,
-    -0.435,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [0.0, -0.077, 0.1745]
+rotation = [2.843093722003614, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.85,
-    0.8,
-    0.6,
-]
+tint = [0.09, 0.11, 0.15]
 
 [[features]]
-id = 13
-name = "Loading port"
+id = 54
+name = "Red shell"
 enabled = true
 
 [features.op]
 feature = "primitive"
 
 [features.op.shape]
-kind = "box"
-size = [
-    0.026,
-    0.006,
-    0.07,
-]
+kind = "prism"
+sides = 12
+radius = 0.014
+height = 0.052
 
 [features.op.placement]
-origin = [
-    0.0,
-    -0.041,
-    0.32,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [-0.024, 0.012, 0.065]
+rotation = [-1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.12,
-    0.12,
-    0.13,
-]
+tint = [0.82, 0.12, 0.055]
+
+[[features]]
+id = 55
+name = "Brass cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.016
+height = 0.009
+
+[features.op.placement]
+origin = [-0.024, 0.012, 0.094]
+rotation = [-1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.67, 0.2]
+
+[[features]]
+id = 56
+name = "Cap center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.006
+height = 0.003
+
+[features.op.placement]
+origin = [-0.024, 0.012, 0.099]
+rotation = [-1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.46, 0.28, 0.15]
+
+[[bones]]
+name = "hinge"
+pivot = [0.0, -0.028, 0.045]
+parts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+
+[[bones]]
+name = "shell"
+parent = "hinge"
+pivot = [-0.024, 0.012, 0.065]
+parts = [54, 55, 56]
 
 [hold]
 grip = [
@@ -563,15 +1302,15 @@ ease = "linear"
 
 [animations.clips.fire]
 name_key = "anim.clips.fire"
-length = 0.55
+length = 0.26
 clock = "seconds"
 looping = false
-note = "The shotgun's kick in first person, then the pump: the support hand runs the pump back and forward while the weapon dips toward it. Over before the next shot."
+note = "Short kick and settle with both hands on the wood."
 
 [[animations.clips.fire.tracks]]
 combine = "compose"
 space = "carry"
-unit = "arm_lengths"
+unit = "meters"
 enabled = true
 
 [animations.clips.fire.tracks.channel]
@@ -579,56 +1318,22 @@ channel = "weapon"
 
 [[animations.clips.fire.tracks.channel.keys]]
 at = 0.0
-to = [
-    "free",
-    0.0,
-    0.0,
-]
-ease = "linear"
-
-[[animations.clips.fire.tracks.channel.keys]]
-at = 0.05
-to = [
-    "free",
-    0.04,
-    0.14,
-]
+to = [0.0, 0.0, 0.0]
 ease = "cubic_out"
 
 [[animations.clips.fire.tracks.channel.keys]]
-at = 0.22
-to = [
-    "free",
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
+at = 0.045
+to = [0.0, 0.012, 0.057]
+ease = "smooth_step"
 
 [[animations.clips.fire.tracks.channel.keys]]
-at = 0.3
-to = [
-    "free",
-    -0.02,
-    0.02,
-]
-ease = "smoother_step"
+at = 0.19
+to = [0.0, -0.003, -0.004]
+ease = "smooth_step"
 
 [[animations.clips.fire.tracks.channel.keys]]
-at = 0.42
-to = [
-    "free",
-    -0.02,
-    -0.01,
-]
-ease = "smoother_step"
-
-[[animations.clips.fire.tracks.channel.keys]]
-at = 0.55
-to = [
-    "free",
-    0.0,
-    0.0,
-]
+at = 0.26
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [animations.clips.fire.tracks.channel.turn]
@@ -636,124 +1341,35 @@ combine = "compose"
 
 [[animations.clips.fire.tracks.channel.turn.keys]]
 at = 0.0
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "linear"
-
-[[animations.clips.fire.tracks.channel.turn.keys]]
-at = 0.05
-to = [
-    0.28,
-    "free",
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
 ease = "cubic_out"
 
 [[animations.clips.fire.tracks.channel.turn.keys]]
-at = 0.22
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "smoother_step"
+at = 0.045
+to = [0.17, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.fire.tracks.channel.turn.keys]]
-at = 0.3
-to = [
-    -0.05,
-    "free",
-    -0.12,
-]
-ease = "smoother_step"
+at = 0.19
+to = [-0.014, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.fire.tracks.channel.turn.keys]]
-at = 0.45
-to = [
-    -0.05,
-    "free",
-    -0.12,
-]
-ease = "smoother_step"
-
-[[animations.clips.fire.tracks.channel.turn.keys]]
-at = 0.55
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "linear"
-
-[[animations.clips.fire.tracks]]
-combine = "replace"
-space = "grip"
-unit = "meters"
-enabled = true
-
-[animations.clips.fire.tracks.channel]
-channel = "effector"
-chain = "left_arm"
-
-[[animations.clips.fire.tracks.channel.keys]]
-at = 0.0
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
-ease = "linear"
-
-[[animations.clips.fire.tracks.channel.keys]]
-at = 0.22
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
-
-[[animations.clips.fire.tracks.channel.keys]]
-at = 0.32
-to = [
-    0.0,
-    0.0,
-    0.07,
-]
-ease = "smoother_step"
-
-[[animations.clips.fire.tracks.channel.keys]]
-at = 0.36
-to = [
-    0.0,
-    0.0,
-    0.07,
-]
-ease = "smoother_step"
-
-[[animations.clips.fire.tracks.channel.keys]]
-at = 0.46
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
+at = 0.26
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [animations.clips.recoil]
 name_key = "anim.clips.recoil"
-length = 0.6
+length = 0.26
 clock = "seconds"
 looping = false
-note = "The shotgun's kick in third person, then the pump stroke, so a shot reads across a room as a shotgun's."
+note = "Short kick and settle with both hands on the wood."
 
 [[animations.clips.recoil.tracks]]
 combine = "compose"
 space = "carry"
-unit = "arm_lengths"
+unit = "meters"
 enabled = true
 
 [animations.clips.recoil.tracks.channel]
@@ -761,56 +1377,22 @@ channel = "weapon"
 
 [[animations.clips.recoil.tracks.channel.keys]]
 at = 0.0
-to = [
-    "free",
-    0.0,
-    0.0,
-]
-ease = "linear"
-
-[[animations.clips.recoil.tracks.channel.keys]]
-at = 0.05
-to = [
-    "free",
-    0.04,
-    0.16,
-]
+to = [0.0, 0.0, 0.0]
 ease = "cubic_out"
 
 [[animations.clips.recoil.tracks.channel.keys]]
-at = 0.22
-to = [
-    "free",
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
+at = 0.045
+to = [0.0, 0.012, 0.057]
+ease = "smooth_step"
 
 [[animations.clips.recoil.tracks.channel.keys]]
-at = 0.3
-to = [
-    "free",
-    -0.02,
-    0.02,
-]
-ease = "smoother_step"
+at = 0.19
+to = [0.0, -0.003, -0.004]
+ease = "smooth_step"
 
 [[animations.clips.recoil.tracks.channel.keys]]
-at = 0.42
-to = [
-    "free",
-    -0.02,
-    -0.01,
-]
-ease = "smoother_step"
-
-[[animations.clips.recoil.tracks.channel.keys]]
-at = 0.6
-to = [
-    "free",
-    0.0,
-    0.0,
-]
+at = 0.26
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [animations.clips.recoil.tracks.channel.turn]
@@ -818,111 +1400,22 @@ combine = "compose"
 
 [[animations.clips.recoil.tracks.channel.turn.keys]]
 at = 0.0
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "linear"
-
-[[animations.clips.recoil.tracks.channel.turn.keys]]
-at = 0.05
-to = [
-    0.28,
-    "free",
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
 ease = "cubic_out"
 
 [[animations.clips.recoil.tracks.channel.turn.keys]]
-at = 0.22
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "smoother_step"
+at = 0.045
+to = [0.17, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.recoil.tracks.channel.turn.keys]]
-at = 0.3
-to = [
-    -0.05,
-    "free",
-    -0.12,
-]
-ease = "smoother_step"
+at = 0.19
+to = [-0.014, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.recoil.tracks.channel.turn.keys]]
-at = 0.45
-to = [
-    -0.05,
-    "free",
-    -0.12,
-]
-ease = "smoother_step"
-
-[[animations.clips.recoil.tracks.channel.turn.keys]]
-at = 0.6
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "linear"
-
-[[animations.clips.recoil.tracks]]
-combine = "replace"
-space = "grip"
-unit = "meters"
-enabled = true
-
-[animations.clips.recoil.tracks.channel]
-channel = "effector"
-chain = "left_arm"
-
-[[animations.clips.recoil.tracks.channel.keys]]
-at = 0.0
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
-ease = "linear"
-
-[[animations.clips.recoil.tracks.channel.keys]]
-at = 0.22
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
-
-[[animations.clips.recoil.tracks.channel.keys]]
-at = 0.32
-to = [
-    0.0,
-    0.0,
-    0.07,
-]
-ease = "smoother_step"
-
-[[animations.clips.recoil.tracks.channel.keys]]
-at = 0.36
-to = [
-    0.0,
-    0.0,
-    0.07,
-]
-ease = "smoother_step"
-
-[[animations.clips.recoil.tracks.channel.keys]]
-at = 0.46
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
+at = 0.26
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [animations.clips.reload]
@@ -930,12 +1423,12 @@ name_key = "anim.clips.reload"
 length = 1.0
 clock = "seconds"
 looping = false
-note = "One shell, so it plays once per round loaded: the shotgun rolls its loading port toward the support hand, which drops under the receiver and thumbs a shell up into it at 65 %. Fitted to the reload time."
+note = "One beat per shell. The support hand arcs up as the front drops, then clears the hinge before the snap and settle."
 
 [[animations.clips.reload.tracks]]
 combine = "compose"
 space = "carry"
-unit = "arm_lengths"
+unit = "meters"
 enabled = true
 
 [animations.clips.reload.tracks.channel]
@@ -943,56 +1436,27 @@ channel = "weapon"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.0
-to = [
-    "free",
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.25
-to = [
-    "free",
-    -0.06,
-    0.04,
-]
-ease = "linear"
-
-[[animations.clips.reload.tracks.channel.keys]]
-at = 0.62
-to = [
-    "free",
-    -0.06,
-    0.04,
-]
-ease = "cubic_out"
+at = 0.29
+to = [-0.165, 0.056, 0.08]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.67
-to = [
-    "free",
-    -0.045,
-    0.04,
-]
-ease = "smoother_step"
+to = [-0.165, 0.047, 0.08]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.75
-to = [
-    "free",
-    -0.06,
-    0.04,
-]
-ease = "smoother_step"
+at = 0.87
+to = [-0.04455, 0.01512, 0.0216]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 1.0
-to = [
-    "free",
-    0.0,
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [animations.clips.reload.tracks.channel.turn]
@@ -1000,38 +1464,117 @@ combine = "compose"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.0
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "smoother_step"
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
-at = 0.25
-to = [
-    0.12,
-    "free",
-    -0.5,
-]
-ease = "linear"
+at = 0.29
+to = [0.095, -0.31, -0.23]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
-at = 0.75
-to = [
-    0.12,
-    "free",
-    -0.5,
-]
-ease = "smoother_step"
+at = 0.68
+to = [0.095, -0.31, -0.23]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.turn.keys]]
+at = 0.865
+to = [-0.035, -0.045, -0.04]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
 at = 1.0
-to = [
-    0.0,
-    "free",
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.reload.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload.tracks.channel]
+channel = "prop_bone"
+bone = "hinge"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.085
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.32
+to = [-0.82, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.39
+to = [-0.78, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.705
+to = [-0.78, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.86
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.reload.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload.tracks.channel]
+channel = "prop_bone_offset"
+bone = "shell"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.275
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.365
+to = [-0.093, -0.099, 0.089]
+ease = "linear"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.46
+to = [-0.07, -0.041, 0.119]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.57
+to = [0.0, 0.0, 0.083]
+ease = "cubic_in"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.685
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [[animations.clips.reload.tracks]]
@@ -1046,56 +1589,42 @@ chain = "left_arm"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.0
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.25
-to = [
-    0.03,
-    -0.08,
-    0.06,
-]
-ease = "smoother_step"
+at = 0.185
+to = [-0.036, -0.054, -0.053]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.5
-to = [
-    0.06,
-    -0.04,
-    0.1,
-]
-ease = "cubic_out"
-
-[[animations.clips.reload.tracks.channel.keys]]
-at = 0.65
-to = [
-    0.06,
-    0.0,
-    0.1,
-]
+at = 0.365
+to = [-0.015, 0.08871, -0.05102]
 ease = "linear"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.72
-to = [
-    0.06,
-    0.0,
-    0.1,
-]
-ease = "smoother_step"
+at = 0.46
+to = [0.008, 0.15104, -0.07048]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.57
+to = [0.078, 0.15487, -0.12491]
+ease = "cubic_in"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.685
+to = [0.078, 0.0965, -0.14891]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.8
+to = [-0.027, 0.064, -0.085]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 1.0
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [animations.clips.body_reload]
@@ -1103,12 +1632,12 @@ name_key = "anim.clips.body_reload"
 length = 1.0
 clock = "seconds"
 looping = false
-note = "One shell, so it plays once per round loaded: the shotgun rolls its loading port toward the support hand, which drops under the receiver and thumbs a shell up into it at 65 %. Fitted to the reload time."
+note = "One beat per shell. The support hand arcs up as the front drops, then clears the hinge before the snap and settle."
 
 [[animations.clips.body_reload.tracks]]
 combine = "compose"
 space = "carry"
-unit = "arm_lengths"
+unit = "meters"
 enabled = true
 
 [animations.clips.body_reload.tracks.channel]
@@ -1116,56 +1645,27 @@ channel = "weapon"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
 at = 0.0
-to = [
-    "free",
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
-at = 0.25
-to = [
-    "free",
-    -0.06,
-    0.04,
-]
-ease = "linear"
-
-[[animations.clips.body_reload.tracks.channel.keys]]
-at = 0.62
-to = [
-    "free",
-    -0.06,
-    0.04,
-]
-ease = "cubic_out"
+at = 0.29
+to = [-0.045, 0.025, 0.045]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
 at = 0.67
-to = [
-    "free",
-    -0.045,
-    0.04,
-]
-ease = "smoother_step"
+to = [-0.045, 0.016, 0.045]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
-at = 0.75
-to = [
-    "free",
-    -0.06,
-    0.04,
-]
-ease = "smoother_step"
+at = 0.87
+to = [-0.012150000000000001, 0.006750000000000001, 0.012150000000000001]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
 at = 1.0
-to = [
-    "free",
-    0.0,
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [animations.clips.body_reload.tracks.channel.turn]
@@ -1173,38 +1673,117 @@ combine = "compose"
 
 [[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 0.0
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "smoother_step"
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.turn.keys]]
-at = 0.25
-to = [
-    0.12,
-    "free",
-    -0.5,
-]
-ease = "linear"
+at = 0.29
+to = [0.095, -0.11, -0.23]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.turn.keys]]
-at = 0.75
-to = [
-    0.12,
-    "free",
-    -0.5,
-]
-ease = "smoother_step"
+at = 0.68
+to = [0.095, -0.11, -0.23]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
+at = 0.865
+to = [-0.035, -0.045, -0.04]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.turn.keys]]
 at = 1.0
-to = [
-    0.0,
-    "free",
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.body_reload.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.body_reload.tracks.channel]
+channel = "prop_bone"
+bone = "hinge"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.085
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.32
+to = [-0.82, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.39
+to = [-0.78, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.705
+to = [-0.78, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.86
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.body_reload.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.body_reload.tracks.channel]
+channel = "prop_bone_offset"
+bone = "shell"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.275
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.365
+to = [-0.093, -0.099, 0.089]
+ease = "linear"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.46
+to = [-0.07, -0.041, 0.119]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.57
+to = [0.0, 0.0, 0.083]
+ease = "cubic_in"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.685
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [[animations.clips.body_reload.tracks]]
@@ -1219,54 +1798,40 @@ chain = "left_arm"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
 at = 0.0
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
-at = 0.25
-to = [
-    0.03,
-    -0.08,
-    0.06,
-]
-ease = "smoother_step"
+at = 0.185
+to = [-0.036, -0.054, -0.053]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
-at = 0.5
-to = [
-    0.06,
-    -0.04,
-    0.1,
-]
-ease = "cubic_out"
-
-[[animations.clips.body_reload.tracks.channel.keys]]
-at = 0.65
-to = [
-    0.06,
-    0.0,
-    0.1,
-]
+at = 0.365
+to = [-0.015, 0.08871, -0.05102]
 ease = "linear"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
-at = 0.72
-to = [
-    0.06,
-    0.0,
-    0.1,
-]
-ease = "smoother_step"
+at = 0.46
+to = [0.008, 0.15104, -0.07048]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.57
+to = [0.078, 0.15487, -0.12491]
+ease = "cubic_in"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.685
+to = [0.078, 0.0965, -0.14891]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.8
+to = [-0.027, 0.064, -0.085]
+ease = "smooth_step"
 
 [[animations.clips.body_reload.tracks.channel.keys]]
 at = 1.0
-to = [
-    0.0,
-    0.0,
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
 ease = "linear"

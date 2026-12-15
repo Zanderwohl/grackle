@@ -971,6 +971,45 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_shotgun_shell_stays_with_the_support_hand() {
+        use crate::common::skeleton::play::{Layer, Playing};
+        use crate::prop::rig::{apply_clip, PropPose, PropRig};
+        let text = std::fs::read_to_string("assets/default/props/shotgun.gpp").unwrap();
+        let doc = document::parse(&text).unwrap();
+        let rig = PropRig::of(&doc.bones);
+        let shell = rig.index_of("shell").unwrap();
+        let builds = crate::common::class::ClassBuilds::shipped();
+        let mut clips = Assets::<Clip>::default();
+        let reload = clips.add(doc.animations.clips["reload"].clone());
+        let aspects = [4.0 / 3.0, 16.0 / 9.0, 2560.0 / 1410.0, 21.0 / 9.0];
+        for (class, aspect) in builds.humanoids().chain([Class::Raptor]).flat_map(|c| aspects.map(|a| (c, a))) {
+            let skeleton = builds.rig_for(class);
+            let hold = doc.hold.for_class(Some(class));
+            let lower = skeleton.index_of(skeleton.anatomy().hand(1).unwrap().chain.lower).unwrap();
+            let framed = doc.viewmodel.transform(VIEWMODEL_FOV, aspect);
+            for step in 0..=100 {
+                let time = step as f32 / 100.0;
+                let stack = ClipStack(vec![Playing::new(Layer::Weapon, reload.clone(), time)]);
+                let weapon = played(framed, &hold, &stack, &skeleton, &clips);
+                let grips = grip_offsets(&stack, &clips, &skeleton);
+                let stood = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, Some((&stack, &clips)));
+                assert_eq!(stood.reached[1], Reach::Reached, "{class:?} at {time}, aspect {aspect}");
+                // While the shell is visible, the wrist follows it and the elbow stays below the frame.
+                if !(36..=65).contains(&step) {
+                    continue;
+                }
+                let mut pose = PropPose::rest(&rig);
+                apply_clip(&doc.animations.clips["reload"], time, &rig, &mut pose);
+                let center = rig.deltas(&pose)[shell].transform_point(rig.bones[shell].pivot);
+                let arm = &stood.arms[1][lower];
+                let gap = arm.tail.distance(weapon.transform_point(center));
+                assert!(gap < 0.025, "{class:?} at {time}, aspect {aspect}: gap {gap}");
+                assert!(arm.head.y < arm.head.z * (VIEWMODEL_FOV / 2.0).tan(), "{class:?} at {time}, aspect {aspect}");
+            }
+        }
+    }
+
     /// Fails if a shipped clip that poses an arm in first person draws a forearm reaching into
     /// the view from above, beside or behind it. One reaching up from below the frame is a hand
     /// out of sight.
@@ -1061,6 +1100,29 @@ mod tests {
             for end in [|bone: &PosedBone| bone.head, |bone: &PosedBone| bone.tail] {
                 let (from, to) = (end(&alone.arms[1][lower]), end(&eased.arms[1][lower]));
                 assert!((from - to).length() < 0.01, "{class:?}'s support forearm jumped from {from} to {to}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_miniguns_kick_keeps_the_barrels_pointing_at_the_crosshair() {
+        let doc = document::parse(include_str!("../../assets/default/props/minigun.gpp")).unwrap();
+        let skeleton = crate::common::class::ClassBuilds::shipped().rig_for(Class::Mercenary);
+        let hold = doc.hold.for_class(Some(Class::Mercenary));
+        let mut clips = Assets::<Clip>::default();
+        let fire = clips.add(doc.animations.clips["fire"].clone());
+        let framed = doc.viewmodel.transform(VIEWMODEL_FOV, 16.0 / 9.0);
+        for t in [0.0, 0.025, 0.05, 0.075, 0.1] {
+            let stack = ClipStack(vec![crate::common::skeleton::play::Playing::new(
+                crate::common::skeleton::play::Layer::Weapon,
+                fire.clone(),
+                t,
+            )]);
+            let drawn = played(framed, &hold, &stack, &skeleton, &clips);
+            // A camera-parallel line projects toward the center of the screen.
+            assert!((drawn.rotation * Vec3::NEG_Z).distance(Vec3::NEG_Z) < 1e-5, "at {t}");
+            if t == 0.025 {
+                assert!(drawn.translation.z > framed.translation.z);
             }
         }
     }
