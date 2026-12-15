@@ -1,0 +1,1032 @@
+name_key = "prop.names.cactus_saguaro_07"
+archetype = "obstacle"
+next_id = 87
+
+[[features]]
+id = 0
+name = "Ribbed skin"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.95, 1.0, 0.94]
+texture = { name = "saguaro", tile = 1.0188 }
+
+[[features]]
+id = 1
+name = "Trunk level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.0, from = { origin = "xz" } }
+
+[[features]]
+id = 2
+name = "Trunk section 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 1 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.21225, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 3
+name = "Trunk level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.012, from = { origin = "xz" } }
+
+[[features]]
+id = 4
+name = "Trunk section 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 3 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.283, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 5
+name = "Trunk level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.082, from = { origin = "xz" } }
+
+[[features]]
+id = 6
+name = "Trunk section 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 5 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.29149, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 7
+name = "Trunk level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 4.35662, from = { origin = "xz" } }
+
+[[features]]
+id = 8
+name = "Trunk section 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 7 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.24338, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 9
+name = "Trunk level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 4.49778, from = { origin = "xz" } }
+
+[[features]]
+id = 10
+name = "Trunk section 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 9 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.20687, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 11
+name = "Trunk level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 4.57566, from = { origin = "xz" } }
+
+[[features]]
+id = 12
+name = "Trunk section 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 11 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.12412, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 13
+name = "Trunk level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 4.6, from = { origin = "xz" } }
+
+[[features]]
+id = 14
+name = "Trunk section 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 13 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.04624, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 15
+name = "Trunk"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 2, region = 2 }, { sketch = 4, region = 2 }, { sketch = 6, region = 2 }, { sketch = 8, region = 2 }, { sketch = 10, region = 2 }, { sketch = 12, region = 2 }, { sketch = 14, region = 2 }]
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 16
+name = "Trunk collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "capsule", height = 4.6, radius = 0.26602 }
+placement = { origin = [0.0, 2.3, 0.0], rotation = [0.0, 0.0, -0.0] }
+
+[[features]]
+id = 17
+name = "Arm 1 level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.12, from = { origin = "xz" } }
+
+[[features]]
+id = 18
+name = "Arm 1 section 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 17 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, -0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.11767, construction = false }]
+regions = [{ id = 2, hint = [0.0, -0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 19
+name = "Arm 1 level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.2366, from = { origin = "xz" } }
+
+[[features]]
+id = 20
+name = "Arm 1 section 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 19 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.44823, -0.16314] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.19799, construction = false }]
+regions = [{ id = 2, hint = [0.44823, -0.16314], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 21
+name = "Arm 1 level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.4274, from = { origin = "xz" } }
+
+[[features]]
+id = 22
+name = "Arm 1 section 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 21 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.77694, -0.28278] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.21853, construction = false }]
+regions = [{ id = 2, hint = [0.77694, -0.28278], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 23
+name = "Arm 1 level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.6712, from = { origin = "xz" } }
+
+[[features]]
+id = 24
+name = "Arm 1 section 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 23 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.93631, -0.34079] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.19238, construction = false }]
+regions = [{ id = 2, hint = [0.93631, -0.34079], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 25
+name = "Arm 1 level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.9044, from = { origin = "xz" } }
+
+[[features]]
+id = 26
+name = "Arm 1 section 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 25 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.99607, -0.36254] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.18678, construction = false }]
+regions = [{ id = 2, hint = [0.99607, -0.36254], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 27
+name = "Arm 1 level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 2.45937, from = { origin = "xz" } }
+
+[[features]]
+id = 28
+name = "Arm 1 section 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 27 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [1.07576, -0.39154] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.16063, construction = false }]
+regions = [{ id = 2, hint = [1.07576, -0.39154], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 29
+name = "Arm 1 level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 2.55254, from = { origin = "xz" } }
+
+[[features]]
+id = 30
+name = "Arm 1 section 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 29 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [1.07576, -0.39154] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.13654, construction = false }]
+regions = [{ id = 2, hint = [1.07576, -0.39154], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 31
+name = "Arm 1 level 8"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 2.60394, from = { origin = "xz" } }
+
+[[features]]
+id = 32
+name = "Arm 1 section 8"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 31 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [1.07576, -0.39154] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.08192, construction = false }]
+regions = [{ id = 2, hint = [1.07576, -0.39154], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 33
+name = "Arm 1 level 9"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 2.62, from = { origin = "xz" } }
+
+[[features]]
+id = 34
+name = "Arm 1 section 9"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 33 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [1.07576, -0.39154] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.03052, construction = false }]
+regions = [{ id = 2, hint = [1.07576, -0.39154], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 35
+name = "Arm 1"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 18, region = 2 }, { sketch = 20, region = 2 }, { sketch = 22, region = 2 }, { sketch = 24, region = 2 }, { sketch = 26, region = 2 }, { sketch = 28, region = 2 }, { sketch = 30, region = 2 }, { sketch = 32, region = 2 }, { sketch = 34, region = 2 }]
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Arm 1 bend"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "capsule", height = 1.2489, radius = 0.16623 }
+placement = { origin = [0.40839, 1.3352, 0.14864], rotation = [0.0, -0.34907, -1.24836] }
+
+[[features]]
+id = 37
+name = "Arm 1 upright"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "capsule", height = 1.34604, radius = 0.1681 }
+placement = { origin = [0.94627, 1.96615, 0.34441], rotation = [0.0, -0.34907, -0.27642] }
+
+[[features]]
+id = 38
+name = "Arm 2 level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.79, from = { origin = "xz" } }
+
+[[features]]
+id = 39
+name = "Arm 2 section 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 38 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.0, -0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.12569, construction = false }]
+regions = [{ id = 2, hint = [-0.0, -0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 40
+name = "Arm 2 level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.8912, from = { origin = "xz" } }
+
+[[features]]
+id = 41
+name = "Arm 2 section 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 40 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.26054, -0.32174] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.21149, construction = false }]
+regions = [{ id = 2, hint = [-0.26054, -0.32174], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 42
+name = "Arm 2 level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 2.0568, from = { origin = "xz" } }
+
+[[features]]
+id = 43
+name = "Arm 2 section 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 42 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.4516, -0.55768] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.23343, construction = false }]
+regions = [{ id = 2, hint = [-0.4516, -0.55768], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 44
+name = "Arm 2 level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 2.2684, from = { origin = "xz" } }
+
+[[features]]
+id = 45
+name = "Arm 2 section 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 44 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.54424, -0.67208] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.2055, construction = false }]
+regions = [{ id = 2, hint = [-0.54424, -0.67208], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 46
+name = "Arm 2 level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 2.4708, from = { origin = "xz" } }
+
+[[features]]
+id = 47
+name = "Arm 2 section 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 46 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.57897, -0.71497] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.19951, construction = false }]
+regions = [{ id = 2, hint = [-0.57897, -0.71497], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 48
+name = "Arm 2 level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.78842, from = { origin = "xz" } }
+
+[[features]]
+id = 49
+name = "Arm 2 section 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 48 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.62529, -0.77217] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.17158, construction = false }]
+regions = [{ id = 2, hint = [-0.62529, -0.77217], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 50
+name = "Arm 2 level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.88794, from = { origin = "xz" } }
+
+[[features]]
+id = 51
+name = "Arm 2 section 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 50 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.62529, -0.77217] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.14585, construction = false }]
+regions = [{ id = 2, hint = [-0.62529, -0.77217], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 52
+name = "Arm 2 level 8"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.94284, from = { origin = "xz" } }
+
+[[features]]
+id = 53
+name = "Arm 2 section 8"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 52 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.62529, -0.77217] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.08751, construction = false }]
+regions = [{ id = 2, hint = [-0.62529, -0.77217], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 54
+name = "Arm 2 level 9"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.96, from = { origin = "xz" } }
+
+[[features]]
+id = 55
+name = "Arm 2 section 9"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 54 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.62529, -0.77217] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.0326, construction = false }]
+regions = [{ id = 2, hint = [-0.62529, -0.77217], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 56
+name = "Arm 2"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 39, region = 2 }, { sketch = 41, region = 2 }, { sketch = 43, region = 2 }, { sketch = 45, region = 2 }, { sketch = 47, region = 2 }, { sketch = 49, region = 2 }, { sketch = 51, region = 2 }, { sketch = 53, region = 2 }, { sketch = 55, region = 2 }]
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 57
+name = "Arm 2 bend"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "capsule", height = 1.14765, radius = 0.17757 }
+placement = { origin = [-0.23738, 1.9814, 0.29314], rotation = [0.0, -2.25147, -1.25942] }
+
+[[features]]
+id = 58
+name = "Arm 2 upright"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "capsule", height = 2.05373, radius = 0.17956 }
+placement = { origin = [-0.55003, 2.94162, 0.67923], rotation = [0.0, -2.25147, -0.14163] }
+
+[[features]]
+id = 59
+name = "Arm 3 level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.01, from = { origin = "xz" } }
+
+[[features]]
+id = 60
+name = "Arm 3 section 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 59 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.13372, construction = false }]
+regions = [{ id = 2, hint = [-0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 61
+name = "Arm 3 level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.1046, from = { origin = "xz" } }
+
+[[features]]
+id = 62
+name = "Arm 3 section 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 61 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.2329, 0.30907] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.22499, construction = false }]
+regions = [{ id = 2, hint = [-0.2329, 0.30907], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 63
+name = "Arm 3 level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.2594, from = { origin = "xz" } }
+
+[[features]]
+id = 64
+name = "Arm 3 section 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 63 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.4037, 0.53572] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.24833, construction = false }]
+regions = [{ id = 2, hint = [-0.4037, 0.53572], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 65
+name = "Arm 3 level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.4572, from = { origin = "xz" } }
+
+[[features]]
+id = 66
+name = "Arm 3 section 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 65 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.48651, 0.64562] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.21862, construction = false }]
+regions = [{ id = 2, hint = [-0.48651, 0.64562], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 67
+name = "Arm 3 level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.6464, from = { origin = "xz" } }
+
+[[features]]
+id = 68
+name = "Arm 3 section 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 67 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.51756, 0.68683] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.21225, construction = false }]
+regions = [{ id = 2, hint = [-0.51756, 0.68683], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 69
+name = "Arm 3 level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.12746, from = { origin = "xz" } }
+
+[[features]]
+id = 70
+name = "Arm 3 section 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 69 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.55897, 0.74177] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.18254, construction = false }]
+regions = [{ id = 2, hint = [-0.55897, 0.74177], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 71
+name = "Arm 3 level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.23334, from = { origin = "xz" } }
+
+[[features]]
+id = 72
+name = "Arm 3 section 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 71 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.55897, 0.74177] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.15515, construction = false }]
+regions = [{ id = 2, hint = [-0.55897, 0.74177], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 73
+name = "Arm 3 level 8"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.29175, from = { origin = "xz" } }
+
+[[features]]
+id = 74
+name = "Arm 3 section 8"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 73 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.55897, 0.74177] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.09309, construction = false }]
+regions = [{ id = 2, hint = [-0.55897, 0.74177], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 75
+name = "Arm 3 level 9"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 3.31, from = { origin = "xz" } }
+
+[[features]]
+id = 76
+name = "Arm 3 section 9"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 75 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [-0.55897, 0.74177] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.03468, construction = false }]
+regions = [{ id = 2, hint = [-0.55897, 0.74177], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 77
+name = "Arm 3"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 60, region = 2 }, { sketch = 62, region = 2 }, { sketch = 64, region = 2 }, { sketch = 66, region = 2 }, { sketch = 68, region = 2 }, { sketch = 70, region = 2 }, { sketch = 72, region = 2 }, { sketch = 74, region = 2 }, { sketch = 76, region = 2 }]
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 78
+name = "Arm 3 bend"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "capsule", height = 1.11724, radius = 0.1889 }
+placement = { origin = [-0.2122, 1.1912, -0.2816], rotation = [0.0, 2.21657, -1.2653] }
+
+[[features]]
+id = 79
+name = "Arm 3 upright"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "capsule", height = 2.21233, radius = 0.19103 }
+placement = { origin = [-0.49168, 2.21069, -0.65249], rotation = [0.0, 2.21657, -0.12247] }
+
+[[features]]
+id = 80
+name = "Trunk spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [0.59204, 4.66, 0.59204] }
+placement = { origin = [0.0, 2.3, 0.0], rotation = [0.0, 0.0, -0.0] }
+
+[[features]]
+id = 81
+name = "Arm 1 bend spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [0.39246, 1.3089, 0.39246] }
+placement = { origin = [0.40839, 1.3352, 0.14864], rotation = [0.0, -0.34907, -1.24836] }
+
+[[features]]
+id = 82
+name = "Arm 1 upright spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [0.3962, 1.40604, 0.3962] }
+placement = { origin = [0.94627, 1.96615, 0.34441], rotation = [0.0, -0.34907, -0.27642] }
+
+[[features]]
+id = 83
+name = "Arm 2 bend spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [0.41514, 1.20765, 0.41514] }
+placement = { origin = [-0.23738, 1.9814, 0.29314], rotation = [0.0, -2.25147, -1.25942] }
+
+[[features]]
+id = 84
+name = "Arm 2 upright spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [0.41912, 2.11373, 0.41912] }
+placement = { origin = [-0.55003, 2.94162, 0.67923], rotation = [0.0, -2.25147, -0.14163] }
+
+[[features]]
+id = 85
+name = "Arm 3 bend spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [0.4378, 1.17724, 0.4378] }
+placement = { origin = [-0.2122, 1.1912, -0.2816], rotation = [0.0, 2.21657, -1.2653] }
+
+[[features]]
+id = 86
+name = "Arm 3 upright spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [0.44206, 2.27233, 0.44206] }
+placement = { origin = [-0.49168, 2.21069, -0.65249], rotation = [0.0, 2.21657, -0.12247] }

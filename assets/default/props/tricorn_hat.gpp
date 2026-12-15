@@ -1,0 +1,658 @@
+name_key = "prop.names.tricorn_hat"
+archetype = "hat"
+next_id = 34
+
+[[features]]
+id = 0
+name = "Three corner brim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 3
+radius = 0.288
+height = 0.014
+
+[features.op.placement]
+origin = [0.0, 0.007, 0.0]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.107, 0.099, 0.135]
+
+[[features]]
+id = 1
+name = "Felt crown"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.127
+height = 0.093
+
+[features.op.placement]
+origin = [0.0, 0.0605, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.158, 0.15, 0.185]
+
+[[features]]
+id = 2
+name = "Rounded shoulder"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.116
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.1175, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.158, 0.15, 0.185]
+
+[[features]]
+id = 3
+name = "Crown top"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.094
+height = 0.012
+
+[features.op.placement]
+origin = [0.0, 0.134, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.158, 0.15, 0.185]
+
+[[features]]
+id = 4
+name = "Rear fold"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.493, 0.16, 0.014]
+
+[features.op.placement]
+origin = [0.0, 0.088, 0.141]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.107, 0.099, 0.135]
+
+[[features]]
+id = 5
+name = "Rear arch"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.294
+height = 0.06
+
+[features.op.placement]
+origin = [0.0, -0.157, 0.141]
+rotation = [1.570796, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.107, 0.099, 0.135]
+
+[[features]]
+id = 6
+name = "Rear arched brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 4
+tool = 5
+
+[[features]]
+id = 7
+name = "Rear binding blank"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.496, 0.16, 0.018]
+
+[features.op.placement]
+origin = [0.0, 0.089, 0.141]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 8
+name = "Rear outer curve"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.299
+height = 0.06
+
+[features.op.placement]
+origin = [0.0, -0.157, 0.141]
+rotation = [1.570796, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 9
+name = "Rear outer edge"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 7
+tool = 8
+
+[[features]]
+id = 10
+name = "Rear inner curve"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.28
+height = 0.06
+
+[features.op.placement]
+origin = [0.0, -0.157, 0.141]
+rotation = [1.570796, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 11
+name = "Rear ivory braid"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 9
+tool = 10
+
+[[features]]
+id = 12
+name = "Left fold"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.493, 0.16, 0.014]
+
+[features.op.placement]
+origin = [-0.12211, 0.088, -0.0705]
+rotation = [0.0, -2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.107, 0.099, 0.135]
+
+[[features]]
+id = 13
+name = "Left arch"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.294
+height = 0.06
+
+[features.op.placement]
+origin = [-0.12211, -0.157, -0.0705]
+rotation = [1.570796, -2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.107, 0.099, 0.135]
+
+[[features]]
+id = 14
+name = "Left arched brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 12
+tool = 13
+
+[[features]]
+id = 15
+name = "Left binding blank"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.496, 0.16, 0.018]
+
+[features.op.placement]
+origin = [-0.12211, 0.089, -0.0705]
+rotation = [0.0, -2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 16
+name = "Left outer curve"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.299
+height = 0.06
+
+[features.op.placement]
+origin = [-0.12211, -0.157, -0.0705]
+rotation = [1.570796, -2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 17
+name = "Left outer edge"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 15
+tool = 16
+
+[[features]]
+id = 18
+name = "Left inner curve"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.28
+height = 0.06
+
+[features.op.placement]
+origin = [-0.12211, -0.157, -0.0705]
+rotation = [1.570796, -2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 19
+name = "Left ivory braid"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 17
+tool = 18
+
+[[features]]
+id = 20
+name = "Left cockade pleat 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.114, 0.023, 0.013]
+
+[features.op.placement]
+origin = [-0.134234, 0.089, -0.0775]
+rotation = [0.0, -2.094395, -0.42]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.195, 0.174, 0.203]
+
+[[features]]
+id = 21
+name = "Left cockade pleat 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.114, 0.023, 0.013]
+
+[features.op.placement]
+origin = [-0.135966, 0.089, -0.0785]
+rotation = [0.0, -2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.195, 0.174, 0.203]
+
+[[features]]
+id = 22
+name = "Left cockade pleat 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.114, 0.023, 0.013]
+
+[features.op.placement]
+origin = [-0.137698, 0.089, -0.0795]
+rotation = [0.0, -2.094395, 0.42]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.195, 0.174, 0.203]
+
+[[features]]
+id = 23
+name = "Left ribbon -1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.095, 0.009]
+
+[features.op.placement]
+origin = [-0.140858, 0.093, -0.094026]
+rotation = [0.0, -2.094395, 0.08]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 24
+name = "Left ribbon 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.095, 0.009]
+
+[features.op.placement]
+origin = [-0.151858, 0.093, -0.074974]
+rotation = [0.0, -2.094395, -0.08]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 25
+name = "Left brass button"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 10
+radius = 0.014
+height = 0.013
+
+[features.op.placement]
+origin = [-0.155019, 0.055, -0.0895]
+rotation = [1.570796, -2.094395, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.98, 0.69, 0.26]
+
+[[features]]
+id = 26
+name = "Right fold"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.493, 0.16, 0.014]
+
+[features.op.placement]
+origin = [0.12211, 0.088, -0.0705]
+rotation = [0.0, 2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.107, 0.099, 0.135]
+
+[[features]]
+id = 27
+name = "Right arch"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.294
+height = 0.06
+
+[features.op.placement]
+origin = [0.12211, -0.157, -0.0705]
+rotation = [1.570796, 2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.107, 0.099, 0.135]
+
+[[features]]
+id = 28
+name = "Right arched brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 26
+tool = 27
+
+[[features]]
+id = 29
+name = "Right binding blank"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.496, 0.16, 0.018]
+
+[features.op.placement]
+origin = [0.12211, 0.089, -0.0705]
+rotation = [0.0, 2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 30
+name = "Right outer curve"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.299
+height = 0.06
+
+[features.op.placement]
+origin = [0.12211, -0.157, -0.0705]
+rotation = [1.570796, 2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 31
+name = "Right outer edge"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 29
+tool = 30
+
+[[features]]
+id = 32
+name = "Right inner curve"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 20
+radius = 0.28
+height = 0.06
+
+[features.op.placement]
+origin = [0.12211, -0.157, -0.0705]
+rotation = [1.570796, 2.094395, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.965, 0.899, 0.767]
+
+[[features]]
+id = 33
+name = "Right ivory braid"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 31
+tool = 32
+
+[hat]
+offset = [0.0, -0.011, 0.0]
+rotation = [0.0, 0.0, 0.0]

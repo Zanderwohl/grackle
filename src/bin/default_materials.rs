@@ -39,6 +39,8 @@ const FOR_PROPS: &[&str] = &[
     "pine_gray",
     "plaster",
     "red_brick",
+    "prickly_pear",
+    "saguaro",
     "steel_plate",
     "tread_plate",
     "weathered_wood",
@@ -50,6 +52,8 @@ fn main() {
     let dir = Path::new("assets/default").join(MATERIALS_DIR);
     for (name, graph) in [
         ("concrete", concrete()),
+        ("prickly_pear", prickly_pear()),
+        ("saguaro", saguaro()),
         ("steel_plate", steel_plate()),
         ("tread_plate", tread_plate()),
         ("board_formed_concrete", board_formed_concrete()),
@@ -1319,6 +1323,77 @@ fn pine(tone: Pine, seed: u32) -> Graph {
     finish(g, Output {
         color: Some(color),
         roughness: ScalarInput::Layer(roughness),
+        metallic: ScalarInput::Const(0.0),
+        normal: Some(normal),
+    })
+}
+
+/// Two staggered rows of ochre areoles on a waxy pad. Each bump has a lighter tuft.
+fn prickly_pear() -> Graph {
+    let mut g = empty();
+    let u = coordinate(&mut g, Axis::U);
+    let v = coordinate(&mut g, Axis::V);
+    let x = wave(&mut g, "columns", u, WaveShape::Sine, 6.0, 0.0);
+    let y = wave(&mut g, "rows", v, WaveShape::Sine, 4.0, 0.0);
+    let zero = solid(&mut g, "zero", gray(0.0));
+    let right = remap(&mut g, "right", x, 0.81, 1.0);
+    let top = remap(&mut g, "top", y, 0.91, 1.0);
+    let left = remap(&mut g, "left", x, 0.19, 0.0);
+    let bottom = remap(&mut g, "bottom", y, 0.09, 0.0);
+    let odd = product(&mut g, "odd rows", zero, right, top);
+    let even = product(&mut g, "even rows", zero, left, bottom);
+    let dots = mix(&mut g, "areoles", odd, even, BlendMode::Add);
+    let noise = g.add_unique("mottling", tiling_fbm(481, 3, 4)).unwrap();
+    let skin = mapped(&mut g, "skin", noise, &[
+        (0.15, oklcha(0.47, 0.09, 151.0, 1.0)),
+        (0.85, oklcha(0.78, 0.13, 115.0, 1.0)),
+    ]);
+    let tuft = mapped(&mut g, "tuft", dots, &[
+        (0.0, oklcha(0.41, 0.09, 57.0, 1.0)),
+        (0.55, oklcha(0.77, 0.15, 74.0, 1.0)),
+        (1.0, oklcha(0.94, 0.08, 91.0, 1.0)),
+    ]);
+    let mask = remap(&mut g, "outline", dots, 0.01, 0.14);
+    let color = blend(&mut g, "color", skin, tuft, mask);
+    let normal = normal_of(&mut g, dots, 0.009);
+    finish(g, Output {
+        color: Some(color),
+        roughness: ScalarInput::Const(0.72),
+        metallic: ScalarInput::Const(0.0),
+        normal: Some(normal),
+    })
+}
+
+/// Longitudinal ribs with a line of pale areoles on each crest. The same masks drive
+/// color and height so the highlights stay on the ridges at every tile size.
+fn saguaro() -> Graph {
+    let mut g = empty();
+    let u = coordinate(&mut g, Axis::U);
+    let v = coordinate(&mut g, Axis::V);
+    let ribs = wave(&mut g, "ribs", u, WaveShape::Sine, 10.0, 0.0);
+    let rows = wave(&mut g, "rows", v, WaveShape::Sine, 17.0, 0.0);
+    let crest = remap(&mut g, "crest", ribs, 0.93, 0.995);
+    let spots = remap(&mut g, "spots", rows, 0.84, 0.99);
+    let zero = solid(&mut g, "zero", gray(0.0));
+    let dots = product(&mut g, "areoles", zero, crest, spots);
+    let skin = mapped(&mut g, "skin", ribs, &[
+        (0.0, oklcha(0.39, 0.068, 151.0, 1.0)),
+        (0.35, oklcha(0.54, 0.092, 141.0, 1.0)),
+        (1.0, oklcha(0.68, 0.105, 126.0, 1.0)),
+    ]);
+    let mottling = g.add_unique("mottling", tiling_fbm(412, 4, 4)).unwrap();
+    let wax = solid(&mut g, "wax", oklcha(0.67, 0.055, 163.0, 1.0));
+    let bloom = scaled(&mut g, "bloom", mottling, 0.0, 0.35);
+    let stem = blend(&mut g, "stem", skin, wax, bloom);
+    let spines = solid(&mut g, "spines", oklcha(0.91, 0.062, 87.0, 1.0));
+    let color = blend(&mut g, "color", stem, spines, dots);
+    let profile = scaled(&mut g, "rib height", ribs, 0.0, 0.78);
+    let raised = scaled(&mut g, "spine height", dots, 0.0, 0.18);
+    let height = mix(&mut g, "height", profile, raised, BlendMode::Add);
+    let normal = normal_of(&mut g, height, 0.022);
+    finish(g, Output {
+        color: Some(color),
+        roughness: ScalarInput::Const(0.78),
         metallic: ScalarInput::Const(0.0),
         normal: Some(normal),
     })

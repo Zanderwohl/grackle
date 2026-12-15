@@ -1,0 +1,216 @@
+name_key = "prop.names.cactus_saguaro_01"
+archetype = "obstacle"
+next_id = 18
+
+[[features]]
+id = 0
+name = "Ribbed skin"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 0.97, 0.82]
+texture = { name = "saguaro", tile = 0.684 }
+
+[[features]]
+id = 1
+name = "Trunk level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.0, from = { origin = "xz" } }
+
+[[features]]
+id = 2
+name = "Trunk section 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 1 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.1425, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 3
+name = "Trunk level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.363, from = { origin = "xz" } }
+
+[[features]]
+id = 4
+name = "Trunk section 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 3 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.19, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 5
+name = "Trunk level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.1055, from = { origin = "xz" } }
+
+[[features]]
+id = 6
+name = "Trunk section 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 5 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.1957, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 7
+name = "Trunk level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.4866, from = { origin = "xz" } }
+
+[[features]]
+id = 8
+name = "Trunk section 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 7 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.1634, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 9
+name = "Trunk level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.58137, from = { origin = "xz" } }
+
+[[features]]
+id = 10
+name = "Trunk section 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 9 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.13889, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 11
+name = "Trunk level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.63366, from = { origin = "xz" } }
+
+[[features]]
+id = 12
+name = "Trunk section 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 11 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.08333, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 13
+name = "Trunk level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.65, from = { origin = "xz" } }
+
+[[features]]
+id = 14
+name = "Trunk section 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 13 }
+
+[features.op.sketch]
+next_id = 3
+points = [{ id = 0, at = [0.0, 0.0] }]
+entities = [{ kind = "circle", id = 1, center = 0, radius = 0.03105, construction = false }]
+regions = [{ id = 2, hint = [0.0, 0.0], bounds = [{ entity = 1, side = "left" }] }]
+
+[[features]]
+id = 15
+name = "Trunk"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 2, region = 2 }, { sketch = 4, region = 2 }, { sketch = 6, region = 2 }, { sketch = 8, region = 2 }, { sketch = 10, region = 2 }, { sketch = 12, region = 2 }, { sketch = 14, region = 2 }]
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 16
+name = "Trunk collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "capsule", height = 1.65, radius = 0.1786 }
+placement = { origin = [0.0, 0.825, 0.0], rotation = [0.0, 0.0, -0.0] }
+
+[[features]]
+id = 17
+name = "Trunk spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [0.4172, 1.71, 0.4172] }
+placement = { origin = [0.0, 0.825, 0.0], rotation = [0.0, 0.0, -0.0] }

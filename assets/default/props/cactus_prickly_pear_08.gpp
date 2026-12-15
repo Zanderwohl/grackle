@@ -1,0 +1,1297 @@
+name_key = "prop.names.cactus_prickly_pear_08"
+archetype = "obstacle"
+next_id = 106
+
+[[features]]
+id = 0
+name = "Sage"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.82, 0.92, 0.87]
+texture = { name = "prickly_pear", tile = 0.490 }
+
+[[features]]
+id = 1
+name = "Spring green"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 1.0, 0.91]
+texture = { name = "prickly_pear", tile = 0.514 }
+
+[[features]]
+id = 2
+name = "New growth"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 1.0, 0.74]
+texture = { name = "prickly_pear", tile = 0.538 }
+
+[[features]]
+id = 3
+name = "Mother pad outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 29
+points = [
+    { id = 0, at = [0.0, -0.230] },
+    { id = 1, at = [0.05706, -0.20722] },
+    { id = 2, at = [0.11064, -0.1434] },
+    { id = 3, at = [0.15206, -0.05118] },
+    { id = 4, at = [0.16772, 0.05118] },
+    { id = 5, at = [0.1458, 0.1434] },
+    { id = 6, at = [0.08526, 0.20722] },
+    { id = 7, at = [0.0, 0.230] },
+    { id = 8, at = [-0.08526, 0.20722] },
+    { id = 9, at = [-0.1458, 0.1434] },
+    { id = 10, at = [-0.16772, 0.05118] },
+    { id = 11, at = [-0.15206, -0.05118] },
+    { id = 12, at = [-0.11064, -0.1434] },
+    { id = 13, at = [-0.05706, -0.20722] }
+]
+entities = [
+    { kind = "line", id = 14, a = 0, b = 1, construction = false },
+    { kind = "line", id = 15, a = 1, b = 2, construction = false },
+    { kind = "line", id = 16, a = 2, b = 3, construction = false },
+    { kind = "line", id = 17, a = 3, b = 4, construction = false },
+    { kind = "line", id = 18, a = 4, b = 5, construction = false },
+    { kind = "line", id = 19, a = 5, b = 6, construction = false },
+    { kind = "line", id = 20, a = 6, b = 7, construction = false },
+    { kind = "line", id = 21, a = 7, b = 8, construction = false },
+    { kind = "line", id = 22, a = 8, b = 9, construction = false },
+    { kind = "line", id = 23, a = 9, b = 10, construction = false },
+    { kind = "line", id = 24, a = 10, b = 11, construction = false },
+    { kind = "line", id = 25, a = 11, b = 12, construction = false },
+    { kind = "line", id = 26, a = 12, b = 13, construction = false },
+    { kind = "line", id = 27, a = 13, b = 0, construction = false }
+]
+regions = [{ id = 28, hint = [0.0, 0.0], bounds = [{ entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }, { entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }] }]
+
+[[features]]
+id = 4
+name = "Daughter pad outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 29
+points = [
+    { id = 0, at = [0.0, -0.188] },
+    { id = 1, at = [0.04592, -0.16938] },
+    { id = 2, at = [0.08904, -0.11722] },
+    { id = 3, at = [0.1224, -0.04184] },
+    { id = 4, at = [0.1350, 0.04184] },
+    { id = 5, at = [0.11736, 0.11722] },
+    { id = 6, at = [0.06862, 0.16938] },
+    { id = 7, at = [0.0, 0.188] },
+    { id = 8, at = [-0.06862, 0.16938] },
+    { id = 9, at = [-0.11736, 0.11722] },
+    { id = 10, at = [-0.1350, 0.04184] },
+    { id = 11, at = [-0.1224, -0.04184] },
+    { id = 12, at = [-0.08904, -0.11722] },
+    { id = 13, at = [-0.04592, -0.16938] }
+]
+entities = [
+    { kind = "line", id = 14, a = 0, b = 1, construction = false },
+    { kind = "line", id = 15, a = 1, b = 2, construction = false },
+    { kind = "line", id = 16, a = 2, b = 3, construction = false },
+    { kind = "line", id = 17, a = 3, b = 4, construction = false },
+    { kind = "line", id = 18, a = 4, b = 5, construction = false },
+    { kind = "line", id = 19, a = 5, b = 6, construction = false },
+    { kind = "line", id = 20, a = 6, b = 7, construction = false },
+    { kind = "line", id = 21, a = 7, b = 8, construction = false },
+    { kind = "line", id = 22, a = 8, b = 9, construction = false },
+    { kind = "line", id = 23, a = 9, b = 10, construction = false },
+    { kind = "line", id = 24, a = 10, b = 11, construction = false },
+    { kind = "line", id = 25, a = 11, b = 12, construction = false },
+    { kind = "line", id = 26, a = 12, b = 13, construction = false },
+    { kind = "line", id = 27, a = 13, b = 0, construction = false }
+]
+regions = [{ id = 28, hint = [0.0, 0.0], bounds = [{ entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }, { entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }] }]
+
+[[features]]
+id = 5
+name = "Young pad outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 29
+points = [
+    { id = 0, at = [0.0, -0.134] },
+    { id = 1, at = [0.03236, -0.12072] },
+    { id = 2, at = [0.06274, -0.08354] },
+    { id = 3, at = [0.08622, -0.02982] },
+    { id = 4, at = [0.09510, 0.02982] },
+    { id = 5, at = [0.08268, 0.08354] },
+    { id = 6, at = [0.04834, 0.12072] },
+    { id = 7, at = [0.0, 0.134] },
+    { id = 8, at = [-0.04834, 0.12072] },
+    { id = 9, at = [-0.08268, 0.08354] },
+    { id = 10, at = [-0.09510, 0.02982] },
+    { id = 11, at = [-0.08622, -0.02982] },
+    { id = 12, at = [-0.06274, -0.08354] },
+    { id = 13, at = [-0.03236, -0.12072] }
+]
+entities = [
+    { kind = "line", id = 14, a = 0, b = 1, construction = false },
+    { kind = "line", id = 15, a = 1, b = 2, construction = false },
+    { kind = "line", id = 16, a = 2, b = 3, construction = false },
+    { kind = "line", id = 17, a = 3, b = 4, construction = false },
+    { kind = "line", id = 18, a = 4, b = 5, construction = false },
+    { kind = "line", id = 19, a = 5, b = 6, construction = false },
+    { kind = "line", id = 20, a = 6, b = 7, construction = false },
+    { kind = "line", id = 21, a = 7, b = 8, construction = false },
+    { kind = "line", id = 22, a = 8, b = 9, construction = false },
+    { kind = "line", id = 23, a = 9, b = 10, construction = false },
+    { kind = "line", id = 24, a = 10, b = 11, construction = false },
+    { kind = "line", id = 25, a = 11, b = 12, construction = false },
+    { kind = "line", id = 26, a = 12, b = 13, construction = false },
+    { kind = "line", id = 27, a = 13, b = 0, construction = false }
+]
+regions = [{ id = 28, hint = [0.0, 0.0], bounds = [{ entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }, { entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }] }]
+
+[[features]]
+id = 6
+name = "Pad 1"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.056 }
+other = { kind = "distance", distance = 0.056 }
+profile = { from = "regions", sketch = 3, regions = [28] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 7
+name = "Pad 1 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [6]
+by = { origin = [-0.72066, 0.22476, 0.0758], rotation = [0.0, -1.13359, 0.21378] }
+
+[[features]]
+id = 8
+name = "Pad 1 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.24272, 0.3864, 0.0952] }
+placement = { origin = [-0.72066, 0.22476, 0.0758], rotation = [0.0, -1.13359, 0.21378] }
+
+[[features]]
+id = 9
+name = "Pad 1 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.392, 0.536, 0.212] }
+placement = { origin = [-0.72066, 0.22476, 0.0758], rotation = [0.0, -1.13359, 0.21378] }
+
+[[features]]
+id = 10
+name = "Pad 2"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 11
+name = "Pad 2 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [10]
+by = { origin = [-0.79124, 0.49718, -0.10766], rotation = [0.0, -1.29684, 0.46604] }
+
+[[features]]
+id = 12
+name = "Pad 2 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [-0.79124, 0.49718, -0.10766], rotation = [0.0, -1.29684, 0.46604] }
+
+[[features]]
+id = 13
+name = "Pad 2 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [-0.79124, 0.49718, -0.10766], rotation = [0.0, -1.29684, 0.46604] }
+
+[[features]]
+id = 14
+name = "Pad 3"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 15
+name = "Pad 3 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [14]
+by = { origin = [-0.7004, 0.53498, 0.21290], rotation = [0.0, -1.62856, -0.46054] }
+
+[[features]]
+id = 16
+name = "Pad 3 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [-0.7004, 0.53498, 0.21290], rotation = [0.0, -1.62856, -0.46054] }
+
+[[features]]
+id = 17
+name = "Pad 3 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [-0.7004, 0.53498, 0.21290], rotation = [0.0, -1.62856, -0.46054] }
+
+[[features]]
+id = 18
+name = "Pad 4"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 19
+name = "Pad 4 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [18]
+by = { origin = [-0.75382, 0.58790, 0.04152], rotation = [0.0, 0.01833, 0.09054] }
+
+[[features]]
+id = 20
+name = "Pad 4 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [-0.75382, 0.58790, 0.04152], rotation = [0.0, 0.01833, 0.09054] }
+
+[[features]]
+id = 21
+name = "Pad 4 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [-0.75382, 0.58790, 0.04152], rotation = [0.0, 0.01833, 0.09054] }
+
+[[features]]
+id = 22
+name = "Pad 5"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 23
+name = "Pad 5 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [22]
+by = { origin = [-0.58394, 0.2290, 0.03064], rotation = [0.0, -2.70439, 1.11701] }
+
+[[features]]
+id = 24
+name = "Pad 5 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [-0.58394, 0.2290, 0.03064], rotation = [0.0, -2.70439, 1.11701] }
+
+[[features]]
+id = 25
+name = "Pad 5 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [-0.58394, 0.2290, 0.03064], rotation = [0.0, -2.70439, 1.11701] }
+
+[[features]]
+id = 26
+name = "Pad 6"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.056 }
+other = { kind = "distance", distance = 0.056 }
+profile = { from = "regions", sketch = 3, regions = [28] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Pad 6 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [26]
+by = { origin = [-0.3930, 0.22746, -0.19130], rotation = [0.0, 0.25774, 0.14891] }
+
+[[features]]
+id = 28
+name = "Pad 6 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.24272, 0.3864, 0.0952] }
+placement = { origin = [-0.3930, 0.22746, -0.19130], rotation = [0.0, 0.25774, 0.14891] }
+
+[[features]]
+id = 29
+name = "Pad 6 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.392, 0.536, 0.212] }
+placement = { origin = [-0.3930, 0.22746, -0.19130], rotation = [0.0, 0.25774, 0.14891] }
+
+[[features]]
+id = 30
+name = "Pad 7"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 31
+name = "Pad 7 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [30]
+by = { origin = [-0.63294, 0.46350, -0.19402], rotation = [0.0, -0.21221, 0.84709] }
+
+[[features]]
+id = 32
+name = "Pad 7 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [-0.63294, 0.46350, -0.19402], rotation = [0.0, -0.21221, 0.84709] }
+
+[[features]]
+id = 33
+name = "Pad 7 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [-0.63294, 0.46350, -0.19402], rotation = [0.0, -0.21221, 0.84709] }
+
+[[features]]
+id = 34
+name = "Pad 8"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Pad 8 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [34]
+by = { origin = [-0.19568, 0.49892, -0.194], rotation = [0.0, -0.11173, -0.77882] }
+
+[[features]]
+id = 36
+name = "Pad 8 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [-0.19568, 0.49892, -0.194], rotation = [0.0, -0.11173, -0.77882] }
+
+[[features]]
+id = 37
+name = "Pad 8 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [-0.19568, 0.49892, -0.194], rotation = [0.0, -0.11173, -0.77882] }
+
+[[features]]
+id = 38
+name = "Pad 8 bud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 8, rings = 6, radius = 0.042 }
+placement = { origin = [-0.09594, 0.64948, -0.1828], rotation = [0.0, -0.11173, -0.54882] }
+surface = { style = "plastic", tint = [0.79, 0.13, 0.285] }
+
+[[features]]
+id = 39
+name = "Pad 8 blossom"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.020, height = 0.018 }
+placement = { origin = [-0.07508, 0.68214, -0.18046], rotation = [0.0, -0.11173, -0.54882] }
+surface = { style = "plastic", tint = [1.0, 0.79, 0.24] }
+
+[[features]]
+id = 40
+name = "Pad 8 bud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 8, rings = 6, radius = 0.042 }
+placement = { origin = [-0.0474, 0.60126, -0.17736], rotation = [0.0, -0.11173, -1.00882] }
+surface = { style = "plastic", tint = [0.79, 0.13, 0.285] }
+
+[[features]]
+id = 41
+name = "Pad 8 blossom"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.020, height = 0.018 }
+placement = { origin = [-0.0152, 0.62270, -0.17374], rotation = [0.0, -0.11173, -1.00882] }
+surface = { style = "plastic", tint = [1.0, 0.79, 0.24] }
+
+[[features]]
+id = 42
+name = "Pad 9"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 43
+name = "Pad 9 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [42]
+by = { origin = [-0.41796, 0.23076, -0.33258], rotation = [0.0, -1.31305, 1.11701] }
+
+[[features]]
+id = 44
+name = "Pad 9 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [-0.41796, 0.23076, -0.33258], rotation = [0.0, -1.31305, 1.11701] }
+
+[[features]]
+id = 45
+name = "Pad 9 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [-0.41796, 0.23076, -0.33258], rotation = [0.0, -1.31305, 1.11701] }
+
+[[features]]
+id = 46
+name = "Pad 10"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.056 }
+other = { kind = "distance", distance = 0.056 }
+profile = { from = "regions", sketch = 3, regions = [28] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 47
+name = "Pad 10 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [46]
+by = { origin = [0.05304, 0.21938, 0.22424], rotation = [0.0, -0.69528, -0.30502] }
+
+[[features]]
+id = 48
+name = "Pad 10 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.24272, 0.3864, 0.0952] }
+placement = { origin = [0.05304, 0.21938, 0.22424], rotation = [0.0, -0.69528, -0.30502] }
+
+[[features]]
+id = 49
+name = "Pad 10 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.392, 0.536, 0.212] }
+placement = { origin = [0.05304, 0.21938, 0.22424], rotation = [0.0, -0.69528, -0.30502] }
+
+[[features]]
+id = 50
+name = "Pad 11"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.038 }
+other = { kind = "distance", distance = 0.038 }
+profile = { from = "regions", sketch = 5, regions = [28] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 51
+name = "Pad 11 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [50]
+by = { origin = [-0.04728, 0.48090, 0.17154], rotation = [0.0, -0.34292, 0.54041] }
+
+[[features]]
+id = 52
+name = "Pad 11 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.13764, 0.22512, 0.0646] }
+placement = { origin = [-0.04728, 0.48090, 0.17154], rotation = [0.0, -0.34292, 0.54041] }
+
+[[features]]
+id = 53
+name = "Pad 11 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.250, 0.344, 0.176] }
+placement = { origin = [-0.04728, 0.48090, 0.17154], rotation = [0.0, -0.34292, 0.54041] }
+
+[[features]]
+id = 54
+name = "Pad 12"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 55
+name = "Pad 12 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [54]
+by = { origin = [0.2064, 0.43974, 0.42770], rotation = [0.0, -1.12555, -0.83202] }
+
+[[features]]
+id = 56
+name = "Pad 12 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.2064, 0.43974, 0.42770], rotation = [0.0, -1.12555, -0.83202] }
+
+[[features]]
+id = 57
+name = "Pad 12 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.2064, 0.43974, 0.42770], rotation = [0.0, -1.12555, -0.83202] }
+
+[[features]]
+id = 58
+name = "Pad 13"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 59
+name = "Pad 13 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [58]
+by = { origin = [0.08806, 0.57894, 0.26206], rotation = [0.0, 0.45664, 0.03848] }
+
+[[features]]
+id = 60
+name = "Pad 13 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.08806, 0.57894, 0.26206], rotation = [0.0, 0.45664, 0.03848] }
+
+[[features]]
+id = 61
+name = "Pad 13 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.08806, 0.57894, 0.26206], rotation = [0.0, 0.45664, 0.03848] }
+
+[[features]]
+id = 62
+name = "Pad 14"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 63
+name = "Pad 14 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [62]
+by = { origin = [0.12618, 0.22548, 0.09908], rotation = [0.0, 0.87552, -1.11701] }
+
+[[features]]
+id = 64
+name = "Pad 14 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.12618, 0.22548, 0.09908], rotation = [0.0, 0.87552, -1.11701] }
+
+[[features]]
+id = 65
+name = "Pad 14 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.12618, 0.22548, 0.09908], rotation = [0.0, 0.87552, -1.11701] }
+
+[[features]]
+id = 66
+name = "Pad 15"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.056 }
+other = { kind = "distance", distance = 0.056 }
+profile = { from = "regions", sketch = 3, regions = [28] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 67
+name = "Pad 15 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [66]
+by = { origin = [0.4210, 0.21416, -0.19754], rotation = [0.0, 0.75611, -0.37319] }
+
+[[features]]
+id = 68
+name = "Pad 15 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.24272, 0.3864, 0.0952] }
+placement = { origin = [0.4210, 0.21416, -0.19754], rotation = [0.0, 0.75611, -0.37319] }
+
+[[features]]
+id = 69
+name = "Pad 15 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.392, 0.536, 0.212] }
+placement = { origin = [0.4210, 0.21416, -0.19754], rotation = [0.0, 0.75611, -0.37319] }
+
+[[features]]
+id = 70
+name = "Pad 16"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 71
+name = "Pad 16 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [70]
+by = { origin = [0.31334, 0.52692, -0.1278], rotation = [0.0, 0.50493, 0.51807] }
+
+[[features]]
+id = 72
+name = "Pad 16 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.31334, 0.52692, -0.1278], rotation = [0.0, 0.50493, 0.51807] }
+
+[[features]]
+id = 73
+name = "Pad 16 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.31334, 0.52692, -0.1278], rotation = [0.0, 0.50493, 0.51807] }
+
+[[features]]
+id = 74
+name = "Pad 17"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 75
+name = "Pad 17 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [74]
+by = { origin = [0.56262, 0.42132, -0.41990], rotation = [0.0, 1.22447, -0.8653] }
+
+[[features]]
+id = 76
+name = "Pad 17 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.56262, 0.42132, -0.41990], rotation = [0.0, 1.22447, -0.8653] }
+
+[[features]]
+id = 77
+name = "Pad 17 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.56262, 0.42132, -0.41990], rotation = [0.0, 1.22447, -0.8653] }
+
+[[features]]
+id = 78
+name = "Pad 18"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 79
+name = "Pad 18 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [78]
+by = { origin = [0.30170, 0.22208, -0.28154], rotation = [0.0, 2.32691, -1.11701] }
+
+[[features]]
+id = 80
+name = "Pad 18 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.30170, 0.22208, -0.28154], rotation = [0.0, 2.32691, -1.11701] }
+
+[[features]]
+id = 81
+name = "Pad 18 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.30170, 0.22208, -0.28154], rotation = [0.0, 2.32691, -1.11701] }
+
+[[features]]
+id = 82
+name = "Pad 19"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.056 }
+other = { kind = "distance", distance = 0.056 }
+profile = { from = "regions", sketch = 3, regions = [28] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 83
+name = "Pad 19 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [82]
+by = { origin = [0.70442, 0.22948, 0.05494], rotation = [0.0, -1.28281, -0.06783] }
+
+[[features]]
+id = 84
+name = "Pad 19 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.24272, 0.3864, 0.0952] }
+placement = { origin = [0.70442, 0.22948, 0.05494], rotation = [0.0, -1.28281, -0.06783] }
+
+[[features]]
+id = 85
+name = "Pad 19 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.392, 0.536, 0.212] }
+placement = { origin = [0.70442, 0.22948, 0.05494], rotation = [0.0, -1.28281, -0.06783] }
+
+[[features]]
+id = 86
+name = "Pad 20"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 87
+name = "Pad 20 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [86]
+by = { origin = [0.66742, 0.4850, -0.16174], rotation = [0.0, -1.46807, 0.85153] }
+
+[[features]]
+id = 88
+name = "Pad 20 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.66742, 0.4850, -0.16174], rotation = [0.0, -1.46807, 0.85153] }
+
+[[features]]
+id = 89
+name = "Pad 20 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.66742, 0.4850, -0.16174], rotation = [0.0, -1.46807, 0.85153] }
+
+[[features]]
+id = 90
+name = "Pad 21"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 91
+name = "Pad 21 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [90]
+by = { origin = [0.80156, 0.49982, 0.23558], rotation = [0.0, -0.90186, -0.64165] }
+
+[[features]]
+id = 92
+name = "Pad 21 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.80156, 0.49982, 0.23558], rotation = [0.0, -0.90186, -0.64165] }
+
+[[features]]
+id = 93
+name = "Pad 21 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.80156, 0.49982, 0.23558], rotation = [0.0, -0.90186, -0.64165] }
+
+[[features]]
+id = 94
+name = "Pad 21 bud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 8, rings = 6, radius = 0.042 }
+placement = { origin = [0.85046, 0.66270, 0.29744], rotation = [0.0, -0.90186, -0.41165] }
+surface = { style = "plastic", tint = [0.79, 0.13, 0.285] }
+
+[[features]]
+id = 95
+name = "Pad 21 blossom"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.020, height = 0.018 }
+placement = { origin = [0.8606, 0.69792, 0.31024], rotation = [0.0, -0.90186, -0.41165] }
+surface = { style = "plastic", tint = [1.0, 0.79, 0.24] }
+
+[[features]]
+id = 96
+name = "Pad 21 bud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 8, rings = 6, radius = 0.042 }
+placement = { origin = [0.88456, 0.62162, 0.34058], rotation = [0.0, -0.90186, -0.87165] }
+surface = { style = "plastic", tint = [0.79, 0.13, 0.285] }
+
+[[features]]
+id = 97
+name = "Pad 21 blossom"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.020, height = 0.018 }
+placement = { origin = [0.90264, 0.64726, 0.36344], rotation = [0.0, -0.90186, -0.87165] }
+surface = { style = "plastic", tint = [1.0, 0.79, 0.24] }
+
+[[features]]
+id = 98
+name = "Pad 22"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 99
+name = "Pad 22 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [98]
+by = { origin = [0.72704, 0.59606, 0.06916], rotation = [0.0, -0.1309, -0.10296] }
+
+[[features]]
+id = 100
+name = "Pad 22 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.72704, 0.59606, 0.06916], rotation = [0.0, -0.1309, -0.10296] }
+
+[[features]]
+id = 101
+name = "Pad 22 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.72704, 0.59606, 0.06916], rotation = [0.0, -0.1309, -0.10296] }
+
+[[features]]
+id = 102
+name = "Pad 23"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 24.0
+end = { kind = "distance", distance = 0.0450 }
+other = { kind = "distance", distance = 0.0450 }
+profile = { from = "regions", sketch = 4, regions = [28] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 103
+name = "Pad 23 position"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [102]
+by = { origin = [0.83998, 0.23206, 0.00914], rotation = [0.0, 0.28798, -1.11701] }
+
+[[features]]
+id = 104
+name = "Pad 23 collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.19536, 0.31584, 0.07650] }
+placement = { origin = [0.83998, 0.23206, 0.00914], rotation = [0.0, 0.28798, -1.11701] }
+
+[[features]]
+id = 105
+name = "Pad 23 spines"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+shape = { kind = "box", size = [0.328, 0.452, 0.190] }
+placement = { origin = [0.83998, 0.23206, 0.00914], rotation = [0.0, 0.28798, -1.11701] }

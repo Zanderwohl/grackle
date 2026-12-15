@@ -1,0 +1,865 @@
+name_key = "prop.names.crate_long"
+archetype = "breakable"
+next_id = 68
+
+[[features]]
+id = 0
+name = "Uprights"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [1.0, 0.93, 0.82]
+
+[features.op.surface.texture]
+name = "pine_pale"
+tile = 1.65
+
+[[features]]
+id = 1
+name = "Long rails"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [1.0, 0.93, 0.82]
+
+[features.op.surface.texture]
+name = "pine_pale"
+tile = 1.65
+turns = { xy = 90, xz = 90 }
+
+[[features]]
+id = 2
+name = "End rails"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [1.0, 0.93, 0.82]
+
+[features.op.surface.texture]
+name = "pine_pale"
+tile = 1.65
+turns = { yz = 90 }
+
+[[features]]
+id = 3
+name = "Planking"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [1.0, 0.92, 0.8]
+
+[features.op.surface.texture]
+name = "pine_honey"
+tile = 0.83
+turns = { xy = 90, yz = 90, xz = 90 }
+
+[[features]]
+id = 4
+name = "Reversed boards"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [0.96, 0.89, 0.79]
+
+[features.op.surface.texture]
+name = "pine_honey"
+tile = 0.83
+turns = { xy = 270, yz = 270, xz = 270 }
+
+[[features]]
+id = 5
+name = "Recesses"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.42, 0.37]
+
+[features.op.surface.texture]
+name = "pine_brown"
+tile = 1.65
+
+[[features]]
+id = 6
+name = "Iron shoes"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "metal"
+tint = [0.46, 0.49, 0.53]
+
+[features.op.surface.texture]
+name = "steel_plate"
+tile = 0.45
+
+[[features]]
+id = 7
+name = "Studs"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "metal"
+tint = [0.9, 0.88, 0.82]
+
+[features.op.surface.texture]
+name = "steel_plate"
+tile = 0.45
+
+[[features]]
+id = 8
+name = "Shadow behind joints"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.93648, 0.43648, 0.43648] }
+placement = { origin = [0.0, 0.25, 0.0] }
+surface = { style = "wood", material = 5, tint = [0.49, 0.42, 0.37] }
+
+[[features]]
+id = 9
+name = "Wall course 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.95648, 0.087, 0.45648] }
+placement = { origin = [0.0, 0.1135, 0.0] }
+surface = { style = "wood", material = 4, tint = [0.96, 0.89, 0.79] }
+
+[[features]]
+id = 10
+name = "Wall course 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.95648, 0.087, 0.45648] }
+placement = { origin = [0.0, 0.2045, 0.0] }
+surface = { style = "wood", material = 3, tint = [1.0, 0.92, 0.8] }
+
+[[features]]
+id = 11
+name = "Wall course 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.95648, 0.087, 0.45648] }
+placement = { origin = [0.0, 0.2955, 0.0] }
+surface = { style = "wood", material = 4, tint = [0.96, 0.89, 0.79] }
+
+[[features]]
+id = 12
+name = "Wall course 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.95648, 0.087, 0.45648] }
+placement = { origin = [0.0, 0.3865, 0.0] }
+surface = { style = "wood", material = 3, tint = [1.0, 0.92, 0.8] }
+
+[[features]]
+id = 13
+name = "Base board 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.02, 0.087] }
+placement = { origin = [0.0, 0.03176, -0.1365] }
+surface = { style = "wood", material = 4, tint = [0.96, 0.89, 0.79] }
+
+[[features]]
+id = 14
+name = "Base board 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.02, 0.087] }
+placement = { origin = [0.0, 0.03176, -0.0455] }
+surface = { style = "wood", material = 3, tint = [1.0, 0.92, 0.8] }
+
+[[features]]
+id = 15
+name = "Base board 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.02, 0.087] }
+placement = { origin = [0.0, 0.03176, 0.0455] }
+surface = { style = "wood", material = 4, tint = [0.96, 0.89, 0.79] }
+
+[[features]]
+id = 16
+name = "Base board 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.02, 0.087] }
+placement = { origin = [0.0, 0.03176, 0.1365] }
+surface = { style = "wood", material = 3, tint = [1.0, 0.92, 0.8] }
+
+[[features]]
+id = 17
+name = "Front base rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.068, 0.057] }
+placement = { origin = [0.0, 0.034, -0.2105] }
+surface = { style = "wood", material = 1, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 18
+name = "Rear base rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.068, 0.057] }
+placement = { origin = [0.0, 0.034, 0.2105] }
+surface = { style = "wood", material = 1, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 19
+name = "Left base rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.068, 0.364] }
+placement = { origin = [-0.4605, 0.034, 0.0] }
+surface = { style = "wood", material = 2, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 20
+name = "Right base rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.068, 0.364] }
+placement = { origin = [0.4605, 0.034, 0.0] }
+surface = { style = "wood", material = 2, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 21
+name = "Lid board 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.02, 0.087] }
+placement = { origin = [0.0, 0.46824, -0.1365] }
+surface = { style = "wood", material = 4, tint = [0.96, 0.89, 0.79] }
+
+[[features]]
+id = 22
+name = "Lid board 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.02, 0.087] }
+placement = { origin = [0.0, 0.46824, -0.0455] }
+surface = { style = "wood", material = 3, tint = [1.0, 0.92, 0.8] }
+
+[[features]]
+id = 23
+name = "Lid board 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.02, 0.087] }
+placement = { origin = [0.0, 0.46824, 0.0455] }
+surface = { style = "wood", material = 4, tint = [0.96, 0.89, 0.79] }
+
+[[features]]
+id = 24
+name = "Lid board 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.02, 0.087] }
+placement = { origin = [0.0, 0.46824, 0.1365] }
+surface = { style = "wood", material = 3, tint = [1.0, 0.92, 0.8] }
+
+[[features]]
+id = 25
+name = "Front lid rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.068, 0.057] }
+placement = { origin = [0.0, 0.466, -0.2105] }
+surface = { style = "wood", material = 1, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 26
+name = "Rear lid rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.864, 0.068, 0.057] }
+placement = { origin = [0.0, 0.466, 0.2105] }
+surface = { style = "wood", material = 1, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 27
+name = "Left lid rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.068, 0.364] }
+placement = { origin = [-0.4605, 0.466, 0.0] }
+surface = { style = "wood", material = 2, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 28
+name = "Right lid rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.068, 0.364] }
+placement = { origin = [0.4605, 0.466, 0.0] }
+surface = { style = "wood", material = 2, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 29
+name = "Left front post"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.5, 0.057] }
+placement = { origin = [-0.4605, 0.25, -0.2105] }
+surface = { style = "wood", material = 0, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 30
+name = "Left front foot rail face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11876, 0.04828, 0.009] }
+placement = { origin = [-0.43562, 0.034, -0.2405] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 31
+name = "Left front foot rail face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01564, 0.01564, 0.006] }
+placement = { origin = [-0.40276, 0.034, -0.247] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 32
+name = "Left front foot side face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.04828, 0.10976] }
+placement = { origin = [-0.4905, 0.034, -0.18112] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 33
+name = "Left front foot side face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.006, 0.01564, 0.01564] }
+placement = { origin = [-0.497, 0.034, -0.15276] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 34
+name = "Left front cap rail face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11876, 0.04828, 0.009] }
+placement = { origin = [-0.43562, 0.466, -0.2405] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 35
+name = "Left front cap rail face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01564, 0.01564, 0.006] }
+placement = { origin = [-0.40276, 0.466, -0.247] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 36
+name = "Left front cap side face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.04828, 0.10976] }
+placement = { origin = [-0.4905, 0.466, -0.18112] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 37
+name = "Left front cap side face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.006, 0.01564, 0.01564] }
+placement = { origin = [-0.497, 0.466, -0.15276] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 38
+name = "Left rear post"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.5, 0.057] }
+placement = { origin = [-0.4605, 0.25, 0.2105] }
+surface = { style = "wood", material = 0, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 39
+name = "Left rear foot rail face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11876, 0.04828, 0.009] }
+placement = { origin = [-0.43562, 0.034, 0.2405] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 40
+name = "Left rear foot rail face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01564, 0.01564, 0.006] }
+placement = { origin = [-0.40276, 0.034, 0.247] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 41
+name = "Left rear foot side face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.04828, 0.10976] }
+placement = { origin = [-0.4905, 0.034, 0.18112] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 42
+name = "Left rear foot side face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.006, 0.01564, 0.01564] }
+placement = { origin = [-0.497, 0.034, 0.15276] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 43
+name = "Left rear cap rail face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11876, 0.04828, 0.009] }
+placement = { origin = [-0.43562, 0.466, 0.2405] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 44
+name = "Left rear cap rail face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01564, 0.01564, 0.006] }
+placement = { origin = [-0.40276, 0.466, 0.247] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 45
+name = "Left rear cap side face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.04828, 0.10976] }
+placement = { origin = [-0.4905, 0.466, 0.18112] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 46
+name = "Left rear cap side face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.006, 0.01564, 0.01564] }
+placement = { origin = [-0.497, 0.466, 0.15276] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 47
+name = "Right front post"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.5, 0.057] }
+placement = { origin = [0.4605, 0.25, -0.2105] }
+surface = { style = "wood", material = 0, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 48
+name = "Right front foot rail face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11876, 0.04828, 0.009] }
+placement = { origin = [0.43562, 0.034, -0.2405] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 49
+name = "Right front foot rail face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01564, 0.01564, 0.006] }
+placement = { origin = [0.40276, 0.034, -0.247] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 50
+name = "Right front foot side face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.04828, 0.10976] }
+placement = { origin = [0.4905, 0.034, -0.18112] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 51
+name = "Right front foot side face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.006, 0.01564, 0.01564] }
+placement = { origin = [0.497, 0.034, -0.15276] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 52
+name = "Right front cap rail face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11876, 0.04828, 0.009] }
+placement = { origin = [0.43562, 0.466, -0.2405] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 53
+name = "Right front cap rail face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01564, 0.01564, 0.006] }
+placement = { origin = [0.40276, 0.466, -0.247] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 54
+name = "Right front cap side face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.04828, 0.10976] }
+placement = { origin = [0.4905, 0.466, -0.18112] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 55
+name = "Right front cap side face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.006, 0.01564, 0.01564] }
+placement = { origin = [0.497, 0.466, -0.15276] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 56
+name = "Right rear post"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.5, 0.057] }
+placement = { origin = [0.4605, 0.25, 0.2105] }
+surface = { style = "wood", material = 0, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 57
+name = "Right rear foot rail face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11876, 0.04828, 0.009] }
+placement = { origin = [0.43562, 0.034, 0.2405] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 58
+name = "Right rear foot rail face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01564, 0.01564, 0.006] }
+placement = { origin = [0.40276, 0.034, 0.247] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 59
+name = "Right rear foot side face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.04828, 0.10976] }
+placement = { origin = [0.4905, 0.034, 0.18112] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 60
+name = "Right rear foot side face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.006, 0.01564, 0.01564] }
+placement = { origin = [0.497, 0.034, 0.15276] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 61
+name = "Right rear cap rail face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11876, 0.04828, 0.009] }
+placement = { origin = [0.43562, 0.466, 0.2405] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 62
+name = "Right rear cap rail face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01564, 0.01564, 0.006] }
+placement = { origin = [0.40276, 0.466, 0.247] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 63
+name = "Right rear cap side face"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.04828, 0.10976] }
+placement = { origin = [0.4905, 0.466, 0.18112] }
+surface = { style = "metal", material = 6, tint = [0.46, 0.49, 0.53] }
+
+[[features]]
+id = 64
+name = "Right rear cap side face stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.006, 0.01564, 0.01564] }
+placement = { origin = [0.497, 0.466, 0.15276] }
+surface = { style = "metal", material = 7, tint = [0.9, 0.88, 0.82] }
+
+[[features]]
+id = 65
+name = "Front center batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.068, 0.364, 0.01076] }
+placement = { origin = [0.0, 0.25, -0.23362] }
+surface = { style = "wood", material = 0, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 66
+name = "Rear center batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.068, 0.364, 0.01076] }
+placement = { origin = [0.0, 0.25, 0.23362] }
+surface = { style = "wood", material = 0, tint = [1.0, 0.93, 0.82] }
+
+[[features]]
+id = 67
+name = "Box collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.0, 0.5, 0.5] }
+placement = { origin = [0.0, 0.25, 0.0] }
+
+[breakable]
+health = 75
+
+[[bones]]
+name = "body"
+pivot = [0.0, 0.0, 0.0]
+parts = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66]
+
+[animations.clips.hit]
+name_key = "anim.clips.hit"
+length = 0.3
+clock = "seconds"
+looping = false
+note = "A jolt when the crate is shot: it hops and rocks, and is still again before the next shot of most weapons."
+
+[[animations.clips.hit.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.hit.tracks.channel]
+channel = "prop_bone_offset"
+bone = "body"
+
+[[animations.clips.hit.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "cubic_out"
+
+[[animations.clips.hit.tracks.channel.keys]]
+at = 0.06
+to = [0.0, 0.03, 0.0]
+ease = "cubic_in"
+
+[[animations.clips.hit.tracks.channel.keys]]
+at = 0.16
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.hit.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.hit.tracks.channel]
+channel = "prop_bone"
+bone = "body"
+
+[[animations.clips.hit.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "cubic_out"
+
+[[animations.clips.hit.tracks.channel.keys]]
+at = 0.06
+to = [0.0, 0.0, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.hit.tracks.channel.keys]]
+at = 0.18
+to = [0.0, 0.0, -0.02]
+ease = "smooth_step"
+
+[[animations.clips.hit.tracks.channel.keys]]
+at = 0.3
+to = [0.0, 0.0, 0.0]
+ease = "linear"
