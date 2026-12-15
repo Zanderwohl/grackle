@@ -4924,13 +4924,13 @@ feature = "primitive"
 kind = "prism"
 sides = 12
 radius = 0.034
-height = 0.36
+height = 0.17463204
 
 [features.op.placement]
 origin = [
     0.0,
     0.33,
-    0.08,
+    -0.012683988,
 ]
 rotation = [
     -1.5707964,
@@ -5084,6 +5084,16 @@ at = [
 ]
 yaw = 0.0
 
+[[bones]]
+name = "round"
+pivot = [
+    0.0,
+    0.33,
+    0.26,
+]
+parts = [168]
+round = true
+
 [[products]]
 name = "Tube Top Left"
 
@@ -5155,16 +5165,6 @@ name = "Tube Bottom Left"
 feature = 32
 index = 0
 of = 5
-
-[[bones]]
-name = "round"
-pivot = [
-    0.0,
-    0.33,
-    0.26,
-]
-parts = [168]
-round = true
 
 [animations.clips.deploy]
 name_key = "anim.clips.deploy"
@@ -5598,7 +5598,7 @@ channel = "prop_bone_offset"
 bone = "round"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.2
+at = 0.19999999
 to = [
     0.0,
     0.0,
