@@ -887,11 +887,139 @@ fn a_remote_body_walking_is_never_drawn_moving_backward() {
     assert_eq!(backward, 0, "the remote drew the body moving backward");
 }
 
+fn join_random_team(client: &mut App) {
+    client.add_systems(Update, |mut chose: Local<bool>, status: Res<NetStatus>, mode: Res<State<AppMode>>, mut choose: MessageWriter<crate::game::team_choice::ChooseTeam>| {
+        if !*chose && *status == NetStatus::Connected && *mode.get() == AppMode::Play {
+            choose.write(crate::game::team_choice::ChooseTeam {
+                choice: crate::game::team_choice::TeamChoice::Random,
+                from: crate::game::respawn::Seat::Choosing,
+            });
+            *chose = true;
+        }
+    });
+}
+
+fn condition_uplink(app: &mut App, latency_ms: u64, jitter_ms: u64) {
+    app.add_systems(Update, move |mut links: Query<&mut Link, (With<lightyear::prelude::server::ClientOf>, Without<HostLink>)>| {
+        for mut link in &mut links {
+            if link.recv.conditioner.is_none() {
+                link.recv.conditioner = Some(lightyear::link::LinkConditioner::new(LinkConditionerConfig {
+                    incoming_latency: Duration::from_millis(latency_ms),
+                    incoming_jitter: Duration::from_millis(jitter_ms),
+                    ..default()
+                }));
+            }
+        }
+    });
+}
+
+/// Drop one uplink datagram and delay the rest of the burst. The next redundant
+/// packet must recover the middle press exactly once, alongside two live ones.
+#[test]
+fn a_stalled_uplink_delivers_each_reload_once() {
+    use crate::game::player::{InputLatch, Inputs, PlayerInput};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+    static STALL_UNTIL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    static DROPPED: AtomicBool = AtomicBool::new(false);
+    static SENT: AtomicUsize = AtomicUsize::new(0);
+    static APPLIED: AtomicUsize = AtomicUsize::new(0);
+    static RECOVERED: AtomicUsize = AtomicUsize::new(0);
+    static START: Mutex<Option<Instant>> = Mutex::new(None);
+
+    fn server_with_stall(setup: ServerSetup, io: HostIo) -> App {
+        let mut app = hall_server(setup, io);
+        condition_uplink(&mut app, 20, 2);
+        app.add_systems(
+            PreUpdate,
+            (|mut links: Query<&mut Link, (With<lightyear::prelude::server::ClientOf>, Without<HostLink>)>,
+              timeline: Res<LocalTimeline>,
+              mut delayed: Local<Vec<lightyear::link::RecvPayload>>| {
+                for mut link in &mut links {
+                    if timeline.tick().0 < STALL_UNTIL.load(SeqCst) {
+                        if !DROPPED.load(SeqCst) && link.recv.pop().is_some() {
+                            DROPPED.store(true, SeqCst);
+                        }
+                        delayed.extend(link.recv.drain());
+                    } else if !delayed.is_empty() {
+                        delayed.extend(link.recv.drain());
+                        for packet in delayed.drain(..) {
+                            link.recv.push_raw(packet);
+                        }
+                    }
+                }
+            })
+            .after(lightyear::link::LinkReceiveSystems::ApplyConditioner)
+            .in_set(lightyear::link::LinkSystems::Receive),
+        );
+        app.add_systems(
+            FixedPreUpdate,
+            (|timeline: Res<LocalTimeline>,
+              bodies: Query<(&Inputs, &lightyear::prelude::input::native::NativeBuffer<PlayerInput>, &ControlledBy)>,
+              hosts: Query<(), With<HostLink>>| {
+                for (input, buffer, controller) in &bodies {
+                    if input.0.reload && !hosts.contains(controller.owner) {
+                        APPLIED.fetch_add(1, SeqCst);
+                        if !buffer.get(timeline.tick()).is_some_and(|state| state.0.reload) {
+                            RECOVERED.fetch_add(1, SeqCst);
+                        }
+                    }
+                }
+            })
+            .after(crate::game::input_guard::sanitize_inputs),
+        );
+        app
+    }
+    fn remote_frame(world: &mut World, _: f32) {
+        if world.query_filtered::<(), With<LocalPlayer>>().iter(world).next().is_none() {
+            return;
+        }
+        let elapsed = START.lock().unwrap().get_or_insert_with(Instant::now).elapsed();
+        let n = SENT.load(SeqCst);
+        if n < 3 && elapsed >= Duration::from_secs(2 + n as u64) {
+            world.resource_mut::<InputLatch>().0.reload = true;
+            SENT.fetch_add(1, SeqCst);
+        }
+    }
+
+    run_window_and_remote(
+        server_with_stall,
+        25.0,
+        20,
+        2,
+        |client| {
+            join_random_team(client);
+            // The client's lead varies with measured jitter. Release the burst two
+            // ticks past the actual middle input instead of guessing its deadline.
+            client.add_systems(
+                FixedPreUpdate,
+                (|timeline: Res<LocalTimeline>, body: Query<&Inputs, With<LocalPlayer>>| {
+                    if SENT.load(SeqCst) == 2 && body.iter().any(|input| input.0.reload) {
+                        STALL_UNTIL.store(timeline.tick().0 + 2, SeqCst);
+                    }
+                })
+                .after(crate::game::player::write_client_inputs)
+                .in_set(crate::common::net::NetSystems::NotReplayed),
+            );
+        },
+        |_, _| START.lock().unwrap().is_some_and(|start| start.elapsed() >= Duration::from_secs(5)),
+        remote_frame,
+    );
+    assert!(DROPPED.load(SeqCst));
+    assert_eq!(SENT.load(SeqCst), 3);
+    assert_eq!(APPLIED.load(SeqCst), SENT.load(SeqCst));
+    assert!(RECOVERED.load(SeqCst) >= 1, "no press arrived after its tick");
+}
+
 /// Area F's lag compensation test: the host's body strafes across the remote client's view, the
 /// remote, receiving everything 100 ms late, shoots the pistol at where it draws the body, and the
 /// server registers hits at points the body's boxes have already left.
 #[test]
 fn a_shot_hits_the_body_as_its_shooter_saw_it() {
+    fn lagged_server(setup: ServerSetup, io: HostIo) -> App {
+        let mut app = hall_server(setup, io);
+        condition_uplink(&mut app, 100, 5);
+        app
+    }
     fn remote_frame(world: &mut World, _: f32) {
         let Some(eye) = world
             .query_filtered::<(&PhysicsBody, &Player), With<LocalPlayer>>()
@@ -931,21 +1059,11 @@ fn a_shot_hits_the_body_as_its_shooter_saw_it() {
     HITS_ON_THE_HOST.lock().unwrap().clear();
     let mut walking_since: Option<Instant> = None;
     run_window_and_remote(
-        hall_server,
+        lagged_server,
         30.0,
         100,
-        0,
-        |client| {
-            client.add_systems(Update, |mut chose: Local<bool>, status: Res<NetStatus>, mode: Res<State<AppMode>>, mut choose: MessageWriter<crate::game::team_choice::ChooseTeam>| {
-                if !*chose && *status == NetStatus::Connected && *mode.get() == AppMode::Play {
-                    choose.write(crate::game::team_choice::ChooseTeam {
-                        choice: crate::game::team_choice::TeamChoice::Random,
-                        from: crate::game::respawn::Seat::Choosing,
-                    });
-                    *chose = true;
-                }
-            });
-        },
+        5,
+        join_random_team,
         |world, _| {
             // Not before the remote has a body to shoot from.
             let bodies = world.query_filtered::<(), With<Player>>().iter(world).count();

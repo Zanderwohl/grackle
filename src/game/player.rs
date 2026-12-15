@@ -733,16 +733,16 @@ pub fn gather_aim(
 pub fn write_client_inputs(
     mut latch: ResMut<InputLatch>,
     fixed: Option<Res<Time<Fixed>>>,
-    render: Option<Res<crate::game::remote_time::RenderTick>>,
+    render: Option<ResMut<crate::game::remote_time::RenderTick>>,
     input: Option<Single<&mut Inputs, With<LocalPlayer>>>,
 ) {
     // A frame's ticks are sent together when it ends, so after a long frame its first ticks
     // reach a server that has already run them. A press goes to the frame's last tick, the one
     // furthest ahead of the server; the earlier ticks carry what is held and no press.
+    let behind = render.map_or(0, |mut render| render.next_input_age());
     let more_ticks_follow = fixed.is_some_and(|fixed| fixed.overstep() >= fixed.timestep());
     if more_ticks_follow {
         if let Some(input) = input {
-            let behind = render.map_or(0, |render| render.behind());
             let mut held = PlayerInput { yaw: crate::game::input_guard::wrap_yaw(latch.0.yaw), behind, ..latch.0 };
             held.clear_presses();
             input.into_inner().0 = held;
@@ -753,7 +753,6 @@ pub fn write_client_inputs(
         // Wrapped as the server's input guard wraps it, so the yaw this body is predicted with
         // is the one the server steps it with. The latch is left whole: the taunt view measures
         // how far it moved between frames.
-        let behind = render.map_or(0, |render| render.behind());
         let wrapped = PlayerInput { yaw: crate::game::input_guard::wrap_yaw(latch.0.yaw), behind, ..latch.0 };
         input.into_inner().0 = wrapped;
     }
@@ -1402,6 +1401,10 @@ mod tests {
         world.insert_resource(Time::<Fixed>::from_hz(64.0));
         let body = world.spawn((LocalPlayer, Inputs::default())).id();
         let step = world.resource::<Time<Fixed>>().timestep();
+        let mut render = crate::game::remote_time::RenderTick::default();
+        render.advance(Some(lightyear::prelude::Tick(92)), 0.0);
+        render.measure_behind(100.0);
+        world.insert_resource(render);
         let mut fired = Vec::new();
         // Three ticks in one frame: the overstep left as each runs is two steps, one, none.
         for left in [2, 1, 0] {
@@ -1412,6 +1415,7 @@ mod tests {
             world.run_system_once(write_client_inputs).unwrap();
             let input = world.get::<Inputs>(body).unwrap().0;
             assert!(input.sprint, "what is held was dropped on a tick");
+            assert_eq!(input.behind, 12 - left as u8, "each tick must refer to the same drawing");
             fired.push(input.attack);
         }
         assert_eq!(fired, [false, false, true]);
