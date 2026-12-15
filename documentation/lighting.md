@@ -97,11 +97,11 @@ The sun map is one orthographic draw on the GPU, on its own render layer
 and camera are rebuilt when the faces, what is sky, the sun's position or the
 light mode change.
 
-- **The camera draws every frame while there is a map.** Drawing once would
-  race the pipeline's compilation, which on some platforms finishes frames
-  later and would leave the map empty, so everything sunlit. It is one draw of
-  a static mesh. Turning the camera off once the pipeline is known to be ready
-  is a later saving.
+- **The static camera stops after the render world reports a ready pass.**
+  It stays active while the caster mesh is missing from the camera's opaque
+  phase or its pipeline is compiling. An empty map needs only the clear.
+  Each rebuild gets a new mesh ID and completion flag, so an older frame
+  finishing late cannot stop the new draw. The fine map keeps drawing.
 - **The depth is encoded in two channels of an `Rgba16Float` image**
   (`sun_map::encode`): a Bevy camera draws into a float main texture and copies
   it out, so a single half-float channel would keep only centimeters. `r` holds

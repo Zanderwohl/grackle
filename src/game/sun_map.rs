@@ -3,13 +3,13 @@
 //! [`crate::common::sun_map`]'s. Added in `launch.rs`, since it renders. See
 //! documentation/lighting.md.
 //!
-//! The camera draws every frame while there is a map. It is one draw of a static mesh, and drawing
-//! once would race the pipeline's compilation, which on some platforms finishes frames later and
-//! would leave the map empty, so everything sunlit.
+//! The static camera stays on until the render world sees its caster mesh queued with a compiled
+//! pipeline. Drawing just the first frame can leave the map empty while that pipeline compiles.
 //!
 //! The fine map is drawn every frame round the view, from a shadow proxy for every mesh under a
 //! [`FineShadowCaster`]. It holds no walls: with them, reading it cost 4 ms a frame on Canyon.
 
+use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 use std::hash::{Hash, Hasher};
 
 use bevy::asset::{embedded_asset, RenderAssetUsages};
@@ -20,6 +20,13 @@ use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{MaterialPipeline, MaterialPipelineKey};
 use bevy::prelude::*;
+use bevy::core_pipeline::core_3d::Opaque3d;
+use bevy::render::batching::NoAutomaticBatching;
+use bevy::render::extract_component::{ExtractComponent, ExtractComponentPlugin};
+use bevy::render::render_phase::ViewBinnedRenderPhases;
+use bevy::render::render_resource::PipelineCache;
+use bevy::render::view::ExtractedView;
+use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::render::render_resource::{
     AsBindGroup, Face as CullFace, RenderPipelineDescriptor, SpecializedMeshPipelineError, TextureFormat,
 };
@@ -268,8 +275,42 @@ fn draw_the_fine_map(
     map.fine_center = Some(center);
 }
 
-#[derive(Component)]
-struct SunMapCamera;
+/// Each rebuild gets its own flag. A late frame from the previous map cannot
+/// switch off a camera drawing the next one.
+#[derive(Component, Clone, ExtractComponent)]
+#[extract_app(RenderApp)]
+struct SunMapCamera {
+    mesh: Option<AssetId<Mesh>>,
+    ready: Arc<AtomicBool>,
+}
+
+fn note_sun_pass(
+    views: Query<(&ExtractedView, &SunMapCamera)>,
+    phases: Res<ViewBinnedRenderPhases<Opaque3d>>,
+    pipelines: Res<PipelineCache>,
+) {
+    for (view, request) in &views {
+        let Some(phase) = phases.get(&view.retained_view_entity) else { continue };
+        // With no triangles the clear alone supplies the map. Otherwise look
+        // for this exact mesh, since warm-up shares the same layer.
+        if request.mesh.is_none_or(|mesh| {
+            phase.unbatchable_meshes.keys().any(|(batch, bin)| {
+                bin.asset_id == mesh.untyped() && pipelines.get_render_pipeline(batch.pipeline).is_some()
+            })
+        }) {
+            request.ready.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+fn stop_sun_camera(mut cameras: Query<(&mut Camera, &SunMapCamera)>) {
+    for (mut camera, request) in &mut cameras {
+        if camera.is_active && request.ready.load(Ordering::Relaxed) {
+            camera.is_active = false;
+            info!("Stopped the static sun camera after the sun pass");
+        }
+    }
+}
 
 /// The orthographic box a depth camera draws `frame` through, from its near plane.
 pub(crate) fn projection_for(frame: &SunFrame) -> Projection {
@@ -381,8 +422,6 @@ struct Drawn {
     skipped: Option<bool>,
     camera: Option<Entity>,
     casters: Option<Entity>,
-    mesh: Option<Handle<Mesh>>,
-    material: Option<Handle<SunDepthMaterial>>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -466,37 +505,34 @@ fn draw_the_sun_map(
     let material = SunDepthMaterial::for_frame(&frame);
     let projection = projection_for(&frame);
 
-    match (&drawn.mesh, &drawn.material) {
-        (Some(mesh_handle), Some(material_handle)) => {
-            let _ = meshes.insert(mesh_handle, mesh);
-            if let Some(mut existing) = materials.get_mut(material_handle) {
-                *existing = material;
-            }
-        }
-        _ => {
-            let mesh = meshes.add(mesh);
-            let material = materials.add(material);
-            drawn.casters = Some(
-                commands
-                    .spawn((
-                        SunMapCasters,
-                        Mesh3d(mesh.clone()),
-                        MeshMaterial3d(material.clone()),
-                        RenderLayers::layer(SUN_MAP),
-                        NoFrustumCulling,
-                        NotShadowCaster,
-                        Transform::default(),
-                        Visibility::default(),
-                        Name::new("Sun map casters"),
-                    ))
-                    .id(),
-            );
-            (drawn.mesh, drawn.material) = (Some(mesh), Some(material));
-        }
+    // Fresh asset IDs distinguish this bake from a previous frame still in flight.
+    let mesh = meshes.add(mesh);
+    let request = SunMapCamera { mesh: (count != 0).then_some(mesh.id()), ready: default() };
+    let geometry = (Mesh3d(mesh), MeshMaterial3d(materials.add(material)));
+    if let Some(entity) = drawn.casters {
+        commands.entity(entity).insert(geometry);
+    } else {
+        drawn.casters = Some(
+            commands
+                .spawn((
+                    SunMapCasters,
+                    geometry,
+                    // One mesh. Keep its bin identifiable on both CPU and GPU batching paths.
+                    NoAutomaticBatching,
+                    RenderLayers::layer(SUN_MAP),
+                    NoFrustumCulling,
+                    NotShadowCaster,
+                    Transform::default(),
+                    Visibility::default(),
+                    Name::new("Sun map casters"),
+                ))
+                .id(),
+        );
     }
 
-    match drawn.camera.and_then(|camera| cameras.get_mut(camera).ok()) {
-        Some((mut camera, mut transform, mut current, mut target)) => {
+    match drawn.camera.and_then(|id| cameras.get_mut(id).ok().map(|parts| (id, parts))) {
+        Some((id, (mut camera, mut transform, mut current, mut target))) => {
+            commands.entity(id).insert(request);
             camera.is_active = true;
             *transform = frame.camera();
             *current = projection;
@@ -507,7 +543,7 @@ fn draw_the_sun_map(
         None => {
             drawn.camera = Some(
                 commands
-                    .spawn((SunMapCamera, sun_camera(image.clone(), projection, frame.camera(), SUN_MAP, -10), Name::new("Sun map camera")))
+                    .spawn((request, sun_camera(image.clone(), projection, frame.camera(), SUN_MAP, -10), Name::new("Sun map camera")))
                     .id(),
             );
         }
@@ -530,11 +566,15 @@ impl Plugin for SunMapPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "sun_map.wesl");
         app.add_plugins((MaterialPlugin::<SunDepthMaterial>::default(), MaterialPlugin::<FineCasterMaterial>::default()))
+            .add_plugins(ExtractComponentPlugin::<SunMapCamera>::default())
             .init_resource::<SunMap>()
             .init_resource::<FineCasters>()
             .add_systems(Startup, warm_up_the_sun_map)
             // Ungated: the map can change during a round, and the editor shows the sun too.
-            .add_systems(Update, (draw_the_sun_map, draw_the_fine_map, keep_shadow_proxies).chain().in_set(PlaceSunMaps));
+            .add_systems(Update, (stop_sun_camera, draw_the_sun_map, draw_the_fine_map, keep_shadow_proxies).chain().in_set(PlaceSunMaps));
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            render.add_systems(Render, note_sun_pass.in_set(RenderSystems::Cleanup));
+        }
         crate::common::air_lit::ensure(app);
         crate::game::warm_up::ensure(app);
     }
@@ -543,6 +583,24 @@ impl Plugin for SunMapPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_sun_pass_cannot_stop_a_new_draw() {
+        let mut app = App::new();
+        app.add_systems(Update, stop_sun_camera);
+        let first = SunMapCamera { mesh: None, ready: default() };
+        let next = SunMapCamera { mesh: None, ready: default() };
+        let camera = app.world_mut().spawn((Camera::default(), first.clone())).id();
+        app.update();
+        assert!(app.world().get::<Camera>(camera).unwrap().is_active);
+        app.world_mut().entity_mut(camera).insert(next.clone());
+        first.ready.store(true, Ordering::Relaxed);
+        app.update();
+        assert!(app.world().get::<Camera>(camera).unwrap().is_active);
+        next.ready.store(true, Ordering::Relaxed);
+        app.update();
+        assert!(!app.world().get::<Camera>(camera).unwrap().is_active);
+    }
 
     #[test]
     fn a_subtree_joins_a_caster_and_a_mesh_changes_in_place() {
