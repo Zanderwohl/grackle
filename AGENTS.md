@@ -1954,12 +1954,13 @@ loses nothing, and a held prop writes none of them.
 
 **A collider is a feature** (`FeatureOp::Collider`, [`src/prop/collider.rs`](src/prop/collider.rs))
 that makes no body: a box, a sphere or a capsule, placed and turned any way, made from the
-toolbar's collider group, and playing any of six **roles** — `trigger` (a pickup is taken
+toolbar's collider group, and playing any of seven **roles** — `trigger` (a pickup is taken
 through it), `shots` (stops bullets, projectiles, blasts and sight; what a breakable is shot
 through), `solid` (bodies walk into it), `hurts` (deals the collider's `hurt_per_second`, 10 by
 default, on touching and once a second after, credited to the map; a prop's shapes hurt as its
-highest one, and props add up), `ignites` (sets a body alight, credited to the map) and
-`kills` (kills outright). A new one plays `trigger` on a pickup and `shots` and `solid`
+highest one, and props add up), `ignites` (sets a body alight, credited to the map),
+`kills` (kills outright) and `resupply` (restores health, clips and reserves once per player
+on entering the prop, resetting after leaving all its resupply shapes). A new one plays `trigger` on a pickup and `shots` and `solid`
 otherwise. In the world each is exact however it is turned
 ([`src/game/collision/shape.rs`](src/game/collision/shape.rs), `PropShape`): a box is a `Hull`,
 a capsule a segment swept round by a radius (a sphere when its ends meet). Every machine places

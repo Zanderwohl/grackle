@@ -597,7 +597,7 @@ feature = "primitive"
 kind = "prism"
 sides = 12
 radius = 0.015
-height = 0.006
+height = 0.009
 
 [features.op.placement]
 origin = [-0.072, 0.23, -0.08]
@@ -933,7 +933,7 @@ feature = "primitive"
 kind = "prism"
 sides = 12
 radius = 0.015
-height = 0.006
+height = 0.009
 
 [features.op.placement]
 origin = [0.072, 0.23, -0.08]

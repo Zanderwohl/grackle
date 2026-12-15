@@ -1,0 +1,2030 @@
+name_key = "prop.names.health_pack_large"
+archetype = "pickup"
+next_id = 139
+
+[[features]]
+id = 0
+name = "Pickup trigger"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["trigger"]
+
+[features.op.shape]
+kind = "box"
+size = [
+    1.0,
+    0.66,
+    1.0,
+]
+
+[features.op.placement]
+origin = [
+    0.0,
+    0.33,
+    0.0,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[[features]]
+id = 1
+name = "Amber glass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.55, 0.263, 0.082]
+finish = { metallic = 0.0, roughness = 0.19, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Umber"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.283, 0.14, 0.071]
+finish = { metallic = 0.0, roughness = 0.55, reflectance = 0.4 }
+
+[[features]]
+id = 3
+name = "Black enamel"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.116, 0.092, 0.077]
+finish = { metallic = 0.0, roughness = 0.28, reflectance = 0.4 }
+
+[[features]]
+id = 4
+name = "Antique brass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.94, 0.673, 0.291]
+finish = { metallic = 0.47, roughness = 0.34, reflectance = 0.4 }
+
+[[features]]
+id = 5
+name = "Green ink"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.037, 0.453, 0.212]
+finish = { metallic = 0.0, roughness = 0.55, reflectance = 0.4 }
+
+[[features]]
+id = 6
+name = "Cream paper"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 0.909, 0.703]
+finish = { metallic = 0.0, roughness = 0.83, reflectance = 0.4 }
+
+[[features]]
+id = 7
+name = "Walnut"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.89, 0.64, 0.51]
+finish = { metallic = 0.0, roughness = 0.57, reflectance = 0.4 }
+texture = { name = "pine_brown", tile = 1.3, turns = { xy = 90, yz = 90, xz = 90 } }
+
+[[features]]
+id = 8
+name = "Polished cherry"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.91, 0.59, 0.39]
+finish = { metallic = 0.0, roughness = 0.39, reflectance = 0.4 }
+texture = { name = "pine_honey", tile = 1.12, turns = { xy = 90, yz = 90, xz = 90 } }
+
+[[features]]
+id = 9
+name = "Cork"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.79, 0.502, 0.255]
+finish = { metallic = 0.0, roughness = 0.87, reflectance = 0.4 }
+
+[[features]]
+id = 10
+name = "Drawer housing"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.676, 0.148, 0.435] }
+placement = { origin = [0.0, 0.074, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 11
+name = "Plinth"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.698, 0.024, 0.456] }
+placement = { origin = [0.0, 0.012, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 12
+name = "Tray lining"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.656, 0.012, 0.415] }
+placement = { origin = [0.0, 0.154, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 13
+name = "Left cheek"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.089, 0.435] }
+placement = { origin = [-0.3285, 0.1925, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 14
+name = "Left rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.025, 0.014, 0.443] }
+placement = { origin = [-0.3285, 0.238, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 15
+name = "Left bail mount"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.026, 0.037, 0.03] }
+placement = { origin = [-0.346, 0.172, -0.051], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 16
+name = "Left bail mount"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.026, 0.037, 0.03] }
+placement = { origin = [-0.346, 0.172, 0.051], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 17
+name = "Left bail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.023, 0.016, 0.131] }
+placement = { origin = [-0.362, 0.172, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 18
+name = "Left front shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.047, 0.035, 0.045] }
+placement = { origin = [-0.324, 0.021, -0.2075], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 19
+name = "Left back shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.047, 0.035, 0.045] }
+placement = { origin = [-0.324, 0.021, 0.2075], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 20
+name = "Right cheek"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.089, 0.435] }
+placement = { origin = [0.3285, 0.1925, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 21
+name = "Right rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.025, 0.014, 0.443] }
+placement = { origin = [0.3285, 0.238, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 22
+name = "Right bail mount"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.026, 0.037, 0.03] }
+placement = { origin = [0.346, 0.172, -0.051], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 23
+name = "Right bail mount"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.026, 0.037, 0.03] }
+placement = { origin = [0.346, 0.172, 0.051], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 24
+name = "Right bail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.023, 0.016, 0.131] }
+placement = { origin = [0.362, 0.172, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 25
+name = "Right front shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.047, 0.035, 0.045] }
+placement = { origin = [0.324, 0.021, -0.2075], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Right back shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.047, 0.035, 0.045] }
+placement = { origin = [0.324, 0.021, 0.2075], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Front drawer"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.611, 0.112, 0.014] }
+placement = { origin = [0.0, 0.083, -0.2225], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Front retaining rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.64, 0.054, 0.015] }
+placement = { origin = [0.0, 0.175, -0.21], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 29
+name = "Front lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.642, 0.011, 0.02] }
+placement = { origin = [0.0, 0.203, -0.21], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 30
+name = "Front pull plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.06, 0.032, 0.01] }
+placement = { origin = [-0.194688, 0.083, -0.2335], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 31
+name = "Front brass pull"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.044, 0.018, 0.021] }
+placement = { origin = [-0.194688, 0.083, -0.2455], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Front pull plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.06, 0.032, 0.01] }
+placement = { origin = [0.194688, 0.083, -0.2335], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Front brass pull"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.044, 0.018, 0.021] }
+placement = { origin = [0.194688, 0.083, -0.2455], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 34
+name = "Front frame"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.132, 0.132, 0.015] }
+placement = { origin = [0.0, 0.095904, -0.2355], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Front enamel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.118, 0.118, 0.006] }
+placement = { origin = [0.0, 0.095904, -0.2455], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Front upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.028765, 0.089892, 0.004] }
+placement = { origin = [0.0, 0.095904, -0.2495], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 37
+name = "Front bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089892, 0.028765, 0.0045] }
+placement = { origin = [0.0, 0.095904, -0.2495], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 38
+name = "Rear drawer"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.611, 0.112, 0.014] }
+placement = { origin = [0.0, 0.083, 0.2225], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Rear retaining rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.64, 0.054, 0.015] }
+placement = { origin = [0.0, 0.175, 0.21], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 40
+name = "Rear lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.642, 0.011, 0.02] }
+placement = { origin = [0.0, 0.203, 0.21], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 41
+name = "Rear pull plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.06, 0.032, 0.01] }
+placement = { origin = [-0.194688, 0.083, 0.2335], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 42
+name = "Rear brass pull"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.044, 0.018, 0.021] }
+placement = { origin = [-0.194688, 0.083, 0.2455], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 43
+name = "Rear pull plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.06, 0.032, 0.01] }
+placement = { origin = [0.194688, 0.083, 0.2335], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 44
+name = "Rear brass pull"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.044, 0.018, 0.021] }
+placement = { origin = [0.194688, 0.083, 0.2455], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 45
+name = "Rear frame"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.132, 0.132, 0.015] }
+placement = { origin = [0.0, 0.095904, 0.2355], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 46
+name = "Rear enamel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.118, 0.118, 0.006] }
+placement = { origin = [0.0, 0.095904, 0.2455], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 47
+name = "Rear upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.028765, 0.089892, 0.004] }
+placement = { origin = [0.0, 0.095904, 0.2495], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 48
+name = "Rear bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089892, 0.028765, 0.0045] }
+placement = { origin = [0.0, 0.095904, 0.2495], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 49
+name = "Divider 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.011, 0.078, 0.401] }
+placement = { origin = [-0.16, 0.197, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 50
+name = "Divider 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.011, 0.078, 0.401] }
+placement = { origin = [0.0, 0.197, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 51
+name = "Divider 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.011, 0.078, 0.401] }
+placement = { origin = [0.16, 0.197, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 52
+name = "Row divider"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.636, 0.083, 0.01] }
+placement = { origin = [0.0, 0.198, -0.067], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 53
+name = "Row divider"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.636, 0.083, 0.01] }
+placement = { origin = [0.0, 0.198, 0.067], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 54
+name = "Row 1 vial level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.16, from = { origin = "xz" } }
+
+[[features]]
+id = 55
+name = "Row 1 vial outline 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 54 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28099, 0.09164] },
+    { id = 1, at = [-0.19901, 0.09164] },
+    { id = 2, at = [-0.18412, 0.10653] },
+    { id = 3, at = [-0.18412, 0.15947] },
+    { id = 4, at = [-0.19901, 0.17436] },
+    { id = 5, at = [-0.28099, 0.17436] },
+    { id = 6, at = [-0.29588, 0.15947] },
+    { id = 7, at = [-0.29588, 0.10653] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, 0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 56
+name = "Row 1 vial level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.17065, from = { origin = "xz" } }
+
+[[features]]
+id = 57
+name = "Row 1 vial outline 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 56 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28658, 0.086] },
+    { id = 1, at = [-0.19342, 0.086] },
+    { id = 2, at = [-0.1765, 0.10292] },
+    { id = 3, at = [-0.1765, 0.16308] },
+    { id = 4, at = [-0.19342, 0.18] },
+    { id = 5, at = [-0.28658, 0.18] },
+    { id = 6, at = [-0.3035, 0.16308] },
+    { id = 7, at = [-0.3035, 0.10292] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, 0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 58
+name = "Row 1 vial level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.32188, from = { origin = "xz" } }
+
+[[features]]
+id = 59
+name = "Row 1 vial outline 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 58 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28658, 0.086] },
+    { id = 1, at = [-0.19342, 0.086] },
+    { id = 2, at = [-0.1765, 0.10292] },
+    { id = 3, at = [-0.1765, 0.16308] },
+    { id = 4, at = [-0.19342, 0.18] },
+    { id = 5, at = [-0.28658, 0.18] },
+    { id = 6, at = [-0.3035, 0.16308] },
+    { id = 7, at = [-0.3035, 0.10292] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, 0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 60
+name = "Row 1 vial level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.33466, from = { origin = "xz" } }
+
+[[features]]
+id = 61
+name = "Row 1 vial outline 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 60 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.283785, 0.08882] },
+    { id = 1, at = [-0.196215, 0.08882] },
+    { id = 2, at = [-0.18031, 0.104725] },
+    { id = 3, at = [-0.18031, 0.161275] },
+    { id = 4, at = [-0.196215, 0.17718] },
+    { id = 5, at = [-0.283785, 0.17718] },
+    { id = 6, at = [-0.29969, 0.161275] },
+    { id = 7, at = [-0.29969, 0.104725] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, 0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 62
+name = "Row 1 vial level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.35383, from = { origin = "xz" } }
+
+[[features]]
+id = 63
+name = "Row 1 vial outline 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 62 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.264222, 0.10856] },
+    { id = 1, at = [-0.215778, 0.10856] },
+    { id = 2, at = [-0.20698, 0.117358] },
+    { id = 3, at = [-0.20698, 0.148642] },
+    { id = 4, at = [-0.215778, 0.15744] },
+    { id = 5, at = [-0.264222, 0.15744] },
+    { id = 6, at = [-0.27302, 0.148642] },
+    { id = 7, at = [-0.27302, 0.117358] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, 0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 64
+name = "Row 1 vial level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.36022, from = { origin = "xz" } }
+
+[[features]]
+id = 65
+name = "Row 1 vial outline 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 64 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.259564, 0.11326] },
+    { id = 1, at = [-0.220436, 0.11326] },
+    { id = 2, at = [-0.21333, 0.120366] },
+    { id = 3, at = [-0.21333, 0.145634] },
+    { id = 4, at = [-0.220436, 0.15274] },
+    { id = 5, at = [-0.259564, 0.15274] },
+    { id = 6, at = [-0.26667, 0.145634] },
+    { id = 7, at = [-0.26667, 0.120366] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, 0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 66
+name = "Row 1 vial level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.373, from = { origin = "xz" } }
+
+[[features]]
+id = 67
+name = "Row 1 vial outline 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 66 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.259564, 0.11326] },
+    { id = 1, at = [-0.220436, 0.11326] },
+    { id = 2, at = [-0.21333, 0.120366] },
+    { id = 3, at = [-0.21333, 0.145634] },
+    { id = 4, at = [-0.220436, 0.15274] },
+    { id = 5, at = [-0.259564, 0.15274] },
+    { id = 6, at = [-0.26667, 0.145634] },
+    { id = 7, at = [-0.26667, 0.120366] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, 0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 68
+name = "Row 1 vial"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 55, region = 16 }, { sketch = 57, region = 16 }, { sketch = 59, region = 16 }, { sketch = 61, region = 16 }, { sketch = 63, region = 16 }, { sketch = 65, region = 16 }, { sketch = 67, region = 16 }]
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 69
+name = "Row 1 vial neck"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.026416, height = 0.033228 }
+placement = { origin = [-0.24, 0.378751, -0.133], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 70
+name = "Row 1 vial lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.03175, height = 0.00852 }
+placement = { origin = [-0.24, 0.391744, -0.133], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 71
+name = "Row 1 vial stopper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.035052, height = 0.022365 }
+placement = { origin = [-0.24, 0.406867, -0.133], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 9, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 72
+name = "Row 1 vial stopper rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.036449, height = 0.004686 }
+placement = { origin = [-0.24, 0.401329, -0.133], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 73
+name = "Row 1 vial front border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.103759, 0.092868, 0.004] }
+placement = { origin = [-0.24, 0.269908, -0.181], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 74
+name = "Row 1 vial front paper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.096266, 0.083868, 0.003] }
+placement = { origin = [-0.24, 0.269908, -0.184], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 75
+name = "Row 1 vial front cross upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.0211, 0.065936, 0.004] }
+placement = { origin = [-0.24, 0.269908, -0.187], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 76
+name = "Row 1 vial front cross bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.065936, 0.0211, 0.0045] }
+placement = { origin = [-0.24, 0.269908, -0.187], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 77
+name = "Row 1 vial back border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.103759, 0.092868, 0.004] }
+placement = { origin = [-0.24, 0.269908, -0.085], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 78
+name = "Row 1 vial back paper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.096266, 0.083868, 0.003] }
+placement = { origin = [-0.24, 0.269908, -0.082], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 79
+name = "Row 1 vial back cross upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.0211, 0.065936, 0.004] }
+placement = { origin = [-0.24, 0.269908, -0.079], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 80
+name = "Row 1 vial back cross bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.065936, 0.0211, 0.0045] }
+placement = { origin = [-0.24, 0.269908, -0.079], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 81
+name = "Row 1 bottles"
+enabled = true
+
+[features.op]
+feature = "pattern"
+targets = [68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
+count = 4
+along = { kind = "linear", spacing = 0.16, direction = { kind = "along", curve = { kind = "axis", axis = "x" } } }
+
+[[features]]
+id = 82
+name = "Apothecary green"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.152, 0.347, 0.255]
+finish = { metallic = 0.0, roughness = 0.22, reflectance = 0.4 }
+
+[[features]]
+id = 83
+name = "Row 2 vial level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.16, from = { origin = "xz" } }
+
+[[features]]
+id = 84
+name = "Row 2 vial outline 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 83 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28099, -0.04136] },
+    { id = 1, at = [-0.19901, -0.04136] },
+    { id = 2, at = [-0.18412, -0.02647] },
+    { id = 3, at = [-0.18412, 0.02647] },
+    { id = 4, at = [-0.19901, 0.04136] },
+    { id = 5, at = [-0.28099, 0.04136] },
+    { id = 6, at = [-0.29588, 0.02647] },
+    { id = 7, at = [-0.29588, -0.02647] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 85
+name = "Row 2 vial level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.1729, from = { origin = "xz" } }
+
+[[features]]
+id = 86
+name = "Row 2 vial outline 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 85 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28658, -0.047] },
+    { id = 1, at = [-0.19342, -0.047] },
+    { id = 2, at = [-0.1765, -0.03008] },
+    { id = 3, at = [-0.1765, 0.03008] },
+    { id = 4, at = [-0.19342, 0.047] },
+    { id = 5, at = [-0.28658, 0.047] },
+    { id = 6, at = [-0.3035, 0.03008] },
+    { id = 7, at = [-0.3035, -0.03008] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 87
+name = "Row 2 vial level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.35608, from = { origin = "xz" } }
+
+[[features]]
+id = 88
+name = "Row 2 vial outline 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 87 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28658, -0.047] },
+    { id = 1, at = [-0.19342, -0.047] },
+    { id = 2, at = [-0.1765, -0.03008] },
+    { id = 3, at = [-0.1765, 0.03008] },
+    { id = 4, at = [-0.19342, 0.047] },
+    { id = 5, at = [-0.28658, 0.047] },
+    { id = 6, at = [-0.3035, 0.03008] },
+    { id = 7, at = [-0.3035, -0.03008] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 89
+name = "Row 2 vial level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.37156, from = { origin = "xz" } }
+
+[[features]]
+id = 90
+name = "Row 2 vial outline 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 89 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.283785, -0.04418] },
+    { id = 1, at = [-0.196215, -0.04418] },
+    { id = 2, at = [-0.18031, -0.028275] },
+    { id = 3, at = [-0.18031, 0.028275] },
+    { id = 4, at = [-0.196215, 0.04418] },
+    { id = 5, at = [-0.283785, 0.04418] },
+    { id = 6, at = [-0.29969, 0.028275] },
+    { id = 7, at = [-0.29969, -0.028275] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 91
+name = "Row 2 vial level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.39478, from = { origin = "xz" } }
+
+[[features]]
+id = 92
+name = "Row 2 vial outline 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 91 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.264222, -0.02444] },
+    { id = 1, at = [-0.215778, -0.02444] },
+    { id = 2, at = [-0.20698, -0.015642] },
+    { id = 3, at = [-0.20698, 0.015642] },
+    { id = 4, at = [-0.215778, 0.02444] },
+    { id = 5, at = [-0.264222, 0.02444] },
+    { id = 6, at = [-0.27302, 0.015642] },
+    { id = 7, at = [-0.27302, -0.015642] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 93
+name = "Row 2 vial level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.40252, from = { origin = "xz" } }
+
+[[features]]
+id = 94
+name = "Row 2 vial outline 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 93 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.259564, -0.01974] },
+    { id = 1, at = [-0.220436, -0.01974] },
+    { id = 2, at = [-0.21333, -0.012634] },
+    { id = 3, at = [-0.21333, 0.012634] },
+    { id = 4, at = [-0.220436, 0.01974] },
+    { id = 5, at = [-0.259564, 0.01974] },
+    { id = 6, at = [-0.26667, 0.012634] },
+    { id = 7, at = [-0.26667, -0.012634] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 95
+name = "Row 2 vial level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.418, from = { origin = "xz" } }
+
+[[features]]
+id = 96
+name = "Row 2 vial outline 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 95 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.259564, -0.01974] },
+    { id = 1, at = [-0.220436, -0.01974] },
+    { id = 2, at = [-0.21333, -0.012634] },
+    { id = 3, at = [-0.21333, 0.012634] },
+    { id = 4, at = [-0.220436, 0.01974] },
+    { id = 5, at = [-0.259564, 0.01974] },
+    { id = 6, at = [-0.26667, 0.012634] },
+    { id = 7, at = [-0.26667, -0.012634] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 97
+name = "Row 2 vial"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 84, region = 16 }, { sketch = 86, region = 16 }, { sketch = 88, region = 16 }, { sketch = 90, region = 16 }, { sketch = 92, region = 16 }, { sketch = 94, region = 16 }, { sketch = 96, region = 16 }]
+surface = { style = "custom", material = 82, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 98
+name = "Row 2 vial neck"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.026416, height = 0.040248 }
+placement = { origin = [-0.24, 0.424966, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 82, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 99
+name = "Row 2 vial lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.03175, height = 0.01032 }
+placement = { origin = [-0.24, 0.440704, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 100
+name = "Row 2 vial stopper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.035052, height = 0.02709 }
+placement = { origin = [-0.24, 0.459022, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 101
+name = "Row 2 vial stopper rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.036449, height = 0.005676 }
+placement = { origin = [-0.24, 0.452314, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 102
+name = "Row 2 vial front border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.103759, 0.112488, 0.004] }
+placement = { origin = [-0.24, 0.293128, -0.048], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 103
+name = "Row 2 vial front paper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.096266, 0.103488, 0.003] }
+placement = { origin = [-0.24, 0.293128, -0.051], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 104
+name = "Row 2 vial front cross upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.022352, 0.06985, 0.004] }
+placement = { origin = [-0.24, 0.293128, -0.054], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 105
+name = "Row 2 vial front cross bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.06985, 0.022352, 0.0045] }
+placement = { origin = [-0.24, 0.293128, -0.054], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 106
+name = "Row 2 vial back border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.103759, 0.112488, 0.004] }
+placement = { origin = [-0.24, 0.293128, 0.048], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 107
+name = "Row 2 vial back paper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.096266, 0.103488, 0.003] }
+placement = { origin = [-0.24, 0.293128, 0.051], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 108
+name = "Row 2 vial back cross upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.022352, 0.06985, 0.004] }
+placement = { origin = [-0.24, 0.293128, 0.054], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 109
+name = "Row 2 vial back cross bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.06985, 0.022352, 0.0045] }
+placement = { origin = [-0.24, 0.293128, 0.054], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 110
+name = "Row 2 bottles"
+enabled = true
+
+[features.op]
+feature = "pattern"
+targets = [97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109]
+count = 4
+along = { kind = "linear", spacing = 0.16, direction = { kind = "along", curve = { kind = "axis", axis = "x" } } }
+
+[[features]]
+id = 111
+name = "Row 3 vial level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.16, from = { origin = "xz" } }
+
+[[features]]
+id = 112
+name = "Row 3 vial outline 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 111 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28099, -0.17436] },
+    { id = 1, at = [-0.19901, -0.17436] },
+    { id = 2, at = [-0.18412, -0.15947] },
+    { id = 3, at = [-0.18412, -0.10653] },
+    { id = 4, at = [-0.19901, -0.09164] },
+    { id = 5, at = [-0.28099, -0.09164] },
+    { id = 6, at = [-0.29588, -0.10653] },
+    { id = 7, at = [-0.29588, -0.15947] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 113
+name = "Row 3 vial level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.17065, from = { origin = "xz" } }
+
+[[features]]
+id = 114
+name = "Row 3 vial outline 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 113 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28658, -0.18] },
+    { id = 1, at = [-0.19342, -0.18] },
+    { id = 2, at = [-0.1765, -0.16308] },
+    { id = 3, at = [-0.1765, -0.10292] },
+    { id = 4, at = [-0.19342, -0.086] },
+    { id = 5, at = [-0.28658, -0.086] },
+    { id = 6, at = [-0.3035, -0.10292] },
+    { id = 7, at = [-0.3035, -0.16308] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 115
+name = "Row 3 vial level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.32188, from = { origin = "xz" } }
+
+[[features]]
+id = 116
+name = "Row 3 vial outline 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 115 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.28658, -0.18] },
+    { id = 1, at = [-0.19342, -0.18] },
+    { id = 2, at = [-0.1765, -0.16308] },
+    { id = 3, at = [-0.1765, -0.10292] },
+    { id = 4, at = [-0.19342, -0.086] },
+    { id = 5, at = [-0.28658, -0.086] },
+    { id = 6, at = [-0.3035, -0.10292] },
+    { id = 7, at = [-0.3035, -0.16308] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 117
+name = "Row 3 vial level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.33466, from = { origin = "xz" } }
+
+[[features]]
+id = 118
+name = "Row 3 vial outline 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 117 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.283785, -0.17718] },
+    { id = 1, at = [-0.196215, -0.17718] },
+    { id = 2, at = [-0.18031, -0.161275] },
+    { id = 3, at = [-0.18031, -0.104725] },
+    { id = 4, at = [-0.196215, -0.08882] },
+    { id = 5, at = [-0.283785, -0.08882] },
+    { id = 6, at = [-0.29969, -0.104725] },
+    { id = 7, at = [-0.29969, -0.161275] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 119
+name = "Row 3 vial level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.35383, from = { origin = "xz" } }
+
+[[features]]
+id = 120
+name = "Row 3 vial outline 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 119 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.264222, -0.15744] },
+    { id = 1, at = [-0.215778, -0.15744] },
+    { id = 2, at = [-0.20698, -0.148642] },
+    { id = 3, at = [-0.20698, -0.117358] },
+    { id = 4, at = [-0.215778, -0.10856] },
+    { id = 5, at = [-0.264222, -0.10856] },
+    { id = 6, at = [-0.27302, -0.117358] },
+    { id = 7, at = [-0.27302, -0.148642] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 121
+name = "Row 3 vial level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.36022, from = { origin = "xz" } }
+
+[[features]]
+id = 122
+name = "Row 3 vial outline 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 121 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.259564, -0.15274] },
+    { id = 1, at = [-0.220436, -0.15274] },
+    { id = 2, at = [-0.21333, -0.145634] },
+    { id = 3, at = [-0.21333, -0.120366] },
+    { id = 4, at = [-0.220436, -0.11326] },
+    { id = 5, at = [-0.259564, -0.11326] },
+    { id = 6, at = [-0.26667, -0.120366] },
+    { id = 7, at = [-0.26667, -0.145634] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 123
+name = "Row 3 vial level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.373, from = { origin = "xz" } }
+
+[[features]]
+id = 124
+name = "Row 3 vial outline 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 123 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.259564, -0.15274] },
+    { id = 1, at = [-0.220436, -0.15274] },
+    { id = 2, at = [-0.21333, -0.145634] },
+    { id = 3, at = [-0.21333, -0.120366] },
+    { id = 4, at = [-0.220436, -0.11326] },
+    { id = 5, at = [-0.259564, -0.11326] },
+    { id = 6, at = [-0.26667, -0.120366] },
+    { id = 7, at = [-0.26667, -0.145634] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [-0.24, -0.133], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 125
+name = "Row 3 vial"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 112, region = 16 }, { sketch = 114, region = 16 }, { sketch = 116, region = 16 }, { sketch = 118, region = 16 }, { sketch = 120, region = 16 }, { sketch = 122, region = 16 }, { sketch = 124, region = 16 }]
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 126
+name = "Row 3 vial neck"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.026416, height = 0.033228 }
+placement = { origin = [-0.24, 0.378751, 0.133], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 127
+name = "Row 3 vial lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.03175, height = 0.00852 }
+placement = { origin = [-0.24, 0.391744, 0.133], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 128
+name = "Row 3 vial stopper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.035052, height = 0.022365 }
+placement = { origin = [-0.24, 0.406867, 0.133], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 9, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 129
+name = "Row 3 vial stopper rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.036449, height = 0.004686 }
+placement = { origin = [-0.24, 0.401329, 0.133], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 130
+name = "Row 3 vial front border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.103759, 0.092868, 0.004] }
+placement = { origin = [-0.24, 0.269908, 0.085], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 131
+name = "Row 3 vial front paper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.096266, 0.083868, 0.003] }
+placement = { origin = [-0.24, 0.269908, 0.082], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 132
+name = "Row 3 vial front cross upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.0211, 0.065936, 0.004] }
+placement = { origin = [-0.24, 0.269908, 0.079], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 133
+name = "Row 3 vial front cross bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.065936, 0.0211, 0.0045] }
+placement = { origin = [-0.24, 0.269908, 0.079], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 134
+name = "Row 3 vial back border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.103759, 0.092868, 0.004] }
+placement = { origin = [-0.24, 0.269908, 0.181], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 135
+name = "Row 3 vial back paper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.096266, 0.083868, 0.003] }
+placement = { origin = [-0.24, 0.269908, 0.184], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 136
+name = "Row 3 vial back cross upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.0211, 0.065936, 0.004] }
+placement = { origin = [-0.24, 0.269908, 0.187], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 137
+name = "Row 3 vial back cross bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.065936, 0.0211, 0.0045] }
+placement = { origin = [-0.24, 0.269908, 0.187], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 138
+name = "Row 3 bottles"
+enabled = true
+
+[features.op]
+feature = "pattern"
+targets = [125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137]
+count = 4
+along = { kind = "linear", spacing = 0.16, direction = { kind = "along", curve = { kind = "axis", axis = "x" } } }
+
+[hold]
+grip = [
+    0.0,
+    0.0,
+    0.0,
+]
+grip_rotation = [
+    -0.8054,
+    0.9568,
+    -1.279,
+]
+support = [
+    0.0,
+    0.0,
+    -0.07,
+]
+support_rotation = [
+    -1.374,
+    0.3441,
+    -1.2572,
+]
+two_handed = true
+carry = [
+    0.05,
+    -0.14,
+    -0.22,
+]
+carry_rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[viewmodel]
+across = [
+    0.35,
+    -0.71,
+]
+depth = 0.3
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[pickup]
+kind = "health"
+style = "tf2"
+amount = 1.0
+respawn = 10.0

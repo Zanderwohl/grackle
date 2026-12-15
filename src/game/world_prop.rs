@@ -317,7 +317,7 @@ impl Plugin for WorldPropPlugin {
                 FixedUpdate,
                 // After the triggers, so a body that a trigger and a prop both reach ends the tick
                 // with the same `Burning` every time.
-                act_on_bodies_touching_props
+                (act_on_bodies_touching_props, resupply_on_entry).chain()
                     .after(crate::game::trigger::act_on_bodies_in_triggers)
                     .in_set(crate::game::damage::DamageSystems::Deal)
                     .run_if(in_state(AppMode::Play))
@@ -837,6 +837,54 @@ pub fn collide_with_props(
         collision.props.extend_from_slice(placed.playing(ColliderRole::Solid));
         collision.shots.extend_from_slice(placed.playing(ColliderRole::Shots));
     }
+}
+
+/// Remember each visit even if the player arrived full. Overlapping boxes on
+/// one prop count as a single visit, and leaving or despawning ends it.
+#[allow(clippy::type_complexity)]
+fn resupply_on_entry(
+    instances: Query<(Entity, &PlacedColliders)>,
+    mut bodies: Query<
+        (Entity, &PhysicsBody, &Stance, &crate::game::condition::Condition, &mut Damageable, Option<(&Equipped, &mut Ammo)>),
+        (With<Player>, Without<crate::game::death::Dying>, Without<NoPickups>),
+    >,
+    catalog: Option<Res<WeaponCatalog>>,
+    mut previous: Local<Vec<(Entity, Entity)>>,
+    mut current: Local<Vec<(Entity, Entity)>>,
+) {
+    current.clear();
+    for (prop, placed) in &instances {
+        let boxes = placed.playing(ColliderRole::Resupply);
+        if boxes.is_empty() {
+            continue;
+        }
+        for (body, position, stance, condition, mut health, gear) in &mut bodies {
+            if condition.noclip || !health.is_alive()
+                || !boxes.iter().any(|shape| shape.overlaps(position.current, stance.half_extents()))
+            {
+                continue;
+            }
+            current.push((body, prop));
+            if previous.contains(&(body, prop)) {
+                continue;
+            }
+            if !health.is_full() {
+                health.restore();
+            }
+            if let (Some((equipped, mut ammo)), Some(catalog)) = (gear, catalog.as_deref()) {
+                for &id in equipped.carried() {
+                    if let Some(weapon) = catalog.get(id) {
+                        let state = ammo.at_mut(id);
+                        // A charge meter is separate from the magazine.
+                        let mut full = Ammo::full(&weapon.magazine);
+                        full.charge = state.charge;
+                        *state = full;
+                    }
+                }
+            }
+        }
+    }
+    std::mem::swap(&mut *previous, &mut *current);
 }
 
 /// Credited to the map. A body already burning starts its afterburn over.
@@ -1655,6 +1703,40 @@ mod tests {
         world.spawn((Player::default(), PhysicsBody::at(Vec3::new(5.0, 1.0, 0.0)), Stance::Standing));
         world.run_system_once(act_on_bodies_touching_props).unwrap();
         inside
+    }
+
+    #[test]
+    fn resupply_requires_leaving_before_another_refill() {
+        let mut world = World::new();
+        let body = touching(&mut world, ColliderRole::Resupply);
+        let (mut catalog, _) = rifle();
+        let id = WeaponId::of("rifle");
+        let other = with_launcher(&mut catalog);
+        let equipped = Equipped::carrying([id, other]);
+        let full = Ammo::full(&catalog.get(id).unwrap().magazine);
+        let other_full = Ammo::full(&catalog.get(other).unwrap().magazine);
+        world.insert_resource(catalog);
+        let mut health = Damageable::with_health(125);
+        health.apply(60);
+        world.entity_mut(body).insert((health, equipped, Ammo::default()));
+        let mut schedule = Schedule::default();
+        schedule.add_systems(resupply_on_entry);
+        schedule.run(&mut world);
+        assert_eq!(world.get::<Damageable>(body).unwrap().health(), 125);
+        assert_eq!(world.get::<Ammo>(body).unwrap().at(other), Some(&other_full));
+        assert_eq!(world.get::<Ammo>(body).unwrap().at(id), Some(&full));
+
+        world.get_mut::<Damageable>(body).unwrap().apply(20);
+        world.get_mut::<Ammo>(body).unwrap().at_mut(id).reserve = 0;
+        schedule.run(&mut world);
+        assert_eq!(world.get::<Damageable>(body).unwrap().health(), 105);
+        assert_eq!(world.get::<Ammo>(body).unwrap().at(id).unwrap().reserve, 0);
+        world.get_mut::<PhysicsBody>(body).unwrap().current.x = 5.0;
+        schedule.run(&mut world);
+        world.get_mut::<PhysicsBody>(body).unwrap().current.x = 0.0;
+        schedule.run(&mut world);
+        assert!(world.get::<Damageable>(body).unwrap().is_full());
+        assert_eq!(world.get::<Ammo>(body).unwrap().at(id), Some(&full));
     }
 
     #[test]

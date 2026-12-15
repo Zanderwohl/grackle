@@ -1,0 +1,1543 @@
+name_key = "prop.names.rocket_barrel"
+archetype = "obstacle"
+next_id = 136
+
+[[features]]
+id = 0
+name = "Walnut"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.89, 0.64, 0.51]
+finish = { metallic = 0.0, roughness = 0.57, reflectance = 0.4 }
+texture = { name = "pine_brown", tile = 1.3, turns = { xy = 90, yz = 90, xz = 90 } }
+
+[[features]]
+id = 1
+name = "Polished cherry"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.91, 0.59, 0.39]
+finish = { metallic = 0.0, roughness = 0.39, reflectance = 0.4 }
+texture = { name = "pine_honey", tile = 1.12, turns = { xy = 90, yz = 90, xz = 90 } }
+
+[[features]]
+id = 2
+name = "Blackened iron"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.244, 0.263, 0.269]
+finish = { metallic = 0.55, roughness = 0.39, reflectance = 0.4 }
+
+[[features]]
+id = 3
+name = "Umber"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.283, 0.14, 0.071]
+finish = { metallic = 0.0, roughness = 0.55, reflectance = 0.4 }
+
+[[features]]
+id = 4
+name = "Antique gold"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.94, 0.673, 0.291]
+finish = { metallic = 0.47, roughness = 0.34, reflectance = 0.4 }
+
+[[features]]
+id = 5
+name = "Quarter sawn oak"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.91, 0.59, 0.39]
+finish = { metallic = 0.0, roughness = 0.48, reflectance = 0.4 }
+texture = { name = "pine_honey", tile = 1.12 }
+
+[[features]]
+id = 6
+name = "Oak staves section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.31, 0.0] }, { id = 1, at = [0.35, 0.0] }, { id = 2, at = [0.395, 0.22] }, { id = 3, at = [0.42, 0.49] }, { id = 4, at = [0.395, 0.76] }, { id = 5, at = [0.35, 0.98] }, { id = 6, at = [0.31, 0.98] }, { id = 7, at = [0.355, 0.76] }, { id = 8, at = [0.38, 0.49] }, { id = 9, at = [0.355, 0.22] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.33, 0.004], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 7
+name = "Oak staves"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 6, regions = [20] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 8
+name = "Bottom"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.342, height = 0.04 }
+placement = { origin = [0.0, 0.04, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 9
+name = "Iron hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.343, 0.042] }, { id = 1, at = [0.372, 0.042] }, { id = 2, at = [0.384, 0.102] }, { id = 3, at = [0.355, 0.102] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.3575, 0.046], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 10
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 9, regions = [8] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 11
+name = "Iron hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.381, 0.24] }, { id = 1, at = [0.41, 0.24] }, { id = 2, at = [0.416, 0.3] }, { id = 3, at = [0.387, 0.3] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.3955, 0.244], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 12
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 11, regions = [8] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 13
+name = "Iron hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.387, 0.68] }, { id = 1, at = [0.416, 0.68] }, { id = 2, at = [0.41, 0.74] }, { id = 3, at = [0.381, 0.74] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.4015, 0.684], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 14
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 13, regions = [8] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 15
+name = "Iron hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.355, 0.878] }, { id = 1, at = [0.384, 0.878] }, { id = 2, at = [0.372, 0.938] }, { id = 3, at = [0.343, 0.938] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.3695, 0.882], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 16
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 15, regions = [8] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 17
+name = "Rocket 1 · Round"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08372, height = 0.56784 }
+placement = { origin = [-0.2103257, 1.0747645, 0.1445885], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.17, 0.165, 0.18] }
+
+[[features]]
+id = 18
+name = "Rocket 1 · Faceted point"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 12, radius = 0.08372, height = 0.20384 }
+placement = { origin = [-0.2545616, 1.452993, 0.1771966], rotation = [0.086, 0.0, 0.116] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 19
+name = "Rocket 1 · Nose seam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08736, height = 0.02184 }
+placement = { origin = [-0.2425547, 1.350331, 0.1683458], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.19, 0.23, 0.29] }
+
+[[features]]
+id = 20
+name = "Rocket 1 · Blackened wrap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08736, height = 0.14014 }
+placement = { origin = [-0.2288626, 1.2332603, 0.1582529], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.09, 0.11, 0.15] }
+
+[[features]]
+id = 21
+name = "Rocket 1 · Cord 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08918, height = 0.01092 }
+placement = { origin = [-0.2353927, 1.289094, 0.1630664], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 22
+name = "Rocket 1 · Cord 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08918, height = 0.01092 }
+placement = { origin = [-0.232233, 1.2620777, 0.1607373], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 23
+name = "Rocket 1 · Cord 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08918, height = 0.01092 }
+placement = { origin = [-0.2290733, 1.2350614, 0.1584081], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 24
+name = "Rocket 1 · Cord 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08918, height = 0.01092 }
+placement = { origin = [-0.2259136, 1.208045, 0.156079], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 25
+name = "Rocket 1 · Cord 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08918, height = 0.01092 }
+placement = { origin = [-0.2227539, 1.1810287, 0.1537498], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 26
+name = "Rocket 1 · Ochre band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08554, height = 0.01456 }
+placement = { origin = [-0.2193835, 1.1522113, 0.1512654], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.53, 0.3, 0.12] }
+
+[[features]]
+id = 27
+name = "Rocket 1 · Tail cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07826, height = 0.03276 }
+placement = { origin = [-0.1783074, 0.8009992, 0.1209865], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.19, 0.23, 0.29] }
+
+[[features]]
+id = 28
+name = "Rocket 1 · Tail shadow"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.0546, height = 0.0091 }
+placement = { origin = [-0.1762009, 0.7829883, 0.1194337], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 29
+name = "Rocket 1 · Ash stick"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.03458, 0.03458, 0.95004] }
+placement = { origin = [-0.1830954, 0.6156902, 0.0027124], rotation = [1.4265092, 2.2060171, 2.2110138] }
+surface = { style = "wood", tint = [0.63, 0.32, 0.17] }
+
+[[features]]
+id = 30
+name = "Rocket 1 · Iron strap 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.091, height = 0.04186 }
+placement = { origin = [-0.2048489, 1.0279363, 0.1405513], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 31
+name = "Rocket 1 · Strap loop 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04732, 0.04914, 0.04186] }
+placement = { origin = [-0.2319654, 1.0332299, 0.0423632], rotation = [1.4265092, 2.2060171, 2.2110138] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 32
+name = "Rocket 1 · Iron strap 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.091, height = 0.04186 }
+placement = { origin = [-0.182731, 0.838822, 0.1242473], rotation = [-0.086, 3.1415927, 3.0255927] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 33
+name = "Rocket 1 · Strap loop 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04732, 0.04914, 0.04186] }
+placement = { origin = [-0.2098475, 0.8441157, 0.0260591], rotation = [1.4265092, 2.2060171, 2.2110138] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 34
+name = "Rocket 1 · Charcoal dot -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.01092, height = 0.0091 }
+placement = { origin = [-0.3094956, 1.3900237, 0.1717679], rotation = [1.4265092, 2.2060171, -2.5013752] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 35
+name = "Rocket 1 · Charcoal dot -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.0182, height = 0.0091 }
+placement = { origin = [-0.322131, 1.3100585, 0.1648738], rotation = [1.4265092, 2.2060171, -2.5013752] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 36
+name = "Rocket 1 · Ivory tally -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00546, 0.0364, 0.0091] }
+placement = { origin = [-0.2989599, 1.1119389, 0.1477934], rotation = [1.2807921, 2.7320302, 2.7265254] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 37
+name = "Rocket 1 · Ivory tally -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00546, 0.0364, 0.0091] }
+placement = { origin = [-0.2968534, 1.093928, 0.1462407], rotation = [1.2807921, 2.7320302, 2.7265254] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 38
+name = "Rocket 1 · Ivory tally -1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00546, 0.0364, 0.0091] }
+placement = { origin = [-0.294747, 1.0759171, 0.1446879], rotation = [1.2807921, 2.7320302, 2.7265254] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 39
+name = "Rocket 1 · Charcoal dot 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.01092, height = 0.0091 }
+placement = { origin = [-0.1865674, 1.4042948, 0.1729982], rotation = [1.4265092, 2.2060171, -2.5013752] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 40
+name = "Rocket 1 · Charcoal dot 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.0182, height = 0.0091 }
+placement = { origin = [-0.1558163, 1.3293664, 0.1665384], rotation = [1.4265092, 2.2060171, -2.5013752] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 41
+name = "Rocket 1 · Ivory tally 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00546, 0.0364, 0.0091] }
+placement = { origin = [-0.1326452, 1.1312468, 0.149458], rotation = [1.2807921, 2.7320302, 2.7265254] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 42
+name = "Rocket 1 · Ivory tally 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00546, 0.0364, 0.0091] }
+placement = { origin = [-0.1305387, 1.1132359, 0.1479052], rotation = [1.2807921, 2.7320302, 2.7265254] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 43
+name = "Rocket 1 · Ivory tally 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00546, 0.0364, 0.0091] }
+placement = { origin = [-0.1284322, 1.095225, 0.1463525], rotation = [1.2807921, 2.7320302, 2.7265254] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 44
+name = "Rocket 2 · Round"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07774, height = 0.52728 }
+placement = { origin = [0.1884537, 1.0103852, 0.151532], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.17, 0.165, 0.18] }
+
+[[features]]
+id = 45
+name = "Rocket 2 · Faceted point"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 12, radius = 0.07774, height = 0.18928 }
+placement = { origin = [0.2214118, 1.3625642, 0.1804756], rotation = [0.082, -0.0, -0.093] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 46
+name = "Rocket 2 · Nose seam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08112, height = 0.02028 }
+placement = { origin = [0.2124661, 1.2669728, 0.1726195], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.19, 0.23, 0.29] }
+
+[[features]]
+id = 47
+name = "Rocket 2 · Blackened wrap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08112, height = 0.13013 }
+placement = { origin = [0.2022647, 1.157965, 0.1636607], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.09, 0.11, 0.15] }
+
+[[features]]
+id = 48
+name = "Rocket 2 · Cord 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08281, height = 0.01014 }
+placement = { origin = [0.20713, 1.2099533, 0.1679333], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 49
+name = "Rocket 2 · Cord 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08281, height = 0.01014 }
+placement = { origin = [0.2047758, 1.1847977, 0.1658659], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 50
+name = "Rocket 2 · Cord 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08281, height = 0.01014 }
+placement = { origin = [0.2024217, 1.159642, 0.1637986], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 51
+name = "Rocket 2 · Cord 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08281, height = 0.01014 }
+placement = { origin = [0.2000675, 1.1344864, 0.1617312], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 52
+name = "Rocket 2 · Cord 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08281, height = 0.01014 }
+placement = { origin = [0.1977134, 1.1093307, 0.1596638], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 53
+name = "Rocket 2 · Ochre band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07943, height = 0.01352 }
+placement = { origin = [0.1952023, 1.0824981, 0.1574585], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.53, 0.3, 0.12] }
+
+[[features]]
+id = 54
+name = "Rocket 2 · Tail cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07267, height = 0.03042 }
+placement = { origin = [0.1645983, 0.7554747, 0.1305823], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.19, 0.23, 0.29] }
+
+[[features]]
+id = 55
+name = "Rocket 2 · Tail shadow"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.0507, height = 0.00845 }
+placement = { origin = [0.1630288, 0.7387043, 0.1292041], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 56
+name = "Rocket 2 · Ash stick"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.03211, 0.03211, 0.88218] }
+placement = { origin = [0.1227218, 0.5878062, 0.0218436], rotation = [1.4468867, -2.2914313, -2.2952492] }
+surface = { style = "wood", tint = [0.63, 0.32, 0.17] }
+
+[[features]]
+id = 57
+name = "Rocket 2 · Iron strap 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.0845, height = 0.03887 }
+placement = { origin = [0.1843732, 0.9667821, 0.1479485], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 58
+name = "Rocket 2 · Strap loop 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04394, 0.04563, 0.03887] }
+placement = { origin = [0.1591327, 0.9766033, 0.057188], rotation = [1.4468867, -2.2914313, -2.2952492] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 59
+name = "Rocket 2 · Iron strap 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.0845, height = 0.03887 }
+placement = { origin = [0.1678941, 0.7906926, 0.1334767], rotation = [-0.082, -3.1415927, -3.0485927] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 60
+name = "Rocket 2 · Strap loop 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04394, 0.04563, 0.03887] }
+placement = { origin = [0.1426536, 0.8005138, 0.0427162], rotation = [1.4468867, -2.2914313, -2.2952492] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 61
+name = "Rocket 2 · Charcoal dot -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.01014, height = 0.00845 }
+placement = { origin = [0.1593349, 1.315894, 0.17664], rotation = [1.4468867, -2.2914313, -0.7244529] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 62
+name = "Rocket 2 · Charcoal dot -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.0169, height = 0.00845 }
+placement = { origin = [0.132394, 1.2456582, 0.1708677], rotation = [1.4468867, -2.2914313, -0.7244529] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 63
+name = "Rocket 2 · Ivory tally -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00507, 0.0338, 0.00845] }
+placement = { origin = [0.1151302, 1.0611835, 0.1557068], rotation = [1.292907, -2.8020517, -2.7974538] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 64
+name = "Rocket 2 · Ivory tally -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00507, 0.0338, 0.00845] }
+placement = { origin = [0.1135607, 1.044413, 0.1543285], rotation = [1.292907, -2.8020517, -2.7974538] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 65
+name = "Rocket 2 · Ivory tally -1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00507, 0.0338, 0.00845] }
+placement = { origin = [0.1119913, 1.0276426, 0.1529503], rotation = [1.292907, -2.8020517, -2.7974538] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 66
+name = "Rocket 2 · Charcoal dot 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.01014, height = 0.00845 }
+placement = { origin = [0.2737583, 1.3052577, 0.1757659], rotation = [1.4468867, -2.2914313, -0.7244529] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 67
+name = "Rocket 2 · Charcoal dot 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.0169, height = 0.00845 }
+placement = { origin = [0.2872021, 1.2312679, 0.1696851], rotation = [1.4468867, -2.2914313, -0.7244529] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 68
+name = "Rocket 2 · Ivory tally 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00507, 0.0338, 0.00845] }
+placement = { origin = [0.2699383, 1.0467932, 0.1545241], rotation = [1.292907, -2.8020517, -2.7974538] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 69
+name = "Rocket 2 · Ivory tally 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00507, 0.0338, 0.00845] }
+placement = { origin = [0.2683688, 1.0300228, 0.1531459], rotation = [1.292907, -2.8020517, -2.7974538] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 70
+name = "Rocket 2 · Ivory tally 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00507, 0.0338, 0.00845] }
+placement = { origin = [0.2667994, 1.0132523, 0.1517676], rotation = [1.292907, -2.8020517, -2.7974538] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 71
+name = "Rocket 3 · Round"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.0805, height = 0.546 }
+placement = { origin = [0.0316232, 1.0402475, -0.2145277], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.17, 0.165, 0.18] }
+
+[[features]]
+id = 72
+name = "Rocket 3 · Faceted point"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 12, radius = 0.0805, height = 0.196 }
+placement = { origin = [0.0371355, 1.4045095, -0.2628915], rotation = [-0.132, -0.0, -0.015] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 73
+name = "Rocket 3 · Nose seam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.084, height = 0.021 }
+placement = { origin = [0.0356393, 1.3056384, -0.2497642], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.19, 0.23, 0.29] }
+
+[[features]]
+id = 74
+name = "Rocket 3 · Blackened wrap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.084, height = 0.13475 }
+placement = { origin = [0.0339332, 1.1928906, -0.2347944], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.09, 0.11, 0.15] }
+
+[[features]]
+id = 75
+name = "Rocket 3 · Cord 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08575, height = 0.0105 }
+placement = { origin = [0.0347469, 1.2466627, -0.2419339], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 76
+name = "Rocket 3 · Cord 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08575, height = 0.0105 }
+placement = { origin = [0.0343531, 1.2206439, -0.2384793], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 77
+name = "Rocket 3 · Cord 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08575, height = 0.0105 }
+placement = { origin = [0.0339594, 1.1946252, -0.2350247], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 78
+name = "Rocket 3 · Cord 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08575, height = 0.0105 }
+placement = { origin = [0.0335657, 1.1686065, -0.2315702], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 79
+name = "Rocket 3 · Cord 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08575, height = 0.0105 }
+placement = { origin = [0.0331719, 1.1425878, -0.2281156], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.13, 0.14, 0.16] }
+
+[[features]]
+id = 80
+name = "Rocket 3 · Ochre band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08225, height = 0.014 }
+placement = { origin = [0.0327519, 1.1148345, -0.2244308], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.53, 0.3, 0.12] }
+
+[[features]]
+id = 81
+name = "Rocket 3 · Tail cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07525, height = 0.0315 }
+placement = { origin = [0.0276334, 0.7765912, -0.1795215], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.19, 0.23, 0.29] }
+
+[[features]]
+id = 82
+name = "Rocket 3 · Tail shadow"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.0525, height = 0.00875 }
+placement = { origin = [0.0273709, 0.7592454, -0.1772185], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 83
+name = "Rocket 3 · Ash stick"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.03325, 0.03325, 0.9135] }
+placement = { origin = [-0.0013961, 0.5802175, -0.2523086], rotation = [1.4379517, -0.1134859, -0.1124944] }
+surface = { style = "wood", tint = [0.63, 0.32, 0.17] }
+
+[[features]]
+id = 84
+name = "Rocket 3 · Iron strap 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.0875, height = 0.04025 }
+placement = { origin = [0.0309408, 0.9951484, -0.2085398], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 85
+name = "Rocket 3 · Strap loop 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.0455, 0.04725, 0.04025] }
+placement = { origin = [0.0046937, 0.9831009, -0.3022695], rotation = [1.4379517, -0.1134859, -0.1124944] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 86
+name = "Rocket 3 · Iron strap 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.0875, height = 0.04025 }
+placement = { origin = [0.0281846, 0.8130174, -0.1843579], rotation = [0.132, -3.1415927, -3.1265927] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 87
+name = "Rocket 3 · Strap loop 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.0455, 0.04725, 0.04025] }
+placement = { origin = [0.0019376, 0.8009699, -0.2780876], rotation = [1.4379517, -0.1134859, -0.1124944] }
+surface = { style = "metal", tint = [0.25, 0.27, 0.29] }
+
+[[features]]
+id = 88
+name = "Rocket 3 · Charcoal dot -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.0105, height = 0.00875 }
+placement = { origin = [-0.0231715, 1.3516222, -0.2558696], rotation = [1.4379517, -0.1134859, 1.4583019] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 89
+name = "Rocket 3 · Charcoal dot -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.0175, height = 0.00875 }
+placement = { origin = [-0.0452978, 1.2773475, -0.2460079], rotation = [1.4379517, -0.1134859, 1.4583019] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 90
+name = "Rocket 3 · Ivory tally -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00525, 0.035, 0.00875] }
+placement = { origin = [-0.0481852, 1.0865436, -0.2206745], rotation = [1.5205616, -2.843302, -2.8409707] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 91
+name = "Rocket 3 · Ivory tally -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00525, 0.035, 0.00875] }
+placement = { origin = [-0.0484477, 1.0691978, -0.2183715], rotation = [1.5205616, -2.843302, -2.8409707] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 92
+name = "Rocket 3 · Ivory tally -1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00525, 0.035, 0.00875] }
+placement = { origin = [-0.0487102, 1.051852, -0.2160684], rotation = [1.5205616, -2.843302, -2.8409707] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 93
+name = "Rocket 3 · Charcoal dot 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.0105, height = 0.00875 }
+placement = { origin = [0.0958151, 1.3498528, -0.2556346], rotation = [1.4379517, -0.1134859, 1.4583019] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 94
+name = "Rocket 3 · Charcoal dot 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 10, radius = 0.0175, height = 0.00875 }
+placement = { origin = [0.115684, 1.2749536, -0.2456901], rotation = [1.4379517, -0.1134859, 1.4583019] }
+surface = { style = "metal", tint = [0.055, 0.06, 0.075] }
+
+[[features]]
+id = 95
+name = "Rocket 3 · Ivory tally 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00525, 0.035, 0.00875] }
+placement = { origin = [0.1127967, 1.0841497, -0.2203567], rotation = [1.5205616, -2.843302, -2.8409707] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 96
+name = "Rocket 3 · Ivory tally 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00525, 0.035, 0.00875] }
+placement = { origin = [0.1125342, 1.0668039, -0.2180536], rotation = [1.5205616, -2.843302, -2.8409707] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 97
+name = "Rocket 3 · Ivory tally 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.00525, 0.035, 0.00875] }
+placement = { origin = [0.1122717, 1.0494581, -0.2157506], rotation = [1.5205616, -2.843302, -2.8409707] }
+surface = { style = "metal", tint = [0.84, 0.79, 0.63] }
+
+[[features]]
+id = 98
+name = "Firework 1 · Round 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.06798, height = 0.35844 }
+placement = { origin = [-0.2364459, 1.1820903, -0.1641656], rotation = [0.1824, 3.1415926, 2.8983927] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 99
+name = "Firework 1 · White stripe 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07004, height = 0.04326 }
+placement = { origin = [-0.2686903, 1.3098941, -0.187739], rotation = [0.1824, 3.1415926, 2.8983927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 100
+name = "Firework 1 · White stripe 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07004, height = 0.04326 }
+placement = { origin = [-0.2478555, 1.2273132, -0.172507], rotation = [0.1824, 3.1415926, 2.8983927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 101
+name = "Firework 1 · White stripe 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07004, height = 0.04326 }
+placement = { origin = [-0.2270206, 1.1447323, -0.1572749], rotation = [0.1824, 3.1415926, 2.8983927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 102
+name = "Firework 1 · White stripe 1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07004, height = 0.04326 }
+placement = { origin = [-0.2061858, 1.0621514, -0.1420428], rotation = [0.1824, 3.1415926, 2.8983927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 103
+name = "Firework 1 · Cherry cone 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 12, radius = 0.0824, height = 0.2266 }
+placement = { origin = [-0.3068875, 1.4612924, -0.2156644], rotation = [-0.1824, 0.0, 0.2432] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 104
+name = "Firework 1 · Gold piping 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.08446, height = 0.01236 }
+placement = { origin = [-0.2796038, 1.3531507, -0.1957177], rotation = [0.1824, 3.1415926, 2.8983927] }
+surface = { style = "metal", tint = [1.0, 0.77, 0.36] }
+
+[[features]]
+id = 105
+name = "Firework 1 · Paper base 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07004, height = 0.01854 }
+placement = { origin = [-0.1937841, 1.0129961, -0.1329761], rotation = [0.1824, 3.1415926, 2.8983927] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 106
+name = "Firework 1 · Firework stick 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01854, 0.01854, 0.3811] }
+placement = { origin = [-0.1808863, 0.9506647, -0.1843216], rotation = [1.2678837, 0.939511, 0.9171601] }
+surface = { style = "wood", tint = [0.63, 0.32, 0.17] }
+
+[[features]]
+id = 107
+name = "Firework 2 · Round 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.06138, height = 0.32364 }
+placement = { origin = [0.2337884, 1.1447042, -0.1615532], rotation = [0.1672, -3.1415926, -2.9059927] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 108
+name = "Firework 2 · White stripe 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.06324, height = 0.03906 }
+placement = { origin = [0.2620097, 1.2606249, -0.1811178], rotation = [0.1672, -3.1415926, -2.9059927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 109
+name = "Firework 2 · White stripe 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.06324, height = 0.03906 }
+placement = { origin = [0.2437744, 1.1857223, -0.1684761], rotation = [0.1672, -3.1415926, -2.9059927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 110
+name = "Firework 2 · White stripe 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.06324, height = 0.03906 }
+placement = { origin = [0.2255391, 1.1108197, -0.1558343], rotation = [0.1672, -3.1415926, -2.9059927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 111
+name = "Firework 2 · White stripe 1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.06324, height = 0.03906 }
+placement = { origin = [0.2073039, 1.0359171, -0.1431926], rotation = [0.1672, -3.1415926, -2.9059927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 112
+name = "Firework 2 · Cherry cone 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 12, radius = 0.0744, height = 0.2046 }
+placement = { origin = [0.295441, 1.3979462, -0.2042943], rotation = [-0.1672, -0.0, -0.2356] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 113
+name = "Firework 2 · Gold piping 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07626, height = 0.01116 }
+placement = { origin = [0.2715615, 1.2998595, -0.1877397], rotation = [0.1672, -3.1415926, -2.9059927] }
+surface = { style = "metal", tint = [1.0, 0.77, 0.36] }
+
+[[features]]
+id = 114
+name = "Firework 2 · Paper base 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.06324, height = 0.01674 }
+placement = { origin = [0.1964495, 0.9913323, -0.1356677], rotation = [0.1672, -3.1415926, -2.9059927] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 115
+name = "Firework 2 · Firework stick 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01674, 0.01674, 0.3441] }
+placement = { origin = [0.185161, 0.9356777, -0.1828638], rotation = [1.2827979, -0.9646101, -0.9447768] }
+surface = { style = "wood", tint = [0.63, 0.32, 0.17] }
+
+[[features]]
+id = 116
+name = "Firework 3 · Round 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07524, height = 0.39672 }
+placement = { origin = [-0.0241721, 1.23233, 0.262228], rotation = [-0.2432, 3.1415927, 3.1111927] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 117
+name = "Firework 3 · White stripe 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07752, height = 0.04788 }
+placement = { origin = [-0.0286767, 1.3761023, 0.2978996], rotation = [-0.2432, 3.1415927, 3.1111927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 118
+name = "Firework 3 · White stripe 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07752, height = 0.04788 }
+placement = { origin = [-0.0257661, 1.2832033, 0.2748503], rotation = [-0.2432, 3.1415927, 3.1111927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 119
+name = "Firework 3 · White stripe 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07752, height = 0.04788 }
+placement = { origin = [-0.0228554, 1.1903042, 0.251801], rotation = [-0.2432, 3.1415927, 3.1111927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 120
+name = "Firework 3 · White stripe 1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07752, height = 0.04788 }
+placement = { origin = [-0.0199447, 1.0974051, 0.2287517], rotation = [-0.2432, 3.1415927, 3.1111927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 121
+name = "Firework 3 · Cherry cone 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 12, radius = 0.0912, height = 0.2508 }
+placement = { origin = [-0.0340129, 1.5464173, 0.3401566], rotation = [0.2432, 0.0, 0.0304] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 122
+name = "Firework 3 · Gold piping 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.09348, height = 0.01368 }
+placement = { origin = [-0.0302013, 1.4247638, 0.309973], rotation = [-0.2432, 3.1415927, 3.1111927] }
+surface = { style = "metal", tint = [1.0, 0.77, 0.36] }
+
+[[features]]
+id = 123
+name = "Firework 3 · Paper base 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07752, height = 0.02052 }
+placement = { origin = [-0.0182122, 1.0421081, 0.2150319], rotation = [-0.2432, 3.1415927, 3.1111927] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 124
+name = "Firework 3 · Firework stick 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02052, 0.02052, 0.4218] }
+placement = { origin = [-0.0164104, 1.0010705, 0.1343761], rotation = [1.325741, 3.0159779, 3.0196931] }
+surface = { style = "wood", tint = [0.63, 0.32, 0.17] }
+
+[[features]]
+id = 125
+name = "Firework 4 · Round 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.05742, height = 0.30276 }
+placement = { origin = [-0.0437889, 1.1240433, -0.2425904], rotation = [0.2356, 3.1415927, 3.0351927] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 126
+name = "Firework 4 · White stripe 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.05916, height = 0.03654 }
+placement = { origin = [-0.0558001, 1.2333969, -0.2688417], rotation = [0.2356, 3.1415927, 3.0351927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 127
+name = "Firework 4 · White stripe 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.05916, height = 0.03654 }
+placement = { origin = [-0.048039, 1.1627377, -0.2518793], rotation = [0.2356, 3.1415927, 3.0351927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 128
+name = "Firework 4 · White stripe 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.05916, height = 0.03654 }
+placement = { origin = [-0.040278, 1.0920784, -0.234917], rotation = [0.2356, 3.1415927, 3.0351927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 129
+name = "Firework 4 · White stripe 1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.05916, height = 0.03654 }
+placement = { origin = [-0.0325169, 1.0214192, -0.2179546], rotation = [0.2356, 3.1415927, 3.0351927] }
+surface = { style = "metal", tint = [1.0, 0.98, 0.93] }
+
+[[features]]
+id = 130
+name = "Firework 4 · Cherry cone 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 12, radius = 0.0696, height = 0.1914 }
+placement = { origin = [-0.0700287, 1.3629389, -0.2999393], rotation = [-0.2356, 0.0, 0.1064] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 131
+name = "Firework 4 · Gold piping 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.07134, height = 0.01044 }
+placement = { origin = [-0.0598654, 1.2704089, -0.2777267], rotation = [0.2356, 3.1415927, 3.0351927] }
+surface = { style = "metal", tint = [1.0, 0.77, 0.36] }
+
+[[features]]
+id = 132
+name = "Firework 4 · Paper base 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.05916, height = 0.01566 }
+placement = { origin = [-0.0278972, 0.9793601, -0.207858], rotation = [0.2356, 3.1415927, 3.0351927] }
+surface = { style = "metal", tint = [1.0, 0.055, 0.09] }
+
+[[features]]
+id = 133
+name = "Firework 4 · Firework stick 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.01566, 0.01566, 0.3219] }
+placement = { origin = [-0.0230928, 0.9234338, -0.2481155], rotation = [1.3126919, 0.4291114, 0.4165075] }
+surface = { style = "wood", tint = [0.63, 0.32, 0.17] }
+
+[[features]]
+id = 134
+name = "Barrel collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid","shots"]
+shape = { kind = "capsule", radius = 0.42, height = 1.0191653 }
+placement = { origin = [0.0, 0.4952117, 0.0], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 135
+name = "Barrel collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid","shots"]
+shape = { kind = "box", size = [0.65, 0.1, 0.65] }
+placement = { origin = [0.0, 0.928, 0.0], rotation = [0.0, 0.0, 0.0] }

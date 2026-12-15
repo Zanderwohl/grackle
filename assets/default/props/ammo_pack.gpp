@@ -1,142 +1,10 @@
 name_key = "prop.names.ammo_pack"
 archetype = "pickup"
-next_id = 6
+next_id = 91
 
 [[features]]
 id = 0
-name = "Tin"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "box"
-size = [
-    0.4,
-    0.26,
-    0.24,
-]
-
-[features.op.placement]
-origin = [
-    0.0,
-    0.13,
-    0.0,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
-
-[features.op.surface]
-style = "metal"
-tint = [
-    0.33,
-    0.36,
-    0.2,
-]
-
-[[features]]
-id = 1
-name = "Lid"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "box"
-size = [
-    0.42,
-    0.03,
-    0.26,
-]
-
-[features.op.placement]
-origin = [
-    0.0,
-    0.275,
-    0.0,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
-
-[features.op.surface]
-style = "metal"
-tint = [
-    0.33,
-    0.36,
-    0.2,
-]
-
-[[features]]
-id = 2
-name = "Handle"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "box"
-size = [
-    0.14,
-    0.025,
-    0.03,
-]
-
-[features.op.placement]
-origin = [
-    0.0,
-    0.3,
-    0.0,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
-
-[features.op.surface]
-style = "metal"
-tint = [
-    0.75,
-    0.6,
-    0.25,
-]
-
-[[features]]
-id = 3
-name = "Closed"
-enabled = true
-
-[features.op]
-feature = "union"
-bodies = [
-    0,
-    1,
-]
-
-[[features]]
-id = 4
-name = "Tin with handle"
-enabled = true
-
-[features.op]
-feature = "union"
-bodies = [
-    3,
-    2,
-]
-
-[[features]]
-id = 5
-name = "Box Collider"
+name = "Pickup trigger"
 enabled = true
 
 [features.op]
@@ -162,6 +30,1011 @@ rotation = [
     0.0,
     0.0,
 ]
+
+[[features]]
+id = 1
+name = "Polished brass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 0.807, 0.378]
+finish = { metallic = 0.45, roughness = 0.28, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Warm brass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.936, 0.628, 0.208]
+finish = { metallic = 0.39, roughness = 0.33, reflectance = 0.4 }
+
+[[features]]
+id = 3
+name = "Antique brass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.627, 0.342, 0.109]
+finish = { metallic = 0.37, roughness = 0.41, reflectance = 0.4 }
+
+[[features]]
+id = 4
+name = "Gunmetal gray"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.325, 0.34, 0.36]
+finish = { metallic = 0.34, roughness = 0.39, reflectance = 0.4 }
+
+[[features]]
+id = 5
+name = "Oxblood ink"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.418, 0.107, 0.058]
+finish = { metallic = 0.0, roughness = 0.74, reflectance = 0.4 }
+
+[[features]]
+id = 6
+name = "Buff paper"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.965, 0.817, 0.568]
+finish = { metallic = 0.0, roughness = 0.83, reflectance = 0.4 }
+
+[[features]]
+id = 7
+name = "Dark umber"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.222, 0.119, 0.073]
+finish = { metallic = 0.0, roughness = 0.8, reflectance = 0.4 }
+
+[[features]]
+id = 8
+name = "Red shell"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.82, 0.12, 0.055]
+finish = { metallic = 0.15, roughness = 0.39, reflectance = 0.4 }
+
+[[features]]
+id = 9
+name = "Pine slats"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.98, 0.793, 0.61]
+finish = { metallic = 0.0, roughness = 0.67, reflectance = 0.4 }
+texture = { name = "pine_honey", tile = 1.2, turns = { xy = 90, yz = 90, xz = 90 } }
+
+[[features]]
+id = 10
+name = "End grain"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.85, 0.686, 0.499]
+finish = { metallic = 0.0, roughness = 0.64, reflectance = 0.4 }
+texture = { name = "pine_honey", tile = 0.89, turns = { xy = 90, yz = 90 } }
+
+[[features]]
+id = 11
+name = "Walnut trim"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.84, 0.72, 0.58]
+finish = { metallic = 0.0, roughness = 0.62, reflectance = 0.4 }
+texture = { name = "pine_brown", tile = 1.41, turns = { xy = 90, yz = 90 } }
+
+[[features]]
+id = 12
+name = "Blackened iron"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.203, 0.217, 0.209]
+finish = { metallic = 0.22, roughness = 0.43, reflectance = 0.4 }
+
+[[features]]
+id = 13
+name = "Skid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.439, 0.024, 0.254] }
+placement = { origin = [0.0, 0.012, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 11, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 14
+name = "Tray floor"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.4, 0.009, 0.215] }
+placement = { origin = [0.0, 0.026, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 15
+name = "Front slat 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.39, 0.044167, 0.02] }
+placement = { origin = [0.0, 0.046833, -0.1125], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 9, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 16
+name = "Left board 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02, 0.044167, 0.251] }
+placement = { origin = [-0.205, 0.046833, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 10, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 17
+name = "Back slat 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.39, 0.044167, 0.02] }
+placement = { origin = [0.0, 0.046833, 0.1125], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 9, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 18
+name = "Right board 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02, 0.044167, 0.251] }
+placement = { origin = [0.205, 0.046833, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 10, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 19
+name = "Front slat 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.436, 0.044167, 0.02] }
+placement = { origin = [0.0, 0.0925, -0.1125], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 9, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 20
+name = "Left board 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02, 0.044167, 0.205] }
+placement = { origin = [-0.205, 0.0925, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 10, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 21
+name = "Back slat 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.436, 0.044167, 0.02] }
+placement = { origin = [0.0, 0.0925, 0.1125], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 9, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 22
+name = "Right board 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02, 0.044167, 0.205] }
+placement = { origin = [0.205, 0.0925, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 10, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 23
+name = "Front slat 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.39, 0.044167, 0.02] }
+placement = { origin = [0.0, 0.138167, -0.1125], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 9, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 24
+name = "Left board 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02, 0.044167, 0.251] }
+placement = { origin = [-0.205, 0.138167, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 10, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 25
+name = "Back slat 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.39, 0.044167, 0.02] }
+placement = { origin = [0.0, 0.138167, 0.1125], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 9, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Right board 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02, 0.044167, 0.251] }
+placement = { origin = [0.205, 0.138167, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 10, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "End rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.027, 0.019, 0.251] }
+placement = { origin = [-0.205, 0.17, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 11, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Top rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.39, 0.019, 0.024] }
+placement = { origin = [0.0, 0.17, -0.1125], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 11, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 29
+name = "Handhold backing"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.061, 0.1372] }
+placement = { origin = [-0.219, 0.09499, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 11, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 30
+name = "Handhold"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.027, 0.1274] }
+placement = { origin = [-0.232, 0.10304, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 31
+name = "Handle end"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.031, 0.051, 0.022] }
+placement = { origin = [-0.228, 0.09499, -0.05733], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Corner strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.033, 0.169, 0.012] }
+placement = { origin = [-0.165, 0.0875, -0.1275], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Brass stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.008, height = 0.007 }
+placement = { origin = [-0.165, 0.02415, -0.1345], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 34
+name = "Brass stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.008, height = 0.007 }
+placement = { origin = [-0.165, 0.13685, -0.1345], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Handle end"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.031, 0.051, 0.022] }
+placement = { origin = [-0.228, 0.09499, 0.05733], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Corner strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.033, 0.169, 0.012] }
+placement = { origin = [0.165, 0.0875, -0.1275], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 37
+name = "Brass stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.008, height = 0.007 }
+placement = { origin = [0.165, 0.02415, -0.1345], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 38
+name = "Brass stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.008, height = 0.007 }
+placement = { origin = [0.165, 0.13685, -0.1345], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Stencil backing"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.126715, 0.108284, 0.005] }
+placement = { origin = [0.0, 0.084686, -0.1245], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 40
+name = "Stencil border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.117499, 0.097532, 0.004] }
+placement = { origin = [0.0, 0.084686, -0.1285], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 41
+name = "Slanted tally 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016895, 0.076797, 0.003] }
+placement = { origin = [-0.027877, 0.084686, -0.1315], rotation = [0.0, 0.0, 0.238] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 42
+name = "Slanted tally 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016895, 0.076797, 0.003] }
+placement = { origin = [0.0, 0.084686, -0.1315], rotation = [0.0, 0.0, 0.238] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 43
+name = "Slanted tally 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016895, 0.076797, 0.003] }
+placement = { origin = [0.027877, 0.084686, -0.1315], rotation = [0.0, 0.0, 0.238] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 44
+name = "End rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.027, 0.019, 0.251] }
+placement = { origin = [0.205, 0.17, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 11, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 45
+name = "Top rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.39, 0.019, 0.024] }
+placement = { origin = [0.0, 0.17, 0.1125], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 11, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 46
+name = "Handhold backing"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.061, 0.1372] }
+placement = { origin = [0.219, 0.09499, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 11, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 47
+name = "Handhold"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.027, 0.1274] }
+placement = { origin = [0.232, 0.10304, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 48
+name = "Handle end"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.031, 0.051, 0.022] }
+placement = { origin = [0.228, 0.09499, -0.05733], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 49
+name = "Corner strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.033, 0.169, 0.012] }
+placement = { origin = [-0.165, 0.0875, 0.1275], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 50
+name = "Brass stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.008, height = 0.007 }
+placement = { origin = [-0.165, 0.02415, 0.1345], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 51
+name = "Brass stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.008, height = 0.007 }
+placement = { origin = [-0.165, 0.13685, 0.1345], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 52
+name = "Handle end"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.031, 0.051, 0.022] }
+placement = { origin = [0.228, 0.09499, 0.05733], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 53
+name = "Corner strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.033, 0.169, 0.012] }
+placement = { origin = [0.165, 0.0875, 0.1275], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 12, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 54
+name = "Brass stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.008, height = 0.007 }
+placement = { origin = [0.165, 0.02415, 0.1345], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 55
+name = "Brass stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.008, height = 0.007 }
+placement = { origin = [0.165, 0.13685, 0.1345], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 56
+name = "Stencil backing"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.126715, 0.108284, 0.005] }
+placement = { origin = [0.0, 0.084686, 0.1245], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 57
+name = "Stencil border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.117499, 0.097532, 0.004] }
+placement = { origin = [0.0, 0.084686, 0.1285], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 58
+name = "Slanted tally 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016895, 0.076797, 0.003] }
+placement = { origin = [-0.027877, 0.084686, 0.1315], rotation = [0.0, 0.0, -0.238] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 59
+name = "Slanted tally 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016895, 0.076797, 0.003] }
+placement = { origin = [0.0, 0.084686, 0.1315], rotation = [0.0, 0.0, -0.238] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 60
+name = "Slanted tally 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016895, 0.076797, 0.003] }
+placement = { origin = [0.027877, 0.084686, 0.1315], rotation = [0.0, 0.0, -0.238] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 61
+name = "Round (-1, -1) body"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.042, height = 0.2069173 }
+placement = { origin = [-0.12408495, 0.16198497, -0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 62
+name = "Round (-1, -1) band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04305, height = 0.03642551 }
+placement = { origin = [-0.11427748, 0.0556878, -0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 63
+name = "Round (-1, -1) rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04578, height = 0.01316 }
+placement = { origin = [-0.112605, 0.037552, -0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 64
+name = "Round (-1, -1) dome"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 12, rings = 8, radius = 0.036666 }
+placement = { origin = [-0.133546, 0.264538, -0.05], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 65
+name = "Round (-1, -1) lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04263, height = 0.00987 }
+placement = { origin = [-0.133179, 0.26056, -0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 66
+name = "Round (-1, 1) body"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.042, height = 0.20879769 }
+placement = { origin = [-0.12159147, 0.13495724, 0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 67
+name = "Round (-1, 1) band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04305, height = 0.04018447 }
+placement = { origin = [-0.13148418, 0.24219073, 0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 68
+name = "Round (-1, 1) rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04578, height = 0.01316 }
+placement = { origin = [-0.13333, 0.262198, 0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 69
+name = "Round (-1, 1) stamp"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.02142, height = 0.00282 }
+placement = { origin = [-0.133957, 0.268984, 0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 70
+name = "Round (-1, 1) stamp center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.01386, height = 0.00329 }
+placement = { origin = [-0.134151, 0.27109, 0.05], rotation = [0.0, 0.0, 0.092] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 71
+name = "Round (0, -1) body"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.042, height = 0.2245275 }
+placement = { origin = [0.0, 0.17373625, -0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 72
+name = "Round (0, -1) band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04305, height = 0.039525 }
+placement = { origin = [0.0, 0.0579025, -0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 73
+name = "Round (0, -1) rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04578, height = 0.01428 }
+placement = { origin = [0.0, 0.03814, -0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 74
+name = "Round (0, -1) dome"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 12, rings = 8, radius = 0.036666 }
+placement = { origin = [0.0, 0.28549, -0.05], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 75
+name = "Round (0, -1) lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04263, height = 0.01071 }
+placement = { origin = [0.0, 0.281155, -0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 76
+name = "Round (0, 1) body"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.042, height = 0.2265675 }
+placement = { origin = [0.0, 0.14428375, 0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 77
+name = "Round (0, 1) band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04305, height = 0.043605 }
+placement = { origin = [0.0, 0.2611375, 0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 78
+name = "Round (0, 1) rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04578, height = 0.01428 }
+placement = { origin = [0.0, 0.28294, 0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 79
+name = "Round (0, 1) stamp"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.02142, height = 0.00306 }
+placement = { origin = [0.0, 0.290335, 0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 80
+name = "Round (0, 1) stamp center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.01386, height = 0.00357 }
+placement = { origin = [0.0, 0.29263, 0.05], rotation = [0.0, 0.0, -0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 81
+name = "Round (1, -1) body"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.042, height = 0.2069173 }
+placement = { origin = [0.12408495, 0.16198497, -0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 82
+name = "Round (1, -1) band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04305, height = 0.03642551 }
+placement = { origin = [0.11427748, 0.0556878, -0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 83
+name = "Round (1, -1) rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04578, height = 0.01316 }
+placement = { origin = [0.112605, 0.037552, -0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 84
+name = "Round (1, -1) dome"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 12, rings = 8, radius = 0.036666 }
+placement = { origin = [0.133546, 0.264538, -0.05], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 85
+name = "Round (1, -1) lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04263, height = 0.00987 }
+placement = { origin = [0.133179, 0.26056, -0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 86
+name = "Round (1, 1) body"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.042, height = 0.20879769 }
+placement = { origin = [0.12159147, 0.13495724, 0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 87
+name = "Round (1, 1) band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04305, height = 0.04018447 }
+placement = { origin = [0.13148418, 0.24219073, 0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 88
+name = "Round (1, 1) rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.04578, height = 0.01316 }
+placement = { origin = [0.13333, 0.262198, 0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 89
+name = "Round (1, 1) stamp"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.02142, height = 0.00282 }
+placement = { origin = [0.133957, 0.268984, 0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 90
+name = "Round (1, 1) stamp center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.01386, height = 0.00329 }
+placement = { origin = [0.134151, 0.27109, 0.05], rotation = [0.0, 0.0, -0.092] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
 
 [hold]
 grip = [

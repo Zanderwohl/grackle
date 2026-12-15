@@ -1,0 +1,1608 @@
+name_key = "prop.names.armor_pack_large"
+archetype = "pickup"
+next_id = 111
+
+[[features]]
+id = 0
+name = "Pickup trigger"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["trigger"]
+
+[features.op.shape]
+kind = "box"
+size = [
+    1.0,
+    0.66,
+    1.0,
+]
+
+[features.op.placement]
+origin = [
+    0.0,
+    0.33,
+    0.0,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[[features]]
+id = 1
+name = "Sheriff brass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 0.692, 0.217]
+finish = { metallic = 0.46, roughness = 0.33, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Burnished gold"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 0.843, 0.434]
+finish = { metallic = 0.33, roughness = 0.28, reflectance = 0.4 }
+
+[[features]]
+id = 3
+name = "Midnight enamel"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.079, 0.184, 0.271]
+finish = { metallic = 0.13, roughness = 0.32, reflectance = 0.4 }
+
+[[features]]
+id = 4
+name = "Saddle leather"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.493, 0.228, 0.112]
+finish = { metallic = 0.0, roughness = 0.72, reflectance = 0.4 }
+
+[[features]]
+id = 5
+name = "Bound edges"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.234, 0.097, 0.054]
+finish = { metallic = 0.0, roughness = 0.69, reflectance = 0.4 }
+
+[[features]]
+id = 6
+name = "Oiled lapels"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.668, 0.355, 0.168]
+finish = { metallic = 0.0, roughness = 0.58, reflectance = 0.4 }
+
+[[features]]
+id = 7
+name = "Blued steel"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.722, 0.813, 0.921]
+finish = { metallic = 0.32, roughness = 0.45, reflectance = 0.4 }
+texture = { name = "steel_plate", tile = 0.73 }
+
+[[features]]
+id = 8
+name = "Rolled steel edges"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.377, 0.475, 0.567]
+finish = { metallic = 0.49, roughness = 0.42, reflectance = 0.4 }
+
+[[features]]
+id = 9
+name = "Front waistcoat plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.142 }
+
+[[features]]
+id = 10
+name = "Front waistcoat outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 9 }
+
+[features.op.sketch]
+next_id = 33
+points = [
+    { id = 0, at = [0.0, 0.049] },
+    { id = 1, at = [0.069, 0.0] },
+    { id = 2, at = [0.245, 0.045] },
+    { id = 3, at = [0.245, 0.266] },
+    { id = 4, at = [0.198, 0.302] },
+    { id = 5, at = [0.193, 0.469] },
+    { id = 6, at = [0.219, 0.499] },
+    { id = 7, at = [0.08, 0.523] },
+    { id = 8, at = [0.0, 0.265] },
+    { id = 9, at = [-0.08, 0.523] },
+    { id = 10, at = [-0.219, 0.499] },
+    { id = 11, at = [-0.193, 0.469] },
+    { id = 12, at = [-0.198, 0.302] },
+    { id = 13, at = [-0.245, 0.266] },
+    { id = 14, at = [-0.245, 0.045] },
+    { id = 15, at = [-0.069, 0.0] }
+]
+entities = [
+    { kind = "line", id = 16, a = 0, b = 1, construction = false },
+    { kind = "line", id = 17, a = 1, b = 2, construction = false },
+    { kind = "line", id = 18, a = 2, b = 3, construction = false },
+    { kind = "line", id = 19, a = 3, b = 4, construction = false },
+    { kind = "line", id = 20, a = 4, b = 5, construction = false },
+    { kind = "line", id = 21, a = 5, b = 6, construction = false },
+    { kind = "line", id = 22, a = 6, b = 7, construction = false },
+    { kind = "line", id = 23, a = 7, b = 8, construction = false },
+    { kind = "line", id = 24, a = 8, b = 9, construction = false },
+    { kind = "line", id = 25, a = 9, b = 10, construction = false },
+    { kind = "line", id = 26, a = 10, b = 11, construction = false },
+    { kind = "line", id = 27, a = 11, b = 12, construction = false },
+    { kind = "line", id = 28, a = 12, b = 13, construction = false },
+    { kind = "line", id = 29, a = 13, b = 14, construction = false },
+    { kind = "line", id = 30, a = 14, b = 15, construction = false },
+    { kind = "line", id = 31, a = 15, b = 0, construction = false }
+]
+regions = [{ id = 32, hint = [0.0, 0.282625], bounds = [{ entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }, { entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }] }]
+
+[[features]]
+id = 11
+name = "Front waistcoat"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.035 }
+profile = { from = "regions", sketch = 10, regions = [32] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 12
+name = "Back waistcoat plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.107 }
+
+[[features]]
+id = 13
+name = "Back waistcoat outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 12 }
+
+[features.op.sketch]
+next_id = 33
+points = [
+    { id = 0, at = [0.0, 0.049] },
+    { id = 1, at = [0.069, 0.0] },
+    { id = 2, at = [0.245, 0.045] },
+    { id = 3, at = [0.245, 0.266] },
+    { id = 4, at = [0.198, 0.302] },
+    { id = 5, at = [0.193, 0.469] },
+    { id = 6, at = [0.219, 0.499] },
+    { id = 7, at = [0.08, 0.523] },
+    { id = 8, at = [0.0, 0.481] },
+    { id = 9, at = [-0.08, 0.523] },
+    { id = 10, at = [-0.219, 0.499] },
+    { id = 11, at = [-0.193, 0.469] },
+    { id = 12, at = [-0.198, 0.302] },
+    { id = 13, at = [-0.245, 0.266] },
+    { id = 14, at = [-0.245, 0.045] },
+    { id = 15, at = [-0.069, 0.0] }
+]
+entities = [
+    { kind = "line", id = 16, a = 0, b = 1, construction = false },
+    { kind = "line", id = 17, a = 1, b = 2, construction = false },
+    { kind = "line", id = 18, a = 2, b = 3, construction = false },
+    { kind = "line", id = 19, a = 3, b = 4, construction = false },
+    { kind = "line", id = 20, a = 4, b = 5, construction = false },
+    { kind = "line", id = 21, a = 5, b = 6, construction = false },
+    { kind = "line", id = 22, a = 6, b = 7, construction = false },
+    { kind = "line", id = 23, a = 7, b = 8, construction = false },
+    { kind = "line", id = 24, a = 8, b = 9, construction = false },
+    { kind = "line", id = 25, a = 9, b = 10, construction = false },
+    { kind = "line", id = 26, a = 10, b = 11, construction = false },
+    { kind = "line", id = 27, a = 11, b = 12, construction = false },
+    { kind = "line", id = 28, a = 12, b = 13, construction = false },
+    { kind = "line", id = 29, a = 13, b = 14, construction = false },
+    { kind = "line", id = 30, a = 14, b = 15, construction = false },
+    { kind = "line", id = 31, a = 15, b = 0, construction = false }
+]
+regions = [{ id = 32, hint = [0.0, 0.296125], bounds = [{ entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }, { entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }] }]
+
+[[features]]
+id = 14
+name = "Back waistcoat"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.035 }
+profile = { from = "regions", sketch = 13, regions = [32] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 15
+name = "Western back yoke plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.141 }
+
+[[features]]
+id = 16
+name = "Western back yoke outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 15 }
+
+[features.op.sketch]
+next_id = 21
+points = [
+    { id = 0, at = [-0.194, 0.41] },
+    { id = 1, at = [-0.096, 0.407] },
+    { id = 2, at = [0.0, 0.359] },
+    { id = 3, at = [0.096, 0.407] },
+    { id = 4, at = [0.194, 0.41] },
+    { id = 5, at = [0.217, 0.499] },
+    { id = 6, at = [0.081, 0.52] },
+    { id = 7, at = [0.0, 0.475] },
+    { id = 8, at = [-0.081, 0.52] },
+    { id = 9, at = [-0.217, 0.499] }
+]
+entities = [
+    { kind = "line", id = 10, a = 0, b = 1, construction = false },
+    { kind = "line", id = 11, a = 1, b = 2, construction = false },
+    { kind = "line", id = 12, a = 2, b = 3, construction = false },
+    { kind = "line", id = 13, a = 3, b = 4, construction = false },
+    { kind = "line", id = 14, a = 4, b = 5, construction = false },
+    { kind = "line", id = 15, a = 5, b = 6, construction = false },
+    { kind = "line", id = 16, a = 6, b = 7, construction = false },
+    { kind = "line", id = 17, a = 7, b = 8, construction = false },
+    { kind = "line", id = 18, a = 8, b = 9, construction = false },
+    { kind = "line", id = 19, a = 9, b = 0, construction = false }
+]
+regions = [{ id = 20, hint = [0.0, 0.4506], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 17
+name = "Western back yoke"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.013 }
+profile = { from = "regions", sketch = 16, regions = [20] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 18
+name = "Left ribs"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.22, 0.214] }
+placement = { origin = [-0.2275, 0.156, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 19
+name = "Left side panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.184, 0.226] }
+placement = { origin = [-0.242, 0.157, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 20
+name = "Left shoulder"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.126, 0.032, 0.218] }
+placement = { origin = [-0.147, 0.499, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 21
+name = "Left shoulder binding"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.136, 0.014, 0.292] }
+placement = { origin = [-0.147, 0.518, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 22
+name = "Left lapel plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.156 }
+
+[[features]]
+id = 23
+name = "Left lapel outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 22 }
+
+[features.op.sketch]
+next_id = 11
+points = [
+    { id = 0, at = [-0.086, 0.523] },
+    { id = 1, at = [-0.136, 0.479] },
+    { id = 2, at = [-0.088, 0.435] },
+    { id = 3, at = [-0.116, 0.431] },
+    { id = 4, at = [-0.004, 0.261] }
+]
+entities = [
+    { kind = "line", id = 5, a = 0, b = 1, construction = false },
+    { kind = "line", id = 6, a = 1, b = 2, construction = false },
+    { kind = "line", id = 7, a = 2, b = 3, construction = false },
+    { kind = "line", id = 8, a = 3, b = 4, construction = false },
+    { kind = "line", id = 9, a = 4, b = 0, construction = false }
+]
+regions = [{ id = 10, hint = [-0.086, 0.4258], bounds = [{ entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }] }]
+
+[[features]]
+id = 24
+name = "Left lapel"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.016 }
+profile = { from = "regions", sketch = 23, regions = [10] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 25
+name = "Left neckline"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.270416, 0.012, 0.009] }
+placement = { origin = [-0.0405, 0.394, -0.158], rotation = [0.0, 0.0, -1.266588] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Left Front edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.1836, 0.016, 0.01] }
+placement = { origin = [-0.155, 0.0315, -0.145], rotation = [0.0, 0.0, 2.893972] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Left Front point"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084315, 0.016, 0.01] }
+placement = { origin = [-0.035, 0.0325, -0.145], rotation = [0.0, 0.0, 0.591292] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Left Rear edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.1836, 0.016, 0.01] }
+placement = { origin = [-0.155, 0.0315, 0.145], rotation = [0.0, 0.0, 2.893972] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 29
+name = "Left Rear point"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084315, 0.016, 0.01] }
+placement = { origin = [-0.035, 0.0325, 0.145], rotation = [0.0, 0.0, 0.591292] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 30
+name = "Left cinch 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.034, 0.249] }
+placement = { origin = [-0.257, 0.087, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 31
+name = "Left buckle 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016, 0.043, 0.059] }
+placement = { origin = [-0.271, 0.087, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Left buckle inset 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.024, 0.04] }
+placement = { origin = [-0.28, 0.087, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Left cinch 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.034, 0.249] }
+placement = { origin = [-0.257, 0.223, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 34
+name = "Left buckle 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016, 0.043, 0.059] }
+placement = { origin = [-0.271, 0.223, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Left buckle inset 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.024, 0.04] }
+placement = { origin = [-0.28, 0.223, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Left shoulder guard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.198, 0.057, 0.316] }
+placement = { origin = [-0.205, 0.539, 0.0], rotation = [0.0, 0.0, 0.18] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 37
+name = "Left shoulder flange"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.042, 0.105, 0.314] }
+placement = { origin = [-0.294, 0.486, 0.0], rotation = [0.0, 0.0, -0.18] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 38
+name = "Left upper arm plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.028, 0.082, 0.268] }
+placement = { origin = [-0.317, 0.459, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Left shoulder stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.012, height = 0.01 }
+placement = { origin = [-0.234, 0.535, -0.16], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 40
+name = "Left shoulder stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.012, height = 0.01 }
+placement = { origin = [-0.234, 0.535, 0.16], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 41
+name = "Right ribs"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.22, 0.214] }
+placement = { origin = [0.2275, 0.156, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 42
+name = "Right side panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.184, 0.226] }
+placement = { origin = [0.242, 0.157, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 43
+name = "Right shoulder"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.126, 0.032, 0.218] }
+placement = { origin = [0.147, 0.499, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 44
+name = "Right shoulder binding"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.136, 0.014, 0.292] }
+placement = { origin = [0.147, 0.518, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 45
+name = "Right lapel plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.156 }
+
+[[features]]
+id = 46
+name = "Right lapel outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 45 }
+
+[features.op.sketch]
+next_id = 11
+points = [
+    { id = 0, at = [0.004, 0.261] },
+    { id = 1, at = [0.116, 0.431] },
+    { id = 2, at = [0.088, 0.435] },
+    { id = 3, at = [0.136, 0.479] },
+    { id = 4, at = [0.086, 0.523] }
+]
+entities = [
+    { kind = "line", id = 5, a = 0, b = 1, construction = false },
+    { kind = "line", id = 6, a = 1, b = 2, construction = false },
+    { kind = "line", id = 7, a = 2, b = 3, construction = false },
+    { kind = "line", id = 8, a = 3, b = 4, construction = false },
+    { kind = "line", id = 9, a = 4, b = 0, construction = false }
+]
+regions = [{ id = 10, hint = [0.086, 0.4258], bounds = [{ entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }] }]
+
+[[features]]
+id = 47
+name = "Right lapel"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.016 }
+profile = { from = "regions", sketch = 46, regions = [10] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 48
+name = "Right neckline"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.270416, 0.012, 0.009] }
+placement = { origin = [0.0405, 0.394, -0.158], rotation = [0.0, 0.0, -1.875005] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 49
+name = "Right Front edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.1836, 0.016, 0.01] }
+placement = { origin = [0.155, 0.0315, -0.145], rotation = [0.0, 0.0, 0.247621] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 50
+name = "Right Front point"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084315, 0.016, 0.01] }
+placement = { origin = [0.035, 0.0325, -0.145], rotation = [0.0, 0.0, 2.550301] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 51
+name = "Right Rear edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.1836, 0.016, 0.01] }
+placement = { origin = [0.155, 0.0315, 0.145], rotation = [0.0, 0.0, 0.247621] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 52
+name = "Right Rear point"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084315, 0.016, 0.01] }
+placement = { origin = [0.035, 0.0325, 0.145], rotation = [0.0, 0.0, 2.550301] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 53
+name = "Right cinch 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.034, 0.249] }
+placement = { origin = [0.257, 0.087, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 54
+name = "Right buckle 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016, 0.043, 0.059] }
+placement = { origin = [0.271, 0.087, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 55
+name = "Right buckle inset 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.024, 0.04] }
+placement = { origin = [0.28, 0.087, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 56
+name = "Right cinch 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.034, 0.249] }
+placement = { origin = [0.257, 0.223, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 57
+name = "Right buckle 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.016, 0.043, 0.059] }
+placement = { origin = [0.271, 0.223, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 58
+name = "Right buckle inset 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.009, 0.024, 0.04] }
+placement = { origin = [0.28, 0.223, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 59
+name = "Right shoulder guard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.198, 0.057, 0.316] }
+placement = { origin = [0.205, 0.539, 0.0], rotation = [0.0, 0.0, -0.18] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 60
+name = "Right shoulder flange"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.042, 0.105, 0.314] }
+placement = { origin = [0.294, 0.486, 0.0], rotation = [0.0, 0.0, 0.18] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 61
+name = "Right upper arm plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.028, 0.082, 0.268] }
+placement = { origin = [0.317, 0.459, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 62
+name = "Right shoulder stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.012, height = 0.01 }
+placement = { origin = [0.234, 0.535, -0.16], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 63
+name = "Right shoulder stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.012, height = 0.01 }
+placement = { origin = [0.234, 0.535, 0.16], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 64
+name = "Front leather plate backing"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.366, 0.265, 0.028] }
+placement = { origin = [0.0, 0.217, -0.153], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 65
+name = "Front plate 1 plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.173 }
+
+[[features]]
+id = 66
+name = "Front plate 1 outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 65 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.208, 0.097] },
+    { id = 1, at = [-0.184, 0.077] },
+    { id = 2, at = [0.184, 0.077] },
+    { id = 3, at = [0.208, 0.097] },
+    { id = 4, at = [0.208, 0.129] },
+    { id = 5, at = [0.185, 0.146] },
+    { id = 6, at = [-0.185, 0.146] },
+    { id = 7, at = [-0.208, 0.129] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.11225], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 67
+name = "Front plate 1"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.032 }
+profile = { from = "regions", sketch = 66, regions = [16] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 68
+name = "Front rolled lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.364, 0.013, 0.009] }
+placement = { origin = [0.0, 0.083, -0.173], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 69
+name = "Front rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [-0.175, 0.11564, -0.177], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 70
+name = "Front rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [0.175, 0.11564, -0.177], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 71
+name = "Front plate 2 plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.179 }
+
+[[features]]
+id = 72
+name = "Front plate 2 outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 71 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.225, 0.181] },
+    { id = 1, at = [-0.201, 0.161] },
+    { id = 2, at = [0.201, 0.161] },
+    { id = 3, at = [0.225, 0.181] },
+    { id = 4, at = [0.225, 0.226] },
+    { id = 5, at = [0.202, 0.243] },
+    { id = 6, at = [-0.202, 0.243] },
+    { id = 7, at = [-0.225, 0.226] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.20275], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 73
+name = "Front plate 2"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.032 }
+profile = { from = "regions", sketch = 72, regions = [16] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 74
+name = "Front rolled lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.398, 0.013, 0.009] }
+placement = { origin = [0.0, 0.167, -0.179], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 75
+name = "Front rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [-0.192, 0.20692, -0.183], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 76
+name = "Front rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [0.192, 0.20692, -0.183], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 77
+name = "Front plate 3 plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.185 }
+
+[[features]]
+id = 78
+name = "Front plate 3 outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 77 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.215, 0.276] },
+    { id = 1, at = [-0.191, 0.256] },
+    { id = 2, at = [0.191, 0.256] },
+    { id = 3, at = [0.215, 0.276] },
+    { id = 4, at = [0.215, 0.347] },
+    { id = 5, at = [0.192, 0.364] },
+    { id = 6, at = [-0.192, 0.364] },
+    { id = 7, at = [-0.215, 0.347] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.31075], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 79
+name = "Front plate 3"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.032 }
+profile = { from = "regions", sketch = 78, regions = [16] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 80
+name = "Front rolled lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.378, 0.013, 0.009] }
+placement = { origin = [0.0, 0.262, -0.185], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 81
+name = "Front rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [-0.182, 0.31648, -0.189], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 82
+name = "Front rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [0.182, 0.31648, -0.189], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 83
+name = "Rear leather plate backing"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.366, 0.265, 0.028] }
+placement = { origin = [0.0, 0.217, 0.153], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 84
+name = "Rear plate 1 plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.141 }
+
+[[features]]
+id = 85
+name = "Rear plate 1 outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 84 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.208, 0.097] },
+    { id = 1, at = [-0.184, 0.077] },
+    { id = 2, at = [0.184, 0.077] },
+    { id = 3, at = [0.208, 0.097] },
+    { id = 4, at = [0.208, 0.129] },
+    { id = 5, at = [0.185, 0.146] },
+    { id = 6, at = [-0.185, 0.146] },
+    { id = 7, at = [-0.208, 0.129] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.11225], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 86
+name = "Rear plate 1"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.032 }
+profile = { from = "regions", sketch = 85, regions = [16] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 87
+name = "Rear rolled lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.364, 0.013, 0.009] }
+placement = { origin = [0.0, 0.083, 0.173], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 88
+name = "Rear rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [-0.175, 0.11564, 0.177], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 89
+name = "Rear rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [0.175, 0.11564, 0.177], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 90
+name = "Rear plate 2 plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.147 }
+
+[[features]]
+id = 91
+name = "Rear plate 2 outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 90 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.225, 0.181] },
+    { id = 1, at = [-0.201, 0.161] },
+    { id = 2, at = [0.201, 0.161] },
+    { id = 3, at = [0.225, 0.181] },
+    { id = 4, at = [0.225, 0.226] },
+    { id = 5, at = [0.202, 0.243] },
+    { id = 6, at = [-0.202, 0.243] },
+    { id = 7, at = [-0.225, 0.226] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.20275], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 92
+name = "Rear plate 2"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.032 }
+profile = { from = "regions", sketch = 91, regions = [16] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 93
+name = "Rear rolled lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.398, 0.013, 0.009] }
+placement = { origin = [0.0, 0.167, 0.179], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 94
+name = "Rear rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [-0.192, 0.20692, 0.183], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 95
+name = "Rear rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [0.192, 0.20692, 0.183], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 96
+name = "Rear plate 3 plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.153 }
+
+[[features]]
+id = 97
+name = "Rear plate 3 outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 96 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.215, 0.276] },
+    { id = 1, at = [-0.191, 0.256] },
+    { id = 2, at = [0.191, 0.256] },
+    { id = 3, at = [0.215, 0.276] },
+    { id = 4, at = [0.215, 0.347] },
+    { id = 5, at = [0.192, 0.364] },
+    { id = 6, at = [-0.192, 0.364] },
+    { id = 7, at = [-0.215, 0.347] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.31075], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 98
+name = "Rear plate 3"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.032 }
+profile = { from = "regions", sketch = 97, regions = [16] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 99
+name = "Rear rolled lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.378, 0.013, 0.009] }
+placement = { origin = [0.0, 0.262, 0.185], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 8, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 100
+name = "Rear rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [-0.182, 0.31648, 0.189], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 101
+name = "Rear rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.011, height = 0.012 }
+placement = { origin = [0.182, 0.31648, 0.189], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 102
+name = "Sheriff star plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.198 }
+
+[[features]]
+id = 103
+name = "Sheriff star outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 102 }
+
+[features.op.sketch]
+next_id = 25
+points = [
+    { id = 0, at = [0.0, 0.395] },
+    { id = 1, at = [-0.02296, 0.352768] },
+    { id = 2, at = [-0.071014, 0.354] },
+    { id = 3, at = [-0.04592, 0.313] },
+    { id = 4, at = [-0.071014, 0.272] },
+    { id = 5, at = [-0.02296, 0.273232] },
+    { id = 6, at = [-0.0, 0.231] },
+    { id = 7, at = [0.02296, 0.273232] },
+    { id = 8, at = [0.071014, 0.272] },
+    { id = 9, at = [0.04592, 0.313] },
+    { id = 10, at = [0.071014, 0.354] },
+    { id = 11, at = [0.02296, 0.352768] }
+]
+entities = [
+    { kind = "line", id = 12, a = 0, b = 1, construction = false },
+    { kind = "line", id = 13, a = 1, b = 2, construction = false },
+    { kind = "line", id = 14, a = 2, b = 3, construction = false },
+    { kind = "line", id = 15, a = 3, b = 4, construction = false },
+    { kind = "line", id = 16, a = 4, b = 5, construction = false },
+    { kind = "line", id = 17, a = 5, b = 6, construction = false },
+    { kind = "line", id = 18, a = 6, b = 7, construction = false },
+    { kind = "line", id = 19, a = 7, b = 8, construction = false },
+    { kind = "line", id = 20, a = 8, b = 9, construction = false },
+    { kind = "line", id = 21, a = 9, b = 10, construction = false },
+    { kind = "line", id = 22, a = 10, b = 11, construction = false },
+    { kind = "line", id = 23, a = 11, b = 0, construction = false }
+]
+regions = [{ id = 24, hint = [-0.0, 0.313], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 104
+name = "Sheriff star"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.01558 }
+profile = { from = "regions", sketch = 103, regions = [24] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 105
+name = "Enamel center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.03526, height = 0.005986 }
+placement = { origin = [0.0, 0.313, -0.197508], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 106
+name = "Gilt inset plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.20456 }
+
+[[features]]
+id = 107
+name = "Gilt inset outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 106 }
+
+[features.op.sketch]
+next_id = 21
+points = [
+    { id = 0, at = [0.0, 0.34006] },
+    { id = 1, at = [-0.007635, 0.323508] },
+    { id = 2, at = [-0.025736, 0.321362] },
+    { id = 3, at = [-0.012353, 0.308986] },
+    { id = 4, at = [-0.015905, 0.291108] },
+    { id = 5, at = [-0.0, 0.300011] },
+    { id = 6, at = [0.015905, 0.291108] },
+    { id = 7, at = [0.012353, 0.308986] },
+    { id = 8, at = [0.025736, 0.321362] },
+    { id = 9, at = [0.007635, 0.323508] }
+]
+entities = [
+    { kind = "line", id = 10, a = 0, b = 1, construction = false },
+    { kind = "line", id = 11, a = 1, b = 2, construction = false },
+    { kind = "line", id = 12, a = 2, b = 3, construction = false },
+    { kind = "line", id = 13, a = 3, b = 4, construction = false },
+    { kind = "line", id = 14, a = 4, b = 5, construction = false },
+    { kind = "line", id = 15, a = 5, b = 6, construction = false },
+    { kind = "line", id = 16, a = 6, b = 7, construction = false },
+    { kind = "line", id = 17, a = 7, b = 8, construction = false },
+    { kind = "line", id = 18, a = 8, b = 9, construction = false },
+    { kind = "line", id = 19, a = 9, b = 0, construction = false }
+]
+regions = [{ id = 20, hint = [-0.0, 0.313], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 108
+name = "Gilt inset"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.005084 }
+profile = { from = "regions", sketch = 107, regions = [20] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 109
+name = "Side guard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02, 0.083, 0.204] }
+placement = { origin = [-0.256, 0.155, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 110
+name = "Side guard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.02, 0.083, 0.204] }
+placement = { origin = [0.256, 0.155, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 7, tint = [1.0, 1.0, 1.0] }
+
+[hold]
+grip = [
+    0.0,
+    0.0,
+    0.0,
+]
+grip_rotation = [
+    -0.8054,
+    0.9568,
+    -1.279,
+]
+support = [
+    0.0,
+    0.0,
+    -0.07,
+]
+support_rotation = [
+    -1.374,
+    0.3441,
+    -1.2572,
+]
+two_handed = true
+carry = [
+    0.05,
+    -0.14,
+    -0.22,
+]
+carry_rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[viewmodel]
+across = [
+    0.35,
+    -0.71,
+]
+depth = 0.3
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[pickup]
+kind = "armor"
+style = "tf2"
+amount = 1.0
+respawn = 10.0
+
+[stand_in]
+shown = false
+class = "mercenary"
+at = [
+    0.0,
+    -1.27,
+    0.0,
+]
+yaw = 0.0

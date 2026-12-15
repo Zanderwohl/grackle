@@ -1,0 +1,690 @@
+name_key = "prop.names.health_pack_small"
+archetype = "pickup"
+next_id = 43
+
+[[features]]
+id = 0
+name = "Pickup trigger"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["trigger"]
+
+[features.op.shape]
+kind = "box"
+size = [
+    1.0,
+    0.66,
+    1.0,
+]
+
+[features.op.placement]
+origin = [
+    0.0,
+    0.33,
+    0.0,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[[features]]
+id = 1
+name = "Amber glass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.55, 0.263, 0.082]
+finish = { metallic = 0.0, roughness = 0.19, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Umber"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.283, 0.14, 0.071]
+finish = { metallic = 0.0, roughness = 0.55, reflectance = 0.4 }
+
+[[features]]
+id = 3
+name = "Black enamel"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.116, 0.092, 0.077]
+finish = { metallic = 0.0, roughness = 0.28, reflectance = 0.4 }
+
+[[features]]
+id = 4
+name = "Antique brass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.94, 0.673, 0.291]
+finish = { metallic = 0.47, roughness = 0.34, reflectance = 0.4 }
+
+[[features]]
+id = 5
+name = "Green ink"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.037, 0.453, 0.212]
+finish = { metallic = 0.0, roughness = 0.55, reflectance = 0.4 }
+
+[[features]]
+id = 6
+name = "Cream paper"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 0.909, 0.703]
+finish = { metallic = 0.0, roughness = 0.83, reflectance = 0.4 }
+
+[[features]]
+id = 7
+name = "Cure-all level 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.0, from = { origin = "xz" } }
+
+[[features]]
+id = 8
+name = "Cure-all outline 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 7 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.051533, -0.03652] },
+    { id = 1, at = [0.051533, -0.03652] },
+    { id = 2, at = [0.06468, -0.023373] },
+    { id = 3, at = [0.06468, 0.023373] },
+    { id = 4, at = [0.051533, 0.03652] },
+    { id = 5, at = [-0.051533, 0.03652] },
+    { id = 6, at = [-0.06468, 0.023373] },
+    { id = 7, at = [-0.06468, -0.023373] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 9
+name = "Cure-all level 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.01225, from = { origin = "xz" } }
+
+[[features]]
+id = 10
+name = "Cure-all outline 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 9 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.05856, -0.0415] },
+    { id = 1, at = [0.05856, -0.0415] },
+    { id = 2, at = [0.0735, -0.02656] },
+    { id = 3, at = [0.0735, 0.02656] },
+    { id = 4, at = [0.05856, 0.0415] },
+    { id = 5, at = [-0.05856, 0.0415] },
+    { id = 6, at = [-0.0735, 0.02656] },
+    { id = 7, at = [-0.0735, -0.02656] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 11
+name = "Cure-all level 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.1862, from = { origin = "xz" } }
+
+[[features]]
+id = 12
+name = "Cure-all outline 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 11 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.05856, -0.0415] },
+    { id = 1, at = [0.05856, -0.0415] },
+    { id = 2, at = [0.0735, -0.02656] },
+    { id = 3, at = [0.0735, 0.02656] },
+    { id = 4, at = [0.05856, 0.0415] },
+    { id = 5, at = [-0.05856, 0.0415] },
+    { id = 6, at = [-0.0735, 0.02656] },
+    { id = 7, at = [-0.0735, -0.02656] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 13
+name = "Cure-all level 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.2009, from = { origin = "xz" } }
+
+[[features]]
+id = 14
+name = "Cure-all outline 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 13 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.055046, -0.03901] },
+    { id = 1, at = [0.055046, -0.03901] },
+    { id = 2, at = [0.06909, -0.024966] },
+    { id = 3, at = [0.06909, 0.024966] },
+    { id = 4, at = [0.055046, 0.03901] },
+    { id = 5, at = [-0.055046, 0.03901] },
+    { id = 6, at = [-0.06909, 0.024966] },
+    { id = 7, at = [-0.06909, -0.024966] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 15
+name = "Cure-all level 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.22295, from = { origin = "xz" } }
+
+[[features]]
+id = 16
+name = "Cure-all outline 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 15 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.030451, -0.02158] },
+    { id = 1, at = [0.030451, -0.02158] },
+    { id = 2, at = [0.03822, -0.013811] },
+    { id = 3, at = [0.03822, 0.013811] },
+    { id = 4, at = [0.030451, 0.02158] },
+    { id = 5, at = [-0.030451, 0.02158] },
+    { id = 6, at = [-0.03822, 0.013811] },
+    { id = 7, at = [-0.03822, -0.013811] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 17
+name = "Cure-all level 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.2303, from = { origin = "xz" } }
+
+[[features]]
+id = 18
+name = "Cure-all outline 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 17 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.024595, -0.01743] },
+    { id = 1, at = [0.024595, -0.01743] },
+    { id = 2, at = [0.03087, -0.011155] },
+    { id = 3, at = [0.03087, 0.011155] },
+    { id = 4, at = [0.024595, 0.01743] },
+    { id = 5, at = [-0.024595, 0.01743] },
+    { id = 6, at = [-0.03087, 0.011155] },
+    { id = 7, at = [-0.03087, -0.011155] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 19
+name = "Cure-all level 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.245, from = { origin = "xz" } }
+
+[[features]]
+id = 20
+name = "Cure-all outline 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 19 }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [-0.024595, -0.01743] },
+    { id = 1, at = [0.024595, -0.01743] },
+    { id = 2, at = [0.03087, -0.011155] },
+    { id = 3, at = [0.03087, 0.011155] },
+    { id = 4, at = [0.024595, 0.01743] },
+    { id = 5, at = [-0.024595, 0.01743] },
+    { id = 6, at = [-0.03087, 0.011155] },
+    { id = 7, at = [-0.03087, -0.011155] }
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false }
+]
+regions = [{ id = 16, hint = [0.0, 0.0], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 21
+name = "Cure-all"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 8, region = 16 }, { sketch = 10, region = 16 }, { sketch = 12, region = 16 }, { sketch = 14, region = 16 }, { sketch = 16, region = 16 }, { sketch = 18, region = 16 }, { sketch = 20, region = 16 }]
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 22
+name = "Cure-all neck"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.030576, height = 0.03822 }
+placement = { origin = [0.0, 0.251615, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 23
+name = "Cure-all lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.03675, height = 0.0098 }
+placement = { origin = [0.0, 0.26656, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 24
+name = "Cure-all stopper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.040572, height = 0.025725 }
+placement = { origin = [0.0, 0.283955, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 25
+name = "Cure-all stopper rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.042189, height = 0.00539 }
+placement = { origin = [0.0, 0.277585, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Cap seal"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 12, radius = 0.030576, height = 0.003 }
+placement = { origin = [0.0, 0.29694, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Cure-all front border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.120099, 0.14406, 0.004] }
+placement = { origin = [0.0, 0.10241, -0.0425], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Cure-all front paper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.111426, 0.13506, 0.003] }
+placement = { origin = [0.0, 0.10241, -0.0455], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 29
+name = "Cure-all front cross upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.025872, 0.08085, 0.004] }
+placement = { origin = [0.0, 0.10241, -0.0485], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 30
+name = "Cure-all front cross bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.08085, 0.025872, 0.0045] }
+placement = { origin = [0.0, 0.10241, -0.0485], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 31
+name = "Cure-all front rule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.090993, 0.003, 0.002] }
+placement = { origin = [0.0, 0.051989, -0.0475], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Cure-all front flourish"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04263, 0.005, 0.002] }
+placement = { origin = [0.0, 0.045074, -0.0475], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Cure-all front rule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.090993, 0.003, 0.002] }
+placement = { origin = [0.0, 0.152831, -0.0475], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 34
+name = "Cure-all front flourish"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04263, 0.005, 0.002] }
+placement = { origin = [0.0, 0.159746, -0.0475], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Cure-all back border"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.120099, 0.14406, 0.004] }
+placement = { origin = [0.0, 0.10241, 0.0425], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Cure-all back paper"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.111426, 0.13506, 0.003] }
+placement = { origin = [0.0, 0.10241, 0.0455], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 6, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 37
+name = "Cure-all back cross upright"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.025872, 0.08085, 0.004] }
+placement = { origin = [0.0, 0.10241, 0.0485], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 38
+name = "Cure-all back cross bar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.08085, 0.025872, 0.0045] }
+placement = { origin = [0.0, 0.10241, 0.0485], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 5, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Cure-all back rule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.090993, 0.003, 0.002] }
+placement = { origin = [0.0, 0.051989, 0.0475], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 40
+name = "Cure-all back flourish"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04263, 0.005, 0.002] }
+placement = { origin = [0.0, 0.045074, 0.0475], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 41
+name = "Cure-all back rule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.090993, 0.003, 0.002] }
+placement = { origin = [0.0, 0.152831, 0.0475], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 42
+name = "Cure-all back flourish"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04263, 0.005, 0.002] }
+placement = { origin = [0.0, 0.159746, 0.0475], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[hold]
+grip = [
+    0.0,
+    0.0,
+    0.0,
+]
+grip_rotation = [
+    -0.8054,
+    0.9568,
+    -1.279,
+]
+support = [
+    0.0,
+    0.0,
+    -0.07,
+]
+support_rotation = [
+    -1.374,
+    0.3441,
+    -1.2572,
+]
+two_handed = true
+carry = [
+    0.05,
+    -0.14,
+    -0.22,
+]
+carry_rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[viewmodel]
+across = [
+    0.35,
+    -0.71,
+]
+depth = 0.3
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[pickup]
+kind = "health"
+style = "tf2"
+amount = 0.25
+respawn = 10.0

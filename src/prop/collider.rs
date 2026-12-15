@@ -135,16 +135,19 @@ pub enum ColliderRole {
     Ignites,
     /// Kills a body touching it outright.
     Kills,
+    /// Restores health and ammunition once per visit to this prop.
+    Resupply,
 }
 
 impl ColliderRole {
-    pub const ALL: [ColliderRole; 6] = [
+    pub const ALL: [ColliderRole; 7] = [
         ColliderRole::Trigger,
         ColliderRole::Shots,
         ColliderRole::Solid,
         ColliderRole::Hurts,
         ColliderRole::Ignites,
         ColliderRole::Kills,
+        ColliderRole::Resupply,
     ];
 
     /// Its place in [`ColliderRole::ALL`].
@@ -159,6 +162,7 @@ impl ColliderRole {
             ColliderRole::Solid => get!("prop.collider.roles.solid"),
             ColliderRole::Hurts => get!("prop.collider.roles.hurts"),
             ColliderRole::Ignites => get!("prop.collider.roles.ignites"),
+            ColliderRole::Resupply => get!("prop.collider.roles.resupply"),
             ColliderRole::Kills => get!("prop.collider.roles.kills"),
         }
     }
@@ -219,6 +223,7 @@ impl Collider {
             ColliderRole::Kills,
             ColliderRole::Ignites,
             ColliderRole::Hurts,
+            ColliderRole::Resupply,
             ColliderRole::Solid,
             ColliderRole::Shots,
             ColliderRole::Trigger,
@@ -227,6 +232,7 @@ impl Collider {
             Some(ColliderRole::Kills) => Color::srgb(0.95, 0.15, 0.2),
             Some(ColliderRole::Ignites) => Color::srgb(1.0, 0.8, 0.1),
             Some(ColliderRole::Hurts) => Color::srgb(0.85, 0.3, 0.75),
+            Some(ColliderRole::Resupply) => Color::srgb(0.1, 0.95, 0.85),
             Some(ColliderRole::Solid) => Color::srgb(1.0, 0.55, 0.1),
             Some(ColliderRole::Shots) => Color::srgb(0.35, 0.6, 1.0),
             Some(ColliderRole::Trigger) => Color::srgb(0.3, 0.9, 0.5),

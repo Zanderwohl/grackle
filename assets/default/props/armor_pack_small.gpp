@@ -1,0 +1,702 @@
+name_key = "prop.names.armor_pack_small"
+archetype = "pickup"
+next_id = 44
+
+[[features]]
+id = 0
+name = "Pickup trigger"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["trigger"]
+
+[features.op.shape]
+kind = "box"
+size = [
+    1.0,
+    0.66,
+    1.0,
+]
+
+[features.op.placement]
+origin = [
+    0.0,
+    0.33,
+    0.0,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[[features]]
+id = 1
+name = "Sheriff brass"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 0.692, 0.217]
+finish = { metallic = 0.46, roughness = 0.33, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Burnished gold"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [1.0, 0.843, 0.434]
+finish = { metallic = 0.33, roughness = 0.28, reflectance = 0.4 }
+
+[[features]]
+id = 3
+name = "Midnight enamel"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.079, 0.184, 0.271]
+finish = { metallic = 0.13, roughness = 0.32, reflectance = 0.4 }
+
+[[features]]
+id = 4
+name = "Antique edge"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.644, 0.331, 0.092]
+finish = { metallic = 0.43, roughness = 0.39, reflectance = 0.4 }
+
+[[features]]
+id = 5
+name = "Six point badge plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.018 }
+
+[[features]]
+id = 6
+name = "Six point badge outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 5 }
+
+[features.op.sketch]
+next_id = 25
+points = [
+    { id = 0, at = [0.0, 0.309] },
+    { id = 1, at = [-0.04144, 0.232776] },
+    { id = 2, at = [-0.128172, 0.235] },
+    { id = 3, at = [-0.08288, 0.161] },
+    { id = 4, at = [-0.128172, 0.087] },
+    { id = 5, at = [-0.04144, 0.089224] },
+    { id = 6, at = [-0.0, 0.013] },
+    { id = 7, at = [0.04144, 0.089224] },
+    { id = 8, at = [0.128172, 0.087] },
+    { id = 9, at = [0.08288, 0.161] },
+    { id = 10, at = [0.128172, 0.235] },
+    { id = 11, at = [0.04144, 0.232776] }
+]
+entities = [
+    { kind = "line", id = 12, a = 0, b = 1, construction = false },
+    { kind = "line", id = 13, a = 1, b = 2, construction = false },
+    { kind = "line", id = 14, a = 2, b = 3, construction = false },
+    { kind = "line", id = 15, a = 3, b = 4, construction = false },
+    { kind = "line", id = 16, a = 4, b = 5, construction = false },
+    { kind = "line", id = 17, a = 5, b = 6, construction = false },
+    { kind = "line", id = 18, a = 6, b = 7, construction = false },
+    { kind = "line", id = 19, a = 7, b = 8, construction = false },
+    { kind = "line", id = 20, a = 8, b = 9, construction = false },
+    { kind = "line", id = 21, a = 9, b = 10, construction = false },
+    { kind = "line", id = 22, a = 10, b = 11, construction = false },
+    { kind = "line", id = 23, a = 11, b = 0, construction = false }
+]
+regions = [{ id = 24, hint = [-0.0, 0.161], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 7
+name = "Six point badge"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.036 }
+profile = { from = "regions", sketch = 6, regions = [24] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 8
+name = "Finial 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 10, rings = 6, radius = 0.017 }
+placement = { origin = [0.0, 0.309, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 9
+name = "Finial 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 10, rings = 6, radius = 0.017 }
+placement = { origin = [-0.128172, 0.235, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 10
+name = "Finial 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 10, rings = 6, radius = 0.017 }
+placement = { origin = [-0.128172, 0.087, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 11
+name = "Finial 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 10, rings = 6, radius = 0.017 }
+placement = { origin = [-0.0, 0.013, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 12
+name = "Finial 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 10, rings = 6, radius = 0.017 }
+placement = { origin = [0.128172, 0.087, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 13
+name = "Finial 6"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "sphere", sides = 10, rings = 6, radius = 0.017 }
+placement = { origin = [0.128172, 0.235, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 14
+name = "Front raised border plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.0235 }
+
+[[features]]
+id = 15
+name = "Front raised border outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 14 }
+
+[features.op.sketch]
+next_id = 25
+points = [
+    { id = 0, at = [0.0, 0.29] },
+    { id = 1, at = [-0.036765, 0.224679] },
+    { id = 2, at = [-0.111717, 0.2255] },
+    { id = 3, at = [-0.07353, 0.161] },
+    { id = 4, at = [-0.111717, 0.0965] },
+    { id = 5, at = [-0.036765, 0.097321] },
+    { id = 6, at = [-0.0, 0.032] },
+    { id = 7, at = [0.036765, 0.097321] },
+    { id = 8, at = [0.111717, 0.0965] },
+    { id = 9, at = [0.07353, 0.161] },
+    { id = 10, at = [0.111717, 0.2255] },
+    { id = 11, at = [0.036765, 0.224679] }
+]
+entities = [
+    { kind = "line", id = 12, a = 0, b = 1, construction = false },
+    { kind = "line", id = 13, a = 1, b = 2, construction = false },
+    { kind = "line", id = 14, a = 2, b = 3, construction = false },
+    { kind = "line", id = 15, a = 3, b = 4, construction = false },
+    { kind = "line", id = 16, a = 4, b = 5, construction = false },
+    { kind = "line", id = 17, a = 5, b = 6, construction = false },
+    { kind = "line", id = 18, a = 6, b = 7, construction = false },
+    { kind = "line", id = 19, a = 7, b = 8, construction = false },
+    { kind = "line", id = 20, a = 8, b = 9, construction = false },
+    { kind = "line", id = 21, a = 9, b = 10, construction = false },
+    { kind = "line", id = 22, a = 10, b = 11, construction = false },
+    { kind = "line", id = 23, a = 11, b = 0, construction = false }
+]
+regions = [{ id = 24, hint = [-0.0, 0.161], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 16
+name = "Front raised border"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.007 }
+profile = { from = "regions", sketch = 15, regions = [24] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 17
+name = "Front bezel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.078, height = 0.009 }
+placement = { origin = [0.0, 0.161, -0.026], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 18
+name = "Front gold rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.071, height = 0.007 }
+placement = { origin = [0.0, 0.161, -0.032], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 19
+name = "Front enamel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.061, height = 0.006 }
+placement = { origin = [0.0, 0.161, -0.037], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 20
+name = "Front marshal star plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.049 }
+
+[[features]]
+id = 21
+name = "Front marshal star outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 20 }
+
+[features.op.sketch]
+next_id = 21
+points = [
+    { id = 0, at = [0.0, 0.213] },
+    { id = 1, at = [-0.013907, 0.180141] },
+    { id = 2, at = [-0.049455, 0.177069] },
+    { id = 3, at = [-0.022502, 0.153689] },
+    { id = 4, at = [-0.030565, 0.118931] },
+    { id = 5, at = [-0.0, 0.13734] },
+    { id = 6, at = [0.030565, 0.118931] },
+    { id = 7, at = [0.022502, 0.153689] },
+    { id = 8, at = [0.049455, 0.177069] },
+    { id = 9, at = [0.013907, 0.180141] }
+]
+entities = [
+    { kind = "line", id = 10, a = 0, b = 1, construction = false },
+    { kind = "line", id = 11, a = 1, b = 2, construction = false },
+    { kind = "line", id = 12, a = 2, b = 3, construction = false },
+    { kind = "line", id = 13, a = 3, b = 4, construction = false },
+    { kind = "line", id = 14, a = 4, b = 5, construction = false },
+    { kind = "line", id = 15, a = 5, b = 6, construction = false },
+    { kind = "line", id = 16, a = 6, b = 7, construction = false },
+    { kind = "line", id = 17, a = 7, b = 8, construction = false },
+    { kind = "line", id = 18, a = 8, b = 9, construction = false },
+    { kind = "line", id = 19, a = 9, b = 0, construction = false }
+]
+regions = [{ id = 20, hint = [-0.0, 0.161], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 22
+name = "Front marshal star"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.01 }
+profile = { from = "regions", sketch = 21, regions = [20] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 23
+name = "Front engraving 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [0.0, 0.26, -0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 24
+name = "Front engraving 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [-0.085737, 0.2105, -0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 25
+name = "Front engraving 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [-0.085737, 0.1115, -0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Front engraving 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [-0.0, 0.062, -0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Front engraving 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [0.085737, 0.1115, -0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Front engraving 6"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [0.085737, 0.2105, -0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 29
+name = "Back raised border plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.0165 }
+
+[[features]]
+id = 30
+name = "Back raised border outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 29 }
+
+[features.op.sketch]
+next_id = 25
+points = [
+    { id = 0, at = [0.0, 0.29] },
+    { id = 1, at = [-0.036765, 0.224679] },
+    { id = 2, at = [-0.111717, 0.2255] },
+    { id = 3, at = [-0.07353, 0.161] },
+    { id = 4, at = [-0.111717, 0.0965] },
+    { id = 5, at = [-0.036765, 0.097321] },
+    { id = 6, at = [-0.0, 0.032] },
+    { id = 7, at = [0.036765, 0.097321] },
+    { id = 8, at = [0.111717, 0.0965] },
+    { id = 9, at = [0.07353, 0.161] },
+    { id = 10, at = [0.111717, 0.2255] },
+    { id = 11, at = [0.036765, 0.224679] }
+]
+entities = [
+    { kind = "line", id = 12, a = 0, b = 1, construction = false },
+    { kind = "line", id = 13, a = 1, b = 2, construction = false },
+    { kind = "line", id = 14, a = 2, b = 3, construction = false },
+    { kind = "line", id = 15, a = 3, b = 4, construction = false },
+    { kind = "line", id = 16, a = 4, b = 5, construction = false },
+    { kind = "line", id = 17, a = 5, b = 6, construction = false },
+    { kind = "line", id = 18, a = 6, b = 7, construction = false },
+    { kind = "line", id = 19, a = 7, b = 8, construction = false },
+    { kind = "line", id = 20, a = 8, b = 9, construction = false },
+    { kind = "line", id = 21, a = 9, b = 10, construction = false },
+    { kind = "line", id = 22, a = 10, b = 11, construction = false },
+    { kind = "line", id = 23, a = 11, b = 0, construction = false }
+]
+regions = [{ id = 24, hint = [-0.0, 0.161], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 31
+name = "Back raised border"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.007 }
+profile = { from = "regions", sketch = 30, regions = [24] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Back bezel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.078, height = 0.009 }
+placement = { origin = [0.0, 0.161, 0.026], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Back gold rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.071, height = 0.007 }
+placement = { origin = [0.0, 0.161, 0.032], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 34
+name = "Back enamel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.061, height = 0.006 }
+placement = { origin = [0.0, 0.161, 0.037], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Back marshal star plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.039 }
+
+[[features]]
+id = 36
+name = "Back marshal star outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 35 }
+
+[features.op.sketch]
+next_id = 21
+points = [
+    { id = 0, at = [0.0, 0.213] },
+    { id = 1, at = [-0.013907, 0.180141] },
+    { id = 2, at = [-0.049455, 0.177069] },
+    { id = 3, at = [-0.022502, 0.153689] },
+    { id = 4, at = [-0.030565, 0.118931] },
+    { id = 5, at = [-0.0, 0.13734] },
+    { id = 6, at = [0.030565, 0.118931] },
+    { id = 7, at = [0.022502, 0.153689] },
+    { id = 8, at = [0.049455, 0.177069] },
+    { id = 9, at = [0.013907, 0.180141] }
+]
+entities = [
+    { kind = "line", id = 10, a = 0, b = 1, construction = false },
+    { kind = "line", id = 11, a = 1, b = 2, construction = false },
+    { kind = "line", id = 12, a = 2, b = 3, construction = false },
+    { kind = "line", id = 13, a = 3, b = 4, construction = false },
+    { kind = "line", id = 14, a = 4, b = 5, construction = false },
+    { kind = "line", id = 15, a = 5, b = 6, construction = false },
+    { kind = "line", id = 16, a = 6, b = 7, construction = false },
+    { kind = "line", id = 17, a = 7, b = 8, construction = false },
+    { kind = "line", id = 18, a = 8, b = 9, construction = false },
+    { kind = "line", id = 19, a = 9, b = 0, construction = false }
+]
+regions = [{ id = 20, hint = [-0.0, 0.161], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 37
+name = "Back marshal star"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.01 }
+profile = { from = "regions", sketch = 36, regions = [20] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 38
+name = "Back engraving 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [0.0, 0.26, 0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Back engraving 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [-0.085737, 0.2105, 0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 40
+name = "Back engraving 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [-0.085737, 0.1115, 0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 41
+name = "Back engraving 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [-0.0, 0.062, 0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 42
+name = "Back engraving 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [0.085737, 0.1115, 0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 43
+name = "Back engraving 6"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.006, height = 0.003 }
+placement = { origin = [0.085737, 0.2105, 0.024], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[hold]
+grip = [
+    0.0,
+    0.0,
+    0.0,
+]
+grip_rotation = [
+    -0.8054,
+    0.9568,
+    -1.279,
+]
+support = [
+    0.0,
+    0.0,
+    -0.07,
+]
+support_rotation = [
+    -1.374,
+    0.3441,
+    -1.2572,
+]
+two_handed = true
+carry = [
+    0.05,
+    -0.14,
+    -0.22,
+]
+carry_rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[viewmodel]
+across = [
+    0.35,
+    -0.71,
+]
+depth = 0.3
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[pickup]
+kind = "armor"
+style = "tf2"
+amount = 0.25
+respawn = 10.0
+
+[stand_in]
+shown = false
+class = "mercenary"
+at = [
+    0.0,
+    -1.27,
+    0.0,
+]
+yaw = 0.0
