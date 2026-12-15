@@ -1,0 +1,176 @@
+TextureGraphFile(
+    format_version: 3,
+    metadata: FileMetadata(
+        name: "barrel_cactus",
+        description: None,
+        authors: [],
+        modified: "",
+        written_by: "grackle 0.1.9",
+        tags: [
+            "maps",
+            "props",
+        ],
+    ),
+    graph: Graph(
+        layers: [
+            Layer(
+                id: 2,
+                name: "wax bloom",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 501,
+                    frequency: 3.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (3, 3, 0),
+                    fractal: Fractal(
+                        octaves: 4,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 3,
+                name: "pores",
+                kind: Noise(Noise(
+                    dims: D2,
+                    seed_offset: 502,
+                    frequency: 56.0,
+                    range: Unsigned,
+                    output: Grayscale,
+                    kernel: Value,
+                    period: (56, 56, 0),
+                    fractal: Fractal(
+                        octaves: 2,
+                        lacunarity: 2.0,
+                        gain: 0.5,
+                        mode: Standard,
+                        normalize: true,
+                    ),
+                )),
+            ),
+            Layer(
+                id: 4,
+                name: "skin ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.1,
+                            color: Const(Oklch(
+                                l: 0.39,
+                                chroma: 0.086,
+                                hue: OklabHue(148.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.55,
+                            color: Const(Oklch(
+                                l: 0.56,
+                                chroma: 0.106,
+                                hue: OklabHue(134.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 0.9,
+                            color: Const(Oklch(
+                                l: 0.69,
+                                chroma: 0.12,
+                                hue: OklabHue(114.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 5,
+                name: "skin",
+                kind: Map(Map(
+                    value: Some(2),
+                    palette: Some(4),
+                )),
+            ),
+            Layer(
+                id: 6,
+                name: "roughness ramp",
+                kind: ColorRamp(ColorRamp(
+                    stops: [
+                        ColorStop(
+                            t: 0.0,
+                            color: Const(Oklch(
+                                l: 0.75,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                        ColorStop(
+                            t: 1.0,
+                            color: Const(Oklch(
+                                l: 0.49,
+                                chroma: 0.0,
+                                hue: OklabHue(0.0),
+                                alpha: 1.0,
+                            )),
+                        ),
+                    ],
+                    space: Oklch,
+                )),
+            ),
+            Layer(
+                id: 7,
+                name: "roughness",
+                kind: Map(Map(
+                    value: Some(2),
+                    palette: Some(6),
+                )),
+            ),
+            Layer(
+                id: 8,
+                name: "normal",
+                kind: HeightToNormal(HeightToNormal(
+                    source: Some(3),
+                    strength: 0.0018,
+                )),
+            ),
+        ],
+        list_order: [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+        ],
+        canvases: {
+            "main": Canvas(
+                positions: {
+                    2: (0.0, 0.0),
+                    3: (0.0, 150.0),
+                    4: (0.0, 300.0),
+                    5: (260.0, 0.0),
+                    6: (0.0, 450.0),
+                    7: (260.0, 150.0),
+                    8: (260.0, 300.0),
+                },
+                output_pos: Some((520.0, 0.0)),
+            ),
+        },
+        output: Output(
+            color: Some(5),
+            roughness: Layer(7),
+            metallic: Const(0.0),
+            normal: Some(8),
+        ),
+        params: {},
+        next_id: 9,
+    ),
+)

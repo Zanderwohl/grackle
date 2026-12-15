@@ -39,6 +39,7 @@ const FOR_PROPS: &[&str] = &[
     "pine_gray",
     "plaster",
     "red_brick",
+    "barrel_cactus",
     "prickly_pear",
     "saguaro",
     "steel_plate",
@@ -52,6 +53,7 @@ fn main() {
     let dir = Path::new("assets/default").join(MATERIALS_DIR);
     for (name, graph) in [
         ("concrete", concrete()),
+        ("barrel_cactus", barrel_cactus()),
         ("prickly_pear", prickly_pear()),
         ("saguaro", saguaro()),
         ("steel_plate", steel_plate()),
@@ -1322,6 +1324,26 @@ fn pine(tone: Pine, seed: u32) -> Graph {
     let normal = normal_of(&mut g, height, 0.004);
     finish(g, Output {
         color: Some(color),
+        roughness: ScalarInput::Layer(roughness),
+        metallic: ScalarInput::Const(0.0),
+        normal: Some(normal),
+    })
+}
+
+/// The barrel's ribs are modeled. Keep the wax and pores seamless across the folds.
+fn barrel_cactus() -> Graph {
+    let mut g = empty();
+    let patches = g.add_unique("wax bloom", tiling_fbm(501, 3, 4)).unwrap();
+    let pores = g.add_unique("pores", tiling_fbm(502, 56, 2)).unwrap();
+    let skin = mapped(&mut g, "skin", patches, &[
+        (0.1, oklcha(0.39, 0.086, 148.0, 1.0)),
+        (0.55, oklcha(0.56, 0.106, 134.0, 1.0)),
+        (0.9, oklcha(0.69, 0.12, 114.0, 1.0)),
+    ]);
+    let roughness = scaled(&mut g, "roughness", patches, 0.75, 0.49);
+    let normal = normal_of(&mut g, pores, 0.0018);
+    finish(g, Output {
+        color: Some(skin),
         roughness: ScalarInput::Layer(roughness),
         metallic: ScalarInput::Const(0.0),
         normal: Some(normal),

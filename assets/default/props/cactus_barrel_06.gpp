@@ -1,0 +1,1106 @@
+name_key = "prop.names.cactus_barrel_06"
+archetype = "obstacle"
+next_id = 58
+
+[[features]]
+id = 0
+name = "Waxy skin"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.83, reflectance = 0.32 }
+tint = [1.0, 0.95, 0.77]
+texture = { name = "barrel_cactus", tile = 0.82 }
+
+[[features]]
+id = 1
+name = "Spines"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.83, reflectance = 0.32 }
+tint = [0.88, 0.57, 0.27]
+
+[[features]]
+id = 2
+name = "Crown wool"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.83, reflectance = 0.32 }
+tint = [1.0, 0.83, 0.43]
+
+[[features]]
+id = 3
+name = "Flower"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.83, reflectance = 0.32 }
+tint = [1.0, 0.47, 0.1]
+
+[[features]]
+id = 4
+name = "Level 0.0"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.0, from = { origin = "xz" } }
+
+[[features]]
+id = 5
+name = "Fluted section 0.0"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 4 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.36339, 0.0] },
+    { id = 1, at = [0.30362, 0.08136] },
+    { id = 2, at = [0.31471, 0.1817] },
+    { id = 3, at = [0.22227, 0.22227] },
+    { id = 4, at = [0.1817, 0.31471] },
+    { id = 5, at = [0.08136, 0.30362] },
+    { id = 6, at = [0.0, 0.36339] },
+    { id = 7, at = [-0.08136, 0.30362] },
+    { id = 8, at = [-0.1817, 0.31471] },
+    { id = 9, at = [-0.22227, 0.22227] },
+    { id = 10, at = [-0.31471, 0.1817] },
+    { id = 11, at = [-0.30362, 0.08136] },
+    { id = 12, at = [-0.36339, 0.0] },
+    { id = 13, at = [-0.30362, -0.08136] },
+    { id = 14, at = [-0.31471, -0.1817] },
+    { id = 15, at = [-0.22227, -0.22227] },
+    { id = 16, at = [-0.1817, -0.31471] },
+    { id = 17, at = [-0.08136, -0.30362] },
+    { id = 18, at = [-0.0, -0.36339] },
+    { id = 19, at = [0.08136, -0.30362] },
+    { id = 20, at = [0.1817, -0.31471] },
+    { id = 21, at = [0.22227, -0.22227] },
+    { id = 22, at = [0.31471, -0.1817] },
+    { id = 23, at = [0.30362, -0.08136] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.0], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 6
+name = "Level 0.1386"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.1386, from = { origin = "xz" } }
+
+[[features]]
+id = 7
+name = "Fluted section 0.1386"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 6 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.5251, -0.00945] },
+    { id = 1, at = [0.43873, 0.10811] },
+    { id = 2, at = [0.45475, 0.2531] },
+    { id = 3, at = [0.32117, 0.31172] },
+    { id = 4, at = [0.26255, 0.4453] },
+    { id = 5, at = [0.11756, 0.42928] },
+    { id = 6, at = [0.0, 0.51565] },
+    { id = 7, at = [-0.11756, 0.42928] },
+    { id = 8, at = [-0.26255, 0.4453] },
+    { id = 9, at = [-0.32117, 0.31172] },
+    { id = 10, at = [-0.45475, 0.2531] },
+    { id = 11, at = [-0.43873, 0.10811] },
+    { id = 12, at = [-0.5251, -0.00945] },
+    { id = 13, at = [-0.43873, -0.12701] },
+    { id = 14, at = [-0.45475, -0.272] },
+    { id = 15, at = [-0.32117, -0.33062] },
+    { id = 16, at = [-0.26255, -0.4642] },
+    { id = 17, at = [-0.11756, -0.44818] },
+    { id = 18, at = [-0.0, -0.53455] },
+    { id = 19, at = [0.11756, -0.44818] },
+    { id = 20, at = [0.26255, -0.4642] },
+    { id = 21, at = [0.32117, -0.33062] },
+    { id = 22, at = [0.45475, -0.272] },
+    { id = 23, at = [0.43873, -0.12701] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.00945], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 8
+name = "Level 0.3432"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.3432, from = { origin = "xz" } }
+
+[[features]]
+id = 9
+name = "Fluted section 0.3432"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 8 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.63784, -0.0234] },
+    { id = 1, at = [0.53293, 0.1194] },
+    { id = 2, at = [0.55239, 0.29552] },
+    { id = 3, at = [0.39013, 0.36673] },
+    { id = 4, at = [0.31892, 0.52899] },
+    { id = 5, at = [0.1428, 0.50953] },
+    { id = 6, at = [0.0, 0.61444] },
+    { id = 7, at = [-0.1428, 0.50953] },
+    { id = 8, at = [-0.31892, 0.52899] },
+    { id = 9, at = [-0.39013, 0.36673] },
+    { id = 10, at = [-0.55239, 0.29552] },
+    { id = 11, at = [-0.53293, 0.1194] },
+    { id = 12, at = [-0.63784, -0.0234] },
+    { id = 13, at = [-0.53293, -0.1662] },
+    { id = 14, at = [-0.55239, -0.34232] },
+    { id = 15, at = [-0.39013, -0.41353] },
+    { id = 16, at = [-0.31892, -0.57579] },
+    { id = 17, at = [-0.1428, -0.55633] },
+    { id = 18, at = [-0.0, -0.66124] },
+    { id = 19, at = [0.1428, -0.55633] },
+    { id = 20, at = [0.31892, -0.57579] },
+    { id = 21, at = [0.39013, -0.41353] },
+    { id = 22, at = [0.55239, -0.34232] },
+    { id = 23, at = [0.53293, -0.1662] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.0234], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 10
+name = "Level 0.6072"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.6072, from = { origin = "xz" } }
+
+[[features]]
+id = 11
+name = "Fluted section 0.6072"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 10 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.67918, -0.0414] },
+    { id = 1, at = [0.56748, 0.11065] },
+    { id = 2, at = [0.58819, 0.29819] },
+    { id = 3, at = [0.41542, 0.37402] },
+    { id = 4, at = [0.33959, 0.54679] },
+    { id = 5, at = [0.15205, 0.52608] },
+    { id = 6, at = [0.0, 0.63778] },
+    { id = 7, at = [-0.15205, 0.52608] },
+    { id = 8, at = [-0.33959, 0.54679] },
+    { id = 9, at = [-0.41542, 0.37402] },
+    { id = 10, at = [-0.58819, 0.29819] },
+    { id = 11, at = [-0.56748, 0.11065] },
+    { id = 12, at = [-0.67918, -0.0414] },
+    { id = 13, at = [-0.56748, -0.19345] },
+    { id = 14, at = [-0.58819, -0.38099] },
+    { id = 15, at = [-0.41542, -0.45682] },
+    { id = 16, at = [-0.33959, -0.62959] },
+    { id = 17, at = [-0.15205, -0.60888] },
+    { id = 18, at = [-0.0, -0.72058] },
+    { id = 19, at = [0.15205, -0.60888] },
+    { id = 20, at = [0.33959, -0.62959] },
+    { id = 21, at = [0.41542, -0.45682] },
+    { id = 22, at = [0.58819, -0.38099] },
+    { id = 23, at = [0.56748, -0.19345] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.0414], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 12
+name = "Level 0.858"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.858, from = { origin = "xz" } }
+
+[[features]]
+id = 13
+name = "Fluted section 0.858"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 12 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.66624, -0.0585] },
+    { id = 1, at = [0.55666, 0.09066] },
+    { id = 2, at = [0.57698, 0.27462] },
+    { id = 3, at = [0.4075, 0.349] },
+    { id = 4, at = [0.33312, 0.51848] },
+    { id = 5, at = [0.14916, 0.49816] },
+    { id = 6, at = [0.0, 0.60774] },
+    { id = 7, at = [-0.14916, 0.49816] },
+    { id = 8, at = [-0.33312, 0.51848] },
+    { id = 9, at = [-0.4075, 0.349] },
+    { id = 10, at = [-0.57698, 0.27462] },
+    { id = 11, at = [-0.55666, 0.09066] },
+    { id = 12, at = [-0.66624, -0.0585] },
+    { id = 13, at = [-0.55666, -0.20766] },
+    { id = 14, at = [-0.57698, -0.39162] },
+    { id = 15, at = [-0.4075, -0.466] },
+    { id = 16, at = [-0.33312, -0.63548] },
+    { id = 17, at = [-0.14916, -0.61516] },
+    { id = 18, at = [-0.0, -0.72474] },
+    { id = 19, at = [0.14916, -0.61516] },
+    { id = 20, at = [0.33312, -0.63548] },
+    { id = 21, at = [0.4075, -0.466] },
+    { id = 22, at = [0.57698, -0.39162] },
+    { id = 23, at = [0.55666, -0.20766] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.0585], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 14
+name = "Level 1.0428"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.0428, from = { origin = "xz" } }
+
+[[features]]
+id = 15
+name = "Fluted section 1.0428"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 14 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.59935, -0.0711] },
+    { id = 1, at = [0.50077, 0.06308] },
+    { id = 2, at = [0.51905, 0.22858] },
+    { id = 3, at = [0.36659, 0.29549] },
+    { id = 4, at = [0.29968, 0.44795] },
+    { id = 5, at = [0.13418, 0.42967] },
+    { id = 6, at = [0.0, 0.52825] },
+    { id = 7, at = [-0.13418, 0.42967] },
+    { id = 8, at = [-0.29968, 0.44795] },
+    { id = 9, at = [-0.36659, 0.29549] },
+    { id = 10, at = [-0.51905, 0.22858] },
+    { id = 11, at = [-0.50077, 0.06308] },
+    { id = 12, at = [-0.59935, -0.0711] },
+    { id = 13, at = [-0.50077, -0.20528] },
+    { id = 14, at = [-0.51905, -0.37078] },
+    { id = 15, at = [-0.36659, -0.43769] },
+    { id = 16, at = [-0.29968, -0.59015] },
+    { id = 17, at = [-0.13418, -0.57187] },
+    { id = 18, at = [-0.0, -0.67045] },
+    { id = 19, at = [0.13418, -0.57187] },
+    { id = 20, at = [0.29968, -0.59015] },
+    { id = 21, at = [0.36659, -0.43769] },
+    { id = 22, at = [0.51905, -0.37078] },
+    { id = 23, at = [0.50077, -0.20528] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.0711], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 16
+name = "Level 1.1748"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.1748, from = { origin = "xz" } }
+
+[[features]]
+id = 17
+name = "Fluted section 1.1748"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 16 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.49825, -0.0801] },
+    { id = 1, at = [0.4163, 0.03145] },
+    { id = 2, at = [0.4315, 0.16902] },
+    { id = 3, at = [0.30475, 0.22465] },
+    { id = 4, at = [0.24912, 0.3514] },
+    { id = 5, at = [0.11155, 0.3362] },
+    { id = 6, at = [0.0, 0.41815] },
+    { id = 7, at = [-0.11155, 0.3362] },
+    { id = 8, at = [-0.24912, 0.3514] },
+    { id = 9, at = [-0.30475, 0.22465] },
+    { id = 10, at = [-0.4315, 0.16902] },
+    { id = 11, at = [-0.4163, 0.03145] },
+    { id = 12, at = [-0.49825, -0.0801] },
+    { id = 13, at = [-0.4163, -0.19165] },
+    { id = 14, at = [-0.4315, -0.32922] },
+    { id = 15, at = [-0.30475, -0.38485] },
+    { id = 16, at = [-0.24912, -0.5116] },
+    { id = 17, at = [-0.11155, -0.4964] },
+    { id = 18, at = [-0.0, -0.57835] },
+    { id = 19, at = [0.11155, -0.4964] },
+    { id = 20, at = [0.24912, -0.5116] },
+    { id = 21, at = [0.30475, -0.38485] },
+    { id = 22, at = [0.4315, -0.32922] },
+    { id = 23, at = [0.4163, -0.19165] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.0801], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 18
+name = "Level 1.26984"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.26984, from = { origin = "xz" } }
+
+[[features]]
+id = 19
+name = "Fluted section 1.26984"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 18 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.35224, -0.08658] },
+    { id = 1, at = [0.29431, -0.00772] },
+    { id = 2, at = [0.30505, 0.08954] },
+    { id = 3, at = [0.21545, 0.12887] },
+    { id = 4, at = [0.17612, 0.21847] },
+    { id = 5, at = [0.07886, 0.20773] },
+    { id = 6, at = [0.0, 0.26566] },
+    { id = 7, at = [-0.07886, 0.20773] },
+    { id = 8, at = [-0.17612, 0.21847] },
+    { id = 9, at = [-0.21545, 0.12887] },
+    { id = 10, at = [-0.30505, 0.08954] },
+    { id = 11, at = [-0.29431, -0.00772] },
+    { id = 12, at = [-0.35224, -0.08658] },
+    { id = 13, at = [-0.29431, -0.16544] },
+    { id = 14, at = [-0.30505, -0.2627] },
+    { id = 15, at = [-0.21545, -0.30203] },
+    { id = 16, at = [-0.17612, -0.39163] },
+    { id = 17, at = [-0.07886, -0.38089] },
+    { id = 18, at = [-0.0, -0.43882] },
+    { id = 19, at = [0.07886, -0.38089] },
+    { id = 20, at = [0.17612, -0.39163] },
+    { id = 21, at = [0.21545, -0.30203] },
+    { id = 22, at = [0.30505, -0.2627] },
+    { id = 23, at = [0.29431, -0.16544] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.08658], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 20
+name = "Level 1.32"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 1.32, from = { origin = "xz" } }
+
+[[features]]
+id = 21
+name = "Fluted section 1.32"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 20 }
+
+[features.op.sketch]
+next_id = 49
+points = [
+    { id = 0, at = [0.18931, -0.09] },
+    { id = 1, at = [0.15818, -0.04762] },
+    { id = 2, at = [0.16395, 0.00466] },
+    { id = 3, at = [0.11579, 0.02579] },
+    { id = 4, at = [0.09466, 0.07395] },
+    { id = 5, at = [0.04238, 0.06818] },
+    { id = 6, at = [0.0, 0.09931] },
+    { id = 7, at = [-0.04238, 0.06818] },
+    { id = 8, at = [-0.09466, 0.07395] },
+    { id = 9, at = [-0.11579, 0.02579] },
+    { id = 10, at = [-0.16395, 0.00466] },
+    { id = 11, at = [-0.15818, -0.04762] },
+    { id = 12, at = [-0.18931, -0.09] },
+    { id = 13, at = [-0.15818, -0.13238] },
+    { id = 14, at = [-0.16395, -0.18466] },
+    { id = 15, at = [-0.11579, -0.20579] },
+    { id = 16, at = [-0.09466, -0.25395] },
+    { id = 17, at = [-0.04238, -0.24818] },
+    { id = 18, at = [-0.0, -0.27931] },
+    { id = 19, at = [0.04238, -0.24818] },
+    { id = 20, at = [0.09466, -0.25395] },
+    { id = 21, at = [0.11579, -0.20579] },
+    { id = 22, at = [0.16395, -0.18466] },
+    { id = 23, at = [0.15818, -0.13238] }
+]
+entities = [
+    { kind = "line", id = 24, a = 0, b = 1, construction = false },
+    { kind = "line", id = 25, a = 1, b = 2, construction = false },
+    { kind = "line", id = 26, a = 2, b = 3, construction = false },
+    { kind = "line", id = 27, a = 3, b = 4, construction = false },
+    { kind = "line", id = 28, a = 4, b = 5, construction = false },
+    { kind = "line", id = 29, a = 5, b = 6, construction = false },
+    { kind = "line", id = 30, a = 6, b = 7, construction = false },
+    { kind = "line", id = 31, a = 7, b = 8, construction = false },
+    { kind = "line", id = 32, a = 8, b = 9, construction = false },
+    { kind = "line", id = 33, a = 9, b = 10, construction = false },
+    { kind = "line", id = 34, a = 10, b = 11, construction = false },
+    { kind = "line", id = 35, a = 11, b = 12, construction = false },
+    { kind = "line", id = 36, a = 12, b = 13, construction = false },
+    { kind = "line", id = 37, a = 13, b = 14, construction = false },
+    { kind = "line", id = 38, a = 14, b = 15, construction = false },
+    { kind = "line", id = 39, a = 15, b = 16, construction = false },
+    { kind = "line", id = 40, a = 16, b = 17, construction = false },
+    { kind = "line", id = 41, a = 17, b = 18, construction = false },
+    { kind = "line", id = 42, a = 18, b = 19, construction = false },
+    { kind = "line", id = 43, a = 19, b = 20, construction = false },
+    { kind = "line", id = 44, a = 20, b = 21, construction = false },
+    { kind = "line", id = 45, a = 21, b = 22, construction = false },
+    { kind = "line", id = 46, a = 22, b = 23, construction = false },
+    { kind = "line", id = 47, a = 23, b = 0, construction = false }
+]
+regions = [{ id = 48, hint = [0.0, -0.09], bounds = [{ entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }, { entity = 28, side = "left" }, { entity = 29, side = "left" }, { entity = 30, side = "left" }, { entity = 31, side = "left" }, { entity = 32, side = "left" }, { entity = 33, side = "left" }, { entity = 34, side = "left" }, { entity = 35, side = "left" }, { entity = 36, side = "left" }, { entity = 37, side = "left" }, { entity = 38, side = "left" }, { entity = 39, side = "left" }, { entity = 40, side = "left" }, { entity = 41, side = "left" }, { entity = 42, side = "left" }, { entity = 43, side = "left" }, { entity = 44, side = "left" }, { entity = 45, side = "left" }, { entity = 46, side = "left" }, { entity = 47, side = "left" }] }]
+
+[[features]]
+id = 22
+name = "Ribbed barrel"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 5, region = 48 }, { sketch = 7, region = 48 }, { sketch = 9, region = 48 }, { sketch = 11, region = 48 }, { sketch = 13, region = 48 }, { sketch = 15, region = 48 }, { sketch = 17, region = 48 }, { sketch = 19, region = 48 }, { sketch = 21, region = 48 }]
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 23
+name = "Spines 1 seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.024, height = 0.108 }
+placement = { origin = [0.54784, 0.12617, -0.0], rotation = [0.0, 0.0, -2.07081] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 24
+name = "Spines 1"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 12
+targets = [23]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 25
+name = "Spines 1 offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 24, index = 0, of = 12 }, { feature = 24, index = 1, of = 12 }, { feature = 24, index = 2, of = 12 }, { feature = 24, index = 3, of = 12 }, { feature = 24, index = 4, of = 12 }, { feature = 24, index = 5, of = 12 }, { feature = 24, index = 6, of = 12 }, { feature = 24, index = 7, of = 12 }, { feature = 24, index = 8, of = 12 }, { feature = 24, index = 9, of = 12 }, { feature = 24, index = 10, of = 12 }, { feature = 24, index = 11, of = 12 }]
+by = { origin = [0.0, 0.0, 0.00945] }
+
+[[features]]
+id = 26
+name = "Spines 2 seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.024, height = 0.108 }
+placement = { origin = [0.66349, 0.3395, -0.0], rotation = [0.0, 0.0, -1.71395] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Spines 2"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 12
+targets = [26]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 28
+name = "Spines 2 offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 27, index = 0, of = 12 }, { feature = 27, index = 1, of = 12 }, { feature = 27, index = 2, of = 12 }, { feature = 27, index = 3, of = 12 }, { feature = 27, index = 4, of = 12 }, { feature = 27, index = 5, of = 12 }, { feature = 27, index = 6, of = 12 }, { feature = 27, index = 7, of = 12 }, { feature = 27, index = 8, of = 12 }, { feature = 27, index = 9, of = 12 }, { feature = 27, index = 10, of = 12 }, { feature = 27, index = 11, of = 12 }]
+by = { origin = [0.0, 0.0, 0.0234] }
+
+[[features]]
+id = 29
+name = "Spines 3 seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.024, height = 0.108 }
+placement = { origin = [0.70492, 0.61029, -0.0], rotation = [0.0, 0.0, -1.45137] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 30
+name = "Spines 3"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 12
+targets = [29]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 31
+name = "Spines 3 offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 30, index = 0, of = 12 }, { feature = 30, index = 1, of = 12 }, { feature = 30, index = 2, of = 12 }, { feature = 30, index = 3, of = 12 }, { feature = 30, index = 4, of = 12 }, { feature = 30, index = 5, of = 12 }, { feature = 30, index = 6, of = 12 }, { feature = 30, index = 7, of = 12 }, { feature = 30, index = 8, of = 12 }, { feature = 30, index = 9, of = 12 }, { feature = 30, index = 10, of = 12 }, { feature = 30, index = 11, of = 12 }]
+by = { origin = [0.0, 0.0, 0.0414] }
+
+[[features]]
+id = 32
+name = "Spines 4 seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.024, height = 0.108 }
+placement = { origin = [0.69053, 0.86703, -0.0], rotation = [0.0, 0.0, -1.21501] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Spines 4"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 12
+targets = [32]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 34
+name = "Spines 4 offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 33, index = 0, of = 12 }, { feature = 33, index = 1, of = 12 }, { feature = 33, index = 2, of = 12 }, { feature = 33, index = 3, of = 12 }, { feature = 33, index = 4, of = 12 }, { feature = 33, index = 5, of = 12 }, { feature = 33, index = 6, of = 12 }, { feature = 33, index = 7, of = 12 }, { feature = 33, index = 8, of = 12 }, { feature = 33, index = 9, of = 12 }, { feature = 33, index = 10, of = 12 }, { feature = 33, index = 11, of = 12 }]
+by = { origin = [0.0, 0.0, 0.0585] }
+
+[[features]]
+id = 35
+name = "Spines 5 seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.024, height = 0.108 }
+placement = { origin = [0.6198, 1.05873, -0.0], rotation = [0.0, 0.0, -0.9087] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Spines 5"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 12
+targets = [35]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 37
+name = "Spines 5 offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 36, index = 0, of = 12 }, { feature = 36, index = 1, of = 12 }, { feature = 36, index = 2, of = 12 }, { feature = 36, index = 3, of = 12 }, { feature = 36, index = 4, of = 12 }, { feature = 36, index = 5, of = 12 }, { feature = 36, index = 6, of = 12 }, { feature = 36, index = 7, of = 12 }, { feature = 36, index = 8, of = 12 }, { feature = 36, index = 9, of = 12 }, { feature = 36, index = 10, of = 12 }, { feature = 36, index = 11, of = 12 }]
+by = { origin = [0.0, 0.0, 0.0711] }
+
+[[features]]
+id = 38
+name = "Spines 6 seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.021, height = 0.088 }
+placement = { origin = [0.50962, 1.1926, -0.0], rotation = [0.0, 0.0, -0.56856] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Spines 6"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 12
+targets = [38]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 40
+name = "Spines 6 offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 39, index = 0, of = 12 }, { feature = 39, index = 1, of = 12 }, { feature = 39, index = 2, of = 12 }, { feature = 39, index = 3, of = 12 }, { feature = 39, index = 4, of = 12 }, { feature = 39, index = 5, of = 12 }, { feature = 39, index = 6, of = 12 }, { feature = 39, index = 7, of = 12 }, { feature = 39, index = 8, of = 12 }, { feature = 39, index = 9, of = 12 }, { feature = 39, index = 10, of = 12 }, { feature = 39, index = 11, of = 12 }]
+by = { origin = [0.0, 0.0, 0.0801] }
+
+[[features]]
+id = 41
+name = "Spines 7 seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.021, height = 0.088 }
+placement = { origin = [0.35777, 1.29022, -0.0], rotation = [0.0, 0.0, -0.26483] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 42
+name = "Spines 7"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 12
+targets = [41]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 43
+name = "Spines 7 offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 42, index = 0, of = 12 }, { feature = 42, index = 1, of = 12 }, { feature = 42, index = 2, of = 12 }, { feature = 42, index = 3, of = 12 }, { feature = 42, index = 4, of = 12 }, { feature = 42, index = 5, of = 12 }, { feature = 42, index = 6, of = 12 }, { feature = 42, index = 7, of = 12 }, { feature = 42, index = 8, of = 12 }, { feature = 42, index = 9, of = 12 }, { feature = 42, index = 10, of = 12 }, { feature = 42, index = 11, of = 12 }]
+by = { origin = [0.0, 0.0, 0.08658] }
+
+[[features]]
+id = 44
+name = "Crown fringe seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.023, height = 0.103 }
+placement = { origin = [0.17095, 1.34049, -0.0], rotation = [0.0, 0.0, -0.59341] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 45
+name = "Crown fringe"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 12
+targets = [44]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 46
+name = "Crown fringe offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 45, index = 0, of = 12 }, { feature = 45, index = 1, of = 12 }, { feature = 45, index = 2, of = 12 }, { feature = 45, index = 3, of = 12 }, { feature = 45, index = 4, of = 12 }, { feature = 45, index = 5, of = 12 }, { feature = 45, index = 6, of = 12 }, { feature = 45, index = 7, of = 12 }, { feature = 45, index = 8, of = 12 }, { feature = 45, index = 9, of = 12 }, { feature = 45, index = 10, of = 12 }, { feature = 45, index = 11, of = 12 }]
+by = { origin = [0.0, 0.0, 0.09] }
+
+[[features]]
+id = 47
+name = "Inner tuft seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.021, height = 0.087 }
+placement = { origin = [0.06472, 1.34026, -0.02681], rotation = [0.0, 0.3927, -0.24435] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 48
+name = "Inner tuft"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 8
+targets = [47]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 49
+name = "Inner tuft offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 48, index = 0, of = 8 }, { feature = 48, index = 1, of = 8 }, { feature = 48, index = 2, of = 8 }, { feature = 48, index = 3, of = 8 }, { feature = 48, index = 4, of = 8 }, { feature = 48, index = 5, of = 8 }, { feature = 48, index = 6, of = 8 }, { feature = 48, index = 7, of = 8 }]
+by = { origin = [0.0, 0.0, 0.09] }
+
+[[features]]
+id = 50
+name = "Woolly center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 14, radius = 0.14388, height = 0.038 }
+placement = { origin = [0.0, 1.32, 0.09] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 51
+name = "Flowers seed"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.047, height = 0.153 }
+placement = { origin = [0.21412, 1.34112, -0.02148], rotation = [0.0, 0.1, -0.29671] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 52
+name = "Flowers"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 7
+targets = [51]
+along = { kind = "radial", degrees = 360.0, axis = { kind = "axis", axis = "y" } }
+
+[[features]]
+id = 53
+name = "Flowers offset"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [{ feature = 52, index = 0, of = 7 }, { feature = 52, index = 1, of = 7 }, { feature = 52, index = 2, of = 7 }, { feature = 52, index = 3, of = 7 }, { feature = 52, index = 4, of = 7 }, { feature = 52, index = 5, of = 7 }, { feature = 52, index = 6, of = 7 }]
+by = { origin = [0.0, 0.0, 0.08905] }
+
+[[features]]
+id = 54
+name = "Walking capsule"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "capsule", height = 1.32306, radius = 0.6256 }
+placement = { origin = [0.0, 0.66, 0.045], rotation = [0.06808, 0.0, 0.0] }
+
+[[features]]
+id = 55
+name = "Spine contact 1"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [1.38068, 0.6344, 1.38068] }
+placement = { origin = [0.0, 0.264, 0.018] }
+
+[[features]]
+id = 56
+name = "Spine contact 2"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [1.465, 0.6344, 1.465] }
+placement = { origin = [0.0, 0.7458, 0.05085] }
+
+[[features]]
+id = 57
+name = "Spine contact 3"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["hurts"]
+hurt_per_second = 10
+shape = { kind = "box", size = [1.3037, 0.5024, 1.3037] }
+placement = { origin = [0.0, 1.1484, 0.0783] }
