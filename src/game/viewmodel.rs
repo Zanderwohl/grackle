@@ -608,6 +608,24 @@ pub(crate) fn stand_and_grip(
     let held_by = held_root(skeleton, hold, framed).unwrap_or(root);
     let gripped = skeleton.posed_bones(&pose, &root);
     let mut arms = [gripped.clone(), gripped];
+    // Only the forearm and hand are visible. Slide the unseen shoulder just
+    // far enough to keep a free hand on its animated grip beyond normal reach.
+    if reached[1] != Reach::Reached && grips.taken[1] > 0.0 && !hold.two_handed
+        && let Some(limb) = skeleton.anatomy().hand(1)
+        && let Some(upper) = skeleton.index_of(limb.chain.upper)
+        && let Some(lower) = skeleton.index_of(limb.chain.lower)
+    {
+        let target = weapon.transform_point(hold.loose_support_frame().translation + grips[1] / grips.taken[1]);
+        let shoulder = arms[1][upper].head;
+        let elbow = arms[1][lower].head;
+        let span = shoulder.distance(elbow) + elbow.distance(arms[1][lower].tail);
+        let delta = target - shoulder;
+        let mut shifted = root;
+        shifted.translation += delta - delta.clamp_length_max(span * 0.98);
+        let (_, support, result) = grip(shifted, weapon, [false, true], grips);
+        arms[1] = skeleton.posed_bones(&support, &shifted);
+        reached[1] = result[1];
+    }
     let shown = played.map_or([0.0; 2], |(stack, clips)| arms_moved(stack, clips, skeleton));
     let Some((stack, clips)) = played.filter(|_| shown != [0.0; 2]) else {
         return Stood { root, reached, arms, held_by };
@@ -1058,6 +1076,46 @@ mod tests {
                 let gap = arm.tail.distance(weapon.transform_point(center));
                 assert!(gap < 0.025, "{class:?} at {time}, aspect {aspect}: gap {gap}");
                 assert!(arm.head.y < arm.head.z * (VIEWMODEL_FOV / 2.0).tan(), "{class:?} at {time}, aspect {aspect}");
+            }
+        }
+    }
+
+    #[test]
+    fn launcher_hands_follow_each_incoming_round() {
+        use crate::common::skeleton::play::{Layer, Playing};
+        use crate::prop::rig::PropRig;
+        let builds = crate::common::class::ClassBuilds::shipped();
+        for (model, grip) in [("pill_launcher", 0.086), ("rocket_launcher", 0.087)] {
+            let text = std::fs::read_to_string(format!("assets/default/props/{model}.gpp")).unwrap();
+            let doc = document::parse(&text).unwrap();
+            let rig = PropRig::of(&doc.bones);
+            let framed = doc.viewmodel.transform(VIEWMODEL_FOV, 16.0 / 9.0);
+            for slot in 1..=4 {
+                let name = if slot == 1 { "reload".to_string() } else { format!("reload_slot_{slot}") };
+                let mut clips = Assets::<Clip>::default();
+                let handle = clips.add(doc.animations.clips[&name].clone());
+                let index = rig.bones.iter().position(|b| b.clip_slot == Some(slot)).unwrap();
+                for class in builds.humanoids().chain([Class::Raptor]) {
+                    let skeleton = builds.rig_for(class);
+                    let hold = doc.hold.for_class(Some(class));
+                    let lower = skeleton.index_of(skeleton.anatomy().hand(1).unwrap().chain.lower).unwrap();
+                    for step in 21..=72 {
+                        let time = step as f32 / 100.0;
+                        let stack = ClipStack(vec![Playing::new(Layer::Weapon, handle.clone(), time)]);
+                        let deltas = rig.drawn_deltas(&stack, &clips, slot - 1, 0.0);
+                        for (bone, delta) in rig.bones.iter().zip(&deltas) {
+                            if let Some(n) = bone.clip_slot {
+                                assert_eq!(delta.scale != Vec3::ZERO, n <= slot);
+                            }
+                        }
+                        let weapon = played(framed, &hold, &stack, &skeleton, &clips);
+                        let grips = grip_offsets(&stack, &clips, &skeleton);
+                        let stood = stand_and_grip(&skeleton, &hold, &weapon, &framed, grips, Some((&stack, &clips)));
+                        let at = deltas[index].transform_point(rig.bones[index].pivot + Vec3::Z * grip);
+                        let gap = stood.arms[1][lower].tail.distance(weapon.transform_point(at));
+                        assert!(gap < 0.035, "{class:?} {model} {slot} at {time}: {gap}");
+                    }
+                }
             }
         }
     }

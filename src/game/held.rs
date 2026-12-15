@@ -841,9 +841,11 @@ pub(crate) fn place_held_weapons(
 
 /// `weapon` is the one the parts were built for: a switch changes `Equipped` a frame before the
 /// parts. Anything not known yet counts as loaded.
-pub(crate) fn loaded(catalog: Option<&WeaponCatalog>, weapon: Option<WeaponId>, ammo: Option<&Ammo>) -> bool {
-    let Some(ammo) = ammo else { return true };
-    weapon.and_then(|id| catalog?.get(id)).is_none_or(|weapon| ammo.loaded(weapon))
+pub(crate) fn loaded(catalog: Option<&WeaponCatalog>, weapon: Option<WeaponId>, ammo: Option<&Ammo>) -> u32 {
+    let Some((weapon, state)) = weapon.and_then(|id| Some((catalog?.get(id)?, ammo?.at(id)?))) else {
+        return u32::MAX;
+    };
+    if weapon.magazine.clip.is_some() { state.clip } else { state.reserve }
 }
 
 #[cfg(test)]
@@ -1332,7 +1334,7 @@ mod tests {
                 );
 
                 // Seated, the hand lets go of it.
-                let deltas = rig.drawn_deltas(&stack, clips, false, 0.0);
+                let deltas = rig.drawn_deltas(&stack, clips, 0, 0.0);
                 if deltas[round].scale == Vec3::ZERO || deltas[round].translation.length() < 1e-3 {
                     continue;
                 }

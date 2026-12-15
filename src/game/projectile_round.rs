@@ -135,20 +135,39 @@ mod tests {
         world.spawn((projectile, Transform::default())).id()
     }
 
+    #[test]
+    fn a_pill_in_flight_uses_one_drum_slots_meshes() {
+        let mut world = world_with_baked(&["pill_launcher"]);
+        let mut catalog = WeaponCatalog::default();
+        catalog.insert(Weapon::bare("pill_launcher", Some("pill_launcher")));
+        world.insert_resource(catalog);
+        let pill = shot(&mut world, "pill_launcher", Dir3::X);
+        world.run_system_once(draw_projectiles_as_their_rounds).unwrap();
+        let baked = world.resource::<PropCache>().get("pill_launcher").unwrap();
+        let round = baked.rig.index_of("pill_1").unwrap();
+        let expected = baked.parts.iter().filter(|part| part.bone == Some(round)).count();
+        assert!(expected > 0);
+        assert_eq!(world.get::<Children>(pill).unwrap().len(), expected);
+    }
+
     /// Fails if the shipped RPG's rocket stops flying as its round, tail on the projectile and
     /// nose first, or a prop with no round bone stops flying as the ball.
     #[test]
     fn the_rpgs_rocket_flies_as_its_round() {
-        let mut world = world_with_baked(&["rpg", "rocket_launcher"]);
+        let mut world = world_with_baked(&["rpg", "rocket_launcher", "pistol"]);
         let mut catalog = WeaponCatalog::default();
         catalog.insert(Weapon::bare("rpg", Some("rpg")));
         catalog.insert(Weapon::bare("launcher", Some("rocket_launcher")));
+        catalog.insert(Weapon::bare("fallback", Some("pistol")));
         world.insert_resource(catalog);
 
         let rocket = shot(&mut world, "rpg", Dir3::X);
-        let ball = shot(&mut world, "launcher", Dir3::X);
+        let firework = shot(&mut world, "launcher", Dir3::X);
+        let ball = shot(&mut world, "fallback", Dir3::X);
         world.run_system_once(draw_projectiles_as_their_rounds).unwrap();
 
+        assert!(world.get::<DrawnAsRound>(firework).is_some());
+        assert!(world.get::<Children>(firework).unwrap().len() >= 8);
         assert!(world.get::<DrawnAsRound>(ball).is_none(), "a prop with no round bone stopped flying as the ball");
         assert!(world.get::<NoRound>(ball).is_some(), "a ball is looked up again every frame");
         assert!(world.get::<DrawnAsRound>(rocket).is_some(), "the RPG's rocket was not drawn as its round");

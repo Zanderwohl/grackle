@@ -21,6 +21,8 @@ pub struct ReloadSeen {
     left: f32,
     /// Seconds the reload took when it started.
     whole: f32,
+    // Remember which clip to stop even after the ammo count advances.
+    slot: u32,
     body_waits: bool,
     view_waits: bool,
 }
@@ -56,10 +58,12 @@ pub(crate) fn perform_reloads(
     mut views: Query<&mut Performance, With<Viewmodel>>,
 ) {
     for (equipped, ammo, held, mut performance, mut seen, ours, watched) in &mut bodies {
-        let left = equipped.held().and_then(|id| ammo.at(id)).map_or(0.0, |state| state.reloading);
+        let state = equipped.held().and_then(|id| ammo.at(id));
+        let left = state.map_or(0.0, |state| state.reloading);
         let mut next = *seen;
         let starts = left > seen.left + STARTED;
         if starts {
+            next.slot = state.map_or(1, |state| state.clip.saturating_add(1));
             // A reload rising from nothing is its first round; the next round of one goes round
             // again from just above zero.
             next.whole = catalog.held_by(equipped).map_or(0.0, |weapon| {
@@ -68,9 +72,18 @@ pub(crate) fn perform_reloads(
         }
         next.left = left;
 
-        let own_or_shared = |name: &str| match held.has_clip(name) {
-            true => WeaponClip::Prop(name.to_string()),
-            false => WeaponClip::Reload,
+        // A numbered reload uses the same prop-relative hand path in both views.
+        let numbered = (next.slot > 1 && (left > 0.0 || seen.left > 0.0))
+            .then(|| format!("reload_slot_{}", next.slot))
+            .filter(|name| held.has_clip(name));
+        let own_or_shared = |name: &str| {
+            if let Some(key) = &numbered {
+                WeaponClip::Prop(key.clone())
+            } else if held.has_clip(name) {
+                WeaponClip::Prop(name.to_string())
+            } else {
+                WeaponClip::Reload
+            }
         };
         let reload = Reload { starts, left, whole: next.whole };
         reload.follow(&mut performance, own_or_shared("body_reload"), &mut next.body_waits);

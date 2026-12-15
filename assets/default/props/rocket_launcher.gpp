@@ -1,25 +1,9 @@
 name_key = "weapon.names.rocket_launcher"
-next_id = 14
-
-[[features]]
-id = 9
-name = "Material"
-enabled = true
-
-[features.op]
-feature = "material"
-
-[features.op.surface]
-style = "metal"
-tint = [
-    0.26151156,
-    0.26151156,
-    0.26151156,
-]
+next_id = 146
 
 [[features]]
 id = 0
-name = "Tube"
+name = "Brass 0 220"
 enabled = true
 
 [features.op]
@@ -27,34 +11,21 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 12
-radius = 0.05
+sides = 16
+radius = 0.051
 height = 0.9
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    -0.12,
-]
-rotation = [
-    -1.5707964,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.22, -0.12]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-material = 9
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
+tint = [0.89, 0.59, 0.22]
 
 [[features]]
 id = 1
-name = "Bore"
+name = "Hollow Brass 0 220"
 enabled = true
 
 [features.op]
@@ -62,32 +33,2012 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 12
-radius = 0.038
-height = 1.0
+sides = 16
+radius = 0.044
+height = 0.3
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    -0.12,
-]
-rotation = [
-    -1.5707964,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.22, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 2
+name = "Open Brass 0 220"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 0
+tool = 1
 
 [[features]]
 id = 3
+name = "Bell 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.028
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.566]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 4
+name = "Lip 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.01
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.58]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 5
+name = "Shadow 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.003
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.585]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 6
+name = "Heel 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.053
+height = 0.032
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.316]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 7
+name = "Hollow Heel 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.3
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 8
+name = "Open Heel 0 220"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 6
+tool = 7
+
+[[features]]
+id = 9
+name = "Trim 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.01
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.33]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 10
+name = "Hollow Trim 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.046
+height = 0.3
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 11
+name = "Open Trim 0 220"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 9
+tool = 10
+
+[[features]]
+id = 12
+name = "Inset 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.003
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.054]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 13
+name = "Band 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.053
+height = 0.016
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.085]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 14
+name = "Hollow Band 0 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.3
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 15
+name = "Open Band 0 220"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 13
+tool = 14
+
+[[features]]
+id = 16
+name = "Brass 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.051
+height = 0.9
+
+[features.op.placement]
+origin = [0.0, 0.33, -0.12]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.89, 0.59, 0.22]
+
+[[features]]
+id = 17
+name = "Hollow Brass 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.044
+height = 0.3
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 18
+name = "Open Brass 0 330"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 16
+tool = 17
+
+[[features]]
+id = 19
+name = "Bell 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.028
+
+[features.op.placement]
+origin = [0.0, 0.33, -0.566]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 20
+name = "Lip 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.01
+
+[features.op.placement]
+origin = [0.0, 0.33, -0.58]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 21
+name = "Shadow 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.003
+
+[features.op.placement]
+origin = [0.0, 0.33, -0.585]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 22
+name = "Heel 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.053
+height = 0.032
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.316]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 23
+name = "Hollow Heel 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.3
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 24
+name = "Open Heel 0 330"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 22
+tool = 23
+
+[[features]]
+id = 25
+name = "Trim 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.01
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.33]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 26
+name = "Hollow Trim 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.046
+height = 0.3
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 27
+name = "Open Trim 0 330"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 25
+tool = 26
+
+[[features]]
+id = 28
+name = "Inset 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.003
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.054]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 29
+name = "Band 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.053
+height = 0.016
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.085]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 30
+name = "Hollow Band 0 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.3
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 31
+name = "Open Band 0 330"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 29
+tool = 30
+
+[[features]]
+id = 32
+name = "Brass 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.051
+height = 0.9
+
+[features.op.placement]
+origin = [0.11, 0.22, -0.12]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.89, 0.59, 0.22]
+
+[[features]]
+id = 33
+name = "Hollow Brass 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.044
+height = 0.3
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 34
+name = "Open Brass 110 220"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 32
+tool = 33
+
+[[features]]
+id = 35
+name = "Bell 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.028
+
+[features.op.placement]
+origin = [0.11, 0.22, -0.566]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 36
+name = "Lip 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.01
+
+[features.op.placement]
+origin = [0.11, 0.22, -0.58]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 37
+name = "Shadow 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.003
+
+[features.op.placement]
+origin = [0.11, 0.22, -0.585]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 38
+name = "Heel 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.053
+height = 0.032
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.316]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 39
+name = "Hollow Heel 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.3
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 40
+name = "Open Heel 110 220"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 38
+tool = 39
+
+[[features]]
+id = 41
+name = "Trim 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.01
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.33]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 42
+name = "Hollow Trim 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.046
+height = 0.3
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 43
+name = "Open Trim 110 220"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 41
+tool = 42
+
+[[features]]
+id = 44
+name = "Inset 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.003
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.054]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 45
+name = "Band 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.053
+height = 0.016
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.085]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 46
+name = "Hollow Band 110 220"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.3
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 47
+name = "Open Band 110 220"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 45
+tool = 46
+
+[[features]]
+id = 48
+name = "Brass 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.051
+height = 0.9
+
+[features.op.placement]
+origin = [0.11, 0.33, -0.12]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.89, 0.59, 0.22]
+
+[[features]]
+id = 49
+name = "Hollow Brass 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.044
+height = 0.3
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 50
+name = "Open Brass 110 330"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 48
+tool = 49
+
+[[features]]
+id = 51
+name = "Bell 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.028
+
+[features.op.placement]
+origin = [0.11, 0.33, -0.566]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 52
+name = "Lip 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.01
+
+[features.op.placement]
+origin = [0.11, 0.33, -0.58]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 53
+name = "Shadow 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.003
+
+[features.op.placement]
+origin = [0.11, 0.33, -0.585]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 54
+name = "Heel 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.053
+height = 0.032
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.316]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 55
+name = "Hollow Heel 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.3
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 56
+name = "Open Heel 110 330"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 54
+tool = 55
+
+[[features]]
+id = 57
+name = "Trim 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.054
+height = 0.01
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.33]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 58
+name = "Hollow Trim 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.046
+height = 0.3
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 59
+name = "Open Trim 110 330"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 57
+tool = 58
+
+[[features]]
+id = 60
+name = "Inset 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.003
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.054]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 61
+name = "Band 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.053
+height = 0.016
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.085]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 62
+name = "Hollow Band 110 330"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.3
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.202]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 63
+name = "Open Band 110 330"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "subtract"
+target = 61
+tool = 62
+
+[[features]]
+id = 64
+name = "Crate lining"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.217, 0.217, 0.538]
+
+[features.op.placement]
+origin = [0.055, 0.275, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 65
+name = "Siding -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.054, 0.546]
+
+[features.op.placement]
+origin = [-0.06, 0.191, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 66
+name = "Deck -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.054, 0.012, 0.542]
+
+[features.op.placement]
+origin = [-0.029, 0.16, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 67
+name = "Siding -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.054, 0.546]
+
+[features.op.placement]
+origin = [-0.06, 0.247, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 68
+name = "Deck -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.054, 0.012, 0.542]
+
+[features.op.placement]
+origin = [0.027, 0.16, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 69
+name = "Siding -1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.054, 0.546]
+
+[features.op.placement]
+origin = [-0.06, 0.303, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 70
+name = "Deck -1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.054, 0.012, 0.542]
+
+[features.op.placement]
+origin = [0.083, 0.16, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 71
+name = "Siding -1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.054, 0.546]
+
+[features.op.placement]
+origin = [-0.06, 0.359, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 72
+name = "Deck -1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.054, 0.012, 0.542]
+
+[features.op.placement]
+origin = [0.139, 0.16, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 73
+name = "Batten -1 -473"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.016, 0.236, 0.048]
+
+[features.op.placement]
+origin = [-0.073, 0.275, -0.473]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 74
+name = "Crosspiece -1 -473"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.27, 0.016, 0.05]
+
+[features.op.placement]
+origin = [0.055, 0.147, -0.473]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 75
+name = "Nail -1 -473 185"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.006
+
+[features.op.placement]
+origin = [-0.082, 0.185, -0.473]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 76
+name = "Nail -1 -473 365"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.006
+
+[features.op.placement]
+origin = [-0.082, 0.365, -0.473]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 77
+name = "Batten -1 25"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.016, 0.236, 0.048]
+
+[features.op.placement]
+origin = [-0.073, 0.275, 0.025]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 78
+name = "Crosspiece -1 25"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.27, 0.016, 0.05]
+
+[features.op.placement]
+origin = [0.055, 0.147, 0.025]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 79
+name = "Nail -1 25 185"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.006
+
+[features.op.placement]
+origin = [-0.082, 0.185, 0.025]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 80
+name = "Nail -1 25 365"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.006
+
+[features.op.placement]
+origin = [-0.082, 0.365, 0.025]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 81
+name = "Brace -1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.042, 0.468]
+
+[features.op.placement]
+origin = [-0.071, 0.275, -0.224]
+rotation = [-0.415, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 82
+name = "Peg -1 -1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.007
+height = 0.005
+
+[features.op.placement]
+origin = [-0.079, 0.356, -0.04]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 83
+name = "Peg -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.007
+height = 0.005
+
+[features.op.placement]
+origin = [-0.079, 0.194, -0.408]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 84
+name = "Siding 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.054, 0.546]
+
+[features.op.placement]
+origin = [0.17, 0.191, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 85
+name = "Deck 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.054, 0.012, 0.542]
+
+[features.op.placement]
+origin = [-0.029, 0.39, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 86
+name = "Siding 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.054, 0.546]
+
+[features.op.placement]
+origin = [0.17, 0.247, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 87
+name = "Deck 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.054, 0.012, 0.542]
+
+[features.op.placement]
+origin = [0.027, 0.39, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 88
+name = "Siding 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.054, 0.546]
+
+[features.op.placement]
+origin = [0.17, 0.303, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 89
+name = "Deck 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.054, 0.012, 0.542]
+
+[features.op.placement]
+origin = [0.083, 0.39, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 90
+name = "Siding 1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.012, 0.054, 0.546]
+
+[features.op.placement]
+origin = [0.17, 0.359, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 91
+name = "Deck 1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.054, 0.012, 0.542]
+
+[features.op.placement]
+origin = [0.139, 0.39, -0.224]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 92
+name = "Batten 1 -473"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.016, 0.236, 0.048]
+
+[features.op.placement]
+origin = [0.183, 0.275, -0.473]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 93
+name = "Crosspiece 1 -473"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.27, 0.016, 0.05]
+
+[features.op.placement]
+origin = [0.055, 0.403, -0.473]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 94
+name = "Nail 1 -473 185"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.006
+
+[features.op.placement]
+origin = [0.192, 0.185, -0.473]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 95
+name = "Nail 1 -473 365"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.006
+
+[features.op.placement]
+origin = [0.192, 0.365, -0.473]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 96
+name = "Batten 1 25"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.016, 0.236, 0.048]
+
+[features.op.placement]
+origin = [0.183, 0.275, 0.025]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 97
+name = "Crosspiece 1 25"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.27, 0.016, 0.05]
+
+[features.op.placement]
+origin = [0.055, 0.403, 0.025]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 98
+name = "Nail 1 25 185"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.006
+
+[features.op.placement]
+origin = [0.192, 0.185, 0.025]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 99
+name = "Nail 1 25 365"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.006
+
+[features.op.placement]
+origin = [0.192, 0.365, 0.025]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 100
+name = "Brace 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.042, 0.468]
+
+[features.op.placement]
+origin = [0.181, 0.275, -0.224]
+rotation = [0.415, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 101
+name = "Peg 1 -1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.007
+height = 0.005
+
+[features.op.placement]
+origin = [0.189, 0.194, -0.04]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 102
+name = "Peg 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.007
+height = 0.005
+
+[features.op.placement]
+origin = [0.189, 0.356, -0.408]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 103
 name = "Grip"
 enabled = true
 
@@ -96,123 +2047,19 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "box"
-size = [
-    0.05,
-    0.15,
-    0.07,
-]
+size = [0.052, 0.152, 0.067]
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.11,
-    -0.06,
-]
-rotation = [
-    0.21,
-    0.0,
-    0.0,
-]
+origin = [0.075, 0.084, 0.0]
+rotation = [-0.14, 0.0, 0.0]
 
 [features.op.surface]
-style = "plastic"
-material = 9
-tint = [
-    0.13,
-    0.13,
-    0.15,
-]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
 
 [[features]]
-id = 7
-name = "Rear flare"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "cone"
-sides = 12
-radius = 0.075
-height = 0.12
-
-[features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    0.305,
-]
-rotation = [
-    -1.5707964,
-    0.0,
-    0.0,
-]
-
-[features.op.surface]
-style = "metal"
-material = 9
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
-
-[[features]]
-id = 10
-name = "Rear flare copy"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "cone"
-sides = 12
-radius = 0.06
-height = 0.15
-
-[features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    0.297,
-]
-rotation = [
-    -1.5707964,
-    0.0,
-    0.0,
-]
-
-[features.op.surface]
-style = "metal"
-material = 9
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
-
-[[features]]
-id = 2
-name = "Drilled"
-enabled = true
-
-[features.op]
-feature = "subtract"
-targets = [
-    0,
-    3,
-    7,
-]
-tools = [
-    1,
-    10,
-]
-
-[[features]]
-id = 5
-name = "Sight"
+id = 104
+name = "Grip cap"
 enabled = true
 
 [features.op]
@@ -220,50 +2067,911 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "box"
-size = [
-    0.012,
-    0.05,
-    0.012,
-]
+size = [0.058, 0.018, 0.072]
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.282,
-    -0.27,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [0.075, 0.014, 0.01]
+rotation = [-0.14, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-material = 9
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
+tint = [0.09, 0.11, 0.15]
 
 [[features]]
-id = 13
-name = "Union"
+id = 105
+name = "Sight post"
 enabled = true
 
 [features.op]
-feature = "union"
-bodies = [
-    { feature = 2, index = 0, of = 3 },
-    5,
-    { feature = 2, index = 2, of = 3 },
-    { feature = 2, index = 1, of = 3 },
-]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.024, 0.069, 0.034]
+
+[features.op.placement]
+origin = [-0.047, 0.415, -0.085]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 106
+name = "Scope"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.036
+height = 0.12
+
+[features.op.placement]
+origin = [-0.047, 0.45, -0.085]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 107
+name = "Rim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.042
+height = 0.022
+
+[features.op.placement]
+origin = [-0.047, 0.45, -0.025]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.89, 0.59, 0.22]
+
+[[features]]
+id = 108
+name = "Glass"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.033
+height = 0.004
+
+[features.op.placement]
+origin = [-0.047, 0.45, -0.013]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.12, 0.46, 0.55]
+
+[[features]]
+id = 109
+name = "Glint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.01
+height = 0.003
+
+[features.op.placement]
+origin = [-0.058, 0.461, -0.01]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.62, 0.9, 0.95]
+
+[[features]]
+id = 110
+name = "Round 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.033
+height = 0.174
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.253]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 111
+name = "White stripe 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.188]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 112
+name = "White stripe 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.23]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 113
+name = "White stripe 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.272]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 114
+name = "White stripe 1 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.314]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 115
+name = "Cherry cone 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "cone"
+sides = 12
+radius = 0.04
+height = 0.11
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.111]
+rotation = [-1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 116
+name = "Gold piping 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.041
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.166]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 117
+name = "Paper base 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.009
+
+[features.op.placement]
+origin = [0.0, 0.33, 0.339]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 118
+name = "Firework stick 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.009, 0.009, 0.185]
+
+[features.op.placement]
+origin = [0.0, 0.3, 0.365]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 119
+name = "Round 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.033
+height = 0.174
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.253]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 120
+name = "White stripe 2 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.188]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 121
+name = "White stripe 2 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.23]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 122
+name = "White stripe 2 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.272]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 123
+name = "White stripe 2 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.314]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 124
+name = "Cherry cone 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "cone"
+sides = 12
+radius = 0.04
+height = 0.11
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.111]
+rotation = [-1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 125
+name = "Gold piping 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.041
+height = 0.006
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.166]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 126
+name = "Paper base 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.009
+
+[features.op.placement]
+origin = [0.11, 0.33, 0.339]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 127
+name = "Firework stick 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.009, 0.009, 0.185]
+
+[features.op.placement]
+origin = [0.11, 0.3, 0.365]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 128
+name = "Round 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.033
+height = 0.174
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.253]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 129
+name = "White stripe 3 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.188]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 130
+name = "White stripe 3 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.23]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 131
+name = "White stripe 3 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.272]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 132
+name = "White stripe 3 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.314]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 133
+name = "Cherry cone 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "cone"
+sides = 12
+radius = 0.04
+height = 0.11
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.111]
+rotation = [-1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 134
+name = "Gold piping 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.041
+height = 0.006
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.166]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 135
+name = "Paper base 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.009
+
+[features.op.placement]
+origin = [0.11, 0.22, 0.339]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 136
+name = "Firework stick 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.009, 0.009, 0.185]
+
+[features.op.placement]
+origin = [0.11, 0.19, 0.365]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 137
+name = "Round 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.033
+height = 0.174
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.253]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 138
+name = "White stripe 4 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.188]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 139
+name = "White stripe 4 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.23]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 140
+name = "White stripe 4 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.272]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 141
+name = "White stripe 4 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.021
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.314]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.98, 0.93]
+
+[[features]]
+id = 142
+name = "Cherry cone 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "cone"
+sides = 12
+radius = 0.04
+height = 0.11
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.111]
+rotation = [-1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 143
+name = "Gold piping 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.041
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.166]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.77, 0.36]
+
+[[features]]
+id = 144
+name = "Paper base 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.009
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.339]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [1.0, 0.055, 0.09]
+
+[[features]]
+id = 145
+name = "Firework stick 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.009, 0.009, 0.185]
+
+[features.op.placement]
+origin = [0.0, 0.19, 0.365]
+rotation = [0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
 
 [hold]
 grip = [
-    0.021,
+    0.075,
     0.07,
     -0.001,
 ]
@@ -285,7 +2993,7 @@ support_rotation = [
 two_handed = false
 carry = [
     0.33,
-    -0.27,
+    -0.2,
     -0.37,
 ]
 carry_rotation = [
@@ -294,9 +3002,21 @@ carry_rotation = [
     0.0,
 ]
 
+[hold.per_class.mercenary]
+grip = [
+    0.07500000298023224,
+    0.07000000029802322,
+    0.03400000184774399,
+]
+carry = [
+    0.25,
+    -0.23999999463558197,
+    -0.20999999344348907,
+]
+
 [viewmodel]
 across = [
-    1.1,
+    0.83,
     -2.0,
 ]
 depth = 0.29
@@ -309,16 +3029,59 @@ rotation = [
 [muzzle]
 at = [
     0.0,
-    0.21,
-    -0.57,
+    0.3300605,
+    -0.585,
 ]
+
+[muzzle.flash]
+enabled = false
+length = 0.3
+radius = 0.14
+base = 0.025
+seconds = 0.1
+
+[stand_in]
+shown = false
+class = "mercenary"
+at = [
+    0.6,
+    -1.0,
+    0.0,
+]
+yaw = 0.0
+
+[[bones]]
+name = "firework_1"
+pivot = [0.0, 0.33, 0.253]
+clip_slot = 1
+parts = [110, 111, 112, 113, 114, 115, 116, 117, 118]
+round = true
+
+[[bones]]
+name = "firework_2"
+pivot = [0.11, 0.33, 0.253]
+clip_slot = 2
+parts = [119, 120, 121, 122, 123, 124, 125, 126, 127]
+
+[[bones]]
+name = "firework_3"
+pivot = [0.11, 0.22, 0.253]
+clip_slot = 3
+parts = [128, 129, 130, 131, 132, 133, 134, 135, 136]
+
+[[bones]]
+name = "firework_4"
+pivot = [0.0, 0.22, 0.253]
+clip_slot = 4
+parts = [137, 138, 139, 140, 141, 142, 143, 144, 145]
 
 [animations.clips.deploy]
 name_key = "anim.clips.deploy"
 length = 0.45
 clock = "seconds"
 looping = false
-note = "Composed onto the carry rather than replacing it, so the hold stays the one description of where this is held."
+blend_in = 0.1
+blend_out = 0.12
 
 [[animations.clips.deploy.tracks]]
 combine = "compose"
@@ -332,41 +3095,77 @@ channel = "weapon"
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.0
 to = [
-    "free",
-    -0.71,
-    0.35,
+    0.13,
+    -0.43,
+    -0.14463697,
 ]
 ease = "cubic_out"
+
+[[animations.clips.deploy.tracks.channel.keys]]
+at = 0.17999999
+to = [
+    0.028080001,
+    -0.01,
+    -0.031241588,
+]
+ease = "smoother_step"
+
+[[animations.clips.deploy.tracks.channel.keys]]
+at = 0.19
+to = [
+    "free",
+    0.05,
+    "free",
+]
+ease = "smoother_step"
 
 [[animations.clips.deploy.tracks.channel.keys]]
 at = 0.45
 to = [
     "free",
-    0.0,
-    0.0,
+    "free",
+    "free",
 ]
-ease = "linear"
+ease = "smoother_step"
 
 [animations.clips.deploy.tracks.channel.turn]
-combine = "compose"
+combine = "replace"
 
 [[animations.clips.deploy.tracks.channel.turn.keys]]
 at = 0.0
 to = [
-    -0.9,
-    "free",
-    "free",
+    -1.5620697,
+    -3.1415832,
+    2.9670596,
 ]
-ease = "cubic_out"
+ease = "smoother_step"
+
+[[animations.clips.deploy.tracks.channel.turn.keys]]
+at = 0.099999994
+to = [
+    -1.5620697,
+    3.1415927,
+    -2.9680293,
+]
+ease = "smoother_step"
+
+[[animations.clips.deploy.tracks.channel.turn.keys]]
+at = 0.24999999
+to = [
+    -0.4680066,
+    0.0,
+    -0.2147676,
+]
+ease = "smoother_step"
 
 [[animations.clips.deploy.tracks.channel.turn.keys]]
 at = 0.45
 to = [
     0.0,
-    "free",
-    "free",
+    0.0,
+    0.0,
 ]
-ease = "linear"
+ease = "smoother_step"
 
 [animations.clips.fire]
 name_key = "anim.clips.fire"
@@ -467,11 +3266,11 @@ to = [
 ease = "linear"
 
 [[animations.clips.recoil.tracks.channel.keys]]
-at = 0.05
+at = 0.049999997
 to = [
     "free",
     0.06,
-    0.2,
+    0.01262708,
 ]
 ease = "cubic_out"
 
@@ -497,9 +3296,9 @@ to = [
 ease = "linear"
 
 [[animations.clips.recoil.tracks.channel.turn.keys]]
-at = 0.05
+at = 0.049999997
 to = [
-    0.3,
+    0.061086524,
     "free",
     "free",
 ]
@@ -519,12 +3318,12 @@ name_key = "anim.clips.reload"
 length = 1.0
 clock = "seconds"
 looping = false
-note = "The rocket launcher's own reload in first person: the tube tips up and rolls to bring its back end round, jolts as the rocket seats, and comes back. Fitted to the reload time; the jolt sits at 65 % of it."
+note = "Carry one round to its slot, then withdraw the support hand."
 
 [[animations.clips.reload.tracks]]
 combine = "compose"
 space = "carry"
-unit = "arm_lengths"
+unit = "meters"
 enabled = true
 
 [animations.clips.reload.tracks.channel]
@@ -532,56 +3331,22 @@ channel = "weapon"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.0
-to = [
-    "free",
-    0.0,
-    0.0,
-]
-ease = "smoother_step"
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.2
-to = [
-    "free",
-    -0.18,
-    0.02,
-]
-ease = "linear"
+at = 0.21
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
-at = 0.6
-to = [
-    "free",
-    -0.18,
-    0.02,
-]
-ease = "cubic_out"
-
-[[animations.clips.reload.tracks.channel.keys]]
-at = 0.65
-to = [
-    "free",
-    -0.16,
-    0.07,
-]
-ease = "smoother_step"
-
-[[animations.clips.reload.tracks.channel.keys]]
-at = 0.72
-to = [
-    "free",
-    -0.18,
-    0.02,
-]
-ease = "smoother_step"
+at = 0.78
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 1.0
-to = [
-    "free",
-    0.0,
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
 ease = "linear"
 
 [animations.clips.reload.tracks.channel.turn]
@@ -589,36 +3354,606 @@ combine = "compose"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.0
-to = [
-    0.0,
-    "free",
-    0.0,
-]
-ease = "smoother_step"
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
-at = 0.2
-to = [
-    0.35,
-    "free",
-    -0.4,
-]
-ease = "linear"
+at = 0.21
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
-at = 0.72
-to = [
-    0.35,
-    "free",
-    -0.4,
-]
-ease = "smoother_step"
+at = 0.78
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
 at = 1.0
-to = [
-    0.0,
-    "free",
-    0.0,
-]
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.reload.tracks]]
+combine = "replace"
+space = "grip"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload.tracks.channel]
+channel = "effector"
+chain = "left_arm"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.0
+to = [-0.205, -0.09, 0.2]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.19
+to = [-0.022, 0.317, 1.02]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.43
+to = [-0.022, 0.317, 0.895]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.74
+to = [-0.022, 0.317, 0.59]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.82
+to = [-0.077, 0.317, 0.6699999999999999]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 1.0
+to = [-0.205, -0.09, 0.2]
+ease = "linear"
+
+[[animations.clips.reload.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload.tracks.channel]
+channel = "prop_bone_offset"
+bone = "firework_1"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.19
+to = [0.0, 0.0, 0.43]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.43
+to = [0.0, 0.0, 0.305]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 0.74
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[animations.clips.body_reload]
+name_key = "anim.clips.body_reload"
+length = 1.0
+clock = "seconds"
+looping = false
+note = "Carry one round to its slot, then withdraw the support hand."
+
+[[animations.clips.body_reload.tracks]]
+combine = "compose"
+space = "carry"
+unit = "meters"
+enabled = true
+
+[animations.clips.body_reload.tracks.channel]
+channel = "weapon"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.21
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.78
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[animations.clips.body_reload.tracks.channel.turn]
+combine = "compose"
+
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
+at = 0.21
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
+at = 0.78
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.turn.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.body_reload.tracks]]
+combine = "replace"
+space = "grip"
+unit = "meters"
+enabled = true
+
+[animations.clips.body_reload.tracks.channel]
+channel = "effector"
+chain = "left_arm"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.0
+to = [-0.205, -0.09, 0.2]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.19
+to = [-0.022, 0.317, 1.02]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.43
+to = [-0.022, 0.317, 0.895]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.74
+to = [-0.022, 0.317, 0.59]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.82
+to = [-0.077, 0.317, 0.6699999999999999]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 1.0
+to = [-0.205, -0.09, 0.2]
+ease = "linear"
+
+[[animations.clips.body_reload.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.body_reload.tracks.channel]
+channel = "prop_bone_offset"
+bone = "firework_1"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.19
+to = [0.0, 0.0, 0.43]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.43
+to = [0.0, 0.0, 0.305]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 0.74
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.body_reload.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[animations.clips.reload_slot_2]
+name_key = "anim.clips.reload_slot_2"
+length = 1.0
+clock = "seconds"
+looping = false
+note = "Carry one round to its slot, then withdraw the support hand."
+
+[[animations.clips.reload_slot_2.tracks]]
+combine = "compose"
+space = "carry"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_2.tracks.channel]
+channel = "weapon"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.21
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.78
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[animations.clips.reload_slot_2.tracks.channel.turn]
+combine = "compose"
+
+[[animations.clips.reload_slot_2.tracks.channel.turn.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.turn.keys]]
+at = 0.21
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.turn.keys]]
+at = 0.78
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.turn.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.reload_slot_2.tracks]]
+combine = "replace"
+space = "grip"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_2.tracks.channel]
+channel = "effector"
+chain = "left_arm"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.0
+to = [-0.205, -0.09, 0.2]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.19
+to = [0.088, 0.317, 1.02]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.43
+to = [0.088, 0.317, 0.895]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.74
+to = [0.088, 0.317, 0.59]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.82
+to = [0.033, 0.317, 0.6699999999999999]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 1.0
+to = [-0.205, -0.09, 0.2]
+ease = "linear"
+
+[[animations.clips.reload_slot_2.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_2.tracks.channel]
+channel = "prop_bone_offset"
+bone = "firework_2"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.19
+to = [0.0, 0.0, 0.43]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.43
+to = [0.0, 0.0, 0.305]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 0.74
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_2.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[animations.clips.reload_slot_3]
+name_key = "anim.clips.reload_slot_3"
+length = 1.0
+clock = "seconds"
+looping = false
+note = "Carry one round to its slot, then withdraw the support hand."
+
+[[animations.clips.reload_slot_3.tracks]]
+combine = "compose"
+space = "carry"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_3.tracks.channel]
+channel = "weapon"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.21
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.78
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[animations.clips.reload_slot_3.tracks.channel.turn]
+combine = "compose"
+
+[[animations.clips.reload_slot_3.tracks.channel.turn.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.turn.keys]]
+at = 0.21
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.turn.keys]]
+at = 0.78
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.turn.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.reload_slot_3.tracks]]
+combine = "replace"
+space = "grip"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_3.tracks.channel]
+channel = "effector"
+chain = "left_arm"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.0
+to = [-0.205, -0.09, 0.2]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.19
+to = [0.088, 0.207, 1.02]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.43
+to = [0.088, 0.207, 0.895]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.74
+to = [0.088, 0.207, 0.59]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.82
+to = [0.033, 0.207, 0.6699999999999999]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 1.0
+to = [-0.205, -0.09, 0.2]
+ease = "linear"
+
+[[animations.clips.reload_slot_3.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_3.tracks.channel]
+channel = "prop_bone_offset"
+bone = "firework_3"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.19
+to = [0.0, 0.0, 0.43]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.43
+to = [0.0, 0.0, 0.305]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 0.74
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_3.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[animations.clips.reload_slot_4]
+name_key = "anim.clips.reload_slot_4"
+length = 1.0
+clock = "seconds"
+looping = false
+note = "Carry one round to its slot, then withdraw the support hand."
+
+[[animations.clips.reload_slot_4.tracks]]
+combine = "compose"
+space = "carry"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_4.tracks.channel]
+channel = "weapon"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.21
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.78
+to = [0.12, -0.055, -0.30]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[animations.clips.reload_slot_4.tracks.channel.turn]
+combine = "compose"
+
+[[animations.clips.reload_slot_4.tracks.channel.turn.keys]]
+at = 0.0
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.turn.keys]]
+at = 0.21
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.turn.keys]]
+at = 0.78
+to = [-0.23, -1.25, 0.04]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.turn.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
+ease = "linear"
+
+[[animations.clips.reload_slot_4.tracks]]
+combine = "replace"
+space = "grip"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_4.tracks.channel]
+channel = "effector"
+chain = "left_arm"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.0
+to = [-0.205, -0.09, 0.2]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.19
+to = [-0.022, 0.207, 1.02]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.43
+to = [-0.022, 0.207, 0.895]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.74
+to = [-0.022, 0.207, 0.59]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.82
+to = [-0.077, 0.207, 0.6699999999999999]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 1.0
+to = [-0.205, -0.09, 0.2]
+ease = "linear"
+
+[[animations.clips.reload_slot_4.tracks]]
+combine = "replace"
+space = "body"
+unit = "meters"
+enabled = true
+
+[animations.clips.reload_slot_4.tracks.channel]
+channel = "prop_bone_offset"
+bone = "firework_4"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.19
+to = [0.0, 0.0, 0.43]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.43
+to = [0.0, 0.0, 0.305]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 0.74
+to = [0.0, 0.0, 0.0]
+ease = "smooth_step"
+
+[[animations.clips.reload_slot_4.tracks.channel.keys]]
+at = 1.0
+to = [0.0, 0.0, 0.0]
 ease = "linear"

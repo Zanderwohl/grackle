@@ -1,9 +1,9 @@
 name_key = "weapon.names.rpg"
-next_id = 14
+next_id = 81
 
 [[features]]
 id = 0
-name = "Tube"
+name = "Black iron sleeve"
 enabled = true
 
 [features.op]
@@ -11,78 +11,65 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 12
-radius = 0.042
-height = 0.95
+sides = 16
+radius = 0.058
+height = 0.414
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    -0.05,
-]
-rotation = [
-    -1.5707963,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.22, -0.211]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.33,
-    0.37,
-    0.22,
-]
+tint = [0.13, 0.14, 0.16]
 
 [[features]]
 id = 1
-name = "Rear flare"
+name = "Front rim"
 enabled = true
 
 [features.op]
 feature = "primitive"
 
 [features.op.shape]
-kind = "cone"
-sides = 12
-radius = 0.07
-height = 0.12
+kind = "prism"
+sides = 16
+radius = 0.065
+height = 0.019
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    0.42846984,
-]
-rotation = [
-    -1.5707963,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.22, -0.417]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.33,
-    0.37,
-    0.22,
-]
+tint = [0.25, 0.27, 0.29]
 
 [[features]]
 id = 2
-name = "Tube and flare"
+name = "Rim lip"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "union"
-target = 0
-tool = 1
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.063
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.426]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
 
 [[features]]
 id = 3
-name = "Bore"
+name = "Mouth shadow"
 enabled = true
 
 [features.op]
@@ -90,152 +77,285 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 12
-radius = 0.032
-height = 1.2
+sides = 16
+radius = 0.049
+height = 0.004
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    0.0,
-]
-rotation = [
-    -1.5707963,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.22, -0.43]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.33,
-    0.37,
-    0.22,
-]
+tint = [0.055, 0.06, 0.075]
 
 [[features]]
 id = 4
-name = "Drilled"
+name = "Rear rim"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "subtract"
-target = 2
-tool = 3
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.062
+height = 0.024
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.009]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
 
 [[features]]
 id = 5
-name = "Grip"
+name = "Rear piping"
 enabled = true
 
 [features.op]
 feature = "primitive"
 
 [features.op.shape]
-kind = "box"
-size = [
-    0.05,
-    0.15,
-    0.07,
-]
+kind = "prism"
+sides = 16
+radius = 0.063
+height = 0.006
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.11,
-    -0.06,
-]
-rotation = [
-    0.21,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.22, -0.02]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
-style = "plastic"
-tint = [
-    0.13,
-    0.13,
-    0.15,
-]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
 
 [[features]]
 id = 6
-name = "Foregrip"
+name = "Walnut stave"
 enabled = true
 
 [features.op]
 feature = "primitive"
 
 [features.op.shape]
-kind = "box"
-size = [
-    0.035,
-    0.1,
-    0.045,
-]
+kind = "prism"
+sides = 16
+radius = 0.028
+height = 0.445
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.14,
-    -0.32,
-]
-rotation = [
-    0.21,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.22, 0.215]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
-style = "wood"
-tint = [
-    0.41,
-    0.22,
-    0.13,
-]
+style = "metal"
+tint = [0.49, 0.235, 0.135]
 
 [[features]]
 id = 7
-name = "Shoulder pad"
+name = "Iron socket"
 enabled = true
 
 [features.op]
 feature = "primitive"
 
 [features.op.shape]
-kind = "box"
-size = [
-    0.06,
-    0.03,
-    0.2,
-]
+kind = "prism"
+sides = 16
+radius = 0.04
+height = 0.062
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.168,
-    0.22,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.22, 0.027]
+rotation = [1.5707963, 0.0, 0.0]
 
 [features.op.surface]
-style = "plastic"
-tint = [
-    0.13,
-    0.13,
-    0.15,
-]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
 
 [[features]]
 id = 8
-name = "Sight"
+name = "Socket lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.037
+height = 0.011
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.057]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 9
+name = "Rear wrap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.031
+height = 0.125
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.359]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 10
+name = "Wrap ridge 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.032
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.31]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 11
+name = "Wrap ridge 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.032
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.334]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 12
+name = "Wrap ridge 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.032
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.358]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 13
+name = "Wrap ridge 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.032
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.382]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 14
+name = "Wrap ridge 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.032
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.406]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 15
+name = "Heel cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.034
+height = 0.024
+
+[features.op.placement]
+origin = [0.0, 0.22, 0.434]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 16
+name = "Walnut grip"
 enabled = true
 
 [features.op]
@@ -243,35 +363,101 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "box"
-size = [
-    0.012,
-    0.06,
-    0.012,
-]
+size = [0.049, 0.137, 0.057]
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.29,
-    -0.3,
-]
-rotation = [
-    0.0,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.108, 0.002]
+rotation = [-0.16, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.49, 0.235, 0.135]
+
+[[features]]
+id = 17
+name = "Grip saddle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.058, 0.029, 0.082]
+
+[features.op.placement]
+origin = [0.0, 0.176, -0.009]
+rotation = [0.0, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.3,
-    0.32,
-    0.34,
-]
+tint = [0.09, 0.11, 0.15]
 
 [[features]]
-id = 9
-name = "Warhead neck"
+id = 18
+name = "Grip heel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.053, 0.014, 0.062]
+
+[features.op.placement]
+origin = [0.0, 0.042, 0.013]
+rotation = [-0.16, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.34, 0.15, 0.09]
+
+[[features]]
+id = 19
+name = "Grip stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 10
+radius = 0.007
+height = 0.053
+
+[features.op.placement]
+origin = [0.0, 0.118, 0.001]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 20
+name = "Left escutcheon"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.011, 0.05, 0.155]
+
+[features.op.placement]
+origin = [-0.056, 0.222, -0.12]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 21
+name = "Left lobe 0"
 enabled = true
 
 [features.op]
@@ -280,32 +466,20 @@ feature = "primitive"
 [features.op.shape]
 kind = "prism"
 sides = 12
-radius = 0.03
-height = 0.08
+radius = 0.025
+height = 0.011
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    -0.52,
-]
-rotation = [
-    -1.5707963,
-    0.0,
-    0.0,
-]
+origin = [-0.056, 0.22662000000000002, -0.197]
+rotation = [0.0, 0.0, 1.5707963]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.55,
-    0.47,
-    0.33,
-]
+tint = [0.25, 0.27, 0.29]
 
 [[features]]
-id = 10
-name = "Warhead"
+id = 22
+name = "Left rivet 0"
 enabled = true
 
 [features.op]
@@ -314,32 +488,650 @@ feature = "primitive"
 [features.op.shape]
 kind = "prism"
 sides = 12
-radius = 0.062
-height = 0.14
+radius = 0.006
+height = 0.006
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    -0.63,
-]
-rotation = [
-    -1.5707963,
-    0.0,
-    0.0,
-]
+origin = [-0.063, 0.22662000000000002, -0.197]
+rotation = [0.0, 0.0, 1.5707963]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.55,
-    0.47,
-    0.33,
-]
+tint = [0.09, 0.11, 0.15]
 
 [[features]]
-id = 11
-name = "Nose"
+id = 23
+name = "Left lobe 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.025
+height = 0.011
+
+[features.op.placement]
+origin = [-0.056, 0.21738, -0.043]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 24
+name = "Left rivet 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.006
+height = 0.006
+
+[features.op.placement]
+origin = [-0.063, 0.21738, -0.043]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 25
+name = "Left dark inlay"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.007, 0.105]
+
+[features.op.placement]
+origin = [-0.062, 0.211, -0.122]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 26
+name = "Left rosette"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.023
+height = 0.012
+
+[features.op.placement]
+origin = [-0.065, 0.23, -0.08]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 27
+name = "Left rosette inset"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.015
+height = 0.006
+
+[features.op.placement]
+origin = [-0.072, 0.23, -0.08]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.49, 0.49]
+
+[[features]]
+id = 28
+name = "Left brass center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.008
+height = 0.005
+
+[features.op.placement]
+origin = [-0.076, 0.23, -0.08]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 29
+name = "Left cock foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.052, 0.018]
+
+[features.op.placement]
+origin = [-0.068, 0.254, -0.074]
+rotation = [0.28, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 30
+name = "Left cock bend"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.018, 0.049]
+
+[features.op.placement]
+origin = [-0.068, 0.282, -0.088]
+rotation = [0.44, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 31
+name = "Left jaw"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.016, 0.015, 0.036]
+
+[features.op.placement]
+origin = [-0.068, 0.299, -0.112]
+rotation = [0.16, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 32
+name = "Left flint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.01, 0.024]
+
+[features.op.placement]
+origin = [-0.068, 0.31, -0.124]
+rotation = [0.16, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.49, 0.49]
+
+[[features]]
+id = 33
+name = "Left knob"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.009
+height = 0.017
+
+[features.op.placement]
+origin = [-0.068, 0.31, -0.098]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 34
+name = "Left leaf"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.011, 0.074, 0.013]
+
+[features.op.placement]
+origin = [-0.063, 0.278, -0.156]
+rotation = [-0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 35
+name = "Left leaf tip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.01, 0.021, 0.01]
+
+[features.op.placement]
+origin = [-0.063, 0.319, -0.166]
+rotation = [-0.32, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 36
+name = "Right escutcheon"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.011, 0.05, 0.155]
+
+[features.op.placement]
+origin = [0.056, 0.222, -0.12]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 37
+name = "Right lobe 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.025
+height = 0.011
+
+[features.op.placement]
+origin = [0.056, 0.22662000000000002, -0.197]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 38
+name = "Right rivet 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.006
+height = 0.006
+
+[features.op.placement]
+origin = [0.063, 0.22662000000000002, -0.197]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 39
+name = "Right lobe 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.025
+height = 0.011
+
+[features.op.placement]
+origin = [0.056, 0.21738, -0.043]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 40
+name = "Right rivet 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.006
+height = 0.006
+
+[features.op.placement]
+origin = [0.063, 0.21738, -0.043]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 41
+name = "Right dark inlay"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.007, 0.105]
+
+[features.op.placement]
+origin = [0.062, 0.211, -0.122]
+rotation = [0.06, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 42
+name = "Right rosette"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.023
+height = 0.012
+
+[features.op.placement]
+origin = [0.065, 0.23, -0.08]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 43
+name = "Right rosette inset"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.015
+height = 0.006
+
+[features.op.placement]
+origin = [0.072, 0.23, -0.08]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.49, 0.49]
+
+[[features]]
+id = 44
+name = "Right brass center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.008
+height = 0.005
+
+[features.op.placement]
+origin = [0.076, 0.23, -0.08]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 45
+name = "Right cock foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.052, 0.018]
+
+[features.op.placement]
+origin = [0.068, 0.254, -0.074]
+rotation = [0.28, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 46
+name = "Right cock bend"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.013, 0.018, 0.049]
+
+[features.op.placement]
+origin = [0.068, 0.282, -0.088]
+rotation = [0.44, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 47
+name = "Right jaw"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.016, 0.015, 0.036]
+
+[features.op.placement]
+origin = [0.068, 0.299, -0.112]
+rotation = [0.16, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 48
+name = "Right flint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.01, 0.024]
+
+[features.op.placement]
+origin = [0.068, 0.31, -0.124]
+rotation = [0.16, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.48, 0.49, 0.49]
+
+[[features]]
+id = 49
+name = "Right knob"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.009
+height = 0.017
+
+[features.op.placement]
+origin = [0.068, 0.31, -0.098]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 50
+name = "Right leaf"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.011, 0.074, 0.013]
+
+[features.op.placement]
+origin = [0.063, 0.278, -0.156]
+rotation = [-0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 51
+name = "Right leaf tip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.01, 0.021, 0.01]
+
+[features.op.placement]
+origin = [0.063, 0.319, -0.166]
+rotation = [-0.32, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 52
+name = "Raised spur"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 8
+radius = 0.008
+height = 0.0434187
+
+[features.op.placement]
+origin = [0.0, 0.281, -0.413]
+rotation = [-0.6747409, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 53
+name = "Tapered spur"
 enabled = true
 
 [features.op]
@@ -348,50 +1140,592 @@ feature = "primitive"
 [features.op.shape]
 kind = "cone"
 sides = 12
-radius = 0.062
-height = 0.17
+radius = 0.008
+height = 0.18
 
 [features.op.placement]
-origin = [
-    0.0,
-    0.22,
-    -0.785,
-]
-rotation = [
-    -1.5707963,
-    0.0,
-    0.0,
-]
+origin = [0.0, 0.296, -0.511]
+rotation = [-1.5707963, 0.0, 0.0]
 
 [features.op.surface]
 style = "metal"
-tint = [
-    0.55,
-    0.47,
-    0.33,
-]
+tint = [0.25, 0.27, 0.29]
 
 [[features]]
-id = 12
-name = "Warhead body"
-enabled = true
-
-[features.op]
-feature = "boolean"
-op = "union"
-target = 9
-tool = 10
-
-[[features]]
-id = 13
+id = 54
 name = "Round"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "union"
-target = 12
-tool = 11
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.046
+height = 0.312
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.604]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.17, 0.165, 0.18]
+
+[[features]]
+id = 55
+name = "Faceted point"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "cone"
+sides = 12
+radius = 0.046
+height = 0.112
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.814]
+rotation = [-1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 56
+name = "Nose seam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.048
+height = 0.012
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.757]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 57
+name = "Blackened wrap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.048
+height = 0.077
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.692]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.09, 0.11, 0.15]
+
+[[features]]
+id = 58
+name = "Cord 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.723]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.13, 0.14, 0.16]
+
+[[features]]
+id = 59
+name = "Cord 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.708]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.13, 0.14, 0.16]
+
+[[features]]
+id = 60
+name = "Cord 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.693]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.13, 0.14, 0.16]
+
+[[features]]
+id = 61
+name = "Cord 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.678]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.13, 0.14, 0.16]
+
+[[features]]
+id = 62
+name = "Cord 5"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.049
+height = 0.006
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.663]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.13, 0.14, 0.16]
+
+[[features]]
+id = 63
+name = "Ochre band"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.047
+height = 0.008
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.647]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.53, 0.3, 0.12]
+
+[[features]]
+id = 64
+name = "Tail cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.043
+height = 0.018
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.452]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.19, 0.23, 0.29]
+
+[[features]]
+id = 65
+name = "Tail shadow"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.03
+height = 0.005
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.442]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 66
+name = "Ash stick"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.019, 0.019, 0.522]
+
+[features.op.placement]
+origin = [-0.015, 0.164, -0.346]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "wood"
+tint = [0.63, 0.32, 0.17]
+
+[[features]]
+id = 67
+name = "Iron strap 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.05
+height = 0.023
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.578]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 68
+name = "Strap loop 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.026, 0.027, 0.023]
+
+[features.op.placement]
+origin = [-0.015, 0.166, -0.578]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 69
+name = "Iron strap 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.05
+height = 0.023
+
+[features.op.placement]
+origin = [0.0, 0.22, -0.473]
+rotation = [1.5707963, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 70
+name = "Strap loop 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.026, 0.027, 0.023]
+
+[features.op.placement]
+origin = [-0.015, 0.166, -0.473]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.25, 0.27, 0.29]
+
+[[features]]
+id = 71
+name = "Charcoal dot -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 10
+radius = 0.006
+height = 0.005
+
+[features.op.placement]
+origin = [-0.034, 0.22, -0.783]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 72
+name = "Charcoal dot -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 10
+radius = 0.01
+height = 0.005
+
+[features.op.placement]
+origin = [-0.046, 0.22, -0.74]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 73
+name = "Ivory tally -1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.02, 0.005]
+
+[features.op.placement]
+origin = [-0.046, 0.22, -0.63]
+rotation = [0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.84, 0.79, 0.63]
+
+[[features]]
+id = 74
+name = "Ivory tally -1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.02, 0.005]
+
+[features.op.placement]
+origin = [-0.046, 0.22, -0.62]
+rotation = [0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.84, 0.79, 0.63]
+
+[[features]]
+id = 75
+name = "Ivory tally -1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.02, 0.005]
+
+[features.op.placement]
+origin = [-0.046, 0.22, -0.61]
+rotation = [0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.84, 0.79, 0.63]
+
+[[features]]
+id = 76
+name = "Charcoal dot 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 10
+radius = 0.006
+height = 0.005
+
+[features.op.placement]
+origin = [0.034, 0.22, -0.783]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 77
+name = "Charcoal dot 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 10
+radius = 0.01
+height = 0.005
+
+[features.op.placement]
+origin = [0.046, 0.22, -0.74]
+rotation = [0.0, 0.0, 1.5707963]
+
+[features.op.surface]
+style = "metal"
+tint = [0.055, 0.06, 0.075]
+
+[[features]]
+id = 78
+name = "Ivory tally 1 0"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.02, 0.005]
+
+[features.op.placement]
+origin = [0.046, 0.22, -0.63]
+rotation = [0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.84, 0.79, 0.63]
+
+[[features]]
+id = 79
+name = "Ivory tally 1 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.02, 0.005]
+
+[features.op.placement]
+origin = [0.046, 0.22, -0.62]
+rotation = [0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.84, 0.79, 0.63]
+
+[[features]]
+id = 80
+name = "Ivory tally 1 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.003, 0.02, 0.005]
+
+[features.op.placement]
+origin = [0.046, 0.22, -0.61]
+rotation = [0.18, 0.0, 0.0]
+
+[features.op.surface]
+style = "metal"
+tint = [0.84, 0.79, 0.63]
 
 [hold]
 grip = [
@@ -452,7 +1786,7 @@ pivot = [
     0.22,
     -0.52,
 ]
-parts = [13]
+parts = [54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
 round = true
 
 [animations.clips.body_reload]

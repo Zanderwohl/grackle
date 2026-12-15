@@ -1,0 +1,751 @@
+name_key = "prop.names.flower_pot_hat"
+archetype = "hat"
+next_id = 36
+
+[[features]]
+id = 0
+name = "Brim seat"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.46, 0.014, 0.251]
+
+[features.op.placement]
+origin = [0.0, 0.007, 0.0]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.52, 0.304, 0.175]
+
+[[features]]
+id = 1
+name = "Dipping front"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.47, 0.014, 0.124]
+
+[features.op.placement]
+origin = [0.0, -0.009, -0.18]
+rotation = [-0.27, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.52, 0.304, 0.175]
+
+[[features]]
+id = 2
+name = "Front brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 0
+tool = 1
+
+[[features]]
+id = 3
+name = "Turned back"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.47, 0.014, 0.157]
+
+[features.op.placement]
+origin = [0.0, 0.049, 0.18]
+rotation = [-0.62, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.52, 0.304, 0.175]
+
+[[features]]
+id = 4
+name = "Swept brim"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "union"
+target = 2
+tool = 3
+
+[[features]]
+id = 5
+name = "Brim trim"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 16
+radius = 0.215
+height = 0.22
+
+[features.op.placement]
+origin = [0.0, 0.03, 0.0]
+rotation = [0.0, 0.19635, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.644, 0.405, 0.226]
+
+[[features]]
+id = 6
+name = "Bound outline"
+enabled = true
+
+[features.op]
+feature = "boolean"
+op = "intersect"
+target = 4
+tool = 5
+
+[[features]]
+id = 7
+name = "Straw crown"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.128
+height = 0.219
+
+[features.op.placement]
+origin = [0.0, 0.1215, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.52, 0.304, 0.175]
+
+[[features]]
+id = 8
+name = "Top braid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.126
+height = 0.009
+
+[features.op.placement]
+origin = [0.0, 0.2355, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.644, 0.405, 0.226]
+
+[[features]]
+id = 9
+name = "Crown lid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.118
+height = 0.005
+
+[features.op.placement]
+origin = [0.0, 0.2425, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.52, 0.304, 0.175]
+
+[[features]]
+id = 10
+name = "Velvet ribbon"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.134
+height = 0.04
+
+[features.op.placement]
+origin = [0.0, 0.035, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.225, 0.101, 0.073]
+
+[[features]]
+id = 11
+name = "Straw coil"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 12
+radius = 0.1295
+height = 0.004
+
+[features.op.placement]
+origin = [0.0, 0.067, 0.0]
+rotation = [0.0, 0.261799, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.589, 0.355, 0.198]
+
+[[features]]
+id = 12
+name = "Woven rows"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 11
+targets = [11]
+
+[features.op.along]
+kind = "linear"
+spacing = 0.015
+
+[features.op.along.direction]
+kind = "along"
+
+[features.op.along.direction.curve]
+kind = "axis"
+axis = "y"
+
+[[features]]
+id = 13
+name = "Trailing velvet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.035, 0.177, 0.048]
+
+[features.op.placement]
+origin = [-0.121, 0.127, 0.041]
+rotation = [0.2, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.225, 0.101, 0.073]
+
+[[features]]
+id = 14
+name = "Folded tail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.031, 0.124, 0.046]
+
+[features.op.placement]
+origin = [-0.106, 0.133, 0.083]
+rotation = [-0.42, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.364, 0.178, 0.115]
+
+[[features]]
+id = 15
+name = "Upper loop"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.056, 0.06, 0.097]
+
+[features.op.placement]
+origin = [-0.116, 0.235, 0.06]
+rotation = [0.47, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.225, 0.101, 0.073]
+
+[[features]]
+id = 16
+name = "Front loop"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.048, 0.073, 0.085]
+
+[features.op.placement]
+origin = [-0.132, 0.201, -0.025]
+rotation = [-0.13, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.364, 0.178, 0.115]
+
+[[features]]
+id = 17
+name = "Bow knot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.047, 0.045, 0.044]
+
+[features.op.placement]
+origin = [-0.142, 0.202, 0.028]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.225, 0.101, 0.073]
+
+[[features]]
+id = 18
+name = "Flower stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.119, 0.012]
+
+[features.op.placement]
+origin = [-0.149, 0.189, 0.036]
+rotation = [-0.11, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.248, 0.253, 0.09]
+
+[[features]]
+id = 19
+name = "Leaf spray"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.017, 0.09, 0.012]
+
+[features.op.placement]
+origin = [-0.15, 0.18, 0.074]
+rotation = [-0.54, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.248, 0.253, 0.09]
+
+[[features]]
+id = 20
+name = "Leaf 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.018, 0.046, 0.023]
+
+[features.op.placement]
+origin = [-0.146, 0.244, 0.021]
+rotation = [0.61, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.285, 0.309, 0.111]
+
+[[features]]
+id = 21
+name = "Leaf 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.018, 0.046, 0.023]
+
+[features.op.placement]
+origin = [-0.146, 0.202, 0.096]
+rotation = [-0.54, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.285, 0.309, 0.111]
+
+[[features]]
+id = 22
+name = "Leaf 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.018, 0.046, 0.023]
+
+[features.op.placement]
+origin = [-0.146, 0.133, 0.036]
+rotation = [-0.61, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.285, 0.309, 0.111]
+
+[[features]]
+id = 23
+name = "Leaf 4"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.018, 0.046, 0.023]
+
+[features.op.placement]
+origin = [-0.146, 0.147, 0.099]
+rotation = [0.82, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.285, 0.309, 0.111]
+
+[[features]]
+id = 24
+name = "Blossom 1 petal pair 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.161, 0.219, 0.044]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.995, 0.865, 0.605]
+
+[[features]]
+id = 25
+name = "Blossom 1 petal pair 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.163, 0.219, 0.044]
+rotation = [1.0472, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.995, 0.865, 0.605]
+
+[[features]]
+id = 26
+name = "Blossom 1 petal pair 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.165, 0.219, 0.044]
+rotation = [2.0944, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.995, 0.865, 0.605]
+
+[[features]]
+id = 27
+name = "Blossom 1 pollen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 6
+radius = 0.011
+height = 0.012
+
+[features.op.placement]
+origin = [-0.176, 0.219, 0.044]
+rotation = [0.0, 0.0, 1.570796]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.782, 0.421, 0.087]
+
+[[features]]
+id = 28
+name = "Blossom 2 petal pair 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.164, 0.177, 0.033]
+rotation = [0.3, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.727, 0.414]
+
+[[features]]
+id = 29
+name = "Blossom 2 petal pair 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.166, 0.177, 0.033]
+rotation = [1.3472, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.727, 0.414]
+
+[[features]]
+id = 30
+name = "Blossom 2 petal pair 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.168, 0.177, 0.033]
+rotation = [2.3944, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.94, 0.727, 0.414]
+
+[[features]]
+id = 31
+name = "Blossom 2 pollen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 6
+radius = 0.011
+height = 0.012
+
+[features.op.placement]
+origin = [-0.179, 0.177, 0.033]
+rotation = [0.0, 0.0, 1.570796]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.782, 0.421, 0.087]
+
+[[features]]
+id = 32
+name = "Blossom 3 petal pair 1"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.167, 0.191, 0.075]
+rotation = [0.6, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.99, 0.814, 0.514]
+
+[[features]]
+id = 33
+name = "Blossom 3 petal pair 2"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.169, 0.191, 0.075]
+rotation = [1.6472, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.99, 0.814, 0.514]
+
+[[features]]
+id = 34
+name = "Blossom 3 petal pair 3"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [0.014, 0.05, 0.016]
+
+[features.op.placement]
+origin = [-0.171, 0.191, 0.075]
+rotation = [2.6944, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.99, 0.814, 0.514]
+
+[[features]]
+id = 35
+name = "Blossom 3 pollen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "prism"
+sides = 6
+radius = 0.011
+height = 0.012
+
+[features.op.placement]
+origin = [-0.182, 0.191, 0.075]
+rotation = [0.0, 0.0, 1.570796]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.782, 0.421, 0.087]
+
+[hat]
+offset = [0.0, -0.011, 0.0]
+rotation = [0.0, 0.0, 0.0]
