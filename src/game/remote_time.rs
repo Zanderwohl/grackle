@@ -13,7 +13,7 @@
 //! reads the buffer.
 //!
 //! **Shots.** The authority keeps every body's [`Hitboxes`] for the last [`REWIND_TICKS`] in a
-//! [`HitboxHistory`]. A client sends its render tick with each input (`PlayerInput::seen`), and
+//! [`HitboxHistory`]. A client sends the drawing's age with each input (`PlayerInput::behind`), and
 //! hitscan, melee and the flame cone test against the boxes as they stood at that tick
 //! ([`Rewind`]). Walls are not rewound (the map does not change in a round), nor are projectiles
 //! or blasts, which the server flies.
@@ -200,10 +200,21 @@ impl RenderTick {
         self.behind
     }
 
-    /// `ours` is the tick this frame's first input is applied on. Once a frame rather than per
-    /// input, so it repeats and Lightyear's input compression applies.
+    /// Measure the previous frame before advancing. Sampling clamps to the newest
+    /// available state even when the smoothing clock runs ahead during a stall.
     pub fn measure_behind(&mut self, ours: f64) {
-        self.behind = self.at.map_or(0, |at| (ours - at).round().clamp(0.0, u8::MAX as f64) as u8);
+        self.behind = self.at.zip(self.newest).map_or(0, |(at, newest)| {
+            (ours - at.min(newest.0 as f64)).round().clamp(0.0, u8::MAX as f64) as u8
+        });
+    }
+
+    /// Every fixed step in this frame refers to the same drawing.
+    pub fn next_input_age(&mut self) -> u8 {
+        let age = self.behind;
+        if self.at.is_some() {
+            self.behind = age.saturating_add(1);
+        }
+        age
     }
 
     /// Ticks the drawing trails the newest state received.
@@ -491,6 +502,18 @@ mod tests {
         }
         let lag = render.lag().unwrap();
         assert!((0.0..6.0).contains(&lag), "the render tick drifted to {lag} ticks behind");
+    }
+
+    #[test]
+    fn a_stalled_stream_reports_the_last_drawable_tick() {
+        let mut render = RenderTick::default();
+        render.advance(Some(Tick(100)), 0.0);
+        for _ in 0..10 {
+            render.advance(Some(Tick(100)), 1.0 / TICK_HZ);
+        }
+        assert!(render.at().unwrap() > 100.0);
+        render.measure_behind(115.0);
+        assert_eq!(render.behind(), 15);
     }
 
     /// Breaks if a crouch on the ground draws the feet off the floor.

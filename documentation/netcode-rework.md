@@ -650,8 +650,9 @@ Lag compensation:
       that the client's `RenderTick` stood at.
       *A tick changed every input, so Lightyear's input compression (`SameAsPrecedent`) never
       applied and every redundant input went out in full. `behind` is measured once a frame
-      (`RenderTick::measure_behind`), so it repeats from tick to tick. The server reads it against
-      the tick the input is applied at. `RenderTick` is forgotten on every change of `NetRole`
+      (`RenderTick::measure_behind`), capped at the newest received tick when the interpolation
+      clock outruns the stream. Each additional fixed step adds one to the age so the last step
+      still references the same drawing. `RenderTick` is forgotten on every change of `NetRole`
       (`forget_the_render_tick`): a solo game kept the last server's and had every shot checked
       500 ms back.*
 - [x] Hitscan, melee and the flame cone test against the hitboxes at `seen`, clamped to the last
@@ -676,8 +677,9 @@ Done when: both tests pass, and a playtest over the conditioned link reads as sm
 remote at 20 ms with 8 ms of jitter) drew the walking body moving backward on 0 of 204 frames;
 drawn at the latest state, the same run had 21 (worst 108 mm). The render tick trailed the newest
 received tick by 1.93 ticks on average, 3.55 at worst, and ran 1.82 ticks past it at its least,
-where the newest state is drawn. `a_shot_hits_the_body_as_its_shooter_saw_it` (100 ms each way,
-141 ms measured round trip): 7 hits, all at points the target's current boxes had left.
+where the newest state is drawn. The earlier `a_shot_hits_the_body_as_its_shooter_saw_it` run conditioned only the client
+receive path (100 ms, 141 ms measured round trip) and recorded seven historical hits. The
+current test conditions both receive paths at 100 ms with 5 ms jitter each.
 `conditioned_link_states_per_second` still passes: 64 ticks a second, none missed, 63.3 states a
 second for the moving body. The playtest is not done.*
 
@@ -729,6 +731,13 @@ A second read of A–F, with two end-to-end measurements. Fixed:
       presses (`PlayerInput::clear_presses`, the list `write_client_inputs` clears from the latch)
       on a tick the body's `InputBuffer` has nothing for
       (`a_tick_whose_input_never_arrived_repeats_what_is_held_and_no_press`).
+- Late input recovery runs before Lightyear consumes redundant packets. For eight ticks (125 ms)
+  after a missing input, its first delivered copy can supply a press once on a later tick.
+  The server prefers live presses, consumes at most one late snapshot per tick, and releases
+  stale controls after eight consecutive misses. A late attack uses its original aim and adds
+  the elapsed ticks to the drawing age before the normal link limit applies. Movement and world
+  simulation are never replayed. A missing packet with no surviving copy cannot be recovered.
+  `a_stalled_uplink_delivers_each_reload_once` checks delivery at the input guard over UDP.
 - [x] **`behind` was measured (1 − overstep) ticks short.** It compared the render tick with the
       last tick run plus the overstep, but a press seen on a frame is applied on the next tick to
       run, so the server checked a shot half a tick later than it was drawn, on average. Measured
