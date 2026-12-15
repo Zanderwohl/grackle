@@ -972,6 +972,58 @@ mod tests {
     }
 
     #[test]
+    fn the_lamplighter_pump_stays_in_the_support_hand() {
+        use crate::common::skeleton::play::{Layer, Playing};
+        use crate::prop::rig::{apply_clip, PropPose, PropRig};
+        let text = std::fs::read_to_string("assets/default/props/flamethrower.gpp").unwrap();
+        let doc = document::parse(&text).unwrap();
+        let rig = PropRig::of(&doc.bones);
+        assert!(crate::prop::rig::problems(&doc.bones).is_empty());
+        let built = doc.evaluate();
+        let seal = doc.features.iter().find(|f| f.name == "Seal coin 2").unwrap();
+        let back = built.bodies.iter().find(|(id, _)| id.feature == seal.id).unwrap().1.bounds().unwrap().1.z;
+        let pump = rig.index_of("pump").unwrap();
+        let builds = crate::common::class::ClassBuilds::shipped();
+        let framed = doc.viewmodel.transform(VIEWMODEL_FOV, 16.0 / 9.0);
+        let mut clips = Assets::<Clip>::default();
+        for name in ["fire_cycle", "recoil_cycle"] {
+            let clip = &doc.animations.clips[name];
+            let handle = clips.add(clip.clone());
+            for class in builds.humanoids().chain([Class::Raptor]) {
+                let skeleton = builds.rig_for(class);
+                let hold = doc.hold.for_class(Some(class));
+                let lower = skeleton.index_of(skeleton.anatomy().hand(1).unwrap().chain.lower).unwrap();
+                let rest = hold.support_frame().unwrap().translation;
+                for step in 0..=24 {
+                    let time = clip.length * step as f32 / 24.0;
+                    let stack = ClipStack(vec![Playing::new(Layer::Weapon, handle.clone(), time)]);
+                    let grips = grip_offsets(&stack, &clips, &skeleton);
+                    let stood = stand_and_grip(&skeleton, &hold, &framed, &framed, grips, Some((&stack, &clips)));
+                    let mut pose = PropPose::rest(&rig);
+                    apply_clip(clip, time, &rig, &mut pose);
+                    let grip = rig.deltas(&pose)[pump].transform_point(rest);
+                    let wrist = stood.arms[1][lower].tail;
+                    // Check the hand's full thickness against the closest face of the cask.
+                    if let Some(tip) = skeleton.anatomy().hand(1).unwrap().chain.tip {
+                        let hand = stood.arms[1][skeleton.index_of(tip).unwrap()].prism();
+                        let extent = (hand.rotation.inverse() * Vec3::Z).abs().dot(hand.scale) * 0.5;
+                        let clearance = hand.translation.z - extent - framed.translation.z - back;
+                        assert!(clearance > 0.005, "{class:?} at {time}: cask clearance {clearance}");
+                    }
+                    let gap = wrist.distance(framed.transform_point(grip));
+                    let half_height = -wrist.z * (VIEWMODEL_FOV / 2.0).tan();
+                    assert!(wrist.y.abs() < half_height && wrist.x.abs() < half_height * 16.0 / 9.0);
+                    assert_eq!(stood.reached, [Reach::Reached; 2], "{class:?} at {time}");
+                    assert!(gap < 0.005, "{name} {class:?} at {time}: {gap}");
+                    if step == 12 {
+                        assert!(grip.y > rest.y + 0.05);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_shotgun_shell_stays_with_the_support_hand() {
         use crate::common::skeleton::play::{Layer, Playing};
         use crate::prop::rig::{apply_clip, PropPose, PropRig};

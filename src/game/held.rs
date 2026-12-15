@@ -146,7 +146,10 @@ impl WeaponClip {
     pub fn is_kick(&self) -> bool {
         match self {
             WeaponClip::Recoil => true,
-            WeaponClip::Prop(name) => matches!(name.as_str(), "recoil" | "alt_recoil" | "fire" | "alt_fire"),
+            WeaponClip::Prop(name) => matches!(
+                name.strip_suffix("_cycle").unwrap_or(name),
+                "recoil" | "alt_recoil" | "fire" | "alt_fire"
+            ),
             WeaponClip::Reload => false,
         }
     }
@@ -986,6 +989,29 @@ mod tests {
 
     /// A deploy that never started is a weapon that just appears; one that
     /// never ended leaves the weapon halfway up for the rest of the match.
+    #[test]
+    fn repeated_shots_finish_a_pump_stroke_before_starting_another() {
+        use crate::game::recoil::{ShotSeen, start_recoil};
+        use crate::game::weapon::Button;
+        let mut world = World::new();
+        world.init_resource::<Messages<ShotSeen>>();
+        let mut clips = Assets::<Clip>::default();
+        let mut model = HeldModel::default();
+        model.clips.insert("recoil_cycle".into(), clips.add(Clip { length: 0.47, ..default() }));
+        world.insert_resource(clips);
+        let mut time = Time::<()>::default();
+        time.advance_by(std::time::Duration::from_secs_f32(0.1));
+        world.insert_resource(time);
+        world.init_resource::<WeaponCatalog>();
+        let body = world.spawn((model, Performance::default(), ClipStack::default())).id();
+        for expected in [Some(0.1), Some(0.2), Some(0.3), Some(0.4), None, Some(0.1)] {
+            world.write_message(ShotSeen { body, button: Button::Primary });
+            world.run_system_once(start_recoil).unwrap();
+            world.run_system_once(perform_weapon_clips).unwrap();
+            assert_eq!(world.get::<Performance>(body).unwrap().time_into(0.47), expected);
+        }
+    }
+
     #[test]
     fn bringing_out_a_weapon_deploys_it_once() {
         use std::time::Duration;

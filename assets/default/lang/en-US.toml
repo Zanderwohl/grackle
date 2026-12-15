@@ -1411,6 +1411,9 @@ direct_join = "Direct Join"
 loadouts = "Loadouts"
 
 [loadouts]
+hats = "Hats"
+previous = "Previous"
+next = "Next"
 weapons = "Weapons"
 cosmetics = "Cosmetics"
 hat = "Hat"

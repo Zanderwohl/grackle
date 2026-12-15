@@ -6,7 +6,8 @@
 //! `Fired`; a shot the server refuses still kicks.
 //!
 //! A prop may ship `recoil`/`alt_recoil` for the body and `fire`/`alt_fire`
-//! for the viewmodel; anything missing is the shared `animations/recoil.gpa`.
+//! for the viewmodel. A matching `_cycle` clip plays one complete stroke across
+//! repeated shots. Missing clips fall back to the shared `animations/recoil.gpa`.
 
 use bevy::prelude::*;
 
@@ -165,19 +166,26 @@ pub(crate) fn start_recoil(
     for shot in seen.read() {
         let Ok((mut performance, held, ours, watched)) = bodies.get_mut(shot.body) else { continue };
         let (body, view) = match shot.button {
-            Button::Primary => ("recoil", "fire"),
-            Button::Secondary => ("alt_recoil", "alt_fire"),
+            Button::Primary => (("recoil", "recoil_cycle"), ("fire", "fire_cycle")),
+            Button::Secondary => (("alt_recoil", "alt_recoil_cycle"), ("alt_fire", "alt_fire_cycle")),
         };
-        let own_or_shared = |name: &str| match held.is_some_and(|held| held.has_clip(name)) {
-            true => WeaponClip::Prop(name.to_string()),
-            false => WeaponClip::Recoil,
+        let kick = |player: &mut Performance, (name, cycle): (&str, &str)| {
+            if held.is_some_and(|model| model.has_clip(cycle)) {
+                if !matches!(player.clip(), Some(WeaponClip::Prop(active)) if active == cycle) {
+                    player.start(WeaponClip::Prop(cycle.to_string()));
+                }
+            } else if held.is_some_and(|model| model.has_clip(name)) {
+                player.start(WeaponClip::Prop(name.to_string()));
+            } else {
+                player.start(WeaponClip::Recoil);
+            }
         };
-        performance.start(own_or_shared(body));
+        kick(&mut performance, body);
         if !ours && !watched {
             continue;
         }
         for mut viewmodel in &mut views {
-            viewmodel.start(own_or_shared(view));
+            kick(&mut viewmodel, view);
         }
     }
 }

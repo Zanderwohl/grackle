@@ -2,7 +2,7 @@
 //! [the plan](../documentation/loadouts.md).
 //!
 //! The nodes are spawned once and written in place when [`Shown`] changes. A respawned plate
-//! is hidden for the frame its panel takes to be laid out. Only the picker is respawned.
+//! is hidden for the frame its panel takes to be laid out. The hat gallery replaces the panel while it is open.
 //!
 
 use std::path::PathBuf;
@@ -60,6 +60,8 @@ const NAME_WIDTH: f32 = 250.0;
 const TEXT_SIZE: f32 = 22.0;
 const ROW_PICTURE: f32 = 40.0;
 const TILE_PICTURE: f32 = 72.0;
+const HAT_COLUMNS: usize = 5;
+const HATS_PER_PAGE: usize = HAT_COLUMNS * 3;
 const TILE_WIDTH: f32 = 130.0;
 const PICKER_WIDTH: f32 = 4.0 * TILE_WIDTH + 60.0;
 /// Logical pixels; the image is drawn at twice this.
@@ -89,13 +91,15 @@ pub struct LoadoutScreen {
     /// The weapon row last clicked. The portrait carries its weapon.
     carried: Option<Slot>,
     picking: Option<Row>,
+    /// None opens the gallery on the equipped hat.
+    hat_page: Option<usize>,
     /// Every `hat` prop in this machine's packs, listed as the screen opens.
     hats: Vec<String>,
 }
 
 impl Default for LoadoutScreen {
     fn default() -> Self {
-        Self { open: false, class: Class::SHIPPED[0], carried: None, picking: None, hats: Vec::new() }
+        Self { open: false, class: Class::SHIPPED[0], carried: None, picking: None, hat_page: None, hats: Vec::new() }
     }
 }
 
@@ -126,6 +130,7 @@ enum Item {
     Back,
     Tab(Kind, usize),
     Row(Row),
+    HatPage(usize),
     Tile(Row, Choice),
 }
 
@@ -191,7 +196,16 @@ struct ShownRow {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+struct HatPage {
+    index: usize,
+    count: usize,
+    tiles: Vec<Tile>,
+    bare: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 struct Shown {
+    hats: Option<HatPage>,
     classes: Vec<Class>,
     class: Class,
     stats: String,
@@ -224,7 +238,7 @@ impl Plugin for LoadoutScreenPlugin {
             .add_observer(leave_the_field)
             .add_systems(
                 Update,
-                (open_or_close, stand_the_portrait, dress_the_portrait, want_pictures, show_or_hide, fill_the_pictures, take_the_names).chain(),
+                (open_or_close, stand_the_portrait, dress_the_portrait, show_or_hide, want_pictures, fill_the_pictures, take_the_names).chain(),
             )
             .add_systems(PostUpdate, (fit_the_panel, hug_the_edges).chain().in_set(crate::game::plate::PlateSystems::Fit))
             .add_systems(OnExit(AppMode::MainMenu), close);
@@ -343,24 +357,14 @@ fn shown_rows(screen: &LoadoutScreen, catalog: &WeaponCatalog, chosen: &ChosenLo
                 }
                 Row::Hat => {
                     let worn = resolved.hat.as_deref();
-                    let tiles = screen.hats.iter().map(|hat| hat_tile(hat, worn == Some(hat)));
                     let current = worn.map(|hat| hat_tile(hat, true));
-                    (get!("loadouts.hat"), current, tiles.chain([empty_tile(worn.is_none())]).collect::<Vec<_>>())
+                    (get!("loadouts.hat"), current, Vec::new())
                 }
             };
             let current = current.unwrap_or_else(|| empty_tile(true));
             ShownRow { row, label, name: current.name, model: current.model, tiles: if picking { tiles } else { Vec::new() } }
         })
         .collect()
-}
-
-fn models_shown(screen: &LoadoutScreen, catalog: &WeaponCatalog) -> Vec<String> {
-    let weapons = catalog
-        .loadout(screen.class)
-        .into_iter()
-        .flat_map(|loadout| loadout.slots.iter().flat_map(|(_, choices)| choices.permitted.iter()))
-        .filter_map(|id| catalog.get(*id)?.model.clone());
-    weapons.chain(screen.hats.iter().cloned()).collect()
 }
 
 fn source_of(name: &str) -> Option<PathBuf> {
@@ -371,7 +375,7 @@ fn source_of(name: &str) -> Option<PathBuf> {
 #[allow(clippy::too_many_arguments)]
 fn want_pictures(
     screen: Res<LoadoutScreen>,
-    catalog: Option<Res<WeaponCatalog>>,
+    pictures: Query<&PictureOf>,
     thumbnails: Option<ResMut<Thumbnails>>,
     packs: Option<Res<PackAssets>>,
     cache: Option<ResMut<PropCache>>,
@@ -384,16 +388,16 @@ fn want_pictures(
     if !screen.open {
         return;
     }
-    let (Some(catalog), Some(mut thumbnails), Some(packs), Some(mut cache)) = (catalog, thumbnails, packs, cache) else { return };
+    let (Some(mut thumbnails), Some(packs), Some(mut cache)) = (thumbnails, packs, cache) else { return };
     let (Some(mut surfaces), Some(mut meshes), Some(mut materials), Some(mut clips)) = (surfaces, meshes, materials, clips) else { return };
     let mut to_bake = None;
-    for name in models_shown(&screen, &catalog) {
-        if thumbnails.prop(&name).is_some() || cache.knows(&name) {
+    for name in pictures.iter().filter_map(|picture| picture.0.as_ref()) {
+        if thumbnails.prop(name).is_some() || cache.knows(name) {
             continue;
         }
-        let Some(source) = sources.entry(name.clone()).or_insert_with(|| source_of(&name)).clone() else { continue };
-        if !thumbnails.look_on_disk(&name, source) && to_bake.is_none() {
-            to_bake = Some(name);
+        let Some(source) = sources.entry(name.clone()).or_insert_with(|| source_of(name)).clone() else { continue };
+        if !thumbnails.look_on_disk(name, source) && to_bake.is_none() {
+            to_bake = Some(name.clone());
         }
     }
     if let Some(name) = to_bake {
@@ -513,14 +517,25 @@ fn shown(screen: &LoadoutScreen, loadouts: &PlayerLoadouts, catalog: &WeaponCata
     let class = screen.class;
     let of_class = loadouts.of(class);
     let armor = catalog.loadout(class).and_then(|loadout| loadout.armor).unwrap_or(crate::common::damage::DEFAULT_MAX_ARMOR);
+    let rows = shown_rows(screen, catalog, &of_class.in_use());
+    let hats = (screen.picking == Some(Row::Hat)).then(|| {
+        let worn = rows.iter().find(|row| row.row == Row::Hat).and_then(|row| row.model.as_ref());
+        let count = screen.hats.len().div_ceil(HATS_PER_PAGE).max(1);
+        let index = screen.hat_page.unwrap_or_else(|| {
+            screen.hats.iter().position(|hat| Some(hat) == worn).unwrap_or(0) / HATS_PER_PAGE
+        }).min(count - 1);
+        let tiles = screen.hats[index * HATS_PER_PAGE..].iter().take(HATS_PER_PAGE).map(|hat| hat_tile(hat, worn == Some(hat))).collect();
+        HatPage { index, count, tiles, bare: worn.is_none() }
+    });
     Shown {
+        hats,
         classes: Class::known(),
         class,
         stats: get!("loadouts.stats", "health", catalog.health_of(class), "armor", armor),
         in_use: [of_class.weapons_in_use(), of_class.cosmetics_in_use()],
         names: [of_class.weapons[of_class.weapons_in_use()].name.clone(), of_class.cosmetics[of_class.cosmetics_in_use()].name.clone()],
         default_names: [of_class.weapons_in_use(), of_class.cosmetics_in_use()].map(|index| get!("loadouts.default_name", "number", index + 1)),
-        rows: shown_rows(screen, catalog, &of_class.in_use()),
+        rows,
         portrait: portrait.image.clone(),
     }
 }
@@ -564,7 +579,7 @@ fn show_or_hide(
         }
         return;
     };
-    if before.as_ref().is_none_or(|before| before.classes != shown.classes) {
+    if before.as_ref().is_none_or(|before| before.classes != shown.classes || before.hats != shown.hats) {
         for root in &existing {
             commands.entity(root).despawn();
         }
@@ -576,7 +591,7 @@ fn show_or_hide(
         let chosen = match item {
             Item::Class(class) => *class == shown.class,
             Item::Tab(kind, index) => shown.in_use[kind_index(*kind)] == *index,
-            Item::Back | Item::Row(_) | Item::Tile(..) => continue,
+            Item::Back | Item::HatPage(_) | Item::Row(_) | Item::Tile(..) => continue,
         };
         if button.swatch != swatch_of(chosen) {
             button.swatch = swatch_of(chosen);
@@ -695,6 +710,10 @@ fn spawn_the_screen(commands: &mut Commands, camera: Option<Entity>, font: &Hand
     }
     root.with_children(|root| {
         root.spawn((menu_panel(), ScreenPanel)).with_children(|panel| {
+            if let Some(page) = &shown.hats {
+                spawn_hat_page(panel, font, page);
+                return;
+            }
             panel.spawn(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(COLUMN_GAP), ..default() }).with_children(|columns| {
                 columns
                     .spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(ROW_GAP), margin: UiRect::right(Val::Px(LIST_ROOM)), ..default() })
@@ -817,6 +836,47 @@ fn slot_row(right: &mut ChildSpawnerCommands, font: &Handle<Font>, ink: Color, r
     });
 }
 
+fn spawn_hat_page(panel: &mut ChildSpawnerCommands, font: &Handle<Font>, page: &HatPage) {
+    let ink = panel_swatch().text();
+    let side = UiRect::horizontal(Val::Px(46.0));
+    let line = || Node {
+        margin: side, align_items: AlignItems::Center, justify_content: JustifyContent::SpaceBetween, ..default()
+    };
+    panel.spawn(line()).with_children(|header| {
+        header.spawn(hud_text(font, get!("loadouts.hats"), ITEM_SIZE, ink));
+        header.spawn(hud_text(font, format!("{} / {}", page.index + 1, page.count), TEXT_SIZE, ink));
+    });
+    // Keep the controls in place even on a nearly empty last page.
+    for start in (0..HATS_PER_PAGE).step_by(HAT_COLUMNS) {
+        panel.spawn(Node {
+            margin: side, width: Val::Px(1060.0), height: Val::Px(174.0), column_gap: Val::Px(10.0), ..default()
+        }).with_children(|line| {
+            for tile in page.tiles.iter().skip(start).take(HAT_COLUMNS) {
+                let node = Node {
+                    width: Val::Px(204.0), height: Val::Px(174.0), padding: UiRect::all(Val::Px(18.0)),
+                    overflow: Overflow::clip(), ..plate_button_node()
+                };
+                line.spawn(button(Item::Tile(Row::Hat, tile.choice.clone()), tile.chosen, node)).with_children(|card| {
+                    card.spawn(picture_node(&tile.model, 96.0));
+                    card.spawn((plate_text(font, tile.name.clone(), 18.0), TextLayout { justify: Justify::Center, ..default() }));
+                });
+            }
+        });
+    }
+    panel.spawn(line()).with_children(|foot| {
+        let mut action = |item, label, chosen| {
+            foot.spawn(button(item, chosen, Node { width: Val::Px(204.0), ..plate_button_node() }))
+                .with_child(plate_text(font, label, TEXT_SIZE));
+        };
+        action(Item::Back, get!("loadouts.back"), true);
+        if page.count > 1 {
+            action(Item::HatPage((page.index + page.count - 1) % page.count), get!("loadouts.previous"), true);
+            action(Item::HatPage((page.index + 1) % page.count), get!("loadouts.next"), true);
+        }
+        action(Item::Tile(Row::Hat, Choice::Empty), get!("loadouts.empty"), page.bare);
+    });
+}
+
 fn spawn_the_picker(line: &mut ChildSpawnerCommands, font: &Handle<Font>, row: &ShownRow) {
     line.spawn((
         Picker,
@@ -907,9 +967,12 @@ fn click(
                 screen.carried = None;
             }
         }
+        Item::Back if screen.picking == Some(Row::Hat) => screen.picking = None,
         Item::Back => screen.open = false,
+        Item::HatPage(index) => screen.hat_page = Some(index),
         Item::Tab(kind, index) => use_tab(&mut screen, &mut loadouts, kind, index),
         Item::Row(row) => {
+            screen.hat_page = None;
             screen.picking = (screen.picking != Some(row)).then_some(row);
             if let Row::Weapon(slot) = row {
                 screen.carried = Some(slot);
@@ -1096,6 +1159,25 @@ mod tests {
     fn a_slot_with_nothing_permitted_has_no_row() {
         let catalog = crate::common::weapon_file::default_catalog();
         assert_eq!(rows_of(&catalog, Class::Scout), vec![Row::Weapon(Slot::Secondary), Row::Weapon(Slot::Melee), Row::Hat]);
+    }
+
+    #[test]
+    fn hat_pages_are_bounded_and_reopen_at_the_worn_hat() {
+        let mut app = app();
+        app.world_mut().resource_mut::<LoadoutScreen>().hats = (0..=2 * HATS_PER_PAGE).map(|i| format!("hat_{i}")).collect();
+        press(&mut app, Item::Row(Row::Hat));
+        let mut items = app.world_mut().query::<&Item>();
+        let mut count = |app: &App| items.iter(app.world()).filter(|item| matches!(item, Item::Tile(Row::Hat, Choice::Named(_)))).count();
+        assert_eq!(count(&app), HATS_PER_PAGE);
+        press(&mut app, Item::HatPage(1));
+        press(&mut app, Item::HatPage(2));
+        assert_eq!(count(&app), 1);
+        let last = Item::Tile(Row::Hat, Choice::Named(format!("hat_{}", 2 * HATS_PER_PAGE)));
+        press(&mut app, last.clone());
+        press(&mut app, Item::Row(Row::Hat));
+        item(&mut app, last);
+        press(&mut app, Item::Back);
+        item(&mut app, Item::Row(Row::Hat));
     }
 
     #[test]

@@ -168,7 +168,8 @@ of the title screen and from nowhere else. While it is up, the main menu's
 | Tabs 1–5 | A `PlateRow` of `PlateButton`s in a `bevy_ui_widgets::RadioGroup`, each a `RadioButton`. The tab in use is `Checked` and lighter than the others. |
 | Name | The `bevy_ui_widgets` text input on a `Plate`. A blank name shows "Loadout 3" in gray. |
 | Slot row | The slot's label, then a `Plate` with the prop's thumbnail (`Thumbnails`) and the weapon's name. |
-| Slot picker | A `bevy_ui_widgets::Popover` under the row, with a tile per permitted weapon and a tile for Empty. A tile for what the class gives anyway writes no key, so the slot follows the class's default. The chosen tile is lighter than the others. It opens above the row where there is no room below. |
+| Hat picker | A full panel with five columns and three rows per page. It opens on the equipped hat. Previous and Next wrap around. Empty clears the hat, and Back returns without changing it. |
+| Weapon picker | A `bevy_ui_widgets::Popover` under the row, with a tile per permitted weapon and a tile for Empty. A tile for what the class gives anyway writes no key, so the slot follows the class's default. The chosen tile is lighter than the others. It opens above the row where there is no room below. |
 
 ## Screen rules
 
@@ -193,7 +194,7 @@ the screen opens or the classes change. After that `show_or_hide` writes what
 changed onto them: a button's swatch, a line of text, a picture, a name field's
 text. Respawning them hid every plate for the frame its panel takes to be laid
 out, which showed as a flicker on each press. A slot the class has no row for
-is spawned and left out of layout. Only the picker is spawned and despawned.
+is spawned and left out of layout. The weapon picker is spawned and despawned under its row. Opening, paging through or leaving the hat gallery replaces the panel. Only pictures on the current screen request thumbnails.
 The tabs are not reached by the arrow keys.
 
 The screen was checked from screenshots of the running game at 1280×720, after a change of class.
