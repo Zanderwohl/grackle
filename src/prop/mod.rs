@@ -48,6 +48,8 @@ use crate::prop::document::PropEditor;
 pub mod archetype;
 pub mod baked;
 pub mod camera;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod catalog;
 pub mod collider;
 pub mod construct;
 pub mod curve;

@@ -39,15 +39,15 @@ pub const CACHE_KIND: &str = "thumbnails";
 
 /// Narrow, so a prop is not distorted by being close, and not orthographic,
 /// so it still has depth.
-const FOV: f32 = 25.0 * std::f32::consts::PI / 180.0;
+pub(crate) const FOV: f32 = 25.0 * std::f32::consts::PI / 180.0;
 
 /// Of the half-width, in from each edge.
-const PADDING: f32 = 0.06;
+pub(crate) const PADDING: f32 = 0.06;
 
 /// The camera's offset from the prop, before framing decides how far. A
 /// weapon points down `-Z`, so this is its right side, barrel to the right,
 /// turned a little toward the muzzle and seen from a little above.
-const SEEN_FROM: Vec3 = Vec3::new(1.0, 0.45, -0.45);
+pub(crate) const SEEN_FROM: Vec3 = Vec3::new(1.0, 0.45, -0.45);
 
 /// Toward each light, in the camera's frame: `+X` right, `+Y` up, `+Z` back
 /// toward the camera.
@@ -62,7 +62,7 @@ pub(crate) const AMBIENT: f32 = 150.0;
 
 /// Frames between standing the studio up and taking the picture: meshes and
 /// the target have to reach the render world first.
-const SETTLE_FRAMES: u32 = 3;
+pub(crate) const SETTLE_FRAMES: u32 = 3;
 
 /// How long a picture waits for its textures to be laid on ([`crate::material`] bakes them off the
 /// main thread) before it is taken anyway, in case a bake never lands.
@@ -77,6 +77,27 @@ pub(crate) const ATTEMPTS: u32 = 40;
 /// Frames to wait for a picture before taking it again. A capture can be
 /// dropped outright, e.g. while the window is minimized.
 pub(crate) const CAPTURE_TIMEOUT: u32 = 120;
+
+/// The studio's three lights for a camera at `rotation`.
+pub(crate) fn lights(rotation: Quat) -> [(DirectionalLight, Transform); 3] {
+    [(KEY_FROM, KEY_LUX), (FILL_FROM, FILL_LUX), (BACK_FROM, BACK_LUX)].map(|(from, lux)| {
+        (
+            DirectionalLight { illuminance: lux, shadow_maps_enabled: false, ..default() },
+            Transform::default().looking_to(-(rotation * from), Vec3::Y),
+        )
+    })
+}
+
+/// Every vertex of the prop, in its own space.
+pub(crate) fn points_of<'a>(baked: &'a BakedProp, meshes: &'a Assets<Mesh>) -> impl Iterator<Item = Vec3> + 'a {
+    baked
+        .parts
+        .iter()
+        .filter_map(|part| meshes.get(&part.mesh))
+        .filter_map(|mesh| mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3())
+        .flatten()
+        .map(|&p| Vec3::from(p))
+}
 
 /// Every pixel one color: what a capture taken before its pipelines were ready comes back as.
 pub(crate) fn is_blank(picture: &image::RgbaImage) -> bool {
@@ -373,7 +394,7 @@ fn finish_reading(mut thumbnails: ResMut<Thumbnails>, mut images: ResMut<Assets<
 
 /// A part whose surface names a texture that is still baking, so a picture now would show it bare.
 /// One the library looked for and could not bake will never be laid on.
-fn waiting_on_a_texture(baked: &BakedProp, surfaces: &SurfaceMaterials, lit: &Assets<LitMaterial>, library: &MaterialLibrary) -> bool {
+pub(crate) fn waiting_on_a_texture(baked: &BakedProp, surfaces: &SurfaceMaterials, lit: &Assets<LitMaterial>, library: &MaterialLibrary) -> bool {
     baked.parts.iter().any(|part| {
         let Some(texture) = surfaces.surface_of(part.material.id()).and_then(|surface| surface.texture) else { return false };
         let key = texture.material();
@@ -416,14 +437,7 @@ fn photograph(
         let Some(baked) = cache.get(&request.name) else { continue };
 
         let rotation = Transform::default().looking_to(-SEEN_FROM, Vec3::Y).rotation;
-        let points = baked
-            .parts
-            .iter()
-            .filter_map(|part| meshes.get(&part.mesh))
-            .filter_map(|mesh| mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3())
-            .flatten()
-            .map(|&p| Vec3::from(p));
-        let Some(framing) = frame(points, rotation, FOV, PADDING) else {
+        let Some(framing) = frame(points_of(baked, &meshes), rotation, FOV, PADDING) else {
             warn!("No thumbnail for prop {}: it has no geometry", request.name);
             continue;
         };
@@ -463,12 +477,8 @@ fn photograph(
                     Transform::from_translation(framing.translation).with_rotation(rotation),
                     layer.clone(),
                 ));
-                for (from, lux) in [(KEY_FROM, KEY_LUX), (FILL_FROM, FILL_LUX), (BACK_FROM, BACK_LUX)] {
-                    studio.spawn((
-                        DirectionalLight { illuminance: lux, shadow_maps_enabled: false, ..default() },
-                        Transform::default().looking_to(-(rotation * from), Vec3::Y),
-                        layer.clone(),
-                    ));
+                for light in lights(rotation) {
+                    studio.spawn((light, layer.clone()));
                 }
                 for part in &baked.parts {
                     studio.spawn((Mesh3d(part.mesh.clone()), MeshMaterial3d(part.material.clone()), layer.clone()));

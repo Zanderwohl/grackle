@@ -307,6 +307,18 @@ fn publish_saved_materials(
     }
 }
 
+/// Lays textures on props and nothing else, for an app with no editor, such as `render_prop`. Not
+/// beside [`MaterialEditorPlugin`], which does the same.
+pub struct PropTexturesOnlyPlugin;
+
+impl Plugin for PropTexturesOnlyPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<library::MaterialLibrary>()
+            .add_plugins(gpu::MaterialGpuPlugin)
+            .add_systems(Update, (library::run_bakes, prop_textures::texture_prop_surfaces).chain());
+    }
+}
+
 pub struct MaterialEditorPlugin;
 
 impl Plugin for MaterialEditorPlugin {
