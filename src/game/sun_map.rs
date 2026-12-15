@@ -130,50 +130,53 @@ impl FromWorld for FineCasters {
     }
 }
 
-/// Every frame: a part joins a body as it is dressed, a weapon is swapped or a hat put on.
+/// Only walk a subtree when it joins a caster. A mesh may also arrive on an
+/// existing child, or change its handle without changing the hierarchy.
 #[allow(clippy::type_complexity)]
 fn keep_shadow_proxies(
     mut commands: Commands,
     casters: Res<FineCasters>,
-    roots: Query<Entity, With<FineShadowCaster>>,
+    roots: Query<(), With<FineShadowCaster>>,
+    parents: Query<&ChildOf>,
     children: Query<&Children>,
-    meshes: Query<(Ref<Mesh3d>, Option<&ProxiedBy>), (Without<ShadowProxy>, Without<NotShadowCaster>)>,
+    joined: Query<Entity, (Or<(Added<FineShadowCaster>, Changed<ChildOf>)>, Without<ShadowProxy>)>,
+    changed: Query<(Entity, &Mesh3d, Option<&ProxiedBy>), (Changed<Mesh3d>, Without<ShadowProxy>, Without<NotShadowCaster>)>,
+    meshes: Query<&Mesh3d, (Without<ProxiedBy>, Without<ShadowProxy>, Without<NotShadowCaster>)>,
     mut proxies: Query<&mut Mesh3d, With<ShadowProxy>>,
-    mut seen: Local<bevy::platform::collections::HashSet<Entity>>,
+    mut pending: Local<bevy::platform::collections::HashSet<Entity>>,
 ) {
-    seen.clear();
-    for root in &roots {
-        for entity in std::iter::once(root).chain(children.iter_descendants(root)) {
-            let Ok((mesh, proxied)) = meshes.get(entity) else { continue };
-            if !seen.insert(entity) {
-                continue;
+    let casts = |entity| roots.contains(entity) || parents.iter_ancestors(entity).any(|parent| roots.contains(parent));
+    for (entity, mesh, proxied) in &changed {
+        if let Some(ProxiedBy(proxy)) = proxied {
+            if let Ok(mut drawn) = proxies.get_mut(*proxy)
+                && drawn.0 != mesh.0
+            {
+                drawn.0 = mesh.0.clone();
             }
-            match proxied {
-                Some(ProxiedBy(proxy)) => {
-                    if mesh.is_changed()
-                        && let Ok(mut drawn) = proxies.get_mut(*proxy)
-                        && drawn.0 != mesh.0
-                    {
-                        drawn.0 = mesh.0.clone();
-                    }
-                }
-                None => {
-                    let proxy = commands
-                        .spawn((
-                            ShadowProxy,
-                            Mesh3d(mesh.0.clone()),
-                            MeshMaterial3d(casters.0.clone()),
-                            RenderLayers::layer(SUN_MAP_FINE),
-                            NotShadowCaster,
-                            Transform::default(),
-                            Visibility::Inherited,
-                            ChildOf(entity),
-                        ))
-                        .id();
-                    commands.entity(entity).try_insert(ProxiedBy(proxy));
-                }
-            }
+        } else if casts(entity) {
+            pending.insert(entity);
         }
+    }
+    for root in &joined {
+        if casts(root) {
+            pending.extend(std::iter::once(root).chain(children.iter_descendants(root)).filter(|e| meshes.contains(*e)));
+        }
+    }
+    for entity in pending.drain() {
+        let Ok(mesh) = meshes.get(entity) else { continue };
+        let proxy = commands
+            .spawn((
+                ShadowProxy,
+                Mesh3d(mesh.0.clone()),
+                MeshMaterial3d(casters.0.clone()),
+                RenderLayers::layer(SUN_MAP_FINE),
+                NotShadowCaster,
+                Transform::default(),
+                Visibility::Inherited,
+                ChildOf(entity),
+            ))
+            .id();
+        commands.entity(entity).try_insert(ProxiedBy(proxy));
     }
 }
 
@@ -375,6 +378,7 @@ struct SunMapCasters;
 #[derive(Default)]
 struct Drawn {
     from: Option<u64>,
+    skipped: Option<bool>,
     camera: Option<Entity>,
     casters: Option<Entity>,
     mesh: Option<Handle<Mesh>>,
@@ -396,9 +400,18 @@ fn draw_the_sun_map(
     mut cameras: Query<(&mut Camera, &mut Transform, &mut Projection, &mut RenderTarget), With<SunMapCamera>>,
     mut drawn: Local<Drawn>,
     frames: Res<bevy::diagnostic::FrameCount>,
+    changed: Query<(), Or<(Changed<BakedRoomGeometry>, Changed<RoomSurfaces>, Changed<Side>)>>,
+    (mut rebuilt, mut unpainted, mut unsided): (
+        RemovedComponents<BakedRoomGeometry>, RemovedComponents<RoomSurfaces>, RemovedComponents<Side>,
+    ),
 ) {
-    let toward = position.toward();
+    let removed = rebuilt.read().count() + unpainted.read().count() + unsided.read().count();
     let off = sun_bake.skips_the_bake();
+    if drawn.skipped == Some(off) && removed == 0 && !position.is_changed() && !palette.is_changed() && changed.is_empty() {
+        return;
+    }
+    drawn.skipped = Some(off);
+    let toward = position.toward();
     // By what the rooms are, not by entity, which a client adopting a map renumbers.
     let mut rooms: Vec<(&BakedRoomGeometry, [bool; 3])> = bakes
         .iter()
@@ -524,5 +537,34 @@ impl Plugin for SunMapPlugin {
             .add_systems(Update, (draw_the_sun_map, draw_the_fine_map, keep_shadow_proxies).chain().in_set(PlaceSunMaps));
         crate::common::air_lit::ensure(app);
         crate::game::warm_up::ensure(app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_subtree_joins_a_caster_and_a_mesh_changes_in_place() {
+        let mut app = App::new();
+        app.insert_resource(FineCasters(default())).add_systems(Update, keep_shadow_proxies);
+        let root = app.world_mut().spawn(FineShadowCaster).id();
+        let branch = app.world_mut().spawn_empty().id();
+        let part = app.world_mut().spawn((ChildOf(branch), Mesh3d::default())).id();
+        app.update();
+        assert!(app.world().get::<ProxiedBy>(part).is_none());
+
+        app.world_mut().entity_mut(branch).insert(ChildOf(root));
+        app.update();
+        let proxy = app.world().get::<ProxiedBy>(part).unwrap().0;
+        let mut meshes = Assets::<Mesh>::default();
+        let replacement = meshes.add(Cuboid::default());
+        app.world_mut().entity_mut(part).insert(Mesh3d(replacement.clone()));
+        app.world_mut().entity_mut(branch).insert(Mesh3d::default());
+        app.update();
+        app.update();
+        assert_eq!(app.world().get::<Mesh3d>(proxy).unwrap().0, replacement);
+        assert!(app.world().get::<ProxiedBy>(branch).is_some());
+        assert_eq!(app.world_mut().query::<&ShadowProxy>().iter(app.world()).count(), 2);
     }
 }

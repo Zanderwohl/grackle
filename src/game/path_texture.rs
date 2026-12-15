@@ -97,6 +97,11 @@ fn notice_changes(
     let everything = undrawn.read().count() + unpainted.read().count() + unsided.read().count() > 0
         || !repainted.is_empty()
         || palette.is_some_and(|palette| palette.is_changed());
+    // Changed scans every room, even on an idle frame. Scan once for all stamps.
+    if stamps.is_empty() {
+        return;
+    }
+    let bounds: Vec<_> = rebaked.iter().map(|baked| baked.bounds).collect();
     for (entity, spec, stamp) in &mut stamps {
         let Some(mut stamp) = stamp else {
             let mut stamp = Stamp::default();
@@ -104,7 +109,7 @@ fn notice_changes(
             commands.entity(entity).insert(stamp);
             continue;
         };
-        if everything || spec.is_changed() || redrawn.contains(&spec.path) || rebaked.iter().any(|baked| stamp.reaches(baked.bounds)) {
+        if everything || spec.is_changed() || redrawn.contains(&spec.path) || bounds.iter().copied().any(|room| stamp.reaches(room)) {
             stamp.touch(now);
         }
     }
