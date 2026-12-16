@@ -1,0 +1,1370 @@
+name_key = "prop.names.bush_dead_11"
+archetype = "obstacle"
+next_id = 124
+
+[[features]]
+id = 0
+name = "Root"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.3196, 0.2278, 0.1496]
+finish = { metallic = 0.0, roughness = 0.95, reflectance = 0.18 }
+
+[[features]]
+id = 1
+name = "Bark"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.4277, 0.30485, 0.2002]
+finish = { metallic = 0.0, roughness = 0.95, reflectance = 0.18 }
+
+[[features]]
+id = 2
+name = "Dry tips"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.5452, 0.3886, 0.2552]
+finish = { metallic = 0.0, roughness = 0.95, reflectance = 0.18 }
+
+[[features]]
+id = 3
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.039548, height = 0.043942 }
+placement = { origin = [-0.007083, 0.021971, 0.086054], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 4
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.036618, height = 0.261244 }
+placement = { origin = [0.001493, 0.174221, 0.090045], rotation = [0.072476, 1.135237, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 5
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.028562, height = 0.317563 }
+placement = { origin = [-0.013268, 0.4515, 0.149336], rotation = [0.387652, -0.399317, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 6
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.019042, height = 0.269314 }
+placement = { origin = [-0.015722, 0.72975, 0.226314], rotation = [0.225433, 0.766678, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 7
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.017211, height = 0.193320 }
+placement = { origin = [-0.008838, 0.9555, 0.26272], rotation = [0.211791, -0.759975, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 8
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.016112, height = 0.134602 }
+placement = { origin = [-0.051831, 0.488004, 0.175679], rotation = [0.832208, -0.932364, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 9
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.015014, height = 0.182384 }
+placement = { origin = [-0.127231, 0.613117, 0.231633], rotation = [0.505132, -0.932364, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 10
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011352, height = 0.154209 }
+placement = { origin = [-0.061065, 0.601564, 0.223849], rotation = [0.483953, 1.028527, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 11
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.016112, height = 0.134222 }
+placement = { origin = [0.020803, 0.725454, 0.223834], rotation = [0.74512, 1.430182, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 12
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.015014, height = 0.185238 }
+placement = { origin = [0.105815, 0.858146, 0.235868], rotation = [0.450814, 1.430182, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 13
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011352, height = 0.151584 }
+placement = { origin = [0.042952, 0.843031, 0.206513], rotation = [0.449906, -2.373172, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 14
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.030125, height = 0.033472 }
+placement = { origin = [0.042669, 0.016736, 0.070679], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 15
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.027894, height = 0.242142 }
+placement = { origin = [0.110444, 0.114575, 0.129729], rotation = [0.836748, 0.854087, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 16
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.021757, height = 0.408606 }
+placement = { origin = [0.217239, 0.290144, 0.365679], rotation = [1.09012, 0.217093, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 17
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.014505, height = 0.236443 }
+placement = { origin = [0.339079, 0.468953, 0.544302], rotation = [0.776399, 1.549996, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 18
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.013110, height = 0.177953 }
+placement = { origin = [0.414792, 0.614025, 0.610666], rotation = [0.819598, -0.109527, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 19
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.012273, height = 0.347462 }
+placement = { origin = [0.149068, 0.300549, 0.496863], rotation = [1.420845, -0.367689, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 20
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011436, height = 0.319724 }
+placement = { origin = [0.032561, 0.374981, 0.799315], rotation = [1.262697, -0.367689, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 21
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.008647, height = 0.100960 }
+placement = { origin = [0.062917, 0.370362, 0.662565], rotation = [0.517952, -1.352927, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 22
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.012273, height = 0.282349 }
+placement = { origin = [0.365214, 0.411416, 0.445459], rotation = [1.440554, 2.339296, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 23
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011436, height = 0.261912 }
+placement = { origin = [0.555098, 0.471472, 0.261887], rotation = [1.246552, 2.339296, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 24
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.008647, height = 0.123342 }
+placement = { origin = [0.488515, 0.47361, 0.311205], rotation = [0.779624, 2.591547, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 25
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.027657, height = 0.030730 }
+placement = { origin = [0.067818, 0.015365, 0.034834], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.025608, height = 0.242668 }
+placement = { origin = [0.139323, 0.128516, 0.041673], rotation = [0.633553, 1.475447, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.019974, height = 0.373819 }
+placement = { origin = [0.310537, 0.335553, 0.162783], rotation = [0.946525, 0.717448, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.013316, height = 0.248825 }
+placement = { origin = [0.474247, 0.542347, 0.233842], rotation = [0.669646, 2.164657, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 29
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.012036, height = 0.180791 }
+placement = { origin = [0.558348, 0.710123, 0.243873], rotation = [0.681002, 0.360955, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 30
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.011268, height = 0.323446 }
+placement = { origin = [0.273932, 0.313413, 0.256674], rotation = [1.336655, 0.113691, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 31
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.010499, height = 0.305905 }
+placement = { origin = [0.307604, 0.413654, 0.551569], rotation = [1.14827, 0.113691, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.007939, height = 0.113981 }
+placement = { origin = [0.2969, 0.401657, 0.387495], rotation = [0.473399, 2.943195, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.011268, height = 0.283819 }
+placement = { origin = [0.526785, 0.563351, 0.118631], rotation = [1.311452, 2.667379, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 34
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.010499, height = 0.272798 }
+placement = { origin = [0.644963, 0.661463, -0.111611], rotation = [1.101235, 2.667379, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.007939, height = 0.136773 }
+placement = { origin = [0.556719, 0.650466, -0.035561], rotation = [0.735175, -2.347915, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.036262, height = 0.040291 }
+placement = { origin = [0.073776, 0.020146, -0.008081], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 37
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.033576, height = 0.230478 }
+placement = { origin = [0.080444, 0.154662, -0.020521], rotation = [0.122791, 2.649501, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 38
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.026189, height = 0.286401 }
+placement = { origin = [0.14455, 0.398912, -0.01455], rotation = [0.434767, 1.260602, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.017459, height = 0.242528 }
+placement = { origin = [0.218132, 0.644753, -0.027715], rotation = [0.296786, 2.668969, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 40
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.015781, height = 0.172998 }
+placement = { origin = [0.251225, 0.844209, -0.044334], rotation = [0.264405, 0.847739, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 41
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.014773, height = 0.105115 }
+placement = { origin = [0.141427, 0.335824, 0.006448], rotation = [1.140235, 0.806518, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 42
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.013766, height = 0.137983 }
+placement = { origin = [0.206479, 0.412221, 0.068809], rotation = [0.660992, 0.806518, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 43
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.010409, height = 0.125197 }
+placement = { origin = [0.160223, 0.418061, 0.04554], rotation = [0.271795, -1.2031, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 44
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.014773, height = 0.091693 }
+placement = { origin = [0.213376, 0.630274, -0.05635], rotation = [1.021421, 3.126434, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 45
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.013766, height = 0.132134 }
+placement = { origin = [0.214494, 0.710449, -0.130116], rotation = [0.552516, 3.126434, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 46
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.010409, height = 0.146347 }
+placement = { origin = [0.249659, 0.714513, -0.074367], rotation = [0.602222, 1.03731, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 47
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.033078, height = 0.036753 }
+placement = { origin = [0.052538, 0.018377, -0.060964], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 48
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.030628, height = 0.254654 }
+placement = { origin = [0.09525, 0.109196, -0.156567], rotation = [0.965572, 2.721431, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 49
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.023890, height = 0.385658 }
+placement = { origin = [0.290185, 0.269325, -0.331681], rotation = [1.098715, 2.05215, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 50
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.015926, height = 0.258175 }
+placement = { origin = [0.429113, 0.435304, -0.512963], rotation = [0.919141, -3.011683, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 51
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.014395, height = 0.163959 }
+placement = { origin = [0.475271, 0.569966, -0.617612], rotation = [0.812598, 1.619187, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 52
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.013476, height = 0.294171 }
+placement = { origin = [0.399109, 0.28585, -0.231981], rotation = [1.471951, 0.804292, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 53
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.012557, height = 0.269668 }
+placement = { origin = [0.598042, 0.336873, -0.040427], rotation = [1.296617, 0.804292, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 54
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.009495, height = 0.088655 }
+placement = { origin = [0.487535, 0.341077, -0.126191], rotation = [0.406704, -1.325027, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 55
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.013476, height = 0.313079 }
+placement = { origin = [0.324572, 0.437946, -0.576223], rotation = [1.343947, -2.335426, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 56
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.012557, height = 0.291924 }
+placement = { origin = [0.116892, 0.52801, -0.775452], rotation = [1.185505, -2.335426, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 57
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.009495, height = 0.137808 }
+placement = { origin = [0.257547, 0.513865, -0.716991], rotation = [0.938684, 2.255935, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 58
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.041540, height = 0.046155 }
+placement = { origin = [0.011843, 0.023078, -0.085339], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 59
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.038463, height = 0.223708 }
+placement = { origin = [-0.000724, 0.114697, -0.172834], rotation = [0.911222, -2.998943, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 60
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.030001, height = 0.372548 }
+placement = { origin = [0.059238, 0.271699, -0.407341], rotation = [1.075954, 2.683282, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 61
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.020001, height = 0.230109 }
+placement = { origin = [0.077731, 0.439142, -0.618225], rotation = [0.814162, -2.439442, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 62
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.018077, height = 0.158726 }
+placement = { origin = [0.064386, 0.574991, -0.719634], rotation = [0.77196, 2.315921, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 63
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.016924, height = 0.259244 }
+placement = { origin = [0.173232, 0.298165, -0.429413], rotation = [1.305224, 1.851308, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 64
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.015770, height = 0.246740 }
+placement = { origin = [0.400003, 0.386199, -0.494747], rotation = [1.117631, 1.851308, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 65
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011923, height = 0.118313 }
+placement = { origin = [0.322559, 0.373257, -0.432997], rotation = [0.803388, 0.753758, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 66
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.016924, height = 0.237011 }
+placement = { origin = [0.006615, 0.403968, -0.60939], rotation = [1.383729, -1.89809, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 67
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.015770, height = 0.224004 }
+placement = { origin = [-0.201417, 0.469396, -0.680018], rotation = [1.173, -1.89809, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 68
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011923, height = 0.100538 }
+placement = { origin = [-0.131637, 0.467079, -0.654334], rotation = [0.614573, -1.832946, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 69
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.025823, height = 0.028692 }
+placement = { origin = [-0.024947, 0.014346, -0.081403], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 70
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.023910, height = 0.257565 }
+placement = { origin = [-0.026908, 0.156692, -0.067361], rotation = [0.110322, -0.138706, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 71
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.018650, height = 0.286855 }
+placement = { origin = [-0.028222, 0.422129, -0.09433], rotation = [0.290025, 3.125842, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 72
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.012433, height = 0.248309 }
+placement = { origin = [-0.045411, 0.682278, -0.141507], rotation = [0.152583, -1.903633, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 73
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011238, height = 0.179017 }
+placement = { origin = [-0.058386, 0.893342, -0.161164], rotation = [0.160904, 2.795849, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 74
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.010520, height = 0.090773 }
+placement = { origin = [-0.016445, 0.436133, -0.1115], rotation = [0.62962, 2.680805, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 75
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.009803, height = 0.147004 }
+placement = { origin = [0.005977, 0.542393, -0.156666], rotation = [0.328306, 2.680805, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 76
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.007412, height = 0.145306 }
+placement = { origin = [-0.02209, 0.536627, -0.105447], rotation = [0.498533, -0.528894, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 77
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.010520, height = 0.129674 }
+placement = { origin = [-0.070212, 0.694817, -0.124343], rotation = [0.559653, -1.118822, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 78
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.009803, height = 0.182080 }
+placement = { origin = [-0.128637, 0.835532, -0.095979], rotation = [0.341911, -1.118822, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 79
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.007412, height = 0.138883 }
+placement = { origin = [-0.080019, 0.813572, -0.091911], rotation = [0.405507, 0.882586, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 80
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.029773, height = 0.033081 }
+placement = { origin = [-0.057285, 0.016541, -0.054837], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 81
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.027568, height = 0.211532 }
+placement = { origin = [-0.126693, 0.106921, -0.085113], rotation = [0.797997, -1.982117, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 82
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.021503, height = 0.366386 }
+placement = { origin = [-0.26732, 0.268024, -0.259862], rotation = [1.074299, -2.683599, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 83
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.014335, height = 0.218277 }
+placement = { origin = [-0.411726, 0.433202, -0.382331], rotation = [0.775742, -1.278731, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 84
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.012957, height = 0.163264 }
+placement = { origin = [-0.492149, 0.567214, -0.419186], rotation = [0.813158, -3.01927, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 85
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.012130, height = 0.368461 }
+placement = { origin = [-0.219106, 0.241382, -0.365236], rotation = [1.461179, 3.086842, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 86
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011303, height = 0.335172 }
+placement = { origin = [-0.200198, 0.30293, -0.710236], rotation = [1.321212, 3.086842, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 87
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.008546, height = 0.111289 }
+placement = { origin = [-0.174242, 0.302052, -0.53257], rotation = [0.755232, 1.151851, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 88
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.012130, height = 0.288413 }
+placement = { origin = [-0.473963, 0.463348, -0.249051], rotation = [1.412062, -0.399092, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 89
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011303, height = 0.267266 }
+placement = { origin = [-0.578362, 0.529878, -0.001497], rotation = [1.237375, -0.399092, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 90
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.008546, height = 0.091716 }
+placement = { origin = [-0.535552, 0.526658, -0.138398], rotation = [0.487528, -2.84603, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 91
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.037760, height = 0.041956 }
+placement = { origin = [-0.071698, 0.020978, -0.021835], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 92
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.034963, height = 0.214577 }
+placement = { origin = [-0.159011, 0.104029, -0.015997], rotation = [0.953831, -1.504038, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 93
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.027271, height = 0.375440 }
+placement = { origin = [-0.377072, 0.246289, -0.11839], rotation = [1.129443, -2.262249, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 94
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.018181, height = 0.231147 }
+placement = { origin = [-0.573557, 0.398072, -0.164092], rotation = [0.902713, -0.810402, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 95
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.016433, height = 0.164458 }
+placement = { origin = [-0.670364, 0.521217, -0.157589], rotation = [0.893237, -2.635267, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 96
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.015384, height = 0.335275 }
+placement = { origin = [-0.353048, 0.265841, -0.276416], rotation = [1.422492, 3.047875, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 97
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.014335, height = 0.306701 }
+placement = { origin = [-0.323774, 0.334191, -0.587868], rotation = [1.28264, 3.047875, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 98
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.010839, height = 0.097045 }
+placement = { origin = [-0.32974, 0.327841, -0.411358], rotation = [0.69623, 0.253102, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 99
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.015384, height = 0.366861 }
+placement = { origin = [-0.563535, 0.37719, -0.019265], rotation = [1.462925, -0.150172, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 100
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.014335, height = 0.332771 }
+placement = { origin = [-0.615013, 0.436065, 0.320947], rotation = [1.333417, -0.150172, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 101
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.010839, height = 0.077730 }
+placement = { origin = [-0.599633, 0.434169, 0.167883], rotation = [0.291096, -0.911186, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 102
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.037602, height = 0.041780 }
+placement = { origin = [-0.069981, 0.02089, 0.028422], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 103
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.034817, height = 0.216219 }
+placement = { origin = [-0.055209, 0.148875, 0.028836], rotation = [0.137123, 1.542793, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 104
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.027157, height = 0.254777 }
+placement = { origin = [-0.071372, 0.379541, 0.028283], rotation = [0.245414, -1.60201, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 105
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.018105, height = 0.223872 }
+placement = { origin = [-0.107089, 0.613443, 0.045585], rotation = [0.169511, -0.256069, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 106
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.016364, height = 0.160490 }
+placement = { origin = [-0.122015, 0.803214, 0.058764], rotation = [0.141891, -2.035912, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 107
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.015319, height = 0.095555 }
+placement = { origin = [-0.090918, 0.403149, 0.013673], rotation = [0.617008, -2.1328, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 108
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.014275, height = 0.144312 }
+placement = { origin = [-0.135054, 0.509981, -0.014122], rotation = [0.346642, -2.1328, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 109
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.010793, height = 0.146582 }
+placement = { origin = [-0.084657, 0.499489, -0.035709], rotation = [0.67164, 2.433763, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 110
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.015319, height = 0.090635 }
+placement = { origin = [-0.092442, 0.553056, 0.067928], rotation = [0.995988, 0.292348, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 111
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.014275, height = 0.129304 }
+placement = { origin = [-0.07176, 0.63285, 0.136647], rotation = [0.548843, 0.292348, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 112
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.010793, height = 0.128546 }
+placement = { origin = [-0.062582, 0.635066, 0.082388], rotation = [0.467636, 2.431031, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 113
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.041106, height = 0.045673 }
+placement = { origin = [-0.035476, 0.022837, 0.075899], rotation = [0.0, 0.0, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 114
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.038061, height = 0.259675 }
+placement = { origin = [-0.052751, 0.120744, 0.180415], rotation = [0.954284, -0.163807, 0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 115
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.029688, height = 0.402156 }
+placement = { origin = [-0.195367, 0.290347, 0.410572], rotation = [1.081365, -0.784202, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 116
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.019792, height = 0.260974 }
+placement = { origin = [-0.28346, 0.469282, 0.628494], rotation = [0.867374, 0.383645, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 117
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.017889, height = 0.170894 }
+placement = { origin = [-0.301983, 0.614455, 0.743085], rotation = [0.779586, -1.190237, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 118
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.016747, height = 0.289207 }
+placement = { origin = [-0.231501, 0.248627, 0.370139], rotation = [1.364679, -1.176682, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 119
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.015605, height = 0.271518 }
+placement = { origin = [-0.478089, 0.329946, 0.472689], rotation = [1.179915, -1.176682, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 120
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011799, height = 0.111048 }
+placement = { origin = [-0.38361, 0.322111, 0.398072], rotation = [0.659236, -2.460377, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 121
+name = "Stem"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.016747, height = 0.263667 }
+placement = { origin = [-0.223958, 0.424341, 0.64876], rotation = [1.397665, 0.758861, 0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 122
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.015605, height = 0.247736 }
+placement = { origin = [-0.055358, 0.492671, 0.826554], rotation = [1.193623, 0.758861, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 123
+name = "Twig"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "cone", sides = 5, radius = 0.011799, height = 0.101010 }
+placement = { origin = [-0.111042, 0.490941, 0.734654], rotation = [0.517589, 1.910924, 0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
