@@ -2722,7 +2722,9 @@ tree culling** off, everything is drawn. A slot's walls are parted into a `RoomS
 cells that sees them (`SlotPiece`, `SeenFrom`), so **a room may have several children of one slot**,
 and code that stands up or dresses a slot must not assume one. Culling edits the camera's
 `VisibleEntities` after `CheckVisibility`, never an entity's visibility, since other cameras draw the
-same meshes. Only walls, stairs and paint are culled. The server uses the cells to decide which enemy bodies each client is sent (below).
+same meshes. Walls, stairs, paint and placed prop meshes are culled. A placed prop shares one opaque mesh
+per material and bone across copies of the same bake (`BakedProp::placed_parts`), so Bevy can
+instance them. Each mesh belongs to every cell its world bounds touch (`place_by_bounds`). The server uses the cells to decide which enemy bodies each client is sent (below).
 
 **Postcards are the last bake** ([`src/tool/postcard_bake.rs`](src/tool/postcard_bake.rs)):
 photographs of the map rendered at 1152×768 whatever the window's size and halved to 576×384 — the size a card prints its picture at, so nothing resamples it again — with no HUD, one through each

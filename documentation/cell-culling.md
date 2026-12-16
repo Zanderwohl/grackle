@@ -51,10 +51,16 @@ land are not of the map as it stands.
 A face is drawn from the cells that see any cell it faces into. `part_the_slots` replaces each slot
 mesh of a room by one mesh per distinct set of such cells, 3 ms of them a frame, carrying the slot's
 material and lightmap over. A slot seen as one keeps its mesh. Paint (decals, sprays, path textures)
-is not parted: a piece is in the cells its box touches.
+and placed props belong to every cell touched by their world-space bounding box, padded by 2 cm.
+A mesh outside all cells stays visible. A change to a mesh's bounds, world transform or cell bake
+updates its cell set. This includes pickups that spin and prop parts that move on bones.
+
+For placed props, `BakedProp::placed_parts` combines opaque meshes that share a material and bone
+once per model and parameter set. Copies reuse the same mesh and material handles so Bevy can
+instance them after culling. The prop editor and character bindings keep the individual bodies.
 
 `cull_by_cell` then takes what the eye's cell does not see off the camera's `VisibleEntities`, after
-Bevy has frustum culled it. It acts on the play camera and the forward camera only. Bodies, props
+Bevy has frustum culled it. It acts on the play camera and the forward camera only. Player bodies
 and particles are never culled this way.
 
 - The entities stay visible, because the sun map, lamps' shadows, the editor's viewports and the
@@ -129,6 +135,6 @@ carry where; corpses and sprays, which are not hidden; and the scoreboard.
 
 ## Not built
 
-- Culling bodies and props by cell.
+- Culling player bodies by cell in the renderer.
 - Parting a face where it crosses cells. A long floor is drawn whole from every cell that sees any
   of it.

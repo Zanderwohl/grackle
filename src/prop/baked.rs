@@ -156,7 +156,51 @@ pub struct BakedPart {
     pub body: crate::prop::feature::BodyRef,
 }
 
+/// A single rigid draw shared by all placements of the same bake.
+pub(crate) struct PlacedPart {
+    pub mesh: Handle<Mesh>,
+    pub material: Handle<LitMaterial>,
+    pub bone: Option<usize>,
+}
+
+impl BakedProp {
+    /// Keep individual bodies for picking and character binding. For map placements Bevy
+    /// can instance one mesh per material and bone across all copies of this model.
+    pub(crate) fn placed_parts(&self, meshes: &mut Assets<Mesh>, materials: &Assets<LitMaterial>) -> &[PlacedPart] {
+        self.placed.get_or_init(|| {
+            let mut groups: Vec<Vec<&BakedPart>> = Vec::new();
+            let mut by_key = HashMap::new();
+            for part in &self.parts {
+                // Blended pieces need their own depth sort.
+                if materials.get(&part.material).is_some_and(|m| m.base.alpha_mode == AlphaMode::Opaque) {
+                    let index = *by_key.entry((part.material.id(), part.bone)).or_insert(groups.len());
+                    if let Some(group) = groups.get_mut(index) {
+                        group.push(part);
+                        continue;
+                    }
+                }
+                groups.push(vec![part]);
+            }
+            groups.into_iter().map(|group| {
+                let first = group[0];
+                let mesh = if group.len() == 1 {
+                    first.mesh.clone()
+                } else {
+                    // All bodies use Solid's indexed triangles with the same vertex layout.
+                    let mut merged = meshes.get(&first.mesh).unwrap().clone();
+                    for part in &group[1..] {
+                        merged.merge(meshes.get(&part.mesh).unwrap()).expect("matching prop mesh layouts");
+                    }
+                    meshes.add(merged)
+                };
+                PlacedPart { mesh, material: first.material.clone(), bone: first.bone }
+            }).collect()
+        })
+    }
+}
+
 pub struct BakedProp {
+    placed: std::sync::OnceLock<Vec<PlacedPart>>,
     pub parts: Vec<BakedPart>,
     pub rig: PropRig,
     pub hold: HoldSpec,
@@ -459,6 +503,7 @@ fn bake_doc(
         info!("Baked prop {name}");
     }
     BakedProp {
+        placed: default(),
         parts,
         rig: PropRig::of(&doc.bones),
         hold: doc.hold.clone(),

@@ -24,6 +24,7 @@ use crate::game::decal::PaintedOn;
 use crate::game::forward_camera::ForwardCamera;
 use crate::game::player::PlayerCamera;
 use crate::game::replay::Replay;
+use crate::game::world_prop::WorldPropPart;
 use crate::material::sky::SkyMaterial;
 use crate::tool::bakes::{BakedRoomGeometry, BakedStairs, RoomSlotMesh};
 use crate::tool::bake_job::{BakeKind, BakeProgress, BakeState};
@@ -40,8 +41,8 @@ const EYE: f32 = 0.05;
 /// more than its neighbors, and its walls flashed as the eye passed through.
 const LINGER: Duration = Duration::from_secs(1);
 
-/// Meters a piece of paint's box is grown by, since it lies on a wall, at the edge of its cells.
-const PAINT: f32 = 0.02;
+/// Grow bounds in meters to include adjacent air for paint and props flush with walls.
+const PADDING: f32 = 0.02;
 
 /// The cells that see a mesh.
 #[derive(Component, Clone)]
@@ -70,12 +71,15 @@ impl Plugin for CellCullingPlugin {
         app.add_systems(
             PostUpdate,
             (
-                (part_the_slots, place_the_paint)
+                part_the_slots
                     .in_set(PartTheSlots)
                     .before(VisibilitySystems::VisibilityPropagate)
                     // So a piece's mesh reaches the renderer in the frame its slot goes.
                     .before(bevy::asset::AssetEventSystems),
-                cull_by_cell.after(VisibilitySystems::CheckVisibility).after(TransformSystems::Propagate),
+                (place_by_bounds, cull_by_cell)
+                    .chain()
+                    .after(VisibilitySystems::CheckVisibility)
+                    .after(TransformSystems::Propagate),
             ),
         );
     }
@@ -187,20 +191,28 @@ fn part_the_slots(
     }
 }
 
-/// On a sloping wall the box touches more cells than the paint does, which only draws it more often.
-fn place_the_paint(
+/// Include every cell touched by the world box, even when a prop spans a doorway.
+/// Prop parts inherit their root transform and can also spin or move on a bone.
+#[allow(clippy::type_complexity)]
+fn place_by_bounds(
     mut commands: Commands,
     bake: Res<CellBake>,
-    paint: Query<(Entity, &Aabb, &Transform, Option<&SeenFrom>), With<PaintedOn>>,
+    mut last_bake: Local<Option<u64>>,
+    pieces: Query<(Entity, Ref<Aabb>, Ref<GlobalTransform>, Option<&SeenFrom>), Or<(With<PaintedOn>, With<WorldPropPart>)>>,
 ) {
-    let Some(cells) = bake.cells() else { return };
-    for (entity, bounds, placed, seen) in &paint {
-        if seen.is_some_and(|seen| seen.generation == bake.generation()) {
+    // Props can move while an edit invalidates the bake, then undo can restore that same bake.
+    let Some(cells) = bake.cells() else {
+        *last_bake = None;
+        return;
+    };
+    let current = last_bake.replace(bake.generation()) == Some(bake.generation());
+    for (entity, bounds, placed, seen) in &pieces {
+        if current && !bounds.is_changed() && !placed.is_changed() && seen.is_some() {
             continue;
         }
-        let placed = placed.compute_affine();
+        let placed = placed.affine();
         let half = placed.matrix3.abs() * bounds.half_extents;
-        let touched = cells.in_box(placed.transform_point3a(bounds.center).into(), Vec3::from(half) + PAINT);
+        let touched = cells.in_box(placed.transform_point3a(bounds.center).into(), Vec3::from(half) + PADDING);
         let seen = (!touched.is_empty()).then(|| cells.seeing(&touched));
         commands.entity(entity).insert(SeenFrom { generation: bake.generation(), cells: seen });
     }
@@ -456,6 +468,34 @@ pub mod tests {
         pieces.sort_unstable();
         whole.sort_unstable();
         assert_eq!(pieces, whole);
+    }
+
+    #[test]
+    fn prop_parts_follow_their_parent_and_use_the_whole_rotated_box() {
+        let mut app = app(|_| ());
+        let root = app.world_mut().spawn(Transform::from_translation(FAR)).id();
+        let bounds = Aabb { center: Vec3A::ZERO, half_extents: Vec3A::splat(0.2) };
+        let part = app.world_mut().spawn((WorldPropPart, Mesh3d::default(), ChildOf(root), bounds)).id();
+        assert!(!seen_by(&mut app, PlayerCamera, NEAR).contains(&part));
+        assert!(seen_by(&mut app, ForwardCamera, FAR).contains(&part));
+        assert!(seen_by(&mut app, SomeOtherCamera, NEAR).contains(&part));
+
+        app.world_mut().get_mut::<Transform>(root).unwrap().translation = NEAR;
+        assert!(seen_by(&mut app, PlayerCamera, NEAR).contains(&part));
+        assert!(!seen_by(&mut app, PlayerCamera, FAR).contains(&part));
+
+        // A long diagonal part reaches the far room even though its origin stays here.
+        let span = FAR - NEAR;
+        *app.world_mut().get_mut::<Transform>(part).unwrap() =
+            Transform::from_rotation(Quat::from_rotation_arc(Vec3::X, span.normalize()));
+        *app.world_mut().get_mut::<Aabb>(part).unwrap() = Aabb {
+            center: Vec3A::X * (span.length() / 2.0),
+            half_extents: Vec3A::new(span.length() / 2.0, 0.2, 0.2),
+        };
+        assert!(seen_by(&mut app, PlayerCamera, FAR).contains(&part));
+        assert!(seen_by(&mut app, PlayerCamera, NEAR).contains(&part));
+        *app.world_mut().get_mut::<Aabb>(part).unwrap() = bounds;
+        assert!(!seen_by(&mut app, PlayerCamera, FAR).contains(&part));
     }
 
     #[test]

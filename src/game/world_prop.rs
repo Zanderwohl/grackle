@@ -160,7 +160,7 @@ pub const IDLE_CLIP: &str = "idle";
 pub const HIT_CLIP: &str = "hit";
 
 #[derive(Component)]
-struct WorldPropPart;
+pub(super) struct WorldPropPart;
 
 /// Where [`place_world_prop_parts`] last put a still prop's parts, so a prop that has not moved
 /// is not placed again. `None` after any frame they were animated.
@@ -580,7 +580,7 @@ fn dress_world_props(
         if let Some(baked) =
             cache.ensure_given(&prop.model, &prop.given, &packs, &mut meshes, &mut materials, &mut surfaces, &mut clips)
         {
-            let parts = baked.parts.clone();
+            let parts = baked.placed_parts(&mut meshes, &materials);
             if weapon {
                 let lowest = parts
                     .iter()
@@ -596,7 +596,7 @@ fn dress_world_props(
             commands.entity(entity).with_children(|instance| {
                 for part in parts {
                     let mut spawning =
-                        instance.spawn((WorldPropPart, Mesh3d(part.mesh), MeshMaterial3d(part.material), visibility));
+                        instance.spawn((WorldPropPart, Mesh3d(part.mesh.clone()), MeshMaterial3d(part.material.clone()), visibility));
                     if let Some(bone) = part.bone {
                         spawning.insert(OnPropBone(bone));
                     }
@@ -1322,6 +1322,35 @@ mod tests {
             .init_resource::<WeaponCatalog>()
             .add_plugins(WorldPropPlugin);
         app
+    }
+
+    #[test]
+    fn repeated_cacti_share_one_mesh_per_material_and_bone() {
+        let mut app = app_with_assets();
+        let model = "cactus_prickly_pear_03";
+        feature(app.world_mut(), model, Vec3::ZERO);
+        feature(app.world_mut(), model, Vec3::X);
+        app.update();
+        app.update();
+
+        let world = app.world_mut();
+        let mut query = world.query::<&DrawnProp>();
+        let props = query.iter(world).collect::<Vec<_>>();
+        let [a, b] = props.as_slice() else { panic!("expected two props") };
+        let original = &world.resource::<PropCache>().get(model).unwrap().parts;
+        let meshes = world.resource::<Assets<Mesh>>();
+        let handles = |prop: &DrawnProp| prop.parts.iter().map(|&entity| {
+            let mesh = world.get::<Mesh3d>(entity).unwrap();
+            let material = world.get::<MeshMaterial3d<LitMaterial>>(entity).unwrap();
+            (mesh.0.id(), material.0.id())
+        }).collect::<Vec<_>>();
+        let drawn = handles(a);
+        assert_eq!(drawn, handles(b));
+        assert!(drawn.len() < original.len());
+        assert_eq!(
+            drawn.iter().map(|&(mesh, _)| meshes.get(mesh).unwrap().indices().unwrap().len()).sum::<usize>(),
+            original.iter().map(|part| meshes.get(&part.mesh).unwrap().indices().unwrap().len()).sum::<usize>(),
+        );
     }
 
     /// The shipped crate, from its file to something that can be shot and
