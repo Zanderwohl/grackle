@@ -1,24 +1,56 @@
 name_key = "prop.names.top_hat"
 archetype = "hat"
-next_id = 8
+next_id = 9
 
 [[features]]
-id = 0
-name = "Brim"
+id = 8
+name = "Rolled brim profile"
 enabled = true
 
 [features.op]
-feature = "primitive"
+feature = "sketch"
+on = { origin = "xy" }
 
-[features.op.shape]
-kind = "prism"
-sides = 12
-radius = 0.185
-height = 0.017
+[features.op.sketch]
+next_id = 11
+points = [
+    { id = 0, at = [0.0, 0.0] },
+    { id = 1, at = [0.178, 0.0] },
+    { id = 2, at = [0.189, 0.0] },
+    { id = 3, at = [0.189, 0.017] },
+    { id = 4, at = [0.178, 0.017] },
+    { id = 5, at = [0.0, 0.017] },
+]
+entities = [
+    { kind = "line", id = 6, a = 0, b = 1, construction = false },
+    { kind = "bezier", id = 7, points = [1, 2, 3, 4], construction = false },
+    { kind = "line", id = 8, a = 4, b = 5, construction = false },
+    { kind = "line", id = 9, a = 5, b = 0, construction = false },
+]
 
-[features.op.placement]
-origin = [0.0, 0.0085, 0.0]
-rotation = [0.0, 0.261799, 0.0]
+[[features.op.sketch.regions]]
+id = 10
+hint = [0.09, 0.008]
+bounds = [
+    { entity = 6, side = "left" },
+    { entity = 7, side = "left" },
+    { entity = 8, side = "left" },
+    { entity = 9, side = "left" },
+]
+
+[[features]]
+id = 0
+name = "Rolled brim"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 32
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 8, regions = [10] }
 
 [features.op.surface]
 style = "custom"
@@ -27,44 +59,56 @@ tint = [0.115, 0.12, 0.165]
 
 [[features]]
 id = 1
-name = "Stovepipe"
+name = "Flared stovepipe profile"
 enabled = true
 
 [features.op]
-feature = "primitive"
+feature = "sketch"
+on = { origin = "xy" }
 
-[features.op.shape]
-kind = "prism"
-sides = 12
-radius = 0.128
-height = 0.194
+[features.op.sketch]
+next_id = 13
+points = [
+    { id = 0, at = [0.0, 0.017] },
+    { id = 1, at = [0.128, 0.017] },
+    { id = 2, at = [0.128, 0.065] },
+    { id = 3, at = [0.119, 0.15] },
+    { id = 4, at = [0.134, 0.201] },
+    { id = 5, at = [0.138, 0.237] },
+    { id = 6, at = [0.0, 0.237] },
+]
+entities = [
+    { kind = "line", id = 7, a = 0, b = 1, construction = false },
+    { kind = "line", id = 8, a = 1, b = 2, construction = false },
+    { kind = "bezier", id = 9, points = [2, 3, 4, 5], construction = false },
+    { kind = "line", id = 10, a = 5, b = 6, construction = false },
+    { kind = "line", id = 11, a = 6, b = 0, construction = false },
+]
 
-[features.op.placement]
-origin = [0.0, 0.114, 0.0]
-rotation = [0.0, 0.261799, 0.0]
-
-[features.op.surface]
-style = "custom"
-finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
-tint = [0.115, 0.12, 0.165]
+[[features.op.sketch.regions]]
+id = 12
+hint = [0.07, 0.11]
+bounds = [
+    { entity = 7, side = "left" },
+    { entity = 8, side = "left" },
+    { entity = 9, side = "left" },
+    { entity = 10, side = "left" },
+    { entity = 11, side = "left" },
+]
 
 [[features]]
 id = 2
-name = "Flared crown"
+name = "Flared stovepipe"
 enabled = true
 
 [features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "prism"
-sides = 12
-radius = 0.136
-height = 0.026
-
-[features.op.placement]
-origin = [0.0, 0.224, 0.0]
-rotation = [0.0, 0.261799, 0.0]
+feature = "revolve"
+degrees = 360.0
+steps = 32
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 1, regions = [12] }
 
 [features.op.surface]
 style = "custom"
@@ -81,13 +125,13 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 12
+sides = 32
 radius = 0.143
 height = 0.012
 
 [features.op.placement]
 origin = [0.0, 0.243, 0.0]
-rotation = [0.0, 0.261799, 0.0]
+rotation = [0.0, 0.098175, 0.0]
 
 [features.op.surface]
 style = "custom"
@@ -104,13 +148,13 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 12
+sides = 32
 radius = 0.134
 height = 0.044
 
 [features.op.placement]
 origin = [0.0, 0.04, 0.0]
-rotation = [0.0, 0.261799, 0.0]
+rotation = [0.0, 0.098175, 0.0]
 
 [features.op.surface]
 style = "custom"
@@ -127,13 +171,13 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 12
+sides = 32
 radius = 0.135
 height = 0.007
 
 [features.op.placement]
 origin = [0.0, 0.0655, 0.0]
-rotation = [0.0, 0.261799, 0.0]
+rotation = [0.0, 0.098175, 0.0]
 
 [features.op.surface]
 style = "custom"

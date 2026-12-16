@@ -1,0 +1,1565 @@
+name_key = "prop.names.wagon_wheel_01"
+archetype = "obstacle"
+next_id = 142
+
+[[features]]
+id = 0
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 0.991204, -0.799105], rotation = [0.0, 1.570796, 0.1309] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 1
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 0.999427, -0.861566], rotation = [0.0, 1.570796, 0.1309] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 2
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.992509, -0.809019], rotation = [0.0, 1.570796, 0.1309] }
+
+[[features]]
+id = 3
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 0.990682, -0.795139], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 4
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 0.990682, -0.795139], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 5
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 1.194443, -0.744647], rotation = [0.0, 1.570796, 0.392699] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 6
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 1.218552, -0.802851], rotation = [0.0, 1.570796, 0.392699] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 7
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.19827, -0.753886], rotation = [0.0, 1.570796, 0.392699] }
+
+[[features]]
+id = 8
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 1.376662, -0.639443], rotation = [0.0, 1.570796, 0.654498] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 9
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 1.415014, -0.689424], rotation = [0.0, 1.570796, 0.654498] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 10
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.382749, -0.647376], rotation = [0.0, 1.570796, 0.654498] }
+
+[[features]]
+id = 11
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 1.374227, -0.636269], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 12
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 1.374227, -0.636269], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 13
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 1.525443, -0.490662], rotation = [0.0, 1.570796, 0.916298] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 14
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 1.575424, -0.529014], rotation = [0.0, 1.570796, 0.916298] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 15
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.533376, -0.496749], rotation = [0.0, 1.570796, 0.916298] }
+
+[[features]]
+id = 16
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 1.630647, -0.308443], rotation = [0.0, 1.570796, 1.178097] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 17
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 1.688851, -0.332552], rotation = [0.0, 1.570796, 1.178097] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 18
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.639886, -0.31227], rotation = [0.0, 1.570796, 1.178097] }
+
+[[features]]
+id = 19
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 1.626951, -0.306912], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 20
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 1.626951, -0.306912], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 21
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 1.685105, -0.105204], rotation = [0.0, 1.570796, 1.439897] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 22
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 1.747566, -0.113427], rotation = [0.0, 1.570796, 1.439897] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 23
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.695019, -0.106509], rotation = [0.0, 1.570796, 1.439897] }
+
+[[features]]
+id = 24
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 1.685105, 0.105204], rotation = [0.0, 1.570796, 1.701696] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 25
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 1.747566, 0.113427], rotation = [0.0, 1.570796, 1.701696] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 26
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.695019, 0.106509], rotation = [0.0, 1.570796, 1.701696] }
+
+[[features]]
+id = 27
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 1.681139, 0.104682], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 28
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 1.681139, 0.104682], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 29
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 1.630647, 0.308443], rotation = [0.0, 1.570796, 1.963495] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 30
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 1.688851, 0.332552], rotation = [0.0, 1.570796, 1.963495] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 31
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.639886, 0.31227], rotation = [0.0, 1.570796, 1.963495] }
+
+[[features]]
+id = 32
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 1.525443, 0.490662], rotation = [0.0, 1.570796, 2.225295] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 33
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 1.575424, 0.529014], rotation = [0.0, 1.570796, 2.225295] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 34
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.533376, 0.496749], rotation = [0.0, 1.570796, 2.225295] }
+
+[[features]]
+id = 35
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 1.522269, 0.488227], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 36
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 1.522269, 0.488227], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 37
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 1.376662, 0.639443], rotation = [0.0, 1.570796, 2.487094] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 38
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 1.415014, 0.689424], rotation = [0.0, 1.570796, 2.487094] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 39
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.382749, 0.647376], rotation = [0.0, 1.570796, 2.487094] }
+
+[[features]]
+id = 40
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 1.194443, 0.744647], rotation = [0.0, 1.570796, 2.748894] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 41
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 1.218552, 0.802851], rotation = [0.0, 1.570796, 2.748894] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 42
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 1.19827, 0.753886], rotation = [0.0, 1.570796, 2.748894] }
+
+[[features]]
+id = 43
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 1.192912, 0.740951], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 44
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 1.192912, 0.740951], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 45
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 0.991204, 0.799105], rotation = [0.0, 1.570796, 3.010693] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 46
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 0.999427, 0.861566], rotation = [0.0, 1.570796, 3.010693] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 47
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.992509, 0.809019], rotation = [0.0, 1.570796, 3.010693] }
+
+[[features]]
+id = 48
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 0.780796, 0.799105], rotation = [0.0, 1.570796, 3.272492] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 49
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 0.772573, 0.861566], rotation = [0.0, 1.570796, 3.272492] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 50
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.779491, 0.809019], rotation = [0.0, 1.570796, 3.272492] }
+
+[[features]]
+id = 51
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 0.781318, 0.795139], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 52
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 0.781318, 0.795139], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 53
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 0.577557, 0.744647], rotation = [0.0, 1.570796, 3.534292] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 54
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 0.553448, 0.802851], rotation = [0.0, 1.570796, 3.534292] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 55
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.57373, 0.753886], rotation = [0.0, 1.570796, 3.534292] }
+
+[[features]]
+id = 56
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 0.395338, 0.639443], rotation = [0.0, 1.570796, 3.796091] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 57
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 0.356986, 0.689424], rotation = [0.0, 1.570796, 3.796091] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 58
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.389251, 0.647376], rotation = [0.0, 1.570796, 3.796091] }
+
+[[features]]
+id = 59
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 0.397773, 0.636269], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 60
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 0.397773, 0.636269], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 61
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 0.246557, 0.490662], rotation = [0.0, 1.570796, 4.057891] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 62
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 0.196576, 0.529014], rotation = [0.0, 1.570796, 4.057891] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 63
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.238624, 0.496749], rotation = [0.0, 1.570796, 4.057891] }
+
+[[features]]
+id = 64
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 0.141353, 0.308443], rotation = [0.0, 1.570796, 4.31969] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 65
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 0.083149, 0.332552], rotation = [0.0, 1.570796, 4.31969] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 66
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.132114, 0.31227], rotation = [0.0, 1.570796, 4.31969] }
+
+[[features]]
+id = 67
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 0.145049, 0.306912], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 68
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 0.145049, 0.306912], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 69
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 0.086895, 0.105204], rotation = [0.0, 1.570796, 4.581489] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 70
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 0.024434, 0.113427], rotation = [0.0, 1.570796, 4.581489] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 71
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.076981, 0.106509], rotation = [0.0, 1.570796, 4.581489] }
+
+[[features]]
+id = 72
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 0.086895, -0.105204], rotation = [0.0, 1.570796, 4.843289] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 73
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 0.024434, -0.113427], rotation = [0.0, 1.570796, 4.843289] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 74
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.076981, -0.106509], rotation = [0.0, 1.570796, 4.843289] }
+
+[[features]]
+id = 75
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 0.090861, -0.104682], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 76
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 0.090861, -0.104682], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 77
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 0.141353, -0.308443], rotation = [0.0, 1.570796, 5.105088] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 78
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 0.083149, -0.332552], rotation = [0.0, 1.570796, 5.105088] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 79
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.132114, -0.31227], rotation = [0.0, 1.570796, 5.105088] }
+
+[[features]]
+id = 80
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 0.246557, -0.490662], rotation = [0.0, 1.570796, 5.366887] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 81
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 0.196576, -0.529014], rotation = [0.0, 1.570796, 5.366887] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 82
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.238624, -0.496749], rotation = [0.0, 1.570796, 5.366887] }
+
+[[features]]
+id = 83
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 0.249731, -0.488227], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 84
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 0.249731, -0.488227], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 85
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 0.395338, -0.639443], rotation = [0.0, 1.570796, 5.628687] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 86
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 0.356986, -0.689424], rotation = [0.0, 1.570796, 5.628687] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 87
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.389251, -0.647376], rotation = [0.0, 1.570796, 5.628687] }
+
+[[features]]
+id = 88
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.115] }
+placement = { origin = [0.0, 0.577557, -0.744647], rotation = [0.0, 1.570796, 5.890486] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 89
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.137] }
+placement = { origin = [0.0, 0.553448, -0.802851], rotation = [0.0, 1.570796, 5.890486] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 90
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.57373, -0.753886], rotation = [0.0, 1.570796, 5.890486] }
+
+[[features]]
+id = 91
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [-0.062, 0.579088, -0.740951], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 92
+name = "Rim rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.015, height = 0.02 }
+placement = { origin = [0.062, 0.579088, -0.740951], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 93
+name = "Felloe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.11, 0.226, 0.113] }
+placement = { origin = [0.0, 0.780796, -0.799105], rotation = [0.0, 1.570796, 6.152286] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 94
+name = "Iron tyre"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.235, 0.139] }
+placement = { origin = [0.0, 0.772573, -0.861566], rotation = [0.0, 1.570796, 6.152286] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 95
+name = "Rim collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.14, 0.222, 0.128] }
+placement = { origin = [0.0, 0.779491, -0.809019], rotation = [0.0, 1.570796, 6.152286] }
+
+[[features]]
+id = 96
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.886, -0.4395], rotation = [0.0, 1.570796, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 97
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.886, -0.4395], rotation = [0.0, 1.570796, 0.0] }
+
+[[features]]
+id = 98
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 0.886, -0.714], rotation = [0.0, 1.570796, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 99
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.10575, -0.380618], rotation = [0.0, 1.570796, 0.523599] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 100
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.10575, -0.380618], rotation = [0.0, 1.570796, 0.523599] }
+
+[[features]]
+id = 101
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 1.243, -0.618342], rotation = [0.0, 1.570796, 0.523599] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 102
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.266618, -0.21975], rotation = [0.0, 1.570796, 1.047198] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 103
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.266618, -0.21975], rotation = [0.0, 1.570796, 1.047198] }
+
+[[features]]
+id = 104
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 1.504342, -0.357], rotation = [0.0, 1.570796, 1.047198] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 105
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.3255, -0.0], rotation = [0.0, 1.570796, 1.570796] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 106
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.3255, -0.0], rotation = [0.0, 1.570796, 1.570796] }
+
+[[features]]
+id = 107
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 1.6, -0.0], rotation = [0.0, 1.570796, 1.570796] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 108
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.266618, 0.21975], rotation = [0.0, 1.570796, 2.094395] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 109
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.266618, 0.21975], rotation = [0.0, 1.570796, 2.094395] }
+
+[[features]]
+id = 110
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 1.504342, 0.357], rotation = [0.0, 1.570796, 2.094395] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 111
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.10575, 0.380618], rotation = [0.0, 1.570796, 2.617994] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 112
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 1.10575, 0.380618], rotation = [0.0, 1.570796, 2.617994] }
+
+[[features]]
+id = 113
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 1.243, 0.618342], rotation = [0.0, 1.570796, 2.617994] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 114
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.886, 0.4395], rotation = [0.0, 1.570796, 3.141593] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 115
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.886, 0.4395], rotation = [0.0, 1.570796, 3.141593] }
+
+[[features]]
+id = 116
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 0.886, 0.714], rotation = [0.0, 1.570796, 3.141593] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 117
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.66625, 0.380618], rotation = [0.0, 1.570796, 3.665191] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 118
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.66625, 0.380618], rotation = [0.0, 1.570796, 3.665191] }
+
+[[features]]
+id = 119
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 0.529, 0.618342], rotation = [0.0, 1.570796, 3.665191] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 120
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.505382, 0.21975], rotation = [0.0, 1.570796, 4.18879] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 121
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.505382, 0.21975], rotation = [0.0, 1.570796, 4.18879] }
+
+[[features]]
+id = 122
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 0.267658, 0.357], rotation = [0.0, 1.570796, 4.18879] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 123
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.4465, 0.0], rotation = [0.0, 1.570796, 4.712389] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 124
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.4465, 0.0], rotation = [0.0, 1.570796, 4.712389] }
+
+[[features]]
+id = 125
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 0.172, 0.0], rotation = [0.0, 1.570796, 4.712389] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 126
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.505382, -0.21975], rotation = [0.0, 1.570796, 5.235988] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 127
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.505382, -0.21975], rotation = [0.0, 1.570796, 5.235988] }
+
+[[features]]
+id = 128
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 0.267658, -0.357], rotation = [0.0, 1.570796, 5.235988] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 129
+name = "Spoke"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.66625, -0.380618], rotation = [0.0, 1.570796, 5.759587] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 130
+name = "Spoke collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.657, 0.059, 0.075] }
+placement = { origin = [0.0, 0.66625, -0.380618], rotation = [0.0, 1.570796, 5.759587] }
+
+[[features]]
+id = 131
+name = "Spoke foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.095, 0.082, 0.087] }
+placement = { origin = [0.0, 0.529, -0.618342], rotation = [0.0, 1.570796, 5.759587] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 132
+name = "Hub ferrule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.139, height = 0.05 }
+placement = { origin = [-0.136, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 133
+name = "Hub end"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.111, height = 0.032 }
+placement = { origin = [-0.173, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 134
+name = "Bush"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.067, height = 0.02 }
+placement = { origin = [-0.196, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 135
+name = "Axle recess"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.045, height = 0.008 }
+placement = { origin = [-0.208, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 136
+name = "Hub ferrule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.139, height = 0.05 }
+placement = { origin = [0.136, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 137
+name = "Hub end"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.111, height = 0.032 }
+placement = { origin = [0.173, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 138
+name = "Bush"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.067, height = 0.02 }
+placement = { origin = [0.196, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 139
+name = "Axle recess"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.045, height = 0.008 }
+placement = { origin = [0.208, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 140
+name = "Hub"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.15, height = 0.226 }
+placement = { origin = [0.0, 0.886, 0.0], rotation = [1.570796, 1.570796, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 141
+name = "Hub collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.265, 0.265, 0.418] }
+placement = { origin = [0.0, 0.886, 0.0], rotation = [0.0, 1.570796, 0.0] }

@@ -1,0 +1,4249 @@
+name_key = "prop.names.conestoga_ruin"
+archetype = "obstacle"
+next_id = 386
+
+[[features]]
+id = 0
+name = "Axle beam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.215, 0.216, 2.19] }
+placement = { origin = [-1.24, 0.108, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 1
+name = "Axle collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.215, 0.216, 2.26] }
+placement = { origin = [-1.24, 0.108, 0.0], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 2
+name = "Runner"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [3.64, 0.16, 0.165] }
+placement = { origin = [0.0, 0.219, -0.72], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 3
+name = "Axle stub"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.086, height = 0.22 }
+placement = { origin = [-1.24, 0.11, -1.15], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 4
+name = "Sheared pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.051, height = 0.03 }
+placement = { origin = [-1.24, 0.11, -1.266], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 5
+name = "Axle stub"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.086, height = 0.22 }
+placement = { origin = [-1.24, 0.11, 1.15], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 6
+name = "Sheared pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.051, height = 0.03 }
+placement = { origin = [-1.24, 0.11, 1.266], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 7
+name = "Axle beam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.215, 0.216, 2.19] }
+placement = { origin = [1.24, 0.108, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 8
+name = "Axle collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.215, 0.216, 2.26] }
+placement = { origin = [1.24, 0.108, 0.0], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 9
+name = "Runner"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [3.64, 0.16, 0.165] }
+placement = { origin = [0.0, 0.219, 0.72], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 10
+name = "Axle stub"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.086, height = 0.22 }
+placement = { origin = [1.24, 0.11, -1.15], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 11
+name = "Sheared pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.051, height = 0.03 }
+placement = { origin = [1.24, 0.11, -1.266], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 12
+name = "Axle stub"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.086, height = 0.22 }
+placement = { origin = [1.24, 0.11, 1.15], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 13
+name = "Sheared pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.051, height = 0.03 }
+placement = { origin = [1.24, 0.11, 1.266], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 14
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, -0.912], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 15
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, -0.684], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 16
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, -0.456], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 17
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, -0.228], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 18
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, 0.0], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 19
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, 0.228], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 20
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, 0.456], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 21
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, 0.684], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 22
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [-1.51, 0.402, 0.912], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 23
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [-1.51, 0.54, -1.015], rotation = [-0.19, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 24
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [-1.51, 0.707, -1.047], rotation = [-0.19, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.29, 0.48, 0.485] }
+
+[[features]]
+id = 25
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [-1.51, 0.874, -1.079], rotation = [-0.19, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 26
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [-1.51, 1.041, -1.111], rotation = [-0.19, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 27
+name = "Sill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.112, 0.114] }
+placement = { origin = [-1.51, 0.435, -1.033], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 28
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [-1.51, 0.54, 1.015], rotation = [0.19, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 29
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [-1.51, 0.707, 1.047], rotation = [0.19, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.29, 0.48, 0.485] }
+
+[[features]]
+id = 30
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [-1.51, 0.874, 1.079], rotation = [0.19, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 31
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [-1.51, 1.041, 1.111], rotation = [0.19, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 32
+name = "Sill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.112, 0.114] }
+placement = { origin = [-1.51, 0.435, 1.033], rotation = [0.0, 0.0, -0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 33
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, -0.912], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 34
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, -0.684], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 35
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, -0.456], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 36
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, -0.228], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 37
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 38
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, 0.228], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 39
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, 0.456], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 40
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, 0.684], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 41
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.086, 0.224] }
+placement = { origin = [0.0, 0.325, 0.912], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 42
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.162, 0.082] }
+placement = { origin = [0.0, 0.463, -1.015], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 43
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.162, 0.082] }
+placement = { origin = [0.0, 0.63, -1.047], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.29, 0.48, 0.485] }
+
+[[features]]
+id = 44
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.162, 0.082] }
+placement = { origin = [0.0, 0.797, -1.079], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 45
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.162, 0.082] }
+placement = { origin = [0.0, 0.964, -1.111], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 46
+name = "Sill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.112, 0.114] }
+placement = { origin = [0.0, 0.358, -1.033], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 47
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.162, 0.082] }
+placement = { origin = [0.0, 0.463, 1.015], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 48
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.162, 0.082] }
+placement = { origin = [0.0, 0.63, 1.047], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.29, 0.48, 0.485] }
+
+[[features]]
+id = 49
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.162, 0.082] }
+placement = { origin = [0.0, 0.797, 1.079], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 50
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.162, 0.082] }
+placement = { origin = [0.0, 0.964, 1.111], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 51
+name = "Sill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.0, 0.112, 0.114] }
+placement = { origin = [0.0, 0.358, 1.033], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 52
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, -0.912], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 53
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, -0.684], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 54
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, -0.456], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 55
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, -0.228], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 56
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, 0.0], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 57
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, 0.228], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 58
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, 0.456], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 59
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, 0.684], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 60
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.086, 0.224] }
+placement = { origin = [1.51, 0.402, 0.912], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 61
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [1.51, 0.54, -1.015], rotation = [-0.19, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 62
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [1.51, 0.707, -1.047], rotation = [-0.19, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.29, 0.48, 0.485] }
+
+[[features]]
+id = 63
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [1.51, 0.874, -1.079], rotation = [-0.19, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 64
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [1.51, 1.041, -1.111], rotation = [-0.19, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 65
+name = "Sill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.112, 0.114] }
+placement = { origin = [1.51, 0.435, -1.033], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 66
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [1.51, 0.54, 1.015], rotation = [0.19, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 67
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [1.51, 0.707, 1.047], rotation = [0.19, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.29, 0.48, 0.485] }
+
+[[features]]
+id = 68
+name = "Weathered sideboard"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.162, 0.082] }
+placement = { origin = [1.51, 0.874, 1.079], rotation = [0.19, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 69
+name = "Sill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.04, 0.112, 0.114] }
+placement = { origin = [1.51, 0.435, 1.033], rotation = [0.0, 0.0, 0.15] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 70
+name = "Bed collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [4.01, 0.825, 2.14] }
+placement = { origin = [0.0, 0.5125, 0.0], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 71
+name = "Raised end collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.54, 0.26, 2.226] }
+placement = { origin = [-1.77, 1.02, 0.0], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 72
+name = "End gate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089, 0.161, 2.054] }
+placement = { origin = [-1.949, 0.618, 0.0], rotation = [0.0, 0.0, 0.19] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 73
+name = "End gate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089, 0.161, 2.109] }
+placement = { origin = [-1.982, 0.784, 0.0], rotation = [0.0, 0.0, 0.19] }
+surface = { style = "wood", tint = [0.29, 0.48, 0.485] }
+
+[[features]]
+id = 74
+name = "End gate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089, 0.161, 2.164] }
+placement = { origin = [-2.015, 0.95, 0.0], rotation = [0.0, 0.0, 0.19] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 75
+name = "End gate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089, 0.161, 2.219] }
+placement = { origin = [-2.048, 1.116, 0.0], rotation = [0.0, 0.0, 0.19] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 76
+name = "End gate iron"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.044, 0.694, 0.091] }
+placement = { origin = [-2.061, 0.869, -0.81], rotation = [0.0, 0.0, 0.19] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 77
+name = "End gate iron"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.044, 0.694, 0.091] }
+placement = { origin = [-2.061, 0.869, 0.81], rotation = [0.0, 0.0, 0.19] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 78
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [-1.91, 0.8295, -1.127], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 79
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [-1.91, 0.5445, -1.084], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 80
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-1.91, 0.6035, -1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 81
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-1.91, 1.0985, -1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 82
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [-1.19, 0.7215, -1.127], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 83
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [-1.19, 0.4365, -1.084], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 84
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-1.19, 0.4955, -1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 85
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-1.19, 0.9905, -1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 86
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [-0.41, 0.693, -1.127], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 87
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [-0.41, 0.408, -1.084], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 88
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-0.41, 0.467, -1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 89
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-0.41, 0.962, -1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 90
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [0.39, 0.693, -1.127], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 91
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [0.39, 0.408, -1.084], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 92
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [0.39, 0.467, -1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 93
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [0.39, 0.962, -1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 94
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [1.16, 0.717, -1.127], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 95
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [1.16, 0.432, -1.084], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 96
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [1.16, 0.491, -1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 97
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [1.16, 0.986, -1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 98
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [1.91, 0.8295, -1.127], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 99
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [1.91, 0.5445, -1.084], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 100
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [1.91, 0.6035, -1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 101
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [1.91, 1.0985, -1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 102
+name = "Raised end collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.54, 0.26, 2.226] }
+placement = { origin = [1.77, 1.02, 0.0], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 103
+name = "End gate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089, 0.161, 2.054] }
+placement = { origin = [1.949, 0.618, 0.0], rotation = [0.0, 0.0, -0.19] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 104
+name = "End gate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089, 0.161, 2.109] }
+placement = { origin = [1.982, 0.784, 0.0], rotation = [0.0, 0.0, -0.19] }
+surface = { style = "wood", tint = [0.29, 0.48, 0.485] }
+
+[[features]]
+id = 105
+name = "End gate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089, 0.161, 2.164] }
+placement = { origin = [2.015, 0.95, 0.0], rotation = [0.0, 0.0, -0.19] }
+surface = { style = "wood", tint = [0.21, 0.38, 0.405] }
+
+[[features]]
+id = 106
+name = "End gate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.089, 0.161, 2.219] }
+placement = { origin = [2.048, 1.116, 0.0], rotation = [0.0, 0.0, -0.19] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 107
+name = "End gate iron"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.044, 0.694, 0.091] }
+placement = { origin = [2.061, 0.869, -0.81], rotation = [0.0, 0.0, -0.19] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 108
+name = "End gate iron"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.044, 0.694, 0.091] }
+placement = { origin = [2.061, 0.869, 0.81], rotation = [0.0, 0.0, -0.19] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 109
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [-1.91, 0.8295, 1.127], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 110
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [-1.91, 0.5445, 1.084], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 111
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-1.91, 0.6035, 1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 112
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-1.91, 1.0985, 1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 113
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [-1.19, 0.7215, 1.127], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 114
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [-1.19, 0.4365, 1.084], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 115
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-1.19, 0.4955, 1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 116
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-1.19, 0.9905, 1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 117
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [-0.41, 0.693, 1.127], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 118
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [-0.41, 0.408, 1.084], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 119
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-0.41, 0.467, 1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 120
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [-0.41, 0.962, 1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 121
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [0.39, 0.693, 1.127], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 122
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [0.39, 0.408, 1.084], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 123
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [0.39, 0.467, 1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 124
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [0.39, 0.962, 1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 125
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [1.16, 0.717, 1.127], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 126
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [1.16, 0.432, 1.084], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 127
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [1.16, 0.491, 1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 128
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [1.16, 0.986, 1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 129
+name = "Stake"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.106, 0.811, 0.094] }
+placement = { origin = [1.91, 0.8295, 1.127], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 130
+name = "Stake shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.129, 0.149, 0.125] }
+placement = { origin = [1.91, 0.5445, 1.084], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 131
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [1.91, 0.6035, 1.135], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 132
+name = "Square bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.027, height = 0.032 }
+placement = { origin = [1.91, 1.0985, 1.231], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 133
+name = "Toolbox"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.424, 0.43, 1.237] }
+placement = { origin = [2.236, 0.781, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 134
+name = "Toolbox lid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.461, 0.063, 1.298] }
+placement = { origin = [2.25, 1.021, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 135
+name = "Toolbox collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.46, 0.501, 1.294] }
+placement = { origin = [2.25, 0.803, 0.0], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 136
+name = "Chest strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04, 0.46, 0.083] }
+placement = { origin = [2.455, 0.791, -0.47], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 137
+name = "Lid strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.454, 0.026, 0.087] }
+placement = { origin = [2.25, 1.057, -0.47], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 138
+name = "Chest bracket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.5, 0.06, 0.086] }
+placement = { origin = [2.218, 0.54, -0.47], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 139
+name = "Chest strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.04, 0.46, 0.083] }
+placement = { origin = [2.455, 0.791, 0.47], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 140
+name = "Lid strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.454, 0.026, 0.087] }
+placement = { origin = [2.25, 1.057, 0.47], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 141
+name = "Chest bracket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.5, 0.06, 0.086] }
+placement = { origin = [2.218, 0.54, 0.47], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 142
+name = "Hasp plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.05, 0.205, 0.143] }
+placement = { origin = [2.463, 0.931, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.165, 0.172, 0.18] }
+
+[[features]]
+id = 143
+name = "Brass clasp"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.046, 0.078, 0.083] }
+placement = { origin = [2.501, 0.902, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.83, 0.525, 0.21] }
+
+[[features]]
+id = 144
+name = "Chest face joint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.008, 0.01, 1.21] }
+placement = { origin = [2.449, 0.715, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 145
+name = "Chest face joint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.008, 0.01, 1.21] }
+placement = { origin = [2.449, 0.85, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.32, 0.164, 0.09] }
+
+[[features]]
+id = 146
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [-1.91, 1.39, -1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 147
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [-1.91, 1.125, -1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 148
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [-1.91, 1.39, 1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 149
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [-1.91, 1.125, 1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 150
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 1.976072, -1.11892], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 151
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.221894, -1.062813], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 152
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.449068, -0.953411], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 153
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.646202, -0.796202], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 154
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.803411, -0.599068], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 155
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.912813, -0.371894], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 156
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.96892, -0.126072], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 157
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.96892, 0.126072], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 158
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.912813, 0.371894], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 159
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.803411, 0.599068], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 160
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.646202, 0.796202], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 161
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.449068, 0.953411], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 162
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 2.221894, 1.062813], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 163
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.91, 1.976072, 1.11892], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 164
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [-1.19, 1.39, -1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 165
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [-1.19, 1.125, -1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 166
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [-1.19, 1.39, 1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 167
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [-1.19, 1.125, 1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 168
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 1.976072, -1.11892], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 169
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.221894, -1.062813], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 170
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.449068, -0.953411], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 171
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.646202, -0.796202], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 172
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.803411, -0.599068], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 173
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.912813, -0.371894], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 174
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.96892, -0.126072], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 175
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.96892, 0.126072], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 176
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.912813, 0.371894], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 177
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.803411, 0.599068], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 178
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.646202, 0.796202], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 179
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.449068, 0.953411], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 180
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 2.221894, 1.062813], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 181
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-1.19, 1.976072, 1.11892], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 182
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [-0.41, 1.39, -1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 183
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [-0.41, 1.125, -1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 184
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [-0.41, 1.39, 1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 185
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [-0.41, 1.125, 1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 186
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 1.976072, -1.11892], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 187
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.221894, -1.062813], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 188
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.449068, -0.953411], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 189
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.646202, -0.796202], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 190
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.803411, -0.599068], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 191
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.912813, -0.371894], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 192
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.96892, -0.126072], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 193
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.96892, 0.126072], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 194
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.912813, 0.371894], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 195
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.803411, 0.599068], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 196
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.646202, 0.796202], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 197
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.449068, 0.953411], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 198
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 2.221894, 1.062813], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 199
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [-0.41, 1.976072, 1.11892], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 200
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [0.39, 1.39, -1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 201
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [0.39, 1.125, -1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 202
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [0.39, 1.39, 1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 203
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [0.39, 1.125, 1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 204
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 1.976072, -1.11892], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 205
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.221894, -1.062813], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 206
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.449068, -0.953411], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 207
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.646202, -0.796202], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 208
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.803411, -0.599068], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 209
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.912813, -0.371894], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 210
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.96892, -0.126072], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 211
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.96892, 0.126072], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 212
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.912813, 0.371894], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 213
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.803411, 0.599068], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 214
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.646202, 0.796202], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 215
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.449068, 0.953411], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 216
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 2.221894, 1.062813], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 217
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [0.39, 1.976072, 1.11892], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 218
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [1.16, 1.39, -1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 219
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [1.16, 1.125, -1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 220
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [1.16, 1.39, 1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 221
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [1.16, 1.125, 1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 222
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 1.976072, -1.11892], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 223
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.221894, -1.062813], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 224
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.449068, -0.953411], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 225
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.646202, -0.796202], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 226
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.803411, -0.599068], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 227
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.912813, -0.371894], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 228
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.96892, -0.126072], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 229
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.96892, 0.126072], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 230
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.912813, 0.371894], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 231
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.803411, 0.599068], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 232
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.646202, 0.796202], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 233
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.449068, 0.953411], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 234
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 2.221894, 1.062813], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 235
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.16, 1.976072, 1.11892], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 236
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [1.91, 1.39, -1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 237
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [1.91, 1.125, -1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 238
+name = "Bow leg"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.061, 0.937, 0.057] }
+placement = { origin = [1.91, 1.39, 1.126], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 239
+name = "Bow socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.084, 0.18, 0.082] }
+placement = { origin = [1.91, 1.125, 1.128], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "metal", tint = [0.37, 0.235, 0.155] }
+
+[[features]]
+id = 240
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 1.976072, -1.11892], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 241
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.221894, -1.062813], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 242
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.449068, -0.953411], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 243
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.646202, -0.796202], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 244
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.803411, -0.599068], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 245
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.912813, -0.371894], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 246
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.96892, -0.126072], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 247
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.96892, 0.126072], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 248
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.912813, 0.371894], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 249
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.803411, 0.599068], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 250
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.646202, 0.796202], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 251
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.449068, 0.953411], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 252
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 2.221894, 1.062813], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.78, 0.51, 0.26] }
+
+[[features]]
+id = 253
+name = "Bent ash"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.062, 0.263, 0.058] }
+placement = { origin = [1.91, 1.976072, 1.11892], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.64, 0.385, 0.185] }
+
+[[features]]
+id = 254
+name = "Long ridge rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [3.95, 0.062, 0.05] }
+placement = { origin = [0.0, 1.816, -1.08], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 255
+name = "Side collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [3.88, 0.938, 0.092] }
+placement = { origin = [0.0, 1.362, -1.12], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 256
+name = "Long ridge rail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [3.95, 0.062, 0.05] }
+placement = { origin = [0.0, 1.816, 1.08], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "wood", tint = [0.49, 0.265, 0.126] }
+
+[[features]]
+id = 257
+name = "Side collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [3.88, 0.938, 0.092] }
+placement = { origin = [0.0, 1.362, 1.12], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 258
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.8, 0.267, 0.019] }
+placement = { origin = [-1.61, 1.980998, -1.162643], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 259
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.126, 0.261, 0.017] }
+placement = { origin = [-1.15, 1.980998, -1.162643], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 260
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.355, 0.267, 0.019] }
+placement = { origin = [0.8375, 1.980998, -1.162643], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 261
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.126, 0.261, 0.017] }
+placement = { origin = [-0.4, 1.980998, -1.162643], rotation = [0.1122, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 262
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 1.982678, -1.177549], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 263
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 1.982678, -1.177549], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 264
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 1.982678, -1.177549], rotation = [0.1122, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 265
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.55, 0.267, 0.019] }
+placement = { origin = [-1.735, 2.236427, -1.104343], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 266
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.197, 0.261, 0.017] }
+placement = { origin = [-1.3645, 2.236427, -1.104343], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 267
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.145, 0.267, 0.019] }
+placement = { origin = [0.9425, 2.236427, -1.104343], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 268
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.197, 0.261, 0.017] }
+placement = { origin = [-0.2255, 2.236427, -1.104343], rotation = [0.336599, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 269
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.241381, -1.118502], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 270
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.241381, -1.118502], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 271
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.241381, -1.118502], rotation = [0.336599, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 272
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.5, 0.267, 0.019] }
+placement = { origin = [-1.76, 2.472478, -0.990667], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 273
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.268, 0.261, 0.017] }
+placement = { origin = [-1.379, 2.472478, -0.990667], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 274
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.775, 0.267, 0.019] }
+placement = { origin = [1.1275, 2.472478, -0.990667], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 275
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.268, 0.261, 0.017] }
+placement = { origin = [0.109, 2.472478, -0.990667], rotation = [0.560999, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 276
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.480458, -1.003368], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 277
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.480458, -1.003368], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 278
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.480458, -1.003368], rotation = [0.560999, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 279
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.89, 0.267, 0.019] }
+placement = { origin = [-1.565, 2.677315, -0.827315], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 280
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.339, 0.261, 0.017] }
+placement = { origin = [-0.9535, 2.677315, -0.827315], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 281
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.665, 0.267, 0.019] }
+placement = { origin = [1.1825, 2.677315, -0.827315], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 282
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.339, 0.261, 0.017] }
+placement = { origin = [0.1835, 2.677315, -0.827315], rotation = [0.785398, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 283
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.687922, -0.837922], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 284
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.687922, -0.837922], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 285
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.687922, -0.837922], rotation = [0.785398, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 286
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.68, 0.267, 0.019] }
+placement = { origin = [-1.67, 2.840667, -0.622478], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 287
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.126, 0.261, 0.017] }
+placement = { origin = [-1.27, 2.840667, -0.622478], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 288
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.895, 0.267, 0.019] }
+placement = { origin = [1.0675, 2.840667, -0.622478], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 289
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.126, 0.261, 0.017] }
+placement = { origin = [0.06, 2.840667, -0.622478], rotation = [1.009798, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 290
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.853368, -0.630458], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 291
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.853368, -0.630458], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 292
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.853368, -0.630458], rotation = [1.009798, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 293
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.47, 0.267, 0.019] }
+placement = { origin = [-1.775, 2.954343, -0.386427], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 294
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.197, 0.261, 0.017] }
+placement = { origin = [-1.4445, 2.954343, -0.386427], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 295
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.165, 0.267, 0.019] }
+placement = { origin = [0.9325, 2.954343, -0.386427], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 296
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.197, 0.261, 0.017] }
+placement = { origin = [-0.2455, 2.954343, -0.386427], rotation = [1.234197, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 297
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.968502, -0.391381], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 298
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.968502, -0.391381], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 299
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.968502, -0.391381], rotation = [1.234197, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 300
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.82, 0.267, 0.019] }
+placement = { origin = [-1.6, 3.012643, -0.130998], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 301
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.268, 0.261, 0.017] }
+placement = { origin = [-1.059, 3.012643, -0.130998], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 302
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.365, 0.267, 0.019] }
+placement = { origin = [0.8325, 3.012643, -0.130998], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 303
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.268, 0.261, 0.017] }
+placement = { origin = [-0.481, 3.012643, -0.130998], rotation = [1.458597, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 304
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 3.027549, -0.132678], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 305
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 3.027549, -0.132678], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 306
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 3.027549, -0.132678], rotation = [1.458597, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 307
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.66, 0.267, 0.019] }
+placement = { origin = [-1.68, 3.012643, 0.130998], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 308
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.339, 0.261, 0.017] }
+placement = { origin = [-1.1835, 3.012643, 0.130998], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 309
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.305, 0.267, 0.019] }
+placement = { origin = [0.8625, 3.012643, 0.130998], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 310
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.339, 0.261, 0.017] }
+placement = { origin = [-0.4565, 3.012643, 0.130998], rotation = [1.682996, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 311
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 3.027549, 0.132678], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 312
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 3.027549, 0.132678], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 313
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 3.027549, 0.132678], rotation = [1.682996, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 314
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.36, 0.267, 0.019] }
+placement = { origin = [-1.83, 2.954343, 0.386427], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 315
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.126, 0.261, 0.017] }
+placement = { origin = [-1.59, 2.954343, 0.386427], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 316
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.105, 0.267, 0.019] }
+placement = { origin = [0.9625, 2.954343, 0.386427], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 317
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.126, 0.261, 0.017] }
+placement = { origin = [-0.15, 2.954343, 0.386427], rotation = [1.907396, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 318
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.968502, 0.391381], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 319
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.968502, 0.391381], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 320
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.968502, 0.391381], rotation = [1.907396, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 321
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.62, 0.267, 0.019] }
+placement = { origin = [-1.7, 2.840667, 0.622478], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 322
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.197, 0.261, 0.017] }
+placement = { origin = [-1.2945, 2.840667, 0.622478], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 323
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.805, 0.267, 0.019] }
+placement = { origin = [1.1125, 2.840667, 0.622478], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 324
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.197, 0.261, 0.017] }
+placement = { origin = [0.1145, 2.840667, 0.622478], rotation = [2.131795, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 325
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.853368, 0.630458], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 326
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.853368, 0.630458], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 327
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.853368, 0.630458], rotation = [2.131795, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 328
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.44, 0.267, 0.019] }
+placement = { origin = [-1.79, 2.677315, 0.827315], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 329
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.268, 0.261, 0.017] }
+placement = { origin = [-1.439, 2.677315, 0.827315], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 330
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.575, 0.267, 0.019] }
+placement = { origin = [1.2275, 2.677315, 0.827315], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 331
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.268, 0.261, 0.017] }
+placement = { origin = [0.309, 2.677315, 0.827315], rotation = [2.356194, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 332
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.687922, 0.837922], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 333
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.687922, 0.837922], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 334
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.687922, 0.837922], rotation = [2.356194, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 335
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.31, 0.267, 0.019] }
+placement = { origin = [-1.855, 2.472478, 0.990667], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 336
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.339, 0.261, 0.017] }
+placement = { origin = [-1.5335, 2.472478, 0.990667], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 337
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.325, 0.267, 0.019] }
+placement = { origin = [1.3525, 2.472478, 0.990667], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 338
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.339, 0.261, 0.017] }
+placement = { origin = [0.5235, 2.472478, 0.990667], rotation = [2.580594, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 339
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.480458, 1.003368], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 340
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.480458, 1.003368], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 341
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.480458, 1.003368], rotation = [2.580594, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 342
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.63, 0.267, 0.019] }
+placement = { origin = [-1.695, 2.236427, 1.104343], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 343
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.126, 0.261, 0.017] }
+placement = { origin = [-1.32, 2.236427, 1.104343], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 344
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.565, 0.267, 0.019] }
+placement = { origin = [1.2325, 2.236427, 1.104343], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 345
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.126, 0.261, 0.017] }
+placement = { origin = [0.39, 2.236427, 1.104343], rotation = [2.804993, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 346
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 2.241381, 1.118502], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 347
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 2.241381, 1.118502], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 348
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 2.241381, 1.118502], rotation = [2.804993, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 349
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.8, 0.267, 0.019] }
+placement = { origin = [-1.61, 1.980998, 1.162643], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 350
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.197, 0.261, 0.017] }
+placement = { origin = [-1.1145, 1.980998, 1.162643], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 351
+name = "Bonnet panel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.685, 0.267, 0.019] }
+placement = { origin = [1.1725, 1.980998, 1.162643], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 352
+name = "Torn edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.197, 0.261, 0.017] }
+placement = { origin = [0.2345, 1.980998, 1.162643], rotation = [3.029393, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 353
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [-1.924, 1.982678, 1.177549], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 354
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.178, 1.982678, 1.177549], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 355
+name = "Canvas welt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.27, 0.014] }
+placement = { origin = [1.919, 1.982678, 1.177549], rotation = [3.029393, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 356
+name = "Hanging linen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.68, 0.656, 0.021] }
+placement = { origin = [-1.67, 1.525, -1.17], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 357
+name = "Ripped skirt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.68, 0.205, 0.019] }
+placement = { origin = [-1.67, 1.101, -1.17], rotation = [0.0, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 358
+name = "Hanging linen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.65, 0.36, 0.021] }
+placement = { origin = [0.72, 1.673, -1.17], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 359
+name = "Ripped skirt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.65, 0.205, 0.019] }
+placement = { origin = [0.72, 1.397, -1.17], rotation = [0.0, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 360
+name = "Hanging linen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.972, 0.68, 0.021] }
+placement = { origin = [1.53, 1.513, -1.17], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 361
+name = "Ripped skirt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.972, 0.205, 0.019] }
+placement = { origin = [1.53, 1.077, -1.17], rotation = [0.0, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 362
+name = "Bound edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.69, 0.017] }
+placement = { origin = [-1.924, 1.51, -1.186], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 363
+name = "Bound edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.69, 0.017] }
+placement = { origin = [1.919, 1.51, -1.186], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 364
+name = "Hanging linen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.68, 0.656, 0.021] }
+placement = { origin = [-1.67, 1.525, 1.17], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 365
+name = "Ripped skirt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.68, 0.205, 0.019] }
+placement = { origin = [-1.67, 1.101, 1.17], rotation = [0.0, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 366
+name = "Hanging linen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.65, 0.36, 0.021] }
+placement = { origin = [0.72, 1.673, 1.17], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 367
+name = "Ripped skirt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.65, 0.205, 0.019] }
+placement = { origin = [0.72, 1.397, 1.17], rotation = [0.0, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 368
+name = "Hanging linen"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.972, 0.68, 0.021] }
+placement = { origin = [1.53, 1.513, 1.17], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 369
+name = "Ripped skirt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "wedge", size = [0.972, 0.205, 0.019] }
+placement = { origin = [1.53, 1.077, 1.17], rotation = [0.0, 0.0, 3.141593] }
+surface = { style = "custom", tint = [0.92, 0.816, 0.62] }
+
+[[features]]
+id = 370
+name = "Bound edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.69, 0.017] }
+placement = { origin = [-1.924, 1.51, 1.186], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 371
+name = "Bound edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.035, 0.69, 0.017] }
+placement = { origin = [1.919, 1.51, 1.186], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", tint = [0.69, 0.535, 0.34] }
+
+[[features]]
+id = 372
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.61, 0.539, 0.094] }
+placement = { origin = [-1.69, 2.102561, -1.106543], rotation = [0.224399, 0.0, 0.0] }
+
+[[features]]
+id = 373
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.61, 0.539, 0.094] }
+placement = { origin = [-1.69, 2.557661, -0.887379], rotation = [0.673198, 0.0, 0.0] }
+
+[[features]]
+id = 374
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.61, 0.539, 0.094] }
+placement = { origin = [-1.69, 2.8726, -0.492458], rotation = [1.121997, 0.0, 0.0] }
+
+[[features]]
+id = 375
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.61, 0.539, 0.094] }
+placement = { origin = [-1.69, 2.985, -0.0], rotation = [1.570796, 0.0, 0.0] }
+
+[[features]]
+id = 376
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.61, 0.539, 0.094] }
+placement = { origin = [-1.69, 2.8726, 0.492458], rotation = [2.019595, 0.0, 0.0] }
+
+[[features]]
+id = 377
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.61, 0.539, 0.094] }
+placement = { origin = [-1.69, 2.557661, 0.887379], rotation = [2.468394, 0.0, 0.0] }
+
+[[features]]
+id = 378
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [0.61, 0.539, 0.094] }
+placement = { origin = [-1.69, 2.102561, 1.106543], rotation = [2.917193, 0.0, 0.0] }
+
+[[features]]
+id = 379
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.67, 0.539, 0.094] }
+placement = { origin = [1.165, 2.102561, -1.106543], rotation = [0.224399, 0.0, 0.0] }
+
+[[features]]
+id = 380
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.67, 0.539, 0.094] }
+placement = { origin = [1.165, 2.557661, -0.887379], rotation = [0.673198, 0.0, 0.0] }
+
+[[features]]
+id = 381
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.67, 0.539, 0.094] }
+placement = { origin = [1.165, 2.8726, -0.492458], rotation = [1.121997, 0.0, 0.0] }
+
+[[features]]
+id = 382
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.67, 0.539, 0.094] }
+placement = { origin = [1.165, 2.985, -0.0], rotation = [1.570796, 0.0, 0.0] }
+
+[[features]]
+id = 383
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.67, 0.539, 0.094] }
+placement = { origin = [1.165, 2.8726, 0.492458], rotation = [2.019595, 0.0, 0.0] }
+
+[[features]]
+id = 384
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.67, 0.539, 0.094] }
+placement = { origin = [1.165, 2.557661, 0.887379], rotation = [2.468394, 0.0, 0.0] }
+
+[[features]]
+id = 385
+name = "Roof collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.67, 0.539, 0.094] }
+placement = { origin = [1.165, 2.102561, 1.106543], rotation = [2.917193, 0.0, 0.0] }

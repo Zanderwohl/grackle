@@ -27,67 +27,53 @@ tint = [0.107, 0.099, 0.135]
 
 [[features]]
 id = 1
+name = "Felt crown profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 11
+points = [
+    { id = 0, at = [0.0, 0.014] },
+    { id = 1, at = [0.127, 0.014] },
+    { id = 2, at = [0.127, 0.078] },
+    { id = 3, at = [0.127, 0.136] },
+    { id = 4, at = [0.098, 0.14] },
+    { id = 5, at = [0.0, 0.14] },
+]
+entities = [
+    { kind = "line", id = 6, a = 0, b = 1, construction = false },
+    { kind = "line", id = 7, a = 1, b = 2, construction = false },
+    { kind = "bezier", id = 8, points = [2, 3, 4, 5], construction = false },
+    { kind = "line", id = 9, a = 5, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 10
+hint = [0.07, 0.08]
+bounds = [
+    { entity = 6, side = "left" },
+    { entity = 7, side = "left" },
+    { entity = 8, side = "left" },
+    { entity = 9, side = "left" },
+]
+
+[[features]]
+id = 3
 name = "Felt crown"
 enabled = true
 
 [features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "prism"
-sides = 12
-radius = 0.127
-height = 0.093
-
-[features.op.placement]
-origin = [0.0, 0.0605, 0.0]
-rotation = [0.0, 0.261799, 0.0]
-
-[features.op.surface]
-style = "custom"
-finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
-tint = [0.158, 0.15, 0.185]
-
-[[features]]
-id = 2
-name = "Rounded shoulder"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "prism"
-sides = 12
-radius = 0.116
-height = 0.021
-
-[features.op.placement]
-origin = [0.0, 0.1175, 0.0]
-rotation = [0.0, 0.261799, 0.0]
-
-[features.op.surface]
-style = "custom"
-finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
-tint = [0.158, 0.15, 0.185]
-
-[[features]]
-id = 3
-name = "Crown top"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "prism"
-sides = 12
-radius = 0.094
-height = 0.012
-
-[features.op.placement]
-origin = [0.0, 0.134, 0.0]
-rotation = [0.0, 0.261799, 0.0]
+feature = "revolve"
+degrees = 360.0
+steps = 32
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 1, regions = [10] }
 
 [features.op.surface]
 style = "custom"

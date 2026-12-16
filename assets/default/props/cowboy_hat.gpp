@@ -4,88 +4,70 @@ next_id = 13
 
 [[features]]
 id = 0
-name = "Brim center"
+name = "Curled brim profile"
 enabled = true
 
 [features.op]
-feature = "primitive"
+feature = "sketch"
+on = { origin = "xy" }
 
-[features.op.shape]
-kind = "box"
-size = [0.296, 0.016, 0.56]
+[features.op.sketch]
+next_id = 21
+points = [
+    { id = 0, at = [-0.24, 0.043] },
+    { id = 1, at = [-0.174, 0.0] },
+    { id = 2, at = [-0.141, 0.0] },
+    { id = 3, at = [0.141, 0.0] },
+    { id = 4, at = [0.174, 0.0] },
+    { id = 5, at = [0.24, 0.043] },
+    { id = 6, at = [0.24, 0.059] },
+    { id = 7, at = [0.174, 0.016] },
+    { id = 8, at = [0.141, 0.016] },
+    { id = 9, at = [-0.141, 0.016] },
+    { id = 10, at = [-0.174, 0.016] },
+    { id = 11, at = [-0.24, 0.059] },
+]
+entities = [
+    { kind = "bezier", id = 12, points = [0, 1, 2], construction = false },
+    { kind = "line", id = 13, a = 2, b = 3, construction = false },
+    { kind = "bezier", id = 14, points = [3, 4, 5], construction = false },
+    { kind = "line", id = 15, a = 5, b = 6, construction = false },
+    { kind = "bezier", id = 16, points = [6, 7, 8], construction = false },
+    { kind = "line", id = 17, a = 8, b = 9, construction = false },
+    { kind = "bezier", id = 18, points = [9, 10, 11], construction = false },
+    { kind = "line", id = 19, a = 11, b = 0, construction = false },
+]
 
-[features.op.placement]
-origin = [0.0, 0.008, 0.0]
-rotation = [0.0, 0.0, 0.0]
-
-[features.op.surface]
-style = "custom"
-finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
-tint = [0.48, 0.255, 0.14]
-
-[[features]]
-id = 1
-name = "Left turn"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "box"
-size = [0.16, 0.016, 0.56]
-
-[features.op.placement]
-origin = [-0.204, 0.029, 0.0]
-rotation = [0.0, 0.0, -0.34]
-
-[features.op.surface]
-style = "custom"
-finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
-tint = [0.48, 0.255, 0.14]
-
-[[features]]
-id = 2
-name = "Left brim"
-enabled = true
-
-[features.op]
-feature = "boolean"
-op = "union"
-target = 0
-tool = 1
-
-[[features]]
-id = 3
-name = "Right turn"
-enabled = true
-
-[features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "box"
-size = [0.16, 0.016, 0.56]
-
-[features.op.placement]
-origin = [0.204, 0.029, 0.0]
-rotation = [0.0, 0.0, 0.34]
-
-[features.op.surface]
-style = "custom"
-finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
-tint = [0.48, 0.255, 0.14]
+[[features.op.sketch.regions]]
+id = 20
+hint = [0.0, 0.008]
+bounds = [
+    { entity = 12, side = "left" },
+    { entity = 13, side = "left" },
+    { entity = 14, side = "left" },
+    { entity = 15, side = "left" },
+    { entity = 16, side = "left" },
+    { entity = 17, side = "left" },
+    { entity = 18, side = "left" },
+    { entity = 19, side = "left" },
+]
 
 [[features]]
 id = 4
-name = "Right brim"
+name = "Curled brim"
 enabled = true
 
 [features.op]
-feature = "boolean"
-op = "union"
-target = 2
-tool = 3
+feature = "extrude"
+end = { kind = "distance", distance = 0.28 }
+other = { kind = "distance", distance = 0.28 }
+op = "new_body"
+profile = { from = "regions", sketch = 0, regions = [20] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
+tint = [0.48, 0.255, 0.14]
 
 [[features]]
 id = 5
@@ -97,13 +79,13 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 16
+sides = 32
 radius = 0.231
 height = 0.2
 
 [features.op.placement]
 origin = [0.0, 0.06, 0.0]
-rotation = [0.0, 0.19635, 0.0]
+rotation = [0.0, 0.098175, 0.0]
 
 [features.op.surface]
 style = "custom"
@@ -123,44 +105,58 @@ tool = 5
 
 [[features]]
 id = 7
-name = "Crown base"
+name = "Tapered crown profile"
 enabled = true
 
 [features.op]
-feature = "primitive"
+feature = "sketch"
+on = { origin = "xy" }
 
-[features.op.shape]
-kind = "prism"
-sides = 12
-radius = 0.135
-height = 0.051
+[features.op.sketch]
+next_id = 14
+points = [
+    { id = 0, at = [0.0, 0.016] },
+    { id = 1, at = [0.135, 0.016] },
+    { id = 2, at = [0.135, 0.048] },
+    { id = 3, at = [0.126, 0.121] },
+    { id = 4, at = [0.124, 0.154] },
+    { id = 5, at = [0.095, 0.154] },
+    { id = 6, at = [0.0, 0.154] },
+]
+entities = [
+    { kind = "line", id = 7, a = 0, b = 1, construction = false },
+    { kind = "line", id = 8, a = 1, b = 2, construction = false },
+    { kind = "line", id = 9, a = 2, b = 3, construction = false },
+    { kind = "bezier", id = 10, points = [3, 4, 5], construction = false },
+    { kind = "line", id = 11, a = 5, b = 6, construction = false },
+    { kind = "line", id = 12, a = 6, b = 0, construction = false },
+]
 
-[features.op.placement]
-origin = [0.0, 0.0415, 0.0]
-rotation = [0.0, 0.261799, 0.0]
-
-[features.op.surface]
-style = "custom"
-finish = { metallic = 0.0, roughness = 0.86, reflectance = 0.32 }
-tint = [0.48, 0.255, 0.14]
+[[features.op.sketch.regions]]
+id = 13
+hint = [0.05, 0.07]
+bounds = [
+    { entity = 7, side = "left" },
+    { entity = 8, side = "left" },
+    { entity = 9, side = "left" },
+    { entity = 10, side = "left" },
+    { entity = 11, side = "left" },
+    { entity = 12, side = "left" },
+]
 
 [[features]]
 id = 8
-name = "Upper crown"
+name = "Tapered crown"
 enabled = true
 
 [features.op]
-feature = "primitive"
-
-[features.op.shape]
-kind = "prism"
-sides = 12
-radius = 0.124
-height = 0.087
-
-[features.op.placement]
-origin = [0.0, 0.1105, 0.0]
-rotation = [0.0, 0.261799, 0.0]
+feature = "revolve"
+degrees = 360.0
+steps = 32
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 7, regions = [13] }
 
 [features.op.surface]
 style = "custom"
@@ -177,7 +173,7 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 8
+sides = 20
 radius = 0.047
 height = 0.33
 
@@ -211,13 +207,13 @@ feature = "primitive"
 
 [features.op.shape]
 kind = "prism"
-sides = 12
+sides = 32
 radius = 0.14
 height = 0.031
 
 [features.op.placement]
 origin = [0.0, 0.0325, 0.0]
-rotation = [0.0, 0.261799, 0.0]
+rotation = [0.0, 0.098175, 0.0]
 
 [features.op.surface]
 style = "custom"
