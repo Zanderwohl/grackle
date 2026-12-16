@@ -39,6 +39,10 @@ Run `cargo run -- --character` and toggle **Lineup**. Click a name to isolate it
 
 The cowboy, society lady, businessman and performer use the Sniper, Medic, Spy and Heavy builds with temporary costume shapes. The raptor uses its own rig. The spider's animated rods and wheel are a motion study. Its links change length, its feet slide and it has no IK yet. This preview reads loaded builds, excluding unsaved edits and prop models.
 
+**Stage 2 prototype.** Toggle **Sculpted heads** to compare the four human studies with their original heads. Isolate one human and choose **Close-up** to follow the head during playback. Inspect jaw width from the front, nose and chin projection in profile, and the brow and sockets in three-quarter clay. Use the same paused frame for comparisons.
+
+[Head studies](../src/character_editor/heads.rs) specify proportions relative to the head bone. [Volume extraction](../src/common/skeleton/volume.rs) samples a signed field on a 36-cell-per-axis grid for each study. Rounded boxes, capsules, local blends and cavities feed a surface nets mesh. The lineup generates these on first use and keeps them until the lineup closes. This synchronous preview is limited to small rigid pieces. The eyes, mouth, expression controls, editable parameters and skinned neck are future work.
+
 Remaining work
 - [ ] Add pause, scrub, fixed angles and distance presets using gameplay projection. Compare synchronized poses and independent idles. Allow a single design to appear twice for before/after comparisons.
 - [ ] Add clay, flat color, black silhouette, team colors and final shading. Include lighting presets, rim toggle, expression picker and a way to hide accessories.

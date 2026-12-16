@@ -27,6 +27,8 @@ enum Finish {
 #[derive(Resource)]
 pub(super) struct Lineup {
     pub open: bool,
+    sculpt: bool,
+    portrait: bool,
     finish: Finish,
     visible: [bool; COUNT],
     yaw: f32,
@@ -43,6 +45,8 @@ impl Default for Lineup {
     fn default() -> Self {
         Self {
             open: false,
+            sculpt: false,
+            portrait: false,
             finish: default(),
             visible: [true; COUNT],
             yaw: 0.,
@@ -92,6 +96,16 @@ impl Lineup {
             }
         });
         ui.horizontal_wrapped(|ui| {
+            ui.toggle_value(&mut self.sculpt, get!("character_editor.lineup.sculpt"));
+            let single = self.visible.iter().filter(|v| **v).count() == 1
+                && self.visible[..4].contains(&true);
+            if !single {
+                self.portrait = false;
+            }
+            ui.add_enabled_ui(single, |ui| {
+                ui.toggle_value(&mut self.portrait, get!("character_editor.lineup.portrait"));
+            });
+            ui.separator();
             for (mode, label) in [
                 (Finish::Shaded, get!("character_editor.lineup.shaded")),
                 (Finish::Flat, get!("character_editor.lineup.flat")),
@@ -113,14 +127,16 @@ impl Lineup {
                 }
             }
             ui.separator();
-            ui.selectable_value(
-                &mut self.distance,
-                None,
-                get!("character_editor.lineup.fit"),
-            );
-            for d in [5., 10., 20.] {
-                ui.selectable_value(&mut self.distance, Some(d), format!("{d} m"));
-            }
+            ui.add_enabled_ui(!self.portrait, |ui| {
+                ui.selectable_value(
+                    &mut self.distance,
+                    None,
+                    get!("character_editor.lineup.fit"),
+                );
+                for d in [5., 10., 20.] {
+                    ui.selectable_value(&mut self.distance, Some(d), format!("{d} m"));
+                }
+            });
         });
         ui.horizontal_wrapped(|ui| {
             for state in [
@@ -162,7 +178,17 @@ impl Lineup {
     }
 }
 
+struct Head {
+    id: Entity,
+    slot: usize,
+    bone: usize,
+    original: Handle<Mesh>,
+    generated: Option<Handle<Mesh>>,
+}
+
 struct Scene {
+    heads: Vec<Head>,
+    sculpt: bool,
     camera: Entity,
     rigs: Vec<Skeleton>,
     parts: Vec<(Entity, usize, Part)>,
@@ -237,6 +263,7 @@ impl Scene {
         let rigs: Vec<_> = STAND_INS.map(|c| builds.rig_for(c)).into();
         let paints: Vec<_> = (0..8).map(|i| materials.add(paint(i, finish))).collect();
         let mut parts = Vec::new();
+        let mut heads = Vec::new();
         let mut add = |slot: usize, part: Part, mesh: Handle<Mesh>, color: usize| {
             let id = commands
                 .spawn((
@@ -246,18 +273,29 @@ impl Scene {
                 ))
                 .id();
             parts.push((id, slot, part));
+            id
         };
         for (slot, rig) in rigs.iter().enumerate() {
             for (i, mesh) in body_meshes(rig).into_iter().enumerate() {
                 let name = rig.bones()[i].name;
                 let face =
                     slot < 4 && (matches!(name, "head" | "neck") || name.starts_with("hand."));
-                add(
+                let original = meshes.add(mesh);
+                let id = add(
                     slot,
                     Part::Bone(i),
-                    meshes.add(mesh),
+                    original.clone(),
                     if face { 7 } else { slot },
                 );
+                if face && name == "head" {
+                    heads.push(Head {
+                        id,
+                        slot,
+                        bone: i,
+                        original,
+                        generated: None,
+                    });
+                }
             }
         }
         // Temporary costume masses follow the posed bones. They never enter a class build.
@@ -348,6 +386,8 @@ impl Scene {
         }
         Self {
             camera,
+            heads,
+            sculpt: false,
             rigs,
             parts,
             paints,
@@ -419,6 +459,20 @@ pub(super) fn draw(
             l.finish,
         )
     });
+    if scene.sculpt != l.sculpt {
+        for head in &mut scene.heads {
+            let handle = if l.sculpt {
+                let bone = &scene.rigs[head.slot].bones()[head.bone];
+                head.generated
+                    .get_or_insert_with(|| meshes.add(super::heads::generate(head.slot, bone)))
+                    .clone()
+            } else {
+                head.original.clone()
+            };
+            commands.entity(head.id).insert(Mesh3d(handle));
+        }
+        scene.sculpt = l.sculpt;
+    }
     if l.finish != scene.finish {
         for (i, h) in scene.paints.iter().enumerate() {
             *materials.get_mut(h).unwrap() = paint(i, l.finish);
@@ -454,7 +508,11 @@ pub(super) fn draw(
     let count = l.visible.iter().filter(|v| **v).count();
     let width = count as f32 * SPACING;
     let aspect = size.x as f32 / size.y as f32;
-    let fov = if l.distance.is_some() {
+    let portrait = scene
+        .heads
+        .iter()
+        .find(|h| l.portrait && count == 1 && l.visible[h.slot]);
+    let fov = if l.distance.is_some() && portrait.is_none() {
         crate::game::player::our_field_of_view(settings.as_deref())
     } else {
         FOV
@@ -462,7 +520,16 @@ pub(super) fn draw(
     let distance = l
         .distance
         .unwrap_or(1.3 + 0.5 * (width / aspect).max(2.5) / (fov * 0.5).tan());
-    let pivot = STUDIO + Vec3::Y;
+    let (pivot, distance) = if let Some(head) = portrait {
+        let b = &bones[head.slot][head.bone];
+        let center = Quat::from_rotation_y(l.yaw) * b.head.lerp(b.tail, 0.55);
+        (
+            STUDIO + center,
+            0.35 + 0.42 / aspect.min(1.) / (FOV * 0.5).tan(),
+        )
+    } else {
+        (STUDIO + Vec3::Y, distance)
+    };
     let eye = pivot + Quat::from_rotation_x(l.pitch) * Vec3::NEG_Z * distance;
     let background = if l.finish == Finish::Ink {
         Color::srgb(0.88, 0.87, 0.84)
@@ -590,6 +657,7 @@ mod tests {
         {
             let mut l = world.resource_mut::<Lineup>();
             l.visible = [false, false, false, false, false, true];
+            l.sculpt = true;
             l.finish = Finish::Ink;
             l.playing = true;
         }
@@ -609,6 +677,23 @@ mod tests {
                 *world.get::<Visibility>(id).unwrap() == Visibility::Hidden,
                 slot != 0 && slot != 5
             );
+        }
+        let heads = &world.resource::<Lineup>().scene.as_ref().unwrap().heads;
+        assert_eq!(heads.len(), 4);
+        let originals: Vec<_> = heads
+            .iter()
+            .map(|h| {
+                assert_eq!(
+                    world.get::<Mesh3d>(h.id).unwrap().0,
+                    *h.generated.as_ref().unwrap()
+                );
+                (h.id, h.original.clone())
+            })
+            .collect();
+        world.resource_mut::<Lineup>().sculpt = false;
+        world.run_system_once(draw).unwrap();
+        for (id, mesh) in originals {
+            assert_eq!(world.get::<Mesh3d>(id).unwrap().0, mesh);
         }
         world.resource_mut::<Lineup>().open = false;
         world.run_system_once(draw).unwrap();

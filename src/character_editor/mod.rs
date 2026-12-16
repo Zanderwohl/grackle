@@ -5,6 +5,7 @@
 //! The game's animation clock and gait run only in a round, so [`pose_the_body`] and
 //! [`walk_in_place`] drive this body themselves, before the game's pose chain.
 
+mod heads;
 mod lineup;
 pub mod bones;
 pub mod constraints;
