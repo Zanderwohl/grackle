@@ -82,6 +82,8 @@ pub struct SavedMetadata {
     #[serde(default)]
     sky: SkyTime,
     #[serde(default)]
+    fog_distance: u32,
+    #[serde(default)]
     sun: SunPosition,
     #[serde(default)]
     brightness: Brightness,
@@ -100,6 +102,7 @@ impl SavedMetadata {
             movement: metadata.movement,
             palette: metadata.palette.clone(),
             sky: metadata.sky,
+            fog_distance: metadata.fog_distance,
             sun: metadata.sun,
             brightness: metadata.brightness,
             music: metadata.music.clone(),
@@ -116,13 +119,14 @@ impl SavedMetadata {
     /// `*self == SavedMetadata::of(metadata)`, without cloning the metadata.
     pub fn matches(&self, metadata: &MapMetadata) -> bool {
         // Destructured so a new field cannot be left out of the comparison.
-        let SavedMetadata { display_name, authors, game_mode, movement, palette, sky, sun, brightness, music, postcards } = self;
+        let SavedMetadata { display_name, authors, game_mode, movement, palette, sky, fog_distance, sun, brightness, music, postcards } = self;
         *display_name == metadata.display_name
             && *authors == metadata.authors
             && game_mode == metadata.game_mode.prefix()
             && *movement == metadata.movement
             && *palette == metadata.palette
             && *sky == metadata.sky
+            && *fog_distance == metadata.fog_distance
             && *sun == metadata.sun
             && *brightness == metadata.brightness
             && *music == metadata.music
@@ -139,6 +143,7 @@ impl SavedMetadata {
         metadata.movement = self.movement;
         metadata.palette = self.palette;
         metadata.sky = self.sky;
+        metadata.fog_distance = self.fog_distance;
         metadata.sun = self.sun;
         metadata.brightness = self.brightness;
         metadata.music = self.music;
@@ -542,6 +547,7 @@ mod tests {
         metadata.game_mode = GameMode::CTF;
         metadata.movement = MovementRules { sprint: SprintPolicy::Enabled, gravity: 9.81 };
         metadata.sky = SkyTime::Evening;
+        metadata.fog_distance = 137;
         metadata.sun = SunPosition { altitude: 12.5, azimuth: 270.0 };
         metadata.brightness = Brightness { ambient: 20.0, sun: 300.0, sky: 80.0 };
         metadata.music = vec!["music/Pump/Pump.mp3".into(), "music/mine.ogg".into()];
@@ -579,6 +585,7 @@ mod tests {
         assert_eq!(metadata.game_mode, GameMode::KOTH);
         assert_eq!(metadata.movement, MovementRules::default());
         assert_eq!(metadata.sky, SkyTime::Day);
+        assert_eq!(metadata.fog_distance, 0);
         assert_eq!(metadata.sun, SunPosition::default());
         assert_eq!(metadata.brightness, Brightness::default());
         assert!(metadata.music.is_empty());

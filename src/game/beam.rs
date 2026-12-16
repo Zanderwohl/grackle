@@ -10,6 +10,7 @@
 //! edges, so it has a soft edge from any side. It ages on the particles' clock,
 //! as its sparks do, so the kill cam's slow motion slows both.
 
+use crate::common::air_lit::{lit, LitMaterial};
 use bevy::camera::visibility::RenderLayers;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
@@ -145,8 +146,8 @@ struct BeamLook {
 }
 
 impl BeamLook {
-    fn material(&self, color: Color) -> StandardMaterial {
-        StandardMaterial {
+    fn material(&self, color: Color) -> LitMaterial {
+        lit(StandardMaterial {
             base_color: color,
             base_color_texture: Some(self.profile.clone()),
             unlit: true,
@@ -154,7 +155,7 @@ impl BeamLook {
             double_sided: true,
             cull_mode: None,
             ..default()
-        }
+        })
     }
 }
 
@@ -174,7 +175,7 @@ fn make_the_look(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut i
 }
 
 /// The beam material for [`crate::game::warm_up`].
-fn warm_up(mut commands: Commands, look: Res<BeamLook>, mut materials: ResMut<Assets<StandardMaterial>>) {
+fn warm_up(mut commands: Commands, look: Res<BeamLook>, mut materials: ResMut<Assets<LitMaterial>>) {
     use bevy::camera::visibility::NoFrustumCulling;
 
     commands.spawn((
@@ -193,7 +194,7 @@ fn warm_up(mut commands: Commands, look: Res<BeamLook>, mut materials: ResMut<As
 fn raise_beams(
     mut commands: Commands,
     look: Res<BeamLook>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<LitMaterial>>,
     mut paths: MessageReader<ShotPath>,
     shooters: Query<(&PlayerId, Option<&Team>, Option<&PlayerColor>), With<Player>>,
     eye: Option<Single<&GlobalTransform, With<PlayerCamera>>>,
@@ -218,8 +219,8 @@ fn fade_beams(
     mut commands: Commands,
     time: Res<Time<EffectSimulation>>,
     eye: Option<Single<&GlobalTransform, With<PlayerCamera>>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut beams: Query<(Entity, &mut Beam, &mut Transform, &MeshMaterial3d<StandardMaterial>)>,
+    mut materials: ResMut<Assets<LitMaterial>>,
+    mut beams: Query<(Entity, &mut Beam, &mut Transform, &MeshMaterial3d<LitMaterial>)>,
 ) {
     let eye = eye.map(|eye| eye.translation());
     for (entity, mut beam, mut transform, look) in &mut beams {
@@ -230,7 +231,7 @@ fn fade_beams(
         };
         *transform = beam.transform(eye);
         if let Some(mut material) = materials.get_mut(&look.0) {
-            material.base_color = beam.tinted(opacity);
+            material.base.base_color = beam.tinted(opacity);
         }
     }
 }
@@ -293,7 +294,8 @@ fn spark_effect() -> EffectAsset {
     let alpha = fade_in.min(fade_out).saturate() * writer.lit(MOST_OPAQUE);
     let update_color = SetAttributeModifier::new(Attribute::HDR_COLOR, writer.prop(color).vec4_xyz_w(alpha).expr());
 
-    let module = writer.finish();
+    let mut module = writer.finish();
+    let fog = super::fog::ParticleFog::new(&mut module, false);
     EffectAsset::new(SPARKS, SpawnerSettings::once((SPARKS as f32).into()), module)
         .with_name("beam_sparks")
         .with_alpha_mode(bevy_hanabi::AlphaMode::Blend)
@@ -305,6 +307,7 @@ fn spark_effect() -> EffectAsset {
         .update(update_velocity)
         .update(update_color)
         .render(OrientModifier::new(OrientMode::FaceCameraPosition))
+        .render(fog)
 }
 
 fn spark_properties(beam: &Beam) -> EffectProperties {
@@ -466,7 +469,7 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<Time>()
             .init_resource::<Time<EffectSimulation>>()
-            .init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<Assets<LitMaterial>>()
             .add_message::<Effect>()
             .insert_resource(BeamLook { mesh: Handle::default(), profile: Handle::default() })
             .add_systems(Update, mark_tracers);

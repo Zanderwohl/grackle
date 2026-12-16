@@ -6,8 +6,9 @@ import bevy_pbr::render::{
     mesh_view_bindings::{globals, view},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{alpha_discard, apply_pbr_lighting, calculate_diffuse_color, calculate_tbn_mikktspace, main_pass_post_lighting_processing},
-    pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
+    pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_UNLIT_BIT, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_MULTIPLY},
 };
+import grackle::common::atmosphere::{MapFog, fogged};
 import grackle::common::varied::{varied, level_at};
 
 const PI: f32 = 3.141592653589793;
@@ -15,6 +16,7 @@ const PI: f32 = 3.141592653589793;
 struct Sun {
     // Unit, toward the sun; `w` is its illuminance.
     toward: vec4<f32>,
+    fog: MapFog,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> sun: Sun;
@@ -403,6 +405,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
     } else {
         out.color = pbr_input.material.base_color;
+    }
+    if sun.fog.inverse_distance.x > 0.0 && view.clip_from_view[3].w != 1.0 {
+        let mode = pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS;
+        let fade = mode == STANDARD_MATERIAL_FLAGS_ALPHA_MODE_ADD || mode == STANDARD_MATERIAL_FLAGS_ALPHA_MODE_MULTIPLY;
+        out.color = fogged(sun.fog, in.world_position.xyz - view.world_position, out.color, fade);
     }
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;

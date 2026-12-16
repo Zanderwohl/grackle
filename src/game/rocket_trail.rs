@@ -178,6 +178,7 @@ fn trail_effect() -> EffectAsset {
     }
 
     // A rate of nothing: `hand_over_the_clouds` sets each frame's count from the path covered.
+    let fog = super::fog::ParticleFog::new(&mut module, false);
     EffectAsset::new(CAPACITY, SpawnerSettings::rate(0.0.into()), module)
         .with_name("rocket_trail")
         .with_alpha_mode(bevy_hanabi::AlphaMode::Blend)
@@ -195,6 +196,7 @@ fn trail_effect() -> EffectAsset {
         .render(OrientModifier::new(OrientMode::FaceCameraPosition).with_rotation(turn))
         .render(FlipbookModifier { sprite_grid_size: CLOUD_GRID })
         .render(ParticleTextureModifier { texture_slot: 0, sample_mapping: ImageSampleMapping::Modulate })
+        .render(fog)
 }
 
 fn make_the_look(mut commands: Commands, mut effects: ResMut<Assets<EffectAsset>>) {

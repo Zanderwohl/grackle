@@ -103,6 +103,7 @@ delete = "Löschen"
 none = "Keine"
 
 [editor.metadata]
+fog = "Voller Nebel ab"
 title = "Metadaten"
 display_name = "Anzeigename"
 game_mode = "Spielmodus"

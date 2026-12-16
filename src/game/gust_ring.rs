@@ -155,6 +155,7 @@ fn ring_effect() -> EffectAsset {
     let mut module = writer.finish();
     module.add_texture_slot("puffs", SlotDimension::D2);
 
+    let fog = super::fog::ParticleFog::new(&mut module, false);
     EffectAsset::new(PUFFS * RINGS_AT_ONCE, SpawnerSettings::once((PUFFS as f32).into()), module)
         .with_name("gust_ring")
         .with_alpha_mode(bevy_hanabi::AlphaMode::Blend)
@@ -172,6 +173,7 @@ fn ring_effect() -> EffectAsset {
         .render(OrientModifier::new(OrientMode::FaceCameraPosition).with_rotation(turn))
         .render(FlipbookModifier { sprite_grid_size: PUFF_GRID })
         .render(ParticleTextureModifier { texture_slot: 0, sample_mapping: ImageSampleMapping::Modulate })
+        .render(fog)
 }
 
 /// [`PUFF_GRID`] puffs of `texels` square, as linear RGBA, rows top to bottom.

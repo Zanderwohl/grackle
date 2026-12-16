@@ -217,7 +217,8 @@ pub struct SunlitPlugin;
 impl Plugin for SunlitPlugin {
     fn build(&self, app: &mut App) {
         // Ungated: bodies stand in the editor too.
-        app.init_resource::<SunMap>()
+        app.add_plugins(super::fog::FogPlugin)
+            .init_resource::<SunMap>()
             .init_resource::<AirMap>()
             .init_resource::<LightSheet>()
             .add_systems(

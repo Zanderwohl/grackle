@@ -9,6 +9,7 @@
 
 use std::f32::consts::TAU;
 
+use crate::common::air_lit::{lit, LitMaterial};
 use bevy::asset::RenderAssetUsages;
 use bevy::light::NotShadowCaster;
 use bevy::mesh::{Indices, PrimitiveTopology};
@@ -49,8 +50,8 @@ pub struct Beam {
 #[derive(Resource)]
 struct BeamAssets {
     mesh: Handle<Mesh>,
-    lit: Handle<StandardMaterial>,
-    dim: Handle<StandardMaterial>,
+    lit: Handle<LitMaterial>,
+    dim: Handle<LitMaterial>,
 }
 
 pub struct PickupBeamPlugin;
@@ -65,7 +66,7 @@ fn raise_beams(
     mut commands: Commands,
     assets: Option<Res<BeamAssets>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<LitMaterial>>,
     pickups: Query<Entity, (With<GivesWeapon>, Without<Beam>)>,
 ) {
     if pickups.is_empty() {
@@ -112,7 +113,7 @@ fn raise_beams(
 fn dim_taken_beams(
     assets: Option<Res<BeamAssets>>,
     pickups: Query<(&Pickup, &Beam)>,
-    mut cones: Query<&mut MeshMaterial3d<StandardMaterial>>,
+    mut cones: Query<&mut MeshMaterial3d<LitMaterial>>,
     mut lights: Query<&mut SpotLight>,
 ) {
     let Some(assets) = assets else { return };
@@ -135,15 +136,15 @@ fn dim_taken_beams(
 }
 
 /// Unlit and blended, its opacity the vertices' times `brightness`.
-fn glow(brightness: f32) -> StandardMaterial {
-    StandardMaterial {
+fn glow(brightness: f32) -> LitMaterial {
+    lit(StandardMaterial {
         base_color: Color::WHITE.with_alpha(brightness),
         unlit: true,
         alpha_mode: AlphaMode::Blend,
         double_sided: true,
         cull_mode: None,
         ..default()
-    }
+    })
 }
 
 /// The side of a truncated cone, open at both ends, from the floor up, its

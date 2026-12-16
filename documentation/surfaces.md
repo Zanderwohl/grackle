@@ -197,6 +197,13 @@ on the checklist.
   costs no texture. A texture-graph sky baked to a cubemap is the later
   version — texture-graph already samples cube faces (`cube_sample`) — and
   samples by the same direction.
+- **Distance fog** is optional. In Metadata, enable **Full fog at** and set
+  the distance in meters. The default when enabled is 500 m. At half that
+  distance the mix is 50% sky, and at the chosen distance it is entirely sky.
+  The shader uses the sky gradient in the direction of each pixel, even
+  indoors. Additive effects and darkening decals fade out as the background
+  becomes sky. Orthographic editing views stay clear. The blueprint stores
+  the distance as `fog_distance`, with zero or an absent field disabling fog.
 - **Sky is unlit.** It receives no lighting, AO or geometry inputs, and casts
   no shadow, which is what lets the sun in: see [sun.md](sun.md).
 - **Sky is never team-coded by itself.** A role may resolve to sky on one side

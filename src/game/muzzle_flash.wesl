@@ -4,7 +4,9 @@
 // at the crown's edge, so a line of one `uv.x` is the crown scaled down. The
 // front and the eraser are two such lines moving out. `uv.y` is the layer.
 
-import bevy_pbr::render::{forward_io::VertexOutput, mesh_functions::get_tag};
+import bevy_pbr::render::{forward_io::VertexOutput, mesh_functions::get_tag, mesh_view_bindings::view};
+import grackle::common::atmosphere::{MapFog, fogged};
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> fog: MapFog;
 
 // Matches `game::muzzle_flash::PROGRESS_STEPS`.
 const PROGRESS_STEPS: f32 = 65535.0;
@@ -47,5 +49,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if along > front || along <= erased {
         discard;
     }
-    return vec4<f32>(color(layer), 1.0);
+    let base = vec4<f32>(color(layer), 1.0);
+    if view.clip_from_view[3].w == 1.0 {
+        return base;
+    }
+    return fogged(fog, in.world_position.xyz - view.world_position, base, false);
 }

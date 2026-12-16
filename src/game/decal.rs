@@ -31,7 +31,7 @@ use crate::editor::decal::MapDecalSpec;
 use crate::game::ragdoll::{GibImpact, GIB_SPLAT_SPEED};
 use crate::tool::bakes::BakedRoomGeometry;
 use crate::tool::room::{RoomSlot, RoomSurfaces};
-use crate::common::air_lit::{map_lit, LitMaterial};
+use crate::common::air_lit::{lit, map_lit, LitMaterial};
 use crate::common::air_lit::retag;
 use crate::common::lightmap::sheet_tag;
 use crate::tool::sun_bake::LightSheet;
@@ -43,10 +43,7 @@ pub struct Decal(pub Projection);
 /// Lit marks (sprays, map decals) take the sun map and their room's lightmap; plain ones (holes,
 /// scorch, blood) are multiplied on unlit.
 #[derive(Component, Clone, Debug, PartialEq)]
-pub enum DecalMaterial {
-    Lit(Handle<LitMaterial>),
-    Plain(Handle<StandardMaterial>),
-}
+pub struct DecalMaterial(pub Handle<LitMaterial>);
 
 /// Cut on the next frame.
 #[derive(Component, Default)]
@@ -190,11 +187,11 @@ const SCORCH_SIZE: (f32, f32) = (0.6, 3.0);
 
 #[derive(Resource, Default)]
 pub struct DecalArt {
-    transient: [Vec<Handle<StandardMaterial>>; 3],
+    transient: [Vec<Handle<LitMaterial>>; 3],
 }
 
 impl DecalArt {
-    fn pick(&self, kind: TransientKind, seed: u32) -> Option<Handle<StandardMaterial>> {
+    fn pick(&self, kind: TransientKind, seed: u32) -> Option<Handle<LitMaterial>> {
         let choices = &self.transient[kind.index()];
         (!choices.is_empty()).then(|| choices[seed as usize % choices.len()].clone())
     }
@@ -219,14 +216,14 @@ pub fn blended_material(image: Handle<Image>) -> LitMaterial {
 
 /// Multiplied onto the wall as already lit, so it needs no light of its own and overlapping marks
 /// give the same result in any order. It can only darken.
-fn multiplied_material(image: Handle<Image>) -> StandardMaterial {
-    StandardMaterial {
+fn multiplied_material(image: Handle<Image>) -> LitMaterial {
+    lit(StandardMaterial {
         base_color_texture: Some(image),
         alpha_mode: AlphaMode::Multiply,
         unlit: true,
         depth_bias: DEPTH_BIAS,
         ..default()
-    }
+    })
 }
 
 /// On top of each piece's lift off its wall.
@@ -315,7 +312,7 @@ fn load_decal_art(
     assets: Res<crate::common::assets::Assets>,
     mut art: ResMut<DecalArt>,
     mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<LitMaterial>>,
 ) {
     for kind in TransientKind::ALL {
         art.transient[kind.index()] = kind
@@ -355,7 +352,7 @@ fn dress_map_decals(
             }
             continue;
         };
-        let material = DecalMaterial::Lit(material);
+        let material = DecalMaterial(material);
         if drawn.is_some_and(|drawn| drawn.0 == spec.projection) && material_drawn == Some(&material) {
             continue;
         }
@@ -455,10 +452,7 @@ fn cut_decals(
                 Visibility::default(),
                 NotShadowCaster,
             ));
-            match material {
-                DecalMaterial::Lit(material) => spawned.insert(MeshMaterial3d(material.clone())),
-                DecalMaterial::Plain(material) => spawned.insert(MeshMaterial3d(material.clone())),
-            };
+            spawned.insert(MeshMaterial3d(material.0.clone()));
             if lit {
                 spawned.insert(Lit);
             }
@@ -719,7 +713,7 @@ fn mark_the_world(
             continue;
         }
         let Some(material) = art.pick(kind, seed) else { continue };
-        let root = commands.spawn((Decal(projection), DecalMaterial::Plain(material), Transient { kind, born: now })).id();
+        let root = commands.spawn((Decal(projection), DecalMaterial(material), Transient { kind, born: now })).id();
         rings.rings[kind.index()].push_back(root);
     }
     // Every frame rather than only on a push, so lowering a limit takes effect at once.
@@ -945,7 +939,7 @@ mod tests {
         let faces = a_room();
         let baked = BakedRoomGeometry { room, faces_hash: 0, bounds: decal::bounds_of(&faces), faces, air: None };
         app.world_mut().spawn(baked);
-        let mark = |at: Vec3, normal: Vec3| (Decal(Projection::on(at, normal, 0.5, 0.2, -normal)), DecalMaterial::Plain(default()));
+        let mark = |at: Vec3, normal: Vec3| (Decal(Projection::on(at, normal, 0.5, 0.2, -normal)), DecalMaterial(default()));
         let ceiling = app.world_mut().spawn(mark(Vec3::new(2.0, 3.0, 2.0), Vec3::NEG_Y)).id();
         let wall = app.world_mut().spawn((mark(Vec3::new(2.0, 1.5, 0.0), Vec3::Z), Transient { kind: TransientKind::BulletHole, born: 0.0 })).id();
         let pieces = |app: &App, root: Entity| app.world().get::<DecalPieces>(root).map_or(0, |pieces| pieces.len());

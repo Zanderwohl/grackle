@@ -287,6 +287,7 @@ fn flame_effect(fire: Fire) -> EffectAsset {
     let mut module = writer.finish();
     module.add_texture_slot("flames", SlotDimension::D2);
 
+    let fog = super::fog::ParticleFog::new(&mut module, true);
     EffectAsset::new(capacity, SpawnerSettings::rate(rate.into()), module)
         .with_name(name)
         .with_alpha_mode(bevy_hanabi::AlphaMode::Add)
@@ -305,6 +306,7 @@ fn flame_effect(fire: Fire) -> EffectAsset {
         .render(OrientModifier::new(OrientMode::FaceCameraPosition).with_rotation(upright))
         .render(FlipbookModifier { sprite_grid_size: FLAME_GRID })
         .render(ParticleTextureModifier { texture_slot: 0, sample_mapping: ImageSampleMapping::Modulate })
+        .render(fog)
 }
 
 /// Draw in a 100-unit square, with height measured up from the bottom.

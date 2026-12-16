@@ -137,6 +137,7 @@ fn cloud_effect() -> EffectAsset {
         burn.add_key(at, color);
     }
 
+    let fog = super::fog::ParticleFog::new(&mut module, false);
     EffectAsset::new(CLOUDS, SpawnerSettings::once((CLOUDS as f32).into()), module)
         .with_name("blast_cloud")
         .with_alpha_mode(bevy_hanabi::AlphaMode::Blend)
@@ -154,6 +155,7 @@ fn cloud_effect() -> EffectAsset {
         .render(OrientModifier::new(OrientMode::FaceCameraPosition).with_rotation(turn))
         .render(FlipbookModifier { sprite_grid_size: CLOUD_GRID })
         .render(ParticleTextureModifier { texture_slot: 0, sample_mapping: ImageSampleMapping::Modulate })
+        .render(fog)
 }
 
 fn cloud_path(n: u32) -> String {

@@ -926,6 +926,18 @@ fn map_metadata_panel_ui(ui: &mut egui::Ui, meta: &mut MapMetadata, music: &Musi
                     });
                 ui.end_row();
 
+                ui.label(get!("editor.metadata.fog"));
+                ui.horizontal(|ui| {
+                    let mut enabled = meta.fog_distance > 0;
+                    if ui.checkbox(&mut enabled, "").changed() {
+                        meta.fog_distance = if enabled { MapMetadata::DEFAULT_FOG_DISTANCE } else { 0 };
+                    }
+                    if enabled {
+                        ui.add(egui::DragValue::new(&mut meta.fog_distance).range(1..=10000).suffix(" m"));
+                    }
+                });
+                ui.end_row();
+
                 ui.label(get!("editor.metadata.sun_altitude"));
                 ui.add(egui::DragValue::new(&mut meta.sun.altitude).range(0.0..=90.0).speed(0.5).suffix("°"));
                 ui.end_row();

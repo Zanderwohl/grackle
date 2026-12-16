@@ -244,6 +244,7 @@ fn blood_effect(
         module.add_texture_slot("splat", SlotDimension::D2);
     }
 
+    let fog = super::fog::ParticleFog::new(&mut module, false);
     let effect = EffectAsset::new(CAPACITY, spawner, module)
         .with_name(name)
         .with_alpha_mode(bevy_hanabi::AlphaMode::Blend)
@@ -282,6 +283,7 @@ fn blood_effect(
                 sample_mapping: ImageSampleMapping::ModulateOpacityFromR,
             }),
     }
+        .render(fog)
 }
 
 /// 0 to 1, the same on every machine, so the textures are too.

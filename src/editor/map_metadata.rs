@@ -93,6 +93,8 @@ pub struct MapMetadata {
     pub movement: MovementRules,
     pub palette: Palette,
     pub sky: SkyTime,
+    /// Meters to full sky color. Zero disables fog.
+    pub fog_distance: u32,
     pub sun: SunPosition,
     pub brightness: Brightness,
     /// [`Track::path`](crate::common::music::Track::path)s, the same in every pack.
@@ -115,6 +117,7 @@ impl Default for MapMetadata {
             movement: MovementRules::default(),
             palette: Palette::default(),
             sky: SkyTime::default(),
+            fog_distance: 0,
             sun: SunPosition::default(),
             brightness: Brightness::default(),
             music: Vec::new(),
@@ -126,6 +129,8 @@ impl Default for MapMetadata {
 }
 
 impl MapMetadata {
+    pub const DEFAULT_FOG_DISTANCE: u32 = 500;
+
     pub fn reset_to_new_map_defaults(&mut self) {
         *self = Self::default();
     }

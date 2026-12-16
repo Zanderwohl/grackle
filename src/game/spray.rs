@@ -393,10 +393,10 @@ fn clear_sprays(mut commands: Commands, sprays: Query<Entity, With<SprayAt>>) {
 fn dress_sprays(mut commands: Commands, sprays: Query<(Entity, Ref<SprayAt>, Option<&DecalMaterial>)>, art: Res<SprayArt>) {
     for (entity, at, drawn) in &sprays {
         let Some(material) = art.material(at.owner) else { continue };
-        if at.is_changed() || drawn.is_none_or(|drawn| *drawn != DecalMaterial::Lit(material.clone())) {
+        if at.is_changed() || drawn.is_none_or(|drawn| *drawn != DecalMaterial(material.clone())) {
             commands
                 .entity(entity)
-                .insert((Decal(at.projection), DecalMaterial::Lit(material.clone()), Spray { owner: at.owner }, Lit, Uncut));
+                .insert((Decal(at.projection), DecalMaterial(material.clone()), Spray { owner: at.owner }, Lit, Uncut));
         }
     }
 }

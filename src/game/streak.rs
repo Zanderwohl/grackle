@@ -2,6 +2,7 @@
 //! whose weapon's trail is [`HitscanTrail::Streak`].
 //! Drawing only: the shot was resolved on the tick.
 
+use crate::common::air_lit::{lit, LitMaterial};
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 
@@ -80,19 +81,19 @@ pub(crate) fn widened(from: Vec3, direction: Vec3, (start, end): (f32, f32), eye
 #[derive(Resource)]
 struct StreakLook {
     mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
+    material: Handle<LitMaterial>,
 }
 
-fn make_the_look(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
+fn make_the_look(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<LitMaterial>>) {
     commands.insert_resource(StreakLook {
         mesh: meshes.add(Cylinder::new(RADIUS, 1.0).mesh().resolution(6)),
-        material: materials.add(StandardMaterial {
+        material: materials.add(lit(StandardMaterial {
             // Above one so it stays white once tonemapped.
             base_color: Color::linear_rgb(3.0, 3.0, 3.0),
             unlit: true,
             alpha_mode: AlphaMode::Add,
             ..default()
-        }),
+        })),
     });
 }
 

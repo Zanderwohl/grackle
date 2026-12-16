@@ -7,6 +7,7 @@
 //! little toward the eye so the surface under it does not cut it. Our own dot
 //! is the exception: it is traced where it is drawn, from this machine's aim.
 
+use crate::common::air_lit::{lit, LitMaterial};
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
@@ -94,7 +95,7 @@ struct DotOf(Entity);
 #[derive(Resource)]
 struct DotLook {
     mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
+    material: Handle<LitMaterial>,
 }
 
 /// White at the middle, clear at the rim, in every channel.
@@ -128,12 +129,12 @@ fn glow(texels: u32) -> Image {
 fn make_the_look(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<LitMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
     commands.insert_resource(DotLook {
         mesh: meshes.add(Rectangle::new(1.0, 1.0)),
-        material: materials.add(StandardMaterial {
+        material: materials.add(lit(StandardMaterial {
             // Above one so the core stays bright once tonemapped.
             base_color: Color::linear_rgb(6.0, 0.15, 0.1),
             base_color_texture: Some(images.add(glow(TEXELS))),
@@ -141,7 +142,7 @@ fn make_the_look(
             alpha_mode: AlphaMode::Add,
             cull_mode: None,
             ..default()
-        }),
+        })),
     });
 }
 

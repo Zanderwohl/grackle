@@ -13,10 +13,10 @@ use bevy::shader::ShaderRef;
 
 use crate::common::sky::{SkyTime, STOPS};
 
-#[derive(Clone, Copy, Debug, Default, ShaderType)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Reflect, ShaderType)]
 pub struct SkyGradient {
     /// Oklab in `xyz`, elevation in `w`.
-    stops: [Vec4; STOPS],
+    pub(crate) stops: [Vec4; STOPS],
 }
 
 impl From<SkyTime> for SkyGradient {
@@ -102,6 +102,6 @@ impl Plugin for SkyPlugin {
         app.add_plugins(MaterialPlugin::<SkyMaterial>::default())
             .init_resource::<SkyTime>()
             .init_resource::<Sky>()
-            .add_systems(Update, follow_the_sky_time);
+            .add_systems(Update, follow_the_sky_time.after(crate::common::sky::publish_sky));
     }
 }

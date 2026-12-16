@@ -67,7 +67,10 @@ const LAYERS: [Layer; 4] = [
 
 /// The shader picks each layer's color.
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug, Default)]
-pub struct MuzzleFlashMaterial {}
+pub struct MuzzleFlashMaterial {
+    #[uniform(0)]
+    pub fog: super::fog::MapFog,
+}
 
 impl Material for MuzzleFlashMaterial {
     fn fragment_shader() -> ShaderRef {
@@ -267,7 +270,7 @@ impl Plugin for MuzzleFlashPlugin {
 }
 
 fn make_the_look(mut commands: Commands, mut materials: ResMut<Assets<MuzzleFlashMaterial>>) {
-    commands.insert_resource(FlashLook { material: materials.add(MuzzleFlashMaterial {}) });
+    commands.insert_resource(FlashLook { material: materials.add(MuzzleFlashMaterial::default()) });
 }
 
 fn warm_up(

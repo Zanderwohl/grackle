@@ -26,6 +26,8 @@ pub struct AirLit {
     /// Unit, toward the sun, and its illuminance in `w`.
     #[uniform(100)]
     pub sun: Vec4,
+    #[uniform(100)]
+    pub fog: crate::game::fog::MapFog,
     /// `x` is the [`CameraFilter::code`](crate::common::camera_filter::CameraFilter::code) in
     /// force for the play view; the rest is padding.
     #[uniform(101)]
@@ -183,6 +185,7 @@ impl Plugin for AirLitPlugin {
         // It loads at once, and an app with no renderer has no shaders to load into.
         if app.world().contains_resource::<Assets<Shader>>() {
             load_shader_library!(app, "varied.wesl");
+            load_shader_library!(app, "atmosphere.wesl");
         }
         embedded_asset!(app, "air_lit.wesl");
         app.add_plugins(MaterialPlugin::<LitMaterial>::default());

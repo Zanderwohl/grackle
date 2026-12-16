@@ -450,6 +450,7 @@ exploded = "Exploded"
 prop = "Hurting prop"
 
 [editor.metadata]
+fog = "Full fog at"
 title = "Metadata"
 display_name = "Display name"
 game_mode = "Game mode"
