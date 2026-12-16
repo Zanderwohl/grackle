@@ -1,4 +1,4 @@
-//! Session-local cast studies. Reuse the View texture while both editing panes are inactive.
+//! Cast studies. Reuse the View texture while both editing panes are inactive.
 use super::heads::{self, Draft, STUDIES, Study};
 use super::*;
 use crate::common::skeleton::{ik::ducked_pose, mesh::body_meshes, state::ClipLibrary};
@@ -30,6 +30,7 @@ pub(super) struct Lineup {
     pub open: bool,
     sculpt: bool,
     portrait: bool,
+    loaded: bool,
     drafts: [Draft; STUDIES.len()],
     dragging: Option<usize>,
     hats: bool,
@@ -51,6 +52,7 @@ impl Default for Lineup {
             open: false,
             sculpt: false,
             portrait: false,
+            loaded: false,
             drafts: STUDIES.map(Draft::new),
             dragging: None,
             hats: true,
@@ -71,6 +73,10 @@ impl Default for Lineup {
 impl Lineup {
     pub fn panel(&mut self, ui: &mut egui::Ui, texture: Option<egui::TextureId>) {
         use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
+        if !self.loaded {
+            self.drafts = std::array::from_fn(Draft::load);
+            self.loaded = true;
+        }
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(
                 &mut self.visible,

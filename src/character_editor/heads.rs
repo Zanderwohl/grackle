@@ -7,7 +7,11 @@ use crate::common::skeleton::{
 };
 use bevy::prelude::*;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+use crate::common::toml_merge::{merge_at, to_table, write_atomically};
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy, PartialEq, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Study {
     temple: f32,
     jaw: f32,
@@ -114,11 +118,56 @@ pub(super) fn generate(study: Study, bone: &Bone, cells: usize) -> Mesh {
     .rotated_by(Quat::from_rotation_y(std::f32::consts::PI))
 }
 
-/// Keep edits independent across lineup slots. Comparing a preset never discards the draft.
-#[derive(Clone, Copy)]
+// These are lineup characters, independent of the gameplay classes providing their rigs.
+const KEYS: [&str; STUDIES.len()] = ["cowboy", "society_lady", "businessman", "circus_performer"];
+
+fn path(slot: usize) -> PathBuf {
+    Path::new(crate::common::assets::USER_PACK)
+        .join("lineup/heads")
+        .join(format!("{}.toml", KEYS[slot]))
+}
+
+impl Study {
+    fn fields(&mut self) -> [(&'static str, &mut f32, std::ops::RangeInclusive<f32>); 8] {
+        [
+            ("temple", &mut self.temple, 0.31..=0.51),
+            ("jaw", &mut self.jaw, 0.22..=0.55),
+            ("corner", &mut self.corner, 0.03..=0.21),
+            ("chin", &mut self.chin, -0.04..=0.16),
+            ("nose", &mut self.nose, 0.06..=0.26),
+            ("brow", &mut self.brow, 0.025..=0.11),
+            ("spacing", &mut self.spacing, 0.38..=0.56),
+            ("ear", &mut self.ear, 0.04..=0.095),
+        ]
+    }
+
+    fn validate(mut self) -> Result<Self, String> {
+        for (key, value, range) in self.fields() {
+            if !range.contains(value) {
+                return Err(format!("{key} = {value} outside {range:?}"));
+            }
+        }
+        Ok(self)
+    }
+}
+
+fn read(path: &Path) -> Result<Option<(Study, String)>, String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    let value = toml::from_str::<Study>(&text)
+        .map_err(|e| e.to_string())?
+        .validate()?;
+    Ok(Some((value, text)))
+}
+
 pub(super) struct Draft {
     pub value: Study,
-    pub compare: bool,
+    compare: bool,
+    saved: Option<Study>,
+    error: Option<String>,
 }
 
 impl Draft {
@@ -126,8 +175,49 @@ impl Draft {
         Self {
             value,
             compare: false,
+            saved: None,
+            error: None,
         }
     }
+
+    pub fn load(slot: usize) -> Self {
+        let mut draft = Self::new(STUDIES[slot]);
+        draft.reload(&path(slot), slot);
+        draft
+    }
+
+    fn reload(&mut self, file: &Path, slot: usize) {
+        match read(file) {
+            Ok(data) => {
+                self.saved = data.map(|(value, _)| value);
+                self.value = self.saved.unwrap_or(STUDIES[slot]);
+                self.compare = false;
+                self.error = None;
+            }
+            Err(e) => self.error = Some(e),
+        }
+    }
+
+    fn save(&mut self, file: &Path) -> Result<(), String> {
+        let previous = read(file)?;
+        if previous.as_ref().map(|(v, _)| *v) != self.saved {
+            return Err(crate::get!("character_editor.lineup.conflict"));
+        }
+        let value = self.value.validate()?;
+        let text = if let Some((before, text)) = previous {
+            let mut doc = text
+                .parse::<toml_edit::DocumentMut>()
+                .map_err(|e| e.to_string())?;
+            merge_at(&mut doc, &[], &to_table(&before)?, &to_table(&value)?);
+            doc.to_string()
+        } else {
+            toml::to_string(&value).map_err(|e| e.to_string())?
+        };
+        write_atomically(file, &text)?;
+        self.saved = Some(value);
+        Ok(())
+    }
+
     pub fn shown(&self, slot: usize) -> Study {
         if self.compare {
             STUDIES[slot]
@@ -139,52 +229,44 @@ impl Draft {
     pub fn controls(&mut self, ui: &mut bevy_egui::egui::Ui, slot: usize) -> bool {
         use crate::get;
         use bevy_egui::egui;
+        let file = path(slot);
         ui.heading(get!("character_editor.lineup.sculpt"));
-        ui.weak(get!("character_editor.lineup.session"));
+        ui.weak(get!("character_editor.lineup.session"))
+            .on_hover_text(file.display().to_string());
+        ui.horizontal_wrapped(|ui| {
+            let dirty = self.saved != Some(self.value);
+            if ui
+                .add_enabled(
+                    dirty && !self.compare,
+                    egui::Button::new(get!("character_editor.lineup.save")),
+                )
+                .clicked()
+            {
+                self.error = self.save(&file).err();
+            }
+            if ui
+                .button(get!("character_editor.lineup.reload"))
+                .on_hover_text(get!("character_editor.lineup.discard"))
+                .clicked()
+            {
+                self.reload(&file, slot);
+            }
+            if !dirty && self.error.is_none() {
+                ui.label(get!("character_editor.lineup.saved"));
+            }
+        });
+        if let Some(e) = &self.error {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                format!("{}: {e}", file.display()),
+            );
+        }
         ui.separator();
         let mut dragging = false;
         ui.add_enabled_ui(!self.compare, |ui| {
-            let s = &mut self.value;
             ui.spacing_mut().slider_width = (ui.available_width() - 64.).max(64.);
-            for (name, value, range) in [
-                (
-                    get!("character_editor.lineup.temple"),
-                    &mut s.temple,
-                    0.31..=0.51,
-                ),
-                (get!("character_editor.lineup.jaw"), &mut s.jaw, 0.22..=0.55),
-                (
-                    get!("character_editor.lineup.corner"),
-                    &mut s.corner,
-                    0.03..=0.21,
-                ),
-                (
-                    get!("character_editor.lineup.chin"),
-                    &mut s.chin,
-                    -0.04..=0.16,
-                ),
-                (
-                    get!("character_editor.lineup.nose"),
-                    &mut s.nose,
-                    0.06..=0.26,
-                ),
-                (
-                    get!("character_editor.lineup.brow"),
-                    &mut s.brow,
-                    0.025..=0.11,
-                ),
-                (
-                    get!("character_editor.lineup.spacing"),
-                    &mut s.spacing,
-                    0.38..=0.56,
-                ),
-                (
-                    get!("character_editor.lineup.ear"),
-                    &mut s.ear,
-                    0.04..=0.095,
-                ),
-            ] {
-                ui.label(name);
+            for (key, value, range) in self.value.fields() {
+                ui.label(get!(&format!("character_editor.lineup.{key}")));
                 let response = ui.add(egui::Slider::new(value, range).fixed_decimals(3));
                 dragging |= response.dragged();
             }
@@ -192,8 +274,59 @@ impl Draft {
         ui.separator();
         ui.toggle_value(&mut self.compare, get!("character_editor.lineup.preset"));
         if ui.button(get!("character_editor.lineup.reset")).clicked() {
-            *self = Self::new(STUDIES[slot]);
+            self.value = STUDIES[slot];
+            self.compare = false;
         }
         dragging
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn head_files_validate_every_slider() {
+        for study in STUDIES {
+            assert_eq!(study.validate().unwrap(), study);
+        }
+        for index in 0..8 {
+            let mut study = STUDIES[0];
+            *study.fields()[index].1 = f32::NAN;
+            assert!(study.validate().is_err());
+        }
+    }
+
+    #[test]
+    fn saving_preserves_comments_and_rejects_external_edits() {
+        let dir = std::env::temp_dir().join(format!(
+            "grackle-head-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let file = dir.join("cowboy.toml");
+        let mut draft = Draft::new(STUDIES[0]);
+        draft.save(&file).unwrap();
+        let original = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, format!("# my study\n{original}")).unwrap();
+        draft.value = STUDIES[1];
+        draft.save(&file).unwrap();
+        let (study, text) = read(&file).unwrap().unwrap();
+        assert_eq!(study, STUDIES[1]);
+        assert!(text.contains("# my study"));
+        draft.value = STUDIES[2];
+        std::fs::write(&file, &original).unwrap();
+        assert!(draft.save(&file).is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), original);
+        std::fs::write(&file, "invalid").unwrap();
+        draft.reload(&file, 0);
+        assert!(draft.error.is_some());
+        assert_eq!(draft.value, STUDIES[2]);
+        std::fs::write(&file, original).unwrap();
+        draft.reload(&file, 0);
+        assert_eq!(draft.value, STUDIES[0]);
+        assert!(draft.error.is_none());
+        std::fs::remove_file(file).unwrap();
+        std::fs::remove_dir(dir).unwrap();
     }
 }
