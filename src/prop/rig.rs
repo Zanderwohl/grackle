@@ -103,7 +103,14 @@ impl PropRig {
 
     /// Each bone's change from rest, in the prop's frame.
     pub fn deltas(&self, pose: &PropPose) -> Vec<Transform> {
-        let mut deltas: Vec<Transform> = Vec::with_capacity(self.bones.len());
+        let mut deltas = Vec::new();
+        self.deltas_into(pose, &mut deltas);
+        deltas
+    }
+
+    pub(crate) fn deltas_into(&self, pose: &PropPose, deltas: &mut Vec<Transform>) {
+        deltas.clear();
+        deltas.reserve(self.bones.len());
         for (index, bone) in self.bones.iter().enumerate() {
             let local = pose.0.get(index).copied().unwrap_or_default();
             let about_pivot = Transform::from_translation(local.translation + bone.pivot)
@@ -112,7 +119,6 @@ impl PropRig {
             let parent = bone.parent.and_then(|parent| deltas.get(parent).copied()).unwrap_or_default();
             deltas.push(parent * about_pivot);
         }
-        deltas
     }
 }
 

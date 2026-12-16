@@ -255,7 +255,7 @@ fn cull_by_cell(
     bake: Res<CellBake>,
     settings: Option<Res<Settings>>,
     time: Res<Time<Real>>,
-    mut cameras: Query<(Entity, &GlobalTransform, &mut VisibleEntities), Or<(With<PlayerCamera>, With<ForwardCamera>)>>,
+    mut cameras: Query<(Entity, Option<&Camera>, &GlobalTransform, &mut VisibleEntities), Or<(With<PlayerCamera>, With<ForwardCamera>)>>,
     seen: Query<&SeenFrom>,
     wires: Query<&ChildOf, With<CulledWithParent>>,
     mut recent: Local<EntityHashMap<RecentEyes>>,
@@ -265,7 +265,10 @@ fn cull_by_cell(
     if !is_on(settings.as_deref()) {
         return;
     }
-    for (camera, eye, mut visible) in &mut cameras {
+    for (camera, view, eye, mut visible) in &mut cameras {
+        if view.is_some_and(|view| !view.is_active) {
+            continue;
+        }
         let eye = eye.translation();
         let eye = cells.at(eye).map(|_| cells.in_box(eye, Vec3::splat(EYE)));
         let Some(from) = recent.entry(camera).or_default().join(time.elapsed(), bake.generation(), eye) else { continue };
@@ -368,6 +371,26 @@ pub mod tests {
         assert!(!shows(&app, &left, near.0, near.1) && shows(&app, &left, far.0, far.1));
         let left = seen_by(&mut app, ForwardCamera, FAR);
         assert!(!shows(&app, &left, near.0, near.1));
+    }
+
+    #[test]
+    fn an_inactive_lens_skips_culling_until_activated() {
+        let mut app = app(|_| ());
+        let near = seen_by(&mut app, ForwardCamera, NEAR);
+        let all: Vec<_> = app.world_mut().query_filtered::<Entity, With<Mesh3d>>().iter(app.world()).collect();
+        let mut visible = VisibleEntities::default();
+        let kind = std::any::TypeId::of::<Mesh3d>();
+        for &entity in &all {
+            visible.push(entity, kind);
+        }
+        let lens = app.world_mut().spawn((
+            ForwardCamera, Camera { is_active: false, ..default() }, Transform::from_translation(NEAR), visible,
+        )).id();
+        app.update();
+        assert_eq!(app.world().get::<VisibleEntities>(lens).unwrap().get(kind), all);
+        app.world_mut().get_mut::<Camera>(lens).unwrap().is_active = true;
+        app.update();
+        assert_eq!(app.world().get::<VisibleEntities>(lens).unwrap().get(kind), near);
     }
 
     /// Breaks if walls blink as the eye crosses into a cell and back, or are never dropped.

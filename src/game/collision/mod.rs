@@ -42,17 +42,53 @@ pub struct CollisionWorld {
     /// Placed props that block movement. Kept apart from `hulls` because they
     /// are rebuilt on a different trigger: rooms change with the map, props
     /// with what the authority has standing.
-    pub props: Vec<PropShape>,
+    props: Vec<PropShape>,
+    prop_grid: Grid,
     /// Placed props that stop shots, blasts and sight: every ray test meets them as it meets a wall.
-    pub shots: Vec<PropShape>,
+    shots: Vec<PropShape>,
+    shot_grid: Grid,
+}
+
+/// A point on a ragdoll usually stays close to where the tick's first sweep left it.
+/// Cache a few nearby shapes for the repeated overlap tests. A crowded box or a
+/// point that leaves the box takes the full query, as does every actual contact.
+#[derive(Clone, Copy)]
+pub(super) struct Nearby<'a> {
+    min: Vec3,
+    max: Vec3,
+    shapes: [Option<Solid<'a>>; 4],
+}
+
+#[derive(Clone, Copy)]
+enum Solid<'a> {
+    Wall(&'a Hull),
+    Prop(&'a PropShape),
+}
+
+impl Nearby<'_> {
+    pub fn clear(&self, center: Vec3, half: Vec3) -> bool {
+        if !(center - half).cmpge(self.min).all() || !(center + half).cmple(self.max).all() {
+            return false;
+        }
+        for shape in self.shapes {
+            let Some(shape) = shape else { break };
+            let overlaps = match shape {
+                Solid::Wall(wall) => wall.overlaps(center, half),
+                Solid::Prop(prop) => prop.overlaps(center, half),
+            };
+            if overlaps {
+                return false;
+            }
+        }
+        true
+    }
 }
 
 /// Whether a prop's bounds touch `min..=max`. A sweep's hit lies inside the prop grown by the box,
 /// so a prop whose bounds miss the swept box by more than rounding cannot be hit.
 fn boxes_touch(prop: &PropShape, min: Vec3, max: Vec3) -> bool {
-    const SLACK: f32 = 1.0e-3;
     let (low, high) = prop.bounds();
-    (low - SLACK).cmple(max).all() && (high + SLACK).cmpge(min).all()
+    (low - FILING_SLACK).cmple(max).all() && (high + FILING_SLACK).cmpge(min).all()
 }
 
 fn face_bounds(face: &Face) -> (Vec3, Vec3) {
@@ -177,6 +213,26 @@ impl CollisionWorld {
         self.hulls = hulls;
     }
 
+    /// Replace the shapes and their indices together. The order breaks ties at seams.
+    pub fn set_props(&mut self, props: Vec<PropShape>, shots: Vec<PropShape>) {
+        let index = |shapes: &[PropShape]| Grid::build(shapes.iter().map(|shape| {
+            let (min, max) = shape.bounds();
+            (min - FILING_SLACK, max + FILING_SLACK)
+        }));
+        self.prop_grid = index(&props);
+        self.shot_grid = index(&shots);
+        self.props = props;
+        self.shots = shots;
+    }
+
+    pub fn props(&self) -> &[PropShape] {
+        &self.props
+    }
+
+    pub fn shots(&self) -> &[PropShape] {
+        &self.shots
+    }
+
     /// Add to the static world without rebuilding what is there.
     pub fn add_hulls(&mut self, more: impl IntoIterator<Item = Hull>) {
         let mut hulls = std::mem::take(&mut self.hulls);
@@ -195,14 +251,21 @@ impl CollisionWorld {
                 best = Some((hit, index));
             }
         });
-        let mut best = best.map(|(hit, _)| hit);
-        for prop in self.props.iter().filter(|prop| boxes_touch(prop, min, max)) {
-            let Some(hit) = prop.sweep(center, half, delta) else { continue };
-            if best.is_none_or(|best| hit.t < best.t) {
-                best = Some(hit);
-            }
+        // None sorts before every prop index, so a wall wins an exact tie.
+        let mut best = best.map(|(hit, _)| (hit, None));
+        if !self.props.is_empty() {
+            self.prop_grid.for_each_near(min, max, |index| {
+                let prop = &self.props[index as usize];
+                if !boxes_touch(prop, min, max) {
+                    return;
+                }
+                let Some(hit) = prop.sweep(center, half, delta) else { return };
+                if best.is_none_or(|(best, at)| hit.t < best.t || (hit.t == best.t && Some(index) < at)) {
+                    best = Some((hit, Some(index)));
+                }
+            });
         }
-        best
+        best.map(|(hit, _)| hit)
     }
 
     /// Move a box by `delta`, sliding along whatever it meets: sweep, stop
@@ -302,15 +365,12 @@ impl CollisionWorld {
     /// Whether a body stands clear: in the map and touching no wall. A low
     /// ceiling is a slab the body overlaps, so this covers headroom too.
     pub fn fits(&self, center: Vec3, half: Vec3) -> bool {
+        let clear = |overlap| if overlap { ControlFlow::Break(()) } else { ControlFlow::Continue(()) };
+        let (min, max) = (center - half, center + half);
         self.inside_map(center)
-            && self
-                .grid
-                .try_for_each_near(center - half, center + half, |index| match self.hulls[index as usize].overlaps(center, half) {
-                    true => ControlFlow::Break(()),
-                    false => ControlFlow::Continue(()),
-                })
-                .is_continue()
-            && !self.props.iter().any(|prop| prop.overlaps(center, half))
+            && self.grid.try_for_each_near(min, max, |i| clear(self.hulls[i as usize].overlaps(center, half))).is_continue()
+            && (self.props.is_empty()
+                || self.prop_grid.try_for_each_near(min, max, |i| clear(self.props[i as usize].overlaps(center, half))).is_continue())
     }
 
     /// How far along the ray the first wall is, or `None` if nothing solid is
@@ -325,7 +385,7 @@ impl CollisionWorld {
         let Ok((direction, length)) = Dir3::new_and_length(to - from) else { return true };
         let ray = Ray3d::new(from, direction);
         !self.grid.any_along(from, to, |index| self.hulls[index as usize].ray(&ray, length).is_some())
-            && !self.shots.iter().any(|shot| shot.ray(&ray, length).is_some())
+            && self.props_clear(&ray, length, to)
     }
 
     /// Whether no wall is within `range` along the ray, as [`CollisionWorld::ray_distance`] would
@@ -333,7 +393,13 @@ impl CollisionWorld {
     pub fn ray_clear(&self, ray: &Ray3d, range: f32) -> bool {
         let end = ray.origin + *ray.direction * (range + FILING_SLACK);
         !self.grid.any_along(ray.origin, end, |index| self.hulls[index as usize].ray(ray, range).is_some())
-            && !self.shots.iter().any(|shot| shot.ray(ray, range).is_some())
+            && self.props_clear(ray, range, end)
+    }
+
+    fn props_clear(&self, ray: &Ray3d, range: f32, end: Vec3) -> bool {
+        self.shots.is_empty() || !self.shot_grid.any_along(ray.origin, end, |index| {
+            self.shots[index as usize].ray(ray, range).is_some()
+        })
     }
 
     /// The first wall or shot-stopping prop along the ray, as a distance and the normal of the
@@ -356,13 +422,53 @@ impl CollisionWorld {
             }
             false
         });
-        let mut best = best.map(|(distance, normal, _)| (distance, normal));
-        for (distance, normal) in self.shots.iter().filter_map(|shot| shot.ray(ray, range)) {
-            if best.is_none_or(|(best, _)| distance < best) {
-                best = Some((distance, normal));
+        let mut best = best.map(|(distance, normal, _)| (distance, normal, None));
+        if !self.shots.is_empty() {
+            self.shot_grid.along(ray.origin, end, |entered, shapes| {
+                if best.is_some_and(|(distance, _, _)| entered * walked > distance + FILING_SLACK) {
+                    return true;
+                }
+                for index in shapes {
+                    let Some((distance, normal)) = self.shots[index as usize].ray(ray, range) else { continue };
+                    if best.is_none_or(|(best, _, at)| distance < best || (distance == best && Some(index) < at)) {
+                        best = Some((distance, normal, Some(index)));
+                    }
+                }
+                false
+            });
+        }
+        best.map(|(distance, normal, _)| (distance, normal))
+    }
+
+    pub(super) fn nearby(&self, center: Vec3, half: Vec3) -> Option<Nearby<'_>> {
+        let min = center - half - 0.1;
+        let max = center + half + 0.1;
+        let mut nearby = Nearby { min, max, shapes: [None; 4] };
+        let mut slots = nearby.shapes.iter_mut();
+        let mut add = |shape, (low, high): (Vec3, Vec3)| {
+            if (low - FILING_SLACK).cmple(max).all() && (high + FILING_SLACK).cmpge(min).all() {
+                let Some(slot) = slots.next() else { return ControlFlow::Break(()) };
+                *slot = Some(shape);
+            }
+            ControlFlow::Continue(())
+        };
+        let walls = self.grid.try_for_each_near(min, max, |index| {
+            let wall = &self.hulls[index as usize];
+            add(Solid::Wall(wall), wall.bounds())
+        });
+        if walls.is_break() {
+            return None;
+        }
+        if !self.props.is_empty() {
+            let props = self.prop_grid.try_for_each_near(min, max, |index| {
+                let prop = &self.props[index as usize];
+                add(Solid::Prop(prop), prop.bounds())
+            });
+            if props.is_break() {
+                return None;
             }
         }
-        best
+        Some(nearby)
     }
 
     /// Shove a body that is already inside a wall or a solid prop back out of
@@ -420,8 +526,15 @@ impl CollisionWorld {
         if let Some(index) = first {
             return Some(self.hulls[index as usize].escapes(center, half, SKIN).collect());
         }
-        let prop = self.props.iter().find(|prop| prop.overlaps(center, half))?;
-        Some(prop.escapes(center, half, SKIN))
+        if self.props.is_empty() {
+            return None;
+        }
+        self.prop_grid.for_each_near(center - half, center + half, |index| {
+            if first.is_none_or(|at| index < at) && self.props[index as usize].overlaps(center, half) {
+                first = Some(index);
+            }
+        });
+        Some(self.props[first? as usize].escapes(center, half, SKIN))
     }
 }
 
@@ -437,6 +550,23 @@ mod tests {
     }
 
     const HALF: Vec3 = Vec3::new(0.35, 0.9, 0.35);
+
+    #[test]
+    fn nearby_rechecks_contacts_and_falls_back_outside_the_query_or_at_capacity() {
+        let mut world = one_room();
+        let at = Vec3::new(0.0, HALF.y + 0.05, 0.0);
+        let shape = PropShape::sphere(at + Vec3::X * (HALF.x + 0.55), 0.5);
+        world.set_props(vec![shape.clone()], vec![]);
+        let nearby = world.nearby(at, HALF).unwrap();
+        assert!(nearby.clear(at, HALF));
+        assert!(!nearby.clear(at - Vec3::Y * 0.08, HALF));
+        assert!(!nearby.clear(at + Vec3::X * 0.08, HALF));
+        assert!(!nearby.clear(at + Vec3::Z, HALF));
+        world.set_props(vec![shape; 5], vec![]);
+        assert!(world.nearby(at, HALF).is_none());
+        world.set_props(vec![], vec![]);
+        assert!(world.fits(at + Vec3::X * 0.08, HALF));
+    }
 
     /// Breaks if the walk along the grid misses a wall the ray test finds, or finds one it does not.
     #[test]
@@ -490,8 +620,16 @@ mod tests {
     /// testing every wall, with ties going to the lowest index.
     #[test]
     fn a_ray_walked_along_the_grid_meets_what_testing_every_wall_meets() {
-        let world = a_sprawl();
-        let brute = |ray: &Ray3d, range: f32| world.hulls.iter().filter_map(|hull| hull.ray(ray, range)).min_by(|a, b| a.0.total_cmp(&b.0));
+        let mut world = a_sprawl();
+        world.set_props(vec![], vec![
+            PropShape::turned_box(Vec3::new(-8.0, 1.0, 2.0), Vec3::splat(2.7), Quat::from_rotation_y(0.4)),
+            PropShape::sphere(Vec3::new(4.0, 2.0, -3.0), 2.0),
+        ]);
+        let brute = |ray: &Ray3d, range: f32| {
+            world.hulls.iter().filter_map(|hull| hull.ray(ray, range))
+                .chain(world.shots.iter().filter_map(|shape| shape.ray(ray, range)))
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+        };
         let mut seed = 0x2545_f491;
         let mut checked = 0;
         for i in 0..4000 {
@@ -518,8 +656,10 @@ mod tests {
     #[test]
     fn a_box_meets_what_testing_every_wall_meets() {
         let mut world = a_sprawl();
-        world.props.push(PropShape::turned_box(Vec3::new(-8.0, 1.0, 2.0), Vec3::splat(0.7), Quat::from_rotation_y(0.4)));
-        world.props.push(PropShape::Capsule(Capsule { a: Vec3::new(4.0, 0.5, -3.0), b: Vec3::new(6.0, 2.0, -1.0), radius: 0.4 }));
+        world.set_props(vec![
+            PropShape::turned_box(Vec3::new(-8.0, 1.0, 2.0), Vec3::splat(0.7), Quat::from_rotation_y(0.4)),
+            PropShape::Capsule(Capsule { a: Vec3::new(4.0, 0.5, -3.0), b: Vec3::new(6.0, 2.0, -1.0), radius: 0.4 }),
+        ], vec![]);
         let mut seed = 0x1357_9bdf;
         for i in 0..3000 {
             let mut random = || scatter(&mut seed);
@@ -566,7 +706,7 @@ mod tests {
     #[test]
     fn a_crate_stops_a_body_walking_into_it() {
         let mut world = one_room();
-        world.props.push(PropShape::turned_box(Vec3::new(2.0, 0.5, 0.0), Vec3::splat(0.5), Quat::IDENTITY));
+        world.set_props(vec![PropShape::turned_box(Vec3::new(2.0, 0.5, 0.0), Vec3::splat(0.5), Quat::IDENTITY)], vec![]);
 
         let start = Vec3::new(0.0, HALF.y + 0.01, 0.0);
         let (end, touched) = world.slide(start, HALF, Vec3::new(3.0, 0.0, 0.0));
@@ -580,7 +720,7 @@ mod tests {
     #[test]
     fn a_body_inside_a_crate_is_pushed_out_of_it() {
         let mut world = one_room();
-        world.props.push(PropShape::turned_box(Vec3::new(0.2, 0.5, 0.0), Vec3::splat(0.5), Quat::IDENTITY));
+        world.set_props(vec![PropShape::turned_box(Vec3::new(0.2, 0.5, 0.0), Vec3::splat(0.5), Quat::IDENTITY)], vec![]);
 
         let inside = Vec3::new(0.0, HALF.y + 0.01, 0.0);
         let out = world.depenetrate(inside, HALF);
@@ -590,8 +730,10 @@ mod tests {
     #[test]
     fn a_prop_stops_shots_or_bodies_as_it_is_filed() {
         let mut world = one_room();
-        world.shots.push(PropShape::turned_box(Vec3::new(2.0, 1.5, 0.0), Vec3::splat(0.5), Quat::from_rotation_y(0.3)));
-        world.props.push(PropShape::sphere(Vec3::new(0.0, 1.5, 2.0), 0.5));
+        world.set_props(
+            vec![PropShape::sphere(Vec3::new(0.0, 1.5, 2.0), 0.5)],
+            vec![PropShape::turned_box(Vec3::new(2.0, 1.5, 0.0), Vec3::splat(0.5), Quat::from_rotation_y(0.3))],
+        );
 
         let at_the_shield = Ray3d::new(Vec3::new(0.0, 1.5, 0.0), Dir3::X);
         let distance = world.ray_distance(&at_the_shield, 100.0).unwrap();
@@ -610,7 +752,7 @@ mod tests {
     #[test]
     fn a_round_pillar_is_round() {
         let mut world = one_room();
-        world.props.push(PropShape::Capsule(Capsule { a: Vec3::new(2.0, 0.0, 0.0), b: Vec3::new(2.0, 4.0, 0.0), radius: 0.5 }));
+        world.set_props(vec![PropShape::Capsule(Capsule { a: Vec3::new(2.0, 0.0, 0.0), b: Vec3::new(2.0, 4.0, 0.0), radius: 0.5 })], vec![]);
 
         let head_on = world.slide(Vec3::new(0.0, HALF.y + 0.01, 0.0), HALF, Vec3::X * 3.0).0;
         assert!((head_on.x - (1.5 - HALF.x)).abs() < 0.01, "head on stopped at {}", head_on.x);

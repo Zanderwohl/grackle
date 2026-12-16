@@ -394,9 +394,9 @@ impl NavInputs<'_, '_> {
         let mut stairs: Vec<StairsShape> = self.stairs.iter().map(|flight| flight.0).collect();
         // Query order follows archetypes; the hash must not.
         stairs.sort_by_cached_key(|flight| format!("{flight:?}"));
-        // Props are rebuilt every tick without change detection, so they are compared instead.
-        let props = self.collision.props.clone();
-        let shots = self.collision.shots.clone();
+        // Props are rebuilt without change detection, so they are compared instead.
+        let props = self.collision.props().to_vec();
+        let shots = self.collision.shots().to_vec();
         let triggers: Vec<TriggerVolume> = self.triggers.iter().copied().collect();
         let mut spawns: Vec<Vec3> = self.spawns.iter().map(|placed| placed.translation).collect();
         spawns.sort_by(|a, b| a.to_array().partial_cmp(&b.to_array()).unwrap_or(std::cmp::Ordering::Equal));
@@ -496,8 +496,7 @@ impl BakeJob for Job {
         let Some(world) = &self.world else {
             let (mut world, faces) = self.snapshot.surface().world();
             self.faces = faces;
-            world.props = self.snapshot.props.clone();
-            world.shots = self.snapshot.shots.clone();
+            world.set_props(self.snapshot.props.clone(), self.snapshot.shots.clone());
             self.world = Some(world);
             return;
         };
@@ -628,8 +627,8 @@ fn auto_bake_nav(
     if fought_over {
         changed = false;
     } else {
-        if state.seen_props.0 != inputs.collision.props || state.seen_props.1 != inputs.collision.shots {
-            state.seen_props = (inputs.collision.props.clone(), inputs.collision.shots.clone());
+        if state.seen_props.0 != inputs.collision.props() || state.seen_props.1 != inputs.collision.shots() {
+            state.seen_props = (inputs.collision.props().to_vec(), inputs.collision.shots().to_vec());
             changed = true;
         }
         if !inputs.pickups_match(&state.seen_pickups) {

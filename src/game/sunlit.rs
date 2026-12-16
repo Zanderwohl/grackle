@@ -93,8 +93,8 @@ fn keep_the_sun_on_lit_materials(
     mut events: MessageReader<AssetEvent<LitMaterial>>,
     mut materials: ResMut<Assets<LitMaterial>>,
 ) {
-    let added = events.read().any(|event| matches!(event, AssetEvent::Added { .. }));
-    if !(added || position.is_changed() || brightness.is_changed() || map.is_changed() || air.is_changed() || sheet.is_changed()) {
+    let all = position.is_changed() || brightness.is_changed() || map.is_changed() || air.is_changed() || sheet.is_changed();
+    if !all && events.is_empty() {
         return;
     }
     // Bevy's diffuse is albedo / π × illuminance and a texel is albedo × value, so × π matches a
@@ -105,23 +105,29 @@ fn keep_the_sun_on_lit_materials(
         uniform.flags.y = own.y;
         uniform
     };
-    let stale: Vec<AssetId<LitMaterial>> = materials
-        .iter()
-        .filter(|(_, material)| {
-            let lit = &material.extension;
-            lit.sun != sun
-                || lit.sun_map != wanted(lit.sun_map.flags)
-                || lit.sun_depth != map.image
-                || lit.fine_map != map.fine
-                || lit.fine_depth != map.fine_image
-                || lit.air_map != air.uniform
-                || lit.air_light != air.image
-                || lit.light_sheet != sheet.uniform()
-                || lit.light_sheet_image != sheet.image
-        })
-        .map(|(id, _)| id)
-        .collect();
-    for id in stale {
+    let sheet_uniform = sheet.uniform();
+    let stale = |material: &LitMaterial| {
+        let lit = &material.extension;
+        lit.sun != sun
+            || lit.sun_map != wanted(lit.sun_map.flags)
+            || lit.sun_depth != map.image
+            || lit.fine_map != map.fine
+            || lit.fine_depth != map.fine_image
+            || lit.air_map != air.uniform
+            || lit.air_light != air.image
+            || lit.light_sheet != sheet_uniform
+            || lit.light_sheet_image != sheet.image
+    };
+    let ids: Vec<_> = if all {
+        events.clear();
+        materials.iter().filter_map(|(id, material)| stale(material).then_some(id)).collect()
+    } else {
+        events.read().filter_map(|event| match event {
+            AssetEvent::Added { id } if materials.get(*id).is_some_and(stale) => Some(*id),
+            _ => None,
+        }).collect()
+    };
+    for id in ids {
         if let Some(mut material) = materials.get_mut(id) {
             let lit = &mut material.extension;
             lit.sun = sun;
@@ -131,7 +137,7 @@ fn keep_the_sun_on_lit_materials(
             lit.fine_depth = map.fine_image.clone();
             lit.air_map = air.uniform;
             lit.air_light = air.image.clone();
-            lit.light_sheet = sheet.uniform();
+            lit.light_sheet = sheet_uniform;
             lit.light_sheet_image = sheet.image.clone();
         }
     }
@@ -229,6 +235,39 @@ mod tests {
     use crate::common::class::Class;
     use crate::common::skeleton::rig::humanoid;
     use crate::game::player::LocalPlayer;
+
+    #[test]
+    fn new_materials_get_the_current_sun_and_follow_later_changes() {
+        use crate::common::air_lit::{lit, map_lit};
+        let mut app = App::new();
+        app.init_resource::<SunPosition>()
+            .init_resource::<Brightness>()
+            .init_resource::<SunMap>()
+            .init_resource::<AirMap>()
+            .init_resource::<LightSheet>()
+            .init_resource::<Assets<LitMaterial>>()
+            .add_message::<AssetEvent<LitMaterial>>()
+            .add_systems(Update, keep_the_sun_on_lit_materials);
+        app.update();
+        let mut materials = app.world_mut().resource_mut::<Assets<LitMaterial>>();
+        let wall = materials.add(map_lit(default()));
+        let body = materials.add(lit(default()));
+        for id in [wall.id(), body.id()] {
+            app.world_mut().write_message(AssetEvent::<LitMaterial>::Added { id });
+        }
+        for brightness in [Brightness::default().sun, 123.0] {
+            if brightness == 123.0 {
+                app.world_mut().resource_mut::<Brightness>().sun = brightness;
+            }
+            app.update();
+            let materials = app.world().resource::<Assets<LitMaterial>>();
+            for (handle, flag) in [(&wall, 1), (&body, 0)] {
+                let material = &materials.get(handle).unwrap().extension;
+                assert_eq!(material.sun.w, brightness * PI);
+                assert_eq!(material.sun_map.flags.y, flag);
+            }
+        }
+    }
 
     /// Two bodies apart, ours one of them, and a viewmodel mesh.
     fn app() -> (App, Entity, Entity, Entity) {

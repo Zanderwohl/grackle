@@ -111,11 +111,39 @@ fn lit_at(m: SunMap, depths: texture_2d<f32>, at: vec2<f32>, depth: f32, outside
     return mix(mix(lit.x, lit.y, f.x), mix(lit.z, lit.w, f.x), f.y);
 }
 
-fn sunflower(i: u32, n: u32) -> vec2<f32> {
-    let radius = sqrt((f32(i) + 0.5) / f32(n));
-    let angle = f32(i) * 2.399963;
-    return radius * vec2(cos(angle), sin(angle));
-}
+// sunflower(i, n) from sunlight.rs, evaluated in f32 once for each tap count.
+const SEARCH_OFFSETS = array<vec2<f32>, SEARCH_POINTS>(
+    vec2<f32>(0.20412415, 0.0),
+    vec2<f32>(-0.26069918, 0.23882197),
+    vec2<f32>(0.039903905, -0.45468783),
+    vec2<f32>(0.32859495, 0.42859304),
+    vec2<f32>(-0.60301155, -0.106663436),
+    vec2<f32>(0.57122463, -0.3633673),
+    vec2<f32>(-0.1910622, 0.7107474),
+    vec2<f32>(-0.36438096, -0.70158863),
+    vec2<f32>(0.7905574, 0.28870794),
+    vec2<f32>(-0.8224417, 0.33949435),
+    vec2<f32>(0.39646965, -0.84723777),
+    vec2<f32>(0.29298627, 0.93407303),
+);
+const FILTER_OFFSETS = array<vec2<f32>, FILTER_POINTS>(
+    vec2<f32>(0.17677669, 0.0),
+    vec2<f32>(-0.22577213, 0.20682591),
+    vec2<f32>(0.034557797, -0.3937712),
+    vec2<f32>(0.2845716, 0.3711725),
+    vec2<f32>(-0.5222233, -0.09237324),
+    vec2<f32>(0.49469504, -0.31468529),
+    vec2<f32>(-0.16546471, 0.6155253),
+    vec2<f32>(-0.31556317, -0.6075936),
+    vec2<f32>(0.6846428, 0.25002843),
+    vec2<f32>(-0.71225536, 0.2940107),
+    vec2<f32>(0.3433528, -0.7337294),
+    vec2<f32>(0.25373355, 0.80893093),
+    vec2<f32>(-0.7647476, -0.44318286),
+    vec2<f32>(0.89713323, -0.1972358),
+    vec2<f32>(-0.54750264, 0.7787753),
+    vec2<f32>(-0.12649202, -0.976089),
+);
 
 // Meters from the map's top left corner, along its axes.
 fn on_map(m: SunMap, q: vec3<f32>) -> vec2<f32> {
@@ -138,7 +166,7 @@ fn visibility_in(m: SunMap, depths: texture_2d<f32>, p: vec3<f32>, normal: vec3<
     for (var i = 0u; i <= SEARCH_POINTS; i++) {
         var offset = vec2(0.0);
         if i < SEARCH_POINTS {
-            offset = sunflower(i, SEARCH_POINTS) * search;
+            offset = SEARCH_OFFSETS[i] * search;
         }
         let d = occluder(m, depths, vec2<i32>(floor(at + offset)), outside);
         if d + DEPTH_EPSILON < depth {
@@ -152,7 +180,7 @@ fn visibility_in(m: SunMap, depths: texture_2d<f32>, p: vec3<f32>, normal: vec3<
     let penumbra = max((depth - blockers / found) * tan_radius / texel, 0.75);
     var lit = 0.0;
     for (var i = 0u; i < FILTER_POINTS; i++) {
-        lit += lit_at(m, depths, at + sunflower(i, FILTER_POINTS) * penumbra, depth, outside);
+        lit += lit_at(m, depths, at + FILTER_OFFSETS[i] * penumbra, depth, outside);
     }
     return lit / f32(FILTER_POINTS);
 }

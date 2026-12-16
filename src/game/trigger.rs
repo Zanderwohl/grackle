@@ -46,6 +46,44 @@ impl Plugin for TriggerPlugin {
     }
 }
 
+/// One index per system so each files only the roles it tests. Keep query order for
+/// equal damage rates, even when a prop changes archetype without moving.
+#[derive(Default)]
+pub(crate) struct TriggerIndex {
+    order: Vec<Entity>,
+    filed: Vec<Entity>,
+    grid: crate::common::grid::Grid,
+    candidates: Vec<u32>,
+}
+
+impl TriggerIndex {
+    pub fn update<T: Component>(&mut self, triggers: &Query<(Entity, Ref<T>)>, bounds: impl Fn(&T) -> Option<(Vec3, Vec3)>) {
+        if self.order.len() == triggers.iter().len()
+            && triggers.iter().zip(&self.order).all(|((entity, volume), old)| entity == *old && !volume.is_changed())
+        {
+            return;
+        }
+        self.order.clear();
+        self.filed.clear();
+        self.grid = crate::common::grid::Grid::build(triggers.iter().filter_map(|(entity, volume)| {
+            self.order.push(entity);
+            let bounds = bounds(&volume)?;
+            self.filed.push(entity);
+            Some(bounds)
+        }));
+    }
+
+    pub fn near(&mut self, center: Vec3, half: Vec3) -> impl Iterator<Item = Entity> + Clone + '_ {
+        self.candidates.clear();
+        if !self.filed.is_empty() {
+            self.grid.for_each_near(center - half, center + half, |index| self.candidates.push(index));
+            self.candidates.sort_unstable();
+        }
+        let filed = &self.filed;
+        self.candidates.iter().map(move |&index| filed[index as usize])
+    }
+}
+
 /// Counts down whether or not the body is in a trigger, so stepping out and
 /// back in does not hurt again early, and entering hurts at once.
 #[derive(Component, Debug, Default)]
@@ -75,11 +113,13 @@ impl Scalding {
 pub(crate) fn act_on_bodies_in_triggers(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
-    triggers: Query<&TriggerVolume>,
+    triggers: Query<(Entity, Ref<TriggerVolume>)>,
+    mut index: Local<TriggerIndex>,
     mut bodies: Query<(Entity, &PhysicsBody, &Stance, &Condition, Option<&mut Scalding>, Option<&mut Burning>), (With<Player>, Without<Dying>)>,
     mut damage: MessageWriter<Damage>,
     mut kills: MessageWriter<Kill>,
 ) {
+    index.update(&triggers, |volume| Some((volume.min, volume.max)));
     let dt = time.delta_secs();
     for (body, placed, stance, condition, scalding, burning) in &mut bodies {
         if condition.noclip {
@@ -89,7 +129,10 @@ pub(crate) fn act_on_bodies_in_triggers(
         let mut per_second = 0;
         let mut killed = false;
         let mut ignite: Option<f32> = None;
-        for trigger in triggers.iter().filter(|trigger| trigger.overlaps(center, half)) {
+        for (_, trigger) in triggers.iter_many(index.near(center, half)).flatten() {
+            if !trigger.overlaps(center, half) {
+                continue;
+            }
             match trigger.effect {
                 TriggerEffect::Hurt { per_second: rate } => per_second += rate,
                 TriggerEffect::Kill => killed = true,
@@ -172,6 +215,27 @@ mod tests {
 
     fn volume(min: Vec3, effect: TriggerEffect) -> TriggerVolume {
         TriggerVolume { min, max: min + Vec3::splat(2.0), effect }
+    }
+
+    #[test]
+    fn a_trigger_can_move_or_be_replaced_between_ticks() {
+        let mut app = a_round();
+        let there = volume(Vec3::splat(20.0), TriggerEffect::Kill);
+        let here = volume(Vec3::ZERO, TriggerEffect::Kill);
+        let trigger = app.world_mut().spawn(there).id();
+        let first = body_at(&mut app, Vec3::ONE);
+        app.world_mut().run_schedule(FixedUpdate);
+        assert!(app.world().get::<Damageable>(first).unwrap().is_alive());
+        app.world_mut().entity_mut(trigger).insert(here);
+        app.world_mut().run_schedule(FixedUpdate);
+        let died: Vec<Died> = app.world_mut().resource_mut::<Messages<Died>>().drain().collect();
+        assert_eq!(died[0].victim, first);
+        app.world_mut().despawn(trigger);
+        app.world_mut().spawn(there);
+        let second = body_at(&mut app, Vec3::splat(21.0));
+        app.world_mut().run_schedule(FixedUpdate);
+        let died: Vec<Died> = app.world_mut().resource_mut::<Messages<Died>>().drain().collect();
+        assert_eq!(died[0].victim, second);
     }
 
     /// Breaks if a kill goes through `Damage`: armor would soak it.

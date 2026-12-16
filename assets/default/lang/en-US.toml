@@ -1836,6 +1836,12 @@ turn = "Turn"
 beside = "Put beside the prop"
 
 [prop.names]
+conestoga_ruin = "Conestoga wagon · Torn bonnet"
+wagon_wheel_01 = "Wagon wheel · Intact"
+wagon_wheel_02 = "Wagon wheel · Missing spokes"
+wagon_wheel_03 = "Wagon wheel · Split rim"
+wagon_wheel_04 = "Wagon wheel · Broken iron tire"
+wagon_wheel_05 = "Wagon wheel · Shattered"
 resupply_cabinet_01 = "Resupply cabinet · Apothecary"
 resupply_cabinet_02 = "Resupply cabinet · Outfitter"
 resupply_shelf_01 = "Ramshackle resupply shelf 1"

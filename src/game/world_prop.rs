@@ -24,6 +24,7 @@ use crate::editor::weapon_pickup::WeaponPickupSpec;
 use crate::game::collision::CollisionWorld;
 use crate::game::player::{PhysicsBody, Player};
 use crate::game::weapon::{draw, Trigger};
+use crate::game::trigger::TriggerIndex;
 use crate::game::collision::PropShape;
 use crate::prop::archetype::{Archetype, PickupKind, PickupSpec, PickupStyle};
 use crate::prop::collider::ColliderRole;
@@ -205,6 +206,13 @@ impl PlacedColliders {
 
     pub fn playing(&self, role: ColliderRole) -> &[PropShape] {
         &self.shapes[role.index()]
+    }
+
+    fn bounds_for(&self, roles: &[ColliderRole]) -> Option<(Vec3, Vec3)> {
+        let shapes = roles.iter().flat_map(|&role| self.playing(role));
+        let bounds = bounding(shapes)?;
+        let half = bounds.half_extents + 1.0e-3;
+        Some((bounds.center - half, bounds.center + half))
     }
 
     /// The highest rate among the overlapping shapes, so a prop of several shapes hurts as one.
@@ -627,6 +635,8 @@ fn start_hit_clips(mut dealt: MessageReader<DamageDealt>, mut props: Query<&mut 
 /// that is not turning, but lifted, so it stands at the height it will in a round.
 #[allow(clippy::type_complexity)]
 fn place_world_prop_parts(
+    mut pose: Local<PropPose>,
+    mut deltas: Local<Vec<Transform>>,
     time: Res<Time>,
     mode: Res<State<AppMode>>,
     cache: Res<PropCache>,
@@ -651,7 +661,6 @@ fn place_world_prop_parts(
     };
     // In `f64`: an idle's length has nothing to do with the wrap period above.
     let idle_clock = time.elapsed_secs_f64();
-    let mut pose = PropPose::default();
     for (prop, drawn, mut performance, mut placed_at, gives, rests) in &mut instances {
         let lift = match (gives, rests) {
             (Some(_), Some(rests)) => rests.0 + WEAPON_HOVER,
@@ -678,13 +687,12 @@ fn place_world_prop_parts(
             continue;
         }
         placed_at.0 = animated.is_none().then_some(wanted);
-        let deltas = match animated {
-            Some(baked) => {
-                pose_placed(baked, &clips, idle_clock, time.delta_secs(), &mut performance, &mut pose);
-                baked.rig.deltas(&pose)
-            }
-            None => vec![],
-        };
+        if let Some(baked) = animated {
+            pose_placed(baked, &clips, idle_clock, time.delta_secs(), &mut performance, &mut pose);
+            baked.rig.deltas_into(&pose, &mut deltas);
+        } else {
+            deltas.clear();
+        }
         for part in &drawn.parts {
             let Ok((mut transform, bone)) = parts.get_mut(*part) else { continue };
             let placed = place_part(wanted, &deltas, bone);
@@ -705,7 +713,8 @@ fn pose_placed(
     performance: &mut PropPerformance,
     pose: &mut PropPose,
 ) {
-    *pose = PropPose::rest(&baked.rig);
+    pose.0.clear();
+    pose.0.resize(baked.rig.bones.len(), Transform::IDENTITY);
     let clip = |name: &str| baked.clips.get(name).and_then(|handle| clips.get(handle));
     if let Some(idle) = clip(IDLE_CLIP) {
         let time = if idle.looping && idle.length > 0.0 { clock % idle.length as f64 } else { clock };
@@ -830,20 +839,16 @@ pub fn collide_with_props(
         return;
     }
     *built = Some(seen);
-    let collision = collision.bypass_change_detection();
-    collision.props.clear();
-    collision.shots.clear();
-    for placed in &instances {
-        collision.props.extend_from_slice(placed.playing(ColliderRole::Solid));
-        collision.shots.extend_from_slice(placed.playing(ColliderRole::Shots));
-    }
+    let shapes = |role| instances.iter().flat_map(|placed| placed.playing(role)).cloned().collect();
+    collision.bypass_change_detection().set_props(shapes(ColliderRole::Solid), shapes(ColliderRole::Shots));
 }
 
 /// Remember each visit even if the player arrived full. Overlapping boxes on
 /// one prop count as a single visit, and leaving or despawning ends it.
 #[allow(clippy::type_complexity)]
 fn resupply_on_entry(
-    instances: Query<(Entity, &PlacedColliders)>,
+    instances: Query<(Entity, Ref<PlacedColliders>)>,
+    mut index: Local<TriggerIndex>,
     mut bodies: Query<
         (Entity, &PhysicsBody, &Stance, &crate::game::condition::Condition, &mut Damageable, Option<(&Equipped, &mut Ammo)>),
         (With<Player>, Without<crate::game::death::Dying>, Without<NoPickups>),
@@ -852,16 +857,16 @@ fn resupply_on_entry(
     mut previous: Local<Vec<(Entity, Entity)>>,
     mut current: Local<Vec<(Entity, Entity)>>,
 ) {
+    index.update(&instances, |placed| placed.bounds_for(&[ColliderRole::Resupply]));
     current.clear();
-    for (prop, placed) in &instances {
-        let boxes = placed.playing(ColliderRole::Resupply);
-        if boxes.is_empty() {
+    for (body, position, stance, condition, mut health, mut gear) in &mut bodies {
+        if condition.noclip || !health.is_alive() {
             continue;
         }
-        for (body, position, stance, condition, mut health, gear) in &mut bodies {
-            if condition.noclip || !health.is_alive()
-                || !boxes.iter().any(|shape| shape.overlaps(position.current, stance.half_extents()))
-            {
+        let half = stance.half_extents();
+        for (prop, placed) in instances.iter_many(index.near(position.current, half)).flatten() {
+            let boxes = placed.playing(ColliderRole::Resupply);
+            if !boxes.iter().any(|shape| shape.overlaps(position.current, half)) {
                 continue;
             }
             current.push((body, prop));
@@ -871,7 +876,7 @@ fn resupply_on_entry(
             if !health.is_full() {
                 health.restore();
             }
-            if let (Some((equipped, mut ammo)), Some(catalog)) = (gear, catalog.as_deref()) {
+            if let (Some((equipped, ammo)), Some(catalog)) = (gear.as_mut(), catalog.as_deref()) {
                 for &id in equipped.carried() {
                     if let Some(weapon) = catalog.get(id) {
                         let state = ammo.at_mut(id);
@@ -892,7 +897,8 @@ fn resupply_on_entry(
 fn act_on_bodies_touching_props(
     mut commands: Commands,
     time: Res<Time<Fixed>>,
-    instances: Query<&PlacedColliders>,
+    instances: Query<(Entity, Ref<PlacedColliders>)>,
+    mut index: Local<TriggerIndex>,
     mut bodies: Query<
         (
             Entity,
@@ -910,21 +916,25 @@ fn act_on_bodies_touching_props(
     use crate::common::damage::{Cause, Damage, DamageSource, How, Kill};
     use crate::common::flame::{Burning, FlameSpec};
     let dt = time.delta_secs();
-    let touching = |role: ColliderRole, center: Vec3, half: Vec3| {
-        instances.iter().any(|placed| placed.playing(role).iter().any(|shape| shape.overlaps(center, half)))
-    };
+    index.update(&instances, |placed| placed.bounds_for(&[ColliderRole::Kills, ColliderRole::Hurts, ColliderRole::Ignites]));
     for (body, placed, stance, condition, burning, pricked) in &mut bodies {
         if condition.noclip {
             continue;
         }
         let (center, half) = (placed.current, stance.half_extents());
-        if touching(ColliderRole::Kills, center, half) {
+        let nearby = index.near(center, half);
+        let touching = |role| {
+            instances.iter_many(nearby.clone()).flatten().any(|(_, placed)| {
+                placed.playing(role).iter().any(|shape| shape.overlaps(center, half))
+            })
+        };
+        if touching(ColliderRole::Kills) {
             kills.write(Kill { target: body, source: DamageSource::World, point: center, how: How::Kill });
             continue;
         }
         let mut per_second = 0;
         let mut worst: Option<(u32, Vec3)> = None;
-        for placed in &instances {
+        for (_, placed) in instances.iter_many(nearby.clone()).flatten() {
             let rate = placed.hurt_per_second(center, half);
             per_second += rate;
             if rate > 0 && worst.is_none_or(|(most, _)| rate > most) {
@@ -952,7 +962,7 @@ fn act_on_bodies_touching_props(
                 cause: Cause::of(None, How::Prop),
             });
         }
-        if !touching(ColliderRole::Ignites, center, half) {
+        if !touching(ColliderRole::Ignites) {
             continue;
         }
         match burning {
@@ -1324,6 +1334,56 @@ mod tests {
         app
     }
 
+    /// Run with GRACKLE_BENCH_MAP pointing to a blueprint. Keep loading and placement out of the timings.
+    #[test]
+    #[ignore = "local map timing"]
+    fn time_map_collisions() {
+        use crate::game::ragdoll_soak::{Case, humanoid_rig};
+        use std::time::Instant;
+        let path = std::env::var("GRACKLE_BENCH_MAP").unwrap();
+        let mut timeline = crate::editor::save::load(std::path::Path::new(&path)).unwrap().timeline;
+        timeline.resolve_all();
+        let mut app = app_with_assets();
+        let mut volumes = Vec::new();
+        let mut stairs = Vec::new();
+        for (_, feature) in timeline.active_features() {
+            let object = feature.object();
+            volumes.extend(object.volumes());
+            stairs.extend(object.stairs());
+            stairs.extend(object.standing_copies().iter().filter_map(|copy| copy.object.stairs()));
+        }
+        app.insert_resource(timeline);
+        app.world_mut().run_system_once(crate::editor::editable::FeatureTimeline::sync_entities).unwrap();
+        app.world_mut().resource_mut::<CollisionWorld>().rebuild_map(&volumes, &stairs);
+        for _ in 0..3 {
+            app.update();
+        }
+        app.world_mut().run_system_once(collide_with_props).unwrap();
+        let world = app.world().resource::<CollisionWorld>();
+        let mut low = Vec3::splat(f32::MAX);
+        let mut high = Vec3::splat(f32::MIN);
+        for volume in volumes {
+            let (min, max) = volume.shape.bounds();
+            low = low.min(min);
+            high = high.max(max);
+        }
+        let rig = humanoid_rig();
+        let cases: Vec<_> = (0..12).map(|seed| Case::rolled(seed, &rig, world, low, high)).collect();
+        eprintln!("{} solid shapes, {} ray shapes", world.props().len(), world.shots().len());
+        for _ in 0..5 {
+            let mut bodies: Vec<_> = cases.iter().flat_map(|case| case.corpses(&rig, world)).collect();
+            let start = Instant::now();
+            for _ in 0..32 {
+                for body in &mut bodies {
+                    body.step(&rig, world, -crate::common::movement_rules::DEFAULT_GRAVITY, 1.0 / 64.0);
+                }
+            }
+            let elapsed = start.elapsed();
+            let sum: Vec3 = bodies.iter().map(|body| body.pelvis()).sum();
+            eprintln!("{} pieces, 32 ticks {elapsed:?}, checksum {sum:?}", bodies.len());
+        }
+    }
+
     #[test]
     fn repeated_cacti_share_one_mesh_per_material_and_bone() {
         let mut app = app_with_assets();
@@ -1380,7 +1440,7 @@ mod tests {
 
         world.run_system_once(collide_with_props).unwrap();
         let collision = world.resource::<CollisionWorld>();
-        assert_eq!(collision.props.len(), 1, "the crate is not solid");
+        assert_eq!(collision.props().len(), 1, "the crate is not solid");
     }
 
     /// The shipped crate jolts when it is hurt and is still again once its `hit` clip ends.
@@ -1691,7 +1751,7 @@ mod tests {
         let world = app.world_mut();
         assert!(world.query_filtered::<(), (With<WorldProp>, With<Pickup>)>().single(world).is_ok());
         world.run_system_once(collide_with_props).unwrap();
-        assert!(world.resource::<CollisionWorld>().props.is_empty(), "a health pack is a wall");
+        assert!(world.resource::<CollisionWorld>().props().is_empty(), "a health pack is a wall");
     }
 
     #[test]
@@ -1717,8 +1777,8 @@ mod tests {
         let world = app.world_mut();
         world.run_system_once(collide_with_props).unwrap();
         let collision = world.resource::<CollisionWorld>();
-        assert_eq!((collision.props.len(), collision.shots.len()), (2, 1));
-        assert!(collision.props[0].overlaps(Vec3::new(3.0, 0.25, 0.0), Vec3::splat(0.1)), "not where the prop stands");
+        assert_eq!((collision.props().len(), collision.shots().len()), (2, 1));
+        assert!(collision.props()[0].overlaps(Vec3::new(3.0, 0.25, 0.0), Vec3::splat(0.1)), "not where the prop stands");
     }
 
     fn touching(world: &mut World, role: ColliderRole) -> Entity {

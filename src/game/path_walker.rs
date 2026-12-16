@@ -959,8 +959,7 @@ mod tests {
         let build = move || {
             let mut collision = CollisionWorld::default();
             let faces = collision.rebuild_map(&volumes, &stairs);
-            collision.props = barrels.clone();
-            collision.shots = barrels.clone();
+            collision.set_props(barrels.clone(), barrels.clone());
             (collision, faces)
         };
         let (collision, faces) = build();

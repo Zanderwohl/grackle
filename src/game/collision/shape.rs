@@ -128,17 +128,22 @@ impl Capsule {
     fn distance_squared(&self, center: Vec3, half: Vec3) -> (f32, f32) {
         let p = self.a - center;
         let d = self.b - self.a;
-        let mut breaks = vec![0.0, 1.0];
+        // The two endpoints and at most one crossing per box face.
+        let mut breaks = [0.0; 8];
+        breaks[1] = 1.0;
+        let mut count = 2;
         for axis in 0..3 {
             if d[axis] != 0.0 {
                 for face in [half[axis], -half[axis]] {
                     let s = (face - p[axis]) / d[axis];
                     if s > 0.0 && s < 1.0 {
-                        breaks.push(s);
+                        breaks[count] = s;
+                        count += 1;
                     }
                 }
             }
         }
+        let breaks = &mut breaks[..count];
         breaks.sort_by(f32::total_cmp);
 
         let at = |s: f32| -> f32 {
@@ -181,10 +186,10 @@ impl Capsule {
     }
 
     fn core(&self, half: Vec3) -> Hull {
-        let corners: Vec<Vec3> = [self.a, self.b]
-            .into_iter()
-            .flat_map(|end| (0..8).map(move |i| end + corner_sign(i) * half))
-            .collect();
+        let corners: [Vec3; 16] = std::array::from_fn(|i| {
+            let end = if i < 8 { self.a } else { self.b };
+            end + corner_sign(i % 8) * half
+        });
         Hull::new(&corners, &[], &[self.b - self.a])
     }
 

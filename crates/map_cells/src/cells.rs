@@ -207,10 +207,34 @@ impl Cells {
 
     pub fn seeing(&self, cells: &CellSet) -> CellSet {
         let mut found = self.none();
-        for cell in (0..self.count).filter(|cell| cells.contains(*cell)) {
-            // Sight goes both ways, so a cell's row is also the cells that see it.
-            found.add(self.row(cell));
+        // Sight goes both ways, so each occupied cell contributes its row.
+        for (index, &word) in cells.0.iter().enumerate() {
+            let mut bits = word;
+            while bits != 0 {
+                let cell = index as u32 * 64 + bits.trailing_zeros();
+                if cell >= self.count {
+                    return found;
+                }
+                found.add(self.row(cell));
+                bits &= bits - 1;
+            }
         }
         found
     }
+}
+
+#[test]
+fn seeing_combines_sparse_rows_across_word_boundaries() {
+    let count = 193;
+    let mut rows = vec![0; count as usize * Cells::words(count)];
+    for cell in 0..count {
+        rows[cell as usize * Cells::words(count) + cell as usize / 64] |= 1 << (cell % 64);
+    }
+    let cells = Cells::new(vec![], Branch::SOLID, count, rows);
+    let mut occupied = cells.none();
+    assert!(cells.seeing(&occupied).is_empty());
+    for cell in [0, 63, 64, 65, 192] {
+        occupied.insert(cell);
+    }
+    assert_eq!(cells.seeing(&occupied), occupied);
 }

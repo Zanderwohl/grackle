@@ -73,7 +73,7 @@ use crate::common::skeleton::{Bone, Pose, Skeleton};
 use crate::common::player_color::PlayerColor;
 use crate::common::team::Team;
 use crate::game::body_mesh::BodyTint;
-use crate::game::collision::{CollisionWorld, Touched};
+use crate::game::collision::{CollisionWorld, Nearby, Touched};
 use crate::game::death::{announce_the_dead, reap_the_dead, Dying};
 use crate::game::player::PhysicsBody;
 use crate::game::skeleton::{skeleton_root, SkeletonRoot};
@@ -527,15 +527,20 @@ impl Ragdoll {
         // Where each point was last known clear of the walls. Cleared here
         // once, for a point the world moved onto, so the passes need only
         // sweep from it.
-        let mut clear = Scratch::<Vec3, POINTS_ON_THE_STACK>::new(self.points.len(), Vec3::ZERO);
+        let mut clear = Scratch::<_, POINTS_ON_THE_STACK>::new(self.points.len(), (Vec3::ZERO, None));
         for ((point, contact), clear) in kept_points(kept, self.points.iter_mut().zip(touching.iter_mut()).zip(clear.iter_mut())) {
-            let out = world.depenetrate(point.at, point.half);
+            let nearby = world.nearby(point.at, point.half);
+            let out = if nearby.is_some_and(|area| area.clear(point.at, point.half)) {
+                point.at
+            } else {
+                world.depenetrate(point.at, point.half)
+            };
             let pushed = out - point.at;
             if pushed.length_squared() > 1.0e-12 {
                 contact.add(pushed.normalize());
             }
             point.at = out;
-            *clear = out;
+            *clear = (out, nearby);
         }
 
         // The walls are solved with the rig, not before or after. Rig last,
@@ -751,7 +756,7 @@ impl Ragdoll {
         skeleton: &Skeleton,
         world: &CollisionWorld,
         touching: &[Touched],
-        clear: &mut [Vec3],
+        clear: &mut [(Vec3, Option<Nearby<'_>>)],
         started: &[Vec3],
         dt: f32,
     ) {
@@ -1127,8 +1132,8 @@ impl Ragdoll {
     /// Stopping at or being pushed off a surface counts as contact. Otherwise a
     /// foot the rig keeps pressing into the floor never gets friction and
     /// buzzes forever.
-    fn clear_walls(&mut self, world: &CollisionWorld, touching: &mut [Touched], clear: &mut [Vec3]) {
-        for ((point, contact), clear) in kept_points(&self.kept, self.points.iter_mut().zip(touching).zip(clear.iter_mut())) {
+    fn clear_walls(&mut self, world: &CollisionWorld, touching: &mut [Touched], clear: &mut [(Vec3, Option<Nearby<'_>>)]) {
+        for ((point, contact), (clear, nearby)) in kept_points(&self.kept, self.points.iter_mut().zip(touching).zip(clear.iter_mut())) {
             let moved = point.at - *clear;
             if moved == Vec3::ZERO {
                 continue;
@@ -1139,7 +1144,7 @@ impl Ragdoll {
                     contact.add(normal);
                 }
                 point.at = swept;
-            } else {
+            } else if !nearby.as_ref().is_some_and(|area| area.clear(point.at, point.half)) {
                 let out = world.depenetrate(point.at, point.half);
                 let pushed = out - point.at;
                 if pushed.length_squared() > 1.0e-12 {
