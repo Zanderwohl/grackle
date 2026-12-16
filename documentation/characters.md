@@ -1,0 +1,71 @@
+# Character direction and replacement plan
+
+Started from e2587010 on `codex/characters`. This is a design brief and work list. The existing rig, renderer and editor are still in use. Keep mechanics and map development independent on main. Record decisions and link comparison images here as prototypes land.
+
+## Art direction
+
+Make each person recognizable by occupation at a distance, by manner in motion, and by temperament up close. The working period is 1870–1910 in America. Leave the final setting open. Use period clothes and tools as evidence of how people work and live. Borrow optimism about ingenuity and the future from *Thunderbirds*. A period character can be delighted by a new machine.
+
+Study Brad Bird's *The Iron Giant*, *The Incredibles* and early *Ray Gunn* publicity for graphic proportions, staging and economy of shape. Look to Precisionism for broad interlocking planes of direct color. Take the affectionate exaggeration and verge of kitsch from Norman Rockwell, especially the little social incidents you can read in a pose. These are design references from different periods. Keep the cast original.
+
+A useful review question is “What was this person doing a second ago?” Give the designer control over a shoulder, a glance, or a cuff that answers it. Prefer a memorable exaggeration even when it costs anatomical fidelity.
+
+## First lineup
+
+The four archetypes are the brief. The particular garments, gestures and builds below are studies to try. They imply no gameplay classes or abilities.
+
+| Archetype | Black silhouette and clothing | Resting face and motion |
+| --- | --- | --- |
+| Cowboy | Long legs, short jacket, broad horizontal brim with one side curled, triangular neckerchief, slanted boot heels. Leave daylight between elbows and waist. | Squint on the sunny side, lower lip forward. Weight on one hip. Eyes lead a turn, then the brim follows. |
+| Society lady in the tradition of Dolly Levi or Mrs. Astor | Small upright bodice over a great bell of skirt, high collar, gloves and an upward spray of hat trim. Try a bustle in profile. | Chin lifted, amused eyes, one brow poised. Small quick steps under a steady torso. She turns her head to acknowledge someone before turning the skirt. |
+| Duplicitous businessman | Pear-shaped waistcoat below narrow shoulders, long divided coat tails, stiff collar and vertical hat. Try an immaculate light shirt wedge framed by dark lapels. | An obliging smile on one side, eyes already looking elsewhere. Leans in with an open palm, then checks his cuff as he withdraws. |
+| Traveling circus performer | Try a strong acrobat with a cropped bolero, high sash, huge sleeves above tight forearms and narrow ankles. Keep the crown bare for contrast. | Expectant raised brows, lips pressed together before a flourish. Springy landings followed by a conspicuously still finish. |
+
+Draw front, three-quarter, profile and back at a shared ground line and camera scale. Try the same lineup without hats. If two bodies become interchangeable, revisit their mass distribution, posture and clothing. Check skirt clearance in a crouch, coat tails at a sprint and brim shadows over the eyes. Keep the raptor as an additional engineering test for nonhuman anatomy.
+
+## Color and lighting study
+
+Block each costume into a dominant area, a secondary area and a small accent. Reserve a large connected panel visible from front and back for team color. Try the jacket, skirt, coat and bolero respectively. Check both teams and grayscale values against bright sky, dark interiors and busy map textures.
+
+Prototype a TF2-style cheated backlight in the character material. Use the view angle to find grazing planes and a broad directional mask to favor one edge. Give the artist width, intensity and tint. Preserve the color of the cloth in shadow. Compare the same pose with the effect off and on. Reject a uniform luminous outline, bright seams on every fold, or a highlight that washes out team colors. Check moving cameras for flicker. Keep this local to characters so map lighting can evolve independently.
+
+## First implementation milestone — lineup in the character editor
+
+- [ ] Reuse the existing View and Silhouette previews. Start with several current builds side by side, a common floor, synchronized orbit, one scale and a shared animation clock. Keep individual body heights visible.
+- [ ] Add pause, scrub, fixed angles and distance presets using gameplay projection. Compare synchronized poses and independent idles. Allow a single design to appear twice for before/after comparisons.
+- [ ] Add clay, flat color, black silhouette, team colors and final shading. Include lighting presets, rim toggle, expression picker and a way to hide accessories.
+- [ ] Block out the four studies with the simplest available geometry. Capture them together at portrait and play distances. Ask viewers to identify occupations without labels, then teams while moving. Record confusions and revise.
+
+Review the stills before committing to the generator. A successful first pass gives us four characters we would put on the main menu.
+
+## Replacement sequence
+
+### 1. Resolve shapes and build a static cast
+
+- [ ] Keep the existing animator usable while replacing the body representation. Start at [rig files](../src/common/skeleton/rig_file.rs), [profiles](../src/common/skeleton/mesh.rs) and [body files](../assets/default/bodies). Compare shipped skeleton transforms, constraints and measures before changing proportions.
+- [ ] Resolve named parameters with units, limits and expressions into plain numbers. Evaluate Birdbrain Plan and Store for this. Support mirrored pairs, explicit sides and asymmetric overrides. Check range endpoints and combinations. Keep cosmetic variations independent of gameplay dimensions.
+- [ ] Author reusable named shape profiles for jaws, noses, hands and clothing. Expose skull and face planes, chest depth, taper, belly placement, limb mass and stance independently. Preserve swept cross sections alongside tapered capsules, rounded boxes and superellipsoids. Give hard, soft and subtractive volumes local blend widths.
+- [ ] Prototype surface nets at rest. Compare face and body resolution separately. Preserve intentional planes and creases through smoothing and simplification. Inspect the same chin and lapel before and after reduction.
+- [ ] Give fitted clothing its own skinned regions, loose collars and tails extra pose controls, and rigid accessories bone attachments. Omit covered anatomy where safe. Keep fabric, hair, leather and skin independently assignable. Sample texture graphs with rest positions and stable rest-space projection weights.
+
+### 2. Movement and deformation
+
+- [ ] Derive initial weights from volumes. Visualize and correct them locally. Test armpits, bent elbows, shoulders, hips, hands, neck and jaw. Add forearm and neck twist where needed.
+- [ ] Add character-specific resting posture, breathing, stride, arm swing, gaze timing, turns, landings and idle gestures through existing [animation layers](rigs.md). Keep foot contact, movement speed and gameplay aim consistent. Compare two personalities on one build.
+- [ ] Exercise the raptor's digitigrade legs, lateral eyes, tail and long jaw alongside the four humans.
+
+### 3. Faces and speech
+
+- [ ] Separate cosmetic face bones from physics, hitboxes, IK and body region claims. Give corpses a resting pose of their own. Prototype rigid eyes, teeth and jaw with localized soft deformations for cheeks, lips and lids. Derive offsets on the neutral mesh to preserve vertex correspondence. Compare with bone-only poses.
+- [ ] Start with independent brows, lids, squints, cheeks and mouth corners, plus jaw opening. Add constrained gaze per eye, small glances and staggered blinks. Test a sideways smile, concern and delight at actual viewing distances.
+- [ ] Compose character resting expression, mood, speech, gaze, blink and authored clip controls in that order. Define additive and override behavior per control. Let a clip replace only the channels it keys. Preview extremes and combinations in the editor. Map moods by rig.
+- [ ] Try a Supermarionation-inspired jaw driven by a smoothed amplitude envelope baked alongside audio. Start it with local voice playback, close on silence, and give the raptor its own range. Judge the rhythm and charm before investing in viseme tracks. Keep facial posing local, skip invisible faces, and resume at current playback time.
+
+### 4. Runtime parity and migration
+
+- [ ] Prototype skinned pieces, shared joints and animated shadow proxies early. Preserve identical positions, normals and weights on both copies of a connected cut. Remap influences only after separation. Cap exposed cuts. Check first-person arms, detachable pieces, corpses and shadows against the old renderer.
+- [ ] Cache by resolved content and generator version. Generate off the main thread on native and incrementally in the browser. Track join progress. Evaluate sending resolved builds against current pack transfer before changing the protocol. Test serialization and replay of corpse builds. Keep presentation data out of server simulation.
+- [ ] Benchmark **12 versus 12** with all 24 bodies visible, shared and distinct builds, accessories, shadows and extra corpses. Measure cold and warm joins, memory, draw calls, vertices, joints, CPU and GPU frame times including p99. Compare on the same map and camera with the current renderer. Establish budgets from measurements. Repeat on browser as the build permits.
+- [ ] Keep the old renderer selectable until visual review, parity tests and performance checks pass. Coordinate any format or protocol break with main before merging.
+
+Defer detailed dentistry, tongues, wrinkle maps, nictitating membranes, secondary soft motion, dual-quaternion skinning and a viseme timeline editor until a visible limitation warrants them.
