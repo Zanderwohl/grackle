@@ -1,6 +1,10 @@
 //! Cast studies. Reuse the View texture while both editing panes are inactive.
-use super::heads::{self, Draft, STUDIES, Study};
+use super::heads::{self, STUDIES, Study};
 use super::*;
+use super::{
+    bodies::{Body, Shape},
+    studies::{Draft, Parameters},
+};
 use crate::common::skeleton::{ik::ducked_pose, mesh::body_meshes, state::ClipLibrary};
 use crate::get;
 use bevy_egui::egui;
@@ -31,7 +35,10 @@ pub(super) struct Lineup {
     sculpt: bool,
     portrait: bool,
     loaded: bool,
-    drafts: [Draft; STUDIES.len()],
+    body: bool,
+    wardrobe: bool,
+    bodies: [Draft<Body>; 4],
+    drafts: [Draft<Study>; STUDIES.len()],
     dragging: Option<usize>,
     hats: bool,
     finish: Finish,
@@ -53,6 +60,9 @@ impl Default for Lineup {
             sculpt: false,
             portrait: false,
             loaded: false,
+            body: false,
+            wardrobe: true,
+            bodies: Body::PRESETS.map(Draft::new),
             drafts: STUDIES.map(Draft::new),
             dragging: None,
             hats: true,
@@ -74,6 +84,7 @@ impl Lineup {
     pub fn panel(&mut self, ui: &mut egui::Ui, texture: Option<egui::TextureId>) {
         use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
         if !self.loaded {
+            self.bodies = std::array::from_fn(Draft::load);
             self.drafts = std::array::from_fn(Draft::load);
             self.loaded = true;
         }
@@ -110,7 +121,15 @@ impl Lineup {
         });
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut self.hats, get!("character_editor.lineup.hats"));
-            ui.toggle_value(&mut self.sculpt, get!("character_editor.lineup.sculpt"));
+            ui.checkbox(&mut self.wardrobe, get!("character_editor.lineup.wardrobe"));
+            ui.toggle_value(
+                &mut self.sculpt,
+                get!("character_editor.lineup.heads_sculpt"),
+            );
+            ui.toggle_value(
+                &mut self.body,
+                get!("character_editor.lineup.bodies_sculpt"),
+            );
             let single = self.visible.iter().filter(|v| **v).count() == 1
                 && self.visible[..4].contains(&true);
             if !single {
@@ -171,7 +190,7 @@ impl Lineup {
             ui.weak(get!("character_editor.lineup.note"));
         });
         self.dragging = None;
-        if self.sculpt
+        if (self.sculpt || self.body)
             && self.visible.iter().filter(|v| **v).count() == 1
             && let Some(slot) = self.visible[..STUDIES.len()].iter().position(|v| *v)
         {
@@ -181,8 +200,12 @@ impl Lineup {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         ui.push_id(slot, |ui| {
-                            if self.drafts[slot].controls(ui, slot) {
+                            if self.sculpt && self.drafts[slot].controls(ui, slot) {
                                 self.dragging = Some(slot);
+                            }
+                            if self.body {
+                                ui.separator();
+                                ui.push_id("body", |ui| self.bodies[slot].controls(ui, slot));
                             }
                         });
                     });
@@ -218,7 +241,17 @@ struct Head {
     generated: Option<(Study, usize, Handle<Mesh>)>,
 }
 
+struct Section {
+    id: Entity,
+    slot: usize,
+    bone: usize,
+    original: Handle<Mesh>,
+    generated: Option<(Shape, Handle<Mesh>)>,
+}
+
 struct Scene {
+    sections: Vec<Section>,
+    body: bool,
     heads: Vec<Head>,
     sculpt: bool,
     camera: Entity,
@@ -297,6 +330,7 @@ impl Scene {
         let paints: Vec<_> = (0..8).map(|i| materials.add(paint(i, finish))).collect();
         let mut parts = Vec::new();
         let mut heads = Vec::new();
+        let mut sections = Vec::new();
         let mut add = |slot: usize, part: Part, mesh: Handle<Mesh>, color: usize| {
             let id = commands
                 .spawn((
@@ -320,7 +354,15 @@ impl Scene {
                     original.clone(),
                     if face { 7 } else { slot },
                 );
-                if face && name == "head" {
+                if slot < 4 && Body::PRESETS[slot].shape(rig, &rig.bones()[i]).is_some() {
+                    sections.push(Section {
+                        id,
+                        slot,
+                        bone: i,
+                        original,
+                        generated: None,
+                    });
+                } else if face && name == "head" {
                     heads.push(Head {
                         id,
                         slot,
@@ -419,6 +461,8 @@ impl Scene {
         }
         Self {
             camera,
+            sections,
+            body: false,
             heads,
             sculpt: false,
             rigs,
@@ -492,6 +536,36 @@ pub(super) fn draw(
             l.finish,
         )
     });
+    if l.body || scene.body {
+        for section in &mut scene.sections {
+            if !l.body {
+                commands
+                    .entity(section.id)
+                    .insert(Mesh3d(section.original.clone()));
+                continue;
+            }
+            let slot = section.slot;
+            let rig = &scene.rigs[slot];
+            let bone = &rig.bones()[section.bone];
+            let shape = l.bodies[slot]
+                .shown(slot)
+                .shape(rig, bone)
+                .expect("registered body section");
+            let changed = section
+                .generated
+                .as_ref()
+                .is_none_or(|(old, _)| *old != shape);
+            if changed {
+                section.generated = Some((shape, meshes.add(shape.mesh(bone.length))));
+            }
+            if changed || !scene.body {
+                commands
+                    .entity(section.id)
+                    .insert(Mesh3d(section.generated.as_ref().unwrap().1.clone()));
+            }
+        }
+        scene.body = l.body;
+    }
     for head in &mut scene.heads {
         if l.sculpt {
             let study = l.drafts[head.slot].shown(head.slot);
@@ -605,7 +679,10 @@ pub(super) fn draw(
             }));
     }
     for &(id, slot, ref part) in &scene.parts {
-        if !l.visible[slot] || (!l.hats && matches!(part, Part::Hat(..))) {
+        if !l.visible[slot]
+            || (!l.wardrobe && matches!(part, Part::Costume(..)))
+            || (!l.hats && matches!(part, Part::Hat(..)))
+        {
             commands.entity(id).insert(Visibility::Hidden);
             continue;
         }
@@ -734,6 +811,7 @@ mod tests {
             let mut l = world.resource_mut::<Lineup>();
             l.visible = [false, false, false, false, false, true];
             l.sculpt = true;
+            l.body = true;
             l.finish = Finish::Ink;
             l.playing = true;
         }
@@ -790,6 +868,23 @@ mod tests {
             .unwrap();
         assert_eq!((updated.0, updated.1), (STUDIES[1], 36));
         world.resource_mut::<Lineup>().sculpt = false;
+        world.run_system_once(draw).unwrap();
+        for (id, mesh) in originals {
+            assert_eq!(world.get::<Mesh3d>(id).unwrap().0, mesh);
+        }
+        let sections = &world.resource::<Lineup>().scene.as_ref().unwrap().sections;
+        assert_eq!(sections.len(), 40);
+        let originals: Vec<_> = sections
+            .iter()
+            .map(|s| {
+                assert_eq!(
+                    world.get::<Mesh3d>(s.id).unwrap().0,
+                    s.generated.as_ref().unwrap().1
+                );
+                (s.id, s.original.clone())
+            })
+            .collect();
+        world.resource_mut::<Lineup>().body = false;
         world.run_system_once(draw).unwrap();
         for (id, mesh) in originals {
             assert_eq!(world.get::<Mesh3d>(id).unwrap().0, mesh);
