@@ -12,7 +12,7 @@ A useful review question is “What was this person doing a second ago?” Give 
 
 ## First lineup
 
-The four archetypes are the brief. The particular garments, gestures and builds below are studies to try. They imply no gameplay classes or abilities.
+Keep all six characters together in the default lineup, including the raptor and clockwork spider from the first blockout. The particular garments, gestures and builds below are studies to try. They imply no gameplay classes or abilities.
 
 | Archetype | Black silhouette and clothing | Resting face and motion |
 | --- | --- | --- |
@@ -20,8 +20,10 @@ The four archetypes are the brief. The particular garments, gestures and builds 
 | Society lady in the tradition of Dolly Levi or Mrs. Astor | Small upright bodice over a great bell of skirt, high collar, gloves and an upward spray of hat trim. Try a bustle in profile. | Chin lifted, amused eyes, one brow poised. Small quick steps under a steady torso. She turns her head to acknowledge someone before turning the skirt. |
 | Duplicitous businessman | Pear-shaped waistcoat below narrow shoulders, long divided coat tails, stiff collar and vertical hat. Try an immaculate light shirt wedge framed by dark lapels. | An obliging smile on one side, eyes already looking elsewhere. Leans in with an open palm, then checks his cuff as he withdraws. |
 | Traveling circus performer | Try a strong acrobat with a cropped bolero, high sash, huge sleeves above tight forearms and narrow ankles. Keep the crown bare for contrast. | Expectant raised brows, lips pressed together before a flourish. Springy landings followed by a conspicuously still finish. |
+| Raptor | Balance a long jaw against a sweeping tail. Leave a clear gap between the tucked forearms and the digitigrade legs. Try a team-colored shoulder mantle. | Tilts its head to inspect something with one side-set eye. The head stops first and the tail settles last. |
+| Clockwork spider | A glass globe with visible clockwork inside. Eight articulated legs rise from the top, arch outward around the globe and descend to the ground. Leave air between the glass and the legs. Try team enamel on the crown and joints. | A small escapement ticks at rest. The spider lifts one foot and pauses as if testing the floor, then scurries away while the globe stays nearly level. |
 
-Draw front, three-quarter, profile and back at a shared ground line and camera scale. Try the same lineup without hats. If two bodies become interchangeable, revisit their mass distribution, posture and clothing. Check skirt clearance in a crouch, coat tails at a sprint and brim shadows over the eyes. Keep the raptor as an additional engineering test for nonhuman anatomy.
+Draw front, three-quarter, profile and back at a shared ground line and camera scale. Try the same lineup without hats. If two bodies become interchangeable, revisit their mass distribution, posture and clothing. Check skirt clearance in a crouch, coat tails at a sprint and brim shadows over the eyes. Check that the spider’s globe reads in silhouette and that reflections leave the moving gears visible in the shaded view.
 
 ## Color and lighting study
 
@@ -34,9 +36,9 @@ Prototype a TF2-style cheated backlight in the character material. Use the view 
 - [ ] Reuse the existing View and Silhouette previews. Start with several current builds side by side, a common floor, synchronized orbit, one scale and a shared animation clock. Keep individual body heights visible.
 - [ ] Add pause, scrub, fixed angles and distance presets using gameplay projection. Compare synchronized poses and independent idles. Allow a single design to appear twice for before/after comparisons.
 - [ ] Add clay, flat color, black silhouette, team colors and final shading. Include lighting presets, rim toggle, expression picker and a way to hide accessories.
-- [ ] Block out the four studies with the simplest available geometry. Capture them together at portrait and play distances. Ask viewers to identify occupations without labels, then teams while moving. Record confusions and revise.
+- [ ] Block out all six studies with the simplest available geometry. Capture them together at portrait and play distances. Ask viewers to identify the four occupations and both creatures without labels, then teams while moving. Record confusions and revise.
 
-Review the stills before committing to the generator. A successful first pass gives us four characters we would put on the main menu.
+Review the stills before committing to the generator. A successful first pass gives us six characters we would put on the main menu.
 
 ## Replacement sequence
 
@@ -52,7 +54,14 @@ Review the stills before committing to the generator. A successful first pass gi
 
 - [ ] Derive initial weights from volumes. Visualize and correct them locally. Test armpits, bent elbows, shoulders, hips, hands, neck and jaw. Add forearm and neck twist where needed.
 - [ ] Add character-specific resting posture, breathing, stride, arm swing, gaze timing, turns, landings and idle gestures through existing [animation layers](rigs.md). Keep foot contact, movement speed and gameplay aim consistent. Compare two personalities on one build.
-- [ ] Exercise the raptor's digitigrade legs, lateral eyes, tail and long jaw alongside the four humans.
+- [ ] Exercise the raptor's digitigrade legs, lateral eyes, tail and long jaw alongside the rest of the cast.
+
+#### Clockwork spider IK and animation tests
+
+- [ ] Define eight independently timed leg chains in rig data. Draw each chain’s root, bend directions, joint limits, foot target and actual contact in the editor. Scrub a full stride from above and in profile. Check that the upper links keep their outward arch and clear the glass.
+- [ ] Start with two alternating groups of four feet. Try a slow ripple gait with the same rig. Turn in place, reverse mid-stride, cross a step and stop on a slope. Check planted feet for sliding, neighboring legs for crossings and joints for sudden flips.
+- [ ] Move a target beyond reach. Show the residual distance and test a recovery step without stretching rigid links or snapping the globe to the target.
+- [ ] Layer the ticking mechanism, body tilt and exploratory foot lift over locomotion. Interrupt the idle with a run and check that the raised foot rejoins the gait without disturbing planted feet. Keep the clock running through the transition.
 
 ### 3. Faces and speech
 
