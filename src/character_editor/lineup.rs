@@ -1,4 +1,5 @@
-//! Read-only cast studies. Reuse the View texture while both editing panes are inactive.
+//! Session-local cast studies. Reuse the View texture while both editing panes are inactive.
+use super::heads::{self, Draft, STUDIES, Study};
 use super::*;
 use crate::common::skeleton::{ik::ducked_pose, mesh::body_meshes, state::ClipLibrary};
 use crate::get;
@@ -29,6 +30,9 @@ pub(super) struct Lineup {
     pub open: bool,
     sculpt: bool,
     portrait: bool,
+    drafts: [Draft; STUDIES.len()],
+    dragging: Option<usize>,
+    hats: bool,
     finish: Finish,
     visible: [bool; COUNT],
     yaw: f32,
@@ -47,6 +51,9 @@ impl Default for Lineup {
             open: false,
             sculpt: false,
             portrait: false,
+            drafts: STUDIES.map(Draft::new),
+            dragging: None,
+            hats: true,
             finish: default(),
             visible: [true; COUNT],
             yaw: 0.,
@@ -96,6 +103,7 @@ impl Lineup {
             }
         });
         ui.horizontal_wrapped(|ui| {
+            ui.checkbox(&mut self.hats, get!("character_editor.lineup.hats"));
             ui.toggle_value(&mut self.sculpt, get!("character_editor.lineup.sculpt"));
             let single = self.visible.iter().filter(|v| **v).count() == 1
                 && self.visible[..4].contains(&true);
@@ -156,6 +164,24 @@ impl Lineup {
             }
             ui.weak(get!("character_editor.lineup.note"));
         });
+        self.dragging = None;
+        if self.sculpt
+            && self.visible.iter().filter(|v| **v).count() == 1
+            && let Some(slot) = self.visible[..STUDIES.len()].iter().position(|v| *v)
+        {
+            egui::Panel::right("head_study")
+                .resizable(true)
+                .default_size(225.)
+                .show(ui, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        ui.push_id(slot, |ui| {
+                            if self.drafts[slot].controls(ui, slot) {
+                                self.dragging = Some(slot);
+                            }
+                        });
+                    });
+                });
+        }
         let rect = ui.available_rect_before_wrap();
         self.pixels = (Vec2::new(rect.width(), rect.height()) * ui.ctx().pixels_per_point())
             .max(Vec2::ONE)
@@ -183,7 +209,7 @@ struct Head {
     slot: usize,
     bone: usize,
     original: Handle<Mesh>,
-    generated: Option<Handle<Mesh>>,
+    generated: Option<(Study, usize, Handle<Mesh>)>,
 }
 
 struct Scene {
@@ -200,6 +226,7 @@ enum Part {
     Bone(usize),
     Globe,
     Gear(Transform),
+    Hat(usize, Transform),
     Costume(usize, Transform),
     Link(usize, usize),
 }
@@ -309,13 +336,13 @@ impl Scene {
                 let y = rig.bones()[i].length * 0.84;
                 add(
                     slot,
-                    Part::Costume(i, Transform::from_xyz(0., y, 0.)),
+                    Part::Hat(i, Transform::from_xyz(0., y, 0.)),
                     meshes.add(Cylinder::new(brim, 0.024)),
                     slot,
                 );
                 add(
                     slot,
-                    Part::Costume(i, Transform::from_xyz(0., y + height * 0.5, 0.)),
+                    Part::Hat(i, Transform::from_xyz(0., y + height * 0.5, 0.)),
                     meshes.add(Cylinder::new(crown, height)),
                     slot,
                 );
@@ -459,20 +486,39 @@ pub(super) fn draw(
             l.finish,
         )
     });
-    if scene.sculpt != l.sculpt {
-        for head in &mut scene.heads {
-            let handle = if l.sculpt {
-                let bone = &scene.rigs[head.slot].bones()[head.bone];
-                head.generated
-                    .get_or_insert_with(|| meshes.add(super::heads::generate(head.slot, bone)))
-                    .clone()
+    for head in &mut scene.heads {
+        if l.sculpt {
+            let study = l.drafts[head.slot].shown(head.slot);
+            // Use a coarser grid while dragging. Rebuild once at full detail on release.
+            let cells = if l.dragging == Some(head.slot) {
+                24
             } else {
-                head.original.clone()
+                36
             };
-            commands.entity(head.id).insert(Mesh3d(handle));
+            let unchanged = head
+                .generated
+                .as_ref()
+                .is_some_and(|(previous, n, _)| *previous == study && *n == cells);
+            if !unchanged {
+                let bone = &scene.rigs[head.slot].bones()[head.bone];
+                head.generated = Some((
+                    study,
+                    cells,
+                    meshes.add(heads::generate(study, bone, cells)),
+                ));
+            }
+            if !scene.sculpt || !unchanged {
+                commands
+                    .entity(head.id)
+                    .insert(Mesh3d(head.generated.as_ref().unwrap().2.clone()));
+            }
+        } else if scene.sculpt {
+            commands
+                .entity(head.id)
+                .insert(Mesh3d(head.original.clone()));
         }
-        scene.sculpt = l.sculpt;
     }
+    scene.sculpt = l.sculpt;
     if l.finish != scene.finish {
         for (i, h) in scene.paints.iter().enumerate() {
             *materials.get_mut(h).unwrap() = paint(i, l.finish);
@@ -553,7 +599,7 @@ pub(super) fn draw(
             }));
     }
     for &(id, slot, ref part) in &scene.parts {
-        if !l.visible[slot] {
+        if !l.visible[slot] || (!l.hats && matches!(part, Part::Hat(..))) {
             commands.entity(id).insert(Visibility::Hidden);
             continue;
         }
@@ -567,7 +613,7 @@ pub(super) fn draw(
                 Transform::from_translation(b.head).with_rotation(b.rotation)
             }
             Part::Globe => Transform::from_xyz(0., 0.8, 0.),
-            Part::Costume(i, offset) => {
+            Part::Hat(i, offset) | Part::Costume(i, offset) => {
                 let b = &bones[slot][i];
                 Transform::from_translation(b.head)
                     .with_rotation(b.rotation)
@@ -603,7 +649,7 @@ mod tests {
             let rig = builds.rig_for(class);
             let i = rig.index_of("head").unwrap();
             let head = rig.posed_bone(&Pose::rest(), &Transform::IDENTITY, i);
-            let mesh = super::super::heads::generate(slot, &rig.bones()[i]);
+            let mesh = heads::generate(STUDIES[slot], &rig.bones()[i], 36);
             let Some(VertexAttributeValues::Float32x3(points)) =
                 mesh.attribute(Mesh::ATTRIBUTE_POSITION)
             else {
@@ -709,11 +755,34 @@ mod tests {
             .map(|h| {
                 assert_eq!(
                     world.get::<Mesh3d>(h.id).unwrap().0,
-                    *h.generated.as_ref().unwrap()
+                    h.generated.as_ref().unwrap().2
                 );
                 (h.id, h.original.clone())
             })
             .collect();
+        let initial: Vec<_> = heads
+            .iter()
+            .map(|h| h.generated.as_ref().unwrap().2.clone())
+            .collect();
+        {
+            let mut lineup = world.resource_mut::<Lineup>();
+            lineup.drafts[0].value = STUDIES[1];
+            lineup.dragging = Some(0);
+        }
+        world.run_system_once(draw).unwrap();
+        let current = &world.resource::<Lineup>().scene.as_ref().unwrap().heads;
+        for (head, old) in current.iter().zip(initial) {
+            let (_, cells, new) = head.generated.as_ref().unwrap();
+            assert_eq!(old == *new, head.slot != 0);
+            assert_eq!(*cells, if head.slot == 0 { 24 } else { 36 });
+        }
+        world.resource_mut::<Lineup>().dragging = None;
+        world.run_system_once(draw).unwrap();
+        let updated = world.resource::<Lineup>().scene.as_ref().unwrap().heads[0]
+            .generated
+            .as_ref()
+            .unwrap();
+        assert_eq!((updated.0, updated.1), (STUDIES[1], 36));
         world.resource_mut::<Lineup>().sculpt = false;
         world.run_system_once(draw).unwrap();
         for (id, mesh) in originals {
