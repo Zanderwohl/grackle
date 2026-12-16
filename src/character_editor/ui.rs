@@ -315,6 +315,7 @@ fn panels(
     mut contexts: EguiContexts,
     mut editor: ResMut<CharacterEditor>,
     mut panels: ResMut<CharacterPanels>,
+    mut lineup: ResMut<super::lineup::Lineup>,
     mut orbit: ResMut<Orbit>,
     mut rects: ResMut<ViewRects>,
     studio: Res<Studio>,
@@ -369,6 +370,7 @@ fn panels(
             edit_menu(ui, available, &mut edit);
             mode_menu(ui, AppMode::Character, role.as_deref(), &mut mode);
             ui.separator();
+            ui.toggle_value(&mut lineup.open, get!("character_editor.lineup.title"));
             let star = if unsaved { "*" } else { "" };
             ui.label(format!("{} · {}{star}", editor.class.name(), editor.build.rig));
             if let Some(why) = &editor.save_error {
@@ -380,48 +382,55 @@ fn panels(
     name_question(&ctx, &mut panels.naming, &mut editor, &assets);
     editor.editing_parts = false;
     editor.editing_rig = false;
-    // Until the body is stood up, on the frame the mode opens.
-    let drafted;
-    let skeleton = match bodies.single() {
-        Ok(skeleton) => skeleton,
-        Err(_) => {
-            drafted = editor.skeleton(&builds);
-            &drafted
-        }
-    };
-    let mut tabs = Tabs {
-        report: studio.drop_report(),
-        editor: &mut editor,
-        builds: &builds,
-        clips: &clips,
-        catalog: catalog.as_deref(),
-        model: &model,
-        skeleton,
-    };
-    let CharacterPanels { left, right, .. } = &mut *panels;
-    let dock_frame = crate::common::dock::dock_panel_frame(window_ui.style());
-    egui::Panel::left("character_left").resizable(true).default_size(260.0).frame(dock_frame).show(&mut window_ui, |ui| {
-        DockArea::new(left)
-            .id(Id::new("egui_dock::DockArea::character_left"))
-            .show_close_buttons(false)
-            .show_leaf_close_all_buttons(false)
-            .show_leaf_collapse_buttons(false)
-            .draggable_tabs(false)
-            .show_inside(ui, &mut tabs);
-    });
-    egui::Panel::right("character_right").resizable(true).default_size(320.0).frame(dock_frame).show(&mut window_ui, |ui| {
-        DockArea::new(right)
-            .id(Id::new("egui_dock::DockArea::character_right"))
-            .show_close_buttons(false)
-            .show_leaf_close_all_buttons(false)
-            .show_leaf_collapse_buttons(false)
-            .draggable_tabs(false)
-            .show_inside(ui, &mut tabs);
-    });
+    if lineup.open {
+        rects.rects = [None; 2];
+        editor.pointer = super::bones::ViewPointer::default();
+        lineup.panel(&mut window_ui, textures[0]);
+    } else {
+        // Until the body is stood up, on the frame the mode opens.
+        let drafted;
+        let skeleton = match bodies.single() {
+            Ok(skeleton) => skeleton,
+            Err(_) => {
+                drafted = editor.skeleton(&builds);
+                &drafted
+            }
+        };
+        let mut tabs = Tabs {
+            report: studio.drop_report(),
+            editor: &mut editor,
+            builds: &builds,
+            clips: &clips,
+            catalog: catalog.as_deref(),
+            model: &model,
+            skeleton,
+        };
+        let CharacterPanels { left, right, .. } = &mut *panels;
+        let dock_frame = crate::common::dock::dock_panel_frame(window_ui.style());
+        egui::Panel::left("character_left").resizable(true).default_size(260.0).frame(dock_frame).show(&mut window_ui, |ui| {
+            DockArea::new(left)
+                .id(Id::new("egui_dock::DockArea::character_left"))
+                .show_close_buttons(false)
+                .show_leaf_close_all_buttons(false)
+                .show_leaf_collapse_buttons(false)
+                .draggable_tabs(false)
+                .show_inside(ui, &mut tabs);
+        });
+        egui::Panel::right("character_right").resizable(true).default_size(320.0).frame(dock_frame).show(&mut window_ui, |ui| {
+            DockArea::new(right)
+                .id(Id::new("egui_dock::DockArea::character_right"))
+                .show_close_buttons(false)
+                .show_leaf_close_all_buttons(false)
+                .show_leaf_collapse_buttons(false)
+                .draggable_tabs(false)
+                .show_inside(ui, &mut tabs);
+        });
 
-    let middle = window_ui.available_rect_before_wrap();
-    rects.pixels_per_point = ctx.pixels_per_point();
-    views(&mut window_ui, middle, &mut editor, &mut orbit, &mut rects, textures);
+        let middle = window_ui.available_rect_before_wrap();
+        rects.pixels_per_point = ctx.pixels_per_point();
+        views(&mut window_ui, middle, &mut editor, &mut orbit, &mut rects, textures);
+
+    }
 
     editor.checkpoint_when_idle(!ctx.egui_is_using_pointer() && !ctx.egui_wants_keyboard_input());
     handle_edit(edit, &mut editor);

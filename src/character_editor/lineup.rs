@@ -1,0 +1,618 @@
+//! Read-only cast studies. Reuse the View texture while both editing panes are inactive.
+use super::*;
+use crate::common::skeleton::{ik::ducked_pose, mesh::body_meshes, state::ClipLibrary};
+use crate::get;
+use bevy_egui::egui;
+use std::f32::consts::{PI, TAU};
+
+const STAND_INS: [Class; 5] = [
+    Class::Sniper,
+    Class::Medic,
+    Class::Spy,
+    Class::Heavy,
+    Class::Raptor,
+];
+const SPACING: f32 = 2.5;
+const COUNT: usize = STAND_INS.len() + 1;
+
+#[derive(Default, PartialEq, Clone, Copy)]
+enum Finish {
+    #[default]
+    Shaded,
+    Flat,
+    Clay,
+    Ink,
+}
+
+#[derive(Resource)]
+pub(super) struct Lineup {
+    pub open: bool,
+    finish: Finish,
+    visible: [bool; COUNT],
+    yaw: f32,
+    pitch: f32,
+    distance: Option<f32>,
+    pixels: UVec2,
+    playing: bool,
+    seconds: f32,
+    motion: AnimationState,
+    scene: Option<Scene>,
+}
+
+impl Default for Lineup {
+    fn default() -> Self {
+        Self {
+            open: false,
+            finish: default(),
+            visible: [true; COUNT],
+            yaw: 0.,
+            pitch: 0.06,
+            distance: None,
+            pixels: UVec2::ONE,
+            playing: true,
+            seconds: 0.,
+            motion: AnimationState::Idle,
+            scene: None,
+        }
+    }
+}
+
+impl Lineup {
+    pub fn panel(&mut self, ui: &mut egui::Ui, texture: Option<egui::TextureId>) {
+        use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(
+                &mut self.visible,
+                [true; COUNT],
+                get!("character_editor.lineup.all"),
+            );
+            for (i, name) in [
+                get!("character_editor.lineup.cowboy"),
+                get!("character_editor.lineup.lady"),
+                get!("character_editor.lineup.businessman"),
+                get!("character_editor.lineup.performer"),
+                Class::Raptor.name(),
+                get!("character_editor.lineup.spider"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let all = self.visible == [true; COUNT];
+                if ui.selectable_label(!all && self.visible[i], name).clicked() {
+                    if ui.input(|input| input.modifiers.shift) {
+                        self.visible[i] = !self.visible[i];
+                        if !self.visible.contains(&true) {
+                            self.visible.fill(true);
+                        }
+                    } else {
+                        self.visible.fill(false);
+                        self.visible[i] = true;
+                    }
+                }
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            for (mode, label) in [
+                (Finish::Shaded, get!("character_editor.lineup.shaded")),
+                (Finish::Flat, get!("character_editor.lineup.flat")),
+                (Finish::Clay, get!("character_editor.lineup.clay")),
+                (Finish::Ink, get!("character_editor.views.silhouette")),
+            ] {
+                ui.selectable_value(&mut self.finish, mode, label);
+            }
+            ui.separator();
+            for (angle, label) in [
+                (0., get!("character_editor.lineup.front")),
+                (FRAC_PI_4, "¾".into()),
+                (FRAC_PI_2, get!("character_editor.lineup.side")),
+                (PI, get!("character_editor.lineup.back")),
+            ] {
+                if ui.button(label).clicked() {
+                    self.yaw = angle;
+                    self.pitch = 0.;
+                }
+            }
+            ui.separator();
+            ui.selectable_value(
+                &mut self.distance,
+                None,
+                get!("character_editor.lineup.fit"),
+            );
+            for d in [5., 10., 20.] {
+                ui.selectable_value(&mut self.distance, Some(d), format!("{d} m"));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            for state in [
+                AnimationState::Idle,
+                AnimationState::RunForward,
+                AnimationState::Crouch,
+            ] {
+                ui.selectable_value(&mut self.motion, state, state.name());
+            }
+            ui.separator();
+            ui.toggle_value(&mut self.playing, get!("character_editor.lineup.play"));
+            if ui
+                .add(egui::Slider::new(&mut self.seconds, 0.0..=4.0).suffix(" s"))
+                .changed()
+            {
+                self.playing = false;
+            }
+            ui.weak(get!("character_editor.lineup.note"));
+        });
+        let rect = ui.available_rect_before_wrap();
+        self.pixels = (Vec2::new(rect.width(), rect.height()) * ui.ctx().pixels_per_point())
+            .max(Vec2::ONE)
+            .round()
+            .as_uvec2();
+        let response = ui.interact(rect, ui.id().with("cast"), egui::Sense::drag());
+        if response.dragged() {
+            let d = response.drag_delta();
+            self.yaw += d.x * 0.01;
+            self.pitch = (self.pitch + d.y * 0.01).clamp(-1.3, 1.3);
+        }
+        if let Some(id) = texture {
+            ui.painter().image(
+                id,
+                rect,
+                egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
+                egui::Color32::WHITE,
+            );
+        }
+    }
+}
+
+struct Scene {
+    camera: Entity,
+    rigs: Vec<Skeleton>,
+    parts: Vec<(Entity, usize, Part)>,
+    paints: Vec<Handle<StandardMaterial>>,
+    finish: Finish,
+}
+
+enum Part {
+    Bone(usize),
+    Globe,
+    Gear(Transform),
+    Costume(usize, Transform),
+    Link(usize, usize),
+}
+
+fn paint(index: usize, finish: Finish) -> StandardMaterial {
+    let colors = [
+        (170, 85, 48),
+        (43, 119, 123),
+        (70, 80, 110),
+        (185, 52, 43),
+        (105, 134, 75),
+        (185, 129, 48),
+        (139, 213, 238),
+        (236, 192, 140),
+    ];
+    let (r, g, b) = colors[index];
+    let glass = index == 6 && matches!(finish, Finish::Shaded | Finish::Flat);
+    let base_color = match finish {
+        Finish::Ink => Color::BLACK,
+        Finish::Clay => Color::srgb(0.7, 0.66, 0.6),
+        _ if glass => Color::srgba(0.35, 0.8, 0.95, 0.32),
+        _ => Color::srgb_u8(r, g, b),
+    };
+    StandardMaterial {
+        base_color,
+        unlit: matches!(finish, Finish::Ink | Finish::Flat),
+        alpha_mode: if glass {
+            AlphaMode::Blend
+        } else {
+            AlphaMode::Opaque
+        },
+        ..default()
+    }
+}
+
+impl Scene {
+    fn spawn(
+        commands: &mut Commands,
+        builds: &ClassBuilds,
+        image: Handle<Image>,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
+        finish: Finish,
+    ) -> Self {
+        let layer = RenderLayers::layer(render_layers::LINEUP);
+        let camera = commands
+            .spawn((
+                Camera3d::default(),
+                Camera {
+                    order: -45,
+                    ..default()
+                },
+                RenderTarget::Image(image.into()),
+                AmbientLight {
+                    brightness: AMBIENT,
+                    ..default()
+                },
+                layer.clone(),
+            ))
+            .id();
+        let rigs: Vec<_> = STAND_INS.map(|c| builds.rig_for(c)).into();
+        let paints: Vec<_> = (0..8).map(|i| materials.add(paint(i, finish))).collect();
+        let mut parts = Vec::new();
+        let mut add = |slot: usize, part: Part, mesh: Handle<Mesh>, color: usize| {
+            let id = commands
+                .spawn((
+                    Mesh3d(mesh),
+                    MeshMaterial3d(paints[color].clone()),
+                    layer.clone(),
+                ))
+                .id();
+            parts.push((id, slot, part));
+        };
+        for (slot, rig) in rigs.iter().enumerate() {
+            for (i, mesh) in body_meshes(rig).into_iter().enumerate() {
+                let name = rig.bones()[i].name;
+                let face =
+                    slot < 4 && (matches!(name, "head" | "neck") || name.starts_with("hand."));
+                add(
+                    slot,
+                    Part::Bone(i),
+                    meshes.add(mesh),
+                    if face { 7 } else { slot },
+                );
+            }
+        }
+        // Temporary costume masses follow the posed bones. They never enter a class build.
+        for (slot, brim, crown, height) in [
+            (0, 0.34, 0.16, 0.14),
+            (1, 0.28, 0.19, 0.09),
+            (2, 0.2, 0.145, 0.26),
+        ] {
+            let rig = &rigs[slot];
+            if let Some(i) = rig.index_of("head") {
+                let y = rig.bones()[i].length * 0.84;
+                add(
+                    slot,
+                    Part::Costume(i, Transform::from_xyz(0., y, 0.)),
+                    meshes.add(Cylinder::new(brim, 0.024)),
+                    slot,
+                );
+                add(
+                    slot,
+                    Part::Costume(i, Transform::from_xyz(0., y + height * 0.5, 0.)),
+                    meshes.add(Cylinder::new(crown, height)),
+                    slot,
+                );
+            }
+        }
+        if let Some(i) = rigs[1].index_of("pelvis") {
+            let height = rigs[1].anatomy().hip * 0.88;
+            add(
+                1,
+                Part::Costume(i, Transform::from_xyz(0., -height * 0.42, 0.)),
+                meshes.add(ConicalFrustum {
+                    radius_top: 0.19,
+                    radius_bottom: 0.52,
+                    height,
+                }),
+                1,
+            );
+        }
+        for arm in ["upper_arm.l", "upper_arm.r"] {
+            if let Some(i) = rigs[3].index_of(arm) {
+                add(
+                    3,
+                    Part::Costume(i, Transform::from_xyz(0., 0.12, 0.)),
+                    meshes.add(Sphere::new(0.205)),
+                    5,
+                );
+            }
+        }
+        let spider = STAND_INS.len();
+        add(spider, Part::Globe, meshes.add(Sphere::new(0.43)), 6);
+        let rim = Transform::from_rotation(Quat::from_rotation_x(PI * 0.5));
+        add(
+            spider,
+            Part::Gear(rim),
+            meshes.add(Torus::new(0.21, 0.27)),
+            5,
+        );
+        add(
+            spider,
+            Part::Gear(rim),
+            meshes.add(Cylinder::new(0.08, 0.18)),
+            5,
+        );
+        let spoke = meshes.add(Cuboid::new(0.033, 0.46, 0.045));
+        let tooth = meshes.add(Cuboid::new(0.055, 0.07, 0.055));
+        for i in 0..12 {
+            let turn = Quat::from_rotation_z(i as f32 * TAU / 12.);
+            if i < 3 {
+                add(
+                    spider,
+                    Part::Gear(Transform::from_rotation(turn * turn)),
+                    spoke.clone(),
+                    5,
+                );
+            }
+            add(
+                spider,
+                Part::Gear(Transform::from_translation(turn * Vec3::Y * 0.28).with_rotation(turn)),
+                tooth.clone(),
+                5,
+            );
+        }
+        let rod = meshes.add(Cylinder::new(0.035, 1.));
+        for leg in 0..8 {
+            for link in 0..3 {
+                add(spider, Part::Link(leg, link), rod.clone(), 5);
+            }
+        }
+        Self {
+            camera,
+            rigs,
+            parts,
+            paints,
+            finish,
+        }
+    }
+    fn remove(self, commands: &mut Commands) {
+        commands.entity(self.camera).despawn();
+        for (entity, ..) in self.parts {
+            commands.entity(entity).despawn();
+        }
+    }
+}
+
+fn leg_points(leg: usize, phase: f32, running: bool) -> [Vec3; 4] {
+    let radial = Quat::from_rotation_y((leg as f32 + 0.5) * TAU / 8.) * Vec3::X;
+    let step = phase + PI * (leg % 2) as f32;
+    let lift = step.sin().max(0.) * if running { 0.18 } else { 0. };
+    [
+        Vec3::Y * 1.18 + radial * 0.16,
+        Vec3::Y * 1.48 + radial * 0.5,
+        Vec3::Y * (0.9 + lift) + radial * 0.86,
+        Vec3::Y * lift + radial * 1.04 + Vec3::Z * if running { 0.16 * step.cos() } else { 0. },
+    ]
+}
+
+pub(super) fn close(mut commands: Commands, mut lineup: ResMut<Lineup>) {
+    if let Some(scene) = lineup.scene.take() {
+        scene.remove(&mut commands);
+    }
+    lineup.open = false;
+}
+
+pub(super) fn draw(
+    mut commands: Commands,
+    mut lineup: ResMut<Lineup>,
+    studio: Res<Studio>,
+    builds: Res<ClassBuilds>,
+    clips: Option<Res<ClipLibrary>>,
+    time: Res<Time>,
+    settings: Option<Res<crate::common::player_settings::PlayerSettings>>,
+    mut cameras: Query<(&mut Camera, &mut Projection)>,
+    mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let l = &mut *lineup;
+    if !l.open {
+        if let Some(scene) = l.scene.take() {
+            scene.remove(&mut commands);
+        }
+        return;
+    }
+    let Some(image) = studio.images[0].as_ref() else {
+        return;
+    };
+    let size = l.pixels;
+    if images.get(image).is_some_and(|i| i.size() != size) {
+        *images.get_mut(image).unwrap() =
+            Image::new_target_texture(size.x, size.y, TextureFormat::Rgba8UnormSrgb, None);
+    }
+    let scene = l.scene.get_or_insert_with(|| {
+        Scene::spawn(
+            &mut commands,
+            &builds,
+            image.clone(),
+            &mut meshes,
+            &mut materials,
+            l.finish,
+        )
+    });
+    if l.finish != scene.finish {
+        for (i, h) in scene.paints.iter().enumerate() {
+            *materials.get_mut(h).unwrap() = paint(i, l.finish);
+        }
+        scene.finish = l.finish;
+    }
+    if l.playing {
+        l.seconds = (l.seconds + time.delta_secs()) % 4.;
+    }
+    let running = l.motion == AnimationState::RunForward;
+    let inputs = PoseInputs {
+        seconds: l.seconds,
+        stride: (l.seconds * 2.).fract(),
+        travel: if running { Vec2::Y } else { Vec2::ZERO },
+        speed: if running { 6. } else { 0. },
+        ..default()
+    };
+    let bones: Vec<_> = scene
+        .rigs
+        .iter()
+        .map(|rig| {
+            let pose = ducked_pose(
+                rig,
+                l.motion,
+                &inputs,
+                &Transform::IDENTITY,
+                clips.as_deref(),
+                None,
+            );
+            rig.posed_bones(&pose, &Transform::IDENTITY)
+        })
+        .collect();
+    let count = l.visible.iter().filter(|v| **v).count();
+    let width = count as f32 * SPACING;
+    let aspect = size.x as f32 / size.y as f32;
+    let fov = if l.distance.is_some() {
+        crate::game::player::our_field_of_view(settings.as_deref())
+    } else {
+        FOV
+    };
+    let distance = l
+        .distance
+        .unwrap_or(1.3 + 0.5 * (width / aspect).max(2.5) / (fov * 0.5).tan());
+    let pivot = STUDIO + Vec3::Y;
+    let eye = pivot + Quat::from_rotation_x(l.pitch) * Vec3::NEG_Z * distance;
+    let background = if l.finish == Finish::Ink {
+        Color::srgb(0.88, 0.87, 0.84)
+    } else {
+        VIEW_BACKGROUND
+    };
+    commands
+        .entity(scene.camera)
+        .insert(Transform::from_translation(eye).looking_at(pivot, Vec3::Y));
+    if let Ok((mut camera, mut projection)) = cameras.get_mut(scene.camera) {
+        camera.clear_color = ClearColorConfig::Custom(background);
+        if let Projection::Perspective(p) = &mut *projection {
+            p.fov = fov;
+        }
+    } else {
+        commands
+            .entity(scene.camera)
+            .insert(Projection::Perspective(PerspectiveProjection {
+                fov,
+                ..default()
+            }));
+    }
+    for &(id, slot, ref part) in &scene.parts {
+        if !l.visible[slot] {
+            commands.entity(id).insert(Visibility::Hidden);
+            continue;
+        }
+        let column = l.visible[..slot].iter().filter(|v| **v).count();
+        let x = ((count - 1) as f32 * 0.5 - column as f32) * SPACING;
+        let root = Transform::from_translation(STUDIO + Vec3::X * x)
+            .with_rotation(Quat::from_rotation_y(l.yaw));
+        let local = match *part {
+            Part::Bone(i) => {
+                let b = &bones[slot][i];
+                Transform::from_translation(b.head).with_rotation(b.rotation)
+            }
+            Part::Globe => Transform::from_xyz(0., 0.8, 0.),
+            Part::Costume(i, offset) => {
+                let b = &bones[slot][i];
+                Transform::from_translation(b.head)
+                    .with_rotation(b.rotation)
+                    .mul_transform(offset)
+            }
+            Part::Gear(offset) => Transform::from_xyz(0., 0.8, 0.)
+                .with_rotation(Quat::from_rotation_z(l.seconds * PI))
+                .mul_transform(offset),
+            Part::Link(leg, i) => {
+                let p = leg_points(leg, inputs.stride * TAU, running);
+                let delta = p[i + 1] - p[i];
+                Transform::from_translation(p[i] + 0.5 * delta)
+                    .with_rotation(Quat::from_rotation_arc(Vec3::Y, delta.normalize()))
+                    .with_scale(Vec3::new(1., delta.length(), 1.))
+            }
+        };
+        commands
+            .entity(id)
+            .insert((Visibility::Inherited, root.mul_transform(local)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::ecs::system::RunSystemOnce;
+
+    #[test]
+    fn spider_alternates_support_without_crossing_the_floor() {
+        for tick in 0..64 {
+            let phase = tick as f32 * TAU / 64.;
+            let mut planted = 0;
+            for leg in 0..8 {
+                let p = leg_points(leg, phase, true);
+                assert!(p[1].y > p[0].y && p[2].y < p[1].y);
+                assert!(p[3].y >= 0.);
+                if p[3].y < 1e-5 {
+                    planted += 1;
+                }
+                for pair in p.windows(2) {
+                    assert!(pair[0].distance(pair[1]) > 0.1);
+                }
+            }
+            assert!(planted >= 4);
+        }
+    }
+
+    #[test]
+    fn paused_lineup_can_isolate_a_study_and_release_the_view() {
+        let mut world = World::new();
+        let mut images = Assets::<Image>::default();
+        let mut studio = Studio::default();
+        studio.images[0] = Some(images.add(Image::new_target_texture(
+            64,
+            64,
+            TextureFormat::Rgba8UnormSrgb,
+            None,
+        )));
+        world.insert_resource(images);
+        world.insert_resource(studio);
+        world.init_resource::<Assets<Mesh>>();
+        world.init_resource::<Assets<StandardMaterial>>();
+        world.insert_resource(ClassBuilds::shipped());
+        let mut time = Time::<()>::default();
+        time.advance_by(std::time::Duration::from_millis(100));
+        world.insert_resource(time);
+        world.insert_resource(Lineup {
+            open: true,
+            playing: false,
+            seconds: 0.25,
+            motion: AnimationState::RunForward,
+            ..default()
+        });
+        world.run_system_once(draw).unwrap();
+        let l = world.resource::<Lineup>();
+        assert_eq!(l.seconds, 0.25);
+        let scene = l.scene.as_ref().unwrap();
+        let camera = scene.camera;
+        let parts: Vec<_> = scene
+            .parts
+            .iter()
+            .map(|(id, slot, _)| (*id, *slot))
+            .collect();
+        for slot in 0..6 {
+            assert!(parts.iter().any(|(_, s)| *s == slot));
+        }
+        {
+            let mut l = world.resource_mut::<Lineup>();
+            l.visible = [false, false, false, false, false, true];
+            l.finish = Finish::Ink;
+            l.playing = true;
+        }
+        world.run_system_once(draw).unwrap();
+        assert!(world.resource::<Lineup>().seconds > 0.25);
+        for &(id, slot) in &parts {
+            assert_eq!(
+                *world.get::<Visibility>(id).unwrap() == Visibility::Hidden,
+                slot != 5
+            );
+            assert!(world.get::<Transform>(id).unwrap().translation.is_finite());
+        }
+        world.resource_mut::<Lineup>().visible[0] = true;
+        world.run_system_once(draw).unwrap();
+        for &(id, slot) in &parts {
+            assert_eq!(
+                *world.get::<Visibility>(id).unwrap() == Visibility::Hidden,
+                slot != 0 && slot != 5
+            );
+        }
+        world.resource_mut::<Lineup>().open = false;
+        world.run_system_once(draw).unwrap();
+        assert!(world.get_entity(camera).is_err());
+        assert!(parts.iter().all(|(id, _)| world.get_entity(*id).is_err()));
+    }
+}

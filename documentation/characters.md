@@ -33,7 +33,13 @@ Prototype a TF2-style cheated backlight in the character material. Use the view 
 
 ## First implementation milestone — lineup in the character editor
 
-- [ ] Reuse the existing View and Silhouette previews. Start with several current builds side by side, a common floor, synchronized orbit, one scale and a shared animation clock. Keep individual body heights visible.
+- [x] Compare six stand-ins at one scale with a shared ground plane, rotation and clock. The lineup uses a separate camera on the View texture and leaves the editing panes intact.
+
+Run `cargo run -- --character` and toggle **Lineup**. Click a name to isolate it and Shift-click more names to compare. Drag the preview to rotate or choose a fixed angle. Fit frames the selected group. The meter presets use the player's vertical field of view, so the nearest view can crop a wide group. Scrubbing pauses the four-second loop. Toggle Lineup again to resume editing.
+
+The cowboy, society lady, businessman and performer use the Sniper, Medic, Spy and Heavy builds with temporary costume shapes. The raptor uses its own rig. The spider's animated rods and wheel are a motion study. Its links change length, its feet slide and it has no IK yet. This preview reads loaded builds, excluding unsaved edits and prop models.
+
+Remaining work
 - [ ] Add pause, scrub, fixed angles and distance presets using gameplay projection. Compare synchronized poses and independent idles. Allow a single design to appear twice for before/after comparisons.
 - [ ] Add clay, flat color, black silhouette, team colors and final shading. Include lighting presets, rim toggle, expression picker and a way to hide accessories.
 - [ ] Block out all six studies with the simplest available geometry. Capture them together at portrait and play distances. Ask viewers to identify the four occupations and both creatures without labels, then teams while moving. Record confusions and revise.

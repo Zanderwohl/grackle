@@ -5,6 +5,7 @@
 //! The game's animation clock and gait run only in a round, so [`pose_the_body`] and
 //! [`walk_in_place`] drive this body themselves, before the game's pose chain.
 
+mod lineup;
 pub mod bones;
 pub mod constraints;
 pub mod model;
@@ -849,7 +850,7 @@ fn open_the_studio(
     }
 
     let layer = RenderLayers::layer(render_layers::CHARACTER);
-    let lit = RenderLayers::from_layers(&[render_layers::CHARACTER, render_layers::CHARACTER_VIEW]);
+    let lit = RenderLayers::from_layers(&[render_layers::CHARACTER, render_layers::CHARACTER_VIEW, render_layers::LINEUP]);
     let facing = Orbit::default().rotation();
     for (toward, lux) in LIGHTS {
         let light = commands
@@ -1355,6 +1356,9 @@ impl Plugin for CharacterEditorPlugin {
         // Over the body, which the boxes surround.
         gizmos.depth_bias = -1.0;
         app.init_resource::<CharacterEditor>()
+            .init_resource::<lineup::Lineup>()
+            .add_systems(OnExit(AppMode::Character), lineup::close)
+            .add_systems(Update, lineup::draw.run_if(in_state(AppMode::Character)))
             .init_resource::<Orbit>()
             .init_resource::<ViewRects>()
             .init_resource::<Studio>()

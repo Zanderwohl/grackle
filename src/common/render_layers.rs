@@ -84,6 +84,9 @@ pub const SKY_GATHER: usize = 24;
 /// [`crate::game::sun_map`].
 pub const SUN_MAP_FINE: usize = 25;
 
+/// The character lineup preview.
+pub const LINEUP: usize = 26;
+
 /// The editor's 2D shape painter and the egui camera.
 pub const PAINTER: usize = 31;
 
@@ -118,7 +121,7 @@ mod tests {
     #[test]
     fn no_two_features_share_a_layer() {
         let viewports = VIEWPORT_FIRST..VIEWPORT_FIRST + crate::editor::viewport_gizmos::VIEWPORTS as usize;
-        let all: Vec<usize> = [WORLD, VIEWMODEL, EDITOR_ONLY, THUMBNAIL, GIZMOS, WARM_UP, INSIDE_HEAD, PORTRAIT, HUD_PORTRAIT, CHARACTER, CHARACTER_VIEW, PAINTER]
+        let all: Vec<usize> = [WORLD, VIEWMODEL, EDITOR_ONLY, THUMBNAIL, GIZMOS, WARM_UP, INSIDE_HEAD, PORTRAIT, HUD_PORTRAIT, CHARACTER, CHARACTER_VIEW, LINEUP, PAINTER]
             .into_iter()
             .chain(viewports)
             .collect();
