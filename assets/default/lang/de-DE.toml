@@ -193,6 +193,9 @@ name = "Name"
 field_of_view = "Sichtfeld"
 continue = "Weiter"
 
+[settings.graphics]
+live_reflections = "Echtzeitreflexionen in der Ego-Perspektive"
+
 [settings.general]
 accessibility = "Barrierefreiheit"
 crouch_toggle = "Ducken umschalten"

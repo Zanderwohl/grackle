@@ -458,6 +458,8 @@ impl SettingsWindow {
     }
 
     fn graphics(&mut self, ui: &mut Ui) {
+        ui.checkbox(&mut self.draft.live_reflections, get!("settings.graphics.live_reflections"));
+        ui.add_space(10.0);
         ui.heading(get!("settings.graphics.debris"));
         ui.add_space(5.0);
         let Some(player) = &mut self.player_draft else { return };

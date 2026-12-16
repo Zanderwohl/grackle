@@ -35,6 +35,8 @@ pub struct Settings {
     pub trackpad_speed: u32,
     /// Leave out the walls the BSP bake says no line from the view reaches.
     pub use_bsp_culling: bool,
+    /// Capture the surroundings for reflections on first-person models.
+    pub live_reflections: bool,
 }
 
 impl Default for Settings {
@@ -48,6 +50,7 @@ impl Default for Settings {
             wheel_speed: DEFAULT_SCROLL_SPEED,
             trackpad_speed: DEFAULT_SCROLL_SPEED,
             use_bsp_culling: true,
+            live_reflections: true,
         }
     }
 }
@@ -140,6 +143,7 @@ mod tests {
             wheel_speed: 150,
             trackpad_speed: 50,
             use_bsp_culling: false,
+            live_reflections: false,
         };
         let text = toml::to_string_pretty(&settings).unwrap();
         assert_eq!(toml::from_str::<Settings>(&text).unwrap(), settings);

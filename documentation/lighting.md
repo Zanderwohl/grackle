@@ -245,6 +245,21 @@ Trilinear filtering across a wall mixes the two rooms' light. Samples inside
 solid are filled from their air neighbors before upload, and the lattice may go
 to 1 m; check a bright room beside a dark one before choosing.
 
+## Live first-person reflections
+
+Settings → Graphics → **Live first-person reflections** defaults to on.
+Apply saves `live_reflections` in this machine's `assets/user/settings.toml`.
+Turning it off stops both capture and blending and removes the environment
+light from the first-person camera.
+
+[LiveReflectionPlugin](../src/game/live_reflection.rs) draws one 64×64 HDR
+cubemap face per frame from the eye. The faces stay aligned with the world
+as the player turns. Only the first-person camera samples this cubemap.
+The [compute shader](../src/game/live_reflection.wgsl) blends each face
+from its previous capture to its latest over six frames. After a camera
+restart, a change of body or an eye movement over 4 m in one frame, each
+face uses its first new capture immediately.
+
 ## Benchmark
 
 **Canyon** (`assets/user/blueprints/canyon.gmb`) is the map every stage is

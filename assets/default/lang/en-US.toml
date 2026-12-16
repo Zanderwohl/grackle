@@ -2661,6 +2661,7 @@ sighting_toggle = "Sighting toggle"
 reduce_particles = "Reduce particles"
 
 [settings.graphics]
+live_reflections = "Live first-person reflections"
 debris = "Debris decals"
 bullet_holes = "Bullet holes"
 blood = "Blood"
