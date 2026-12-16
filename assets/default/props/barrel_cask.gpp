@@ -1,0 +1,502 @@
+name_key = "prop.names.barrel_cask"
+archetype = "obstacle"
+next_id = 43
+
+[[features]]
+id = 0
+name = "Walnut"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.89, 0.64, 0.51]
+finish = { metallic = 0.0, roughness = 0.57, reflectance = 0.4 }
+texture = { name = "pine_brown", tile = 1.3, turns = { xy = 90, yz = 90, xz = 90 } }
+
+[[features]]
+id = 1
+name = "Blackened iron"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.244, 0.263, 0.269]
+finish = { metallic = 0.55, roughness = 0.39, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Quarter sawn oak"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.91, 0.59, 0.39]
+finish = { metallic = 0.0, roughness = 0.48, reflectance = 0.4 }
+texture = { name = "pine_honey", tile = 1.12 }
+
+[[features]]
+id = 3
+name = "Short oak staves section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.292, 0.0] }, { id = 1, at = [0.334, 0.0] }, { id = 2, at = [0.377, 0.146] }, { id = 3, at = [0.389, 0.266] }, { id = 4, at = [0.381, 0.392] }, { id = 5, at = [0.341, 0.56] }, { id = 6, at = [0.299, 0.56] }, { id = 7, at = [0.34, 0.392] }, { id = 8, at = [0.347, 0.266] }, { id = 9, at = [0.335, 0.146] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.313, 0.004], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 4
+name = "Short oak staves"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 3, regions = [20] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 5
+name = "Foot hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.338, 0.038] }, { id = 1, at = [0.359, 0.038] }, { id = 2, at = [0.384, 0.122] }, { id = 3, at = [0.363, 0.122] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.3485, 0.042], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 6
+name = "Foot hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 5, regions = [8] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 7
+name = "Shoulder hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.364, 0.426] }, { id = 1, at = [0.386, 0.426] }, { id = 2, at = [0.366, 0.51] }, { id = 3, at = [0.344, 0.51] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.375, 0.43], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 8
+name = "Shoulder hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 7, regions = [8] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 9
+name = "Bottom"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.323, height = 0.036 }
+placement = { origin = [0.0, 0.029, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 10
+name = "Recessed head"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.327, height = 0.036 }
+placement = { origin = [0.0, 0.513, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 0.96, 0.89] }
+
+[[features]]
+id = 11
+name = "Joint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.504123, 0.003, 0.005] }
+placement = { origin = [0.0, 0.531, -0.177], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [0.44, 0.38, 0.32] }
+
+[[features]]
+id = 12
+name = "Joint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.604592, 0.003, 0.005] }
+placement = { origin = [0.0, 0.531, -0.059], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [0.44, 0.38, 0.32] }
+
+[[features]]
+id = 13
+name = "Joint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.604592, 0.003, 0.005] }
+placement = { origin = [0.0, 0.531, 0.059], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [0.44, 0.38, 0.32] }
+
+[[features]]
+id = 14
+name = "Joint"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.504123, 0.003, 0.005] }
+placement = { origin = [0.0, 0.531, 0.177], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [0.44, 0.38, 0.32] }
+
+[[features]]
+id = 15
+name = "Walnut cleat"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.028, 0.509] }
+placement = { origin = [-0.146, 0.544, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 16
+name = "Cleat pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.01, height = 0.005 }
+placement = { origin = [-0.146, 0.558, -0.2], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 17
+name = "Cleat pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.01, height = 0.005 }
+placement = { origin = [-0.146, 0.558, 0.2], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 18
+name = "Handle socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.062, 0.033] }
+placement = { origin = [-0.084, 0.463, -0.366], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.24, 1.2, 1.13] }
+
+[[features]]
+id = 19
+name = "Hinge stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.013, height = 0.012 }
+placement = { origin = [-0.084, 0.463, -0.385], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [2.6, 2.1, 1.35] }
+
+[[features]]
+id = 20
+name = "Bail arm"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.126, 0.02] }
+placement = { origin = [-0.084, 0.405, -0.392], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 21
+name = "Handle socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.062, 0.033] }
+placement = { origin = [0.084, 0.463, -0.366], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.24, 1.2, 1.13] }
+
+[[features]]
+id = 22
+name = "Hinge stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.013, height = 0.012 }
+placement = { origin = [0.084, 0.463, -0.385], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [2.6, 2.1, 1.35] }
+
+[[features]]
+id = 23
+name = "Bail arm"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.126, 0.02] }
+placement = { origin = [0.084, 0.405, -0.392], rotation = [0.19, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 24
+name = "Bail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.186, 0.021, 0.021] }
+placement = { origin = [0.0, 0.347, -0.403], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 25
+name = "Turned grip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.019, height = 0.121 }
+placement = { origin = [0.0, 0.347, -0.403], rotation = [0.0, 0.0, 1.570796] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Walnut cleat"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.057, 0.028, 0.509] }
+placement = { origin = [0.146, 0.544, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Cleat pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.01, height = 0.005 }
+placement = { origin = [0.146, 0.558, -0.2], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Cleat pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.01, height = 0.005 }
+placement = { origin = [0.146, 0.558, 0.2], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 29
+name = "Handle socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.062, 0.033] }
+placement = { origin = [-0.084, 0.463, 0.366], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.24, 1.2, 1.13] }
+
+[[features]]
+id = 30
+name = "Hinge stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.013, height = 0.012 }
+placement = { origin = [-0.084, 0.463, 0.385], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [2.6, 2.1, 1.35] }
+
+[[features]]
+id = 31
+name = "Bail arm"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.126, 0.02] }
+placement = { origin = [-0.084, 0.405, 0.392], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Handle socket"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.062, 0.033] }
+placement = { origin = [0.084, 0.463, 0.366], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.24, 1.2, 1.13] }
+
+[[features]]
+id = 33
+name = "Hinge stud"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.013, height = 0.012 }
+placement = { origin = [0.084, 0.463, 0.385], rotation = [1.570796, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [2.6, 2.1, 1.35] }
+
+[[features]]
+id = 34
+name = "Bail arm"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.126, 0.02] }
+placement = { origin = [0.084, 0.405, 0.392], rotation = [-0.19, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Bail"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.186, 0.021, 0.021] }
+placement = { origin = [0.0, 0.347, 0.403], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Turned grip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.019, height = 0.121 }
+placement = { origin = [0.0, 0.347, 0.403], rotation = [0.0, 0.0, 1.570796] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 37
+name = "Stopper seat"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.047, height = 0.008 }
+placement = { origin = [0.0, 0.532, -0.119], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [0.56, 0.48, 0.42] }
+
+[[features]]
+id = 38
+name = "Cork"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.037, height = 0.016 }
+placement = { origin = [0.0, 0.542, -0.119], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.19, 1.26] }
+
+[[features]]
+id = 39
+name = "Rounded cask collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.711, 0.56, 0.295] }
+placement = { origin = [0.0, 0.28, 0.0], rotation = [0.0, 0.0, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 40
+name = "Rounded cask collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.711, 0.56, 0.295] }
+placement = { origin = [0.0, 0.28, 0.0], rotation = [0.0, 0.785398, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 41
+name = "Rounded cask collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.711, 0.56, 0.295] }
+placement = { origin = [0.0, 0.28, 0.0], rotation = [0.0, 1.570796, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 42
+name = "Rounded cask collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.711, 0.56, 0.295] }
+placement = { origin = [0.0, 0.28, 0.0], rotation = [0.0, 2.356194, 0.0] }
+roles = ["solid", "shots"]

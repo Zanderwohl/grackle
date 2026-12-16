@@ -1,0 +1,710 @@
+name_key = "prop.names.milk_can"
+archetype = "obstacle"
+next_id = 58
+
+[[features]]
+id = 0
+name = "Galvanized steel"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.91, 0.96, 1.0]
+finish = { metallic = 0.37, roughness = 0.49, reflectance = 0.4 }
+texture = { name = "steel_plate", tile = 0.45 }
+
+[[features]]
+id = 1
+name = "Folded steel"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.51, 0.565, 0.61]
+finish = { metallic = 0.48, roughness = 0.44, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Bright edge"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.755, 0.791, 0.8]
+finish = { metallic = 0.5, roughness = 0.36, reflectance = 0.4 }
+
+[[features]]
+id = 3
+name = "Worn lip"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.405, 0.307, 0.256]
+finish = { metallic = 0.31, roughness = 0.65, reflectance = 0.4 }
+
+[[features]]
+id = 4
+name = "Seam shadow"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.19, 0.203, 0.219]
+finish = { metallic = 0.35, roughness = 0.55, reflectance = 0.4 }
+
+[[features]]
+id = 5
+name = "Can body profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 29
+points = [{ id = 0, at = [0.16, 0.012] }, { id = 1, at = [0.165, 0.012] }, { id = 2, at = [0.165, 0.42] }, { id = 3, at = [0.16, 0.447] }, { id = 4, at = [0.144, 0.476] }, { id = 5, at = [0.109, 0.514] }, { id = 6, at = [0.096, 0.528] }, { id = 7, at = [0.096, 0.593] }, { id = 8, at = [0.091, 0.593] }, { id = 9, at = [0.091, 0.525] }, { id = 10, at = [0.105, 0.51] }, { id = 11, at = [0.14, 0.473] }, { id = 12, at = [0.155, 0.445] }, { id = 13, at = [0.16, 0.42] }]
+entities = [{ kind = "line", id = 14, a = 0, b = 1, construction = false }, { kind = "line", id = 15, a = 1, b = 2, construction = false }, { kind = "line", id = 16, a = 2, b = 3, construction = false }, { kind = "line", id = 17, a = 3, b = 4, construction = false }, { kind = "line", id = 18, a = 4, b = 5, construction = false }, { kind = "line", id = 19, a = 5, b = 6, construction = false }, { kind = "line", id = 20, a = 6, b = 7, construction = false }, { kind = "line", id = 21, a = 7, b = 8, construction = false }, { kind = "line", id = 22, a = 8, b = 9, construction = false }, { kind = "line", id = 23, a = 9, b = 10, construction = false }, { kind = "line", id = 24, a = 10, b = 11, construction = false }, { kind = "line", id = 25, a = 11, b = 12, construction = false }, { kind = "line", id = 26, a = 12, b = 13, construction = false }, { kind = "line", id = 27, a = 13, b = 0, construction = false }]
+regions = [{ id = 28, hint = [0.1625, 0.013], bounds = [{ entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }, { entity = 24, side = "left" }, { entity = 25, side = "left" }, { entity = 26, side = "left" }, { entity = 27, side = "left" }] }]
+
+[[features]]
+id = 6
+name = "Can body"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 5, regions = [28] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 7
+name = "Bottom"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 20, radius = 0.162, height = 0.008 }
+placement = { origin = [0.0, 0.018, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 8
+name = "Foot band profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.158, 0.0] }, { id = 1, at = [0.168, 0.0] }, { id = 2, at = [0.171, 0.005] }, { id = 3, at = [0.171, 0.058] }, { id = 4, at = [0.168, 0.065] }, { id = 5, at = [0.162, 0.065] }, { id = 6, at = [0.162, 0.009] }, { id = 7, at = [0.158, 0.008] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.163, 0.001], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 9
+name = "Foot band"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 8, regions = [16] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 10
+name = "Bottom rolled edge profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 11
+points = [{ id = 0, at = [0.166, 0.002] }, { id = 1, at = [0.171, 0.002] }, { id = 2, at = [0.173, 0.005] }, { id = 3, at = [0.173, 0.01] }, { id = 4, at = [0.169, 0.012] }]
+entities = [{ kind = "line", id = 5, a = 0, b = 1, construction = false }, { kind = "line", id = 6, a = 1, b = 2, construction = false }, { kind = "line", id = 7, a = 2, b = 3, construction = false }, { kind = "line", id = 8, a = 3, b = 4, construction = false }, { kind = "line", id = 9, a = 4, b = 0, construction = false }]
+regions = [{ id = 10, hint = [0.1685, 0.003], bounds = [{ entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }] }]
+
+[[features]]
+id = 11
+name = "Bottom rolled edge"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 10, regions = [10] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 12
+name = "Foot bead profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 11
+points = [{ id = 0, at = [0.164, 0.057] }, { id = 1, at = [0.172, 0.057] }, { id = 2, at = [0.173, 0.061] }, { id = 3, at = [0.171, 0.066] }, { id = 4, at = [0.164, 0.066] }]
+entities = [{ kind = "line", id = 5, a = 0, b = 1, construction = false }, { kind = "line", id = 6, a = 1, b = 2, construction = false }, { kind = "line", id = 7, a = 2, b = 3, construction = false }, { kind = "line", id = 8, a = 3, b = 4, construction = false }, { kind = "line", id = 9, a = 4, b = 0, construction = false }]
+regions = [{ id = 10, hint = [0.168, 0.058], bounds = [{ entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }] }]
+
+[[features]]
+id = 13
+name = "Foot bead"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 12, regions = [10] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 14
+name = "Shoulder collar profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 13
+points = [{ id = 0, at = [0.162, 0.385] }, { id = 1, at = [0.169, 0.385] }, { id = 2, at = [0.171, 0.389] }, { id = 3, at = [0.171, 0.42] }, { id = 4, at = [0.168, 0.426] }, { id = 5, at = [0.162, 0.426] }]
+entities = [{ kind = "line", id = 6, a = 0, b = 1, construction = false }, { kind = "line", id = 7, a = 1, b = 2, construction = false }, { kind = "line", id = 8, a = 2, b = 3, construction = false }, { kind = "line", id = 9, a = 3, b = 4, construction = false }, { kind = "line", id = 10, a = 4, b = 5, construction = false }, { kind = "line", id = 11, a = 5, b = 0, construction = false }]
+regions = [{ id = 12, hint = [0.1655, 0.386], bounds = [{ entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }] }]
+
+[[features]]
+id = 15
+name = "Shoulder collar"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 14, regions = [12] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 16
+name = "Collar bead profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 11
+points = [{ id = 0, at = [0.164, 0.417] }, { id = 1, at = [0.171, 0.417] }, { id = 2, at = [0.172, 0.421] }, { id = 3, at = [0.169, 0.426] }, { id = 4, at = [0.163, 0.426] }]
+entities = [{ kind = "line", id = 5, a = 0, b = 1, construction = false }, { kind = "line", id = 6, a = 1, b = 2, construction = false }, { kind = "line", id = 7, a = 2, b = 3, construction = false }, { kind = "line", id = 8, a = 3, b = 4, construction = false }, { kind = "line", id = 9, a = 4, b = 0, construction = false }]
+regions = [{ id = 10, hint = [0.1675, 0.418], bounds = [{ entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }] }]
+
+[[features]]
+id = 17
+name = "Collar bead"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 16, regions = [10] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 18
+name = "Lid underside"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 20, radius = 0.111, height = 0.009 }
+placement = { origin = [0.0, 0.59, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 4, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 19
+name = "Pressed lid profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.087, 0.59] }, { id = 1, at = [0.133, 0.59] }, { id = 2, at = [0.132, 0.602] }, { id = 3, at = [0.125, 0.616] }, { id = 4, at = [0.109, 0.623] }, { id = 5, at = [0.096, 0.625] }, { id = 6, at = [0.091, 0.621] }, { id = 7, at = [0.087, 0.619] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.11, 0.591], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 20
+name = "Pressed lid"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 19, regions = [16] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 21
+name = "Recessed lid center"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 20, radius = 0.092, height = 0.006 }
+placement = { origin = [0.0, 0.618, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 22
+name = "Rolled lid rim profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 11
+points = [{ id = 0, at = [0.126, 0.586] }, { id = 1, at = [0.135, 0.586] }, { id = 2, at = [0.138, 0.59] }, { id = 3, at = [0.136, 0.596] }, { id = 4, at = [0.129, 0.597] }]
+entities = [{ kind = "line", id = 5, a = 0, b = 1, construction = false }, { kind = "line", id = 6, a = 1, b = 2, construction = false }, { kind = "line", id = 7, a = 2, b = 3, construction = false }, { kind = "line", id = 8, a = 3, b = 4, construction = false }, { kind = "line", id = 9, a = 4, b = 0, construction = false }]
+regions = [{ id = 10, hint = [0.1305, 0.587], bounds = [{ entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }] }]
+
+[[features]]
+id = 23
+name = "Rolled lid rim"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 22, regions = [10] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 24
+name = "Patina profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.132, 0.583] }, { id = 1, at = [0.136, 0.583] }, { id = 2, at = [0.137, 0.587] }, { id = 3, at = [0.131, 0.587] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.134, 0.584], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 25
+name = "Patina"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 20
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 24, regions = [8] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Strap foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.03, 0.008, 0.057] }
+placement = { origin = [-0.059, 0.488, -0.115], rotation = [-0.795, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Raised ear"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.012, 0.059] }
+placement = { origin = [-0.059, 0.51, -0.133], rotation = [0.77, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 20, radius = 0.006, height = 0.006 }
+placement = { origin = [-0.059, 0.479, -0.131], rotation = [-0.79, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 29
+name = "Strap foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.03, 0.008, 0.057] }
+placement = { origin = [0.059, 0.488, -0.115], rotation = [-0.795, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 30
+name = "Raised ear"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.012, 0.059] }
+placement = { origin = [0.059, 0.51, -0.133], rotation = [0.77, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 31
+name = "Rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 20, radius = 0.006, height = 0.006 }
+placement = { origin = [0.059, 0.479, -0.131], rotation = [-0.79, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Carrying strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.135, 0.012, 0.023] }
+placement = { origin = [0.0, 0.53, -0.153], rotation = [0.75, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Handle edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.136, 0.006, 0.007] }
+placement = { origin = [0.0, 0.537, -0.146], rotation = [0.75, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 34
+name = "Strap foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.03, 0.008, 0.057] }
+placement = { origin = [-0.059, 0.488, 0.115], rotation = [0.795, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Raised ear"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.012, 0.059] }
+placement = { origin = [-0.059, 0.51, 0.133], rotation = [-0.77, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 20, radius = 0.006, height = 0.006 }
+placement = { origin = [-0.059, 0.479, 0.131], rotation = [0.79, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 37
+name = "Strap foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.03, 0.008, 0.057] }
+placement = { origin = [0.059, 0.488, 0.115], rotation = [0.795, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 38
+name = "Raised ear"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.012, 0.059] }
+placement = { origin = [0.059, 0.51, 0.133], rotation = [-0.77, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Rivet"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 20, radius = 0.006, height = 0.006 }
+placement = { origin = [0.059, 0.479, 0.131], rotation = [0.79, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 40
+name = "Carrying strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.135, 0.012, 0.023] }
+placement = { origin = [0.0, 0.53, 0.153], rotation = [-0.75, 0.0, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 41
+name = "Handle edge"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.136, 0.006, 0.007] }
+placement = { origin = [0.0, 0.537, 0.146], rotation = [-0.75, 0.0, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 42
+name = "Body collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.332, 0.43, 0.137448] }
+placement = { origin = [0.0, 0.215, 0.0], rotation = [0.0, 0.0, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 43
+name = "Body collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.332, 0.43, 0.137448] }
+placement = { origin = [0.0, 0.215, 0.0], rotation = [0.0, 0.785398, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 44
+name = "Body collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.332, 0.43, 0.137448] }
+placement = { origin = [0.0, 0.215, 0.0], rotation = [0.0, 1.570796, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 45
+name = "Body collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.332, 0.43, 0.137448] }
+placement = { origin = [0.0, 0.215, 0.0], rotation = [0.0, 2.356194, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 46
+name = "Shoulder collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.284, 0.064, 0.117576] }
+placement = { origin = [0.0, 0.462, 0.0], rotation = [0.0, 0.0, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 47
+name = "Shoulder collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.284, 0.064, 0.117576] }
+placement = { origin = [0.0, 0.462, 0.0], rotation = [0.0, 0.785398, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 48
+name = "Shoulder collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.284, 0.064, 0.117576] }
+placement = { origin = [0.0, 0.462, 0.0], rotation = [0.0, 1.570796, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 49
+name = "Shoulder collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.284, 0.064, 0.117576] }
+placement = { origin = [0.0, 0.462, 0.0], rotation = [0.0, 2.356194, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 50
+name = "Neck collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.192, 0.094, 0.079488] }
+placement = { origin = [0.0, 0.541, 0.0], rotation = [0.0, 0.0, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 51
+name = "Neck collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.192, 0.094, 0.079488] }
+placement = { origin = [0.0, 0.541, 0.0], rotation = [0.0, 0.785398, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 52
+name = "Neck collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.192, 0.094, 0.079488] }
+placement = { origin = [0.0, 0.541, 0.0], rotation = [0.0, 1.570796, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 53
+name = "Neck collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.192, 0.094, 0.079488] }
+placement = { origin = [0.0, 0.541, 0.0], rotation = [0.0, 2.356194, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 54
+name = "Lid collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.256, 0.04, 0.105984] }
+placement = { origin = [0.0, 0.605, 0.0], rotation = [0.0, 0.0, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 55
+name = "Lid collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.256, 0.04, 0.105984] }
+placement = { origin = [0.0, 0.605, 0.0], rotation = [0.0, 0.785398, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 56
+name = "Lid collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.256, 0.04, 0.105984] }
+placement = { origin = [0.0, 0.605, 0.0], rotation = [0.0, 1.570796, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 57
+name = "Lid collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.256, 0.04, 0.105984] }
+placement = { origin = [0.0, 0.605, 0.0], rotation = [0.0, 2.356194, 0.0] }
+roles = ["solid", "shots"]

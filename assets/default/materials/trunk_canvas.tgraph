@@ -1,0 +1,39 @@
+TextureGraphFile(
+    format_version: 3,
+    metadata: FileMetadata(
+        name: "trunk_canvas", description: None, authors: [], modified: "",
+        written_by: "grackle 0.1.0", tags: ["props"],
+    ),
+    graph: Graph(
+        layers: [
+            Layer(id: 2, name: "Across", kind: Coordinate(Coordinate(axis: U))),
+            Layer(id: 3, name: "Along", kind: Coordinate(Coordinate(axis: V))),
+            Layer(id: 4, name: "Warp", kind: Wave(Wave(
+                input: Layer(2), shape: Triangle, frequency: 72.0, phase: 0.0, range: Unsigned,
+            ))),
+            Layer(id: 5, name: "Weft", kind: Wave(Wave(
+                input: Layer(3), shape: Triangle, frequency: 64.0, phase: 0.25, range: Unsigned,
+            ))),
+            Layer(id: 6, name: "Plain weave", kind: Mix(Mix(
+                a: Some(4), b: Some(5), mode: Blend, factor: Const(0.5), space: Oklch,
+            ))),
+            Layer(id: 7, name: "Unbleached yarn", kind: ColorRamp(ColorRamp(
+                stops: [
+                    ColorStop(t: 0.0, color: Const(Oklch(l: 0.82, chroma: 0.0, hue: OklabHue(0.0), alpha: 1.0))),
+                    ColorStop(t: 1.0, color: Const(Oklch(l: 1.0, chroma: 0.0, hue: OklabHue(0.0), alpha: 1.0))),
+                ], space: Oklch,
+            ))),
+            Layer(id: 8, name: "Canvas", kind: Map(Map(value: Some(6), palette: Some(7)))),
+        ],
+        list_order: [2, 3, 4, 5, 6, 7, 8],
+        canvases: {
+            "main": Canvas(
+                positions: {2:(0.0,0.0),3:(0.0,160.0),4:(260.0,0.0),5:(260.0,160.0),
+                            6:(520.0,0.0),7:(520.0,220.0),8:(780.0,0.0)},
+                output_pos: Some((1040.0,0.0)),
+            ),
+        },
+        output: Output(color: Some(8), roughness: Const(0.93), metallic: Const(0.0), normal: None),
+        params: {}, next_id: 9,
+    ),
+)

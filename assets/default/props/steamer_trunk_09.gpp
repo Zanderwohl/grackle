@@ -1,0 +1,464 @@
+name_key = "prop.names.steamer_trunk_09"
+archetype = "obstacle"
+next_id = 41
+
+[[features]]
+id = 0
+name = "Canvas"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.286275, 0.364706, 0.286275]
+finish = { metallic = 0.0, roughness = 0.93, reflectance = 0.4 }
+texture = { name = "trunk_canvas", tile = 0.72 }
+
+[[features]]
+id = 1
+name = "Harness leather"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.219608, 0.164706, 0.137255]
+finish = { metallic = 0.0, roughness = 0.59, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Binding"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.215686, 0.137255, 0.12549]
+finish = { metallic = 0.0, roughness = 0.69, reflectance = 0.4 }
+
+[[features]]
+id = 3
+name = "Aluminum"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.764706, 0.776471, 0.768627]
+finish = { metallic = 0.58, roughness = 0.32, reflectance = 0.4 }
+
+[[features]]
+id = 4
+name = "Canvas shell plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.658 }
+
+[[features]]
+id = 5
+name = "Canvas shell outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 4 }
+[features.op.sketch]
+next_id = 13
+points = [{ id = 0, at = [-0.3865, 0.016] }, { id = 1, at = [0.3865, 0.016] }, { id = 2, at = [0.3865, 0.81725] }, { id = 3, at = [0.258955, 0.934] }, { id = 4, at = [-0.258955, 0.934] }, { id = 5, at = [-0.3865, 0.81725] }]
+entities = [{ kind = "line", id = 6, a = 0, b = 1, construction = false }, { kind = "line", id = 7, a = 1, b = 2, construction = false }, { kind = "line", id = 8, a = 2, b = 3, construction = false }, { kind = "line", id = 9, a = 3, b = 4, construction = false }, { kind = "line", id = 10, a = 4, b = 5, construction = false }, { kind = "line", id = 11, a = 5, b = 0, construction = false }]
+regions = [{ id = 12, hint = [0.0, 0.2], bounds = [{ entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }] }]
+
+[[features]]
+id = 6
+name = "Canvas shell"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 1.316 }
+profile = { from = "regions", sketch = 5, regions = [12] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 7
+name = "Leather base"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.795, 0.06, 1.334] }
+placement = { origin = [0.0, 0.03, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 8
+name = "Lid binding"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.792, 0.038, 1.33] }
+placement = { origin = [0.0, 0.72525, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 9
+name = "Waist belt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.787, 0.034, 1.327] }
+placement = { origin = [0.0, 0.333615, 0.0] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 10
+name = "Leather strap plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.2892 }
+
+[[features]]
+id = 11
+name = "Leather strap outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 10 }
+[features.op.sketch]
+next_id = 13
+points = [{ id = 0, at = [-0.4025, 0.0] }, { id = 1, at = [0.4025, 0.0] }, { id = 2, at = [0.4025, 0.83325] }, { id = 3, at = [0.269675, 0.95] }, { id = 4, at = [-0.269675, 0.95] }, { id = 5, at = [-0.4025, 0.83325] }]
+entities = [{ kind = "line", id = 6, a = 0, b = 1, construction = false }, { kind = "line", id = 7, a = 1, b = 2, construction = false }, { kind = "line", id = 8, a = 2, b = 3, construction = false }, { kind = "line", id = 9, a = 3, b = 4, construction = false }, { kind = "line", id = 10, a = 4, b = 5, construction = false }, { kind = "line", id = 11, a = 5, b = 0, construction = false }]
+regions = [{ id = 12, hint = [0.0, 0.2], bounds = [{ entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }] }]
+
+[[features]]
+id = 12
+name = "Leather strap"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.052 }
+profile = { from = "regions", sketch = 11, regions = [12] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 13
+name = "Buckle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.065, 0.085] }
+placement = { origin = [0.4075, 0.64025, -0.2632] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 14
+name = "Strap tongue"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.014, 0.037, 0.053] }
+placement = { origin = [0.4165, 0.63625, -0.2632] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 15
+name = "Leather strap plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = -0.53266 }
+
+[[features]]
+id = 16
+name = "Leather strap outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 15 }
+[features.op.sketch]
+next_id = 13
+points = [{ id = 0, at = [-0.4025, 0.0] }, { id = 1, at = [0.4025, 0.0] }, { id = 2, at = [0.4025, 0.83325] }, { id = 3, at = [0.269675, 0.95] }, { id = 4, at = [-0.269675, 0.95] }, { id = 5, at = [-0.4025, 0.83325] }]
+entities = [{ kind = "line", id = 6, a = 0, b = 1, construction = false }, { kind = "line", id = 7, a = 1, b = 2, construction = false }, { kind = "line", id = 8, a = 2, b = 3, construction = false }, { kind = "line", id = 9, a = 3, b = 4, construction = false }, { kind = "line", id = 10, a = 4, b = 5, construction = false }, { kind = "line", id = 11, a = 5, b = 0, construction = false }]
+regions = [{ id = 12, hint = [0.0, 0.2], bounds = [{ entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }] }]
+
+[[features]]
+id = 17
+name = "Leather strap"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.052 }
+profile = { from = "regions", sketch = 16, regions = [12] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 18
+name = "Corner shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.101, 0.086, 0.09] }
+placement = { origin = [-0.3545, 0.048, -0.628] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 19
+name = "Handle foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.043, 0.071, 0.039] }
+placement = { origin = [-0.093, 0.456907, -0.671] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 20
+name = "Corner shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.101, 0.086, 0.09] }
+placement = { origin = [0.3545, 0.048, -0.628] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 21
+name = "Handle foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.043, 0.071, 0.039] }
+placement = { origin = [0.093, 0.456907, -0.671] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 22
+name = "Leather handle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.188, 0.034, 0.032] }
+placement = { origin = [0.0, 0.456907, -0.684] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 23
+name = "Leather strap plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.2372 }
+
+[[features]]
+id = 24
+name = "Leather strap outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 23 }
+[features.op.sketch]
+next_id = 13
+points = [{ id = 0, at = [-0.4025, 0.0] }, { id = 1, at = [0.4025, 0.0] }, { id = 2, at = [0.4025, 0.83325] }, { id = 3, at = [0.269675, 0.95] }, { id = 4, at = [-0.269675, 0.95] }, { id = 5, at = [-0.4025, 0.83325] }]
+entities = [{ kind = "line", id = 6, a = 0, b = 1, construction = false }, { kind = "line", id = 7, a = 1, b = 2, construction = false }, { kind = "line", id = 8, a = 2, b = 3, construction = false }, { kind = "line", id = 9, a = 3, b = 4, construction = false }, { kind = "line", id = 10, a = 4, b = 5, construction = false }, { kind = "line", id = 11, a = 5, b = 0, construction = false }]
+regions = [{ id = 12, hint = [0.0, 0.2], bounds = [{ entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }] }]
+
+[[features]]
+id = 25
+name = "Leather strap"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.052 }
+profile = { from = "regions", sketch = 24, regions = [12] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 26
+name = "Buckle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.065, 0.085] }
+placement = { origin = [0.4075, 0.64025, 0.2632] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 27
+name = "Strap tongue"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.014, 0.037, 0.053] }
+placement = { origin = [0.4165, 0.63625, 0.2632] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 28
+name = "Leather strap plane"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", from = { origin = "xy" }, distance = 0.48066 }
+
+[[features]]
+id = 29
+name = "Leather strap outline"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 28 }
+[features.op.sketch]
+next_id = 13
+points = [{ id = 0, at = [-0.4025, 0.0] }, { id = 1, at = [0.4025, 0.0] }, { id = 2, at = [0.4025, 0.83325] }, { id = 3, at = [0.269675, 0.95] }, { id = 4, at = [-0.269675, 0.95] }, { id = 5, at = [-0.4025, 0.83325] }]
+entities = [{ kind = "line", id = 6, a = 0, b = 1, construction = false }, { kind = "line", id = 7, a = 1, b = 2, construction = false }, { kind = "line", id = 8, a = 2, b = 3, construction = false }, { kind = "line", id = 9, a = 3, b = 4, construction = false }, { kind = "line", id = 10, a = 4, b = 5, construction = false }, { kind = "line", id = 11, a = 5, b = 0, construction = false }]
+regions = [{ id = 12, hint = [0.0, 0.2], bounds = [{ entity = 6, side = "left" }, { entity = 7, side = "left" }, { entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }] }]
+
+[[features]]
+id = 30
+name = "Leather strap"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.052 }
+profile = { from = "regions", sketch = 29, regions = [12] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 31
+name = "Corner shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.101, 0.086, 0.09] }
+placement = { origin = [-0.3545, 0.048, 0.628] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 32
+name = "Handle foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.043, 0.071, 0.039] }
+placement = { origin = [-0.093, 0.456907, 0.671] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 33
+name = "Corner shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.101, 0.086, 0.09] }
+placement = { origin = [0.3545, 0.048, 0.628] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 34
+name = "Handle foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.043, 0.071, 0.039] }
+placement = { origin = [0.093, 0.456907, 0.671] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 35
+name = "Leather handle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.188, 0.034, 0.032] }
+placement = { origin = [0.0, 0.456907, 0.684] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 36
+name = "Lock plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.019, 0.126, 0.098] }
+placement = { origin = [0.4025, 0.72525, 0.0] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 37
+name = "Hasp"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.018, 0.091, 0.055] }
+placement = { origin = [0.4155, 0.74125, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 38
+name = "Catch"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.024, 0.031, 0.074] }
+placement = { origin = [0.4265, 0.70725, 0.0] }
+surface = { style = "custom", material = 3, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 39
+name = "Case collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.799, 0.83325, 1.33] }
+placement = { origin = [0.0, 0.416625, 0.0] }
+roles = ["solid", "shots"]
+
+[[features]]
+id = 40
+name = "Lid collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+shape = { kind = "box", size = [0.63386, 0.11675, 1.316] }
+placement = { origin = [0.0, 0.891625, 0.0] }
+roles = ["solid", "shots"]
