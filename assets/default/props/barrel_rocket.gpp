@@ -1,4 +1,4 @@
-name_key = "prop.names.rocket_barrel"
+name_key = "prop.names.barrel_rocket"
 archetype = "obstacle"
 next_id = 136
 

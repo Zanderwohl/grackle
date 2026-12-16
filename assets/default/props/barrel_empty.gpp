@@ -1,0 +1,219 @@
+name_key = "prop.names.barrel_empty"
+archetype = "obstacle"
+next_id = 16
+
+[[features]]
+id = 0
+name = "Walnut"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.89, 0.64, 0.51]
+finish = { metallic = 0.0, roughness = 0.57, reflectance = 0.4 }
+texture = { name = "pine_brown", tile = 1.3, turns = { xy = 90, yz = 90, xz = 90 } }
+
+[[features]]
+id = 1
+name = "Blackened iron"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.244, 0.263, 0.269]
+finish = { metallic = 0.55, roughness = 0.39, reflectance = 0.4 }
+
+[[features]]
+id = 2
+name = "Quarter sawn oak"
+enabled = true
+
+[features.op]
+feature = "material"
+[features.op.surface]
+style = "custom"
+tint = [0.91, 0.59, 0.39]
+finish = { metallic = 0.0, roughness = 0.48, reflectance = 0.4 }
+texture = { name = "pine_honey", tile = 1.12 }
+
+[[features]]
+id = 3
+name = "Oak staves section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.31, 0.0] }, { id = 1, at = [0.35, 0.0] }, { id = 2, at = [0.395, 0.22] }, { id = 3, at = [0.42, 0.49] }, { id = 4, at = [0.395, 0.76] }, { id = 5, at = [0.35, 0.98] }, { id = 6, at = [0.31, 0.98] }, { id = 7, at = [0.355, 0.76] }, { id = 8, at = [0.38, 0.49] }, { id = 9, at = [0.355, 0.22] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.33, 0.004], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 4
+name = "Oak staves"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 3, regions = [20] }
+surface = { style = "custom", material = 2, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 5
+name = "Bottom"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 16, radius = 0.342, height = 0.04 }
+placement = { origin = [0.0, 0.04, 0.0], rotation = [0.0, 0.0, 0.0] }
+surface = { style = "custom", material = 0, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 6
+name = "Iron hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.343, 0.042] }, { id = 1, at = [0.372, 0.042] }, { id = 2, at = [0.384, 0.102] }, { id = 3, at = [0.355, 0.102] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.3575, 0.046], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 7
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 6, regions = [8] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 8
+name = "Iron hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.381, 0.24] }, { id = 1, at = [0.41, 0.24] }, { id = 2, at = [0.416, 0.3] }, { id = 3, at = [0.387, 0.3] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.3955, 0.244], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 9
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 8, regions = [8] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 10
+name = "Iron hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.387, 0.68] }, { id = 1, at = [0.416, 0.68] }, { id = 2, at = [0.41, 0.74] }, { id = 3, at = [0.381, 0.74] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.4015, 0.684], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 11
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 10, regions = [8] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 12
+name = "Iron hoop section"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+[features.op.sketch]
+next_id = 9
+points = [{ id = 0, at = [0.355, 0.878] }, { id = 1, at = [0.384, 0.878] }, { id = 2, at = [0.372, 0.938] }, { id = 3, at = [0.343, 0.938] }]
+entities = [{ kind = "line", id = 4, a = 0, b = 1, construction = false }, { kind = "line", id = 5, a = 1, b = 2, construction = false }, { kind = "line", id = 6, a = 2, b = 3, construction = false }, { kind = "line", id = 7, a = 3, b = 0, construction = false }]
+regions = [{ id = 8, hint = [0.3695, 0.882], bounds = [{ entity = 4, side = "left" }, { entity = 5, side = "left" }, { entity = 6, side = "left" }, { entity = 7, side = "left" }] }]
+
+[[features]]
+id = 13
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 16
+symmetric = false
+op = "new_body"
+axis = { kind = "axis", axis = "y" }
+profile = { from = "regions", sketch = 12, regions = [8] }
+surface = { style = "custom", material = 1, tint = [1.0, 1.0, 1.0] }
+
+[[features]]
+id = 14
+name = "Barrel collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid","shots"]
+shape = { kind = "capsule", radius = 0.42, height = 1.0191653 }
+placement = { origin = [0.0, 0.4952117, 0.0], rotation = [0.0, 0.0, 0.0] }
+
+[[features]]
+id = 15
+name = "Barrel collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid","shots"]
+shape = { kind = "box", size = [0.65, 0.1, 0.65] }
+placement = { origin = [0.0, 0.928, 0.0], rotation = [0.0, 0.0, 0.0] }

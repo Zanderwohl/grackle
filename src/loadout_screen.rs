@@ -222,6 +222,52 @@ struct Portrait {
     entities: Vec<Entity>,
     body: Option<Entity>,
     image: Option<Handle<Image>>,
+    spin: Spin,
+}
+
+#[derive(Default)]
+struct Spin {
+    dragging: bool,
+    pending: f32,
+    speed: f32,
+}
+
+impl Spin {
+    fn drag(&mut self, dx: f32, width: f32) {
+        self.dragging = true;
+        self.pending += std::f32::consts::PI * dx / width;
+    }
+
+    /// Return this frame's yaw in radians. Sample all pointer moves together, including
+    /// the last move when the button goes up in the same frame.
+    fn step(&mut self, dt: f32) -> f32 {
+        const SAMPLE_TIME: f32 = 0.04;
+        const MAX_SPEED: f32 = 18.0;
+        const FRICTION: f32 = 3.0;
+        const STOP: f32 = 0.1;
+
+        let turn = std::mem::take(&mut self.pending);
+        if self.dragging || turn != 0.0 {
+            if dt > 0.0 {
+                let weight = 1.0 - (-dt / SAMPLE_TIME).exp();
+                self.speed += (turn / dt - self.speed) * weight;
+                self.speed = self.speed.clamp(-MAX_SPEED, MAX_SPEED);
+            }
+            return turn;
+        }
+        if self.speed.abs() < STOP {
+            self.speed = 0.0;
+            return 0.0;
+        }
+        // Integrate exponential friction over the frame, stopping at the cutoff.
+        let before = self.speed;
+        self.speed *= (-FRICTION * dt).exp();
+        if self.speed.abs() < STOP {
+            self.speed = 0.0;
+            return (before - STOP.copysign(before)) / FRICTION;
+        }
+        (before - self.speed) / FRICTION
+    }
 }
 
 pub struct LoadoutScreenPlugin;
@@ -238,7 +284,7 @@ impl Plugin for LoadoutScreenPlugin {
             .add_observer(leave_the_field)
             .add_systems(
                 Update,
-                (open_or_close, stand_the_portrait, dress_the_portrait, show_or_hide, want_pictures, fill_the_pictures, take_the_names).chain(),
+                (open_or_close, stand_the_portrait, turn_the_portrait, dress_the_portrait, show_or_hide, want_pictures, fill_the_pictures, take_the_names).chain(),
             )
             .add_systems(PostUpdate, (fit_the_panel, hug_the_edges).chain().in_set(crate::game::plate::PlateSystems::Fit))
             .add_systems(OnExit(AppMode::MainMenu), close);
@@ -409,6 +455,7 @@ fn take_the_portrait_down(commands: &mut Commands, portrait: &mut Portrait, imag
     for entity in portrait.entities.drain(..) {
         commands.entity(entity).despawn();
     }
+    portrait.spin = Spin::default();
     portrait.body = None;
     portrait.class = None;
     if let (Some(images), Some(image)) = (images, portrait.image.take()) {
@@ -484,6 +531,25 @@ fn stand_the_portrait(
     portrait.body = Some(body);
     portrait.image = Some(image);
     portrait.class = Some(class);
+}
+
+fn drag_portrait(drag: On<PointerDrag>, pictures: Query<(&ComputedNode, &UiGlobalTransform), With<PortraitPicture>>, mut portrait: ResMut<Portrait>) {
+    if drag.button != PointerButton::Primary {
+        return;
+    }
+    let Ok((node, transform)) = pictures.single() else { return };
+    let width = node.size().x * node.inverse_scale_factor() * transform.to_scale_angle_translation().0.x.abs();
+    if width > 0.0 {
+        portrait.spin.drag(drag.delta.x, width);
+    }
+}
+
+fn turn_the_portrait(time: Res<Time<Real>>, mut portrait: ResMut<Portrait>, mut bodies: Query<&mut Transform, With<PortraitBody>>) {
+    let Some(body) = portrait.body else { return };
+    let turn = portrait.spin.step(time.delta_secs());
+    if turn != 0.0 && let Ok(mut transform) = bodies.get_mut(body) {
+        transform.rotate_y(turn);
+    }
 }
 
 fn dress_the_portrait(
@@ -729,7 +795,20 @@ fn spawn_the_screen(commands: &mut Commands, camera: Option<Entity>, font: &Hand
                     .spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(ROW_GAP), ..default() })
                     .with_children(|middle| {
                         let image = shown.portrait.clone().map(ImageNode::new).unwrap_or_default();
-                        middle.spawn((PortraitPicture, image, Node { width: Val::Px(PORTRAIT.x), height: Val::Px(PORTRAIT.y), ..default() }, Pickable::IGNORE));
+                        middle
+                            .spawn((PortraitPicture, image, Node { width: Val::Px(PORTRAIT.x), height: Val::Px(PORTRAIT.y), ..default() }))
+                            .observe(|press: On<PointerPress>, mut portrait: ResMut<Portrait>| {
+                                if press.button == PointerButton::Primary {
+                                    portrait.spin = Spin::default();
+                                }
+                            })
+                            .observe(drag_portrait)
+                            .observe(|end: On<PointerDragEnd>, mut portrait: ResMut<Portrait>| {
+                                if end.button == PointerButton::Primary {
+                                    portrait.spin.dragging = false;
+                                }
+                            })
+                            .observe(|_: On<PointerCancel>, mut portrait: ResMut<Portrait>| portrait.spin = Spin::default());
                         middle.spawn((Says::Class, hud_text(font, shown.class.name(), ITEM_SIZE, ink)));
                         let no_wrap = TextLayout { linebreak: bevy::text::LineBreak::NoWrap, ..default() };
                         middle.spawn((Says::Stats, hud_text(font, shown.stats.clone(), TEXT_SIZE, ink), no_wrap));
@@ -1093,13 +1172,68 @@ mod tests {
     fn app() -> App {
         let mut app = App::new();
         app.add_plugins((bevy::state::app::StatesPlugin, bevy::input::InputPlugin));
-        app.insert_state(AppMode::MainMenu);
+        app.init_resource::<Time<Real>>().insert_state(AppMode::MainMenu);
         app.insert_resource(crate::common::weapon_file::default_catalog());
         app.insert_resource(PackAssets::new(Box::new(crate::common::assets::NativeFiles)));
         app.add_plugins(LoadoutScreenPlugin);
         app.world_mut().resource_mut::<LoadoutScreen>().open = true;
         app.update();
         app
+    }
+
+    #[test]
+    fn dragging_the_picture_turns_the_body_and_a_pause_stops_the_flick() {
+        use bevy::camera::NormalizedRenderTarget;
+        use bevy::picking::events::Pointer;
+        use bevy::picking::pointer::{Location, PointerId};
+        use std::time::Duration;
+
+        let mut app = app();
+        app.insert_resource(ClassBuilds::shipped()).init_resource::<Assets<Image>>();
+        app.update();
+        let world = app.world_mut();
+        let picture = world.query_filtered::<Entity, With<PortraitPicture>>().single(world).unwrap();
+        let body = world.resource::<Portrait>().body.unwrap();
+        let mut node = world.get_mut::<ComputedNode>(picture).unwrap();
+        node.size = PORTRAIT * 2.0;
+        node.inverse_scale_factor = 0.5;
+        let target = NormalizedRenderTarget::None { width: 800, height: 600 };
+        let pointer = Pointer::new(PointerId::Mouse, Location { target, position: Vec2::ZERO });
+        let delta = Vec2::new(PORTRAIT.x / 2.0, 110.0);
+        let button = PointerButton::Primary;
+        world.resource_mut::<Time<Real>>().advance_by(Duration::from_millis(16));
+        world.trigger(PointerDrag { entity: picture, pointer: pointer.clone(), button, distance: delta, delta });
+        app.update();
+        let expected = Quat::from_rotation_y(TURN + std::f32::consts::FRAC_PI_2);
+        assert!(app.world().get::<Transform>(body).unwrap().rotation.abs_diff_eq(expected, 1e-5));
+        for _ in 0..20 {
+            app.update();
+        }
+        app.world_mut().trigger(PointerDragEnd { entity: picture, pointer, button, distance: delta });
+        app.update();
+        assert_eq!(app.world().resource::<Portrait>().spin.speed, 0.0);
+        assert!(app.world().get::<Transform>(body).unwrap().rotation.abs_diff_eq(expected, 1e-5));
+    }
+
+    #[test]
+    fn a_flick_coasts_in_either_direction_and_stops_at_the_same_angle_across_frame_rates() {
+        let coast = |dx: f32, hz: usize| {
+            let mut spin = Spin::default();
+            spin.drag(dx, PORTRAIT.x);
+            spin.dragging = false;
+            assert_eq!(spin.step(0.016).signum(), dx.signum());
+            let mut angle = 0.0;
+            for _ in 0..2 * hz {
+                let speed = spin.speed.abs();
+                angle += spin.step(1.0 / hz as f32);
+                assert!(spin.speed.abs() <= speed);
+            }
+            assert_eq!(spin.speed, 0.0);
+            angle
+        };
+        let right = coast(60.0, 30);
+        assert!(right > 1.0);
+        assert!((right + coast(-60.0, 144)).abs() < 1e-4);
     }
 
     fn item(app: &mut App, wanted: Item) -> Entity {

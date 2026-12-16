@@ -173,6 +173,9 @@ of the title screen and from nowhere else. While it is up, the main menu's
 
 ## Screen rules
 
+- Drag horizontally on the portrait to turn the player. Two portrait widths
+  make a full turn. A flick keeps the player turning and slows to a stop.
+  Press the portrait again to stop it immediately.
 - Clicking a tab shows that loadout and puts it in use.
 - `Escape` closes an open picker first, then the screen.
 - A tab shows its number. The name is in the field beside the tabs.

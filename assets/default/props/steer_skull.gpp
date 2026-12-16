@@ -1,0 +1,2535 @@
+name_key = "prop.names.steer_skull"
+archetype = "obstacle"
+next_id = 223
+
+[[features]]
+id = 0
+name = "Crown and face station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.324, from = { origin = "yz" } }
+
+[[features]]
+id = 1
+name = "Crown and face contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 0 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.039, 0.133] }, { id = 1, at = [0.033775, 0.151] }, { id = 2, at = [0.0195, 0.164177] }, { id = 3, at = [0.0, 0.169] }, { id = 4, at = [-0.0195, 0.164177] }, { id = 5, at = [-0.033775, 0.151] }, { id = 6, at = [-0.039, 0.133] }, { id = 7, at = [-0.033775, 0.115] }, { id = 8, at = [-0.0195, 0.101823] }, { id = 9, at = [-0.0, 0.097] }, { id = 10, at = [0.0195, 0.101823] }, { id = 11, at = [0.033775, 0.115] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.133], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 2
+name = "Crown and face station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.291, from = { origin = "yz" } }
+
+[[features]]
+id = 3
+name = "Crown and face contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 2 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.123, 0.125] }, { id = 1, at = [0.106521, 0.169] }, { id = 2, at = [0.0615, 0.20121] }, { id = 3, at = [0.0, 0.213] }, { id = 4, at = [-0.0615, 0.20121] }, { id = 5, at = [-0.106521, 0.169] }, { id = 6, at = [-0.123, 0.125] }, { id = 7, at = [-0.106521, 0.081] }, { id = 8, at = [-0.0615, 0.04879] }, { id = 9, at = [-0.0, 0.037] }, { id = 10, at = [0.0615, 0.04879] }, { id = 11, at = [0.106521, 0.081] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.125], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 4
+name = "Crown and face station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.245, from = { origin = "yz" } }
+
+[[features]]
+id = 5
+name = "Crown and face contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 4 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.154, 0.116] }, { id = 1, at = [0.133368, 0.1735] }, { id = 2, at = [0.077, 0.215593] }, { id = 3, at = [0.0, 0.231] }, { id = 4, at = [-0.077, 0.215593] }, { id = 5, at = [-0.133368, 0.1735] }, { id = 6, at = [-0.154, 0.116] }, { id = 7, at = [-0.133368, 0.0585] }, { id = 8, at = [-0.077, 0.016407] }, { id = 9, at = [-0.0, 0.001] }, { id = 10, at = [0.077, 0.016407] }, { id = 11, at = [0.133368, 0.0585] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.116], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 6
+name = "Crown and face station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.196, from = { origin = "yz" } }
+
+[[features]]
+id = 7
+name = "Crown and face contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 6 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.131, 0.121] }, { id = 1, at = [0.113449, 0.1805] }, { id = 2, at = [0.0655, 0.224057] }, { id = 3, at = [0.0, 0.24] }, { id = 4, at = [-0.0655, 0.224057] }, { id = 5, at = [-0.113449, 0.1805] }, { id = 6, at = [-0.131, 0.121] }, { id = 7, at = [-0.113449, 0.0615] }, { id = 8, at = [-0.0655, 0.017943] }, { id = 9, at = [-0.0, 0.002] }, { id = 10, at = [0.0655, 0.017943] }, { id = 11, at = [0.113449, 0.0615] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.121], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 8
+name = "Crown and face station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.147, from = { origin = "yz" } }
+
+[[features]]
+id = 9
+name = "Crown and face contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 8 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.12, 0.136] }, { id = 1, at = [0.103923, 0.19] }, { id = 2, at = [0.06, 0.229531] }, { id = 3, at = [0.0, 0.244] }, { id = 4, at = [-0.06, 0.229531] }, { id = 5, at = [-0.103923, 0.19] }, { id = 6, at = [-0.12, 0.136] }, { id = 7, at = [-0.103923, 0.082] }, { id = 8, at = [-0.06, 0.042469] }, { id = 9, at = [-0.0, 0.028] }, { id = 10, at = [0.06, 0.042469] }, { id = 11, at = [0.103923, 0.082] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.136], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 10
+name = "Crown and face station 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.096, from = { origin = "yz" } }
+
+[[features]]
+id = 11
+name = "Crown and face contour 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 10 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.094, 0.142] }, { id = 1, at = [0.081406, 0.19] }, { id = 2, at = [0.047, 0.225138] }, { id = 3, at = [0.0, 0.238] }, { id = 4, at = [-0.047, 0.225138] }, { id = 5, at = [-0.081406, 0.19] }, { id = 6, at = [-0.094, 0.142] }, { id = 7, at = [-0.081406, 0.094] }, { id = 8, at = [-0.047, 0.058862] }, { id = 9, at = [-0.0, 0.046] }, { id = 10, at = [0.047, 0.058862] }, { id = 11, at = [0.081406, 0.094] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.142], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 12
+name = "Crown and face station 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.042, from = { origin = "yz" } }
+
+[[features]]
+id = 13
+name = "Crown and face contour 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 12 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.089, 0.133] }, { id = 1, at = [0.077076, 0.1755] }, { id = 2, at = [0.0445, 0.206612] }, { id = 3, at = [0.0, 0.218] }, { id = 4, at = [-0.0445, 0.206612] }, { id = 5, at = [-0.077076, 0.1755] }, { id = 6, at = [-0.089, 0.133] }, { id = 7, at = [-0.077076, 0.0905] }, { id = 8, at = [-0.0445, 0.059388] }, { id = 9, at = [-0.0, 0.048] }, { id = 10, at = [0.0445, 0.059388] }, { id = 11, at = [0.077076, 0.0905] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.133], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 14
+name = "Crown and face station 8"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.011, from = { origin = "yz" } }
+
+[[features]]
+id = 15
+name = "Crown and face contour 8"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 14 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.089, 0.114] }, { id = 1, at = [0.077076, 0.1555] }, { id = 2, at = [0.0445, 0.18588] }, { id = 3, at = [0.0, 0.197] }, { id = 4, at = [-0.0445, 0.18588] }, { id = 5, at = [-0.077076, 0.1555] }, { id = 6, at = [-0.089, 0.114] }, { id = 7, at = [-0.077076, 0.0725] }, { id = 8, at = [-0.0445, 0.04212] }, { id = 9, at = [-0.0, 0.031] }, { id = 10, at = [0.0445, 0.04212] }, { id = 11, at = [0.077076, 0.0725] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.114], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 16
+name = "Crown and face station 9"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.094, from = { origin = "yz" } }
+
+[[features]]
+id = 17
+name = "Crown and face contour 9"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 16 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.083, 0.099] }, { id = 1, at = [0.07188, 0.132] }, { id = 2, at = [0.0415, 0.156158] }, { id = 3, at = [0.0, 0.165] }, { id = 4, at = [-0.0415, 0.156158] }, { id = 5, at = [-0.07188, 0.132] }, { id = 6, at = [-0.083, 0.099] }, { id = 7, at = [-0.07188, 0.066] }, { id = 8, at = [-0.0415, 0.041842] }, { id = 9, at = [-0.0, 0.033] }, { id = 10, at = [0.0415, 0.041842] }, { id = 11, at = [0.07188, 0.066] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.099], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 18
+name = "Crown and face station 10"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.143, from = { origin = "yz" } }
+
+[[features]]
+id = 19
+name = "Crown and face contour 10"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 18 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.071, 0.094] }, { id = 1, at = [0.061488, 0.121] }, { id = 2, at = [0.0355, 0.140765] }, { id = 3, at = [0.0, 0.148] }, { id = 4, at = [-0.0355, 0.140765] }, { id = 5, at = [-0.061488, 0.121] }, { id = 6, at = [-0.071, 0.094] }, { id = 7, at = [-0.061488, 0.067] }, { id = 8, at = [-0.0355, 0.047235] }, { id = 9, at = [-0.0, 0.04] }, { id = 10, at = [0.0355, 0.047235] }, { id = 11, at = [0.061488, 0.067] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.094], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 20
+name = "Crown and face station 11"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.167, from = { origin = "yz" } }
+
+[[features]]
+id = 21
+name = "Crown and face contour 11"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 20 }
+[features.op.sketch]
+next_id = 25
+points = [{ id = 0, at = [0.054, 0.094] }, { id = 1, at = [0.046765, 0.11] }, { id = 2, at = [0.027, 0.121713] }, { id = 3, at = [0.0, 0.126] }, { id = 4, at = [-0.027, 0.121713] }, { id = 5, at = [-0.046765, 0.11] }, { id = 6, at = [-0.054, 0.094] }, { id = 7, at = [-0.046765, 0.078] }, { id = 8, at = [-0.027, 0.066287] }, { id = 9, at = [-0.0, 0.062] }, { id = 10, at = [0.027, 0.066287] }, { id = 11, at = [0.046765, 0.078] }]
+entities = [{ kind = "line", id = 12, a = 0, b = 1, construction = false }, { kind = "line", id = 13, a = 1, b = 2, construction = false }, { kind = "line", id = 14, a = 2, b = 3, construction = false }, { kind = "line", id = 15, a = 3, b = 4, construction = false }, { kind = "line", id = 16, a = 4, b = 5, construction = false }, { kind = "line", id = 17, a = 5, b = 6, construction = false }, { kind = "line", id = 18, a = 6, b = 7, construction = false }, { kind = "line", id = 19, a = 7, b = 8, construction = false }, { kind = "line", id = 20, a = 8, b = 9, construction = false }, { kind = "line", id = 21, a = 9, b = 10, construction = false }, { kind = "line", id = 22, a = 10, b = 11, construction = false }, { kind = "line", id = 23, a = 11, b = 0, construction = false }]
+regions = [{ id = 24, hint = [0.0, 0.094], bounds = [{ entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }, { entity = 20, side = "left" }, { entity = 21, side = "left" }, { entity = 22, side = "left" }, { entity = 23, side = "left" }] }]
+
+[[features]]
+id = 22
+name = "Crown and face"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 1, region = 24 }, { sketch = 3, region = 24 }, { sketch = 5, region = 24 }, { sketch = 7, region = 24 }, { sketch = 9, region = 24 }, { sketch = 11, region = 24 }, { sketch = 13, region = 24 }, { sketch = 15, region = 24 }, { sketch = 17, region = 24 }, { sketch = 19, region = 24 }, { sketch = 21, region = 24 }]
+surface = { style = "custom", tint = [0.925, 0.843, 0.674], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 23
+name = "Palate station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.072, from = { origin = "yz" } }
+
+[[features]]
+id = 24
+name = "Palate contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 23 }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.066, 0.086] }, { id = 1, at = [0.053395, 0.104221] }, { id = 2, at = [0.020395, 0.115483] }, { id = 3, at = [-0.020395, 0.115483] }, { id = 4, at = [-0.053395, 0.104221] }, { id = 5, at = [-0.066, 0.086] }, { id = 6, at = [-0.053395, 0.067779] }, { id = 7, at = [-0.020395, 0.056517] }, { id = 8, at = [0.020395, 0.056517] }, { id = 9, at = [0.053395, 0.067779] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.0, 0.086], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 25
+name = "Palate station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.017, from = { origin = "yz" } }
+
+[[features]]
+id = 26
+name = "Palate contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 25 }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.083, 0.061] }, { id = 1, at = [0.067148, 0.081572] }, { id = 2, at = [0.025648, 0.094287] }, { id = 3, at = [-0.025648, 0.094287] }, { id = 4, at = [-0.067148, 0.081572] }, { id = 5, at = [-0.083, 0.061] }, { id = 6, at = [-0.067148, 0.040428] }, { id = 7, at = [-0.025648, 0.027713] }, { id = 8, at = [0.025648, 0.027713] }, { id = 9, at = [0.067148, 0.040428] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.0, 0.061], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 27
+name = "Palate station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.104, from = { origin = "yz" } }
+
+[[features]]
+id = 28
+name = "Palate contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 27 }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.077, 0.054] }, { id = 1, at = [0.062294, 0.06987] }, { id = 2, at = [0.023794, 0.079679] }, { id = 3, at = [-0.023794, 0.079679] }, { id = 4, at = [-0.062294, 0.06987] }, { id = 5, at = [-0.077, 0.054] }, { id = 6, at = [-0.062294, 0.03813] }, { id = 7, at = [-0.023794, 0.028321] }, { id = 8, at = [0.023794, 0.028321] }, { id = 9, at = [0.062294, 0.03813] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.0, 0.054], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 29
+name = "Palate station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.165, from = { origin = "yz" } }
+
+[[features]]
+id = 30
+name = "Palate contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 29 }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.052, 0.054] }, { id = 1, at = [0.042069, 0.065168] }, { id = 2, at = [0.016069, 0.07207] }, { id = 3, at = [-0.016069, 0.07207] }, { id = 4, at = [-0.042069, 0.065168] }, { id = 5, at = [-0.052, 0.054] }, { id = 6, at = [-0.042069, 0.042832] }, { id = 7, at = [-0.016069, 0.03593] }, { id = 8, at = [0.016069, 0.03593] }, { id = 9, at = [0.042069, 0.042832] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.0, 0.054], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 31
+name = "Palate station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.245, from = { origin = "yz" } }
+
+[[features]]
+id = 32
+name = "Palate contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 31 }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.026, 0.042] }, { id = 1, at = [0.021034, 0.049053] }, { id = 2, at = [0.008034, 0.053413] }, { id = 3, at = [-0.008034, 0.053413] }, { id = 4, at = [-0.021034, 0.049053] }, { id = 5, at = [-0.026, 0.042] }, { id = 6, at = [-0.021034, 0.034947] }, { id = 7, at = [-0.008034, 0.030587] }, { id = 8, at = [0.008034, 0.030587] }, { id = 9, at = [0.021034, 0.034947] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.0, 0.042], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 33
+name = "Palate station 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.312, from = { origin = "yz" } }
+
+[[features]]
+id = 34
+name = "Palate contour 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 33 }
+[features.op.sketch]
+next_id = 21
+points = [{ id = 0, at = [0.017, 0.035] }, { id = 1, at = [0.013753, 0.040878] }, { id = 2, at = [0.005253, 0.044511] }, { id = 3, at = [-0.005253, 0.044511] }, { id = 4, at = [-0.013753, 0.040878] }, { id = 5, at = [-0.017, 0.035] }, { id = 6, at = [-0.013753, 0.029122] }, { id = 7, at = [-0.005253, 0.025489] }, { id = 8, at = [0.005253, 0.025489] }, { id = 9, at = [0.013753, 0.029122] }]
+entities = [{ kind = "line", id = 10, a = 0, b = 1, construction = false }, { kind = "line", id = 11, a = 1, b = 2, construction = false }, { kind = "line", id = 12, a = 2, b = 3, construction = false }, { kind = "line", id = 13, a = 3, b = 4, construction = false }, { kind = "line", id = 14, a = 4, b = 5, construction = false }, { kind = "line", id = 15, a = 5, b = 6, construction = false }, { kind = "line", id = 16, a = 6, b = 7, construction = false }, { kind = "line", id = 17, a = 7, b = 8, construction = false }, { kind = "line", id = 18, a = 8, b = 9, construction = false }, { kind = "line", id = 19, a = 9, b = 0, construction = false }]
+regions = [{ id = 20, hint = [0.0, 0.035], bounds = [{ entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }, { entity = 16, side = "left" }, { entity = 17, side = "left" }, { entity = 18, side = "left" }, { entity = 19, side = "left" }] }]
+
+[[features]]
+id = 35
+name = "Palate"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 24, region = 20 }, { sketch = 26, region = 20 }, { sketch = 28, region = 20 }, { sketch = 30, region = 20 }, { sketch = 32, region = 20 }, { sketch = 34, region = 20 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 36
+name = "Brow station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.21, from = { origin = "yz" } }
+
+[[features]]
+id = 37
+name = "Brow contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 36 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.121, 0.158] }, { id = 1, at = [0.111335, 0.191234] }, { id = 2, at = [0.088, 0.205] }, { id = 3, at = [0.064665, 0.191234] }, { id = 4, at = [0.055, 0.158] }, { id = 5, at = [0.064665, 0.124766] }, { id = 6, at = [0.088, 0.111] }, { id = 7, at = [0.111335, 0.124766] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.088, 0.158], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 38
+name = "Brow station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.163, from = { origin = "yz" } }
+
+[[features]]
+id = 39
+name = "Brow contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 38 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.166, 0.166] }, { id = 1, at = [0.151355, 0.202062] }, { id = 2, at = [0.116, 0.217] }, { id = 3, at = [0.080645, 0.202062] }, { id = 4, at = [0.066, 0.166] }, { id = 5, at = [0.080645, 0.129938] }, { id = 6, at = [0.116, 0.115] }, { id = 7, at = [0.151355, 0.129938] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.116, 0.166], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 40
+name = "Brow station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.128, from = { origin = "yz" } }
+
+[[features]]
+id = 41
+name = "Brow contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 40 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.18, 0.175] }, { id = 1, at = [0.164477, 0.202577] }, { id = 2, at = [0.127, 0.214] }, { id = 3, at = [0.089523, 0.202577] }, { id = 4, at = [0.074, 0.175] }, { id = 5, at = [0.089523, 0.147423] }, { id = 6, at = [0.127, 0.136] }, { id = 7, at = [0.164477, 0.147423] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.127, 0.175], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 42
+name = "Brow station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.117, from = { origin = "yz" } }
+
+[[features]]
+id = 43
+name = "Brow contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 42 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.175, 0.172] }, { id = 1, at = [0.161234, 0.188971] }, { id = 2, at = [0.128, 0.196] }, { id = 3, at = [0.094766, 0.188971] }, { id = 4, at = [0.081, 0.172] }, { id = 5, at = [0.094766, 0.155029] }, { id = 6, at = [0.128, 0.148] }, { id = 7, at = [0.161234, 0.155029] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.128, 0.172], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 44
+name = "Brow station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.104, from = { origin = "yz" } }
+
+[[features]]
+id = 45
+name = "Brow contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 44 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.126, 0.161] }, { id = 1, at = [0.118971, 0.169485] }, { id = 2, at = [0.102, 0.173] }, { id = 3, at = [0.085029, 0.169485] }, { id = 4, at = [0.078, 0.161] }, { id = 5, at = [0.085029, 0.152515] }, { id = 6, at = [0.102, 0.149] }, { id = 7, at = [0.118971, 0.152515] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.102, 0.161], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 46
+name = "Brow"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 37, region = 16 }, { sketch = 39, region = 16 }, { sketch = 41, region = 16 }, { sketch = 43, region = 16 }, { sketch = 45, region = 16 }]
+surface = { style = "custom", tint = [0.925, 0.843, 0.674], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 47
+name = "Orbital arch station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.14, from = { origin = "yz" } }
+
+[[features]]
+id = 48
+name = "Orbital arch contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 47 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.17, 0.152] }, { id = 1, at = [0.162971, 0.17392] }, { id = 2, at = [0.146, 0.183] }, { id = 3, at = [0.129029, 0.17392] }, { id = 4, at = [0.122, 0.152] }, { id = 5, at = [0.129029, 0.13008] }, { id = 6, at = [0.146, 0.121] }, { id = 7, at = [0.162971, 0.13008] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.146, 0.152], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 49
+name = "Orbital arch station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.106, from = { origin = "yz" } }
+
+[[features]]
+id = 50
+name = "Orbital arch contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 49 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.184, 0.144] }, { id = 1, at = [0.179021, 0.168042] }, { id = 2, at = [0.167, 0.178] }, { id = 3, at = [0.154979, 0.168042] }, { id = 4, at = [0.15, 0.144] }, { id = 5, at = [0.154979, 0.119958] }, { id = 6, at = [0.167, 0.11] }, { id = 7, at = [0.179021, 0.119958] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.167, 0.144], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 51
+name = "Orbital arch station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.061, from = { origin = "yz" } }
+
+[[features]]
+id = 52
+name = "Orbital arch contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 51 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.178, 0.122] }, { id = 1, at = [0.174485, 0.141092] }, { id = 2, at = [0.166, 0.149] }, { id = 3, at = [0.157515, 0.141092] }, { id = 4, at = [0.154, 0.122] }, { id = 5, at = [0.157515, 0.102908] }, { id = 6, at = [0.166, 0.095] }, { id = 7, at = [0.174485, 0.102908] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.166, 0.122], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 53
+name = "Orbital arch station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.027, from = { origin = "yz" } }
+
+[[features]]
+id = 54
+name = "Orbital arch contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 53 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.158, 0.097] }, { id = 1, at = [0.153021, 0.112556] }, { id = 2, at = [0.141, 0.119] }, { id = 3, at = [0.128979, 0.112556] }, { id = 4, at = [0.124, 0.097] }, { id = 5, at = [0.128979, 0.081444] }, { id = 6, at = [0.141, 0.075] }, { id = 7, at = [0.153021, 0.081444] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.141, 0.097], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 55
+name = "Orbital arch station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.001, from = { origin = "yz" } }
+
+[[features]]
+id = 56
+name = "Orbital arch contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 55 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.123, 0.095] }, { id = 1, at = [0.115678, 0.109849] }, { id = 2, at = [0.098, 0.116] }, { id = 3, at = [0.080322, 0.109849] }, { id = 4, at = [0.073, 0.095] }, { id = 5, at = [0.080322, 0.080151] }, { id = 6, at = [0.098, 0.074] }, { id = 7, at = [0.115678, 0.080151] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.098, 0.095], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 57
+name = "Orbital arch"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 48, region = 16 }, { sketch = 50, region = 16 }, { sketch = 52, region = 16 }, { sketch = 54, region = 16 }, { sketch = 56, region = 16 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 58
+name = "Socket recess station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.127, from = { origin = "yz" } }
+
+[[features]]
+id = 59
+name = "Socket recess contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 58 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.141, 0.138] }, { id = 1, at = [0.133385, 0.152142] }, { id = 2, at = [0.115, 0.158] }, { id = 3, at = [0.096615, 0.152142] }, { id = 4, at = [0.089, 0.138] }, { id = 5, at = [0.096615, 0.123858] }, { id = 6, at = [0.115, 0.118] }, { id = 7, at = [0.133385, 0.123858] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.115, 0.138], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 60
+name = "Socket recess station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.085, from = { origin = "yz" } }
+
+[[features]]
+id = 61
+name = "Socket recess contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 60 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.155, 0.106] }, { id = 1, at = [0.144749, 0.120849] }, { id = 2, at = [0.12, 0.127] }, { id = 3, at = [0.095251, 0.120849] }, { id = 4, at = [0.085, 0.106] }, { id = 5, at = [0.095251, 0.091151] }, { id = 6, at = [0.12, 0.085] }, { id = 7, at = [0.144749, 0.091151] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.12, 0.106], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 62
+name = "Socket recess station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.048, from = { origin = "yz" } }
+
+[[features]]
+id = 63
+name = "Socket recess contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 62 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.147, 0.101] }, { id = 1, at = [0.138799, 0.113728] }, { id = 2, at = [0.119, 0.119] }, { id = 3, at = [0.099201, 0.113728] }, { id = 4, at = [0.091, 0.101] }, { id = 5, at = [0.099201, 0.088272] }, { id = 6, at = [0.119, 0.083] }, { id = 7, at = [0.138799, 0.088272] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.119, 0.101], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 64
+name = "Socket recess station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.028, from = { origin = "yz" } }
+
+[[features]]
+id = 65
+name = "Socket recess contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 64 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.126, 0.103] }, { id = 1, at = [0.121314, 0.109364] }, { id = 2, at = [0.11, 0.112] }, { id = 3, at = [0.098686, 0.109364] }, { id = 4, at = [0.094, 0.103] }, { id = 5, at = [0.098686, 0.096636] }, { id = 6, at = [0.11, 0.094] }, { id = 7, at = [0.121314, 0.096636] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.11, 0.103], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 66
+name = "Socket recess"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 59, region = 16 }, { sketch = 61, region = 16 }, { sketch = 63, region = 16 }, { sketch = 65, region = 16 }]
+surface = { style = "custom", tint = [0.23, 0.157, 0.108], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 67
+name = "Cheek station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.061, from = { origin = "yz" } }
+
+[[features]]
+id = 68
+name = "Cheek contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 67 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.101, 0.072] }, { id = 1, at = [0.093678, 0.090385] }, { id = 2, at = [0.076, 0.098] }, { id = 3, at = [0.058322, 0.090385] }, { id = 4, at = [0.051, 0.072] }, { id = 5, at = [0.058322, 0.053615] }, { id = 6, at = [0.076, 0.046] }, { id = 7, at = [0.093678, 0.053615] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.076, 0.072], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 69
+name = "Cheek station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.023, from = { origin = "yz" } }
+
+[[features]]
+id = 70
+name = "Cheek contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 69 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.143, 0.094] }, { id = 1, at = [0.130991, 0.12582] }, { id = 2, at = [0.102, 0.139] }, { id = 3, at = [0.073009, 0.12582] }, { id = 4, at = [0.061, 0.094] }, { id = 5, at = [0.073009, 0.06218] }, { id = 6, at = [0.102, 0.049] }, { id = 7, at = [0.130991, 0.06218] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.102, 0.094], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 71
+name = "Cheek station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.016, from = { origin = "yz" } }
+
+[[features]]
+id = 72
+name = "Cheek contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 71 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.126, 0.086] }, { id = 1, at = [0.115456, 0.119941] }, { id = 2, at = [0.09, 0.134] }, { id = 3, at = [0.064544, 0.119941] }, { id = 4, at = [0.054, 0.086] }, { id = 5, at = [0.064544, 0.052059] }, { id = 6, at = [0.09, 0.038] }, { id = 7, at = [0.115456, 0.052059] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.09, 0.086], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 73
+name = "Cheek station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.068, from = { origin = "yz" } }
+
+[[features]]
+id = 74
+name = "Cheek contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 73 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.1, 0.077] }, { id = 1, at = [0.092385, 0.107406] }, { id = 2, at = [0.074, 0.12] }, { id = 3, at = [0.055615, 0.107406] }, { id = 4, at = [0.048, 0.077] }, { id = 5, at = [0.055615, 0.046594] }, { id = 6, at = [0.074, 0.034] }, { id = 7, at = [0.092385, 0.046594] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.074, 0.077], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 75
+name = "Cheek station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.123, from = { origin = "yz" } }
+
+[[features]]
+id = 76
+name = "Cheek contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 75 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.095, 0.076] }, { id = 1, at = [0.088263, 0.104991] }, { id = 2, at = [0.072, 0.117] }, { id = 3, at = [0.055737, 0.104991] }, { id = 4, at = [0.049, 0.076] }, { id = 5, at = [0.055737, 0.047009] }, { id = 6, at = [0.072, 0.035] }, { id = 7, at = [0.088263, 0.047009] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.072, 0.076], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 77
+name = "Cheek station 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.156, from = { origin = "yz" } }
+
+[[features]]
+id = 78
+name = "Cheek contour 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 77 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.084, 0.073] }, { id = 1, at = [0.078435, 0.09492] }, { id = 2, at = [0.065, 0.104] }, { id = 3, at = [0.051565, 0.09492] }, { id = 4, at = [0.046, 0.073] }, { id = 5, at = [0.051565, 0.05108] }, { id = 6, at = [0.065, 0.042] }, { id = 7, at = [0.078435, 0.05108] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.065, 0.073], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 79
+name = "Cheek"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 68, region = 16 }, { sketch = 70, region = 16 }, { sketch = 72, region = 16 }, { sketch = 74, region = 16 }, { sketch = 76, region = 16 }, { sketch = 78, region = 16 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 80
+name = "Nasal blade station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.0, from = { origin = "yz" } }
+
+[[features]]
+id = 81
+name = "Nasal blade contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 80 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.042, 0.187] }, { id = 1, at = [0.035849, 0.195485] }, { id = 2, at = [0.021, 0.199] }, { id = 3, at = [0.006151, 0.195485] }, { id = 4, at = [0.0, 0.187] }, { id = 5, at = [0.006151, 0.178515] }, { id = 6, at = [0.021, 0.175] }, { id = 7, at = [0.035849, 0.178515] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.021, 0.187], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 82
+name = "Nasal blade station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.088, from = { origin = "yz" } }
+
+[[features]]
+id = 83
+name = "Nasal blade contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 82 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.046, 0.154] }, { id = 1, at = [0.038971, 0.168849] }, { id = 2, at = [0.022, 0.175] }, { id = 3, at = [0.005029, 0.168849] }, { id = 4, at = [-0.002, 0.154] }, { id = 5, at = [0.005029, 0.139151] }, { id = 6, at = [0.022, 0.133] }, { id = 7, at = [0.038971, 0.139151] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.022, 0.154], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 84
+name = "Nasal blade station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.157, from = { origin = "yz" } }
+
+[[features]]
+id = 85
+name = "Nasal blade contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 84 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.034, 0.139] }, { id = 1, at = [0.029314, 0.151728] }, { id = 2, at = [0.018, 0.157] }, { id = 3, at = [0.006686, 0.151728] }, { id = 4, at = [0.002, 0.139] }, { id = 5, at = [0.006686, 0.126272] }, { id = 6, at = [0.018, 0.121] }, { id = 7, at = [0.029314, 0.126272] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.018, 0.139], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 86
+name = "Nasal blade station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.195, from = { origin = "yz" } }
+
+[[features]]
+id = 87
+name = "Nasal blade contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 86 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.028, 0.127] }, { id = 1, at = [0.024192, 0.136192] }, { id = 2, at = [0.015, 0.14] }, { id = 3, at = [0.005808, 0.136192] }, { id = 4, at = [0.002, 0.127] }, { id = 5, at = [0.005808, 0.117808] }, { id = 6, at = [0.015, 0.114] }, { id = 7, at = [0.024192, 0.117808] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.015, 0.127], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 88
+name = "Nasal blade station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.221, from = { origin = "yz" } }
+
+[[features]]
+id = 89
+name = "Nasal blade contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 88 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.014, 0.11] }, { id = 1, at = [0.012536, 0.112828] }, { id = 2, at = [0.009, 0.114] }, { id = 3, at = [0.005464, 0.112828] }, { id = 4, at = [0.004, 0.11] }, { id = 5, at = [0.005464, 0.107172] }, { id = 6, at = [0.009, 0.106] }, { id = 7, at = [0.012536, 0.107172] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.009, 0.11], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 90
+name = "Nasal blade"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 81, region = 16 }, { sketch = 83, region = 16 }, { sketch = 85, region = 16 }, { sketch = 87, region = 16 }, { sketch = 89, region = 16 }]
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 91
+name = "Premaxilla station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.11, from = { origin = "yz" } }
+
+[[features]]
+id = 92
+name = "Premaxilla contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 91 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.09, 0.074] }, { id = 1, at = [0.084142, 0.09592] }, { id = 2, at = [0.07, 0.105] }, { id = 3, at = [0.055858, 0.09592] }, { id = 4, at = [0.05, 0.074] }, { id = 5, at = [0.055858, 0.05208] }, { id = 6, at = [0.07, 0.043] }, { id = 7, at = [0.084142, 0.05208] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.07, 0.074], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 93
+name = "Premaxilla station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.159, from = { origin = "yz" } }
+
+[[features]]
+id = 94
+name = "Premaxilla contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 93 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.082, 0.073] }, { id = 1, at = [0.076728, 0.094213] }, { id = 2, at = [0.064, 0.103] }, { id = 3, at = [0.051272, 0.094213] }, { id = 4, at = [0.046, 0.073] }, { id = 5, at = [0.051272, 0.051787] }, { id = 6, at = [0.064, 0.043] }, { id = 7, at = [0.076728, 0.051787] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.064, 0.073], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 95
+name = "Premaxilla station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.196, from = { origin = "yz" } }
+
+[[features]]
+id = 96
+name = "Premaxilla contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 95 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.069, 0.057] }, { id = 1, at = [0.065778, 0.069021] }, { id = 2, at = [0.058, 0.074] }, { id = 3, at = [0.050222, 0.069021] }, { id = 4, at = [0.047, 0.057] }, { id = 5, at = [0.050222, 0.044979] }, { id = 6, at = [0.058, 0.04] }, { id = 7, at = [0.065778, 0.044979] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.058, 0.057], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 97
+name = "Premaxilla station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.261, from = { origin = "yz" } }
+
+[[features]]
+id = 98
+name = "Premaxilla contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 97 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.065, 0.041] }, { id = 1, at = [0.062071, 0.050899] }, { id = 2, at = [0.055, 0.055] }, { id = 3, at = [0.047929, 0.050899] }, { id = 4, at = [0.045, 0.041] }, { id = 5, at = [0.047929, 0.031101] }, { id = 6, at = [0.055, 0.027] }, { id = 7, at = [0.062071, 0.031101] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.055, 0.041], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 99
+name = "Premaxilla station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.301, from = { origin = "yz" } }
+
+[[features]]
+id = 100
+name = "Premaxilla contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 99 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.061, 0.034] }, { id = 1, at = [0.057192, 0.044607] }, { id = 2, at = [0.048, 0.049] }, { id = 3, at = [0.038808, 0.044607] }, { id = 4, at = [0.035, 0.034] }, { id = 5, at = [0.038808, 0.023393] }, { id = 6, at = [0.048, 0.019] }, { id = 7, at = [0.057192, 0.023393] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.048, 0.034], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 101
+name = "Premaxilla station 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.324, from = { origin = "yz" } }
+
+[[features]]
+id = 102
+name = "Premaxilla contour 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 101 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.055, 0.031] }, { id = 1, at = [0.047971, 0.042314] }, { id = 2, at = [0.031, 0.047] }, { id = 3, at = [0.014029, 0.042314] }, { id = 4, at = [0.007, 0.031] }, { id = 5, at = [0.014029, 0.019686] }, { id = 6, at = [0.031, 0.015] }, { id = 7, at = [0.047971, 0.019686] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.031, 0.031], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 103
+name = "Premaxilla station 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.336, from = { origin = "yz" } }
+
+[[features]]
+id = 104
+name = "Premaxilla contour 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 103 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.038, 0.027] }, { id = 1, at = [0.033607, 0.034778] }, { id = 2, at = [0.023, 0.038] }, { id = 3, at = [0.012393, 0.034778] }, { id = 4, at = [0.008, 0.027] }, { id = 5, at = [0.012393, 0.019222] }, { id = 6, at = [0.023, 0.016] }, { id = 7, at = [0.033607, 0.019222] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.023, 0.027], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 105
+name = "Premaxilla"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 92, region = 16 }, { sketch = 94, region = 16 }, { sketch = 96, region = 16 }, { sketch = 98, region = 16 }, { sketch = 100, region = 16 }, { sketch = 102, region = 16 }, { sketch = 104, region = 16 }]
+surface = { style = "custom", tint = [0.925, 0.843, 0.674], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 106
+name = "Nose fork station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.223, from = { origin = "yz" } }
+
+[[features]]
+id = 107
+name = "Nose fork contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 106 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.015, 0.048] }, { id = 1, at = [0.01295, 0.053657] }, { id = 2, at = [0.008, 0.056] }, { id = 3, at = [0.00305, 0.053657] }, { id = 4, at = [0.001, 0.048] }, { id = 5, at = [0.00305, 0.042343] }, { id = 6, at = [0.008, 0.04] }, { id = 7, at = [0.01295, 0.042343] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.008, 0.048], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 108
+name = "Nose fork station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.274, from = { origin = "yz" } }
+
+[[features]]
+id = 109
+name = "Nose fork contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 108 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.016, 0.042] }, { id = 1, at = [0.01395, 0.049071] }, { id = 2, at = [0.009, 0.052] }, { id = 3, at = [0.00405, 0.049071] }, { id = 4, at = [0.002, 0.042] }, { id = 5, at = [0.00405, 0.034929] }, { id = 6, at = [0.009, 0.032] }, { id = 7, at = [0.01395, 0.034929] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.009, 0.042], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 110
+name = "Nose fork station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.307, from = { origin = "yz" } }
+
+[[features]]
+id = 111
+name = "Nose fork contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 110 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.026, 0.034] }, { id = 1, at = [0.022485, 0.043899] }, { id = 2, at = [0.014, 0.048] }, { id = 3, at = [0.005515, 0.043899] }, { id = 4, at = [0.002, 0.034] }, { id = 5, at = [0.005515, 0.024101] }, { id = 6, at = [0.014, 0.02] }, { id = 7, at = [0.022485, 0.024101] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.014, 0.034], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 112
+name = "Nose fork station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.33, from = { origin = "yz" } }
+
+[[features]]
+id = 113
+name = "Nose fork contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 112 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.036, 0.027] }, { id = 1, at = [0.031607, 0.034071] }, { id = 2, at = [0.021, 0.037] }, { id = 3, at = [0.010393, 0.034071] }, { id = 4, at = [0.006, 0.027] }, { id = 5, at = [0.010393, 0.019929] }, { id = 6, at = [0.021, 0.017] }, { id = 7, at = [0.031607, 0.019929] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.021, 0.027], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 114
+name = "Nose fork"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 107, region = 16 }, { sketch = 109, region = 16 }, { sketch = 111, region = 16 }, { sketch = 113, region = 16 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 115
+name = "Occipital crest station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.317, from = { origin = "yz" } }
+
+[[features]]
+id = 116
+name = "Occipital crest contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 115 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.077, 0.062] }, { id = 1, at = [0.071142, 0.077556] }, { id = 2, at = [0.057, 0.084] }, { id = 3, at = [0.042858, 0.077556] }, { id = 4, at = [0.037, 0.062] }, { id = 5, at = [0.042858, 0.046444] }, { id = 6, at = [0.057, 0.04] }, { id = 7, at = [0.071142, 0.046444] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.057, 0.062], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 117
+name = "Occipital crest station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.276, from = { origin = "yz" } }
+
+[[features]]
+id = 118
+name = "Occipital crest contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 117 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.115, 0.049] }, { id = 1, at = [0.102406, 0.083648] }, { id = 2, at = [0.072, 0.098] }, { id = 3, at = [0.041594, 0.083648] }, { id = 4, at = [0.029, 0.049] }, { id = 5, at = [0.041594, 0.014352] }, { id = 6, at = [0.072, 0.0] }, { id = 7, at = [0.102406, 0.014352] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.072, 0.049], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 119
+name = "Occipital crest station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.234, from = { origin = "yz" } }
+
+[[features]]
+id = 120
+name = "Occipital crest contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 119 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.118, 0.054] }, { id = 1, at = [0.10687, 0.08087] }, { id = 2, at = [0.08, 0.092] }, { id = 3, at = [0.05313, 0.08087] }, { id = 4, at = [0.042, 0.054] }, { id = 5, at = [0.05313, 0.02713] }, { id = 6, at = [0.08, 0.016] }, { id = 7, at = [0.10687, 0.02713] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.08, 0.054], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 121
+name = "Occipital crest station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.19, from = { origin = "yz" } }
+
+[[features]]
+id = 122
+name = "Occipital crest contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 121 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.105, 0.074] }, { id = 1, at = [0.098849, 0.088142] }, { id = 2, at = [0.084, 0.094] }, { id = 3, at = [0.069151, 0.088142] }, { id = 4, at = [0.063, 0.074] }, { id = 5, at = [0.069151, 0.059858] }, { id = 6, at = [0.084, 0.054] }, { id = 7, at = [0.098849, 0.059858] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [0.084, 0.074], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 123
+name = "Occipital crest"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 116, region = 16 }, { sketch = 118, region = 16 }, { sketch = 120, region = 16 }, { sketch = 122, region = 16 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 124
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.014, height = 0.048 }
+placement = { origin = [-0.006, 0.024, -0.069] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 125
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.014, height = 0.046 }
+placement = { origin = [0.02035, 0.025, -0.068] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 126
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.013, height = 0.044 }
+placement = { origin = [0.0454, 0.024, -0.067] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 127
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.012, height = 0.048 }
+placement = { origin = [0.06915, 0.025, -0.066] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 128
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.011, height = 0.046 }
+placement = { origin = [0.0916, 0.024, -0.065] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 129
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.01, height = 0.044 }
+placement = { origin = [0.11275, 0.025, -0.064] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 130
+name = "Brow station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.21, from = { origin = "yz" } }
+
+[[features]]
+id = 131
+name = "Brow contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 130 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.055, 0.158] }, { id = 1, at = [-0.064665, 0.191234] }, { id = 2, at = [-0.088, 0.205] }, { id = 3, at = [-0.111335, 0.191234] }, { id = 4, at = [-0.121, 0.158] }, { id = 5, at = [-0.111335, 0.124766] }, { id = 6, at = [-0.088, 0.111] }, { id = 7, at = [-0.064665, 0.124766] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.088, 0.158], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 132
+name = "Brow station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.163, from = { origin = "yz" } }
+
+[[features]]
+id = 133
+name = "Brow contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 132 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.066, 0.166] }, { id = 1, at = [-0.080645, 0.202062] }, { id = 2, at = [-0.116, 0.217] }, { id = 3, at = [-0.151355, 0.202062] }, { id = 4, at = [-0.166, 0.166] }, { id = 5, at = [-0.151355, 0.129938] }, { id = 6, at = [-0.116, 0.115] }, { id = 7, at = [-0.080645, 0.129938] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.116, 0.166], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 134
+name = "Brow station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.128, from = { origin = "yz" } }
+
+[[features]]
+id = 135
+name = "Brow contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 134 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.074, 0.175] }, { id = 1, at = [-0.089523, 0.202577] }, { id = 2, at = [-0.127, 0.214] }, { id = 3, at = [-0.164477, 0.202577] }, { id = 4, at = [-0.18, 0.175] }, { id = 5, at = [-0.164477, 0.147423] }, { id = 6, at = [-0.127, 0.136] }, { id = 7, at = [-0.089523, 0.147423] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.127, 0.175], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 136
+name = "Brow station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.117, from = { origin = "yz" } }
+
+[[features]]
+id = 137
+name = "Brow contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 136 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.081, 0.172] }, { id = 1, at = [-0.094766, 0.188971] }, { id = 2, at = [-0.128, 0.196] }, { id = 3, at = [-0.161234, 0.188971] }, { id = 4, at = [-0.175, 0.172] }, { id = 5, at = [-0.161234, 0.155029] }, { id = 6, at = [-0.128, 0.148] }, { id = 7, at = [-0.094766, 0.155029] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.128, 0.172], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 138
+name = "Brow station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.104, from = { origin = "yz" } }
+
+[[features]]
+id = 139
+name = "Brow contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 138 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.078, 0.161] }, { id = 1, at = [-0.085029, 0.169485] }, { id = 2, at = [-0.102, 0.173] }, { id = 3, at = [-0.118971, 0.169485] }, { id = 4, at = [-0.126, 0.161] }, { id = 5, at = [-0.118971, 0.152515] }, { id = 6, at = [-0.102, 0.149] }, { id = 7, at = [-0.085029, 0.152515] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.102, 0.161], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 140
+name = "Brow"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 131, region = 16 }, { sketch = 133, region = 16 }, { sketch = 135, region = 16 }, { sketch = 137, region = 16 }, { sketch = 139, region = 16 }]
+surface = { style = "custom", tint = [0.925, 0.843, 0.674], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 141
+name = "Orbital arch station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.14, from = { origin = "yz" } }
+
+[[features]]
+id = 142
+name = "Orbital arch contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 141 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.122, 0.152] }, { id = 1, at = [-0.129029, 0.17392] }, { id = 2, at = [-0.146, 0.183] }, { id = 3, at = [-0.162971, 0.17392] }, { id = 4, at = [-0.17, 0.152] }, { id = 5, at = [-0.162971, 0.13008] }, { id = 6, at = [-0.146, 0.121] }, { id = 7, at = [-0.129029, 0.13008] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.146, 0.152], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 143
+name = "Orbital arch station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.106, from = { origin = "yz" } }
+
+[[features]]
+id = 144
+name = "Orbital arch contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 143 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.15, 0.144] }, { id = 1, at = [-0.154979, 0.168042] }, { id = 2, at = [-0.167, 0.178] }, { id = 3, at = [-0.179021, 0.168042] }, { id = 4, at = [-0.184, 0.144] }, { id = 5, at = [-0.179021, 0.119958] }, { id = 6, at = [-0.167, 0.11] }, { id = 7, at = [-0.154979, 0.119958] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.167, 0.144], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 145
+name = "Orbital arch station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.061, from = { origin = "yz" } }
+
+[[features]]
+id = 146
+name = "Orbital arch contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 145 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.154, 0.122] }, { id = 1, at = [-0.157515, 0.141092] }, { id = 2, at = [-0.166, 0.149] }, { id = 3, at = [-0.174485, 0.141092] }, { id = 4, at = [-0.178, 0.122] }, { id = 5, at = [-0.174485, 0.102908] }, { id = 6, at = [-0.166, 0.095] }, { id = 7, at = [-0.157515, 0.102908] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.166, 0.122], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 147
+name = "Orbital arch station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.027, from = { origin = "yz" } }
+
+[[features]]
+id = 148
+name = "Orbital arch contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 147 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.124, 0.097] }, { id = 1, at = [-0.128979, 0.112556] }, { id = 2, at = [-0.141, 0.119] }, { id = 3, at = [-0.153021, 0.112556] }, { id = 4, at = [-0.158, 0.097] }, { id = 5, at = [-0.153021, 0.081444] }, { id = 6, at = [-0.141, 0.075] }, { id = 7, at = [-0.128979, 0.081444] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.141, 0.097], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 149
+name = "Orbital arch station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.001, from = { origin = "yz" } }
+
+[[features]]
+id = 150
+name = "Orbital arch contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 149 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.073, 0.095] }, { id = 1, at = [-0.080322, 0.109849] }, { id = 2, at = [-0.098, 0.116] }, { id = 3, at = [-0.115678, 0.109849] }, { id = 4, at = [-0.123, 0.095] }, { id = 5, at = [-0.115678, 0.080151] }, { id = 6, at = [-0.098, 0.074] }, { id = 7, at = [-0.080322, 0.080151] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.098, 0.095], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 151
+name = "Orbital arch"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 142, region = 16 }, { sketch = 144, region = 16 }, { sketch = 146, region = 16 }, { sketch = 148, region = 16 }, { sketch = 150, region = 16 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 152
+name = "Socket recess station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.127, from = { origin = "yz" } }
+
+[[features]]
+id = 153
+name = "Socket recess contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 152 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.089, 0.138] }, { id = 1, at = [-0.096615, 0.152142] }, { id = 2, at = [-0.115, 0.158] }, { id = 3, at = [-0.133385, 0.152142] }, { id = 4, at = [-0.141, 0.138] }, { id = 5, at = [-0.133385, 0.123858] }, { id = 6, at = [-0.115, 0.118] }, { id = 7, at = [-0.096615, 0.123858] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.115, 0.138], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 154
+name = "Socket recess station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.085, from = { origin = "yz" } }
+
+[[features]]
+id = 155
+name = "Socket recess contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 154 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.085, 0.106] }, { id = 1, at = [-0.095251, 0.120849] }, { id = 2, at = [-0.12, 0.127] }, { id = 3, at = [-0.144749, 0.120849] }, { id = 4, at = [-0.155, 0.106] }, { id = 5, at = [-0.144749, 0.091151] }, { id = 6, at = [-0.12, 0.085] }, { id = 7, at = [-0.095251, 0.091151] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.12, 0.106], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 156
+name = "Socket recess station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.048, from = { origin = "yz" } }
+
+[[features]]
+id = 157
+name = "Socket recess contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 156 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.091, 0.101] }, { id = 1, at = [-0.099201, 0.113728] }, { id = 2, at = [-0.119, 0.119] }, { id = 3, at = [-0.138799, 0.113728] }, { id = 4, at = [-0.147, 0.101] }, { id = 5, at = [-0.138799, 0.088272] }, { id = 6, at = [-0.119, 0.083] }, { id = 7, at = [-0.099201, 0.088272] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.119, 0.101], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 158
+name = "Socket recess station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.028, from = { origin = "yz" } }
+
+[[features]]
+id = 159
+name = "Socket recess contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 158 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.094, 0.103] }, { id = 1, at = [-0.098686, 0.109364] }, { id = 2, at = [-0.11, 0.112] }, { id = 3, at = [-0.121314, 0.109364] }, { id = 4, at = [-0.126, 0.103] }, { id = 5, at = [-0.121314, 0.096636] }, { id = 6, at = [-0.11, 0.094] }, { id = 7, at = [-0.098686, 0.096636] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.11, 0.103], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 160
+name = "Socket recess"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 153, region = 16 }, { sketch = 155, region = 16 }, { sketch = 157, region = 16 }, { sketch = 159, region = 16 }]
+surface = { style = "custom", tint = [0.23, 0.157, 0.108], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 161
+name = "Cheek station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.061, from = { origin = "yz" } }
+
+[[features]]
+id = 162
+name = "Cheek contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 161 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.051, 0.072] }, { id = 1, at = [-0.058322, 0.090385] }, { id = 2, at = [-0.076, 0.098] }, { id = 3, at = [-0.093678, 0.090385] }, { id = 4, at = [-0.101, 0.072] }, { id = 5, at = [-0.093678, 0.053615] }, { id = 6, at = [-0.076, 0.046] }, { id = 7, at = [-0.058322, 0.053615] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.076, 0.072], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 163
+name = "Cheek station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.023, from = { origin = "yz" } }
+
+[[features]]
+id = 164
+name = "Cheek contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 163 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.061, 0.094] }, { id = 1, at = [-0.073009, 0.12582] }, { id = 2, at = [-0.102, 0.139] }, { id = 3, at = [-0.130991, 0.12582] }, { id = 4, at = [-0.143, 0.094] }, { id = 5, at = [-0.130991, 0.06218] }, { id = 6, at = [-0.102, 0.049] }, { id = 7, at = [-0.073009, 0.06218] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.102, 0.094], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 165
+name = "Cheek station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.016, from = { origin = "yz" } }
+
+[[features]]
+id = 166
+name = "Cheek contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 165 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.054, 0.086] }, { id = 1, at = [-0.064544, 0.119941] }, { id = 2, at = [-0.09, 0.134] }, { id = 3, at = [-0.115456, 0.119941] }, { id = 4, at = [-0.126, 0.086] }, { id = 5, at = [-0.115456, 0.052059] }, { id = 6, at = [-0.09, 0.038] }, { id = 7, at = [-0.064544, 0.052059] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.09, 0.086], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 167
+name = "Cheek station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.068, from = { origin = "yz" } }
+
+[[features]]
+id = 168
+name = "Cheek contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 167 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.048, 0.077] }, { id = 1, at = [-0.055615, 0.107406] }, { id = 2, at = [-0.074, 0.12] }, { id = 3, at = [-0.092385, 0.107406] }, { id = 4, at = [-0.1, 0.077] }, { id = 5, at = [-0.092385, 0.046594] }, { id = 6, at = [-0.074, 0.034] }, { id = 7, at = [-0.055615, 0.046594] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.074, 0.077], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 169
+name = "Cheek station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.123, from = { origin = "yz" } }
+
+[[features]]
+id = 170
+name = "Cheek contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 169 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.049, 0.076] }, { id = 1, at = [-0.055737, 0.104991] }, { id = 2, at = [-0.072, 0.117] }, { id = 3, at = [-0.088263, 0.104991] }, { id = 4, at = [-0.095, 0.076] }, { id = 5, at = [-0.088263, 0.047009] }, { id = 6, at = [-0.072, 0.035] }, { id = 7, at = [-0.055737, 0.047009] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.072, 0.076], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 171
+name = "Cheek station 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.156, from = { origin = "yz" } }
+
+[[features]]
+id = 172
+name = "Cheek contour 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 171 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.046, 0.073] }, { id = 1, at = [-0.051565, 0.09492] }, { id = 2, at = [-0.065, 0.104] }, { id = 3, at = [-0.078435, 0.09492] }, { id = 4, at = [-0.084, 0.073] }, { id = 5, at = [-0.078435, 0.05108] }, { id = 6, at = [-0.065, 0.042] }, { id = 7, at = [-0.051565, 0.05108] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.065, 0.073], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 173
+name = "Cheek"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 162, region = 16 }, { sketch = 164, region = 16 }, { sketch = 166, region = 16 }, { sketch = 168, region = 16 }, { sketch = 170, region = 16 }, { sketch = 172, region = 16 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 174
+name = "Nasal blade station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.0, from = { origin = "yz" } }
+
+[[features]]
+id = 175
+name = "Nasal blade contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 174 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.0, 0.187] }, { id = 1, at = [-0.006151, 0.195485] }, { id = 2, at = [-0.021, 0.199] }, { id = 3, at = [-0.035849, 0.195485] }, { id = 4, at = [-0.042, 0.187] }, { id = 5, at = [-0.035849, 0.178515] }, { id = 6, at = [-0.021, 0.175] }, { id = 7, at = [-0.006151, 0.178515] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.021, 0.187], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 176
+name = "Nasal blade station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.088, from = { origin = "yz" } }
+
+[[features]]
+id = 177
+name = "Nasal blade contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 176 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [0.002, 0.154] }, { id = 1, at = [-0.005029, 0.168849] }, { id = 2, at = [-0.022, 0.175] }, { id = 3, at = [-0.038971, 0.168849] }, { id = 4, at = [-0.046, 0.154] }, { id = 5, at = [-0.038971, 0.139151] }, { id = 6, at = [-0.022, 0.133] }, { id = 7, at = [-0.005029, 0.139151] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.022, 0.154], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 178
+name = "Nasal blade station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.157, from = { origin = "yz" } }
+
+[[features]]
+id = 179
+name = "Nasal blade contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 178 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.002, 0.139] }, { id = 1, at = [-0.006686, 0.151728] }, { id = 2, at = [-0.018, 0.157] }, { id = 3, at = [-0.029314, 0.151728] }, { id = 4, at = [-0.034, 0.139] }, { id = 5, at = [-0.029314, 0.126272] }, { id = 6, at = [-0.018, 0.121] }, { id = 7, at = [-0.006686, 0.126272] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.018, 0.139], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 180
+name = "Nasal blade station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.195, from = { origin = "yz" } }
+
+[[features]]
+id = 181
+name = "Nasal blade contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 180 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.002, 0.127] }, { id = 1, at = [-0.005808, 0.136192] }, { id = 2, at = [-0.015, 0.14] }, { id = 3, at = [-0.024192, 0.136192] }, { id = 4, at = [-0.028, 0.127] }, { id = 5, at = [-0.024192, 0.117808] }, { id = 6, at = [-0.015, 0.114] }, { id = 7, at = [-0.005808, 0.117808] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.015, 0.127], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 182
+name = "Nasal blade station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.233, from = { origin = "yz" } }
+
+[[features]]
+id = 183
+name = "Nasal blade contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 182 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.004, 0.11] }, { id = 1, at = [-0.005464, 0.112828] }, { id = 2, at = [-0.009, 0.114] }, { id = 3, at = [-0.012536, 0.112828] }, { id = 4, at = [-0.014, 0.11] }, { id = 5, at = [-0.012536, 0.107172] }, { id = 6, at = [-0.009, 0.106] }, { id = 7, at = [-0.005464, 0.107172] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.009, 0.11], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 184
+name = "Nasal blade"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 175, region = 16 }, { sketch = 177, region = 16 }, { sketch = 179, region = 16 }, { sketch = 181, region = 16 }, { sketch = 183, region = 16 }]
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 185
+name = "Premaxilla station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.11, from = { origin = "yz" } }
+
+[[features]]
+id = 186
+name = "Premaxilla contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 185 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.05, 0.074] }, { id = 1, at = [-0.055858, 0.09592] }, { id = 2, at = [-0.07, 0.105] }, { id = 3, at = [-0.084142, 0.09592] }, { id = 4, at = [-0.09, 0.074] }, { id = 5, at = [-0.084142, 0.05208] }, { id = 6, at = [-0.07, 0.043] }, { id = 7, at = [-0.055858, 0.05208] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.07, 0.074], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 187
+name = "Premaxilla station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.159, from = { origin = "yz" } }
+
+[[features]]
+id = 188
+name = "Premaxilla contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 187 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.046, 0.073] }, { id = 1, at = [-0.051272, 0.094213] }, { id = 2, at = [-0.064, 0.103] }, { id = 3, at = [-0.076728, 0.094213] }, { id = 4, at = [-0.082, 0.073] }, { id = 5, at = [-0.076728, 0.051787] }, { id = 6, at = [-0.064, 0.043] }, { id = 7, at = [-0.051272, 0.051787] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.064, 0.073], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 189
+name = "Premaxilla station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.196, from = { origin = "yz" } }
+
+[[features]]
+id = 190
+name = "Premaxilla contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 189 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.047, 0.057] }, { id = 1, at = [-0.050222, 0.069021] }, { id = 2, at = [-0.058, 0.074] }, { id = 3, at = [-0.065778, 0.069021] }, { id = 4, at = [-0.069, 0.057] }, { id = 5, at = [-0.065778, 0.044979] }, { id = 6, at = [-0.058, 0.04] }, { id = 7, at = [-0.050222, 0.044979] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.058, 0.057], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 191
+name = "Premaxilla station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.261, from = { origin = "yz" } }
+
+[[features]]
+id = 192
+name = "Premaxilla contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 191 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.045, 0.041] }, { id = 1, at = [-0.047929, 0.050899] }, { id = 2, at = [-0.055, 0.055] }, { id = 3, at = [-0.062071, 0.050899] }, { id = 4, at = [-0.065, 0.041] }, { id = 5, at = [-0.062071, 0.031101] }, { id = 6, at = [-0.055, 0.027] }, { id = 7, at = [-0.047929, 0.031101] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.055, 0.041], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 193
+name = "Premaxilla station 5"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.301, from = { origin = "yz" } }
+
+[[features]]
+id = 194
+name = "Premaxilla contour 5"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 193 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.035, 0.034] }, { id = 1, at = [-0.038808, 0.044607] }, { id = 2, at = [-0.048, 0.049] }, { id = 3, at = [-0.057192, 0.044607] }, { id = 4, at = [-0.061, 0.034] }, { id = 5, at = [-0.057192, 0.023393] }, { id = 6, at = [-0.048, 0.019] }, { id = 7, at = [-0.038808, 0.023393] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.048, 0.034], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 195
+name = "Premaxilla station 6"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.324, from = { origin = "yz" } }
+
+[[features]]
+id = 196
+name = "Premaxilla contour 6"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 195 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.007, 0.031] }, { id = 1, at = [-0.014029, 0.042314] }, { id = 2, at = [-0.031, 0.047] }, { id = 3, at = [-0.047971, 0.042314] }, { id = 4, at = [-0.055, 0.031] }, { id = 5, at = [-0.047971, 0.019686] }, { id = 6, at = [-0.031, 0.015] }, { id = 7, at = [-0.014029, 0.019686] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.031, 0.031], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 197
+name = "Premaxilla station 7"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.336, from = { origin = "yz" } }
+
+[[features]]
+id = 198
+name = "Premaxilla contour 7"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 197 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.008, 0.027] }, { id = 1, at = [-0.012393, 0.034778] }, { id = 2, at = [-0.023, 0.038] }, { id = 3, at = [-0.033607, 0.034778] }, { id = 4, at = [-0.038, 0.027] }, { id = 5, at = [-0.033607, 0.019222] }, { id = 6, at = [-0.023, 0.016] }, { id = 7, at = [-0.012393, 0.019222] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.023, 0.027], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 199
+name = "Premaxilla"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 186, region = 16 }, { sketch = 188, region = 16 }, { sketch = 190, region = 16 }, { sketch = 192, region = 16 }, { sketch = 194, region = 16 }, { sketch = 196, region = 16 }, { sketch = 198, region = 16 }]
+surface = { style = "custom", tint = [0.925, 0.843, 0.674], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 200
+name = "Nose fork station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.223, from = { origin = "yz" } }
+
+[[features]]
+id = 201
+name = "Nose fork contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 200 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.001, 0.048] }, { id = 1, at = [-0.00305, 0.053657] }, { id = 2, at = [-0.008, 0.056] }, { id = 3, at = [-0.01295, 0.053657] }, { id = 4, at = [-0.015, 0.048] }, { id = 5, at = [-0.01295, 0.042343] }, { id = 6, at = [-0.008, 0.04] }, { id = 7, at = [-0.00305, 0.042343] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.008, 0.048], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 202
+name = "Nose fork station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.274, from = { origin = "yz" } }
+
+[[features]]
+id = 203
+name = "Nose fork contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 202 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.002, 0.042] }, { id = 1, at = [-0.00405, 0.049071] }, { id = 2, at = [-0.009, 0.052] }, { id = 3, at = [-0.01395, 0.049071] }, { id = 4, at = [-0.016, 0.042] }, { id = 5, at = [-0.01395, 0.034929] }, { id = 6, at = [-0.009, 0.032] }, { id = 7, at = [-0.00405, 0.034929] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.009, 0.042], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 204
+name = "Nose fork station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.307, from = { origin = "yz" } }
+
+[[features]]
+id = 205
+name = "Nose fork contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 204 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.002, 0.034] }, { id = 1, at = [-0.005515, 0.043899] }, { id = 2, at = [-0.014, 0.048] }, { id = 3, at = [-0.022485, 0.043899] }, { id = 4, at = [-0.026, 0.034] }, { id = 5, at = [-0.022485, 0.024101] }, { id = 6, at = [-0.014, 0.02] }, { id = 7, at = [-0.005515, 0.024101] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.014, 0.034], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 206
+name = "Nose fork station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = 0.33, from = { origin = "yz" } }
+
+[[features]]
+id = 207
+name = "Nose fork contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 206 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.006, 0.027] }, { id = 1, at = [-0.010393, 0.034071] }, { id = 2, at = [-0.021, 0.037] }, { id = 3, at = [-0.031607, 0.034071] }, { id = 4, at = [-0.036, 0.027] }, { id = 5, at = [-0.031607, 0.019929] }, { id = 6, at = [-0.021, 0.017] }, { id = 7, at = [-0.010393, 0.019929] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.021, 0.027], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 208
+name = "Nose fork"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 201, region = 16 }, { sketch = 203, region = 16 }, { sketch = 205, region = 16 }, { sketch = 207, region = 16 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 209
+name = "Occipital crest station 1"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.317, from = { origin = "yz" } }
+
+[[features]]
+id = 210
+name = "Occipital crest contour 1"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 209 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.037, 0.062] }, { id = 1, at = [-0.042858, 0.077556] }, { id = 2, at = [-0.057, 0.084] }, { id = 3, at = [-0.071142, 0.077556] }, { id = 4, at = [-0.077, 0.062] }, { id = 5, at = [-0.071142, 0.046444] }, { id = 6, at = [-0.057, 0.04] }, { id = 7, at = [-0.042858, 0.046444] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.057, 0.062], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 211
+name = "Occipital crest station 2"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.276, from = { origin = "yz" } }
+
+[[features]]
+id = 212
+name = "Occipital crest contour 2"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 211 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.029, 0.049] }, { id = 1, at = [-0.041594, 0.083648] }, { id = 2, at = [-0.072, 0.098] }, { id = 3, at = [-0.102406, 0.083648] }, { id = 4, at = [-0.115, 0.049] }, { id = 5, at = [-0.102406, 0.014352] }, { id = 6, at = [-0.072, 0.0] }, { id = 7, at = [-0.041594, 0.014352] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.072, 0.049], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 213
+name = "Occipital crest station 3"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.234, from = { origin = "yz" } }
+
+[[features]]
+id = 214
+name = "Occipital crest contour 3"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 213 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.042, 0.054] }, { id = 1, at = [-0.05313, 0.08087] }, { id = 2, at = [-0.08, 0.092] }, { id = 3, at = [-0.10687, 0.08087] }, { id = 4, at = [-0.118, 0.054] }, { id = 5, at = [-0.10687, 0.02713] }, { id = 6, at = [-0.08, 0.016] }, { id = 7, at = [-0.05313, 0.02713] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.08, 0.054], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 215
+name = "Occipital crest station 4"
+enabled = true
+
+[features.op]
+feature = "plane"
+def = { kind = "offset", distance = -0.19, from = { origin = "yz" } }
+
+[[features]]
+id = 216
+name = "Occipital crest contour 4"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { feature = 215 }
+[features.op.sketch]
+next_id = 17
+points = [{ id = 0, at = [-0.063, 0.074] }, { id = 1, at = [-0.069151, 0.088142] }, { id = 2, at = [-0.084, 0.094] }, { id = 3, at = [-0.098849, 0.088142] }, { id = 4, at = [-0.105, 0.074] }, { id = 5, at = [-0.098849, 0.059858] }, { id = 6, at = [-0.084, 0.054] }, { id = 7, at = [-0.069151, 0.059858] }]
+entities = [{ kind = "line", id = 8, a = 0, b = 1, construction = false }, { kind = "line", id = 9, a = 1, b = 2, construction = false }, { kind = "line", id = 10, a = 2, b = 3, construction = false }, { kind = "line", id = 11, a = 3, b = 4, construction = false }, { kind = "line", id = 12, a = 4, b = 5, construction = false }, { kind = "line", id = 13, a = 5, b = 6, construction = false }, { kind = "line", id = 14, a = 6, b = 7, construction = false }, { kind = "line", id = 15, a = 7, b = 0, construction = false }]
+regions = [{ id = 16, hint = [-0.084, 0.074], bounds = [{ entity = 8, side = "left" }, { entity = 9, side = "left" }, { entity = 10, side = "left" }, { entity = 11, side = "left" }, { entity = 12, side = "left" }, { entity = 13, side = "left" }, { entity = 14, side = "left" }, { entity = 15, side = "left" }] }]
+
+[[features]]
+id = 217
+name = "Occipital crest"
+enabled = true
+
+[features.op]
+feature = "loft"
+profiles = [{ sketch = 210, region = 16 }, { sketch = 212, region = 16 }, { sketch = 214, region = 16 }, { sketch = 216, region = 16 }]
+surface = { style = "custom", tint = [0.89, 0.785, 0.596], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 218
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.014, height = 0.048 }
+placement = { origin = [-0.006, 0.024, 0.069] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 219
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.014, height = 0.046 }
+placement = { origin = [0.02035, 0.025, 0.068] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 220
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.013, height = 0.044 }
+placement = { origin = [0.0454, 0.024, 0.067] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 221
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.012, height = 0.048 }
+placement = { origin = [0.06915, 0.025, 0.066] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
+
+[[features]]
+id = 222
+name = "Upper molar"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 7, radius = 0.01, height = 0.044 }
+placement = { origin = [0.11275, 0.025, 0.064] }
+surface = { style = "custom", tint = [0.99, 0.935, 0.797], finish = { metallic = 0.0, roughness = 0.84, reflectance = 0.25 } }
