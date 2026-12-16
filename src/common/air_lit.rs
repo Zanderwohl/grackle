@@ -31,10 +31,11 @@ pub struct AirLit {
     #[uniform(101)]
     pub filter: UVec4,
     /// `x` is repeats per meter of the mesh's own space, 0 leaving the textures below unread; `y`
-    /// is 1 when there is a normal map, since the fallback image is no flat normal.
+    /// is 1 when there is a normal map. With no triplanar maps, a positive `w` sets the upward
+    /// speed in meters per second of the emissive noise tile.
     #[uniform(102)]
     pub triplanar: Vec4,
-    /// Multiplies the base color, in sRGB.
+    /// Multiplies the base color in sRGB, or supplies linear noise for the glow.
     #[texture(103)]
     #[sampler(104)]
     pub triplanar_color: Option<Handle<Image>>,
@@ -130,6 +131,13 @@ pub struct Triplanar {
 }
 
 impl AirLit {
+    /// Body materials have no triplanar maps. Reuse their color binding so
+    /// the glow needs no extra texture or sampler in the shared pipeline.
+    pub fn set_burning_glow(&mut self, noise: Handle<Image>) {
+        self.triplanar = Vec4::new(0.0, 0.0, 0.0, 0.8);
+        self.triplanar_color = Some(noise);
+    }
+
     pub fn set_triplanar(&mut self, maps: Triplanar) {
         self.triplanar = Vec4::new(1.0 / maps.tile, if maps.normal.is_some() { 1.0 } else { 0.0 }, maps.turns as f32, 0.0);
         self.triplanar_color = maps.color;

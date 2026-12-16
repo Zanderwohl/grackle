@@ -97,7 +97,7 @@ impl Material for MuzzleFlashMaterial {
 
 /// 0 to 1, the same on every machine, so a prop's crown is too.
 fn noise(seed: u32, n: u32) -> f32 {
-    crate::game::flame_jet::noise(seed.wrapping_mul(1_000_003).wrapping_add(n))
+    crate::common::noise::noise(seed.wrapping_mul(1_000_003).wrapping_add(n))
 }
 
 fn between(seed: u32, n: u32, low: f32, high: f32) -> f32 {

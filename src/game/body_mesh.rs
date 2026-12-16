@@ -17,6 +17,7 @@ use bevy::transform::TransformSystems;
 use crate::common::air_lit::{self, lit, LitMaterial};
 
 use crate::common::flame::OnFire;
+use crate::common::noise::NoiseTile;
 use crate::common::skeleton::mesh::body_meshes;
 use crate::common::assets::Assets as PackAssets;
 use crate::common::skeleton::clip::Clip;
@@ -98,6 +99,7 @@ pub fn body_look(
 #[derive(Resource, Default)]
 pub struct BodyMaterials {
     made: HashMap<([u8; 4], bool), Handle<LitMaterial>>,
+    noise: Option<Handle<Image>>,
 }
 
 impl BodyMaterials {
@@ -110,7 +112,7 @@ impl BodyMaterials {
         self.made
             .entry(look.key())
             .or_insert_with(|| {
-                materials.add(lit(StandardMaterial {
+                let mut material = lit(StandardMaterial {
                     base_color: look.color,
                     emissive: if look.burning { BURNING_GLOW } else { LinearRgba::BLACK },
                     perceptual_roughness: 0.85,
@@ -120,7 +122,11 @@ impl BodyMaterials {
                         false => AlphaMode::Opaque,
                     },
                     ..default()
-                }))
+                });
+                if look.burning && let Some(tile) = &self.noise {
+                    material.extension.set_burning_glow(tile.clone());
+                }
+                materials.add(material)
             })
             .clone()
     }
@@ -300,6 +306,8 @@ impl Plugin for BodyMeshPlugin {
         air_lit::ensure(app);
         app.init_resource::<BodyMeshCache>()
             .init_resource::<BodyMaterials>()
+            // Headless skeleton tests can run without an image store.
+            .add_systems(Startup, attach_noise.run_if(resource_exists::<Assets<Image>>))
             // `recolor_bodies` after the build, so a body lit on the frame it
             // is dressed ends up lit.
             .add_systems(Update, (rebuild_for_new_models, build_body_meshes, recolor_bodies).chain())
@@ -309,6 +317,11 @@ impl Plugin for BodyMeshPlugin {
             .add_systems(PostUpdate, pose_body_meshes.before(TransformSystems::Propagate))
         ;
     }
+}
+
+fn attach_noise(world: &mut World) {
+    let tile = world.get_resource_or_init::<NoiseTile>().0.clone();
+    world.resource_mut::<BodyMaterials>().noise = Some(tile);
 }
 
 /// Give every body a part per bone, and rebuild them if it changes shape or
@@ -716,6 +729,42 @@ mod tests {
             (placed - expected).length() < 1e-4,
             "the head part is at {placed}, and the head bone at {expected}",
         );
+    }
+
+    #[test]
+    fn burning_teams_share_one_tile_and_extinguishing_restores_the_plain_material() {
+        let mut app = app();
+        app.init_asset::<Image>();
+        let mut spawn = |team| {
+            app.world_mut().spawn((
+                humanoid(crate::common::skeleton::rig::Build::default()),
+                Pose::rest(),
+                Transform::IDENTITY,
+                team,
+                OnFire,
+            )).id()
+        };
+        let red = spawn(Team::Red);
+        let blue = spawn(Team::Blue);
+        app.update();
+        let material = |world: &World, body| {
+            let part = world.get::<BodyMesh>(body).unwrap().parts[0];
+            let handle = world.get::<MeshMaterial3d<LitMaterial>>(part).unwrap();
+            world.resource::<Assets<LitMaterial>>().get(&handle.0).unwrap().clone()
+        };
+        let tile = &app.world().resource::<NoiseTile>().0;
+        for body in [red, blue] {
+            let lit = material(app.world(), body);
+            assert_eq!(lit.extension.triplanar_color.as_ref(), Some(tile));
+            assert!(lit.extension.triplanar.w > 0.0);
+            assert_eq!(lit.base.emissive, BURNING_GLOW);
+        }
+        app.world_mut().entity_mut(red).remove::<OnFire>();
+        app.update();
+        let plain = material(app.world(), red);
+        assert_eq!(plain.base.base_color, Team::Red.color());
+        assert_eq!(plain.base.emissive, LinearRgba::BLACK);
+        assert!(plain.extension.triplanar_color.is_none());
     }
 
     /// Bodies with the same tint share one material.

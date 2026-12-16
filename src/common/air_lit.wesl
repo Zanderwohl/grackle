@@ -3,7 +3,7 @@
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::{get_tag, get_world_from_local, get_local_from_world, mesh_normal_local_to_world},
-    mesh_view_bindings::view,
+    mesh_view_bindings::{globals, view},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{alpha_discard, apply_pbr_lighting, calculate_diffuse_color, calculate_tbn_mikktspace, main_pass_post_lighting_processing},
     pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
@@ -23,6 +23,7 @@ struct Sun {
 
 // `x` is repeats per meter of the mesh's own space, 0 being no triplanar texture; `y` is 1 with a
 // normal map; `z` holds each plane's quarter turns, two bits a plane in `plane`'s axis order.
+// For burning bodies `w` is the upward speed of the noise in meters per second.
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var<uniform> triplanar: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var triplanar_color: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var triplanar_color_sampler: sampler;
@@ -335,11 +336,27 @@ fn sheet_light(tag: u32, in: VertexOutput) -> vec3<f32> {
     return light;
 }
 
+// Both projections rise together. World coordinates keep the glow continuous
+// across joints, including on models without UVs. The two slopes give depth
+// to the pattern even when one plane is edge-on.
+fn burning_intensity(p: vec3<f32>) -> f32 {
+    let y = p.y - globals.time * triplanar.w;
+    let across = p.x + p.z;
+    let coarse = vec2<f32>(across * 0.93, y);
+    let fine = vec2<f32>((p.z - p.x) * 1.2 + y * 0.5, y * 1.5 + across * 0.61 + 0.37);
+    let a = textureSample(triplanar_color, triplanar_color_sampler, coarse).r;
+    let b = textureSample(triplanar_color, triplanar_color_sampler, fine).r;
+    return 0.08 + 1.84 * smoothstep(0.33, 0.67, (a + b) * 0.5);
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     if triplanar.x > 0.0 {
         lay_on_triplanar(&pbr_input, in);
+    } else if triplanar.w > 0.0 {
+        let glow = pbr_input.material.emissive;
+        pbr_input.material.emissive = vec4<f32>(glow.rgb * burning_intensity(in.world_position.xyz), glow.a);
     }
     @if(VERTEX_UVS_A) {
         if varied.shape.x > 0u {

@@ -6,6 +6,7 @@ pub mod write_dir;
 pub mod window_fill;
 pub mod host_commands;
 pub mod net_stats;
+pub mod noise;
 pub mod camera_filter;
 pub mod bot_names;
 pub mod class;

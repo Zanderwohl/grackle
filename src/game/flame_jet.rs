@@ -55,7 +55,7 @@ const RISE: f32 = 14.0;
 /// Seconds a flame rises and fades for.
 const RISE_SECONDS: (f32, f32) = (0.3, 0.55);
 
-/// Width in meters as it leaves the nozzle, and meters it grows per second.
+/// Initial width and growth rate for fire on bodies, before scaling.
 const START_SIZE: f32 = 0.05;
 const GROWTH: f32 = 0.8;
 
@@ -115,8 +115,16 @@ const HOT: Vec3 = Vec3::new(2.6, 2.4, 2.1);
 const RISING: Vec3 = Vec3::new(2.0, 1.4, 1.0);
 const EMBER: Vec3 = Vec3::new(1.1, 0.45, 0.25);
 
-/// Alpha before fading. Flames add, so many at the nozzle sum to white.
-const OPACITY: f32 = 0.6;
+/// Additive intensity per sprite. The jet overlaps most where it slows
+/// down, so taper it during flight, before the shared fade on the rise.
+const JET_OPACITY: f32 = 0.48;
+const TIP_OPACITY: f32 = 0.105;
+const BURN_OPACITY: f32 = 0.36;
+
+/// Cover the gaps between births even at the narrow end of the stream.
+/// Growing more slowly keeps the far end close to the original width.
+const JET_WIDTH: f32 = 0.16;
+const JET_GROWTH: f32 = 0.46;
 
 /// A flame is drawn this many times longer, up the screen, than it is wide.
 const ASPECT: f32 = 1.7;
@@ -128,13 +136,13 @@ const SWAY: f32 = 0.18;
 const SWAY_RATE: f32 = 9.0;
 
 /// Share its length flickers by, and how fast.
-const FLICKER: f32 = 0.18;
+const FLICKER: f32 = 0.09;
 const FLICKER_RATE: f32 = 14.0;
 
 /// Shapes a second a flame steps through its sheet.
-const SHAPE_RATE: f32 = 10.0;
+pub(crate) const SHAPE_RATE: f32 = 30.0;
 
-pub(crate) const FLAME_GRID: UVec2 = UVec2::new(4, 2);
+pub(crate) const FLAME_GRID: UVec2 = UVec2::new(4, 4);
 pub(crate) const FLAME_TEXELS: u32 = 96;
 
 /// The sheet of [`flame_sheet`] shapes, for anything else drawing flames.
@@ -170,10 +178,19 @@ fn brake(range: f32) -> f32 {
     SPEED / (range * (1.0 - STRAIGHT_SHARE)).max(0.1)
 }
 
-/// A flame jet and afterburn are one effect at two rates; each emitter sets
-/// its own properties, whose defaults are the jet's.
-/// `rise` is the range of seconds a flame rises and fades for.
-fn flame_effect(name: &'static str, rate: f32, capacity: u32, rise: (f32, f32)) -> EffectAsset {
+#[derive(Clone, Copy, PartialEq)]
+enum Fire {
+    Jet,
+    Afterburn,
+    Corpse,
+}
+
+fn flame_effect(fire: Fire) -> EffectAsset {
+    let (name, rate, capacity, rise) = match fire {
+        Fire::Jet => ("flame_jet", RATE, CAPACITY, RISE_SECONDS),
+        Fire::Afterburn => ("afterburn", AFTERBURN_RATE, AFTERBURN_CAPACITY, RISE_SECONDS),
+        Fire::Corpse => ("corpse_fire", CORPSE_RATE, CORPSE_CAPACITY, CORPSE_RISE_SECONDS),
+    };
     let writer = ExprWriter::new();
     let speed = writer.add_property("speed", SPEED.into());
     // Meters per second squared upward once a flame stops flying straight.
@@ -196,12 +213,24 @@ fn flame_effect(name: &'static str, rate: f32, capacity: u32, rise: (f32, f32)) 
     // where in the sheet it starts.
     let seed = || writer.attr(Attribute::F32_3);
 
-    let init_age = SetAttributeModifier::new(Attribute::AGE, writer.lit(0.0).expr());
-    let anywhere = writer.rand(VectorType::VEC3F) * writer.lit(2.0) - writer.lit(1.0);
-    let init_position = SetAttributeModifier::new(Attribute::POSITION, (anywhere * writer.prop(spawn_box)).expr());
-    let random = writer.rand(VectorType::VEC3F) * writer.lit(2.0) - writer.lit(1.0);
-    let velocity = writer.prop(direction) * writer.prop(speed) + random * writer.prop(sideways) + writer.prop(carry);
+    // Hanabi advances newborns by a full frame. Stagger births within the
+    // frame so jets stay connected and flames on moving bodies rise out of
+    // step. Golden-ratio spacing distributes even small batches.
+    let index = writer.attr(Attribute::PARTICLE_COUNTER).rem(writer.lit(4096u32)).cast(ScalarType::Float);
+    let start = writer.lit(-1.0) * (index * writer.lit(0.618_034)).fract() * writer.delta_time();
+    let init_age = SetAttributeModifier::new(Attribute::AGE, start.expr());
+    let mut velocity = writer.prop(direction) * writer.prop(speed) + writer.prop(carry);
+    if fire == Fire::Jet {
+        // Keep a dense center while a few flames reach the outside of the cone.
+        let random = writer.rand(VectorType::VEC3F) * writer.lit(2.0) - writer.lit(1.0);
+        velocity = velocity + random * writer.rand(ScalarType::Float) * writer.prop(sideways);
+    }
     let init_velocity = SetAttributeModifier::new(Attribute::VELOCITY, velocity.expr());
+    let anywhere = writer.rand(VectorType::VEC3F) * writer.lit(2.0) - writer.lit(1.0);
+    // Each flame samples its own point in the hull. Back it up along its
+    // initial velocity (including player motion) by the same time offset.
+    let position = anywhere * writer.prop(spawn_box) + writer.attr(Attribute::VELOCITY) * age();
+    let init_position = SetAttributeModifier::new(Attribute::POSITION, position.expr());
     let init_straight = SetAttributeModifier::new(Attribute::F32_0, writer.prop(straight).expr());
     let init_brake = SetAttributeModifier::new(Attribute::F32_1, writer.prop(braking).expr());
     let init_size_share =
@@ -218,9 +247,20 @@ fn flame_effect(name: &'static str, rate: f32, capacity: u32, rise: (f32, f32)) 
     let update_velocity = SetAttributeModifier::new(Attribute::VELOCITY, (braked + lifted).expr());
 
     let phase = || seed() * writer.lit(std::f32::consts::TAU);
-    let width = (writer.lit(START_SIZE) + writer.lit(GROWTH) * age()) * size_share() * writer.prop(scale);
+    let (width, growth) = if fire == Fire::Jet { (JET_WIDTH, JET_GROWTH) } else { (START_SIZE, GROWTH) };
+    let width = (writer.lit(width) + writer.lit(growth) * age()) * size_share() * writer.prop(scale);
     let flicker = writer.lit(1.0) + writer.lit(FLICKER) * (age() * writer.lit(FLICKER_RATE) + phase()).sin();
-    let length = width.clone() * writer.lit(ASPECT) * flicker;
+    let to_rising = (age() / t_straight().max(writer.lit(1.0e-3))).saturate();
+    let (aspect, opacity) = if fire == Fire::Jet {
+        // Round at the nozzle, then separate into upright tongues.
+        (
+            writer.lit(1.0).mix(writer.lit(ASPECT), to_rising.clone()),
+            writer.lit(JET_OPACITY).mix(writer.lit(TIP_OPACITY), to_rising.clone()),
+        )
+    } else {
+        (writer.lit(ASPECT), writer.lit(BURN_OPACITY))
+    };
+    let length = width.clone() * aspect * flicker;
     let update_size = SetAttributeModifier::new(Attribute::SIZE2, length.vec2(width).expr());
 
     let shapes = (FLAME_GRID.x * FLAME_GRID.y) as f32;
@@ -231,10 +271,9 @@ fn flame_effect(name: &'static str, rate: f32, capacity: u32, rise: (f32, f32)) 
         shape.min(writer.lit(shapes - 0.001)).floor().cast(ScalarType::Int).expr(),
     );
 
-    let to_rising = (age() / t_straight().max(writer.lit(1.0e-3))).saturate();
     let risen = ((age() - t_straight()) / (writer.attr(Attribute::LIFETIME) - t_straight()).max(writer.lit(1.0e-3))).saturate();
     let color = writer.lit(HOT).mix(writer.lit(RISING), to_rising).mix(writer.lit(EMBER), risen.clone());
-    let alpha = (writer.lit(1.0) - risen) * writer.lit(OPACITY);
+    let alpha = (writer.lit(1.0) - risen) * opacity;
     let update_color = SetAttributeModifier::new(Attribute::HDR_COLOR, color.vec4_xyz_w(alpha).expr());
 
     // A quarter turn stands the quad's x, the flame's length, up the screen.
@@ -251,9 +290,9 @@ fn flame_effect(name: &'static str, rate: f32, capacity: u32, rise: (f32, f32)) 
     EffectAsset::new(capacity, SpawnerSettings::rate(rate.into()), module)
         .with_name(name)
         .with_alpha_mode(bevy_hanabi::AlphaMode::Add)
-        .init(init_position)
         .init(init_velocity)
         .init(init_age)
+        .init(init_position)
         .init(init_straight)
         .init(init_brake)
         .init(init_size_share)
@@ -268,126 +307,95 @@ fn flame_effect(name: &'static str, rate: f32, capacity: u32, rise: (f32, f32)) 
         .render(ParticleTextureModifier { texture_slot: 0, sample_mapping: ImageSampleMapping::Modulate })
 }
 
-/// 0 to 1, the same on every machine.
-pub(crate) fn noise(n: u32) -> f32 {
-    let mut x = n.wrapping_mul(0x9E37_79B9) ^ 0x85EB_CA6B;
-    x ^= x >> 15;
-    x = x.wrapping_mul(0x2C1B_3C6D);
-    x ^= x >> 12;
-    (x & 0xFFFF) as f32 / 65535.0
-}
+/// Draw in a 100-unit square, with height measured up from the bottom.
+/// Successive frames sample one periodic motion. The higher tips follow the
+/// lower curves with a delay, so a bend travels up the flame.
+fn draw_flame(cell: &mut tiny_skia::Pixmap, phase: f32) {
+    use tiny_skia::{FillRule, Paint, PathBuilder, Transform};
 
-/// Smooth value noise on a lattice of `cells` per unit, 0 to 1.
-pub(crate) fn value_noise(p: Vec2, cells: f32, seed: u32) -> f32 {
-    let q = p * cells;
-    let cell = q.floor();
-    let f = q - cell;
-    let corner = |dx: i32, dy: i32| {
-        let (x, y) = (cell.x as i32 + dx, cell.y as i32 + dy);
-        noise((x as u32).wrapping_mul(73_856_093) ^ (y as u32).wrapping_mul(19_349_663) ^ seed)
+    let scale = cell.width() as f32 / 100.0;
+    // Height runs along texture X. Both renderers rotate it upright.
+    let transform = Transform::from_row(0.0, scale, scale, 0.0, 0.0, 0.0);
+    let mut fill = |mut path: PathBuilder, [r, g, b, a]: [u8; 4]| {
+        path.close();
+        let mut paint = Paint::default();
+        paint.set_color_rgba8(r, g, b, a);
+        cell.fill_path(&path.finish().unwrap(), &paint, FillRule::Winding, transform, None);
     };
-    let s = f * f * (Vec2::splat(3.0) - 2.0 * f);
-    let bottom = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * s.x;
-    let top = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * s.x;
-    bottom + (top - bottom) * s.y
-}
 
-/// One tongue of a flame, in a cell's coordinates: `along` 0 to 1 from base
-/// to tip, `across` -1 to 1.
-struct Tongue {
-    /// Where along the cell its base and tip are.
-    base: f32,
-    tip: f32,
-    /// Half-width at its widest, and where across it starts.
-    width: f32,
-    offset: f32,
-    /// How far its middle wanders across toward the tip, how many half-waves,
-    /// and where in the wave it starts.
-    wander: f32,
-    waves: f32,
-    phase: f32,
-}
+    let bend = 9.0 * phase.sin();
+    let curl = 14.0 * (phase - 1.6).sin();
+    let crown = 88.0 + 6.0 * (2.0 * phase).sin();
+    let left = 55.0 + 10.0 * (phase + 0.6).sin();
+    let right = 60.0 + 12.0 * (phase + 3.2).sin();
 
-impl Tongue {
-    /// 1 down its middle, 0 at its edge, below 0 outside.
-    fn density(&self, along: f32, across: f32) -> f32 {
-        let t = (along - self.base) / (self.tip - self.base);
-        if !(0.0..=1.0).contains(&t) {
-            return -1.0;
-        }
-        // Round at the base, widest a third of the way up, pointed at the tip.
-        let half = self.width * (std::f32::consts::PI * t.powf(0.55)).sin().max(0.0).powf(0.7) * (1.0 - t).powf(0.6);
-        let middle = self.offset + self.wander * t.powf(1.5) * (self.waves * std::f32::consts::PI * t + self.phase).sin();
-        1.0 - (across - middle).abs() / half.max(1.0e-4)
+    // Vermilion silhouette, with two shorter tongues curling back in.
+    let mut rim = PathBuilder::new();
+    rim.move_to(50.0, 4.0);
+    rim.cubic_to(14.0, 4.0, 8.0, 24.0, 17.0, left);
+    rim.quad_to(19.0, 39.0, 30.0, 38.0);
+    rim.cubic_to(21.0 + bend, 60.0, 52.0 + bend, 64.0, 46.0 + curl, crown);
+    rim.cubic_to(72.0 + curl, 73.0, 59.0 + bend, 57.0, 69.0, 47.0);
+    rim.quad_to(80.0, right - 12.0, 80.0, right);
+    rim.cubic_to(100.0, 34.0, 86.0, 5.0, 50.0, 4.0);
+    fill(rim, [248, 15, 2, 255]);
+
+    let mut gold = PathBuilder::new();
+    gold.move_to(50.0, 6.0);
+    gold.cubic_to(29.0, 6.0, 17.0, 21.0, 22.0, 39.0 + (left - 55.0) * 0.55);
+    gold.quad_to(26.0, 31.0, 39.0, 30.0);
+    gold.cubic_to(32.0 + bend, 47.0, 55.0 + bend, 55.0, 49.0 + 0.55 * curl, crown - 19.0);
+    gold.cubic_to(65.0 + 0.65 * curl, 56.0, 54.0 + bend, 43.0, 65.0, 34.0);
+    gold.quad_to(75.0, 35.0, 78.0, 40.0 + (right - 60.0) * 0.5);
+    gold.cubic_to(83.0, 25.0, 74.0, 6.0, 50.0, 6.0);
+    fill(gold, [255, 91, 2, 255]);
+
+    let mut heart = PathBuilder::new();
+    heart.move_to(50.0, 7.0);
+    heart.cubic_to(23.0, 8.0, 35.0, 30.0, 43.0 + bend, 34.0);
+    heart.quad_to(54.0 + bend, 42.0, 49.0 + bend, 52.0 + 5.0 * phase.cos());
+    heart.quad_to(67.0 + bend, 39.0, 60.0, 24.0);
+    heart.quad_to(68.0, 26.0, 70.0, 33.0);
+    heart.cubic_to(76.0, 16.0, 63.0, 7.0, 50.0, 7.0);
+    fill(heart, [255, 205, 18, 255]);
+
+    let mut core = PathBuilder::new();
+    core.move_to(50.0, 9.0);
+    core.cubic_to(31.0, 10.0, 49.0, 23.0, 51.0 + bend * 0.5, 33.0);
+    core.cubic_to(58.0, 24.0, 69.0, 10.0, 50.0, 9.0);
+    fill(core, [255, 250, 150, 255]);
+
+    // Each spark disappears before wrapping back to its side tongue.
+    for (side, offset) in [(-1.0, 0.0), (1.0, 0.5)] {
+        let t = (phase / std::f32::consts::TAU + offset).fract();
+        let x = 50.0 + side * (34.0 - 10.0 * t) + bend * 0.4;
+        let y = 49.0 + 42.0 * t;
+        let mut spark = PathBuilder::new();
+        spark.move_to(x, y - 4.0);
+        spark.quad_to(x - 8.0, y, x - side * 2.0, y + 6.0);
+        spark.quad_to(x + 7.0, y, x, y - 4.0);
+        fill(spark, [255, 115, 4, (255.0 * (std::f32::consts::PI * t).sin()) as u8]);
     }
 }
 
-/// Linear color by heat, 0 at a flame's edge to 1 at its hottest.
-fn heat_color(heat: f32) -> Vec3 {
-    const STOPS: [(f32, Vec3); 4] = [
-        (0.0, Vec3::new(0.55, 0.06, 0.01)),
-        (0.35, Vec3::new(0.95, 0.32, 0.04)),
-        (0.7, Vec3::new(1.0, 0.68, 0.22)),
-        (1.0, Vec3::new(1.0, 0.95, 0.78)),
-    ];
-    let heat = heat.clamp(0.0, 1.0);
-    let i = STOPS.iter().rposition(|(at, _)| *at <= heat).unwrap_or(0).min(STOPS.len() - 2);
-    let ((a, from), (b, to)) = (STOPS[i], STOPS[i + 1]);
-    from.lerp(to, (heat - a) / (b - a))
-}
-
-/// [`FLAME_GRID`] flames of `texels` square, as linear RGBA, rows top to
-/// bottom. Each flame's base is at its cell's left and its tips at the right.
+/// One loop in row order, straight-alpha linear RGBA.
 pub fn flame_sheet(texels: u32) -> Vec<u8> {
     let (width, height) = (FLAME_GRID.x * texels, FLAME_GRID.y * texels);
-    let mut rgba = vec![0u8; (width * height * 4) as usize];
-    let texel = 1.0 / texels as f32;
-    for flame in 0..FLAME_GRID.x * FLAME_GRID.y {
-        let seed = flame.wrapping_mul(0x51ED_270B) + 7;
-        let n = |k: u32| noise(seed.wrapping_add(k));
-        let mut tongues = vec![Tongue {
-            base: 0.04,
-            tip: 0.85 + 0.1 * n(1),
-            width: 0.42 + 0.1 * n(2),
-            offset: (n(3) - 0.5) * 0.12,
-            wander: 0.1 + 0.15 * n(4),
-            waves: 1.0 + 1.5 * n(5),
-            phase: n(6) * std::f32::consts::TAU,
-        }];
-        for lick in 0..1 + (n(7) * 2.99) as u32 {
-            let k = 10 + lick * 10;
-            let side = if n(k) < 0.5 { -1.0 } else { 1.0 };
-            let base = 0.2 + 0.25 * n(k + 1);
-            tongues.push(Tongue {
-                base,
-                tip: (base + 0.35 + 0.35 * n(k + 2)).min(0.96),
-                width: 0.14 + 0.12 * n(k + 3),
-                offset: side * (0.2 + 0.25 * n(k + 4)),
-                wander: side * (0.1 + 0.2 * n(k + 5)),
-                waves: 0.5 + 1.5 * n(k + 6),
-                phase: n(k + 7) * std::f32::consts::TAU,
-            });
-        }
-        let (column, row) = (flame % FLAME_GRID.x, flame / FLAME_GRID.x);
-        for y in 0..texels {
-            for x in 0..texels {
-                let along = (x as f32 + 0.5) * texel;
-                let across = ((y as f32 + 0.5) * texel) * 2.0 - 1.0;
-                let p = Vec2::new(along, across);
-                let fray = (0.6 * value_noise(p, 5.0, seed) + 0.4 * value_noise(p, 11.0, seed ^ 0xABCD) - 0.5) * (0.15 + 0.5 * along);
-                let density = tongues.iter().map(|tongue| tongue.density(along, across)).fold(-1.0, f32::max) + fray;
-                // About two texels of edge: sharp, not blurred.
-                let alpha = (density / (4.0 * texel)).clamp(0.0, 1.0);
-                let streaks = 0.75 + 0.5 * value_noise(Vec2::new(along * 2.0, across * 6.0), 1.5, seed ^ 0x5EED);
-                let heat = density.max(0.0).powf(0.6) * (1.15 - 0.75 * along) * streaks;
-                let color = heat_color(heat);
-                let index = (((row * texels + y) * width + column * texels + x) * 4) as usize;
-                let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-                rgba[index..index + 4].copy_from_slice(&[byte(color.x), byte(color.y), byte(color.z), byte(alpha)]);
-            }
-        }
+    let frames = FLAME_GRID.x * FLAME_GRID.y;
+    let mut sheet = tiny_skia::Pixmap::new(width, height).unwrap();
+    for frame in 0..frames {
+        let mut cell = tiny_skia::Pixmap::new(texels, texels).unwrap();
+        draw_flame(&mut cell, std::f32::consts::TAU * frame as f32 / frames as f32);
+        sheet.draw_pixmap(
+            (frame % FLAME_GRID.x * texels) as i32,
+            (frame / FLAME_GRID.x * texels) as i32,
+            cell.as_ref(),
+            &Default::default(),
+            tiny_skia::Transform::identity(),
+            None,
+        );
     }
-    rgba
+    crate::common::icons::demultiplied(&sheet).flatten().collect()
 }
 
 /// A generated sheet, written linear, so not decoded as sRGB.
@@ -415,9 +423,9 @@ fn make_the_look(mut commands: Commands, mut effects: ResMut<Assets<EffectAsset>
     let sheet = images.add(sheet_image(flame_sheet(FLAME_TEXELS), FLAME_GRID.x * FLAME_TEXELS, FLAME_GRID.y * FLAME_TEXELS));
     commands.insert_resource(FlameSheet(sheet.clone()));
     commands.insert_resource(FlameLook {
-        effect: effects.add(flame_effect("flame_jet", RATE, CAPACITY, RISE_SECONDS)),
-        afterburn: effects.add(flame_effect("afterburn", AFTERBURN_RATE, AFTERBURN_CAPACITY, RISE_SECONDS)),
-        corpse: effects.add(flame_effect("corpse_fire", CORPSE_RATE, CORPSE_CAPACITY, CORPSE_RISE_SECONDS)),
+        effect: effects.add(flame_effect(Fire::Jet)),
+        afterburn: effects.add(flame_effect(Fire::Afterburn)),
+        corpse: effects.add(flame_effect(Fire::Corpse)),
         sheet,
     });
 }
@@ -789,6 +797,15 @@ impl Plugin for FlameJetPlugin {
 mod tests {
     use super::*;
 
+    #[test]
+    fn all_world_flames_generate_additive_shaders() {
+        for fire in [Fire::Jet, Fire::Afterburn, Fire::Corpse] {
+            let effect = flame_effect(fire);
+            assert!(matches!(effect.alpha_mode, bevy_hanabi::AlphaMode::Add));
+            bevy_hanabi::EffectShaderSources::generate(&effect, None, 0).unwrap();
+        }
+    }
+
     /// Fails if a flame in open air stops flying straight anywhere but three
     /// quarters down the cone, or stops drifting short of or past its end.
     #[test]
@@ -872,6 +889,11 @@ mod tests {
             assert!(edge.into_iter().all(|i| texels[i][3] == 0), "flame {flame} reaches its edge");
             assert!(column_heat(texels, n / 4) > column_heat(texels, n * 3 / 4), "flame {flame} is as hot at the tip");
             let covered = texels.iter().filter(|t| t[3] > 0).count();
+            // Include the wrap back to frame zero. A cut to an unrelated
+            // silhouette would replace a large fraction of the visible area.
+            let next = &cells[(flame + 1) % cells.len()];
+            let change: usize = texels.iter().zip(next).map(|(a, b)| a[3].abs_diff(b[3]) as usize).sum();
+            assert!(change < covered * 255 / 5, "silhouette jumps after frame {flame}");
             let partial = texels.iter().filter(|t| t[3] > 0 && t[3] < 255).count();
             assert!(partial * 4 < covered, "flame {flame} is mostly blurred edge: {partial} of {covered}");
             for (other, theirs) in cells.iter().enumerate().skip(flame + 1) {

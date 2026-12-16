@@ -9,21 +9,22 @@
 //!   window 4:3 or narrower there is no strip outside the safe zone, so each
 //!   strip is at least [`LEAST_STRIP`] window heights wide.
 //! - **Front flames**, bigger and fainter, along the whole bottom and past both
-//!   ends of it ([`FRONT_WIDTH`]), drawn behind the side flames.
+//!   ends of it ([`FRONT_WIDTH`]).
 //!
 //! The safe zone pushes every flame inside it toward its nearer side edge
 //! ([`REPEL`]), hardest at its middle, so the crosshair stays clear.
 //!
-//! A fixed pool of UI nodes, stood up with the HUD and hidden while idle, each
-//! placed, sized and turned by its `UiTransform` alone, so a flame never costs
-//! a layout pass. Drawn under the rest of the HUD. Drawing only; nothing is sent.
+//! One shared additive material places a fixed pool of quads under the HUD.
+//! Only the uniform changes as flames move. The pool stays hidden when idle.
 
 use bevy::prelude::*;
+use bevy::render::render_resource::{AsBindGroup, RenderPipelineDescriptor, ShaderType};
+use bevy::shader::ShaderRef;
 use rand::Rng;
 
 use crate::common::app_mode::AppMode;
 use crate::common::flame::OnFire;
-use crate::game::flame_jet::{FlameSheet, FLAME_GRID, FLAME_TEXELS};
+use crate::game::flame_jet::{FlameSheet, FLAME_GRID, SHAPE_RATE};
 use crate::game::player::{Player, Viewed};
 
 /// Side flames per second, both sides together.
@@ -82,17 +83,12 @@ const BELOW: f32 = 0.03;
 /// Degrees a flame leans from upright, either way, at most.
 const LEAN: f32 = 12.0;
 
-/// Shapes per second a flame steps through the sheet.
-const SHAPE_RATE: f32 = 9.0;
-
 /// Shares of its life a flame takes to fade in, and starts fading out at.
 const FADE_IN: f32 = 0.1;
 const FADE_OUT_FROM: f32 = 0.45;
 
-const OPACITY: f32 = 0.85;
-
-/// Logical pixels: every flame's node, scaled to the flame's size.
-const NODE_SIZE: f32 = 100.0;
+// Several sprites can add to the same pixel along the edges.
+const OPACITY: f32 = 0.42;
 
 /// Nodes for each kind, enough for every flame [`RATE`] and [`FRONT_RATE`]
 /// keep alive at once; past it a flame is not started.
@@ -102,20 +98,48 @@ const FRONT_SLOTS: usize = (FRONT_RATE * LIFE.1 * 1.2) as usize + 1;
 /// Under every other HUD root, which sit at 0.
 const LAYER: i32 = -1;
 
-/// Under the side flames, within [`LAYER`].
-const FRONT_LAYER: i32 = -1;
+// Keep in sync with hud_fire.wesl. The whole pool uses 4 KiB of sprite data.
+const MAX_FLAMES: usize = 128;
+const _: () = assert!(SIDE_SLOTS + FRONT_SLOTS <= MAX_FLAMES);
 
-#[derive(Resource)]
-struct HudFireLayout(Handle<TextureAtlasLayout>);
+#[derive(Clone, Copy, Default, ShaderType)]
+struct SpriteData {
+    rect: Vec4,
+    look: Vec4,
+}
 
-#[derive(Component)]
-struct FlameSlot {
-    front: bool,
-    flame: Option<HudFlame>,
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+struct HudFireMaterial {
+    #[uniform(0)]
+    flames: [SpriteData; MAX_FLAMES],
+    #[uniform(0)]
+    grid: Vec2,
+    #[texture(1)]
+    #[sampler(2)]
+    sheet: Handle<Image>,
+}
+
+impl UiMaterial for HudFireMaterial {
+    fn vertex_shader() -> ShaderRef {
+        "embedded://grackle/game/hud_fire.wesl".into()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        Self::vertex_shader()
+    }
+
+    fn specialize(descriptor: &mut RenderPipelineDescriptor, _: UiMaterialKey<Self>) {
+        let target = descriptor.fragment.as_mut().unwrap().targets[0].as_mut().unwrap();
+        target.blend = Some(bevy_hanabi::AlphaMode::Add.into());
+    }
 }
 
 #[derive(Component)]
-struct HudFireRoot;
+struct HudFireRoot {
+    material: Handle<HudFireMaterial>,
+    sides: Vec<HudFlame>,
+    fronts: Vec<HudFlame>,
+}
 
 #[derive(Component, Debug, Clone, PartialEq)]
 struct HudFlame {
@@ -215,72 +239,67 @@ fn front_flame_at(window: Vec2, across: f32, rng: &mut impl Rng) -> HudFlame {
     }
 }
 
-fn make_the_look(mut commands: Commands, mut layouts: ResMut<Assets<TextureAtlasLayout>>) {
-    let layout = TextureAtlasLayout::from_grid(UVec2::splat(FLAME_TEXELS), FLAME_GRID.x, FLAME_GRID.y, None, None);
-    commands.insert_resource(HudFireLayout(layouts.add(layout)));
-}
-
-/// With its whole pool, once the flamethrower's sheet exists.
 fn spawn_the_root(
     mut commands: Commands,
     existing: Query<(), With<HudFireRoot>>,
     sheet: Option<Res<FlameSheet>>,
-    layout: Option<Res<HudFireLayout>>,
+    mut materials: ResMut<Assets<HudFireMaterial>>,
 ) {
-    let (Some(sheet), Some(layout)) = (sheet, layout) else { return };
+    let Some(sheet) = sheet else { return };
     if !existing.is_empty() {
         return;
     }
-    let slot = |front: bool| {
-        (
-            FlameSlot { front, flame: None },
-            Node {
-                position_type: PositionType::Absolute,
-                width: Val::Px(NODE_SIZE),
-                height: Val::Px(NODE_SIZE),
-                ..default()
-            },
-            ImageNode::from_atlas_image(sheet.0.clone(), TextureAtlas { layout: layout.0.clone(), index: 0 }),
-            UiTransform::IDENTITY,
-            Visibility::Hidden,
-            ZIndex(if front { FRONT_LAYER } else { 0 }),
-            Pickable::IGNORE,
-        )
-    };
+    let material = materials.add(HudFireMaterial {
+        flames: [SpriteData::default(); MAX_FLAMES],
+        grid: FLAME_GRID.as_vec2(),
+        sheet: sheet.0.clone(),
+    });
     commands
         .spawn((
-            HudFireRoot,
+            HudFireRoot {
+                material: material.clone(),
+                sides: Vec::with_capacity(SIDE_SLOTS),
+                fronts: Vec::with_capacity(FRONT_SLOTS),
+            },
             Node {
                 position_type: PositionType::Absolute,
                 width: Val::Percent(100.0),
                 height: Val::Percent(100.0),
-                overflow: Overflow::clip(),
                 ..default()
             },
+            Visibility::Hidden,
             GlobalZIndex(LAYER),
             Pickable::IGNORE,
             Name::new("HUD fire"),
         ))
         .with_children(|root| {
-            for _ in 0..SIDE_SLOTS {
-                root.spawn(slot(false));
-            }
-            for _ in 0..FRONT_SLOTS {
-                root.spawn(slot(true));
+            // Keep every quad intact for the vertex shader. The viewport
+            // clips the transformed sprites after the shader places them.
+            for _ in 0..SIDE_SLOTS + FRONT_SLOTS {
+                root.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        width: Val::Px(8.0),
+                        height: Val::Px(8.0),
+                        ..default()
+                    },
+                    MaterialNode(material.clone()),
+                    Pickable::IGNORE,
+                ));
             }
         });
 }
 
 fn light_the_flames(
     time: Res<Time>,
-    root: Option<Single<&ComputedNode, With<HudFireRoot>>>,
+    root: Option<Single<(&ComputedNode, &mut HudFireRoot)>>,
     burning: Query<(), (Viewed, With<Player>, With<OnFire>)>,
-    mut slots: Query<&mut FlameSlot>,
     settings: Option<Res<crate::common::player_settings::PlayerSettings>>,
     mut owed: Local<(f32, f32)>,
 ) {
     let Some(root) = root else { return };
-    let window = root.size() * root.inverse_scale_factor();
+    let (node, mut pool) = root.into_inner();
+    let window = node.size() * node.inverse_scale_factor();
     if burning.is_empty() || window.y <= 0.0 {
         *owed = (0.0, 0.0);
         return;
@@ -290,44 +309,48 @@ fn light_the_flames(
     if !settings.is_some_and(|settings| settings.accessibility.reduce_particles) {
         owed.1 += FRONT_RATE * time.delta_secs();
     }
-    let (mut sides, mut fronts) = (owed.0.floor(), owed.1.floor());
-    owed.0 -= sides;
-    owed.1 -= fronts;
     let mut rng = rand::rng();
-    for mut slot in &mut slots {
-        if slot.flame.is_some() {
-            continue;
-        }
-        if slot.front && fronts >= 1.0 {
-            fronts -= 1.0;
-            slot.flame = Some(front_flame_at(window, rng.random_range(0.0..1.0), &mut rng));
-        } else if !slot.front && sides >= 1.0 {
-            sides -= 1.0;
-            slot.flame = Some(flame_at(window, rng.random_range(0.0..1.0), rng.random_bool(0.5), &mut rng));
-        }
+    for _ in 0..(owed.0 as usize).min(SIDE_SLOTS - pool.sides.len()) {
+        pool.sides.push(flame_at(window, rng.random(), rng.random_bool(0.5), &mut rng));
     }
+    for _ in 0..(owed.1 as usize).min(FRONT_SLOTS - pool.fronts.len()) {
+        pool.fronts.push(front_flame_at(window, rng.random(), &mut rng));
+    }
+    owed.0 = owed.0.fract();
+    owed.1 = owed.1.fract();
 }
 
 fn move_the_flames(
     time: Res<Time>,
-    root: Option<Single<&ComputedNode, With<HudFireRoot>>>,
-    mut slots: Query<(&mut FlameSlot, &mut UiTransform, &mut ImageNode, &mut Visibility)>,
+    root: Option<Single<(&ComputedNode, &mut HudFireRoot, &mut Visibility)>>,
+    mut materials: ResMut<Assets<HudFireMaterial>>,
     mut last_window: Local<Vec2>,
 ) {
     let Some(root) = root else { return };
-    let window = root.size() * root.inverse_scale_factor();
+    let (node, mut pool, mut visibility) = root.into_inner();
+    let window = node.size() * node.inverse_scale_factor();
+    if window.min_element() <= 0.0 {
+        return;
+    }
     let resized = (*last_window != window && last_window.x > 0.0 && last_window.y > 0.0)
         .then(|| window / *last_window);
     *last_window = window;
     let dt = time.delta_secs();
-    for (mut slot, mut transform, mut image, mut visibility) in &mut slots {
-        let Some(flame) = slot.flame.as_mut() else { continue };
-        flame.age += dt;
-        if flame.age >= flame.life {
-            slot.flame = None;
-            *visibility = Visibility::Hidden;
-            continue;
-        }
+    let HudFireRoot { sides, fronts, material } = &mut *pool;
+    for flames in [&mut *sides, &mut *fronts] {
+        flames.retain_mut(|flame| {
+            flame.age += dt;
+            flame.age < flame.life
+        });
+    }
+    if sides.is_empty() && fronts.is_empty() {
+        visibility.set_if_neq(Visibility::Hidden);
+        return;
+    }
+    visibility.set_if_neq(Visibility::Inherited);
+    let Some(mut look) = materials.get_mut(material.id()) else { return };
+    look.flames.fill(SpriteData::default());
+    for (sprite, flame) in look.flames.iter_mut().zip(sides.iter_mut().chain(fronts)) {
         if let Some(ratio) = resized {
             flame.at *= ratio;
             flame.velocity *= ratio;
@@ -336,18 +359,11 @@ fn move_the_flames(
         flame.velocity.x += repel(window, flame.at.x) * dt;
         let step = flame.velocity * dt;
         flame.at += step;
-        let corner = flame.at - Vec2::splat(NODE_SIZE * 0.5);
-        *transform = UiTransform {
-            translation: Val2::px(corner.x, corner.y),
-            scale: Vec2::splat(flame.size / NODE_SIZE * flame.scale()),
-            // The sheet's flames point right; turned a quarter to point up.
-            rotation: Rot2::degrees(flame.lean - 90.0),
-        };
-        image.color = Color::WHITE.with_alpha(flame.opacity());
-        if let Some(atlas) = image.texture_atlas.as_mut() {
-            atlas.index = flame.shape();
-        }
-        visibility.set_if_neq(Visibility::Inherited);
+        let center = flame.at / window;
+        let size = Vec2::splat(flame.size * flame.scale()) / window;
+        let axis = Vec2::from_angle((flame.lean - 90.0).to_radians());
+        sprite.rect = Vec4::new(center.x, center.y, size.x, size.y);
+        sprite.look = Vec4::new(axis.x, axis.y, flame.opacity(), flame.shape() as f32);
     }
 }
 
@@ -363,7 +379,8 @@ pub struct HudFirePlugin;
 
 impl Plugin for HudFirePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, make_the_look)
+        bevy::asset::embedded_asset!(app, "hud_fire.wesl");
+        app.add_plugins(UiMaterialPlugin::<HudFireMaterial>::default())
             .add_systems(
                 Update,
                 (spawn_the_root, light_the_flames, move_the_flames).chain().run_if(in_state(AppMode::Play)),
@@ -375,6 +392,54 @@ impl Plugin for HudFirePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hud_shader_validates() {
+        use wgpu::naga::{front::wgsl, valid::{Capabilities, ValidationFlags, Validator}};
+        let module = wgsl::parse_str(include_str!("hud_fire.wesl")).unwrap();
+        Validator::new(ValidationFlags::all(), Capabilities::empty()).validate(&module).unwrap();
+    }
+
+    #[test]
+    fn reduced_fire_draws_only_sides_and_hides_after_the_last_flame() {
+        use crate::common::player_settings::PlayerSettings;
+        use crate::game::player::LocalPlayer;
+        use std::time::Duration;
+
+        let mut app = App::new();
+        let mut settings = PlayerSettings::default();
+        settings.accessibility.reduce_particles = true;
+        let mut time = Time::<()>::default();
+        time.advance_by(Duration::from_millis(50));
+        app.insert_resource(settings)
+            .insert_resource(time)
+            .insert_resource(FlameSheet(Handle::default()))
+            .init_resource::<Assets<HudFireMaterial>>()
+            .add_systems(Update, (spawn_the_root, light_the_flames, move_the_flames).chain());
+        let player = app.world_mut().spawn((LocalPlayer, Player::default(), OnFire)).id();
+        app.update();
+        let mut roots = app.world_mut().query_filtered::<Entity, With<HudFireRoot>>();
+        let root = roots.single(app.world()).unwrap();
+        app.world_mut().entity_mut(root).insert(ComputedNode {
+            size: Vec2::new(1920.0, 1080.0),
+            inverse_scale_factor: 1.0,
+            ..default()
+        });
+        app.update();
+        let pool = app.world().get::<HudFireRoot>(root).unwrap();
+        assert!(!pool.sides.is_empty() && pool.fronts.is_empty());
+        let materials = app.world().resource::<Assets<HudFireMaterial>>();
+        let sprites = &materials.get(&pool.material).unwrap().flames;
+        assert_eq!(sprites.iter().filter(|sprite| sprite.look.z > 0.0).count(), pool.sides.len());
+        assert_eq!(app.world().get::<Visibility>(root), Some(&Visibility::Inherited));
+
+        app.world_mut().entity_mut(player).remove::<OnFire>();
+        app.update();
+        assert_eq!(app.world().get::<Visibility>(root), Some(&Visibility::Inherited));
+        app.world_mut().resource_mut::<Time>().advance_by(Duration::from_secs(2));
+        app.update();
+        assert_eq!(app.world().get::<Visibility>(root), Some(&Visibility::Hidden));
+    }
 
     /// Fails if a 16:9 window's strip runs into the safe zone, or a 4:3 one has
     /// no strip at all.
