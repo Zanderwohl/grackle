@@ -596,6 +596,30 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     #[test]
+    fn sculpted_noses_point_forward_in_the_rest_pose() {
+        use bevy::mesh::VertexAttributeValues;
+        let builds = ClassBuilds::shipped();
+        for (slot, class) in STAND_INS[..4].iter().copied().enumerate() {
+            let rig = builds.rig_for(class);
+            let i = rig.index_of("head").unwrap();
+            let head = rig.posed_bone(&Pose::rest(), &Transform::IDENTITY, i);
+            let mesh = super::super::heads::generate(slot, &rig.bones()[i]);
+            let Some(VertexAttributeValues::Float32x3(points)) =
+                mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+            else {
+                panic!("missing head positions")
+            };
+            // The nose extends farther from the bone axis than the back of the skull.
+            let tip = points
+                .iter()
+                .map(|p| head.rotation * Vec3::from_array(*p))
+                .max_by(|a, b| a.z.abs().total_cmp(&b.z.abs()))
+                .unwrap();
+            assert!(tip.z < 0., "{class:?} faces backward");
+        }
+    }
+
+    #[test]
     fn spider_alternates_support_without_crossing_the_floor() {
         for tick in 0..64 {
             let phase = tick as f32 * TAU / 64.;

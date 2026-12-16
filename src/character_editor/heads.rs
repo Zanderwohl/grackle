@@ -1,5 +1,6 @@
 //! Temporary lineup studies. Dimensions are fractions of the head bone's
-//! width, length and depth. The face looks down -Z and the neck starts at Y=0.
+//! width, length and depth. Studies face body -Z with the neck at Y=0.
+//! The humanoid head bone faces local +Z, so turn the mesh into bone space.
 use crate::common::skeleton::{
     rig::Bone,
     volume::{self, capsule, join, rounded_box},
@@ -101,4 +102,5 @@ pub(super) fn generate(slot: usize, bone: &Bone) -> Mesh {
         size * Vec3::new(0.66, 1.12, 0.58),
         |p| study.field(p / size),
     )
+    .rotated_by(Quat::from_rotation_y(std::f32::consts::PI))
 }
