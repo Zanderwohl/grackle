@@ -82,3 +82,13 @@ The short jacket leaves the belt visible. The red scarf frames the chin and the 
 The two supplied photographs of Dolly Levi in American Players Theatre’s *The Matchmaker* show the [full dress and parasol](matchmaker-full.png) and the [sleeve gathers and bow on stage](matchmaker-stage.png). Keep the blue bow close to the chin and the plaid narrow on the skirt. The fitted forearms and ivory gloves should stand clear of the sleeves.
 
 ![Society lady in the lineup](lady-outfit.png)
+
+## Circus strongman
+
+The strongman wears a red and ivory striped singlet, a dark belt with a brass buckle, wrist cuffs and boots. His bare chest and limbs use the same skin material as his face. The handlebar mustache follows the head scale. Toggle **Costumes** to compare the silhouette and the facial hair.
+
+![Strongman costume study](strongman-outfit.png)
+
+The revised lineup strongman transfers 22% of his leg length to his torso and lifts the leading thigh further during the airborne cycle. The belt now follows the lower torso. Compare the original front view on the left with the revised front, three-quarter, profile, run and airborne poses.
+
+![Strongman proportions and motion](strongman-proportions.png)

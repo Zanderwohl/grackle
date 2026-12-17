@@ -58,11 +58,11 @@ impl Parameters for Body {
             shoulders: 1.38,
             chest: 1.12,
             depth: 1.18,
-            waist: 0.76,
+            waist: 1.08,
             belly: 0.04,
             arms: 1.34,
             thighs: 1.18,
-            calves: 1.24,
+            calves: 1.07,
         },
     ];
     fn fields(&mut self) -> [super::studies::Field<'_>; 8] {
@@ -84,6 +84,7 @@ pub(super) struct Shape {
     // Each row is (fraction along bone, full width, full depth, forward offset).
     pub(super) rings: [[f32; 4]; 6],
     power: f32,
+    pelvis: bool,
 }
 
 impl Body {
@@ -181,8 +182,95 @@ impl Body {
                 _ => {}
             }
         }
+        if slot == 3 {
+            // Carry the taper through the elbow and knee instead of swelling
+            // independently on both sides of each hinge.
+            let widths = match kind {
+                "upper_arm" => Some([
+                    0.62 * self.shoulders,
+                    0.91 * self.shoulders,
+                    self.shoulders,
+                    self.arms,
+                    0.88 * self.arms,
+                    0.74 * self.arms,
+                ]),
+                "forearm" => Some([
+                    0.88 * self.arms,
+                    self.arms,
+                    0.99 * self.arms,
+                    0.94 * self.arms,
+                    0.69 * self.arms,
+                    0.62 * self.arms,
+                ]),
+                "thigh" => Some([
+                    0.6,
+                    0.98,
+                    self.thighs,
+                    self.thighs,
+                    0.87 * self.thighs,
+                    0.76 * self.thighs,
+                ]),
+                "shin" => Some([
+                    0.98 * self.calves,
+                    1.15 * self.calves,
+                    1.15 * self.calves,
+                    1.12 * self.calves,
+                    0.94 * self.calves,
+                    0.88 * self.calves,
+                ]),
+                _ => None,
+            };
+            if let Some(widths) = widths {
+                for (ring, m) in rings.iter_mut().zip(widths) {
+                    ring[1] = w * m;
+                    ring[2] = d * m;
+                }
+            }
+            if kind == "pelvis" {
+                rings[0][1] = w * 0.97;
+                rings[0][2] = d * 0.9;
+                rings[2][1] = w * 0.98;
+                rings[3][1] = 0.5 * (rings[2][1] + rings[4][1]);
+                rings[5][1] = rings[4][1];
+            } else if kind == "chest" {
+                rings[0][1] = rings[1][1];
+                rings[2][1] = rings[1][1] * 0.75 + rings[3][1] * 0.25;
+            }
+        }
+        if kind == "pelvis" {
+            // Match the outside of the thighs at the hip instead of tapering
+            // to a narrow flat base above them.
+            if slot == 0 {
+                rings[2][1] *= 1.085;
+            }
+            let hip = rings[2][1];
+            rings[0] = [-0.27, hip * 0.97, d * 0.79, -0.025 * d];
+            rings[1] = [0., hip * 1.02, d, 0.];
+        }
+        if kind == "thigh" {
+            // The round of the thigh meets the seat at the fold.
+            let rear = if slot == 3 {
+                [0., 0.06, 0.07, 0.045]
+            } else {
+                [0., 0.12, 0.15, 0.08]
+            };
+            for (row, extra) in rings.iter_mut().zip(rear) {
+                row[2] += d * extra;
+                row[3] -= 0.5 * d * extra;
+            }
+        }
+        if kind == "upper_arm" && matches!(slot, 0 | 3) {
+            let peak = rings[2];
+            for (ring, (t, m)) in rings
+                .iter_mut()
+                .zip([(-0.26, 0.48), (-0.12, 0.89), (0.12, 1.)])
+            {
+                *ring = [t, peak[1] * m, peak[2] * m, 0.];
+            }
+        }
         Some(Shape {
             rings,
+            pelvis: kind == "pelvis",
             power: if torso {
                 match slot {
                     0 => 0.74,
@@ -196,29 +284,56 @@ impl Body {
     }
 }
 
+// One broad arc across the back, with less projection on deeper builds.
+// Ease the lower edge into the thigh and return to the belt at t=0.31.
+pub(super) fn seat(t: f32, back: f32, depth: f32) -> f32 {
+    let u = ((t + 0.035) / 0.345).clamp(-1., 1.);
+    let arc = (1. - u * u).powi(2);
+    let lower = (-t / 0.27).clamp(0., 1.);
+    let radius = depth / (1. - 0.21 * lower);
+    let lift = (radius * 0.088).min(0.021) * arc;
+    let rounding = radius * 0.08 * lower * (1. - lower);
+    back.max(0.) * (lift + rounding)
+}
+
 impl Shape {
     pub fn mesh(self, length: f32) -> Mesh {
-        const N: u32 = 20;
+        let n: u32 = if self.pelvis { 48 } else { 20 };
         let mut points = Vec::new();
         let mut indices = Vec::new();
-        for (row, [t, w, d, z]) in self.rings.into_iter().enumerate() {
-            for i in 0..N {
-                let angle = std::f32::consts::TAU * i as f32 / N as f32;
+        let mut rows = self.rings.to_vec();
+        if self.pelvis {
+            for j in [1, 0] {
+                let (a, b) = (Vec4::from(rows[j]), Vec4::from(rows[j + 1]));
+                rows.splice(
+                    j + 1..j + 1,
+                    (1..5).map(|k| a.lerp(b, k as f32 / 5.).to_array()),
+                );
+            }
+        }
+        for (row, [t, w, d, z]) in rows.iter().copied().enumerate() {
+            for i in 0..n {
+                let angle = std::f32::consts::TAU * i as f32 / n as f32;
                 let curve = |x: f32| x.signum() * x.abs().powf(self.power);
+                let rear = if self.pelvis {
+                    seat(t, -angle.sin(), d)
+                } else {
+                    0.
+                };
                 points.push([
                     0.5 * w * curve(angle.cos()),
                     t * length,
-                    z + 0.5 * d * curve(angle.sin()),
+                    z + 0.5 * d * curve(angle.sin()) - rear,
                 ]);
-                let a = row as u32 * N + i;
-                let b = row as u32 * N + (i + 1) % N;
+                let a = row as u32 * n + i;
+                let b = row as u32 * n + (i + 1) % n;
                 if row > 0 {
-                    indices.extend([a - N, a, b, b, b - N, a - N]);
+                    indices.extend([a - n, a, b, b, b - n, a - n]);
                 }
             }
         }
-        let last = (self.rings.len() as u32 - 1) * N;
-        for i in 1..N - 1 {
+        let last = (rows.len() as u32 - 1) * n;
+        for i in 1..n - 1 {
             indices.extend([0, i, i + 1, last, last + i + 1, last + i]);
         }
         let mut mesh = Mesh::new(

@@ -282,6 +282,10 @@ fn switching_finish_restores_materials_and_removes_ink() {
                     name == "head",
                 )
             }
+            Part::Costume(..) if slot == 3 => {
+                let painted = world.get::<Painted>(entity).unwrap();
+                (painted.original.0 == scene.paints[skin(3)], false)
+            }
             Part::Eye(_, _, Piece::Upper | Piece::Lower) => (true, false),
             _ => (false, false),
         };

@@ -1,5 +1,6 @@
 //! Fitted costumes. Cross sections are in bone space, +Y along
 //! the bone, +Z toward the front of the torso or up on the foot.
+use super::super::bodies::seat;
 use super::*;
 use crate::common::mesh::{MeshBuilder, rounded_ring};
 use crate::common::skeleton::mesh::bone_mesh;
@@ -44,12 +45,34 @@ pub(super) struct Outfit {
     pub pieces: Vec<(usize, usize, Mesh)>,
 }
 
+// Carry the slope from the base of the neck into the arm cap.
+fn shoulder(l: f32, w: f32) -> Mesh {
+    gathered(
+        &[
+            (0., 1.26),
+            (0.34, 1.26),
+            (0.68, 1.17),
+            (0.9, 1.04),
+            (1.08, 0.7),
+        ]
+        .map(|(t, m)| [t * l, w * m, w * m * 1.38, 0., 0.]),
+        0.,
+    )
+}
+
 impl Outfit {
     pub fn fit(slot: usize, rig: &Skeleton, body: Body) -> Self {
         let mut outfit = Self {
             covered: vec![false; rig.bones().len()],
             pieces: Vec::new(),
         };
+        if slot == 3 {
+            outfit.strongman(rig, body);
+            return outfit;
+        }
+        if slot == 2 {
+            return outfit;
+        }
         if slot == 1 {
             outfit.dress(rig, body);
             return outfit;
@@ -60,7 +83,7 @@ impl Outfit {
             let mut add = |color, mesh| outfit.pieces.push((i, color, mesh));
             let Some(shape) = body.shape(0, rig, bone) else {
                 match kind {
-                    "clavicle" => add(DENIM, bone_mesh(bone)),
+                    "clavicle" => add(DENIM, shoulder(l, bone.thickness.x + 0.061)),
                     "foot" => {
                         let w = bone.thickness.x;
                         let floor = -rig
@@ -114,18 +137,26 @@ impl Outfit {
             let band = |a, b, e| loft(&[section(a, e), section(b, e)], 0.38);
             match kind {
                 "pelvis" => {
-                    add(
-                        KHAKI,
-                        loft(
-                            &[
-                                section(-0.12, 0.02),
-                                section(0., 0.026),
-                                section(0.34, 0.018),
-                                section(0.68, 0.015),
-                            ],
-                            0.4,
-                        ),
-                    );
+                    let mut trousers = MeshBuilder::new();
+                    let rows = [
+                        -0.27, -0.23, -0.18, -0.12, -0.06, 0., 0.09, 0.18, 0.26, 0.34, 0.54, 0.68,
+                    ]
+                    .map(|t| {
+                        let [y, w, d, _, z] = section(t, 0.022);
+                        (0..48)
+                            .map(|k| {
+                                let (sin, cos) = (TAU * k as f32 / 48.).sin_cos();
+                                Vec3::new(
+                                    w * 0.5 * cos.signum() * cos.abs().powf(0.77),
+                                    y,
+                                    z + d * 0.5 * sin.signum() * sin.abs().powf(0.77)
+                                        - seat(t, -sin, d),
+                                )
+                            })
+                            .collect()
+                    });
+                    trousers.hull(&rows);
+                    add(KHAKI, trousers.build());
                     add(LEATHER, band(0.42, 0.63, 0.037));
                     let buckle = |w, d, h, z| {
                         loft(
@@ -292,7 +323,8 @@ impl Outfit {
                     DENIM,
                     loft(
                         &[
-                            section(-0.14, 0.036),
+                            section(-0.19, 0.017),
+                            section(-0.115, 0.027),
                             section(0., 0.04),
                             section(0.36, 0.024),
                             section(0.89, 0.04),
@@ -322,8 +354,9 @@ impl Outfit {
                     KHAKI,
                     loft(
                         &[
-                            section(-0.08, 0.035),
-                            section(0., 0.012),
+                            section(-0.12, 0.016),
+                            section(0., 0.016),
+                            section(0.17, 0.014),
                             section(0.36, 0.012),
                             section(0.87, 0.036),
                             section(1.06, 0.039),
@@ -370,7 +403,7 @@ impl Outfit {
 #[test]
 fn body_edits_keep_costume_bindings_and_finite_meshes() {
     use bevy::mesh::VertexAttributeValues::Float32x3;
-    for slot in [0, 1] {
+    for slot in [0, 1, 3] {
         let rig = ClassBuilds::shipped().rig_for(STAND_INS[slot]);
         let outfit = Outfit::fit(slot, &rig, Body::PRESETS[slot]);
         for high in [true, false] {
@@ -497,8 +530,8 @@ impl Outfit {
                                         [-h, 1.13, 1.05, -0.075, 0.045],
                                         [-h * 0.94, 1.07, 1., -0.07, 0.04],
                                         [-h * 0.48, 0.74, 0.73, -0.052, 0.03],
-                                        [0., w + 0.08, d + 0.07, -0.025, 0.015],
-                                        [0.38 * l, w, d, 0., 0.01],
+                                        [0., w + 0.08, d + 0.16, -0.07, 0.015],
+                                        [0.38 * l, w, d + 0.05, -0.025, 0.01],
                                         [l, waist, depth, r[4][3], 0.],
                                         [1.06 * l, waist, depth, r[4][3], 0.],
                                     ],
@@ -625,6 +658,190 @@ impl Outfit {
                                 ),
                             );
                         }
+                    }
+                }
+                _ => continue,
+            }
+            self.covered[i] = true;
+        }
+    }
+}
+
+// Sweep an oval along each half of the upper lip, thinning toward the curl.
+pub(super) fn handlebar(size: Vec3) -> Mesh {
+    let path = [
+        (0., 0.236, 0.48, 0.041),
+        (0.065, 0.227, 0.50, 0.068),
+        (0.145, 0.216, 0.49, 0.078),
+        (0.226, 0.204, 0.46, 0.066),
+        (0.305, 0.201, 0.422, 0.044),
+        (0.387, 0.218, 0.391, 0.028),
+        (0.446, 0.261, 0.375, 0.018),
+        (0.471, 0.314, 0.366, 0.011),
+        (0.466, 0.361, 0.36, 0.002),
+    ];
+    let mut mesh = MeshBuilder::new();
+    for side in [-1., 1.] {
+        let mut rings = Vec::new();
+        for (i, &(x, y, z, r)) in path.iter().enumerate() {
+            let a = path[i.saturating_sub(1)];
+            let b = path[(i + 1).min(path.len() - 1)];
+            let up = Vec3::new(a.1 - b.1, side * (b.0 - a.0), 0.).normalize();
+            rings.push(
+                (0..16)
+                    .map(|j| {
+                        let angle = TAU * j as f32 / 16.;
+                        size * (Vec3::new(side * x * 1.17, y, z)
+                            + r * (up * angle.cos() - Vec3::Z * angle.sin()))
+                    })
+                    .collect(),
+            );
+        }
+        mesh.hull(&rings);
+    }
+    mesh.build()
+}
+
+impl Outfit {
+    fn strongman(&mut self, rig: &Skeleton, body: Body) {
+        for (i, b) in rig.bones().iter().enumerate() {
+            let mut add = |color, mesh| self.pieces.push((i, color, mesh));
+            let kind = b.name.split('.').next().unwrap();
+            let l = b.length;
+            let Some(shape) = body.shape(3, rig, b) else {
+                match kind {
+                    "foot" => add(SOLE, bone_mesh(b)),
+                    "clavicle" => add(skin(3), shoulder(l, b.thickness.x)),
+                    _ => continue,
+                }
+                self.covered[i] = true;
+                continue;
+            };
+            let section = |t: f32| {
+                let rows = &shape.rings;
+                let j = rows.partition_point(|r| r[0] < t).clamp(1, rows.len() - 1);
+                let (a, b) = (Vec4::from(rows[j - 1]), Vec4::from(rows[j]));
+                a.lerp(b, ((t - a.x) / (b.x - a.x)).clamp(0., 1.))
+            };
+            let band = |a: f32, b: f32, e: f32| {
+                gathered(
+                    &[a, b].map(|t| {
+                        let v = section(t);
+                        [t * l, v.y + e, v.z + e, v.w, 0.]
+                    }),
+                    0.,
+                )
+            };
+            match kind {
+                "pelvis" | "chest" => {
+                    // Each pair of adjacent stripes shares its boundary ring.
+                    let chest = kind == "chest";
+                    let levels: &[f32] = if chest {
+                        &[-0.075, 0.14, 0.36, 0.58, 0.8, 1.05]
+                    } else {
+                        &[-0.27, 0.31, 0.55, 0.81, 1.02]
+                    };
+                    let mut cloth = [MeshBuilder::new(), MeshBuilder::new(), MeshBuilder::new()];
+                    let ring = |t: f32| {
+                        (0..48)
+                            .map(|k| {
+                                let angle = TAU * k as f32 / 48.;
+                                let (sin, cos) = angle.sin_cos();
+                                // Dip the upper red stripe between the straps.
+                                let t = if chest && t == 0.58 && sin > 0. {
+                                    0.415 + 0.165 * (cos.abs() / 0.383).min(1.).powi(2)
+                                } else {
+                                    t
+                                };
+                                let v = section(t);
+                                Vec3::new(
+                                    (v.y + 0.018) * 0.5 * cos,
+                                    t * l,
+                                    v.w + (v.z + 0.018) * 0.5 * sin
+                                        - if chest { 0. } else { seat(t, -sin, v.z) },
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                    };
+                    let mut lower = ring(levels[0]);
+                    cloth[0].cap(&lower, false);
+                    for (j, &t) in levels.iter().skip(1).enumerate() {
+                        if !chest && j == 0 {
+                            for y in [-0.23, -0.18, -0.12, -0.06, 0., 0.09, 0.18, 0.26] {
+                                let next = ring(y);
+                                cloth[0].tube(&lower, &next);
+                                lower = next;
+                            }
+                        }
+                        let upper = ring(t);
+                        for k in 0..48 {
+                            let next = (k + 1) % 48;
+                            let a = TAU * (k as f32 + 0.5) / 48.;
+                            let x = a.cos().abs();
+                            let strap = (0.38..0.8).contains(&x);
+                            let exposed =
+                                chest && t > 0.58 && !strap && (a.sin() > 0. || t > 0.8 || x > 0.8);
+                            let color = if exposed || (!chest && j == 1) {
+                                2
+                            } else {
+                                j % 2
+                            };
+                            cloth[color].quad([lower[k], upper[k], upper[next], lower[next]]);
+                        }
+                        lower = upper;
+                    }
+                    cloth[if chest { 2 } else { 1 }].cap(&lower, true);
+                    // The low belt shares both seams with the singlet.
+                    for (color, mesh) in [RED, IVORY, if chest { skin(3) } else { SOLE }]
+                        .into_iter()
+                        .zip(cloth)
+                    {
+                        add(color, mesh.build());
+                    }
+                    if !chest {
+                        let z = section(0.43);
+                        add(
+                            BRASS,
+                            loft(
+                                &[0.32, 0.54]
+                                    .map(|t| [l * t, 0.122, 0.028, 0., z.w + z.z * 0.5 + 0.017]),
+                                0.32,
+                            ),
+                        );
+                    }
+                }
+                "upper_arm" | "forearm" | "thigh" | "shin" => {
+                    if kind == "thigh" {
+                        // Start the bare leg under the hem so it cannot cut through the trunks.
+                        let mut leg = shape;
+                        let v = section(0.24);
+                        leg.rings[0] = [0.18, v.y * 0.85, v.z * 0.85, v.w];
+                        leg.rings[1] = [0.22, v.y * 0.95, v.z * 0.95, v.w];
+                        leg.rings[2] = [0.24, v.y, v.z, v.w];
+                        add(skin(3), leg.mesh(l));
+                    } else {
+                        add(skin(3), shape.mesh(l));
+                    }
+                    match kind {
+                        "forearm" => {
+                            add(SOLE, band(0.67, 0.95, 0.026));
+                            add(BRASS, band(0.7, 0.745, 0.031));
+                        }
+                        "thigh" => add(
+                            RED,
+                            gathered(
+                                &[-0.06, 0., 0.15, 0.25].map(|t| {
+                                    let v = section(t);
+                                    [l * t, v.y + 0.013, v.z + 0.013, v.w, 0.]
+                                }),
+                                0.,
+                            ),
+                        ),
+                        "shin" => {
+                            add(SOLE, band(0.48, 1.05, 0.013));
+                            add(LEATHER, band(0.44, 0.56, 0.019));
+                        }
+                        _ => {}
                     }
                 }
                 _ => continue,

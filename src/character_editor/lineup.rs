@@ -23,6 +23,30 @@ const STAND_INS: [Class; 5] = [
     Class::Heavy,
     Class::Raptor,
 ];
+// Move the strongman's hip down while keeping his feet and crown in place.
+fn lineup_rig(builds: &ClassBuilds, class: Class) -> Skeleton {
+    let mut build = builds.of(class);
+    if class == Class::Heavy
+        && let (Some(&leg), Some(&torso)) = (build.lengths.get("leg"), build.lengths.get("torso"))
+    {
+        let shift = leg * 0.22;
+        build = build
+            .with_length("leg", leg - shift)
+            .with_length("torso", torso + shift);
+    }
+    builds.skeleton(&build)
+}
+
+fn lift_kick(rig: &Skeleton, pose: &mut Pose, seconds: f32) {
+    let wave = (TAU * seconds / AIRBORNE_PERIOD).sin();
+    for (name, amount) in [("thigh.l", 1. + wave), ("thigh.r", 1. - wave)] {
+        if let Some(i) = rig.index_of(name) {
+            let rotation = Quat::from_rotation_x(0.33 * amount) * rig.joint(pose, i);
+            rig.set_joint(pose, i, rotation);
+        }
+    }
+}
+
 const SPACING: f32 = 2.5;
 const COUNT: usize = STAND_INS.len() + 1;
 
@@ -334,9 +358,9 @@ struct Section {
 
 struct Scene {
     sections: Vec<Section>,
-    dressed: [Vec<bool>; 2],
-    outfit_body: [Body; 2],
-    outfit_entities: [Vec<Entity>; 2],
+    dressed: [Vec<bool>; 4],
+    outfit_body: [Body; 4],
+    outfit_entities: [Vec<Entity>; 4],
     body: bool,
     heads: Vec<Head>,
     sculpt: bool,
@@ -445,7 +469,7 @@ impl Scene {
                 layer.clone(),
             ))
             .id();
-        let rigs: Vec<_> = STAND_INS.map(|c| builds.rig_for(c)).into();
+        let rigs: Vec<_> = STAND_INS.map(|c| lineup_rig(builds, c)).into();
         let paints: Vec<_> = (0..17 + costumes::COLORS.len())
             .map(|i| materials.add(paint(i, finish)))
             .collect();
@@ -506,6 +530,15 @@ impl Scene {
                 let name = rig.bones()[i].name;
                 let face =
                     slot < 4 && (matches!(name, "head" | "neck") || name.starts_with("hand."));
+                let mesh = if slot < 4 && name == "pelvis" {
+                    let b = &rig.bones()[i];
+                    Body::PRESETS[slot]
+                        .shape(slot, rig, b)
+                        .unwrap()
+                        .mesh(b.length)
+                } else {
+                    mesh
+                };
                 let original = meshes.add(mesh);
                 let id = add(
                     slot,
@@ -565,8 +598,8 @@ impl Scene {
                 }
             }
         }
-        let outfit_body = [Body::PRESETS[0], Body::PRESETS[1]];
-        let mut outfit_entities = [vec![], vec![]];
+        let outfit_body = Body::PRESETS;
+        let mut outfit_entities: [Vec<Entity>; 4] = default();
         let dressed = std::array::from_fn(|slot| {
             let outfit = costumes::Outfit::fit(slot, &rigs[slot], outfit_body[slot]);
             for (i, color, mesh) in outfit.pieces {
@@ -600,15 +633,16 @@ impl Scene {
                 );
             }
         }
-        for arm in ["upper_arm.l", "upper_arm.r"] {
-            if let Some(i) = rigs[3].index_of(arm) {
-                add(
+        if let Some(i) = rigs[3].anatomy().head {
+            add(
+                3,
+                Part::Costume(i, Transform::IDENTITY),
+                meshes.add(costumes::handlebar(heads::dimensions(
                     3,
-                    Part::Costume(i, Transform::from_xyz(0., 0.12, 0.)),
-                    meshes.add(Sphere::new(0.205)),
-                    5,
-                );
-            }
+                    &rigs[3].bones()[i],
+                ))),
+                16,
+            );
         }
         let spider = STAND_INS.len();
         add(spider, Part::Globe, meshes.add(Sphere::new(0.43)), 6);
@@ -907,8 +941,9 @@ pub(super) fn draw(
     let bones: Vec<_> = scene
         .rigs
         .iter()
-        .map(|rig| {
-            let pose = ducked_pose(
+        .enumerate()
+        .map(|(slot, rig)| {
+            let mut pose = ducked_pose(
                 rig,
                 l.motion,
                 &inputs,
@@ -916,6 +951,9 @@ pub(super) fn draw(
                 clips.as_deref(),
                 None,
             );
+            if slot == 3 && airborne {
+                lift_kick(rig, &mut pose, l.seconds);
+            }
             rig.posed_bones(&pose, &Transform::IDENTITY)
         })
         .collect();
@@ -1052,7 +1090,15 @@ pub(super) fn draw(
                 } else {
                     Vec3::ZERO
                 };
+                let size = if matches!(part, Part::Costume(..))
+                    && scene.rigs[slot].anatomy().head == Some(i)
+                {
+                    scale
+                } else {
+                    1.
+                };
                 Transform::from_translation(b.head + lift)
+                    .with_scale(Vec3::splat(size))
                     .with_rotation(b.rotation)
                     .mul_transform(offset)
             }
@@ -1164,6 +1210,34 @@ mod tests {
                 .unwrap();
             assert!(tip.z < 0., "{class:?} faces backward");
         }
+    }
+
+    #[test]
+    fn strongman_lowers_hips_and_raises_the_leading_knee() {
+        let builds = ClassBuilds::shipped();
+        let rig = lineup_rig(&builds, Class::Heavy);
+        let base = builds.rig_for(Class::Heavy);
+        assert!(rig.anatomy().hip < base.anatomy().hip - 0.15);
+        let seconds = AIRBORNE_PERIOD * 0.25;
+        let mut pose = ducked_pose(
+            &rig,
+            AnimationState::Airborne,
+            &PoseInputs {
+                seconds,
+                ..default()
+            },
+            &Transform::IDENTITY,
+            None,
+            None,
+        );
+        let knee = |pose: &Pose| {
+            rig.posed_bone(pose, &Transform::IDENTITY, rig.index_of("thigh.l").unwrap())
+                .tail
+                .y
+        };
+        let before = knee(&pose);
+        lift_kick(&rig, &mut pose, seconds);
+        assert!(knee(&pose) > before + 0.1);
     }
 
     #[test]
