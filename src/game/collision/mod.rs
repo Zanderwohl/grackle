@@ -51,7 +51,7 @@ pub struct CollisionWorld {
 
 /// A point on a ragdoll usually stays close to where the tick's first sweep left it.
 /// Cache a few nearby shapes for the repeated overlap tests. A crowded box or a
-/// point that leaves the box takes the full query, as does every actual contact.
+/// point that leaves the box takes the full query.
 #[derive(Clone, Copy)]
 pub(super) struct Nearby<'a> {
     min: Vec3,
@@ -66,8 +66,29 @@ enum Solid<'a> {
 }
 
 impl Nearby<'_> {
+    fn contains(&self, center: Vec3, half: Vec3) -> bool {
+        (center - half).cmpge(self.min).all() && (center + half).cmple(self.max).all()
+    }
+
+    /// For a lone floor or wall, the shortest escape wins if it stays
+    /// inside the map and clears the cached area. Otherwise let the full
+    /// query choose between solids, alternate exits and repeated pushes.
+    pub fn resolve(&self, world: &CollisionWorld, center: Vec3, half: Vec3) -> Option<Vec3> {
+        if self.clear(center, half) {
+            return Some(center);
+        }
+        let [Some(Solid::Wall(wall)), None, ..] = self.shapes else { return None };
+        if !self.contains(center, half) {
+            return None;
+        }
+        let (_, out) = wall.escapes(center, half, SKIN)
+            .map(|p| ((p - center).length(), p))
+            .min_by(|a, b| a.0.total_cmp(&b.0))?;
+        (self.clear(out, half) && world.inside_map(out)).then_some(out)
+    }
+
     pub fn clear(&self, center: Vec3, half: Vec3) -> bool {
-        if !(center - half).cmpge(self.min).all() || !(center + half).cmple(self.max).all() {
+        if !self.contains(center, half) {
             return false;
         }
         for shape in self.shapes {
@@ -550,6 +571,21 @@ mod tests {
     }
 
     const HALF: Vec3 = Vec3::new(0.35, 0.9, 0.35);
+
+    #[test]
+    fn nearby_floor_contacts_match_full_resolution() {
+        let world = one_room();
+        let half = Vec3::splat(0.08);
+        let at = Vec3::Y * half.y;
+        let area = world.nearby(at, half).unwrap();
+        for dy in [-0.06, -0.001, 0., 0.025] {
+            let p = at + Vec3::Y * dy;
+            assert_eq!(area.resolve(&world, p, half), Some(world.depenetrate(p, half)));
+        }
+        assert_eq!(area.resolve(&world, at + Vec3::X, half), None);
+        let corner = Vec3::new(4.95, 0.05, 0.);
+        assert_eq!(world.nearby(corner, half).unwrap().resolve(&world, corner, half), None);
+    }
 
     #[test]
     fn nearby_rechecks_contacts_and_falls_back_outside_the_query_or_at_capacity() {

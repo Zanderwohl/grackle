@@ -540,11 +540,8 @@ impl Ragdoll {
         let mut clear = Scratch::<_, POINTS_ON_THE_STACK>::new(self.points.len(), (Vec3::ZERO, None));
         for ((point, contact), clear) in kept_points(kept, self.points.iter_mut().zip(touching.iter_mut()).zip(clear.iter_mut())) {
             let nearby = world.nearby(point.at, point.half);
-            let out = if nearby.is_some_and(|area| area.clear(point.at, point.half)) {
-                point.at
-            } else {
-                world.depenetrate(point.at, point.half)
-            };
+            let out = nearby.as_ref().and_then(|area| area.resolve(world, point.at, point.half))
+                .unwrap_or_else(|| world.depenetrate(point.at, point.half));
             let pushed = out - point.at;
             if pushed.length_squared() > 1.0e-12 {
                 contact.add(pushed.normalize());
@@ -561,33 +558,44 @@ impl Ragdoll {
         // Walls go last within a pass so nothing ends a tick inside one. A
         // bone left slightly the wrong length does not show, because
         // [`Ragdoll::pose`] draws through forward kinematics.
-        let root = self.root_frame();
-        for _ in 0..SOLVER_ITERATIONS {
-            self.hold_together(skeleton);
-            let before: Scratch<Vec3, POINTS_ON_THE_STACK> = {
-                let mut was = Scratch::new(self.points.len(), Vec3::ZERO);
-                for (was, point) in was.iter_mut().zip(&self.points) {
-                    *was = point.at;
-                }
-                was
-            };
-            let limited = self.hold_joints(skeleton, root, &touching);
-            let mut added = Scratch::<Vec3, POINTS_ON_THE_STACK>::new(self.points.len(), Vec3::ZERO);
-            for ((added, point), was) in added.iter_mut().zip(&self.points).zip(before.iter()) {
-                *added = point.at - *was;
+        // A gib retains the full rig for drawing. During the solve, visit
+        // just its own endpoints in parent order. Mass and rest distances
+        // are invariant across passes.
+        let mut indices = Scratch::<usize, POINTS_ON_THE_STACK>::new(self.points.len(), 0);
+        let mut offsets = Scratch::<(f32, f32), BONES_ON_THE_STACK>::new(kept.len(), (0., 0.));
+        let mut count = 0;
+        for (i, bone) in skeleton.bones().iter().enumerate() {
+            if !kept[i] {
+                continue;
             }
-            self.take_back_turn(&added, Moves::Positions, false);
+            indices[count] = 2 * i;
+            indices[count + 1] = 2 * i + 1;
+            count += 2;
+            if let Some(parent) = bone.parent.filter(|&p| kept[p]) {
+                let from_tail = bone.head - Vec3::Y * skeleton.bones()[parent].length;
+                offsets[i] = (bone.head.length(), from_tail.length());
+            }
+        }
+        let active = &indices[..count];
+        let mass = self.mass();
+        let root = self.root_frame();
+        let mut added = Scratch::<Vec3, POINTS_ON_THE_STACK>::new(self.points.len(), Vec3::ZERO);
+        let mut frames = Scratch::<Quat, BONES_ON_THE_STACK>::new(kept.len(), Quat::IDENTITY);
+        for _ in 0..SOLVER_ITERATIONS {
+            self.hold_together(skeleton, active, &offsets);
+            let limited = self.hold_joints(skeleton, root, &touching, active, &mut frames, &mut added);
+            self.take_back_turn(&added, Moves::Positions, false, active, mass);
             // Where a limit and the distances disagree, the limits add
             // momentum every pass, the same way, and a leg skated across a
             // floor at 0.6 m/s on it. The whole piece moving back changes no
             // length or angle.
             if self.age > LIMITS_KEEP_MOMENTUM {
-                self.shift(-limited / self.mass());
+                self.shift(-limited / mass, active);
             }
-            self.clear_walls(world, &mut touching, &mut clear);
+            self.clear_walls(world, &mut touching, &mut clear, active);
         }
 
-        self.hold_still(skeleton, world, &touching, &mut clear, &started, dt);
+        self.hold_still(skeleton, world, &touching, &mut clear, &started, dt, active, &offsets);
 
         self.grounded = touching.iter().any(|contact| !contact.is_empty());
         let drowsy = if self.grounded { ((self.age - DROWSY_AFTER) / DROWSY_RAMP).clamp(0.0, 1.0) } else { 0.0 };
@@ -618,7 +626,7 @@ impl Ragdoll {
             roll.at = turn_to(0.0, *was + turned);
             roll.previous = roll.at - turned * (1.0 - drowsy * DROWSY_DRAG);
         }
-        self.drive_joints(skeleton, drowsy);
+        self.drive_joints(skeleton, drowsy, active, mass);
     }
 
     /// The soft stops and damping, as changes to each joint's turn relative to its parent, once a
@@ -626,7 +634,7 @@ impl Ragdoll {
     /// works against the spring wherever the joint is, so a joint sprung back slows rather than
     /// carrying the spring's speed through its range. Each is a turn of the bone about its middle
     /// and the opposite turn of its parent, so no joint propels or spins the corpse.
-    fn drive_joints(&mut self, skeleton: &Skeleton, drowsy: f32) {
+    fn drive_joints(&mut self, skeleton: &Skeleton, drowsy: f32, active: &[usize], mass: f32) {
         let bones = skeleton.bones();
         let root = self.root_frame();
         let mut frames = Scratch::<Quat, BONES_ON_THE_STACK>::new(bones.len(), Quat::IDENTITY);
@@ -678,7 +686,7 @@ impl Ragdoll {
         }
         // A joint pushes only its child, so the push it gives the whole body is taken back off all
         // of it, or a joint pressed against the floor walks the corpse across it.
-        let back = momentum / self.mass();
+        let back = momentum / mass;
         for point in kept_points(&self.kept, self.points.iter_mut()) {
             point.previous += back;
         }
@@ -687,7 +695,7 @@ impl Ragdoll {
         for (change, point) in added.iter_mut().zip(&self.points) {
             *change -= point.previous;
         }
-        self.take_back_turn(&added, Moves::Velocities, drowsy > 0.0);
+        self.take_back_turn(&added, Moves::Velocities, drowsy > 0.0, active, mass);
     }
 
     /// Undo the turn of the whole body that `added`, a change to each point (a move or a change
@@ -695,12 +703,10 @@ impl Ragdoll {
     /// no length or joint angle, so it leaves what the joints did and takes away only the spin
     /// they gave the body: a joint acts on its child alone, with nothing pushing back on its
     /// parent, and pushing back on the parent directly sent short parents like the pelvis flying.
-    fn take_back_turn(&mut self, added: &[Vec3], moves: Moves, upright_only: bool) {
-        let kept = &self.kept;
-        let mut mass = 0.0;
+    fn take_back_turn(&mut self, added: &[Vec3], moves: Moves, upright_only: bool, active: &[usize], mass: f32) {
         let mut center = Vec3::ZERO;
-        for point in kept_points(kept, self.points.iter()) {
-            mass += 1.0 / point.inverse_mass;
+        for &i in active {
+            let point = &self.points[i];
             center += point.at / point.inverse_mass;
         }
         if mass <= 0.0 {
@@ -709,7 +715,9 @@ impl Ragdoll {
         center /= mass;
         let mut turn = Vec3::ZERO;
         let mut inertia = Mat3::ZERO;
-        for (point, change) in kept_points(kept, self.points.iter().zip(added)) {
+        for &i in active {
+            let point = &self.points[i];
+            let change = &added[i];
             let arm = point.at - center;
             let weight = 1.0 / point.inverse_mass;
             turn += arm.cross(*change) * weight;
@@ -719,7 +727,7 @@ impl Ragdoll {
             // About the vertical alone, which moves every point along a level floor, never into it.
             let about = inertia.y_axis.y;
             if about > 1.0e-9 {
-                self.turn_every_point(Vec3::Y * (turn.y / about), center, moves);
+                self.turn_every_point(Vec3::Y * (turn.y / about), center, moves, active);
             }
             return;
         }
@@ -730,12 +738,13 @@ impl Ragdoll {
         if inertia.determinant().abs() < 1.0e-12 {
             return;
         }
-        self.turn_every_point(inertia.inverse() * turn, center, moves);
+        self.turn_every_point(inertia.inverse() * turn, center, moves, active);
     }
 
     /// Every kept point turned back by `back` (radians, or radians a tick) about `center`.
-    fn turn_every_point(&mut self, back: Vec3, center: Vec3, moves: Moves) {
-        for point in kept_points(&self.kept, self.points.iter_mut()) {
+    fn turn_every_point(&mut self, back: Vec3, center: Vec3, moves: Moves, active: &[usize]) {
+        for &i in active {
+            let point = &mut self.points[i];
             let undo = back.cross(point.at - center);
             match moves {
                 Moves::Positions => point.at -= undo,
@@ -769,6 +778,8 @@ impl Ragdoll {
         clear: &mut [(Vec3, Option<Nearby<'_>>)],
         started: &[Vec3],
         dt: f32,
+        active: &[usize],
+        offsets: &[(f32, f32)],
     ) {
         let mut any = false;
         let kept = &self.kept;
@@ -786,9 +797,9 @@ impl Ragdoll {
             }
         }
         if any {
-            self.hold_together(skeleton);
+            self.hold_together(skeleton, active, offsets);
             let mut contacts = Scratch::<Touched, POINTS_ON_THE_STACK>::new(self.points.len(), Touched::default());
-            self.clear_walls(world, &mut contacts, clear);
+            self.clear_walls(world, &mut contacts, clear, active);
         }
     }
 
@@ -798,9 +809,9 @@ impl Ragdoll {
     }
 
     /// Every kept point moved by `by`.
-    fn shift(&mut self, by: Vec3) {
-        for point in kept_points(&self.kept, self.points.iter_mut()) {
-            point.at += by;
+    fn shift(&mut self, by: Vec3, active: &[usize]) {
+        for &i in active {
+            self.points[i].at += by;
         }
     }
 
@@ -1005,19 +1016,16 @@ impl Ragdoll {
     /// A joint is two distances: the child's head to both its parent's head
     /// and tail. One alone lets the child orbit, and a hip, which hangs off
     /// the side of the pelvis, would swing round to the front.
-    fn hold_together(&mut self, skeleton: &Skeleton) {
-        let bones = skeleton.bones();
-        for (index, bone) in bones.iter().enumerate() {
-            if !self.kept[index] {
-                continue;
-            }
-            self.pull(index * 2, index * 2 + 1, bone.length);
-
+    fn hold_together(&mut self, skeleton: &Skeleton, active: &[usize], offsets: &[(f32, f32)]) {
+        for pair in active.chunks_exact(2) {
+            let head = pair[0];
+            let index = head / 2;
+            let bone = &skeleton.bones()[index];
+            self.pull(head, head + 1, bone.length);
             let Some(parent) = bone.parent.filter(|&parent| self.kept[parent]) else { continue };
-            // `bone.head` is in the parent's rest frame; distance is frame-free.
-            self.pull(parent * 2, index * 2, bone.head.length());
-            let from_tail = bone.head - Vec3::Y * bones[parent].length;
-            self.pull(parent * 2 + 1, index * 2, from_tail.length());
+            let (a, b) = offsets[index];
+            self.pull(parent * 2, head, a);
+            self.pull(parent * 2 + 1, head, b);
         }
     }
 
@@ -1034,16 +1042,16 @@ impl Ragdoll {
     /// Returns the momentum it added, in per-tick units: moving a tail alone is
     /// not balanced by anything. The turn it gives the body the caller takes back
     /// ([`Ragdoll::take_back_turn`]).
-    fn hold_joints(&mut self, skeleton: &Skeleton, root: Quat, touching: &[Touched]) -> Vec3 {
-        let bones = skeleton.bones();
-        let mut frames = Scratch::<Quat, BONES_ON_THE_STACK>::new(bones.len(), Quat::IDENTITY);
+    fn hold_joints(
+        &mut self, skeleton: &Skeleton, root: Quat, touching: &[Touched],
+        active: &[usize], frames: &mut [Quat], added: &mut [Vec3],
+    ) -> Vec3 {
         let mut momentum = Vec3::ZERO;
-
-        for (index, bone) in bones.iter().enumerate() {
-            if !self.kept[index] {
-                frames[index] = loose_frame(bone, &frames[..index]);
-                continue;
-            }
+        // Each detached root uses the piece's root rotation. Only kept
+        // parents supply frames to constrained children.
+        for pair in active.chunks_exact(2) {
+            let index = pair[0] / 2;
+            let bone = &skeleton.bones()[index];
             let jointed = bone.parent.is_some_and(|parent| self.kept[parent]);
             if jointed {
                 let roll = self.roll[index].at;
@@ -1051,7 +1059,7 @@ impl Ragdoll {
                 self.roll[index].at = turn_to(0.0, roll + turn_to(roll, wanted) * LIMIT_RELAXATION);
             }
             if let Some(parent) = bone.parent.filter(|_| jointed && bone.constraint.is_hinge()) {
-                self.roll_toward_the_hinge(index, parent, skeleton, &mut frames);
+                self.roll_toward_the_hinge(index, parent, skeleton, frames);
             }
             let (_, world, direction) = self.frame(index, bone, &frames[..index], root);
             let head = self.points[index * 2].at;
@@ -1062,7 +1070,11 @@ impl Ragdoll {
 
             let tail = &mut self.points[index * 2 + 1];
             let moved = touching[index * 2 + 1].clip(head + eased * bone.length - tail.at);
+            // Only tails move here. Record the actual rounded displacement
+            // for torque correction without copying all positions twice.
+            let before = tail.at;
             tail.at += moved;
+            added[index * 2 + 1] = tail.at - before;
             momentum += moved / tail.inverse_mass;
             frames[index] = world;
         }
@@ -1148,8 +1160,11 @@ impl Ragdoll {
     /// Stopping at or being pushed off a surface counts as contact. Otherwise a
     /// foot the rig keeps pressing into the floor never gets friction and
     /// buzzes forever.
-    fn clear_walls(&mut self, world: &CollisionWorld, touching: &mut [Touched], clear: &mut [(Vec3, Option<Nearby<'_>>)]) {
-        for ((point, contact), (clear, nearby)) in kept_points(&self.kept, self.points.iter_mut().zip(touching).zip(clear.iter_mut())) {
+    fn clear_walls(&mut self, world: &CollisionWorld, touching: &mut [Touched], clear: &mut [(Vec3, Option<Nearby<'_>>)], active: &[usize]) {
+        for &i in active {
+            let point = &mut self.points[i];
+            let contact = &mut touching[i];
+            let (clear, nearby) = &mut clear[i];
             let moved = point.at - *clear;
             if moved == Vec3::ZERO {
                 continue;
@@ -1160,8 +1175,9 @@ impl Ragdoll {
                     contact.add(normal);
                 }
                 point.at = swept;
-            } else if !nearby.as_ref().is_some_and(|area| area.clear(point.at, point.half)) {
-                let out = world.depenetrate(point.at, point.half);
+            } else {
+                let out = nearby.as_ref().and_then(|area| area.resolve(world, point.at, point.half))
+                    .unwrap_or_else(|| world.depenetrate(point.at, point.half));
                 let pushed = out - point.at;
                 if pushed.length_squared() > 1.0e-12 {
                     contact.add(pushed.normalize());
@@ -1646,6 +1662,37 @@ mod tests {
     fn run(corpse: &mut Ragdoll, skeleton: &Skeleton, world: &CollisionWorld, steps: usize) {
         for _ in 0..steps {
             corpse.step(skeleton, world, FALL, DT);
+        }
+    }
+
+    /// Run with cargo test --lib ragdoll_step_cost -- --ignored --nocapture.
+    #[test]
+    #[ignore = "manual CPU timing"]
+    fn ragdoll_step_cost() {
+        let skeleton = rig();
+        let world = a_room();
+        for torn in [false, true] {
+            let initial = if torn {
+                Ragdoll::torn(&skeleton, &Pose::rest(), &Transform::IDENTITY, Vec3::ZERO, BlownApart::Torso)
+            } else {
+                vec![stood_up(&skeleton, &Pose::rest())]
+            };
+            let mut timings = Vec::new();
+            for _ in 0..5 {
+                let mut bodies = initial.clone();
+                let mut active = 0;
+                let start = std::time::Instant::now();
+                for _ in 0..128 {
+                    for body in &mut bodies {
+                        active += usize::from(!body.is_asleep());
+                        body.step(&skeleton, &world, FALL, DT);
+                    }
+                }
+                timings.push((start.elapsed().as_micros() / 128, active));
+                std::hint::black_box(bodies);
+            }
+            timings.sort();
+            eprintln!("{} pieces, median (us/tick, active steps) {:?}", initial.len(), timings[2]);
         }
     }
 
