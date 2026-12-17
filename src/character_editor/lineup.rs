@@ -1014,7 +1014,7 @@ pub(super) fn draw(
                     &scene.rigs[1],
                     scene.outfit_body[1],
                     &bones[1],
-                    skin.positions(),
+                    skin.leg_positions(),
                     &scene.shoes,
                     airborne,
                     &mut meshes,

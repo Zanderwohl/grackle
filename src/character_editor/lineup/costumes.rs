@@ -421,7 +421,7 @@ impl Outfit {
             let kind = b.name.split('.').next().unwrap();
             match kind {
                 "hand" => add(IVORY, bone_mesh(b)),
-                "clavicle" => add(CHESTNUT, bone_mesh(b)),
+                "clavicle" | "upper_arm" => {}
                 "thigh" | "shin" => {}
                 "foot" => {
                     let floor = -rig
@@ -462,7 +462,7 @@ impl Outfit {
                         ),
                     );
                 }
-                "pelvis" | "chest" | "upper_arm" | "forearm" => {
+                "pelvis" | "chest" | "forearm" => {
                     let r = body.shape(1, rig, b).unwrap().rings;
                     match kind {
                         "pelvis" => {
@@ -481,7 +481,7 @@ impl Outfit {
                         }
                         "chest" => {
                             let rows = r.map(|[t, w, d, z]| [t * l, w + 0.04, d + 0.04, z, 0.]);
-                            add(CHESTNUT, gathered(&rows, 0.));
+
                             let front = |j: usize| rows[j][2] * 0.5 + rows[j][3] + 0.009;
                             let w = rows[1][1];
                             for (c, m) in panel(
@@ -530,41 +530,7 @@ impl Outfit {
                                 ),
                             );
                         }
-                        "upper_arm" => {
-                            let w = 0.29 + r[2][1] * 0.58;
-                            add(
-                                CHESTNUT,
-                                gathered(
-                                    &[
-                                        [-0.24 * l, 0.13, 0.14, 0., 0.04],
-                                        [-0.08 * l, w * 0.83, w * 0.82, 0., 0.08],
-                                        [0.28 * l, w, w, 0., 0.065],
-                                        [0.72 * l, w * 0.94, w * 0.93, 0., 0.055],
-                                        [0.9 * l, w * 0.69, w * 0.73, 0., 0.08],
-                                        [l, 0.136, 0.14, 0., 0.02],
-                                    ],
-                                    8.,
-                                ),
-                            );
-                            add(
-                                VELVET,
-                                gathered(
-                                    &[
-                                        [0.91 * l, 0.164, 0.164, 0., 0.],
-                                        [1.08 * l, 0.135, 0.135, 0., 0.],
-                                    ],
-                                    0.,
-                                ),
-                            );
-                        }
                         _ => {
-                            add(
-                                CHESTNUT,
-                                gathered(
-                                    &r.map(|[t, w, d, z]| [t * l, w + 0.021, d + 0.021, z, 0.]),
-                                    0.,
-                                ),
-                            );
                             add(
                                 IVORY,
                                 gathered(

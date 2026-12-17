@@ -299,7 +299,7 @@ fn hems_stay_open_and_nested_in_motion() {
                 &rig,
                 body,
                 &bones,
-                drawers.positions(),
+                drawers.leg_positions(),
                 &shoes,
                 motion == AnimationState::Airborne,
                 &mut meshes,
@@ -321,7 +321,7 @@ fn hems_stay_open_and_nested_in_motion() {
                 let top = outer[0][1];
                 let bottom = outer[STEPS * N][1];
                 for [x, y, z] in shoes.posed(&bones).into_iter().chain(
-                    drawers.positions().iter().copied().filter(|p| {
+                    drawers.leg_positions().iter().copied().filter(|p| {
                         p[1] > top - 0.20 && p[2] > bones[rig.index_of("pelvis").unwrap()].head.z
                     }),
                 ) {

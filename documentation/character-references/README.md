@@ -116,3 +116,9 @@ The first row shows the front, rear, crouch and run. The second shows the airbor
 ![Airborne folds above, running clearance below](dress-motion.png)
 
 The lineup uses **Airborne** for the entire pedal cycle. The hem draws inward and upward into folds below the knees. Both layers follow the feet, and the tilted waist follows the pelvis. The lower row shows four points in the running stride. Look for the heel and toe emerging below the hem without breaking through the back of the skirt.
+
+### Puffed sleeves
+
+![The lady’s bodice and sleeves in standing, running, airborne and crouching poses](puffed-sleeves.png)
+
+The bodice, puffed sleeves and fitted forearms share one mesh. The dark bands bend with the elbows. The two widest rows of each sleeve move with the upper arm to preserve the gathers.

@@ -17,6 +17,7 @@ struct Vertex {
 #[derive(Default)]
 struct Pattern {
     vertices: Vec<Vertex>,
+    legs_start: usize,
     indices: Vec<u32>,
     colors: Vec<usize>,
 }
@@ -86,6 +87,7 @@ pub(super) struct Skin {
     // Compute smooth normals once across all material boundaries.
     cloth: Mesh,
     vertices: Vec<Vertex>,
+    legs_start: usize,
     slot: usize,
     joints: Joints,
     inverse_bind: Palette,
@@ -128,6 +130,7 @@ pub(super) fn fit(
         cloth,
         slot,
         vertices: pattern.vertices,
+        legs_start: pattern.legs_start,
         joints,
         inverse_bind: joints.map(|i| matrix(&rest[i]).inverse()),
         last: None,
@@ -141,13 +144,13 @@ impl Skin {
         self.vertices = pattern.vertices;
         self.last = None;
     }
-    pub fn positions(&self) -> &[[f32; 3]] {
+    pub fn leg_positions(&self) -> &[[f32; 3]] {
         let Some(VertexAttributeValues::Float32x3(p)) =
             self.cloth.attribute(Mesh::ATTRIBUTE_POSITION)
         else {
             unreachable!()
         };
-        p
+        &p[self.legs_start..]
     }
     pub fn pose(&mut self, bones: &[PosedBone], meshes: &mut Assets<Mesh>) -> bool {
         let transforms: Palette =
@@ -201,18 +204,16 @@ fn cut(slot: usize, rig: &Skeleton, body: Body, joints: Joints) -> Pattern {
     let pelvis = shape(0);
     let strong = slot == 3;
     let drawers = slot == 1;
-    let mut waist = if drawers {
-        Vec::new()
+    let hem = upper(&mut pattern, slot, rig, body, joints, &rest);
+    let mut waist = if strong {
+        hem
     } else {
-        let hem = upper(&mut pattern, slot, rig, body, joints, &rest);
-        if strong {
-            hem
-        } else {
-            pattern.cap(&hem, true);
-            pattern.paint(DENIM);
-            Vec::new()
-        }
+        pattern.cap(&hem, true);
+        pattern.paint(if drawers { costumes::CHESTNUT } else { DENIM });
+        Vec::new()
     };
+    // The skirt takes clearance from the drawers alone, never the sleeves.
+    pattern.legs_start = pattern.vertices.len();
     let levels: &[f32] = if drawers {
         &[0.90, 0.58, 0.32, 0.1, 0., -0.1]
     } else if strong {
@@ -405,11 +406,21 @@ fn upper(
     rest: &[PosedBone],
 ) -> Vec<u32> {
     let strong = slot == 3;
+    let lady = slot == 1;
+    let fabric = match slot {
+        1 => costumes::CHESTNUT,
+        3 => skin(3),
+        _ => DENIM,
+    };
     let bone = |i: usize| rest[joints[i]];
     let shape = |i: usize| body.shape(slot, rig, &rig.bones()[joints[i]]).unwrap();
     let chest = bone(5);
+    let column_angle = |i: usize| TAU * (i as f32 + 0.5) / 24.;
+    let strap = |i: usize| column_angle(i).sin().abs() > 0.37;
     let mut rows: Vec<Vec<u32>> = Vec::new();
-    let levels = if strong {
+    let levels = if lady {
+        [1.07, 0.91, 0.75, 0.54, 0.39, 0.3, 0.]
+    } else if strong {
         [1.14, 1., 0.8, 0.58, 0.36, 0.14, 0.]
     } else {
         [1.14, 1., 0.84, 0.67, 0.46, 0.26, 0.]
@@ -430,7 +441,13 @@ fn upper(
             };
             let v = section(shape(5), t.min(0.91));
             let ease = if strong { 0.018 } else { 0.036 };
-            let power = if strong { 0.91 } else { 0.62 };
+            let power = if lady {
+                1.
+            } else if strong {
+                0.91
+            } else {
+                0.62
+            };
             let curve = |x: f32| x.signum() * x.abs().powf(power);
             let mut point = chest.head
                 + Vec3::new(
@@ -456,8 +473,29 @@ fn upper(
             ));
         }
         if j == 0 {
-            pattern.cap(&row, false);
-            pattern.paint(if strong { skin(3) } else { DENIM });
+            if strong {
+                // Join matching front and back columns across each shoulder.
+                // The ivory straps share their edges with the singlet below.
+                for left in [false, true] {
+                    let at = |i: usize| row[if left { (24 - i) % 24 } else { i }];
+                    for k in 0..6 {
+                        let [a, b, c, d] = [at(k), at(k + 1), at(11 - k), at(12 - k)];
+                        let mut triangle = |a, b, c| {
+                            pattern
+                                .indices
+                                .extend(if left { [a, c, b] } else { [a, b, c] })
+                        };
+                        triangle(a, b, d);
+                        if b != c {
+                            triangle(b, c, d);
+                        }
+                        pattern.paint(if k < 3 && strap(k) { IVORY } else { fabric });
+                    }
+                }
+            } else {
+                pattern.cap(&row, false);
+                pattern.paint(fabric);
+            }
         } else {
             let a = &rows[j - 1];
             for i in 0..24 {
@@ -468,11 +506,10 @@ fn upper(
                 pattern
                     .indices
                     .extend([a[i], row[i], row[n], a[i], row[n], a[n]]);
-                let angle = TAU * (i as f32 + 0.5) / 24.;
-                let strap = angle.sin().abs() > 0.37;
+
                 let color = if !strong {
-                    DENIM
-                } else if j <= 3 && !strap && (angle.cos() < 0. || j < 3) {
+                    fabric
+                } else if j <= 3 && !strap(i) && (column_angle(i).cos() < 0. || j < 3) {
                     skin(3)
                 } else if j % 2 == 1 {
                     IVORY
@@ -497,20 +534,46 @@ fn upper(
             .collect();
         let axis = (bone(arm).tail - bone(arm).head).normalize();
         let out = Vec3::new(-axis.y * side, axis.x * side, 0.);
-        for (joint, t, w) in [
-            (arm, 0.12, 0.6),
-            (arm, 0.32, 0.88),
-            (arm, 0.57, 1.),
-            (arm, 0.84, 0.09),
-            (arm, 1., 0.5),
-            (arm + 1, 0.16, 0.91),
-            (arm + 1, 0.38, 1.),
-            (arm + 1, 0.76, 1.),
-            (arm + 1, if strong { 1.02 } else { 0.85 }, 1.),
-        ] {
+        let puff = 0.29 + shape(arm).rings[2][1] * 0.58;
+        // Start the gathers at the armhole. Most of the puff follows
+        // the upper arm alone so a bent elbow cannot flatten it.
+        let rows: &[(usize, f32, f32)] = if lady {
+            &[
+                (arm, 0.01, 0.67),
+                (arm, 0.18, 0.94),
+                (arm, 0.38, 1.),
+                (arm, 0.67, 1.),
+                (arm, 0.81, 0.02),
+                (arm, 0.92, 0.16),
+                (arm, 1., 0.5),
+                (arm + 1, 0.10, 0.9),
+                (arm + 1, 0.25, 1.),
+                (arm + 1, 0.52, 1.),
+                (arm + 1, 0.9, 1.),
+            ]
+        } else {
+            &[
+                (arm, 0.12, 0.6),
+                (arm, 0.32, 0.88),
+                (arm, 0.57, 1.),
+                (arm, 0.84, 0.09),
+                (arm, 1., 0.5),
+                (arm + 1, 0.16, 0.91),
+                (arm + 1, 0.38, 1.),
+                (arm + 1, 0.76, 1.),
+                (arm + 1, if strong { 1.02 } else { 0.85 }, 1.),
+            ]
+        };
+        for &(joint, t, w) in rows {
             let b = bone(joint);
             let v = section(shape(joint), t);
-            let ease = if strong { 0. } else { 0.034 };
+            let ease = if lady {
+                0.021
+            } else if strong {
+                0.
+            } else {
+                0.034
+            };
             let center = b.head.lerp(b.tail, t);
             let pair = if joint == arm && t < 0.8 {
                 [5, arm]
@@ -520,15 +583,38 @@ fn upper(
             let row: Vec<_> = (0..18)
                 .map(|k| {
                     let angle = TAU * (k as f32 - 1.5) / 18.;
-                    let p = center
-                        + out * (angle.sin() * (v.y + ease) * 0.5)
-                        + Vec3::Z * (angle.cos() * (v.z + ease) * 0.5 - v.w);
+                    let (sin, cos) = angle.sin_cos();
+                    let (width, depth) = if lady && joint == arm {
+                        let diameter = if t < 0.1 {
+                            0.80 * puff
+                        } else if t < 0.6 {
+                            puff
+                        } else if t < 0.7 {
+                            0.96 * puff
+                        } else if t < 0.9 {
+                            0.83 * puff
+                        } else {
+                            0.155
+                        };
+                        let gather = if t < 0.9 {
+                            0.065 * (6. * angle).cos()
+                        } else {
+                            0.
+                        };
+                        let d = diameter * (1. + gather);
+                        // Reduce only the fabric facing into the armpit.
+                        (d * (1. + 0.36 * sin.min(0.)), d)
+                    } else {
+                        (v.y + ease, v.z + ease)
+                    };
+                    let p =
+                        center + out * (sin * width * 0.5) + Vec3::Z * (cos * depth * 0.5 - v.w);
                     pattern.push(p, pair, w)
                 })
                 .collect();
             // Round the sleeve cap into the shoulder before the arm
             // carries the entire section. Keep the elbow rings unchanged.
-            if joint == arm && t < 0.2 {
+            if !lady && joint == arm && t < 0.2 {
                 for (&i, &j) in prev.iter().zip(&row) {
                     let shoulder = pattern.vertices[i as usize].point;
                     let v = &mut pattern.vertices[j as usize];
@@ -536,13 +622,33 @@ fn upper(
                 }
             }
             pattern.join(&prev, &row, left);
+            let band = lady && ((joint == arm && t == 1.) || (joint == arm + 1 && t == 0.10));
+            pattern.paint(if band { costumes::VELVET } else { fabric });
             prev = row;
         }
         pattern.cap(&prev, !left);
-        pattern.paint(if strong { skin(3) } else { DENIM });
+        pattern.paint(fabric);
     }
     let mut hem = rows.pop().unwrap();
-    if !strong {
+    if lady {
+        // Tuck the lower edge into the existing velvet waistband.
+        let v = section(shape(0), 0.87);
+        let row: Vec<_> = (0..24)
+            .map(|k| {
+                let (s, c) = (TAU * k as f32 / 24.).sin_cos();
+                let p = bone(0).head
+                    + Vec3::new(
+                        s * (v.y + 0.022) * 0.5,
+                        bone(0).length * 0.87,
+                        -v.w + c * (v.z + 0.022) * 0.5,
+                    );
+                pattern.push(p, [0, 5], 0.)
+            })
+            .collect();
+        pattern.join(&hem, &row, false);
+        pattern.paint(fabric);
+        hem = row;
+    } else if !strong {
         for t in [0.84, 0.65] {
             let v = section(shape(0), t);
             let row: Vec<_> = (0..24)
@@ -573,7 +679,7 @@ fn skinned_garments_stay_closed_through_refits_and_motion() {
         let mut meshes = Assets::<Mesh>::default();
         let mut body = Body::PRESETS[slot];
         let mut skin = fit(slot, &rig, body, &mut meshes).unwrap();
-        assert_eq!(skin.pieces.len(), [2, 3, 0, 4][slot]);
+        assert_eq!(skin.pieces.len(), [2, 5, 0, 4][slot]);
         for high in [true, false] {
             for (_, value, range) in body.fields() {
                 *value = if high { *range.end() } else { *range.start() };
@@ -590,10 +696,10 @@ fn skinned_garments_stay_closed_through_refits_and_motion() {
                 }
             }
             assert!(edges.iter().all(|&(a, b)| edges.contains(&(b, a))));
-            // Two closed pieces on the cowboy, one on the strongman.
+            // The strongman has one piece. The other outfits have two.
             assert_eq!(
                 skin.vertices.len() + indices.len() / 3,
-                edges.len() / 2 + if slot == 0 { 4 } else { 2 }
+                edges.len() / 2 + if slot == 3 { 2 } else { 4 }
             );
             for motion in [
                 AnimationState::Idle,
@@ -627,6 +733,55 @@ fn skinned_garments_stay_closed_through_refits_and_motion() {
                             };
                             assert_eq!(rendered, values);
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn puffed_sleeves_keep_their_span_when_the_elbows_bend() {
+    let rig = lineup_rig(&ClassBuilds::shipped(), STAND_INS[1]);
+    let mut meshes = Assets::<Mesh>::default();
+    let mut skin = fit(1, &rig, Body::PRESETS[1], &mut meshes).unwrap();
+    for motion in [
+        AnimationState::Idle,
+        AnimationState::RunForward,
+        AnimationState::Airborne,
+        AnimationState::Crouch,
+    ] {
+        for frame in 0..8 {
+            let stride = frame as f32 / 8.;
+            let inputs = PoseInputs {
+                seconds: stride * AIRBORNE_PERIOD,
+                stride,
+                travel: Vec2::Y,
+                speed: 6.,
+                ..default()
+            };
+            let pose = ducked_pose(&rig, motion, &inputs, &Transform::IDENTITY, None, None);
+            skin.pose(&rig.posed_bones(&pose, &Transform::IDENTITY), &mut meshes);
+            let Some(VertexAttributeValues::Float32x3(points)) =
+                skin.cloth.attribute(Mesh::ATTRIBUTE_POSITION)
+            else {
+                panic!()
+            };
+            for arm in [6, 8] {
+                // Diameters through the two fullest rings of the puff.
+                let puff: Vec<_> = skin
+                    .vertices
+                    .iter()
+                    .zip(points)
+                    .filter(|(v, _)| v.joints == [5, arm] && v.weight == 1.)
+                    .collect();
+                assert!(!puff.is_empty());
+                for ring in puff.chunks_exact(18) {
+                    for k in 0..9 {
+                        let (a, p) = ring[k];
+                        let (b, q) = ring[k + 9];
+                        let span = Vec3::from(*p).distance(Vec3::from(*q));
+                        assert!(span > 0.25 && (span - a.point.distance(b.point)).abs() < 0.001);
                     }
                 }
             }
