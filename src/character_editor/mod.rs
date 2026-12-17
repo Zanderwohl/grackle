@@ -1356,6 +1356,7 @@ pub struct CharacterEditorPlugin;
 impl Plugin for CharacterEditorPlugin {
     fn build(&self, app: &mut App) {
         crate::game::phases::ensure(app);
+        lineup::illustrated::install(app);
         let mut gizmos = GizmoConfig { render_layers: RenderLayers::layer(render_layers::CHARACTER_VIEW), ..default() };
         // Over the body, which the boxes surround.
         gizmos.depth_bias = -1.0;

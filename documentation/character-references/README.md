@@ -28,3 +28,45 @@ In each offline comparison, the upper row uses the original blended volumes. The
 ![Clay comparison](cowboy-subdivision-clay.png)
 
 ![Color comparison](cowboy-subdivision-color.png)
+
+## Lineup hats
+
+The cowboy wears `cowboy_hat.gpp` at subdivision 2. The society lady wears `society_lady_hat.gpp` over her updo. This offline render uses the posed lineup meshes with simplified lighting. Use **Hats** in the lineup to compare the silhouettes with and without the props.
+
+![Front, three-quarter and profile views of the two hats](lineup-hats.png)
+
+## Illustrated lighting study
+
+The lineup opens in **Illustrated** with sculpted heads. Switch to **Flat** to check the base colors or **Shaded** to compare with ordinary studio lighting. These Bevy captures use sculpted bodies too. The cowboy and society lady stand 6.3 heads tall, measured without hats or hair.
+
+![Cowboy, circus performer, society lady and businessman](illustrated-portraits.png)
+
+The shader places the cheek tint in head space so it follows a turn. The key and warm rim stay relative to the camera. A dark copy behind the cast expands along the projected normals to outline the silhouette. Compare the performer's cheekbones and brow with the cowboy's at portrait distance, then check how much of the lighting remains at lineup distance.
+
+![Six characters in the illustrated lineup](illustrated-lineup.png)
+
+## Society lady and circus performer
+
+The two studies use the cowboy's subdivision topology with separate contours. The lady has a continuous cheek-to-chin curve and raised smile corners. The performer has a stronger brow, a broad chin and a jaw that angles back toward the ears. These Bevy captures use the Illustrated finish at subdivision 2.
+
+![Front, three-quarter and side views of the society lady and circus performer](subdivision-portraits.png)
+
+## Joined necks
+
+The cowboy, society lady and performer have continuous subdivision meshes from the jaw to the base of the neck. Check the throat below the chin in profile and the curve from the ears toward the shoulders in the three-quarter views.
+
+![Front, three-quarter and profile views of the joined necks](joined-necks.png)
+
+## Skin lighting
+
+The upper row uses the first Illustrated shader. The lower row uses the same poses with a separate treatment for skin. The shader spreads red light farther into shadow, softens the rim and adds a broad reflection. The face also has localized warmth at the cheeks, ears, nose and modeled lips. The neck, hands and lids share the skin lighting. Compare the shadow under each jaw and the highlight on the performer's forehead.
+
+![Bevy skin study with the earlier lighting above the revised lighting](skin-lighting.png)
+
+This is an approximation of scattering with the lineup's camera-relative light. It does not trace light through the skin. The captures above predate cast shadows.
+
+## Cast shadows and cheek contours
+
+The top row shows the earlier lighting. The lower row uses a camera-relative directional shadow map in **Illustrated**. Toggle **Hats** while orbiting to isolate the shadow from each brim. The outlines do not cast. The cheek controls now follow a smoother slope from the smile to the cheekbone, with less of a ridge where the closely spaced nose rows cross the cheek.
+
+![Earlier portraits above the revised shadows and cheek contours](cast-shadows.png)

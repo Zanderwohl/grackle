@@ -1,0 +1,924 @@
+name_key = "prop.names.society_lady_hat"
+archetype = "hat"
+next_id = 34
+
+[[features]]
+id = 0
+name = "Sweeping brim profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 21
+points = [
+    { id = 0, at = [0.0, 0.0] },
+    { id = 1, at = [0.152, 0.0] },
+    { id = 2, at = [0.235, -0.012] },
+    { id = 3, at = [0.286, -0.01] },
+    { id = 4, at = [0.318, 0.001] },
+    { id = 5, at = [0.318, 0.012] },
+    { id = 6, at = [0.286, 0.002] },
+    { id = 7, at = [0.236, 0.0] },
+    { id = 8, at = [0.152, 0.014] },
+    { id = 9, at = [0.0, 0.014] },
+]
+entities = [
+    { kind = "line", id = 10, a = 0, b = 1, construction = false },
+    { kind = "line", id = 11, a = 1, b = 2, construction = false },
+    { kind = "line", id = 12, a = 2, b = 3, construction = false },
+    { kind = "line", id = 13, a = 3, b = 4, construction = false },
+    { kind = "line", id = 14, a = 4, b = 5, construction = false },
+    { kind = "line", id = 15, a = 5, b = 6, construction = false },
+    { kind = "line", id = 16, a = 6, b = 7, construction = false },
+    { kind = "line", id = 17, a = 7, b = 8, construction = false },
+    { kind = "line", id = 18, a = 8, b = 9, construction = false },
+    { kind = "line", id = 19, a = 9, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 20
+hint = [0.1, 0.007]
+bounds = [
+    { entity = 10, side = "left" },
+    { entity = 11, side = "left" },
+    { entity = 12, side = "left" },
+    { entity = 13, side = "left" },
+    { entity = 14, side = "left" },
+    { entity = 15, side = "left" },
+    { entity = 16, side = "left" },
+    { entity = 17, side = "left" },
+    { entity = 18, side = "left" },
+    { entity = 19, side = "left" },
+]
+
+[[features]]
+id = 1
+name = "Sweeping brim"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 40
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 0, regions = [20] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.39, 0.57, 0.74]
+
+[[features]]
+id = 2
+name = "Ochre bound edge profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 11
+points = [
+    { id = 0, at = [0.315, 0.0] },
+    { id = 1, at = [0.321, 0.002] },
+    { id = 2, at = [0.322, 0.012] },
+    { id = 3, at = [0.317, 0.015] },
+    { id = 4, at = [0.315, 0.011] },
+]
+entities = [
+    { kind = "line", id = 5, a = 0, b = 1, construction = false },
+    { kind = "line", id = 6, a = 1, b = 2, construction = false },
+    { kind = "line", id = 7, a = 2, b = 3, construction = false },
+    { kind = "line", id = 8, a = 3, b = 4, construction = false },
+    { kind = "line", id = 9, a = 4, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 10
+hint = [0.318, 0.006]
+bounds = [
+    { entity = 5, side = "left" },
+    { entity = 6, side = "left" },
+    { entity = 7, side = "left" },
+    { entity = 8, side = "left" },
+    { entity = 9, side = "left" },
+]
+
+[[features]]
+id = 3
+name = "Ochre bound edge"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 40
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 2, regions = [10] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.84, 0.58, 0.25]
+
+[[features]]
+id = 4
+name = "Domed crown profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 17
+points = [
+    { id = 0, at = [0.0, 0.011] },
+    { id = 1, at = [0.166, 0.011] },
+    { id = 2, at = [0.165, 0.061] },
+    { id = 3, at = [0.157, 0.092] },
+    { id = 4, at = [0.141, 0.111] },
+    { id = 5, at = [0.112, 0.122] },
+    { id = 6, at = [0.073, 0.126] },
+    { id = 7, at = [0.0, 0.127] },
+]
+entities = [
+    { kind = "line", id = 8, a = 0, b = 1, construction = false },
+    { kind = "line", id = 9, a = 1, b = 2, construction = false },
+    { kind = "line", id = 10, a = 2, b = 3, construction = false },
+    { kind = "line", id = 11, a = 3, b = 4, construction = false },
+    { kind = "line", id = 12, a = 4, b = 5, construction = false },
+    { kind = "line", id = 13, a = 5, b = 6, construction = false },
+    { kind = "line", id = 14, a = 6, b = 7, construction = false },
+    { kind = "line", id = 15, a = 7, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 16
+hint = [0.1, 0.065]
+bounds = [
+    { entity = 8, side = "left" },
+    { entity = 9, side = "left" },
+    { entity = 10, side = "left" },
+    { entity = 11, side = "left" },
+    { entity = 12, side = "left" },
+    { entity = 13, side = "left" },
+    { entity = 14, side = "left" },
+    { entity = 15, side = "left" },
+]
+
+[[features]]
+id = 5
+name = "Domed crown"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 40
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 4, regions = [16] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.39, 0.57, 0.74]
+
+[[features]]
+id = 6
+name = "Grosgrain band profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 9
+points = [
+    { id = 0, at = [0.164, 0.014] },
+    { id = 1, at = [0.17, 0.014] },
+    { id = 2, at = [0.169, 0.06] },
+    { id = 3, at = [0.163, 0.06] },
+]
+entities = [
+    { kind = "line", id = 4, a = 0, b = 1, construction = false },
+    { kind = "line", id = 5, a = 1, b = 2, construction = false },
+    { kind = "line", id = 6, a = 2, b = 3, construction = false },
+    { kind = "line", id = 7, a = 3, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 8
+hint = [0.166, 0.037]
+bounds = [
+    { entity = 4, side = "left" },
+    { entity = 5, side = "left" },
+    { entity = 6, side = "left" },
+    { entity = 7, side = "left" },
+]
+
+[[features]]
+id = 7
+name = "Grosgrain band"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 40
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 6, regions = [8] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.105, 0.21, 0.39]
+
+[[features]]
+id = 8
+name = "Folded satin profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 9
+points = [
+    { id = 0, at = [0.168, 0.021] },
+    { id = 1, at = [0.172, 0.023] },
+    { id = 2, at = [0.171, 0.043] },
+    { id = 3, at = [0.168, 0.047] },
+]
+entities = [
+    { kind = "line", id = 4, a = 0, b = 1, construction = false },
+    { kind = "line", id = 5, a = 1, b = 2, construction = false },
+    { kind = "line", id = 6, a = 2, b = 3, construction = false },
+    { kind = "line", id = 7, a = 3, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 8
+hint = [0.17, 0.031]
+bounds = [
+    { entity = 4, side = "left" },
+    { entity = 5, side = "left" },
+    { entity = 6, side = "left" },
+    { entity = 7, side = "left" },
+]
+
+[[features]]
+id = 9
+name = "Folded satin"
+enabled = true
+
+[features.op]
+feature = "revolve"
+degrees = 360.0
+steps = 40
+symmetric = false
+axis = { kind = "axis", axis = "y" }
+op = "new_body"
+profile = { from = "regions", sketch = 8, regions = [8] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.19, 0.36, 0.61]
+
+[[features]]
+id = 10
+name = "Left bow loop profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 13
+points = [
+    { id = 0, at = [-0.056, 0.088] },
+    { id = 1, at = [-0.131, 0.14] },
+    { id = 2, at = [-0.151, 0.128] },
+    { id = 3, at = [-0.156, 0.068] },
+    { id = 4, at = [-0.138, 0.045] },
+    { id = 5, at = [-0.056, 0.063] },
+]
+entities = [
+    { kind = "line", id = 6, a = 0, b = 1, construction = false },
+    { kind = "line", id = 7, a = 1, b = 2, construction = false },
+    { kind = "line", id = 8, a = 2, b = 3, construction = false },
+    { kind = "line", id = 9, a = 3, b = 4, construction = false },
+    { kind = "line", id = 10, a = 4, b = 5, construction = false },
+    { kind = "line", id = 11, a = 5, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 12
+hint = [-0.119, 0.088]
+bounds = [
+    { entity = 6, side = "left" },
+    { entity = 7, side = "left" },
+    { entity = 8, side = "left" },
+    { entity = 9, side = "left" },
+    { entity = 10, side = "left" },
+    { entity = 11, side = "left" },
+]
+
+[[features]]
+id = 11
+name = "Left bow loop"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.018 }
+other = { kind = "distance", distance = 0.018 }
+op = "new_body"
+profile = { from = "regions", sketch = 10, regions = [12] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.19, 0.36, 0.61]
+
+[[features]]
+id = 12
+name = "Place Left bow loop"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [11]
+by = { origin = [0.0, 0.0, -0.157] }
+
+[[features]]
+id = 13
+name = "Right bow loop profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 13
+points = [
+    { id = 0, at = [-0.059, 0.061] },
+    { id = 1, at = [0.036, 0.046] },
+    { id = 2, at = [0.057, 0.069] },
+    { id = 3, at = [0.05, 0.122] },
+    { id = 4, at = [0.029, 0.133] },
+    { id = 5, at = [-0.061, 0.085] },
+]
+entities = [
+    { kind = "line", id = 6, a = 0, b = 1, construction = false },
+    { kind = "line", id = 7, a = 1, b = 2, construction = false },
+    { kind = "line", id = 8, a = 2, b = 3, construction = false },
+    { kind = "line", id = 9, a = 3, b = 4, construction = false },
+    { kind = "line", id = 10, a = 4, b = 5, construction = false },
+    { kind = "line", id = 11, a = 5, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 12
+hint = [0.015, 0.086]
+bounds = [
+    { entity = 6, side = "left" },
+    { entity = 7, side = "left" },
+    { entity = 8, side = "left" },
+    { entity = 9, side = "left" },
+    { entity = 10, side = "left" },
+    { entity = 11, side = "left" },
+]
+
+[[features]]
+id = 14
+name = "Right bow loop"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.017 }
+other = { kind = "distance", distance = 0.017 }
+op = "new_body"
+profile = { from = "regions", sketch = 13, regions = [12] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.19, 0.36, 0.61]
+
+[[features]]
+id = 15
+name = "Place Right bow loop"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [14]
+by = { origin = [0.0, 0.0, -0.162] }
+
+[[features]]
+id = 16
+name = "Left pleat profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 7
+points = [
+    { id = 0, at = [-0.141, 0.103] },
+    { id = 1, at = [-0.136, 0.064] },
+    { id = 2, at = [-0.054, 0.072] },
+]
+entities = [
+    { kind = "line", id = 3, a = 0, b = 1, construction = false },
+    { kind = "line", id = 4, a = 1, b = 2, construction = false },
+    { kind = "line", id = 5, a = 2, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 6
+hint = [-0.12, 0.078]
+bounds = [
+    { entity = 3, side = "left" },
+    { entity = 4, side = "left" },
+    { entity = 5, side = "left" },
+]
+
+[[features]]
+id = 17
+name = "Left pleat"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.003 }
+other = { kind = "distance", distance = 0.003 }
+op = "new_body"
+profile = { from = "regions", sketch = 16, regions = [6] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.105, 0.21, 0.39]
+
+[[features]]
+id = 18
+name = "Place Left pleat"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [17]
+by = { origin = [0.0, 0.0, -0.176] }
+
+[[features]]
+id = 19
+name = "Right pleat profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 7
+points = [
+    { id = 0, at = [0.033, 0.064] },
+    { id = 1, at = [0.035, 0.098] },
+    { id = 2, at = [-0.06, 0.071] },
+]
+entities = [
+    { kind = "line", id = 3, a = 0, b = 1, construction = false },
+    { kind = "line", id = 4, a = 1, b = 2, construction = false },
+    { kind = "line", id = 5, a = 2, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 6
+hint = [0.01, 0.079]
+bounds = [
+    { entity = 3, side = "left" },
+    { entity = 4, side = "left" },
+    { entity = 5, side = "left" },
+]
+
+[[features]]
+id = 20
+name = "Right pleat"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.003 }
+other = { kind = "distance", distance = 0.003 }
+op = "new_body"
+profile = { from = "regions", sketch = 19, regions = [6] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.105, 0.21, 0.39]
+
+[[features]]
+id = 21
+name = "Place Right pleat"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [20]
+by = { origin = [0.0, 0.0, -0.18] }
+
+[[features]]
+id = 22
+name = "Silk knot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "sphere"
+sides = 16
+rings = 10
+radius = 0.035
+
+[features.op.placement]
+origin = [-0.055, 0.072, -0.168]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.105, 0.21, 0.39]
+
+[[features]]
+id = 23
+name = "Gilt pin"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "sphere"
+sides = 16
+rings = 10
+radius = 0.017
+
+[features.op.placement]
+origin = [-0.055, 0.072, -0.199]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.84, 0.58, 0.25]
+
+[[features]]
+id = 24
+name = "Seed pearl"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "sphere"
+sides = 16
+rings = 10
+radius = 0.011
+
+[features.op.placement]
+origin = [-0.055, 0.072, -0.21]
+rotation = [0.0, 0.0, 0.0]
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.99, 0.928, 0.788]
+
+[[features]]
+id = 25
+name = "Ostrich plume 1 profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 35
+points = [
+    { id = 0, at = [0.186, 0.055] },
+    { id = 1, at = [0.236, 0.049] },
+    { id = 2, at = [0.28, 0.05] },
+    { id = 3, at = [0.351, 0.003] },
+    { id = 4, at = [0.348, -0.0704] },
+    { id = 5, at = [0.362, -0.0544] },
+    { id = 6, at = [0.343, -0.1264] },
+    { id = 7, at = [0.365, -0.1056] },
+    { id = 8, at = [0.361, -0.16] },
+    { id = 9, at = [0.383, -0.128] },
+    { id = 10, at = [0.394, -0.0736] },
+    { id = 11, at = [0.386, 0.002] },
+    { id = 12, at = [0.365, 0.052] },
+    { id = 13, at = [0.295, 0.087] },
+    { id = 14, at = [0.24, 0.099] },
+    { id = 15, at = [0.192, 0.092] },
+    { id = 16, at = [0.15, 0.062] },
+]
+entities = [
+    { kind = "line", id = 17, a = 0, b = 1, construction = false },
+    { kind = "line", id = 18, a = 1, b = 2, construction = false },
+    { kind = "line", id = 19, a = 2, b = 3, construction = false },
+    { kind = "line", id = 20, a = 3, b = 4, construction = false },
+    { kind = "line", id = 21, a = 4, b = 5, construction = false },
+    { kind = "line", id = 22, a = 5, b = 6, construction = false },
+    { kind = "line", id = 23, a = 6, b = 7, construction = false },
+    { kind = "line", id = 24, a = 7, b = 8, construction = false },
+    { kind = "line", id = 25, a = 8, b = 9, construction = false },
+    { kind = "line", id = 26, a = 9, b = 10, construction = false },
+    { kind = "line", id = 27, a = 10, b = 11, construction = false },
+    { kind = "line", id = 28, a = 11, b = 12, construction = false },
+    { kind = "line", id = 29, a = 12, b = 13, construction = false },
+    { kind = "line", id = 30, a = 13, b = 14, construction = false },
+    { kind = "line", id = 31, a = 14, b = 15, construction = false },
+    { kind = "line", id = 32, a = 15, b = 16, construction = false },
+    { kind = "line", id = 33, a = 16, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 34
+hint = [0.225, 0.068]
+bounds = [
+    { entity = 17, side = "left" },
+    { entity = 18, side = "left" },
+    { entity = 19, side = "left" },
+    { entity = 20, side = "left" },
+    { entity = 21, side = "left" },
+    { entity = 22, side = "left" },
+    { entity = 23, side = "left" },
+    { entity = 24, side = "left" },
+    { entity = 25, side = "left" },
+    { entity = 26, side = "left" },
+    { entity = 27, side = "left" },
+    { entity = 28, side = "left" },
+    { entity = 29, side = "left" },
+    { entity = 30, side = "left" },
+    { entity = 31, side = "left" },
+    { entity = 32, side = "left" },
+    { entity = 33, side = "left" },
+]
+
+[[features]]
+id = 26
+name = "Ostrich plume 1"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.006 }
+other = { kind = "distance", distance = 0.006 }
+op = "new_body"
+profile = { from = "regions", sketch = 25, regions = [34] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.77, 0.84, 0.92]
+
+[[features]]
+id = 27
+name = "Place Ostrich plume 1"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [26]
+by = { origin = [0.0, 0.0, -0.026] }
+
+[[features]]
+id = 28
+name = "Ostrich plume 2 profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 35
+points = [
+    { id = 0, at = [0.186, 0.072] },
+    { id = 1, at = [0.236, 0.066] },
+    { id = 2, at = [0.28, 0.067] },
+    { id = 3, at = [0.328, 0.003] },
+    { id = 4, at = [0.325, -0.0506] },
+    { id = 5, at = [0.339, -0.0391] },
+    { id = 6, at = [0.32, -0.0909] },
+    { id = 7, at = [0.342, -0.0759] },
+    { id = 8, at = [0.338, -0.115] },
+    { id = 9, at = [0.36, -0.092] },
+    { id = 10, at = [0.371, -0.0529] },
+    { id = 11, at = [0.363, 0.002] },
+    { id = 12, at = [0.342, 0.052] },
+    { id = 13, at = [0.295, 0.104] },
+    { id = 14, at = [0.24, 0.116] },
+    { id = 15, at = [0.192, 0.109] },
+    { id = 16, at = [0.15, 0.079] },
+]
+entities = [
+    { kind = "line", id = 17, a = 0, b = 1, construction = false },
+    { kind = "line", id = 18, a = 1, b = 2, construction = false },
+    { kind = "line", id = 19, a = 2, b = 3, construction = false },
+    { kind = "line", id = 20, a = 3, b = 4, construction = false },
+    { kind = "line", id = 21, a = 4, b = 5, construction = false },
+    { kind = "line", id = 22, a = 5, b = 6, construction = false },
+    { kind = "line", id = 23, a = 6, b = 7, construction = false },
+    { kind = "line", id = 24, a = 7, b = 8, construction = false },
+    { kind = "line", id = 25, a = 8, b = 9, construction = false },
+    { kind = "line", id = 26, a = 9, b = 10, construction = false },
+    { kind = "line", id = 27, a = 10, b = 11, construction = false },
+    { kind = "line", id = 28, a = 11, b = 12, construction = false },
+    { kind = "line", id = 29, a = 12, b = 13, construction = false },
+    { kind = "line", id = 30, a = 13, b = 14, construction = false },
+    { kind = "line", id = 31, a = 14, b = 15, construction = false },
+    { kind = "line", id = 32, a = 15, b = 16, construction = false },
+    { kind = "line", id = 33, a = 16, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 34
+hint = [0.225, 0.085]
+bounds = [
+    { entity = 17, side = "left" },
+    { entity = 18, side = "left" },
+    { entity = 19, side = "left" },
+    { entity = 20, side = "left" },
+    { entity = 21, side = "left" },
+    { entity = 22, side = "left" },
+    { entity = 23, side = "left" },
+    { entity = 24, side = "left" },
+    { entity = 25, side = "left" },
+    { entity = 26, side = "left" },
+    { entity = 27, side = "left" },
+    { entity = 28, side = "left" },
+    { entity = 29, side = "left" },
+    { entity = 30, side = "left" },
+    { entity = 31, side = "left" },
+    { entity = 32, side = "left" },
+    { entity = 33, side = "left" },
+]
+
+[[features]]
+id = 29
+name = "Ostrich plume 2"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.006 }
+other = { kind = "distance", distance = 0.006 }
+op = "new_body"
+profile = { from = "regions", sketch = 28, regions = [34] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.99, 0.928, 0.788]
+
+[[features]]
+id = 30
+name = "Place Ostrich plume 2"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [29]
+by = { origin = [0.0, 0.0, -0.052] }
+
+[[features]]
+id = 31
+name = "Ostrich plume 3 profile"
+enabled = true
+
+[features.op]
+feature = "sketch"
+on = { origin = "xy" }
+
+[features.op.sketch]
+next_id = 35
+points = [
+    { id = 0, at = [0.186, 0.046] },
+    { id = 1, at = [0.236, 0.04] },
+    { id = 2, at = [0.28, 0.041] },
+    { id = 3, at = [0.299, 0.003] },
+    { id = 4, at = [0.296, -0.0858] },
+    { id = 5, at = [0.31, -0.0663] },
+    { id = 6, at = [0.291, -0.1541] },
+    { id = 7, at = [0.313, -0.1287] },
+    { id = 8, at = [0.309, -0.195] },
+    { id = 9, at = [0.331, -0.156] },
+    { id = 10, at = [0.342, -0.0897] },
+    { id = 11, at = [0.334, 0.002] },
+    { id = 12, at = [0.313, 0.052] },
+    { id = 13, at = [0.295, 0.078] },
+    { id = 14, at = [0.24, 0.09] },
+    { id = 15, at = [0.192, 0.083] },
+    { id = 16, at = [0.15, 0.053] },
+]
+entities = [
+    { kind = "line", id = 17, a = 0, b = 1, construction = false },
+    { kind = "line", id = 18, a = 1, b = 2, construction = false },
+    { kind = "line", id = 19, a = 2, b = 3, construction = false },
+    { kind = "line", id = 20, a = 3, b = 4, construction = false },
+    { kind = "line", id = 21, a = 4, b = 5, construction = false },
+    { kind = "line", id = 22, a = 5, b = 6, construction = false },
+    { kind = "line", id = 23, a = 6, b = 7, construction = false },
+    { kind = "line", id = 24, a = 7, b = 8, construction = false },
+    { kind = "line", id = 25, a = 8, b = 9, construction = false },
+    { kind = "line", id = 26, a = 9, b = 10, construction = false },
+    { kind = "line", id = 27, a = 10, b = 11, construction = false },
+    { kind = "line", id = 28, a = 11, b = 12, construction = false },
+    { kind = "line", id = 29, a = 12, b = 13, construction = false },
+    { kind = "line", id = 30, a = 13, b = 14, construction = false },
+    { kind = "line", id = 31, a = 14, b = 15, construction = false },
+    { kind = "line", id = 32, a = 15, b = 16, construction = false },
+    { kind = "line", id = 33, a = 16, b = 0, construction = false },
+]
+
+[[features.op.sketch.regions]]
+id = 34
+hint = [0.225, 0.059]
+bounds = [
+    { entity = 17, side = "left" },
+    { entity = 18, side = "left" },
+    { entity = 19, side = "left" },
+    { entity = 20, side = "left" },
+    { entity = 21, side = "left" },
+    { entity = 22, side = "left" },
+    { entity = 23, side = "left" },
+    { entity = 24, side = "left" },
+    { entity = 25, side = "left" },
+    { entity = 26, side = "left" },
+    { entity = 27, side = "left" },
+    { entity = 28, side = "left" },
+    { entity = 29, side = "left" },
+    { entity = 30, side = "left" },
+    { entity = 31, side = "left" },
+    { entity = 32, side = "left" },
+    { entity = 33, side = "left" },
+]
+
+[[features]]
+id = 32
+name = "Ostrich plume 3"
+enabled = true
+
+[features.op]
+feature = "extrude"
+end = { kind = "distance", distance = 0.006 }
+other = { kind = "distance", distance = 0.006 }
+op = "new_body"
+profile = { from = "regions", sketch = 31, regions = [34] }
+
+[features.op.surface]
+style = "custom"
+finish = { metallic = 0.0, roughness = 0.79, reflectance = 0.3 }
+tint = [0.89, 0.91, 0.93]
+
+[[features]]
+id = 33
+name = "Place Ostrich plume 3"
+enabled = true
+
+[features.op]
+feature = "transform"
+targets = [32]
+by = { origin = [0.0, 0.0, -0.01] }
+
+[hat]
+offset = [0.0, -0.013, 0.013]
+rotation = [0.24, -0.14, -0.155]

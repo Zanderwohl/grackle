@@ -1,4 +1,5 @@
 //! Cast studies. Reuse the View texture while both editing panes are inactive.
+pub(super) mod illustrated;
 use super::eyes::{Look, PIECES, Piece};
 use super::heads::{self, Geometry, STUDIES, Study};
 use super::*;
@@ -6,8 +7,10 @@ use super::{
     bodies::{Body, Shape},
     studies::{Draft, Parameters},
 };
+use crate::common::assets::Assets as PackAssets;
 use crate::common::skeleton::{ik::ducked_pose, mesh::body_meshes, state::ClipLibrary};
 use crate::get;
+use crate::prop::{archetype::hat_transform, baked, document, feature, surface::Surface};
 use bevy_egui::egui;
 use std::f32::consts::{PI, TAU};
 
@@ -24,6 +27,7 @@ const COUNT: usize = STAND_INS.len() + 1;
 #[derive(Default, PartialEq, Clone, Copy)]
 enum Finish {
     #[default]
+    Illustrated,
     Shaded,
     Flat,
     Clay,
@@ -33,6 +37,7 @@ enum Finish {
 #[derive(Resource)]
 pub(super) struct Lineup {
     pub open: bool,
+    heads_tall: [f32; 2],
     cowboy_levels: Option<usize>,
     sculpt: bool,
     portrait: bool,
@@ -60,8 +65,9 @@ impl Default for Lineup {
     fn default() -> Self {
         Self {
             open: false,
+            heads_tall: [6.3; 2],
             cowboy_levels: Some(2),
-            sculpt: false,
+            sculpt: true,
             portrait: false,
             looks: [Look::default(); 4],
             loaded: false,
@@ -145,6 +151,10 @@ impl Lineup {
             });
             ui.separator();
             for (mode, label) in [
+                (
+                    Finish::Illustrated,
+                    get!("character_editor.lineup.illustrated"),
+                ),
                 (Finish::Shaded, get!("character_editor.lineup.shaded")),
                 (Finish::Flat, get!("character_editor.lineup.flat")),
                 (Finish::Clay, get!("character_editor.lineup.clay")),
@@ -231,6 +241,13 @@ impl Lineup {
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         ui.push_id(slot, |ui| {
                             if self.sculpt {
+                                if let Some(ratio) = self.heads_tall.get_mut(slot) {
+                                    ui.add(
+                                        egui::Slider::new(ratio, 5.5..=9.0)
+                                            .step_by(0.1)
+                                            .text(get!("character_editor.lineup.heads_tall")),
+                                    );
+                                }
                                 let look = &mut self.looks[slot];
                                 ui.heading(get!("character_editor.lineup.eyes"));
                                 ui.checkbox(&mut look.blink, get!("character_editor.lineup.blink"));
@@ -293,8 +310,13 @@ struct Head {
     id: Entity,
     slot: usize,
     bone: usize,
+    neck: Option<heads::Neck>,
+    chin: f32,
+    crown: f32,
+    scale: f32,
     original: Handle<Mesh>,
     hair: Option<Entity>,
+    tucked: bool,
     brows: Entity,
     generated: Option<(Study, Geometry, Handle<Mesh>)>,
 }
@@ -313,9 +335,12 @@ struct Scene {
     heads: Vec<Head>,
     sculpt: bool,
     camera: Entity,
+    shadow_light: Option<(Entity, f32)>,
     rigs: Vec<Skeleton>,
     parts: Vec<(Entity, usize, Part)>,
     paints: Vec<Handle<StandardMaterial>>,
+    cowboy_hat: bool,
+    hat_paints: Vec<(Surface, Handle<StandardMaterial>)>,
     finish: Finish,
 }
 
@@ -328,6 +353,10 @@ enum Part {
     Hat(usize, Transform),
     Costume(usize, Transform),
     Link(usize, usize),
+}
+
+pub(super) fn skin(slot: usize) -> usize {
+    if slot == 3 { 15 } else { 7 }
 }
 
 fn paint(index: usize, finish: Finish) -> StandardMaterial {
@@ -347,9 +376,11 @@ fn paint(index: usize, finish: Finish) -> StandardMaterial {
         (116, 70, 41),   // hazel iris
         (40, 25, 23),    // pupils and lash line
         (255, 253, 243), // catchlight
+        (111, 59, 43),   // performer skin
+        (36, 21, 22),    // performer brows
     ];
     let (r, g, b) = colors[index];
-    let glass = index == 6 && matches!(finish, Finish::Shaded | Finish::Flat);
+    let glass = index == 6 && matches!(finish, Finish::Illustrated | Finish::Shaded | Finish::Flat);
     let base_color = match finish {
         Finish::Ink => Color::BLACK,
         Finish::Clay => Color::srgb(0.7, 0.66, 0.6),
@@ -368,10 +399,21 @@ fn paint(index: usize, finish: Finish) -> StandardMaterial {
     }
 }
 
+fn hat_paint(surface: Surface, finish: Finish) -> StandardMaterial {
+    match finish {
+        Finish::Clay | Finish::Ink => paint(0, finish),
+        _ => StandardMaterial {
+            unlit: finish == Finish::Flat,
+            ..surface.material()
+        },
+    }
+}
+
 impl Scene {
     fn spawn(
         commands: &mut Commands,
         builds: &ClassBuilds,
+        packs: &PackAssets,
         image: Handle<Image>,
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<StandardMaterial>,
@@ -394,22 +436,59 @@ impl Scene {
             ))
             .id();
         let rigs: Vec<_> = STAND_INS.map(|c| builds.rig_for(c)).into();
-        let paints: Vec<_> = (0..15).map(|i| materials.add(paint(i, finish))).collect();
+        let paints: Vec<_> = (0..17).map(|i| materials.add(paint(i, finish))).collect();
         let mut parts = Vec::new();
         let mut heads = Vec::new();
         let eyes = PIECES.map(|piece| (piece, meshes.add(piece.mesh())));
         let mut sections = Vec::new();
-        let mut add = |slot: usize, part: Part, mesh: Handle<Mesh>, color: usize| {
-            let id = commands
-                .spawn((
-                    Mesh3d(mesh),
-                    MeshMaterial3d(paints[color].clone()),
-                    layer.clone(),
-                ))
-                .id();
-            parts.push((id, slot, part));
-            id
-        };
+        let mut spawn =
+            |slot: usize, part: Part, mesh: Handle<Mesh>, material: Handle<StandardMaterial>| {
+                let id = commands
+                    .spawn((Mesh3d(mesh), MeshMaterial3d(material), layer.clone()))
+                    .id();
+                parts.push((id, slot, part));
+                id
+            };
+        let mut cowboy_hat = false;
+        let mut hat_paints = Vec::new();
+        for (slot, name) in [(0, "cowboy_hat"), (1, "society_lady_hat")] {
+            let Some((doc, _)) = document::from_the_packs(packs, name, document::load) else {
+                warn!("Missing lineup prop {name}");
+                continue;
+            };
+            let rig = &rigs[slot];
+            let fit = doc.hat.for_class(Some(STAND_INS[slot]));
+            let pose = Pose::rest();
+            let Some(placed) = hat_transform(rig, &pose, &Transform::IDENTITY, &fit) else {
+                continue;
+            };
+            // Store the game's crown fit in the head bone's local frame.
+            let i = rig.anatomy().head.unwrap();
+            let head = rig.posed_bone(&pose, &Transform::IDENTITY, i);
+            let inverse = head.rotation.inverse();
+            let offset = Transform {
+                translation: inverse * (placed.translation - head.head),
+                rotation: inverse * placed.rotation,
+                scale: placed.scale,
+            };
+            let built = feature::evaluate(&doc.features);
+            for problem in &built.problems {
+                warn!("{name}: {}", problem.message);
+            }
+            for (surface, mesh) in baked::parts(&built) {
+                cowboy_hat |= slot == 0;
+                let material = materials.add(hat_paint(surface, finish));
+                spawn(
+                    slot,
+                    Part::Hat(i, offset),
+                    meshes.add(mesh),
+                    material.clone(),
+                );
+                hat_paints.push((surface, material));
+            }
+        }
+        let mut add =
+            |slot, part, mesh, color: usize| spawn(slot, part, mesh, paints[color].clone());
         for (slot, rig) in rigs.iter().enumerate() {
             for (i, mesh) in body_meshes(rig).into_iter().enumerate() {
                 let name = rig.bones()[i].name;
@@ -420,7 +499,7 @@ impl Scene {
                     slot,
                     Part::Bone(i),
                     original.clone(),
-                    if face { 7 } else { slot },
+                    if face { skin(slot) } else { slot },
                 );
                 if slot < 4
                     && Body::PRESETS[slot]
@@ -451,11 +530,20 @@ impl Scene {
                         slot,
                         Part::Hair(i),
                         Handle::default(),
-                        if slot == 1 { 9 } else { 8 },
+                        match slot {
+                            1 => 9,
+                            3 => 16,
+                            _ => 8,
+                        },
                     );
                     heads.push(Head {
+                        neck: None,
+                        chin: 0.,
+                        crown: 0.,
+                        scale: 1.,
                         brows,
                         hair,
+                        tucked: false,
                         id,
                         slot,
                         bone: i,
@@ -466,11 +554,8 @@ impl Scene {
             }
         }
         // Temporary costume masses follow the posed bones. They never enter a class build.
-        for (slot, brim, crown, height) in [
-            (0, 0.34, 0.16, 0.14),
-            (1, 0.28, 0.19, 0.09),
-            (2, 0.2, 0.145, 0.26),
-        ] {
+        {
+            let (slot, brim, crown, height) = (2, 0.2, 0.145, 0.26);
             let rig = &rigs[slot];
             if let Some(i) = rig.index_of("head") {
                 let y = rig.bones()[i].length * 0.84;
@@ -553,6 +638,7 @@ impl Scene {
         }
         Self {
             camera,
+            shadow_light: None,
             sections,
             body: false,
             heads,
@@ -560,6 +646,8 @@ impl Scene {
             rigs,
             parts,
             paints,
+            cowboy_hat,
+            hat_paints,
             finish,
         }
     }
@@ -595,6 +683,7 @@ pub(super) fn draw(
     mut lineup: ResMut<Lineup>,
     studio: Res<Studio>,
     builds: Res<ClassBuilds>,
+    packs: Res<PackAssets>,
     clips: Option<Res<ClipLibrary>>,
     time: Res<Time>,
     settings: Option<Res<crate::common::player_settings::PlayerSettings>>,
@@ -622,6 +711,7 @@ pub(super) fn draw(
         Scene::spawn(
             &mut commands,
             &builds,
+            &packs,
             image.clone(),
             &mut meshes,
             &mut materials,
@@ -659,36 +749,69 @@ pub(super) fn draw(
         scene.body = l.body;
     }
     for head in &mut scene.heads {
+        head.scale = 1.;
         if l.sculpt {
             let study = l.drafts[head.slot].shown(head.slot);
             let geometry = match (head.slot, l.cowboy_levels) {
                 (0, Some(2)) if l.dragging == Some(0) => Geometry::Subdivision(1),
                 (0, Some(levels)) => Geometry::Subdivision(levels),
+                (1 | 3, _) => {
+                    Geometry::Subdivision(if l.dragging == Some(head.slot) { 1 } else { 2 })
+                }
                 _ if l.dragging == Some(head.slot) => Geometry::Volume(24),
-                (0 | 1, _) => Geometry::Volume(56),
+                (0, _) => Geometry::Volume(56),
                 _ => Geometry::Volume(36),
             };
             let unchanged = head
                 .generated
                 .as_ref()
                 .is_some_and(|(previous, n, _)| *previous == study && *n == geometry);
-            if !unchanged {
-                let bone = &scene.rigs[head.slot].bones()[head.bone];
-                if let Some(id) = head.hair
-                    && head
+            let bone = &scene.rigs[head.slot].bones()[head.bone];
+            let tucked = head.slot == 0 && l.hats && scene.cowboy_hat;
+            if let Some(id) = head.hair
+                && (head.tucked != tucked
+                    || head
                         .generated
                         .as_ref()
-                        .is_none_or(|(old, _, _)| old.temple != study.temple)
-                {
-                    commands
-                        .entity(id)
-                        .insert(Mesh3d(meshes.add(heads::hair(head.slot, study, bone))));
-                }
-                let (face, brows) = heads::build(head.slot, study, bone, geometry);
+                        .is_none_or(|(old, _, _)| old.temple != study.temple))
+            {
+                head.tucked = tucked;
+                commands.entity(id).insert(Mesh3d(
+                    meshes.add(heads::hair(head.slot, study, bone, tucked)),
+                ));
+            }
+            if !unchanged {
+                let (face, brows, attached) = heads::build(head.slot, study, bone, geometry);
                 commands
                     .entity(head.brows)
                     .insert(Mesh3d(meshes.add(brows)));
+                // Measure the bare sculpt only when its geometry changes.
+                let Some(bevy::mesh::VertexAttributeValues::Float32x3(points)) =
+                    face.attribute(Mesh::ATTRIBUTE_POSITION)
+                else {
+                    unreachable!()
+                };
+                head.neck = if let Some((neck, chin)) = attached {
+                    head.chin = chin;
+                    Some(neck)
+                } else {
+                    head.chin = points.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+                    None
+                };
+                head.crown = points
+                    .iter()
+                    .map(|p| p[1])
+                    .fold(f32::NEG_INFINITY, f32::max);
                 head.generated = Some((study, geometry, meshes.add(face)));
+            }
+            if let Some(&ratio) = l.heads_tall.get(head.slot) {
+                let rig = &scene.rigs[head.slot];
+                let neck = rig
+                    .posed_bone(&Pose::rest(), &Transform::IDENTITY, head.bone)
+                    .head
+                    .y;
+                // Scaling about the neck also raises the crown, so solve for both heights.
+                head.scale = neck / (ratio * (head.crown - head.chin) - head.crown);
             }
             if !scene.sculpt || !unchanged {
                 commands
@@ -705,6 +828,9 @@ pub(super) fn draw(
     if l.finish != scene.finish {
         for (i, h) in scene.paints.iter().enumerate() {
             *materials.get_mut(h).unwrap() = paint(i, l.finish);
+        }
+        for (surface, h) in &scene.hat_paints {
+            *materials.get_mut(h).unwrap() = hat_paint(*surface, l.finish);
         }
         scene.finish = l.finish;
     }
@@ -751,16 +877,19 @@ pub(super) fn draw(
         .unwrap_or(1.3 + 0.5 * (width / aspect).max(2.5) / (fov * 0.5).tan());
     let (pivot, distance) = if let Some(head) = portrait {
         let b = &bones[head.slot][head.bone];
-        let center = Quat::from_rotation_y(l.yaw) * b.head.lerp(b.tail, 0.55);
+        let center = Quat::from_rotation_y(l.yaw) * b.head.lerp(b.tail, 0.55 * head.scale);
         (
             STUDIO + center,
-            0.35 + 0.42 / aspect.min(1.) / (FOV * 0.5).tan(),
+            0.35 + 0.42 * head.scale.max(1.) / aspect.min(1.) / (FOV * 0.5).tan(),
         )
     } else {
         (STUDIO + Vec3::Y, distance)
     };
+    illustrated::light(&mut commands, scene, distance);
     let eye = pivot + Quat::from_rotation_x(l.pitch) * Vec3::NEG_Z * distance;
-    let background = if l.finish == Finish::Ink {
+    let background = if l.finish == Finish::Illustrated {
+        Color::srgb(0.77, 0.785, 0.78)
+    } else if l.finish == Finish::Ink {
         Color::srgb(0.88, 0.87, 0.84)
     } else {
         VIEW_BACKGROUND
@@ -781,8 +910,33 @@ pub(super) fn draw(
                 ..default()
             }));
     }
+    let mut scales = [1.; COUNT];
+    let mut joined = [None; COUNT];
+    for head in &mut scene.heads {
+        scales[head.slot] = head.scale;
+        let slot = head.slot;
+        if l.sculpt
+            && let Some(neck) = &mut head.neck
+            && let Some(i) = scene.rigs[slot].index_of("neck")
+        {
+            joined[slot] = Some(i);
+            let b = &bones[slot][head.bone];
+            let parent = &bones[slot][i];
+            let relative =
+                b.rotation.inverse() * parent.rotation * scene.rigs[slot].bones()[head.bone].rest;
+            neck.pose(
+                &mut meshes,
+                &head.generated.as_ref().unwrap().2,
+                relative,
+                head.scale,
+                parent.length,
+            );
+        }
+    }
     for &(id, slot, ref part) in &scene.parts {
+        let scale = scales[slot];
         if !l.visible[slot]
+            || matches!(part,Part::Bone(i) if joined[slot]==Some(*i))
             || (!l.sculpt && matches!(part, Part::Hair(..) | Part::Eye(..)))
             || (!l.wardrobe && matches!(part, Part::Costume(..)))
             || (!l.hats && matches!(part, Part::Hat(..)))
@@ -807,16 +961,36 @@ pub(super) fn draw(
                 );
                 Transform::from_translation(b.head)
                     .with_rotation(b.rotation)
+                    .with_scale(Vec3::splat(scale))
                     .mul_transform(local)
             }
             Part::Bone(i) | Part::Hair(i) => {
                 let b = &bones[slot][i];
-                Transform::from_translation(b.head).with_rotation(b.rotation)
+                let size = if scene.rigs[slot].anatomy().head == Some(i) {
+                    Vec3::splat(scale)
+                } else {
+                    Vec3::ONE
+                };
+                Transform::from_translation(b.head)
+                    .with_rotation(b.rotation)
+                    .with_scale(size)
             }
             Part::Globe => Transform::from_xyz(0., 0.8, 0.),
             Part::Hat(i, offset) | Part::Costume(i, offset) => {
                 let b = &bones[slot][i];
-                Transform::from_translation(b.head)
+                // Lift the hat with the skull, preserving the prop size and fit offset.
+                let lift = if matches!(part, Part::Hat(..)) {
+                    // Seat the cowboy hat below the crown along the posed head axis.
+                    let seat = if slot == 0 && l.sculpt {
+                        heads::COWBOY_SEAT
+                    } else {
+                        1.
+                    };
+                    (b.tail - b.head) * (scale * seat - 1.)
+                } else {
+                    Vec3::ZERO
+                };
+                Transform::from_translation(b.head + lift)
                     .with_rotation(b.rotation)
                     .mul_transform(offset)
             }
@@ -841,6 +1015,70 @@ pub(super) fn draw(
 mod tests {
     use super::*;
     use bevy::ecs::system::RunSystemOnce;
+
+    #[test]
+    fn joined_neck_follows_the_shoulders_when_the_head_turns_or_grows() {
+        use bevy::mesh::VertexAttributeValues::Float32x3;
+        let builds = ClassBuilds::shipped();
+        for slot in [0, 1, 3] {
+            let rig = builds.rig_for(STAND_INS[slot]);
+            let i = rig.index_of("head").unwrap();
+            let j = rig.index_of("neck").unwrap();
+            let (mesh, _, joined) = heads::build(
+                slot,
+                STUDIES[slot],
+                &rig.bones()[i],
+                Geometry::Subdivision(2),
+            );
+            let (mut neck, chin) = joined.unwrap();
+            let Some(Float32x3(points)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else {
+                unreachable!()
+            };
+            let base = points
+                .iter()
+                .enumerate()
+                .min_by(|(_, a), (_, b)| a[1].total_cmp(&b[1]))
+                .unwrap()
+                .0;
+            let crown = points
+                .iter()
+                .enumerate()
+                .max_by(|(_, a), (_, b)| a[1].total_cmp(&b[1]))
+                .unwrap()
+                .0;
+            let top = points[crown];
+            assert!(chin > -0.04);
+            let mut meshes = Assets::default();
+            let handle = meshes.add(mesh);
+            let mut reference = None;
+            for (angle, scale) in [(0., 1.), (-0.45, 1.35), (0.45, 0.96)] {
+                let pose = Pose::rest().with("neck", Quat::from_rotation_x(0.2)).with(
+                    "head",
+                    Quat::from_rotation_x(angle) * Quat::from_rotation_y(angle),
+                );
+                let bones = rig.posed_bones(&pose, &Transform::IDENTITY);
+                let (b, parent) = (&bones[i], &bones[j]);
+                neck.pose(
+                    &mut meshes,
+                    &handle,
+                    b.rotation.inverse() * parent.rotation * rig.bones()[i].rest,
+                    scale,
+                    parent.length,
+                );
+                let Some(Float32x3(p)) = meshes
+                    .get(&handle)
+                    .unwrap()
+                    .attribute(Mesh::ATTRIBUTE_POSITION)
+                else {
+                    unreachable!()
+                };
+                assert_eq!(p[crown], top);
+                let foot = b.head + b.rotation * (Vec3::from(p[base]) * scale);
+                assert!(foot.y < parent.head.y);
+                assert!(foot.abs_diff_eq(*reference.get_or_insert(foot), 0.00001));
+            }
+        }
+    }
 
     #[test]
     fn sculpted_noses_point_forward_in_the_rest_pose() {
@@ -887,6 +1125,19 @@ mod tests {
     }
 
     #[test]
+    fn society_hat_builds_without_skipping_features() {
+        let doc = document::parse(include_str!(
+            "../../assets/default/props/society_lady_hat.gpp"
+        ))
+        .unwrap();
+        let built = feature::evaluate(&doc.features);
+        if let Some(problem) = built.problems.first() {
+            panic!("{}", problem.message);
+        }
+        assert!(!baked::parts(&built).is_empty());
+    }
+
+    #[test]
     fn paused_lineup_can_isolate_a_study_and_release_the_view() {
         let mut world = World::new();
         let mut images = Assets::<Image>::default();
@@ -899,6 +1150,7 @@ mod tests {
         )));
         world.insert_resource(images);
         world.insert_resource(studio);
+        world.init_resource::<PackAssets>();
         world.init_resource::<Assets<Mesh>>();
         world.init_resource::<Assets<StandardMaterial>>();
         world.insert_resource(ClassBuilds::shipped());
@@ -916,12 +1168,28 @@ mod tests {
         let l = world.resource::<Lineup>();
         assert_eq!(l.seconds, 0.25);
         let scene = l.scene.as_ref().unwrap();
+        let hats: Vec<_> = scene
+            .parts
+            .iter()
+            .filter_map(|&(id, slot, ref part)| {
+                (slot < 2 && matches!(part, Part::Hat(..))).then_some((id, slot))
+            })
+            .collect();
+        for slot in [0, 1] {
+            assert!(hats.iter().any(|&(_, s)| s == slot));
+        }
         let camera = scene.camera;
         let parts: Vec<_> = scene
             .parts
             .iter()
             .map(|(id, slot, _)| (*id, *slot))
             .collect();
+        world.resource_mut::<Lineup>().hats = false;
+        world.run_system_once(draw).unwrap();
+        for &(id, _) in &hats {
+            assert_eq!(*world.get::<Visibility>(id).unwrap(), Visibility::Hidden);
+        }
+        world.resource_mut::<Lineup>().hats = true;
         for slot in 0..6 {
             assert!(parts.iter().any(|(_, s)| *s == slot));
         }
@@ -944,14 +1212,36 @@ mod tests {
         }
         world.resource_mut::<Lineup>().visible[0] = true;
         world.run_system_once(draw).unwrap();
-        for &(id, slot) in &parts {
+        let scene = world.resource::<Lineup>().scene.as_ref().unwrap();
+        for &(id, slot, ref part) in &scene.parts {
+            let old_neck = slot == 0
+                && matches!(part, Part::Bone(i) if scene.rigs[0].bones()[*i].name=="neck");
             assert_eq!(
                 *world.get::<Visibility>(id).unwrap() == Visibility::Hidden,
-                slot != 0 && slot != 5
+                old_neck || (slot != 0 && slot != 5)
             );
         }
         let heads = &world.resource::<Lineup>().scene.as_ref().unwrap().heads;
         assert_eq!(heads.len(), 4);
+        let scene = world.resource::<Lineup>().scene.as_ref().unwrap();
+        for h in &heads[..2] {
+            let rig = &scene.rigs[h.slot];
+            let neck = rig
+                .posed_bone(&Pose::rest(), &Transform::IDENTITY, h.bone)
+                .head
+                .y;
+            let height = neck + h.scale * h.crown;
+            assert!((height / ((h.crown - h.chin) * h.scale) - 6.3).abs() < 0.001);
+        }
+        assert_eq!(
+            world.get::<Transform>(heads[0].id).unwrap().scale,
+            Vec3::splat(heads[0].scale)
+        );
+        for &(id, slot) in &hats {
+            if slot == 0 {
+                assert_eq!(world.get::<Transform>(id).unwrap().scale, Vec3::ONE);
+            }
+        }
         let originals: Vec<_> = heads
             .iter()
             .map(|h| {
@@ -962,12 +1252,29 @@ mod tests {
                 (h.id, h.original.clone())
             })
             .collect();
+        let hair = heads[0].hair.unwrap();
+        let tucked = world.get::<Mesh3d>(hair).unwrap().clone();
         let initial: Vec<_> = heads
             .iter()
             .map(|h| h.generated.as_ref().unwrap().2.clone())
             .collect();
         {
             let mut lineup = world.resource_mut::<Lineup>();
+            lineup.hats = false;
+        }
+        world.run_system_once(draw).unwrap();
+        assert_ne!(world.get::<Mesh3d>(hair).unwrap().0, tucked.0);
+        assert_eq!(
+            world.resource::<Lineup>().scene.as_ref().unwrap().heads[0]
+                .generated
+                .as_ref()
+                .unwrap()
+                .2,
+            initial[0]
+        );
+        {
+            let mut lineup = world.resource_mut::<Lineup>();
+            lineup.hats = true;
             lineup.drafts[0].value = STUDIES[1];
             lineup.cowboy_levels = None;
             lineup.dragging = Some(0);
@@ -981,7 +1288,7 @@ mod tests {
                 *cells,
                 match head.slot {
                     0 => Geometry::Volume(24),
-                    1 => Geometry::Volume(56),
+                    1 | 3 => Geometry::Subdivision(2),
                     _ => Geometry::Volume(36),
                 }
             );

@@ -78,7 +78,7 @@ impl Piece {
             Self::Iris => 11 + slot % 2,
             Self::Pupil | Self::Edge => 13,
             Self::Glint => 14,
-            Self::Upper | Self::Lower => 7,
+            Self::Upper | Self::Lower => super::lineup::skin(slot),
         }
     }
 

@@ -203,6 +203,8 @@ sighting_toggle = "Zielen umschalten"
 reduce_particles = "Weniger Partikel"
 
 [character_editor.lineup]
+illustrated = "Illustriert"
+heads_tall = "Kopfhöhen"
 title = "Aufstellung"
 all = "Alle sechs"
 cowboy = "Cowboy"

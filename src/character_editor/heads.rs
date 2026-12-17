@@ -9,8 +9,9 @@ use bevy::prelude::*;
 use std::f32::consts::PI;
 
 use super::studies::Parameters;
-mod cowboy;
-use cowboy::Cage;
+mod cage;
+mod contours;
+use cage::Cage;
 
 #[derive(Clone, Copy, PartialEq, Debug, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -345,15 +346,36 @@ pub(super) fn dimensions(slot: usize, bone: &Bone) -> Vec3 {
     }
 }
 
-pub(super) fn hair(slot: usize, study: Study, bone: &Bone) -> Mesh {
+/// Fraction of the head bone at which the lineup applies the prop's fit.
+pub(super) const COWBOY_SEAT: f32 = 0.872;
+
+pub(super) fn hair(slot: usize, study: Study, bone: &Bone, tucked: bool) -> Mesh {
     let size = dimensions(slot, bone);
-    volume::mesh(
+    let mut mesh = volume::mesh(
         32,
         size * Vec3::new(-0.8, 0.13, -0.6),
         size * Vec3::new(0.8, 1.24, 0.84),
         |p| study.hair(p / size, slot == 1),
     )
-    .rotated_by(Quat::from_rotation_y(std::f32::consts::PI))
+    .rotated_by(Quat::from_rotation_y(std::f32::consts::PI));
+    if tucked {
+        // Compress only the top of the hair into the brim. Preserve the
+        // sideburns and the tip of the forelock below it.
+        let start = (COWBOY_SEAT - 0.042) * size.y;
+        let depth = 0.08 * size.y;
+        if let Some(bevy::mesh::VertexAttributeValues::Float32x3(points)) =
+            mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+        {
+            for p in points {
+                let h = p[1] - start;
+                if h > 0. {
+                    p[1] = start + h / (1. + h / depth);
+                }
+            }
+            mesh.compute_normals();
+        }
+    }
+    mesh
 }
 
 pub(super) fn generate(slot: usize, study: Study, bone: &Bone, cells: usize) -> Mesh {
@@ -410,7 +432,7 @@ impl Study {
     // Follow the front of the sculpt rather than assuming a flat forehead.
     // Both brow ribbons are sampled again when the head parameters change.
     fn brow_strip(self, slot: usize, cage: Option<&Cage>) -> (Vec<[f32; 3]>, Vec<u32>) {
-        let projection = cage.map(cowboy::Projection::new);
+        let projection = cage.map(cage::Projection::new);
         let mut points = Vec::new();
         let mut indices = Vec::new();
         for side in [-1., 1.] {
@@ -472,17 +494,65 @@ pub(super) enum Geometry {
     Subdivision(usize),
 }
 
-pub(super) fn build(slot: usize, study: Study, bone: &Bone, geometry: Geometry) -> (Mesh, Mesh) {
+/// Rest positions in the head's local frame, with the neck bone's share
+/// of each vertex. Only the lower portion of the mesh needs to move.
+pub(super) struct Neck {
+    vertices: Vec<(usize, Vec3, f32)>,
+    height: f32,
+    last: Option<(Quat, f32)>,
+}
+
+impl Neck {
+    pub(super) fn pose(
+        &mut self,
+        meshes: &mut Assets<Mesh>,
+        handle: &Handle<Mesh>,
+        relative: Quat,
+        scale: f32,
+        length: f32,
+    ) {
+        if self
+            .last
+            .is_some_and(|(r, s)| s == scale && r.abs_diff_eq(relative, 0.00001))
+        {
+            return;
+        }
+        self.last = Some((relative, scale));
+        let mut mesh = meshes.get_mut(handle).unwrap();
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(points)) =
+            mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+        else {
+            unreachable!()
+        };
+        // The shoulder end stays a fixed distance below the joint, even
+        // when the portrait slider changes the size of the head.
+        let stretch = Vec3::new(1., length / (0.5 * self.height), 1.) / scale;
+        for &(i, rest, weight) in &self.vertices {
+            points[i] = rest.lerp(relative * (rest * stretch), weight).to_array();
+        }
+        mesh.compute_area_weighted_normals();
+    }
+}
+
+pub(super) fn build(
+    slot: usize,
+    study: Study,
+    bone: &Bone,
+    geometry: Geometry,
+) -> (Mesh, Mesh, Option<(Neck, f32)>) {
     match geometry {
         Geometry::Volume(cells) => (
             generate(slot, study, bone, cells),
             brows(slot, study, bone, None),
+            None,
         ),
         Geometry::Subdivision(levels) => {
-            let cage = Cage::build(study, levels);
+            let cage = Cage::build(slot, study, levels);
+            let (face, neck, chin) = cage.mesh(dimensions(slot, bone), levels == 0);
             (
-                cage.mesh(dimensions(slot, bone), levels == 0),
+                face,
                 brows(slot, study, bone, Some(&cage)),
+                Some((neck, chin)),
             )
         }
     }
