@@ -25,22 +25,22 @@ impl Parameters for Body {
     const FOLDER: &'static str = "bodies";
     const PRESETS: [Self; 4] = [
         Self {
-            shoulders: 1.08,
-            chest: 1.06,
-            depth: 0.98,
+            shoulders: 1.04,
+            chest: 1.01,
+            depth: 0.9,
             waist: 0.86,
             belly: 0.,
-            arms: 1.03,
-            thighs: 0.92,
-            calves: 0.91,
+            arms: 0.89,
+            thighs: 0.84,
+            calves: 0.83,
         },
         Self {
-            shoulders: 0.93,
-            chest: 0.94,
+            shoulders: 0.84,
+            chest: 0.86,
             depth: 1.04,
-            waist: 0.73,
+            waist: 0.72,
             belly: 0.,
-            arms: 0.87,
+            arms: 0.8,
             thighs: 1.,
             calves: 0.9,
         },
@@ -87,12 +87,12 @@ pub(super) struct Shape {
 }
 
 impl Body {
-    pub fn shape(self, rig: &Skeleton, b: &Bone) -> Option<Shape> {
+    pub fn shape(self, slot: usize, rig: &Skeleton, b: &Bone) -> Option<Shape> {
         let w = b.thickness.x;
         let d = b.thickness.y;
         let kind = b.name.split('.').next()?;
         let torso = matches!(kind, "pelvis" | "chest");
-        let rings = if torso {
+        let mut rings = if torso {
             let hip = rig.bones()[rig.index_of("pelvis")?].thickness;
             let waist = hip.x * 0.89 * self.waist;
             let depth = hip.y * (0.9 * self.waist.sqrt() + self.belly);
@@ -141,9 +141,57 @@ impl Body {
             ]
             .map(|(y, m)| [y, w * m, d * m, 0.])
         };
+        // Work from the painted figures, without using the lady's skirt or the
+        // cowboy's jacket as anatomy. Keep both waist rings identical.
+        if slot < 2 {
+            let lady = slot == 1;
+            match kind {
+                "pelvis" => {
+                    let span = if lady { 1.13 } else { 0.89 };
+                    for ring in &mut rings[..3] {
+                        ring[1] *= span;
+                    }
+                    rings[2][0] = if lady { 0.23 } else { 0.34 };
+                    rings[2][3] = -d * 0.055;
+                    rings[3][1] =
+                        rings[4][1] + (rings[2][1] - rings[4][1]) * if lady { 0.31 } else { 0.54 };
+                    rings[3][2] *= 0.93;
+                }
+                "chest" => {
+                    rings[2][1] *= if lady { 0.93 } else { 1. };
+                    rings[3][0] = if lady { 0.54 } else { 0.69 };
+                    rings[3][3] = d * if lady { 0.135 } else { 0.055 };
+                    rings[4][1] *= if lady { 0.94 } else { 1.04 };
+                    rings[4][2] *= 0.91;
+                    rings[5][1] *= 0.85;
+                }
+                "forearm" | "shin" | "thigh" | "upper_arm" => {
+                    let shift = match kind {
+                        "shin" => -0.095,
+                        "thigh" => 0.062,
+                        "upper_arm" => 0.05,
+                        _ => 0.032,
+                    };
+                    rings[2][3] = shift * d * 0.55;
+                    rings[3][3] = shift * d;
+                    rings[3][2] *= 1.07;
+                    rings[4][1] *= if lady { 0.83 } else { 0.91 };
+                    rings[4][2] *= 0.93;
+                }
+                _ => {}
+            }
+        }
         Some(Shape {
             rings,
-            power: if torso { 0.68 } else { 0.92 },
+            power: if torso {
+                match slot {
+                    0 => 0.74,
+                    1 => 0.94,
+                    _ => 0.68,
+                }
+            } else {
+                0.92
+            },
         })
     }
 }
@@ -192,7 +240,7 @@ mod tests {
     #[test]
     fn waist_matches_across_the_joint_and_sections_are_closed() {
         let rig = ClassBuilds::shipped().rig_for(Class::Heavy);
-        for mut study in Body::PRESETS {
+        for (slot, mut study) in Body::PRESETS.into_iter().enumerate() {
             assert_eq!(study.validate().unwrap(), study);
             assert_eq!(
                 toml::from_str::<Body>(&toml::to_string(&study).unwrap()).unwrap(),
@@ -204,12 +252,12 @@ mod tests {
                 }
                 let shape = |name| {
                     study
-                        .shape(&rig, &rig.bones()[rig.index_of(name).unwrap()])
+                        .shape(slot, &rig, &rig.bones()[rig.index_of(name).unwrap()])
                         .unwrap()
                 };
                 assert_eq!(shape("chest").rings[1][1..], shape("pelvis").rings[4][1..]);
                 for bone in rig.bones() {
-                    let Some(section) = study.shape(&rig, bone) else {
+                    let Some(section) = study.shape(slot, &rig, bone) else {
                         continue;
                     };
                     let mesh = section.mesh(bone.length);

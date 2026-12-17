@@ -12,7 +12,7 @@ use super::studies::Parameters;
 #[derive(Clone, Copy, PartialEq, Debug, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Study {
-    temple: f32,
+    pub(super) temple: f32,
     jaw: f32,
     corner: f32,
     chin: f32,
@@ -25,22 +25,22 @@ pub(super) struct Study {
 pub(super) const STUDIES: [Study; 4] = [
     // Cowboy, society lady, businessman, performer.
     Study {
-        temple: 0.39,
-        jaw: 0.36,
+        temple: 0.345,
+        jaw: 0.296,
         corner: 0.09,
-        chin: 0.05,
-        nose: 0.16,
-        brow: 0.08,
+        chin: 0.137,
+        nose: 0.202,
+        brow: 0.062,
         spacing: 0.46,
         ear: 0.068,
     },
     Study {
-        temple: 0.43,
-        jaw: 0.27,
+        temple: 0.382,
+        jaw: 0.298,
         corner: 0.19,
-        chin: 0.01,
-        nose: 0.09,
-        brow: 0.035,
+        chin: 0.046,
+        nose: 0.129,
+        brow: 0.039,
         spacing: 0.46,
         ear: 0.068,
     },
@@ -106,15 +106,270 @@ impl Study {
     }
 }
 
-pub(super) fn generate(study: Study, bone: &Bone, cells: usize) -> Mesh {
+// Negative inside. Scaling by the shortest radius keeps blends local.
+fn oval(p: Vec3, center: Vec3, radii: Vec3) -> f32 {
+    (((p - center) / radii).length() - 1.) * radii.min_element()
+}
+
+impl Study {
+    // Work in the face's frame before rotating into the head bone. Preserve signed
+    // X at the brow and mouth so the expression can favor one side.
+    fn portrait(self, p: Vec3, lady: bool) -> f32 {
+        let x = p.x;
+        let v = Vec3::new(x.abs(), p.y, p.z);
+        let w = self.temple;
+        let mut d = oval(v, Vec3::new(0., 0.65, 0.033), Vec3::new(w, 0.36, 0.407));
+        let mask = rounded_box(
+            v - Vec3::new(0., 0.54, -0.139),
+            Vec3::new(w * 0.94, 0.32, 0.263),
+            if lady { 0.208 } else { 0.145 },
+        );
+        d = join(d, mask, 0.094);
+
+        // A long, forward-swept mandibular plane under the cowboy's cheekbones.
+        // The lady has a short chin and the widest part of her face is higher.
+        let low = if lady { 0.072 } else { -0.072 };
+        let t = ((v.y - low) / (0.42 - low)).clamp(0., 1.);
+        let half = (0.46 - low) * 0.5;
+        let f = self.chin * 0.65 + 0.38;
+        let under = (-v.z - 0.27).min(0.);
+        let jaw = rounded_box(
+            v + Vec3::Y * under * if lady { 0.43 } else { 0.68 }
+                - Vec3::new(0., low + half, -f + 0.285 + 0.055 * t),
+            Vec3::new(self.jaw * (0.64 + 0.4 * t), half, 0.285),
+            self.corner.min(self.jaw * 0.59).min(half),
+        );
+        d = join(d, jaw, 0.075);
+        let chin = rounded_box(
+            v - Vec3::new(0., low + 0.089, -f + 0.088),
+            Vec3::new(self.jaw * 0.55, 0.096, 0.113),
+            if lady { 0.093 } else { 0.056 },
+        );
+        d = join(d, chin, 0.063);
+        let cheek = oval(
+            v,
+            Vec3::new(w * 0.56, if lady { 0.39 } else { 0.421 }, -0.279),
+            if lady {
+                Vec3::new(0.151, 0.129, 0.152)
+            } else {
+                Vec3::new(0.124, 0.093, 0.144)
+            },
+        );
+        d = join(d, cheek, 0.055);
+
+        let ear = oval(
+            v,
+            Vec3::new(w * 0.96, 0.458, 0.003),
+            self.ear * Vec3::new(1.22, 1.74, 0.85),
+        );
+        d = join(d, ear, 0.042);
+        let hollow = oval(
+            v,
+            Vec3::new(w * 0.96 + self.ear * 0.55, 0.47, -self.ear * 0.74),
+            self.ear * Vec3::new(0.61, 1.02, 0.45),
+        );
+        d = -join(-d, hollow, 0.014);
+
+        let lift = if x > 0. { 0.038 } else { 0. };
+        let eye = w * self.spacing;
+        let arch = if lady { 0.644 } else { 0.61 };
+        let ridge = capsule(
+            v,
+            Vec3::new(0.052, 0.582, -0.39),
+            Vec3::new(eye, arch + lift, -0.37),
+            self.brow,
+        );
+        let tail = capsule(
+            v,
+            Vec3::new(eye, arch + lift, -0.37),
+            Vec3::new(w * 0.81, 0.587 + lift, -0.305),
+            self.brow * 0.84,
+        );
+        d = join(d, join(ridge, tail, 0.019), 0.035);
+        let socket = oval(
+            v,
+            Vec3::new(eye, 0.513 + lift * 0.27, -0.409),
+            Vec3::new(w * 0.345, if lady { 0.086 } else { 0.073 }, 0.106),
+        );
+        d = -join(-d, socket, 0.024);
+
+        let tip = Vec3::new(0., if lady { 0.402 } else { 0.354 }, -0.355 - self.nose);
+        let r = if lady { 0.048 } else { 0.057 };
+        let bridge = capsule(v, Vec3::new(0., 0.575, -0.391), tip, r);
+        d = join(d, bridge, 0.043);
+        d = join(
+            d,
+            capsule(v, tip, Vec3::new(0.065, tip.y - 0.016, -0.423), r * 0.87),
+            0.024,
+        );
+
+        // A closed smile with a raised corner. Carve across the front only.
+        let width = if lady { 0.155 } else { 0.166 };
+        let u = (x / width).clamp(-1., 1.);
+        let y = if lady {
+            0.265 + 0.028 * u * u
+        } else {
+            0.214 + 0.012 * u * u + 0.024 * u
+        };
+        let dy = v.y - y;
+        let lip = oval(
+            Vec3::new(x, dy, p.z),
+            Vec3::new(0., 0., -f + 0.03),
+            Vec3::new(width * 1.12, if lady { 0.063 } else { 0.052 }, 0.058),
+        );
+        d = join(d, lip, 0.044);
+        let fade = (1. - (v.x / width).powi(6)).clamp(0., 1.) * ((-p.z - 0.22) * 8.).clamp(0., 1.);
+        d + fade * 0.032 * (-(dy / 0.023).powi(2)).exp()
+    }
+
+    fn hair(self, p: Vec3, lady: bool) -> f32 {
+        let w = self.temple;
+        let v = Vec3::new(p.x.abs(), p.y, p.z);
+        let mut d = oval(
+            v,
+            Vec3::new(0., 0.77, 0.105),
+            Vec3::new(w + 0.029, 0.307, 0.405),
+        );
+        d = join(
+            d,
+            oval(
+                v,
+                Vec3::new(0., 0.59, 0.247),
+                Vec3::new(w * 0.94, 0.32, 0.233),
+            ),
+            0.059,
+        );
+        if lady {
+            let roll = oval(
+                v,
+                Vec3::new(w * 0.92, 0.72 + p.x * 0.096, 0.008),
+                Vec3::new(0.183, 0.199, 0.327),
+            );
+            d = join(d, roll, 0.036);
+            d = join(
+                d,
+                oval(
+                    v,
+                    Vec3::new(w * 0.94, 0.643 + p.x * 0.07, 0.11),
+                    Vec3::new(0.173, 0.137, 0.206),
+                ),
+                0.023,
+            );
+            d = join(
+                d,
+                oval(
+                    v,
+                    Vec3::new(w * 0.8, 0.83 + p.x * 0.086, -0.173),
+                    Vec3::new(0.197, 0.156, 0.211),
+                ),
+                0.022,
+            );
+            d = join(
+                d,
+                oval(
+                    p,
+                    Vec3::new(-0.144, 0.924, -0.15),
+                    Vec3::new(0.331, 0.198, 0.26),
+                ),
+                0.051,
+            );
+            d = join(
+                d,
+                oval(
+                    p,
+                    Vec3::new(0.208, 0.9, -0.184),
+                    Vec3::new(0.238, 0.154, 0.227),
+                ),
+                0.025,
+            );
+            join(
+                d,
+                oval(p, Vec3::new(0., 0.49, 0.496), Vec3::new(0.313, 0.263, 0.26)),
+                0.061,
+            )
+        } else {
+            d = join(
+                d,
+                capsule(
+                    v,
+                    Vec3::new(w * 0.89, 0.764, -0.095),
+                    Vec3::new(w * 0.96, 0.539, -0.123),
+                    0.052,
+                ),
+                0.05,
+            );
+            let wave = oval(
+                p,
+                Vec3::new(0.085, 0.956, -0.2),
+                Vec3::new(0.302, 0.183, 0.245),
+            );
+            d = join(d, wave, 0.055);
+            join(
+                d,
+                capsule(
+                    p,
+                    Vec3::new(-0.05, 0.941, -0.349),
+                    Vec3::new(-0.184, 0.815, -0.368),
+                    0.066,
+                ),
+                0.027,
+            )
+        }
+    }
+}
+
+fn dimensions(slot: usize, bone: &Bone) -> Vec3 {
     let size = Vec3::new(bone.thickness.x, bone.length, bone.thickness.y);
+    match slot {
+        0 => size * Vec3::new(0.93, 1., 0.89),
+        1 => size * Vec3::new(0.9, 1., 0.88),
+        _ => size,
+    }
+}
+
+pub(super) fn hair(slot: usize, study: Study, bone: &Bone) -> Mesh {
+    let size = dimensions(slot, bone);
+    volume::mesh(
+        32,
+        size * Vec3::new(-0.8, 0.13, -0.6),
+        size * Vec3::new(0.8, 1.24, 0.84),
+        |p| study.hair(p / size, slot == 1),
+    )
+    .rotated_by(Quat::from_rotation_y(std::f32::consts::PI))
+}
+
+pub(super) fn generate(slot: usize, study: Study, bone: &Bone, cells: usize) -> Mesh {
+    let size = dimensions(slot, bone);
     volume::mesh(
         cells,
         size * Vec3::new(-0.66, -0.12, -0.78),
         size * Vec3::new(0.66, 1.12, 0.58),
-        |p| study.field(p / size),
+        |p| {
+            if slot < 2 {
+                study.portrait(p / size, slot == 1)
+            } else {
+                study.field(p / size)
+            }
+        },
     )
     .rotated_by(Quat::from_rotation_y(std::f32::consts::PI))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sockets_are_open_and_the_two_chins_have_different_profiles() {
+        for (slot, study) in STUDIES[..2].iter().enumerate() {
+            let lady = slot == 1;
+            for side in [-1., 1.] {
+                let eye = Vec3::new(side * study.temple * study.spacing, 0.515, -0.4);
+                assert!(study.portrait(eye, lady) > 0.);
+                assert!(study.portrait(eye + Vec3::Z * 0.13, lady) < 0.);
+            }
+            assert_eq!(study.portrait(Vec3::new(0., 0., -0.4), lady) < 0., !lady);
+        }
+    }
 }
 
 impl Parameters for Study {

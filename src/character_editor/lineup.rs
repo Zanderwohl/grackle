@@ -238,6 +238,7 @@ struct Head {
     slot: usize,
     bone: usize,
     original: Handle<Mesh>,
+    hair: Option<Entity>,
     generated: Option<(Study, usize, Handle<Mesh>)>,
 }
 
@@ -262,6 +263,7 @@ struct Scene {
 }
 
 enum Part {
+    Hair(usize),
     Bone(usize),
     Globe,
     Gear(Transform),
@@ -280,6 +282,8 @@ fn paint(index: usize, finish: Finish) -> StandardMaterial {
         (185, 129, 48),
         (139, 213, 238),
         (236, 192, 140),
+        (91, 49, 30),
+        (163, 64, 27),
     ];
     let (r, g, b) = colors[index];
     let glass = index == 6 && matches!(finish, Finish::Shaded | Finish::Flat);
@@ -327,7 +331,7 @@ impl Scene {
             ))
             .id();
         let rigs: Vec<_> = STAND_INS.map(|c| builds.rig_for(c)).into();
-        let paints: Vec<_> = (0..8).map(|i| materials.add(paint(i, finish))).collect();
+        let paints: Vec<_> = (0..10).map(|i| materials.add(paint(i, finish))).collect();
         let mut parts = Vec::new();
         let mut heads = Vec::new();
         let mut sections = Vec::new();
@@ -354,7 +358,11 @@ impl Scene {
                     original.clone(),
                     if face { 7 } else { slot },
                 );
-                if slot < 4 && Body::PRESETS[slot].shape(rig, &rig.bones()[i]).is_some() {
+                if slot < 4
+                    && Body::PRESETS[slot]
+                        .shape(slot, rig, &rig.bones()[i])
+                        .is_some()
+                {
                     sections.push(Section {
                         id,
                         slot,
@@ -363,7 +371,10 @@ impl Scene {
                         generated: None,
                     });
                 } else if face && name == "head" {
+                    let hair =
+                        (slot < 2).then(|| add(slot, Part::Hair(i), Handle::default(), 8 + slot));
                     heads.push(Head {
+                        hair,
                         id,
                         slot,
                         bone: i,
@@ -549,7 +560,7 @@ pub(super) fn draw(
             let bone = &rig.bones()[section.bone];
             let shape = l.bodies[slot]
                 .shown(slot)
-                .shape(rig, bone)
+                .shape(slot, rig, bone)
                 .expect("registered body section");
             let changed = section
                 .generated
@@ -573,7 +584,7 @@ pub(super) fn draw(
             let cells = if l.dragging == Some(head.slot) {
                 24
             } else {
-                36
+                if head.slot < 2 { 56 } else { 36 }
             };
             let unchanged = head
                 .generated
@@ -581,10 +592,20 @@ pub(super) fn draw(
                 .is_some_and(|(previous, n, _)| *previous == study && *n == cells);
             if !unchanged {
                 let bone = &scene.rigs[head.slot].bones()[head.bone];
+                if let Some(id) = head.hair
+                    && head
+                        .generated
+                        .as_ref()
+                        .is_none_or(|(old, _, _)| old.temple != study.temple)
+                {
+                    commands
+                        .entity(id)
+                        .insert(Mesh3d(meshes.add(heads::hair(head.slot, study, bone))));
+                }
                 head.generated = Some((
                     study,
                     cells,
-                    meshes.add(heads::generate(study, bone, cells)),
+                    meshes.add(heads::generate(head.slot, study, bone, cells)),
                 ));
             }
             if !scene.sculpt || !unchanged {
@@ -680,6 +701,7 @@ pub(super) fn draw(
     }
     for &(id, slot, ref part) in &scene.parts {
         if !l.visible[slot]
+            || (!l.sculpt && matches!(part, Part::Hair(..)))
             || (!l.wardrobe && matches!(part, Part::Costume(..)))
             || (!l.hats && matches!(part, Part::Hat(..)))
         {
@@ -691,7 +713,7 @@ pub(super) fn draw(
         let root = Transform::from_translation(STUDIO + Vec3::X * x)
             .with_rotation(Quat::from_rotation_y(l.yaw));
         let local = match *part {
-            Part::Bone(i) => {
+            Part::Bone(i) | Part::Hair(i) => {
                 let b = &bones[slot][i];
                 Transform::from_translation(b.head).with_rotation(b.rotation)
             }
@@ -732,7 +754,7 @@ mod tests {
             let rig = builds.rig_for(class);
             let i = rig.index_of("head").unwrap();
             let head = rig.posed_bone(&Pose::rest(), &Transform::IDENTITY, i);
-            let mesh = heads::generate(STUDIES[slot], &rig.bones()[i], 36);
+            let mesh = heads::generate(slot, STUDIES[slot], &rig.bones()[i], 36);
             let Some(VertexAttributeValues::Float32x3(points)) =
                 mesh.attribute(Mesh::ATTRIBUTE_POSITION)
             else {
@@ -858,7 +880,14 @@ mod tests {
         for (head, old) in current.iter().zip(initial) {
             let (_, cells, new) = head.generated.as_ref().unwrap();
             assert_eq!(old == *new, head.slot != 0);
-            assert_eq!(*cells, if head.slot == 0 { 24 } else { 36 });
+            assert_eq!(
+                *cells,
+                match head.slot {
+                    0 => 24,
+                    1 => 56,
+                    _ => 36,
+                }
+            );
         }
         world.resource_mut::<Lineup>().dragging = None;
         world.run_system_once(draw).unwrap();
@@ -866,7 +895,7 @@ mod tests {
             .generated
             .as_ref()
             .unwrap();
-        assert_eq!((updated.0, updated.1), (STUDIES[1], 36));
+        assert_eq!((updated.0, updated.1), (STUDIES[1], 56));
         world.resource_mut::<Lineup>().sculpt = false;
         world.run_system_once(draw).unwrap();
         for (id, mesh) in originals {
