@@ -69,7 +69,8 @@ pub fn reset_for_play(
     }
 
     for body in &alight {
-        commands.entity(body).remove::<Burning>();
+        // Another exit or reset system can despawn this body before commands apply.
+        commands.entity(body).try_remove::<Burning>();
     }
 }
 

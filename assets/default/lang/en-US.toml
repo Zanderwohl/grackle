@@ -877,6 +877,9 @@ taunt_cancel = "Press '{ bind }' to cancel."
 
 [class.names]
 scout = "Scout"
+cowboy = "Cowboy"
+society_lady = "Society Lady"
+strongman = "Strongman"
 soldier = "Soldier"
 pyro = "Pyro"
 demoman = "Demoman"

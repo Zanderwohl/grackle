@@ -223,10 +223,10 @@ mod tests {
     }
 
     #[test]
-    fn the_shipped_arena_has_no_teams_and_offers_the_mercenary_first() {
+    fn the_shipped_arena_has_no_teams_and_offers_the_cowboy_first() {
         let arena = Modes::shipped().of(GameMode::Arena);
         assert!(!arena.teams);
-        assert_eq!(arena.classes, vec![Class::Mercenary, Class::Scout, Class::Raptor]);
+        assert_eq!(arena.classes, vec![Class::Cowboy, Class::SocietyLady, Class::Strongman, Class::Raptor]);
     }
 
     /// Breaks if a team mode offers a class it is meant to leave out, or more than ten, which is
@@ -274,10 +274,10 @@ mod tests {
         let arena = Modes::shipped().of(GameMode::Arena);
         let mut rng = rand::rng();
         let rolled: std::collections::HashSet<Class> = (0..200).map(|_| arena.random_class_for_a_bot(&catalog, &mut rng)).collect();
-        assert_eq!(rolled.len(), 3, "{rolled:?}");
+        assert_eq!(rolled.len(), arena.classes.len(), "{rolled:?}");
     }
 
-    /// Breaks if the arena's Scout or Raptor would spawn with nothing in hand.
+    /// Breaks if an Arena class would spawn with nothing in hand.
     #[test]
     fn every_arena_class_starts_with_the_pistol_and_the_stop_sign() {
         let catalog = default_catalog();

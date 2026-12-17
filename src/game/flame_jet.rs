@@ -740,7 +740,8 @@ fn put_out_the_jets(
         commands.entity(jet).despawn();
     }
     for body in &bodies {
-        commands.entity(body).remove::<(AfterburnBy, CorpseFireBy)>();
+        // Another exit or reset system can despawn this body before commands apply.
+        commands.entity(body).try_remove::<(AfterburnBy, CorpseFireBy)>();
     }
 }
 
@@ -796,6 +797,33 @@ impl Plugin for FlameJetPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fire_cleanup_handles_bodies_leaving_with_the_round_and_those_staying_in_the_editor() {
+        use crate::common::{damage::DamageSource, flame::{Burning, FlameSpec}};
+        use crate::game::flame::put_out_fires;
+
+        let mut app = App::new();
+        let burning = Burning::lit(&FlameSpec::FLAMETHROWER, DamageSource::World);
+        let player = app.world_mut().spawn((burning, AfterburnBy)).id();
+        let corpse = app.world_mut().spawn(CorpseFireBy).id();
+        let target = app.world_mut().spawn((burning, AfterburnBy)).id();
+        let fire = app.world_mut().spawn(CorpseFire { corpse, idle: 0. }).id();
+        let glow = app.world_mut().spawn(Afterburn { body: player, idle: 0. }).id();
+
+        // All queries still see the bodies, but the despawns apply first.
+        let leave = move |mut commands: Commands| {
+            commands.entity(player).despawn();
+            commands.entity(corpse).despawn();
+        };
+        app.add_systems(Update, (leave, put_out_the_jets, put_out_fires).chain_ignore_deferred());
+        app.update();
+        for gone in [player, corpse, fire, glow] {
+            assert!(app.world().get_entity(gone).is_err());
+        }
+        let target = app.world().entity(target);
+        assert!(!target.contains::<Burning>() && !target.contains::<AfterburnBy>());
+    }
 
     #[test]
     fn all_world_flames_generate_additive_shaders() {

@@ -1,3 +1,4 @@
+import grackle::common::skin::{skin_light, skin_rim, skin_pigment};
 import bevy_pbr::render::{
     forward_io::{Vertex, decompress_vertex},
     mesh_functions,
@@ -43,12 +44,8 @@ fn vertex(input: Vertex) -> PaintedVertex {
 // Approximate scattering with a broader diffuse lobe for red light.
 // Work in linear RGB and tint the incoming light so the shadows keep
 // the character's own skin tone.
-fn skin_light(v: PaintedVertex, n: vec3<f32>, eye: vec3<f32>, sun: vec3<f32>, key: f32, rim: f32, visibility: f32) -> vec3<f32> {
-    let wrap = vec3<f32>(0.51, 0.28, 0.22);
-    let diffuse = max((vec3<f32>(key) + wrap) / (1.0 + wrap), vec3<f32>(0.0));
-    let bounce = vec3<f32>(0.31, 0.225, 0.255);
-    let direct = diffuse * vec3<f32>(0.98, 0.91, 0.85);
-    var pigment = base.rgb * vec3<f32>(1.02, 0.95, 0.94);
+fn portrait_light(v: PaintedVertex, n: vec3<f32>, eye: vec3<f32>, sun: vec3<f32>, key: f32, rim: f32, visibility: f32) -> vec3<f32> {
+    var pigment = skin_pigment(base.rgb);
     var exposure = 1.0;
     var ear = 0.0;
     if head.y > 0.0 {
@@ -72,18 +69,7 @@ fn skin_light(v: PaintedVertex, n: vec3<f32>, eye: vec3<f32>, sun: vec3<f32>, ke
         let throat = (1.0 - smoothstep(0.22, 0.38, p.z)) * smoothstep(-0.16, 0.18, p.z);
         exposure -= 0.42 * throat * (1.0 - smoothstep(0.02, 0.24, p.y));
     }
-    let half_dir = normalize(eye + sun);
-    let sheen = pow(max(0.0, dot(n, half_dir)), 12.0) * smoothstep(0.0, 0.55, key);
-    // Broad sky reflection gives the lit planes a little separation
-    // even where the skin reflects little diffuse light.
-    let sky = smoothstep(0.05, 0.95, key);
-    let reflected = vec3<f32>(0.041, 0.031, 0.025) * sheen +
-        vec3<f32>(0.02, 0.016, 0.013) * sky;
-    let back = rim * (vec3<f32>(0.32, 0.16, 0.095) + pigment * 0.29);
-    let transmission = ear * (1.0 - diffuse.g) * vec3<f32>(0.064, 0.014, 0.008);
-    // Preserve warm scattered light in the penumbra.
-    let sunlit = mix(vec3<f32>(0.24, 0.12, 0.09), vec3<f32>(1.0), visibility);
-    return exposure * (pigment * (bounce + direct * sunlit) + reflected * visibility) + back + transmission;
+    return skin_light(pigment, n, eye, sun, key, rim, visibility, vec3<f32>(0.31, 0.225, 0.255), exposure, ear);
 }
 
 @fragment
@@ -103,10 +89,9 @@ fn fragment(v: PaintedVertex) -> @location(0) vec4<f32> {
         }
     }
     let key = dot(n, sun);
-    let edge = 1.0 - smoothstep(0.20, 0.62, abs(dot(n, eye)));
-    let rim = edge * smoothstep(-0.06, 0.83, dot(n, vec3<f32>(0.86, 0.50, 0.0)));
+    let rim = skin_rim(n, eye);
     if head.w < 0.0 {
-        return vec4<f32>(skin_light(v, n, eye, sun, key, rim, visibility), 1.0);
+        return vec4<f32>(portrait_light(v, n, eye, sun, key, rim, visibility), 1.0);
     }
     let light = smoothstep(-0.13, 0.08, key);
     let high = smoothstep(0.68, 0.86, key);

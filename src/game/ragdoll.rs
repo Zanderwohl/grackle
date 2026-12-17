@@ -223,10 +223,17 @@ pub struct CorpseOf(pub PlayerId);
 #[derive(Component, Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiedBurning;
 
+// Fraction of the head length from the neck to the loose hat proxy's base.
+const HAT_SHIFT: f32 = 0.65;
+
 /// A corpse.
 #[derive(Component, Debug, Clone, Serialize, Deserialize)]
 #[require(crate::common::net::Networked, crate::game::sun_map::FineShadowCaster)]
 pub struct Ragdoll {
+    // Travel with the physics seed, even when the player has already despawned.
+    pub(crate) class: Option<crate::common::class::Class>,
+    pub(crate) cosmetics: crate::game::hat::Cosmetics,
+    pub(crate) hat_only: bool,
     /// Two per bone, in [`Skeleton::bones`] order: `2i` is bone `i`'s head and
     /// `2i + 1` its tail.
     points: Vec<Point>,
@@ -456,6 +463,9 @@ impl Ragdoll {
         }
 
         Ragdoll {
+            class: None,
+            cosmetics: Default::default(),
+            hat_only: false,
             roll,
             root_seed: posed[0].rotation,
             anchor: points.iter().map(|point| point.at).collect(),
@@ -918,7 +928,7 @@ impl Ragdoll {
         torn_from_parent
             .into_iter()
             .chain(lost_a_child)
-            .filter(|&point| point < self.points.len())
+            .filter(|&point| !self.hat_only && point < self.points.len())
             .map(move |point| {
                 let point = &self.points[point];
                 (point.at, (point.at - point.previous) * per_second)
@@ -969,8 +979,14 @@ impl Ragdoll {
 
         // Forward kinematics puts the root's head at
         // `root.translation + root.rotation * bone.head` with identity rotation.
+        // A loose hat uses the head segment as its collision proxy, centered
+        // around the crown. Undo that displacement in the fitted model frame.
+        let shift = if self.hat_only {
+            let (a, b) = self.bone_points(self.root);
+            (b - a) * HAT_SHIFT
+        } else { Vec3::ZERO };
         if self.root == 0 {
-            return Transform::from_translation(self.points[0].at - bones[0].head);
+            return Transform::from_translation(self.points[0].at - shift - bones[0].head);
         }
         // A piece's root hangs from bones it lacks, so its head is wherever
         // their rest frames put it; the transform takes up the difference.
@@ -981,7 +997,7 @@ impl Ragdoll {
                 None => bone.head,
             };
         }
-        Transform::from_translation(self.points[self.root * 2].at - heads[self.root])
+        Transform::from_translation(self.points[self.root * 2].at - shift - heads[self.root])
     }
 
     /// Bone lengths, and the offsets that hold one bone onto the next.
@@ -1349,6 +1365,8 @@ impl Plugin for RagdollPlugin {
 /// has no skeleton, and a spawn point's preview has no health.
 pub fn raise_ragdolls(
     mut commands: Commands,
+    catalog: Option<Res<crate::common::weapon::WeaponCatalog>>,
+    outfits: Query<(Option<&crate::common::class::Class>, Option<&crate::game::hat::Cosmetics>)>,
     bodies: Query<
         (
             Entity,
@@ -1373,7 +1391,38 @@ pub fn raise_ragdolls(
         // Per-tick displacement, which is the unit the solver keeps.
         let carried = physics.map_or(Vec3::ZERO, |body| body.current - body.previous);
         let root = skeleton_root(global, offset);
-        let whole = Ragdoll::from_body(skeleton, pose, &root, carried).seated(skeleton, &world);
+        let mut whole = Ragdoll::from_body(skeleton, pose, &root, carried).seated(skeleton, &world);
+        let (class, cosmetics) = outfits.get(entity).unwrap();
+        let cosmetics = cosmetics.cloned().unwrap_or_else(|| {
+            let hat = class.and_then(|c| catalog.as_ref()?.loadout(*c)?.hat.clone());
+            crate::game::hat::Cosmetics::wearing(hat)
+        });
+        whole.class = class.copied();
+        let mut loose = None;
+        if blown.is_none() {
+            whole.cosmetics = cosmetics;
+        } else if !matches!(blown, Some(BlownApart::Head))
+            && cosmetics.hat.is_some()
+            && let Some(head) = skeleton.anatomy().head
+        {
+            let mut hat = whole.clone();
+            hat.hat_only = true;
+            hat.cosmetics = cosmetics;
+            hat.kept.fill(false);
+            hat.kept[head] = true;
+            hat.root = head;
+            hat.root_seed = skeleton.posed_bone(pose, &root, head).rotation;
+            let (a, b) = hat.bone_points(head);
+            let dt = crate::constants::one_tick().as_secs_f32();
+            // Different velocities at the two ends send the brim tumbling.
+            for (end, point) in hat.points[2 * head..2 * head + 2].iter_mut().enumerate() {
+                let shift = (b - a) * HAT_SHIFT;
+                point.at += shift;
+                let spin = hat.root_seed * Vec3::X * (end as f32 * 2.0 - 0.5);
+                point.previous += shift - (Vec3::Y * 3.0 + spin) * dt;
+            }
+            loose = Some(hat.seated(skeleton, &world));
+        }
         let pieces = match blown {
             Some(&blown) => Ragdoll::tear(whole, skeleton, pose, &root, blown),
             None => vec![whole],
@@ -1385,11 +1434,12 @@ pub fn raise_ragdolls(
             .max_by_key(|(index, piece)| (piece.bones_kept(), std::cmp::Reverse(*index)))
             .map(|(index, _)| index);
 
-        for (index, ragdoll) in pieces.into_iter().enumerate() {
+        for (index, ragdoll) in pieces.into_iter().chain(loose).enumerate() {
             // Posed now, so the corpse is never drawn for a frame at the origin
             // in its rest pose.
             let (transform, pose) = ragdoll.pose(skeleton);
 
+            let is_hat = ragdoll.hat_only;
             let mut corpse = commands.spawn((
                 ragdoll,
                 // Not a `SkeletonAnimator`: the solver owns this pose.
@@ -1420,7 +1470,7 @@ pub fn raise_ragdolls(
                 corpse.insert(CorpseOf(*id));
             }
 
-            if burning {
+            if burning && !is_hat {
                 corpse.insert(DiedBurning);
             }
 
@@ -1529,7 +1579,7 @@ pub fn step_ragdolls(
 pub fn report_gib_impacts(mut corpses: Query<&mut Ragdoll>, mut impacts: MessageWriter<GibImpact>) {
     for mut corpse in &mut corpses {
         // Read first, so a corpse with nothing to report is not marked changed.
-        if corpse.struck.is_some()
+        if !corpse.hat_only && corpse.struck.is_some()
             && let Some(impact) = corpse.struck.take()
         {
             impacts.write(impact);
@@ -2341,6 +2391,35 @@ mod tests {
 
     fn corpses(world: &mut World) -> usize {
         world.query::<&Ragdoll>().iter(world).count()
+    }
+
+    #[test]
+    fn a_loose_hat_is_a_separate_non_bleeding_piece_on_every_client() {
+        use crate::common::class::Class;
+        use crate::game::hat::Cosmetics;
+        for how in [BlownApart::Torso, BlownApart::Nearest(Vec3::Y * 1.9)] {
+            let mut world = World::new();
+            let hat = Cosmetics::wearing(Some("top_hat".into()));
+            a_dead_body(&mut world, (PlayerId(5), Class::Cowboy, hat.clone(), how));
+            world.run_system_once(raise_ragdolls).unwrap();
+            let mut count = 0;
+            for (r, owner, rig) in world.query::<(&Ragdoll, Option<&CorpseOf>, &Skeleton)>().iter(&world) {
+                let mut copy: Ragdoll = postcard::from_bytes(&postcard::to_allocvec(r).unwrap()).unwrap();
+                assert_eq!(copy.class, Some(Class::Cowboy));
+                if !copy.hat_only {
+                    assert_eq!(copy.cosmetics.hat, None);
+                    continue;
+                }
+                count += 1;
+                assert!(owner.is_none());
+                assert_eq!(copy.cosmetics, hat);
+                assert_eq!(copy.severed_ends(rig, DT).count(), 0);
+                let start = copy.pelvis();
+                copy.step(rig, &CollisionWorld::default(), FALL, DT);
+                assert!(copy.pelvis().y > start.y);
+            }
+            assert_eq!(count, 1);
+        }
     }
 
     #[test]

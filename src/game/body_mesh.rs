@@ -16,6 +16,8 @@ use bevy::transform::TransformSystems;
 
 use crate::common::air_lit::{self, lit, LitMaterial};
 
+use crate::character_editor::cast;
+use crate::common::class::Class;
 use crate::common::flame::OnFire;
 use crate::common::noise::NoiseTile;
 use crate::common::skeleton::mesh::body_meshes;
@@ -314,7 +316,7 @@ impl Plugin for BodyMeshPlugin {
             .add_systems(Update, hide_own_body)
             // Before propagation, or every body is drawn a frame behind its
             // bones.
-            .add_systems(PostUpdate, pose_body_meshes.before(TransformSystems::Propagate))
+            .add_systems(PostUpdate, (pose_body_meshes, cast::animate.run_if(resource_exists::<Time>)).before(TransformSystems::Propagate))
         ;
     }
 }
@@ -337,6 +339,8 @@ fn build_body_meshes(
         (
             Entity,
             &Skeleton,
+            Option<&Class>,
+            Option<&crate::game::hat::Cosmetics>,
             Option<&Team>,
             Option<&PlayerColor>,
             Option<&BodyTint>,
@@ -345,17 +349,36 @@ fn build_body_meshes(
             Option<&Ragdoll>,
             Option<&RenderLayers>,
         ),
-        Or<(Changed<Skeleton>, Changed<Team>, Changed<PlayerColor>, Changed<BodyTint>)>,
+        Or<(Changed<Skeleton>, Changed<Class>, Changed<crate::game::hat::Cosmetics>, Changed<Team>, Changed<PlayerColor>, Changed<BodyTint>)>,
     >,
 ) {
-    for (body, skeleton, team, player, tint, burning, existing, corpse, layers) in &bodies {
+    for (body, skeleton, class, cosmetics, team, player, tint, burning, existing, corpse, layers) in &bodies {
         if let Some(existing) = existing {
             for part in &existing.parts {
                 commands.entity(*part).despawn();
             }
         }
 
-        let material = palette.get(body_look(team, player, tint, burning), &mut materials);
+        let look = body_look(team, player, tint, burning);
+        let class = class.copied().or_else(|| corpse.and_then(|r| r.class));
+        let cosmetics = corpse.map(|r| &r.cosmetics).or(cosmetics);
+        if let Some(slot) = class.and_then(cast::slot)
+            && let Some((actor, parts)) = cast::build(
+                slot, skeleton, look, models.packs.as_deref(), cosmetics, corpse, palette.noise.clone(), layers,
+                &mut commands, &mut meshes, &mut materials,
+            )
+        {
+            hang_parts(&mut commands, body, parts.clone(), (actor, BodyMesh { parts, model_bake: None }));
+            continue;
+        }
+        if existing.is_some() {
+            commands.entity(body).remove::<cast::Actor>();
+        }
+        if corpse.is_some_and(|r| r.hat_only) {
+            hang_parts(&mut commands, body, vec![], BodyMesh { parts: vec![], model_bake: None });
+            continue;
+        }
+        let material = palette.get(look, &mut materials);
 
         let model = models.model(skeleton.build(), &mut meshes, &mut materials);
         let model_bake = model.map(|model| model.bake);
@@ -417,6 +440,7 @@ fn recolor_bodies(
     mut extinguished: RemovedComponents<OnFire>,
     lit: Query<Entity, Added<OnFire>>,
     bodies: Query<(&BodyMesh, Option<&Team>, Option<&PlayerColor>, Option<&BodyTint>, Option<&OnFire>)>,
+    actors: Query<&cast::Actor>,
     mut parts: Query<&mut MeshMaterial3d<LitMaterial>>,
 ) {
     // Both edges, or a body stays scorched after the fire is out.
@@ -424,6 +448,10 @@ fn recolor_bodies(
         // Undressed, or killed by the burn that lit it.
         let Ok((mesh, team, player, tint, burning)) = bodies.get(body) else { continue };
 
+        if let Ok(actor) = actors.get(body) {
+            actor.set_fire(burning.is_some(), &mut materials);
+            continue;
+        }
         let material = palette.get(body_look(team, player, tint, burning), &mut materials);
         for part in &mesh.parts {
             let Ok(mut slot) = parts.get_mut(*part) else { continue };
@@ -635,6 +663,77 @@ mod tests {
         app.init_resource::<ViewMode>();
         app.add_plugins(BodyMeshPlugin);
         app
+    }
+
+    #[test]
+    fn fallen_cast_keeps_costumes_and_only_the_hat_gib_wears_the_hat() {
+        use crate::game::{death::Dying, hat::{Cosmetics, HatPlugin, HatPart}, ragdoll::{BlownApart, raise_ragdolls}};
+        let builds = crate::common::class::ClassBuilds::shipped();
+        for (class, name) in [(Class::Cowboy, "cowboy_hat"), (Class::SocietyLady, "society_lady_hat"), (Class::Strongman, "top_hat")] {
+            for explode in [false, true] {
+                let mut app = app();
+                app.add_plugins((crate::common::skeleton::ClipAssetsPlugin, HatPlugin))
+                    .init_resource::<Time>().init_resource::<PackAssets>()
+                    .init_resource::<crate::game::collision::CollisionWorld>()
+                    .init_resource::<crate::common::weapon::WeaponCatalog>();
+                let body = app.world_mut().spawn((
+                    class, builds.rig_for(class), Team::Blue, Pose::rest(), Transform::IDENTITY,
+                    GlobalTransform::default(), Dying, Cosmetics::wearing(Some(name.to_string())),
+                )).id();
+                if explode { app.world_mut().entity_mut(body).insert(BlownApart::Torso); }
+                app.world_mut().run_system_once(raise_ragdolls).unwrap();
+                app.world_mut().despawn(body);
+                app.update();
+                let world = app.world_mut();
+                let mut hats = 0;
+                let mut drawn = 0;
+                for (r, mesh, actor, children) in world.query::<(&Ragdoll, &BodyMesh, Option<&cast::Actor>, Option<&Children>)>().iter(world) {
+                    assert!(actor.is_some());
+                    if r.cosmetics.hat.is_some() {
+                        hats += 1;
+                        assert_eq!(r.hat_only, explode);
+                        assert!(children.unwrap().iter().any(|e| world.get::<HatPart>(e).is_some() || actor.unwrap().is_hat(e)));
+                    }
+                    for &e in &mesh.parts {
+                        assert!(world.get::<Transform>(e).unwrap().translation.is_finite());
+                        assert!(world.get::<BoneMesh>(e).is_none());
+                        if r.hat_only { assert!(actor.unwrap().is_hat(e)); }
+                        else { drawn += 1; }
+                    }
+                }
+                assert_eq!(hats, 1);
+                assert!(drawn > 0);
+            }
+        }
+    }
+
+    #[test]
+    fn arena_cast_poses_in_game_and_keeps_its_team_accents() {
+        let mut app = app();
+        app.init_resource::<Time>().init_resource::<PackAssets>();
+        let builds = crate::common::class::ClassBuilds::shipped();
+        let bodies = [Class::Cowboy, Class::SocietyLady, Class::Strongman].map(|class| {
+            app.world_mut().spawn((
+                class, builds.rig_for(class), Team::Blue, Player::default(),
+                Pose::rest(), Transform::IDENTITY,
+            )).id()
+        });
+        app.update();
+        for id in bodies {
+            app.world_mut().get_mut::<Player>(id).unwrap().yaw = 0.4;
+        }
+        app.update();
+        let world = app.world();
+        let materials = world.resource::<Assets<LitMaterial>>();
+        for id in bodies {
+            assert!(world.get::<cast::Actor>(id).is_some());
+            let parts = &world.get::<BodyMesh>(id).unwrap().parts;
+            assert!(parts.iter().all(|&e| world.get::<Transform>(e).unwrap().translation.is_finite()));
+            assert!(parts.iter().any(|&e| {
+                let m = world.get::<MeshMaterial3d<LitMaterial>>(e).unwrap();
+                materials.get(&m.0).unwrap().base.base_color == Team::Blue.color()
+            }));
+        }
     }
 
     /// A body with only a rig gets one part per bone.

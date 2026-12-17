@@ -348,10 +348,11 @@ mod tests {
         let (loadout, original) = (catalog.loadout(copy), catalog.loadout(crate::common::class::Class::Scout));
         assert!(loadout.is_some() && loadout.map(|l| l.health) == original.map(|l| l.health), "the loadout did not come across");
         let modes = crate::common::game_rules::load_modes(&assets, &packs);
-        let arena = &modes.0["arena"];
-        let scout = arena.classes.iter().position(|class| *class == crate::common::class::Class::Scout).unwrap();
-        assert_eq!(arena.classes.get(scout + 1), Some(&copy), "{:?}", arena.classes);
-        assert!(!arena.teams, "the arena's other settings were not copied with it");
+        let ctf = &modes.0["ctf"];
+        let scout = ctf.classes.iter().position(|class| *class == crate::common::class::Class::Scout).unwrap();
+        assert_eq!(ctf.classes.get(scout + 1), Some(&copy), "{:?}", ctf.classes);
+        assert!(ctf.teams);
+        assert!(!modes.0["arena"].classes.contains(&copy));
         assert!(copy_class(&packs, &user, "scout", "scout_two", &build).is_err(), "a second copy under the same key was written");
 
         // A build with no loadout takes its key, and a copy refused for it writes nothing.

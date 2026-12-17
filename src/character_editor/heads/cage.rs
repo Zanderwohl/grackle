@@ -95,7 +95,7 @@ fn control(slot: usize, s: Study, row: usize, column: usize) -> Vec3 {
 }
 
 impl Cage {
-    fn new(slot: usize, study: Study) -> Self {
+    fn new(slot: usize, study: Study, detached: bool) -> Self {
         let mut cage = Self::default();
         for row in 0..COWBOY.len() {
             for col in 0..N {
@@ -123,7 +123,12 @@ impl Cage {
                 cage.quads.push(q);
             }
         }
-        cage.neck(slot);
+        // The base cage is already closed under the jaw.
+        if detached {
+            cage.weights.resize(cage.points.len(), 0.);
+        } else {
+            cage.neck(slot);
+        }
         cage
     }
 
@@ -332,8 +337,8 @@ impl Cage {
         }
     }
 
-    pub(super) fn build(slot: usize, study: Study, levels: usize) -> Self {
-        let mut cage = Self::new(slot, study);
+    pub(super) fn build(slot: usize, study: Study, levels: usize, detached: bool) -> Self {
+        let mut cage = Self::new(slot, study, detached);
         for _ in 0..levels {
             cage = cage.subdivide();
         }
@@ -458,34 +463,36 @@ mod tests {
     #[test]
     fn closed_oriented_cage_survives_both_levels() {
         for slot in [0, 1, 3] {
-            let mut cage = Cage::new(slot, STUDIES[slot]);
-            for level in 0..=2 {
-                let mut edges = HashMap::new();
-                for q in &cage.quads {
-                    for k in 0..4 {
-                        assert!(edges.insert((q[k], q[(k + 1) % 4]), ()).is_none());
+            for detached in [false, true] {
+                let mut cage = Cage::new(slot, STUDIES[slot], detached);
+                for level in 0..=2 {
+                    let mut edges = HashMap::new();
+                    for q in &cage.quads {
+                        for k in 0..4 {
+                            assert!(edges.insert((q[k], q[(k + 1) % 4]), ()).is_none());
+                        }
                     }
-                }
-                assert!(edges.keys().all(|&(a, b)| edges.contains_key(&(b, a))));
-                assert_eq!(cage.points.len() + cage.quads.len(), edges.len() / 2 + 2);
-                let mut volume = 0.;
-                for f in cage.faces() {
-                    let [a, b, c] = f.map(|i| cage.points[i]);
+                    assert!(edges.keys().all(|&(a, b)| edges.contains_key(&(b, a))));
+                    assert_eq!(cage.points.len() + cage.quads.len(), edges.len() / 2 + 2);
+                    let mut volume = 0.;
+                    for f in cage.faces() {
+                        let [a, b, c] = f.map(|i| cage.points[i]);
+                        assert!(
+                            (b - a).cross(c - a).length_squared() > 1e-17,
+                            "level {level} {f:?}"
+                        );
+                        volume += a.dot(b.cross(c));
+                    }
+                    assert!(volume > 0.);
                     assert!(
-                        (b - a).cross(c - a).length_squared() > 1e-17,
-                        "level {level} {f:?}"
+                        Projection::new(&cage)
+                            .front(Vec3::new(0., 0.37, 0.))
+                            .unwrap()
+                            < if slot == 0 { -0.58 } else { -0.48 }
                     );
-                    volume += a.dot(b.cross(c));
-                }
-                assert!(volume > 0.);
-                assert!(
-                    Projection::new(&cage)
-                        .front(Vec3::new(0., 0.37, 0.))
-                        .unwrap()
-                        < if slot == 0 { -0.58 } else { -0.48 }
-                );
-                if level < 2 {
-                    cage = cage.subdivide();
+                    if level < 2 {
+                        cage = cage.subdivide();
+                    }
                 }
             }
         }
@@ -493,13 +500,13 @@ mod tests {
     #[test]
     fn every_slider_moves_vertices_without_changing_topology() {
         for slot in [0, 1, 3] {
-            let reference = Cage::build(slot, STUDIES[slot], 1);
+            let reference = Cage::build(slot, STUDIES[slot], 1, false);
             for i in 0..8 {
                 for high in [false, true] {
                     let mut study = STUDIES[slot];
                     let (_, v, range) = &mut study.fields()[i];
                     **v = if high { *range.end() } else { *range.start() };
-                    let changed = Cage::build(slot, study, 1);
+                    let changed = Cage::build(slot, study, 1, false);
                     assert_eq!(changed.quads, reference.quads);
                     assert_ne!(changed.points, reference.points);
                     assert!(changed.points.iter().all(|v| v.is_finite()));

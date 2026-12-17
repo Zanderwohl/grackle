@@ -492,6 +492,7 @@ impl Study {
 pub(super) enum Geometry {
     Volume(usize),
     Subdivision(usize),
+    Detached(usize),
 }
 
 /// Rest positions in the head's local frame, with the neck bone's share
@@ -546,8 +547,13 @@ pub(super) fn build(
             brows(slot, study, bone, None),
             None,
         ),
-        Geometry::Subdivision(levels) => {
-            let cage = Cage::build(slot, study, levels);
+        Geometry::Subdivision(levels) | Geometry::Detached(levels) => {
+            let cage = Cage::build(
+                slot,
+                study,
+                levels,
+                matches!(geometry, Geometry::Detached(_)),
+            );
             let (face, neck, chin) = cage.mesh(dimensions(slot, bone), levels == 0);
             (
                 face,

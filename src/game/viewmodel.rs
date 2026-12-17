@@ -27,6 +27,8 @@ use crate::common::team::Team;
 use crate::common::weapon::{WeaponCatalog, WeaponId};
 use crate::game::camera_filter::OwnMaterial;
 use crate::common::air_lit::LitMaterial;
+use crate::character_editor::cast;
+use crate::game::hands::Hand;
 use crate::game::body_mesh::{body_look, BodyMaterials, BodyMeshCache, BodyTint};
 use crate::common::skeleton::clip::Clip;
 use crate::common::skeleton::play::{apply_stack, grip_offsets, ClipStack, Frames};
@@ -440,8 +442,7 @@ pub fn find_the_apparent_muzzle(
     apparent.set_if_neq(ApparentMuzzle(found()));
 }
 
-/// The body's own meshes and material, so your hands are your team's color
-/// and alight when you are.
+/// Dress the arms and hands to match the selected character.
 fn dress_the_viewmodel_arms(
     mut commands: Commands,
     mut cache: ResMut<BodyMeshCache>,
@@ -450,7 +451,7 @@ fn dress_the_viewmodel_arms(
     mut materials: ResMut<Assets<LitMaterial>>,
     mut models: crate::game::body_mesh::BodyModels,
     bodies: Query<
-        (Entity, Ref<Skeleton>, Option<&Team>, Option<&PlayerColor>, Option<&BodyTint>, Option<&OnFire>),
+        (Entity, Ref<Skeleton>, Option<&Team>, Option<&PlayerColor>, Option<&BodyTint>, Option<&OnFire>, Option<Ref<crate::common::class::Class>>),
         Viewed,
     >,
     mut views: Query<&mut Viewmodel>,
@@ -461,7 +462,9 @@ fn dress_the_viewmodel_arms(
 
     for mut viewmodel in &mut views {
         // A changed rig is also a model baked since the arms were made (`rebuild_for_new_models`).
-        let rigged_again = body.as_ref().is_some_and(|(_, skeleton, ..)| skeleton.is_changed());
+        let rigged_again = body.as_ref().is_some_and(|(_, skeleton, .., class)| {
+            skeleton.is_changed() || class.as_ref().is_some_and(|c| c.is_changed())
+        });
         if viewmodel.armed_for == body.as_ref().map(|(entity, ..)| *entity) && !rigged_again {
             continue;
         }
@@ -473,35 +476,51 @@ fn dress_the_viewmodel_arms(
         }
 
         // No body: no arms, rather than somebody else's.
-        let Some((_, skeleton, team, player, tint, burning)) = body.as_ref() else { continue };
+        let Some((_, skeleton, team, player, tint, burning, class)) = body.as_ref() else { continue };
         let (team, player, tint, burning) = (*team, *player, *tint, *burning);
 
-        let material = palette.get(body_look(team, player, tint, burning), &mut materials);
-        let model = models.model(skeleton.build(), &mut meshes, &mut materials);
-        let handles = cache.handles(skeleton, model, &mut meshes).clone();
-
+        let look = body_look(team, player, tint, burning);
+        let slot = class.as_deref().copied().and_then(cast::slot);
+        let mut custom = slot.map(|s| cast::view_arms(s, skeleton, look.color)).unwrap_or_default();
         let mut arms = Vec::new();
-        commands.entity(camera).with_children(|camera| {
+        let mut spawn = |bone, hand, mesh: Handle<Mesh>, material: Handle<LitMaterial>, fingers: Option<Hand>| {
+            let mut e = commands.spawn((
+                ChildOf(camera), ViewmodelArm { bone, hand }, Mesh3d(mesh),
+                MeshMaterial3d(material), RenderLayers::layer(VIEWMODEL_LAYER),
+                Transform::IDENTITY, Visibility::Hidden,
+            ));
+            if let Some(fingers) = fingers { e.insert(fingers); }
+            arms.push(e.id());
+        };
+        if let Some(slot) = slot.filter(|_| !custom.is_empty()) {
+            let mut material = |mut mat: LitMaterial| {
+                if look.burning { mat.base.emissive = crate::game::body_mesh::BURNING_GLOW; }
+                materials.add(mat)
+            };
+            let skin = material(cast::hand_material(slot, look.color));
             for &(bone, hand) in &skeleton.anatomy().viewmodel {
-                let Some(handle) = handles.get(bone) else { continue };
-                arms.push(
-                    camera
-                        .spawn((
-                            ViewmodelArm { bone, hand },
-                            Mesh3d(handle.clone()),
-                            MeshMaterial3d(material.clone()),
-                            RenderLayers::layer(VIEWMODEL_LAYER),
-                            // Written by `place_the_viewmodel_arms`, which needs
-                            // the camera's shape.
-                            Transform::IDENTITY,
-                            // Hidden until it reaches, so a rest-posed arm is
-                            // never drawn for a frame.
-                            Visibility::Hidden,
-                        ))
-                        .id(),
-                );
+                if skeleton.bones()[bone].name.starts_with("hand.") {
+                    let fingers = Hand::new(slot, hand, &mut meshes);
+                    spawn(bone, hand, fingers.mesh.clone(), skin.clone(), Some(fingers));
+                }
             }
-        });
+            for (bone, mesh, base) in custom.drain(..) {
+                if skeleton.bones()[bone].name == "upper_arm.l" {
+                    spawn(bone, 1, meshes.add(mesh), material(base), None);
+                } else if let Some(&(_, hand)) = skeleton.anatomy().viewmodel.iter().find(|&&(i, _)| i == bone) {
+                    spawn(bone, hand, meshes.add(mesh), material(base), None);
+                }
+            }
+        } else {
+            let material = palette.get(look, &mut materials);
+            let model = models.model(skeleton.build(), &mut meshes, &mut materials);
+            let handles = cache.handles(skeleton, model, &mut meshes);
+            for &(bone, hand) in &skeleton.anatomy().viewmodel {
+                if let Some(handle) = handles.get(bone) {
+                    spawn(bone, hand, handle.clone(), material.clone(), None);
+                }
+            }
+        }
         viewmodel.arms = arms;
     }
 }
@@ -517,7 +536,8 @@ fn place_the_viewmodel_arms(
     cameras: Query<(&Camera, &Projection, &Children, &ChildOf), With<ViewmodelCamera>>,
     clips: Res<Assets<Clip>>,
     mut views: Query<(&mut Viewmodel, &ClipStack)>,
-    mut parts: Query<(&ViewmodelArm, &mut Transform, &mut Visibility)>,
+    mut meshes: Option<ResMut<Assets<Mesh>>>,
+    mut parts: Query<(&ViewmodelArm, &mut Transform, &mut Visibility, Option<&mut Hand>)>,
 ) {
     let Ok((body, skeleton, held)) = bodies.single() else { return };
 
@@ -550,11 +570,20 @@ fn place_the_viewmodel_arms(
         viewmodel.arms_placed_for = (!clip_moves_an_arm).then_some(key);
 
         let skeleton: &Skeleton = &skeleton;
-        let stood = stand_and_grip(skeleton, held.hold(), &weapon, &framed, viewmodel.grips, Some((stack, &clips)));
+        let mut stood = stand_and_grip(skeleton, held.hold(), &weapon, &framed, viewmodel.grips, Some((stack, &clips)));
+        // Fit wrists before drawing any sleeves, regardless of child order.
+        if let Some(meshes) = meshes.as_deref_mut() {
+            for child in children.iter() {
+                if let Ok((arm, _, _, Some(mut fingers))) = parts.get_mut(child) {
+                    let object = held.showing().0.map(|id| (id, held.hold(), weapon));
+                    stood.fit_hand(meshes, skeleton, arm.hand, &mut fingers, object, viewmodel.grips);
+                }
+            }
+        }
         let (reached, posed) = (stood.reached, &stood.arms);
 
         for child in children.iter() {
-            let Ok((arm, mut transform, mut visibility)) = parts.get_mut(child) else { continue };
+            let Ok((arm, mut transform, mut visibility, _)) = parts.get_mut(child) else { continue };
             let wanted = match reached[arm.hand] {
                 Reach::Reached => Visibility::Inherited,
                 _ => Visibility::Hidden,
@@ -581,10 +610,34 @@ pub(crate) struct Stood {
     pub held_by: Transform,
 }
 
+impl Stood {
+    fn fit_hand(
+        &mut self, meshes: &mut Assets<Mesh>, rig: &Skeleton, side: usize, hand: &mut Hand,
+        object: Option<(WeaponId, &HoldSpec, Transform)>, grips: crate::common::skeleton::play::Grips,
+    ) {
+        // A short reach leaves the whole arm in rest. The shoulder is outside
+        // the first-person frame, so bring the forearm along with the wrist.
+        if self.reached[side] == Reach::Short
+            && let Some((_, hold, weapon)) = object
+            && let Some(frame) = if side == 0 { Some(hold.grip_frame()) } else { hold.support_frame() }
+            && let Some(chain) = rig.anatomy().hand(side).map(|limb| &limb.chain)
+            && let Some(tip) = chain.tip.and_then(|name| rig.index_of(name))
+            && let Some(lower) = rig.index_of(chain.lower)
+        {
+            let wrist = weapon.transform_point(frame.translation + grips[side]);
+            let arm = &mut self.arms[side];
+            arm[tip].head = wrist;
+            arm[tip].rotation = weapon.rotation * frame.rotation;
+            arm[lower].head = wrist + Vec3::new(if side == 0 { 0.14 } else { -0.14 }, -0.23, 0.16);
+            self.reached[side] = Reach::Reached;
+        }
+        hand.pose_arm(meshes, rig, &mut self.arms[side], object, grips, None);
+    }
+}
+
 /// Stands the rig by its eye, or by its carry when a hand that should grip cannot reach from the
 /// eye: the raptor's eye is half a meter above its shoulders, and a humanoid's support hand falls
-/// short of most two-handed weapons' framing. Only forearms are drawn, so where the shoulders end
-/// up is not seen. From rest, because the camera does not bob.
+/// short of most two-handed weapons' framing. The shoulders stay outside the frame. From rest, because the camera does not bob.
 ///
 /// A clip on `played` with a track on an arm then poses that arm, on a one-handed weapon too,
 /// from [`held_root`], so its keys land where a body's do; from the eye they are often out of reach.
@@ -608,7 +661,7 @@ pub(crate) fn stand_and_grip(
     let held_by = held_root(skeleton, hold, framed).unwrap_or(root);
     let gripped = skeleton.posed_bones(&pose, &root);
     let mut arms = [gripped.clone(), gripped];
-    // Only the forearm and hand are visible. Slide the unseen shoulder just
+    // Slide the unseen shoulder just
     // far enough to keep a free hand on its animated grip beyond normal reach.
     if reached[1] != Reach::Reached && grips.taken[1] > 0.0 && !hold.two_handed
         && let Some(limb) = skeleton.anatomy().hand(1)
@@ -1076,6 +1129,56 @@ mod tests {
                 let gap = arm.tail.distance(weapon.transform_point(center));
                 assert!(gap < 0.025, "{class:?} at {time}, aspect {aspect}: gap {gap}");
                 assert!(arm.head.y < arm.head.z * (VIEWMODEL_FOV / 2.0).tan(), "{class:?} at {time}, aspect {aspect}");
+            }
+        }
+    }
+
+    #[test]
+    fn articulated_wrists_follow_the_weapon_through_every_reload() {
+        use crate::common::skeleton::play::{Layer, Playing};
+        let builds = crate::common::class::ClassBuilds::shipped();
+        for name in ["shotgun", "pistol", "rocket_launcher", "pill_launcher", "rpg"] {
+            let text = std::fs::read_to_string(format!("assets/default/props/{name}.gpp")).unwrap();
+            let doc = document::parse(&text).unwrap();
+            for class in [Class::Cowboy, Class::SocietyLady, Class::Strongman] {
+                let rig = builds.rig_for(class);
+                let hold = doc.hold.for_class(Some(class));
+                let mut meshes = Assets::default();
+                let mut hands = [0, 1].map(|side| Hand::new(cast::slot(class).unwrap(), side, &mut meshes));
+                let mut clips = Assets::default();
+                for (key, clip) in &doc.animations.clips {
+                    if !key.starts_with("reload") || key.contains('@') { continue; }
+                    let handle = clips.add(clip.clone());
+                    for aspect in [1.0, 16.0 / 9.0] {
+                        let framed = doc.viewmodel.transform(VIEWMODEL_FOV, aspect);
+                        for step in 0..=20 {
+                            let time = clip.length * step as f32 / 20.0;
+                            let stack = ClipStack(vec![Playing::new(Layer::Weapon, handle.clone(), time)]);
+                            let weapon = played(framed, &hold, &stack, &rig, &clips);
+                            let grips = grip_offsets(&stack, &clips, &rig);
+                            let mut pose = stand_and_grip(&rig, &hold, &weapon, &framed, grips, Some((&stack, &clips)));
+                            for (side, hand) in hands.iter_mut().enumerate() {
+                                if side == 1 && !hold.two_handed && grips.taken[1] == 0.0 { continue; }
+                                pose.fit_hand(&mut meshes, &rig, side, hand, Some((WeaponId::of(name), &hold, weapon)), grips);
+                                assert_eq!(pose.reached[side], Reach::Reached, "{class:?} {name} {key} {time} {side}");
+                                let chain = &rig.anatomy().hand(side).unwrap().chain;
+                                let arm = &pose.arms[side][rig.index_of(chain.lower).unwrap()];
+                                let wrist = &pose.arms[side][rig.index_of(chain.tip.unwrap()).unwrap()];
+                                assert!(arm.tail.distance(wrist.head) < 0.001);
+                                if side == 1 {
+                                    let upper = &pose.arms[side][rig.index_of(chain.upper).unwrap()];
+                                    assert!(upper.tail.distance(arm.head) < 0.001);
+                                    assert!((upper.head.distance(upper.tail) - upper.length).abs() < 0.001);
+                                    if matches!(name, "pill_launcher" | "rocket_launcher") && step == 9 && key == "reload" {
+                                        let bend = (upper.tail - upper.head).angle_between(arm.tail - arm.head);
+                                        assert!(bend > 0.5, "{class:?} {name} elbow only bent {bend} radians");
+                                    }
+                                }
+                                assert!(arm.rotation.is_finite() && wrist.rotation.is_finite());
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -1,3 +1,4 @@
+import grackle::common::skin::{skin_light, skin_rim, skin_pigment};
 // `common::air_lit`'s material. Forward only, as every camera here is.
 
 import bevy_pbr::render::{
@@ -381,6 +382,40 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.diffuse_occlusion = vec3<f32>(0.0);
     }
 
+    let skin = view_filter.y != 0u && view_filter.x != FILTER_LIGHT;
+    var skin_sun = vec3<f32>(0.0);
+    if skin {
+        // View-space rim follows the camera. Keep room lighting and emissive in PBR.
+        let n = (view.view_from_world * vec4<f32>(pbr_input.N, 0.0)).xyz;
+        let eye = (view.view_from_world * vec4<f32>(pbr_input.V, 0.0)).xyz;
+        let rim = skin_rim(n, eye);
+        let color = pbr_input.material.base_color;
+        var pigment = skin_pigment(color.rgb);
+        @if(VERTEX_UVS_A) {
+            // Hand UVs follow the last finger bone. A softly rounded nail
+            // bed takes some of its color from the surrounding skin.
+            if in.uv.y < 0.0 {
+                let q = abs(vec2<f32>(in.uv.x / 0.93, (in.uv.y + 0.55) / 0.33)) - vec2<f32>(0.45);
+                let nail = 1.0 - smoothstep(0.45, 0.64, length(max(q, vec2<f32>(0.0))));
+                let light_skin = smoothstep(0.24, 0.72, pigment.r);
+                let bed = mix(vec3<f32>(0.90, 0.46, 0.42), vec3<f32>(0.68, 0.235, 0.265), light_skin);
+                pigment = mix(pigment, bed, mix(0.37, 0.53, light_skin) * nail);
+            }
+        }
+        if (tag & LIT_WHERE_IT_STANDS) != 0u && sun_map.flags.x != 0u && sun.toward.w > 0.0 {
+            let key_dir = (view.view_from_world * vec4<f32>(sun.toward.xyz, 0.0)).xyz;
+            let seen = sun_visibility(in.world_position.xyz, normalize(in.world_normal));
+            let direct = skin_light(pigment, n, eye, key_dir, dot(n, key_dir), rim, seen,
+                vec3<f32>(0.0), 1.0, 0.0);
+            skin_sun = direct * (sun.toward.w * view.exposure / PI);
+        } else {
+            // Without a sun map, shape the diffuse color with the studio key.
+            let studio = normalize(vec3<f32>(-0.55, 0.76, 0.48));
+            pigment = skin_light(pigment, n, eye, studio, dot(n, studio), rim, 1.0,
+                vec3<f32>(0.31, 0.225, 0.255), 1.0, 0.0);
+        }
+        pbr_input.material.base_color = vec4<f32>(pigment, color.a);
+    }
     var out: FragmentOutput;
     if (pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         out.color = apply_pbr_lighting(pbr_input);
@@ -394,7 +429,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             out.color += vec4<f32>(sheet_light(tag, in) * diffuse_color * view.exposure, 0.0);
         }
         let n_dot_l = max(dot(pbr_input.N, sun.toward.xyz), 0.0);
-        if (sun_map.flags.y == 1u || (tag & LIT_WHERE_IT_STANDS) != 0u) && n_dot_l > 0.0 {
+        if skin {
+            out.color += vec4<f32>(skin_sun, 0.0);
+        } else if (sun_map.flags.y == 1u || (tag & LIT_WHERE_IT_STANDS) != 0u) && n_dot_l > 0.0 {
             // Lambertian, as Bevy's diffuse is. Not scaled by (1 - metallic): with no specular term
             // that would leave metal unlit in the sun.
             let diffuse = pbr_input.material.base_color.rgb;

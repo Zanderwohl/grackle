@@ -206,7 +206,8 @@ pub fn show_who_is_on_fire(
 /// [`reset_for_play`](crate::game::reset::reset_for_play).
 pub fn put_out_fires(mut commands: Commands, alight: Query<Entity, With<Burning>>) {
     for body in &alight {
-        commands.entity(body).remove::<Burning>();
+        // Another exit or reset system can despawn this body before commands apply.
+        commands.entity(body).try_remove::<Burning>();
     }
 }
 

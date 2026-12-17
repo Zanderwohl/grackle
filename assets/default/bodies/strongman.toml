@@ -1,0 +1,10 @@
+girth = 1.75
+
+[lengths]
+arm = 0.64
+head = 0.25
+hip_width = 0.15
+leg = 0.70039
+neck = 0.13
+shoulder = 0.42146
+torso = 0.84

@@ -96,11 +96,13 @@ fn dress_hats(
     mut clips: ResMut<Assets<Clip>>,
     view: Res<ViewMode>,
     bodies: Query<
-        (Entity, &Class, Option<&Cosmetics>, Has<crate::game::player::Player>, Has<LocalPlayer>, Has<crate::game::player::Watched>, Option<&WornHat>, Option<&RenderLayers>),
+        (Entity, Option<&Class>, Option<&crate::game::ragdoll::Ragdoll>, Option<&Cosmetics>, Has<crate::game::player::Player>, Has<LocalPlayer>, Has<crate::game::player::Watched>, Option<&WornHat>, Option<&RenderLayers>),
         With<Skeleton>,
     >,
 ) {
-    for (body, class, cosmetics, player, ours, watched, worn, own_layers) in &bodies {
+    for (body, class, corpse, cosmetics, player, ours, watched, worn, own_layers) in &bodies {
+        let Some(class) = class.or_else(|| corpse.and_then(|r| r.class.as_ref())) else { continue };
+        let cosmetics = corpse.map(|r| &r.cosmetics).or(cosmetics);
         let ours = ours || watched;
         let named = match cosmetics {
             // Checked here too: on a client the stem came off the wire.
@@ -110,6 +112,10 @@ fn dress_hats(
             None if player => continue,
             None => catalog.loadout(*class).and_then(|loadout| loadout.hat.as_deref()),
         };
+        // The sculpted head fits and colors its own signature hat.
+        let signature = crate::character_editor::cast::slot(*class)
+            .and_then(crate::character_editor::cast::signature_hat);
+        let named = named.filter(|name| Some(*name) != signature);
         if let Some(worn) = worn
             && worn.model.as_deref() == named
             && worn.class == *class

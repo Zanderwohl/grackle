@@ -102,8 +102,12 @@ impl Class {
     /// on a rig file (`rigs/raptor.toml`).
     pub const Raptor: Class = Class("raptor");
 
+    pub const Cowboy: Class = Class("cowboy");
+    pub const SocietyLady: Class = Class("society_lady");
+    pub const Strongman: Class = Class("strongman");
+
     /// In display order.
-    pub const SHIPPED: [Class; 12] = [
+    pub const SHIPPED: [Class; 15] = [
         Class::Scout,
         Class::Soldier,
         Class::Pyro,
@@ -116,6 +120,9 @@ impl Class {
         Class::Civilian,
         Class::Mercenary,
         Class::Raptor,
+        Class::Cowboy,
+        Class::SocietyLady,
+        Class::Strongman,
     ];
 }
 
@@ -297,9 +304,9 @@ mod tests {
     /// Ten, the `Mercenary` placeholder, which is in the iterator on purpose so the animation
     /// grid shows it, and the raptor.
     #[test]
-    fn there_are_ten_classes_the_placeholder_and_the_raptor() {
-        assert_eq!(Class::SHIPPED.len(), 12);
-        assert_eq!(ClassBuilds::shipped().humanoids().count(), 11);
+    fn shipped_classes_include_fourteen_humanoids_and_the_raptor() {
+        assert_eq!(Class::SHIPPED.len(), 15);
+        assert_eq!(ClassBuilds::shipped().humanoids().count(), 14);
     }
 
     /// Fails if two classes share a build or the extremes are too close to

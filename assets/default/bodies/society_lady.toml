@@ -1,0 +1,10 @@
+scale = 0.94
+girth = 0.88
+
+[lengths]
+head = 0.25
+hip_width = 0.1
+leg = 1.02046
+neck = 0.11
+shoulder = 0.21
+torso = 0.54

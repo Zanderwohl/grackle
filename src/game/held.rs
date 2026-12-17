@@ -509,6 +509,11 @@ pub(crate) fn place_the_weapon(
             continue;
         };
         weapon.0 = placed;
+        // Give the pistol and the magazine clearance over the singlet.
+        // The viewmodel has its own framing and reach calibration.
+        if held.class == Some(Class::Strongman) && held.weapon == Some(WeaponId::of("pistol")) {
+            weapon.0.translation += aim * Vec3::NEG_Z * 0.025;
+        }
     }
 }
 
@@ -720,41 +725,49 @@ pub(crate) fn grip_the_weapon(
         }
         // `commit_poses` says whether it changed.
         let pose = pose.bypass_change_detection();
-        let anatomy = skeleton.anatomy();
-        let arms = [0, 1].map(|hand| anatomy.hand(hand).map_or(Regions::NONE, |limb| limb.region));
-        // A clip's `Weight` on `Controller::Hold` lets go as a layer covering the arm would.
-        let holding = stack.map_or(1.0, |stack| {
-            crate::common::skeleton::play::controller_weight(stack, &clips, crate::common::skeleton::clip::Controller::Hold)
-        });
-        let grips = stack.map_or(Default::default(), |stack| grip_offsets(stack, &clips, skeleton));
-        let mut cover = arms.map(|arm| stack.map_or(0.0, |stack| stack.cover(arm, Layer::Weapon)).max(1.0 - holding));
-        // A one-handed weapon's free hand is held only as far as a clip takes it.
-        if held.hold.support_frame().is_none() {
-            cover[1] = cover[1].max(1.0 - grips.taken[1]);
-        }
-        if cover.iter().all(|cover| *cover >= 1.0) {
+        let root = Transform::from_translation(offset.map_or(Vec3::ZERO, |offset| offset.0));
+        grip_pose(skeleton, pose, &root, held, weapon, stack, &clips);
+    }
+}
+
+/// Resolve the same grip against a client-side torso turn.
+pub(crate) fn grip_pose(
+    skeleton: &Skeleton, pose: &mut Pose, root: &Transform, held: &HeldModel,
+    weapon: &WeaponInHand, stack: Option<&ClipStack>, clips: &Assets<Clip>,
+) {
+    let anatomy = skeleton.anatomy();
+    let arms = [0, 1].map(|hand| anatomy.hand(hand).map_or(Regions::NONE, |limb| limb.region));
+    // A clip's `Weight` on `Controller::Hold` lets go as a layer covering the arm would.
+    let holding = stack.map_or(1.0, |stack| {
+        crate::common::skeleton::play::controller_weight(stack, clips, crate::common::skeleton::clip::Controller::Hold)
+    });
+    let grips = stack.map_or(Default::default(), |stack| grip_offsets(stack, clips, skeleton));
+    let mut cover = arms.map(|arm| stack.map_or(0.0, |stack| stack.cover(arm, Layer::Weapon)).max(1.0 - holding));
+    // A one-handed weapon's free hand is held only as far as a clip takes it.
+    if held.hold.support_frame().is_none() {
+        cover[1] = cover[1].max(1.0 - grips.taken[1]);
+    }
+    if cover.iter().all(|cover| *cover >= 1.0) {
+        return;
+    }
+
+    let partly = |cover: f32| cover > 0.0 && cover < 1.0;
+    let clipped = cover.iter().any(|cover| partly(*cover)).then(|| {
+        let mut clipped = ScratchPose::take();
+        clipped.copy_from(pose);
+        clipped
+    });
+    grip_hands(skeleton, pose, root, &held.hold, &weapon.0, cover.map(|cover| cover < 1.0), grips);
+
+    let Some(clipped) = clipped else { return };
+    for (arm, cover) in arms.into_iter().zip(cover) {
+        if !partly(cover) {
             continue;
         }
-
-        let root = Transform::from_translation(offset.map_or(Vec3::ZERO, |offset| offset.0));
-        let partly = |cover: f32| cover > 0.0 && cover < 1.0;
-        let clipped = cover.iter().any(|cover| partly(*cover)).then(|| {
-            let mut clipped = ScratchPose::take();
-            clipped.copy_from(pose);
-            clipped
-        });
-        grip_hands(skeleton, pose, &root, &held.hold, &weapon.0, cover.map(|cover| cover < 1.0), grips);
-
-        let Some(clipped) = clipped else { continue };
-        for (arm, cover) in arms.into_iter().zip(cover) {
-            if !partly(cover) {
-                continue;
-            }
-            for index in 0..skeleton.bones().len() {
-                if anatomy.region_of(index) == arm {
-                    let gripped = skeleton.joint(pose, index);
-                    skeleton.set_joint(pose, index, gripped.slerp(skeleton.joint(&clipped, index), cover));
-                }
+        for index in 0..skeleton.bones().len() {
+            if anatomy.region_of(index) == arm {
+                let gripped = skeleton.joint(pose, index);
+                skeleton.set_joint(pose, index, gripped.slerp(skeleton.joint(&clipped, index), cover));
             }
         }
     }

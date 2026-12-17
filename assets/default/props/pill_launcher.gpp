@@ -2407,12 +2407,12 @@ ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.21
-to = [0.08, -0.28, -0.31]
+to = [0.02, -0.82, -0.2]
 ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
 at = 0.78
-to = [0.08, -0.28, -0.31]
+to = [0.02, -0.82, -0.2]
 ease = "smooth_step"
 
 [[animations.clips.reload.tracks.channel.turn.keys]]
@@ -2845,12 +2845,12 @@ ease = "smooth_step"
 
 [[animations.clips.reload_slot_2.tracks.channel.turn.keys]]
 at = 0.21
-to = [0.08, -0.28, -0.31]
+to = [0.02, -0.82, -0.2]
 ease = "smooth_step"
 
 [[animations.clips.reload_slot_2.tracks.channel.turn.keys]]
 at = 0.78
-to = [0.08, -0.28, -0.31]
+to = [0.02, -0.82, -0.2]
 ease = "smooth_step"
 
 [[animations.clips.reload_slot_2.tracks.channel.turn.keys]]
@@ -3064,12 +3064,12 @@ ease = "smooth_step"
 
 [[animations.clips.reload_slot_3.tracks.channel.turn.keys]]
 at = 0.21
-to = [0.08, -0.28, -0.31]
+to = [0.02, -0.82, -0.2]
 ease = "smooth_step"
 
 [[animations.clips.reload_slot_3.tracks.channel.turn.keys]]
 at = 0.78
-to = [0.08, -0.28, -0.31]
+to = [0.02, -0.82, -0.2]
 ease = "smooth_step"
 
 [[animations.clips.reload_slot_3.tracks.channel.turn.keys]]
@@ -3283,12 +3283,12 @@ ease = "smooth_step"
 
 [[animations.clips.reload_slot_4.tracks.channel.turn.keys]]
 at = 0.21
-to = [0.08, -0.28, -0.31]
+to = [0.02, -0.82, -0.2]
 ease = "smooth_step"
 
 [[animations.clips.reload_slot_4.tracks.channel.turn.keys]]
 at = 0.78
-to = [0.08, -0.28, -0.31]
+to = [0.02, -0.82, -0.2]
 ease = "smooth_step"
 
 [[animations.clips.reload_slot_4.tracks.channel.turn.keys]]

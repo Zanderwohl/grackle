@@ -336,7 +336,7 @@ pub(super) const CHESTNUT: usize = 25;
 pub(super) const VELVET: usize = 26;
 pub(super) const RUST: usize = 27;
 pub(super) const IVORY: usize = 28;
-const BLUE: usize = 29;
+pub(super) const BLUE: usize = 29;
 
 // Elliptical sections with shallow gathers, strongest near the hem and shoulder.
 fn gathered(rows: &[[f32; 5]], folds: f32) -> Mesh {
@@ -420,7 +420,7 @@ impl Outfit {
             let l = b.length;
             let kind = b.name.split('.').next().unwrap();
             match kind {
-                "hand" => add(IVORY, bone_mesh(b)),
+                "hand" => add(IVORY, crate::game::hands::relaxed(1, usize::from(b.name == "hand.l"))),
                 "clavicle" | "upper_arm" => {}
                 "thigh" | "shin" => {}
                 "foot" => {

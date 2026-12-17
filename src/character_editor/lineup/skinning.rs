@@ -84,6 +84,9 @@ type Palette = [Mat4; BONES.len()];
 
 pub(super) struct Skin {
     pub pieces: Vec<(usize, Handle<Mesh>)>,
+    // Runs of adjacent cloth vertices used by each material, in draw order.
+    runs: Vec<Vec<std::ops::Range<usize>>>,
+    caps: Option<Caps>,
     // Compute smooth normals once across all material boundaries.
     cloth: Mesh,
     vertices: Vec<Vertex>,
@@ -92,6 +95,95 @@ pub(super) struct Skin {
     joints: Joints,
     inverse_bind: Palette,
     last: Option<Palette>,
+}
+
+// The intact pattern is closed. Cancel opposing edges across all material
+// groups before splitting draws, so stripes and seams never become wounds.
+struct Caps {
+    rings: Vec<Vec<u32>>,
+    mesh: Handle<Mesh>,
+}
+
+impl Caps {
+    fn build(pattern: &Pattern, meshes: &mut Assets<Mesh>) -> Option<Self> {
+        let mut edges = std::collections::BTreeSet::new();
+        for tri in pattern.indices.chunks_exact(3) {
+            for i in 0..3 {
+                let (a, b) = (tri[i], tri[(i + 1) % 3]);
+                if !edges.remove(&(a, b)) {
+                    edges.insert((b, a));
+                }
+            }
+        }
+        if edges.is_empty() {
+            return None;
+        }
+        let mut rings = Vec::new();
+        // Split loops that touch at a vertex instead of spanning both with
+        // one fan. Each remaining vertex has equal in- and out-degree.
+        while let Some(&(start, _)) = edges.first() {
+            let mut path = vec![start];
+            while let Some(&v) = path.last() {
+                let Some(&edge) = edges.range((v, 0)..=(v, u32::MAX)).next() else {
+                    break;
+                };
+                edges.remove(&edge);
+                if let Some(i) = path.iter().position(|&p| p == edge.1) {
+                    rings.push(path[i..].to_vec());
+                    path.truncate(i + 1);
+                } else {
+                    path.push(edge.1);
+                }
+            }
+        }
+        let mut uv = Vec::new();
+        let mut indices = Vec::new();
+        for ring in &rings {
+            let center = uv.len() as u32;
+            uv.push([0.5, 0.5]);
+            for i in 0..ring.len() {
+                let (y, x) = (TAU * i as f32 / ring.len() as f32).sin_cos();
+                uv.push([0.5 + x, 0.5 + y]);
+                indices.extend([
+                    center,
+                    center + 1 + i as u32,
+                    center + 1 + ((i + 1) % ring.len()) as u32,
+                ]);
+            }
+        }
+        let mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0f32; 3]; uv.len()])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+        .with_inserted_indices(Indices::U32(indices));
+        Some(Self {
+            rings,
+            mesh: meshes.add(mesh),
+        })
+    }
+
+    fn pose(&self, positions: &[[f32; 3]], meshes: &mut Assets<Mesh>) {
+        let mut mesh = meshes.get_mut(&self.mesh).unwrap();
+        let Some(VertexAttributeValues::Float32x3(out)) =
+            mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+        else {
+            unreachable!()
+        };
+        let mut cursor = 0;
+        for ring in &self.rings {
+            let mut center = Vec3::ZERO;
+            for (i, &v) in ring.iter().enumerate() {
+                let p = positions[v as usize];
+                out[cursor + 1 + i] = p;
+                center += Vec3::from(p);
+            }
+            out[cursor] = (center / ring.len() as f32).to_array();
+            cursor += ring.len() + 1;
+        }
+        mesh.compute_area_weighted_normals();
+    }
 }
 
 fn matrix(b: &PosedBone) -> Mat4 {
@@ -104,28 +196,121 @@ pub(super) fn fit(
     body: Body,
     meshes: &mut Assets<Mesh>,
 ) -> Option<Skin> {
+    fit_piece(slot, rig, body, meshes, None)
+}
+
+pub(super) fn fit_piece(
+    slot: usize,
+    rig: &Skeleton,
+    body: Body,
+    meshes: &mut Assets<Mesh>,
+    corpse: Option<&crate::game::ragdoll::Ragdoll>,
+) -> Option<Skin> {
     let mut joints = [0; BONES.len()];
     for (j, name) in joints.iter_mut().zip(BONES) {
         *j = rig.index_of(name)?;
     }
+    if corpse.is_some_and(|r| r.hat_only || !joints.iter().any(|&i| r.keeps(i))) {
+        return None;
+    }
     let rest = rig.posed_bones(&Pose::rest(), &Transform::IDENTITY);
-    let pattern = cut(slot, rig, body, joints);
+    let mut pattern = cut(slot, rig, body, joints);
+    // Assign each triangle once, using the largest total influence at its corners.
+    // Removing a joint must also remove its pull on surviving seam vertices.
+    if let Some(r) = corpse.filter(|r| r.bones_kept() < rig.bones().len()) {
+        let kept = joints.map(|i| r.keeps(i));
+        let mut indices = Vec::new();
+        let mut colors = Vec::new();
+        for (&color, tri) in pattern.colors.iter().zip(pattern.indices.chunks_exact(3)) {
+            let mut scores = [0f32; BONES.len()];
+            for &i in tri {
+                let v = &pattern.vertices[i as usize];
+                scores[v.joints[0]] += 1. - v.weight;
+                scores[v.joints[1]] += v.weight;
+            }
+            let owner = (0..scores.len())
+                .max_by(|&a, &b| scores[a].total_cmp(&scores[b]))
+                .unwrap();
+            if kept[owner] {
+                indices.extend_from_slice(tri);
+                colors.push(color);
+            }
+        }
+        let fallback = kept.iter().position(|&k| k).unwrap_or(0);
+        for v in &mut pattern.vertices {
+            let [a, b] = v.joints;
+            if !kept[a] || !kept[b] {
+                v.joints = [if kept[a] {
+                    a
+                } else if kept[b] {
+                    b
+                } else {
+                    fallback
+                }; 2];
+            }
+        }
+        pattern.indices = indices;
+        pattern.colors = colors;
+    }
+    let caps = if corpse.is_some_and(|r| r.bones_kept() < rig.bones().len()) {
+        Caps::build(&pattern, meshes)
+    } else {
+        None
+    };
     let cloth = pattern.mesh();
     let mut groups = std::collections::BTreeMap::<usize, Vec<u32>>::new();
     assert_eq!(pattern.colors.len() * 3, pattern.indices.len());
     for (color, tri) in pattern.colors.iter().zip(pattern.indices.chunks_exact(3)) {
         groups.entry(*color).or_default().extend_from_slice(tri);
     }
-    let pieces = groups
-        .into_iter()
-        .map(|(color, indices)| {
-            (
-                color,
-                meshes.add(cloth.clone().with_inserted_indices(Indices::U32(indices))),
-            )
-        })
-        .collect();
+    // Retain the shared topology for normals, but only upload vertices
+    // referenced by each material. Adjacent rows are cheap to copy together.
+    let mut pieces = Vec::new();
+    let mut runs = Vec::new();
+    for (color, mut indices) in groups {
+        let mut map = vec![u32::MAX; pattern.vertices.len()];
+        for &i in &indices {
+            map[i as usize] = 0;
+        }
+        let mut count = 0;
+        let mut spans: Vec<std::ops::Range<usize>> = Vec::new();
+        for (i, dst) in map.iter_mut().enumerate() {
+            if *dst == u32::MAX {
+                continue;
+            }
+            *dst = count;
+            count += 1;
+            if let Some(last) = spans.last_mut()
+                && last.end == i
+            {
+                last.end += 1;
+            } else {
+                spans.push(i..i + 1);
+            }
+        }
+        for i in &mut indices {
+            *i = map[*i as usize];
+        }
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.; 2]; count as usize])
+        .with_inserted_indices(Indices::U32(indices));
+        for attr in [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_NORMAL] {
+            let src = cloth.attribute(attr).unwrap().as_float3().unwrap();
+            let mut values = Vec::with_capacity(count as usize);
+            for span in &spans {
+                values.extend_from_slice(&src[span.clone()]);
+            }
+            mesh.insert_attribute(attr, values);
+        }
+        pieces.push((color, meshes.add(mesh)));
+        runs.push(spans);
+    }
     Some(Skin {
+        runs,
+        caps,
         pieces,
         cloth,
         slot,
@@ -138,6 +323,10 @@ pub(super) fn fit(
 }
 
 impl Skin {
+    pub fn cap_mesh(&self) -> Option<&Handle<Mesh>> {
+        self.caps.as_ref().map(|c| &c.mesh)
+    }
+
     pub fn refit(&mut self, rig: &Skeleton, body: Body) {
         let pattern = cut(self.slot, rig, body, self.joints);
         assert_eq!(pattern.vertices.len(), self.vertices.len());
@@ -165,11 +354,23 @@ impl Skin {
             unreachable!()
         };
         for (p, v) in positions.iter_mut().zip(&self.vertices) {
-            let [a, b] = v.joints.map(|j| transforms[j].transform_point3(v.point));
-            *p = a.lerp(b, v.weight).to_array();
+            let [a, b] = v.joints;
+            let point = if a == b || v.weight == 0. {
+                transforms[a].transform_point3(v.point)
+            } else if v.weight == 1. {
+                transforms[b].transform_point3(v.point)
+            } else {
+                transforms[a]
+                    .transform_point3(v.point)
+                    .lerp(transforms[b].transform_point3(v.point), v.weight)
+            };
+            *p = point.to_array();
+        }
+        if let Some(caps) = &self.caps {
+            caps.pose(positions, meshes);
         }
         self.cloth.compute_area_weighted_normals();
-        for (_, handle) in &self.pieces {
+        for ((_, handle), spans) in self.pieces.iter().zip(&self.runs) {
             let mut mesh = meshes.get_mut(handle).unwrap();
             for attr in [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_NORMAL] {
                 let Some(VertexAttributeValues::Float32x3(src)) = self.cloth.attribute(attr) else {
@@ -178,7 +379,12 @@ impl Skin {
                 let Some(VertexAttributeValues::Float32x3(dst)) = mesh.attribute_mut(attr) else {
                     unreachable!()
                 };
-                dst.copy_from_slice(src);
+                let mut rest = dst.as_mut_slice();
+                for span in spans {
+                    let (chunk, tail) = rest.split_at_mut(span.len());
+                    chunk.copy_from_slice(&src[span.clone()]);
+                    rest = tail;
+                }
             }
         }
         true
@@ -725,13 +931,17 @@ fn skinned_garments_stay_closed_through_refits_and_motion() {
                             panic!()
                         };
                         assert!(values.iter().flatten().all(|v| v.is_finite()));
-                        for (_, handle) in &skin.pieces {
+                        for ((_, handle), spans) in skin.pieces.iter().zip(&skin.runs) {
                             let Some(VertexAttributeValues::Float32x3(rendered)) =
                                 meshes.get(handle).unwrap().attribute(attr)
                             else {
                                 panic!()
                             };
-                            assert_eq!(rendered, values);
+                            assert!(
+                                rendered
+                                    .iter()
+                                    .eq(spans.iter().flat_map(|span| &values[span.clone()]))
+                            );
                         }
                     }
                 }
@@ -786,5 +996,89 @@ fn puffed_sleeves_keep_their_span_when_the_elbows_bend() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn gib_caps_close_every_cut_and_follow_the_rim() {
+    use crate::game::ragdoll::{BlownApart, Ragdoll};
+    let builds = ClassBuilds::shipped();
+    for (slot, class) in [
+        (0, Class::Cowboy),
+        (1, Class::SocietyLady),
+        (3, Class::Strongman),
+    ] {
+        let rig = builds.rig_for(class);
+        let mut meshes = Assets::default();
+        let root = Transform::IDENTITY;
+        let rest = Pose::rest();
+        let bones = rig.posed_bones(&rest, &root);
+        let mut sealed = 0;
+        for how in [
+            BlownApart::Torso,
+            BlownApart::Nearest(bones[0].head),
+            BlownApart::Head,
+        ] {
+            for piece in Ragdoll::torn(&rig, &rest, &root, Vec3::ZERO, how) {
+                let Some(mut skin) =
+                    fit_piece(slot, &rig, Body::PRESETS[slot], &mut meshes, Some(&piece))
+                else {
+                    continue;
+                };
+                if matches!(how, BlownApart::Head) {
+                    assert!(skin.cap_mesh().is_none());
+                }
+                let Some(Indices::U32(indices)) = skin.cloth.indices() else {
+                    panic!()
+                };
+                let mut open = std::collections::HashSet::new();
+                for t in indices.chunks_exact(3) {
+                    for i in 0..3 {
+                        let (a, b) = (t[i], t[(i + 1) % 3]);
+                        if !open.remove(&(b, a)) {
+                            open.insert((a, b));
+                        }
+                    }
+                }
+                let Some(caps) = &skin.caps else {
+                    assert!(open.is_empty());
+                    continue;
+                };
+                for ring in &caps.rings {
+                    assert!(ring.len() >= 3);
+                    for i in 0..ring.len() {
+                        assert!(open.remove(&(ring[(i + 1) % ring.len()], ring[i])));
+                    }
+                }
+                assert!(open.is_empty());
+                sealed += 1;
+                for angle in [0., 1.3] {
+                    let turned = Transform::from_rotation(Quat::from_rotation_z(angle));
+                    skin.pose(&rig.posed_bones(&rest, &turned), &mut meshes);
+                    let caps = skin.caps.as_ref().unwrap();
+                    let mesh = meshes.get(&caps.mesh).unwrap();
+                    let Some(VertexAttributeValues::Float32x3(points)) =
+                        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+                    else {
+                        panic!()
+                    };
+                    let Some(VertexAttributeValues::Float32x3(source)) =
+                        skin.cloth.attribute(Mesh::ATTRIBUTE_POSITION)
+                    else {
+                        panic!()
+                    };
+                    let mut cursor = 0;
+                    for ring in &caps.rings {
+                        cursor += 1;
+                        for &i in ring {
+                            assert_eq!(points[cursor], source[i as usize]);
+                            cursor += 1;
+                        }
+                    }
+                    assert_eq!(cursor, points.len());
+                }
+            }
+        }
+        assert!(sealed > 0, "{class:?} lacks caps");
     }
 }

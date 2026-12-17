@@ -10,6 +10,7 @@ mod studies;
 mod eyes;
 mod heads;
 mod lineup;
+pub(crate) use lineup::cast;
 pub mod bones;
 pub mod constraints;
 pub mod model;

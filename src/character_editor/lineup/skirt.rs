@@ -37,11 +37,33 @@ impl Shoes {
         }
         Self(corners)
     }
-    fn posed(&self, bones: &[PosedBone]) -> Vec<[f32; 3]> {
+    fn posed(&self, bones: &[PosedBone]) -> impl Iterator<Item = [f32; 3]> {
         self.0
             .iter()
             .map(|&(i, p)| (bones[i].head + bones[i].rotation * p).to_array())
-            .collect()
+    }
+}
+
+// The live cast has fixed proportions. Only these bones can move the
+// drawers or shoes, so a change of aim alone needs no new skirt meshes.
+#[derive(Default)]
+pub(super) struct Drape {
+    last: Option<([(Vec3, Quat); 7], bool)>,
+}
+
+impl Drape {
+    pub fn changed(&mut self, rig: &Skeleton, bones: &[PosedBone], airborne: bool) -> bool {
+        let joints = [
+            "pelvis", "thigh.l", "thigh.r", "shin.l", "shin.r", "foot.l", "foot.r",
+        ]
+        .map(|name| {
+            rig.index_of(name)
+                .map_or((Vec3::ZERO, Quat::IDENTITY), |i| {
+                    (bones[i].head, bones[i].rotation)
+                })
+        });
+        let key = (joints, airborne);
+        self.last.replace(key) != Some(key)
     }
 }
 
@@ -50,6 +72,7 @@ pub(super) struct Piece {
     pub color: usize,
     pub mesh: Handle<Mesh>,
     // Angle around the body, distance down the skirt, distance off the fabric.
+    shell: Option<(usize, usize)>,
     coords: Vec<[f32; 3]>,
 }
 
@@ -61,6 +84,7 @@ fn piece(inner: bool, color: usize, mesh: Mesh, meshes: &mut Assets<Mesh>) -> Pi
     Piece {
         inner,
         color,
+        shell: None,
         coords: coords.clone(),
         mesh: meshes.add(mesh),
     }
@@ -96,11 +120,20 @@ fn shell(start: usize, end: usize) -> Mesh {
 }
 
 pub(super) fn build(meshes: &mut Assets<Mesh>) -> Vec<Piece> {
-    let mut pieces = vec![
-        piece(false, CHESTNUT, shell(0, STEPS), meshes),
-        piece(true, IVORY, shell(0, TRIM), meshes),
-        piece(true, LINEN, shell(TRIM, PETTICOAT), meshes),
-    ];
+    let mut pieces: Vec<_> = [
+        (false, CHESTNUT, 0, STEPS),
+        (true, IVORY, 0, TRIM),
+        (true, LINEN, TRIM, PETTICOAT),
+    ]
+    .into_iter()
+    .map(|(inner, color, start, end)| Piece {
+        inner,
+        color,
+        shell: Some((start, end)),
+        coords: Vec::new(),
+        mesh: meshes.add(shell(start, end)),
+    })
+    .collect();
     // Reuse the bodice checks. Map their flat coordinates to angles on
     // the same folds as the dress, including when a knee pushes forward.
     let rows: Vec<_> = (0..=STEPS)
@@ -129,34 +162,6 @@ struct Ring {
     front: f32,
     back: f32,
     bunch: f32,
-    sway: f32,
-}
-
-impl Ring {
-    fn point(self, angle: f32, t: f32, offset: f32, inner: bool) -> Vec3 {
-        let (s, c) = angle.sin_cos();
-        let gathers = 0.032 * (12. * angle).cos();
-        let ruffle = if inner {
-            ((t - 0.77) * 9.).clamp(0., 1.)
-        } else {
-            0.
-        };
-        let inset = if inner { 0.016 + 0.023 * t } else { 0. };
-        // Wind compresses the lower rows into uneven horizontal folds.
-        // The two layers share the folds so the lining stays inside.
-        let phase = TAU * 6.5 * t + 1.2 * (3. * angle + self.sway).sin() + 0.6 * (7. * angle).cos();
-        let rim = self.bunch * (0.035 * phase.sin() + 0.012 * (9. * angle + phase).cos());
-        let lift = self.bunch
-            * (0.034 * (3. * angle + self.sway).sin()
-                + 0.021 * (7. * angle).cos()
-                + 0.036 * s * self.sway);
-        let radius = offset - inset + gathers * t + ruffle * 0.014 * (18. * angle).cos() + rim;
-        Vec3::new(
-            s * (self.width + radius),
-            self.y + lift + ruffle * 0.009 * (angle * 18.).sin(),
-            (self.back - self.front) * 0.5 + c * ((self.back + self.front) * 0.5 + radius),
-        )
-    }
 }
 
 pub(super) fn pose(
@@ -174,7 +179,15 @@ pub(super) fn pose(
     let r = body.shape(1, rig, &rig.bones()[i]).unwrap().rings;
     let origin = hip.head.lerp(hip.tail, 0.93);
     let tilt = hip.rotation * rig.bones()[i].rest.inverse();
-    let shoes = shoes.posed(bones);
+    // Reuse squared lateral distances across all 37 ring fits.
+    let mut clearance = Vec::with_capacity(shoes.0.len() + points.len());
+    clearance.extend(shoes.posed(bones));
+    clearance.extend_from_slice(points);
+    for p in &mut clearance {
+        let x = p[0] - origin.x;
+        p[0] = 0.64 * x * x;
+        p[2] -= origin.z;
+    }
     let ankle = ["shin.l", "shin.r"].map(|name| bones[rig.index_of(name).unwrap()].tail);
     let stride = (ankle[0].z - ankle[1].z).abs();
     let bottom = (ankle[0].y.min(ankle[1].y) - 0.048).max(0.045) + 0.045 * stride;
@@ -200,22 +213,20 @@ pub(super) fn pose(
         let mut back = d + 0.061 * hip_mix;
         // Spread each leg's displacement over neighboring rows. Leave
         // the upper edge fitted, and let the lower fabric hang past a knee.
-        for &[x, py, z] in points.iter().chain(&shoes) {
-            let gap = (py - y).abs();
-            if gap > 0.35 {
-                continue;
+        let ease = 0.048 + t * 0.076 + bunch * 0.052;
+        for &[lateral, py, z] in &clearance {
+            let gap = py - y;
+            if gap.abs() <= 0.35 {
+                let allowance = ease + lateral / w - gap * gap * 3.8;
+                front = front.max(allowance - z);
+                back = back.max(allowance + z);
             }
-            let allowance = 0.048 + t * 0.076 + bunch * 0.052 + 0.64 * (x - origin.x).powi(2) / w
-                - gap * gap * 3.8;
-            front = front.max(origin.z - z + allowance);
-            back = back.max(z - origin.z + allowance);
         }
         let fit = (t * 10.).min(1.);
         rings[j] = Ring {
             y,
             width: w,
             bunch,
-            sway,
             front: d0 + (front - d0) * fit,
             back: d0 + (back - d0) * fit,
         };
@@ -233,6 +244,43 @@ pub(super) fn pose(
             rings[j].back = (a.back + 2. * b.back + c.back) * 0.25;
         }
     }
+    // Evaluate the shared folds once per angular sample. The lining,
+    // petticoat and plaid all follow this same grid.
+    let mut grid = [[Vec3::ZERO; N]; STEPS + 1];
+    let mut radial = [Vec3::ZERO; N];
+    let mut trim = [Vec3::ZERO; N];
+    for i in 0..N {
+        let angle = TAU * i as f32 / N as f32;
+        let (s, c) = angle.sin_cos();
+        radial[i] = Vec3::new(s, 0., c);
+        let (sy, cr) = (18. * angle).sin_cos();
+        trim[i] = radial[i] * (0.014 * cr) + Vec3::Y * (0.009 * sy);
+        let gathers = 0.032 * (12. * angle).cos();
+        let wave = (3. * angle + sway).sin();
+        let ripple = (7. * angle).cos();
+        let lift = 0.034 * wave + 0.021 * ripple + 0.036 * s * sway;
+        for (j, r) in rings.iter().enumerate() {
+            let t = j as f32 / STEPS as f32;
+            let mut radius = gathers * t;
+            if r.bunch > 0. {
+                let phase = TAU * 6.5 * t + 1.2 * wave + 0.6 * ripple;
+                radius += r.bunch * (0.035 * phase.sin() + 0.012 * (9. * angle + phase).cos());
+            }
+            grid[j][i] = Vec3::new(
+                s * (r.width + radius),
+                r.y + r.bunch * lift,
+                (r.back - r.front) * 0.5 + c * ((r.back + r.front) * 0.5 + radius),
+            );
+        }
+    }
+    let anchor = |v: Vec3, t: f32| {
+        if t >= 0.25 {
+            return Vec3::new(origin.x + v.x, v.y, origin.z + v.z);
+        }
+        let local = v - Vec3::Y * origin.y;
+        let anchored = tilt * (local - Vec3::Z * r[4][3]);
+        origin + anchored.lerp(local, t * 4.)
+    };
     for p in pieces {
         let mut mesh = meshes.get_mut(&p.mesh).unwrap();
         let Some(VertexAttributeValues::Float32x3(out)) =
@@ -240,24 +288,37 @@ pub(super) fn pose(
         else {
             unreachable!()
         };
-        for (dst, &[a, t, lift]) in out.iter_mut().zip(&p.coords) {
-            let f = t * STEPS as f32;
-            let k = (f as usize).min(STEPS - 1);
-            // The insert follows the same angular facets as the underlying
-            // cloth, including where folds are narrower than a check.
-            let sample = |j: usize| {
-                let at = |angle| rings[j].point(angle, j as f32 / STEPS as f32, lift, p.inner);
-                if lift <= 0. {
-                    return at(a);
+        if let Some((start, end)) = p.shell {
+            // Each shell visits each ring twice, first outside then inside.
+            let rows = (start..=end)
+                .map(|j| (j, 0.))
+                .chain((start..=end).rev().map(|j| (j, -0.004)));
+            for (row, (j, offset)) in out.chunks_exact_mut(N).zip(rows) {
+                let t = j as f32 / STEPS as f32;
+                let inset = if p.inner { 0.016 + 0.023 * t } else { 0. };
+                let ruffle = if p.inner {
+                    ((t - 0.77) * 9.).clamp(0., 1.)
+                } else {
+                    0.
+                };
+                for i in 0..N {
+                    let v = grid[j][i] + radial[i] * (offset - inset) + trim[i] * ruffle;
+                    row[i] = anchor(v, t).to_array();
                 }
+            }
+        } else {
+            for (dst, &[a, t, lift]) in out.iter_mut().zip(&p.coords) {
+                let f = t * STEPS as f32;
+                let k = (f as usize).min(STEPS - 1);
                 let u = a * N as f32 / TAU;
-                let step = TAU / N as f32;
-                at(u.floor() * step).lerp(at((u.floor() + 1.) * step), u.fract())
-            };
-            let v = sample(k).lerp(sample(k + 1), f - k as f32);
-            let local = v - Vec3::Y * origin.y;
-            let anchored = tilt * (local - Vec3::Z * r[4][3]);
-            *dst = (origin + anchored.lerp(local, (t * 4.).min(1.))).to_array();
+                let i = u.floor() as usize % N;
+                let next = (i + 1) % N;
+                let sample = |j: usize| {
+                    (grid[j][i] + radial[i] * lift)
+                        .lerp(grid[j][next] + radial[next] * lift, u.fract())
+                };
+                *dst = anchor(sample(k).lerp(sample(k + 1), f - k as f32), t).to_array();
+            }
         }
         mesh.compute_area_weighted_normals();
     }
@@ -320,11 +381,14 @@ fn hems_stay_open_and_nested_in_motion() {
                 // against the resulting cross section by counting crossings.
                 let top = outer[0][1];
                 let bottom = outer[STEPS * N][1];
-                for [x, y, z] in shoes.posed(&bones).into_iter().chain(
-                    drawers.leg_positions().iter().copied().filter(|p| {
-                        p[1] > top - 0.20 && p[2] > bones[rig.index_of("pelvis").unwrap()].head.z
-                    }),
-                ) {
+                for [x, y, z] in
+                    shoes
+                        .posed(&bones)
+                        .chain(drawers.leg_positions().iter().copied().filter(|p| {
+                            p[1] > top - 0.20
+                                && p[2] > bones[rig.index_of("pelvis").unwrap()].head.z
+                        }))
+                {
                     if y < bottom || y > top - 0.015 {
                         continue;
                     }
@@ -374,4 +438,102 @@ fn hems_stay_open_and_nested_in_motion() {
             }
         }
     }
+}
+
+#[test]
+#[ignore = "manual CPU timing for a full match"]
+fn full_match_pose_cost() {
+    use std::time::Instant;
+    let builds = ClassBuilds::shipped();
+    let mut meshes = Assets::<Mesh>::default();
+    let mut actors = Vec::new();
+    let mut vertices = 0;
+    for slot in [0, 1, 3].into_iter().cycle().take(24) {
+        let rig = lineup_rig(&builds, STAND_INS[slot]);
+        let body = Body::PRESETS[slot];
+        let skin = skinning::fit(slot, &rig, body, &mut meshes).unwrap();
+        let (pieces, shoes) = if slot == 1 {
+            (
+                build(&mut meshes),
+                Shoes::from_outfit(&rig, &costumes::Outfit::fit(slot, &rig, body)),
+            )
+        } else {
+            (vec![], Shoes::default())
+        };
+        for h in skin
+            .pieces
+            .iter()
+            .map(|(_, h)| h)
+            .chain(pieces.iter().map(|p| &p.mesh))
+        {
+            vertices += meshes.get(h).unwrap().count_vertices();
+        }
+        actors.push((rig, skin, pieces, shoes));
+    }
+    let mut samples = vec![];
+    for frame in 0..33 {
+        let start = Instant::now();
+        let mut costs = [0.; 3];
+        for (i, (rig, skin, pieces, shoes)) in actors.iter_mut().enumerate() {
+            let t = Instant::now();
+            let stride = ((frame + i) % 32) as f32 / 32.;
+            let inputs = PoseInputs {
+                stride,
+                seconds: stride * AIRBORNE_PERIOD,
+                travel: Vec2::Y,
+                speed: 6.,
+                ..default()
+            };
+            let p = ducked_pose(
+                rig,
+                AnimationState::RunForward,
+                &inputs,
+                &Transform::IDENTITY,
+                None,
+                None,
+            );
+            let bones = rig.posed_bones(&p, &Transform::IDENTITY);
+            costs[0] += t.elapsed().as_secs_f64();
+            let t = Instant::now();
+            assert!(skin.pose(&bones, &mut meshes));
+            costs[1] += t.elapsed().as_secs_f64();
+            if !pieces.is_empty() {
+                let t = Instant::now();
+                pose(
+                    pieces,
+                    rig,
+                    Body::PRESETS[1],
+                    &bones,
+                    skin.leg_positions(),
+                    shoes,
+                    false,
+                    &mut meshes,
+                );
+                costs[2] += t.elapsed().as_secs_f64();
+            }
+        }
+        if frame > 0 {
+            samples.push((start.elapsed(), costs));
+        }
+    }
+    samples.sort_by_key(|v| v.0);
+    let (total, parts) = samples[16];
+    eprintln!(
+        "24 runners {vertices} dynamic vertices median {total:?} pose/skin/skirt ms {:?}",
+        parts.map(|s| s * 1000.)
+    );
+}
+
+#[test]
+fn the_skirt_ignores_arm_motion_but_tracks_feet_and_falling() {
+    let rig = lineup_rig(&ClassBuilds::shipped(), STAND_INS[1]);
+    let mut bones = rig.posed_bones(&Pose::rest(), &Transform::IDENTITY);
+    let mut drape = Drape::default();
+    assert!(drape.changed(&rig, &bones, false));
+    bones[rig.index_of("forearm.l").unwrap()].rotation = Quat::from_rotation_x(0.7);
+    assert!(!drape.changed(&rig, &bones, false));
+    bones[rig.index_of("foot.l").unwrap()].rotation = Quat::from_rotation_x(0.7);
+    assert!(drape.changed(&rig, &bones, false));
+    assert!(drape.changed(&rig, &bones, true));
+    assert!(!drape.changed(&rig, &bones, true));
 }

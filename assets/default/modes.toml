@@ -17,7 +17,7 @@
 
 [arena]
 teams = false
-classes = ["mercenary", "scout", "raptor"]
+classes = ["cowboy", "society_lady", "strongman", "raptor"]
 loadout = ["pistol", "stop_sign"]
 frag_limit = 20
 self_damage = 0.5

@@ -1221,10 +1221,10 @@ carry_rotation = [
 
 [viewmodel]
 across = [
-    0.58,
-    -0.58,
+    0.402,
+    -0.52,
 ]
-depth = 0.45
+depth = 0.52
 rotation = [
     0.0,
     0.0,

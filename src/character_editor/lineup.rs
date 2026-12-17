@@ -1,4 +1,5 @@
 //! Cast studies. Reuse the View texture while both editing panes are inactive.
+pub(crate) mod cast;
 mod costumes;
 pub(super) mod illustrated;
 mod skinning;
@@ -548,7 +549,9 @@ impl Scene {
                 let name = rig.bones()[i].name;
                 let face =
                     slot < 4 && (matches!(name, "head" | "neck") || name.starts_with("hand."));
-                let mesh = if slot < 4 && name == "pelvis" {
+                let mesh = if matches!(slot, 0 | 1 | 3) && name.starts_with("hand.") {
+                    crate::game::hands::relaxed(slot, usize::from(name == "hand.l"))
+                } else if slot < 4 && name == "pelvis" {
                     let b = &rig.bones()[i];
                     Body::PRESETS[slot]
                         .shape(slot, rig, b)

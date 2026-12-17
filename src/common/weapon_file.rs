@@ -542,6 +542,9 @@ mod tests {
             Class::SHIPPED.into_iter().filter(|class| catalog.loadout(*class).and_then(|loadout| loadout.health).is_none()).collect();
         assert!(missing.is_empty(), "{missing:?} state no health in loadouts.toml");
         assert_eq!(catalog.health_of(Class::Heavy), 300);
+        for (class, source) in [(Class::Cowboy, Class::Soldier), (Class::SocietyLady, Class::Scout), (Class::Strongman, Class::Heavy)] {
+            assert_eq!(catalog.health_of(class), catalog.health_of(source));
+        }
     }
 
     /// Fails when a `WeaponAction` variant with behavior is carried by nothing

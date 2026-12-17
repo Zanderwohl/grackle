@@ -1699,8 +1699,8 @@ ease = "smoother_step"
 at = 0.2
 to = [
     "free",
-    -0.12,
-    0.08,
+    0.028,
+    -0.065,
 ]
 ease = "linear"
 
@@ -1708,8 +1708,8 @@ ease = "linear"
 at = 0.58
 to = [
     "free",
-    -0.12,
-    0.08,
+    0.028,
+    -0.065,
 ]
 ease = "cubic_out"
 
@@ -1717,8 +1717,8 @@ ease = "cubic_out"
 at = 0.62
 to = [
     "free",
-    -0.09,
-    0.08,
+    0.058,
+    -0.065,
 ]
 ease = "smoother_step"
 
@@ -1726,8 +1726,8 @@ ease = "smoother_step"
 at = 0.7
 to = [
     "free",
-    -0.12,
-    0.08,
+    0.028,
+    -0.065,
 ]
 ease = "smoother_step"
 

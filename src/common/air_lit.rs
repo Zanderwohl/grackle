@@ -27,7 +27,7 @@ pub struct AirLit {
     #[uniform(100)]
     pub sun: Vec4,
     /// `x` is the [`CameraFilter::code`](crate::common::camera_filter::CameraFilter::code) in
-    /// force for the play view; the rest is padding.
+    /// force for the play view. A nonzero y enables illustrated skin lighting.
     #[uniform(101)]
     pub filter: UVec4,
     /// `x` is repeats per meter of the mesh's own space, 0 leaving the textures below unread; `y`
@@ -183,6 +183,7 @@ impl Plugin for AirLitPlugin {
         // It loads at once, and an app with no renderer has no shaders to load into.
         if app.world().contains_resource::<Assets<Shader>>() {
             load_shader_library!(app, "varied.wesl");
+            load_shader_library!(app, "skin.wesl");
         }
         embedded_asset!(app, "air_lit.wesl");
         app.add_plugins(MaterialPlugin::<LitMaterial>::default());

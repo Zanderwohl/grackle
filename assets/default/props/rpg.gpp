@@ -2243,18 +2243,18 @@ ease = "smoother_step"
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.22
 to = [
-    0.2,
-    -0.15,
-    0.55,
+    0.06,
+    0.044,
+    -0.06,
 ]
 ease = "linear"
 
 [[animations.clips.reload.tracks.channel.keys]]
 at = 0.78
 to = [
-    0.2,
-    -0.15,
-    0.55,
+    0.06,
+    0.044,
+    -0.06,
 ]
 ease = "smoother_step"
 

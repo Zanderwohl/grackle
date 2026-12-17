@@ -364,7 +364,7 @@ const HEAD_PITCH_DOWN: f32 = -70.0 * std::f32::consts::PI / 180.0;
 /// How far the head actually turns for a given look direction.
 ///
 /// The one place `Player.pitch` is narrowed, so the aim stays the truth.
-fn head_pitch(look: f32) -> f32 {
+pub(crate) fn head_pitch(look: f32) -> f32 {
     look.clamp(HEAD_PITCH_DOWN, HEAD_PITCH_UP)
 }
 
