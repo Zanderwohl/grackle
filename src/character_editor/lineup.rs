@@ -1,6 +1,8 @@
 //! Cast studies. Reuse the View texture while both editing panes are inactive.
 mod costumes;
 pub(super) mod illustrated;
+mod skinning;
+mod skirt;
 use super::eyes::{Look, PIECES, Piece};
 use super::heads::{self, Geometry, STUDIES, Study};
 use super::*;
@@ -71,6 +73,8 @@ pub(super) struct Lineup {
     loaded: bool,
     body: bool,
     wardrobe: bool,
+    skirt: bool,
+    petticoat: bool,
     bodies: [Draft<Body>; 4],
     drafts: [Draft<Study>; STUDIES.len()],
     dragging: Option<usize>,
@@ -99,6 +103,8 @@ impl Default for Lineup {
             loaded: false,
             body: false,
             wardrobe: true,
+            skirt: true,
+            petticoat: true,
             bodies: Body::PRESETS.map(Draft::new),
             drafts: STUDIES.map(Draft::new),
             dragging: None,
@@ -159,6 +165,13 @@ impl Lineup {
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut self.hats, get!("character_editor.lineup.hats"));
             ui.checkbox(&mut self.wardrobe, get!("character_editor.lineup.wardrobe"));
+            if self.wardrobe && self.visible[1] {
+                ui.checkbox(&mut self.skirt, get!("character_editor.lineup.skirt"));
+                ui.checkbox(
+                    &mut self.petticoat,
+                    get!("character_editor.lineup.petticoat"),
+                );
+            }
             ui.toggle_value(
                 &mut self.sculpt,
                 get!("character_editor.lineup.heads_sculpt"),
@@ -357,6 +370,9 @@ struct Section {
 }
 
 struct Scene {
+    skirts: Vec<skirt::Piece>,
+    shoes: skirt::Shoes,
+    skins: [Option<skinning::Skin>; 4],
     sections: Vec<Section>,
     dressed: [Vec<bool>; 4],
     outfit_body: [Body; 4],
@@ -375,6 +391,8 @@ struct Scene {
 }
 
 enum Part {
+    Skinned,
+    Skirt(bool),
     Eye(usize, f32, Piece),
     Hair(usize),
     Bone(usize),
@@ -600,8 +618,12 @@ impl Scene {
         }
         let outfit_body = Body::PRESETS;
         let mut outfit_entities: [Vec<Entity>; 4] = default();
+        let mut shoes = skirt::Shoes::default();
         let dressed = std::array::from_fn(|slot| {
             let outfit = costumes::Outfit::fit(slot, &rigs[slot], outfit_body[slot]);
+            if slot == 1 {
+                shoes = skirt::Shoes::from_outfit(&rigs[slot], &outfit);
+            }
             for (i, color, mesh) in outfit.pieces {
                 let id = add(
                     slot,
@@ -613,6 +635,24 @@ impl Scene {
             }
             outfit.covered
         });
+        let skins = std::array::from_fn(|slot| {
+            if !matches!(slot, 0 | 1 | 3) {
+                return None;
+            }
+            let skin = skinning::fit(slot, &rigs[slot], outfit_body[slot], meshes)?;
+            for (color, mesh) in &skin.pieces {
+                add(slot, Part::Skinned, mesh.clone(), *color);
+            }
+            Some(skin)
+        });
+        let skirts = if skins[1].is_some() {
+            skirt::build(meshes)
+        } else {
+            vec![]
+        };
+        for piece in &skirts {
+            add(1, Part::Skirt(piece.inner), piece.mesh.clone(), piece.color);
+        }
         // Temporary costume masses follow the posed bones. They never enter a class build.
         {
             let (slot, brim, crown, height) = (2, 0.2, 0.145, 0.26);
@@ -688,6 +728,9 @@ impl Scene {
             camera,
             shadow_light: None,
             sections,
+            skins,
+            skirts,
+            shoes,
             dressed,
             outfit_body,
             outfit_entities,
@@ -798,6 +841,9 @@ pub(super) fn draw(
             // A changed Mesh3d also refreshes its separate outline in Illustrated.
             for (&id, (_, _, mesh)) in entities.iter().zip(outfit.pieces) {
                 commands.entity(id).insert(Mesh3d(meshes.add(mesh)));
+            }
+            if let Some(skin) = &mut scene.skins[slot] {
+                skin.refit(&scene.rigs[slot], fit);
             }
             scene.outfit_body[slot] = fit;
         }
@@ -957,6 +1003,25 @@ pub(super) fn draw(
             rig.posed_bones(&pose, &Transform::IDENTITY)
         })
         .collect();
+    for (slot, skin) in scene.skins.iter_mut().enumerate() {
+        if l.visible[slot]
+            && l.wardrobe
+            && let Some(skin) = skin
+        {
+            if skin.pose(&bones[slot], &mut meshes) && slot == 1 {
+                skirt::pose(
+                    &scene.skirts,
+                    &scene.rigs[1],
+                    scene.outfit_body[1],
+                    &bones[1],
+                    skin.positions(),
+                    &scene.shoes,
+                    airborne,
+                    &mut meshes,
+                );
+            }
+        }
+    }
     let count = l.visible.iter().filter(|v| **v).count();
     let width = count as f32 * SPACING;
     let aspect = size.x as f32 / size.y as f32;
@@ -1038,7 +1103,8 @@ pub(super) fn draw(
             || (l.wardrobe
                 && slot < scene.dressed.len()
                 && matches!(part, Part::Bone(i) if scene.dressed[slot][*i]))
-            || (!l.wardrobe && matches!(part, Part::Costume(..)))
+            || (!l.wardrobe && matches!(part, Part::Costume(..) | Part::Skinned))
+            || matches!(part,Part::Skirt(inner) if !l.wardrobe || !(if *inner{l.petticoat}else{l.skirt}))
             || (!l.hats && matches!(part, Part::Hat(..)))
         {
             commands.entity(id).insert(Visibility::Hidden);
@@ -1075,6 +1141,7 @@ pub(super) fn draw(
                     .with_rotation(b.rotation)
                     .with_scale(size)
             }
+            Part::Skinned | Part::Skirt(_) => Transform::IDENTITY,
             Part::Globe => Transform::from_xyz(0., 0.8, 0.),
             Part::Hat(i, offset) | Part::Costume(i, offset) => {
                 let b = &bones[slot][i];
@@ -1378,7 +1445,7 @@ mod tests {
             if slot < scene.dressed.len() {
                 let hidden = *world.get::<Visibility>(id).unwrap() == Visibility::Hidden;
                 match part {
-                    Part::Costume(..) => assert!(hidden),
+                    Part::Costume(..) | Part::Skinned | Part::Skirt(_) => assert!(hidden),
                     Part::Bone(i) if scene.dressed[slot][*i] => assert!(!hidden),
                     Part::Hat(..) => assert!(!hidden),
                     _ => {}

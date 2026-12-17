@@ -92,3 +92,27 @@ The strongman wears a red and ivory striped singlet, a dark belt with a brass bu
 The revised lineup strongman transfers 22% of his leg length to his torso and lifts the leading thigh further during the airborne cycle. The belt now follows the lower torso. Compare the original front view on the left with the revised front, three-quarter, profile, run and airborne poses.
 
 ![Strongman proportions and motion](strongman-proportions.png)
+
+## Cowboy trouser skinning
+
+The trousers share vertices across the seat and crotch. Check the belt, knees and boot openings in the front and rear standing views, run, airborne pedal and crouch.
+
+![Cowboy trouser deformation](cowboy-skinning.png)
+
+## Continuous skinning
+
+![Cowboy jacket, trousers and strongman in six poses](continuous-skinning.png)
+
+Check the shoulder curve with the arms down and raised, then follow the stripes across the waist and the thighs into the crouch. The captures show front, rear three-quarter, profile, run, airborne and crouch in Illustrated mode.
+
+## Dress layers
+
+![Society lady in motion, with the outer layers removed in turn and a view through the open hem](dress-layers.png)
+
+The first row shows the front, rear, crouch and run. The second shows the airborne pose, the petticoat, the gathered drawers and the view from below. With the lady visible in the lineup, leave **Costumes** on and toggle **Skirt** and **Petticoat** independently. The chestnut skirt and ivory petticoat each have an inner lining and turned hem. The shorter petticoat ends in a scalloped band. The drawers gather below the knees over dark stockings and heeled shoes.
+
+### Falling and running
+
+![Airborne folds above, running clearance below](dress-motion.png)
+
+The lineup uses **Airborne** for the entire pedal cycle. The hem draws inward and upward into folds below the knees. Both layers follow the feet, and the tilted waist follows the pelvis. The lower row shows four points in the running stride. Look for the heel and toe emerging below the hem without breaking through the back of the skirt.

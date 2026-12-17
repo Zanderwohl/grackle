@@ -1,0 +1,635 @@
+//! CPU skinning for the lineup. Positions are in rig space, before the
+//! studio turntable transform. The ink pass shares the indexed draw mesh.
+use super::costumes::{DENIM, IVORY, KHAKI, RED, SOLE};
+use super::*;
+use crate::common::skeleton::PosedBone;
+use bevy::{
+    asset::RenderAssetUsages,
+    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
+};
+
+struct Vertex {
+    point: Vec3,
+    joints: [usize; 2],
+    weight: f32,
+}
+
+#[derive(Default)]
+struct Pattern {
+    vertices: Vec<Vertex>,
+    indices: Vec<u32>,
+    colors: Vec<usize>,
+}
+impl Pattern {
+    fn paint(&mut self, color: usize) {
+        self.colors.resize(self.indices.len() / 3, color);
+    }
+
+    fn push(&mut self, point: Vec3, joints: [usize; 2], weight: f32) -> u32 {
+        let index = self.vertices.len() as u32;
+        self.vertices.push(Vertex {
+            point,
+            joints,
+            weight,
+        });
+        index
+    }
+    fn join(&mut self, a: &[u32], b: &[u32], reverse: bool) {
+        assert_eq!(a.len(), b.len());
+        let (a, b) = if reverse { (b, a) } else { (a, b) };
+        for i in 0..a.len() {
+            let j = (i + 1) % a.len();
+            self.indices.extend([a[i], b[i], b[j], a[i], b[j], a[j]]);
+        }
+    }
+    fn cap(&mut self, ring: &[u32], reverse: bool) {
+        for i in 1..ring.len() - 1 {
+            let (a, b) = if reverse { (i + 1, i) } else { (i, i + 1) };
+            self.indices.extend([ring[0], ring[a], ring[b]]);
+        }
+    }
+    fn mesh(&self) -> Mesh {
+        let points: Vec<_> = self.vertices.iter().map(|v| v.point.to_array()).collect();
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0., 0.]; points.len()])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
+        .with_inserted_indices(Indices::U32(self.indices.clone()));
+        mesh.compute_area_weighted_normals();
+        mesh
+    }
+}
+
+const BONES: [&str; 10] = [
+    "pelvis",
+    "thigh.l",
+    "shin.l",
+    "thigh.r",
+    "shin.r",
+    "chest",
+    "upper_arm.l",
+    "forearm.l",
+    "upper_arm.r",
+    "forearm.r",
+];
+pub(super) fn supports(rig: &Skeleton) -> bool {
+    BONES.iter().all(|name| rig.index_of(name).is_some())
+}
+
+type Joints = [usize; BONES.len()];
+type Palette = [Mat4; BONES.len()];
+
+pub(super) struct Skin {
+    pub pieces: Vec<(usize, Handle<Mesh>)>,
+    // Compute smooth normals once across all material boundaries.
+    cloth: Mesh,
+    vertices: Vec<Vertex>,
+    slot: usize,
+    joints: Joints,
+    inverse_bind: Palette,
+    last: Option<Palette>,
+}
+
+fn matrix(b: &PosedBone) -> Mat4 {
+    Mat4::from_rotation_translation(b.rotation, b.head)
+}
+
+pub(super) fn fit(
+    slot: usize,
+    rig: &Skeleton,
+    body: Body,
+    meshes: &mut Assets<Mesh>,
+) -> Option<Skin> {
+    let mut joints = [0; BONES.len()];
+    for (j, name) in joints.iter_mut().zip(BONES) {
+        *j = rig.index_of(name)?;
+    }
+    let rest = rig.posed_bones(&Pose::rest(), &Transform::IDENTITY);
+    let pattern = cut(slot, rig, body, joints);
+    let cloth = pattern.mesh();
+    let mut groups = std::collections::BTreeMap::<usize, Vec<u32>>::new();
+    assert_eq!(pattern.colors.len() * 3, pattern.indices.len());
+    for (color, tri) in pattern.colors.iter().zip(pattern.indices.chunks_exact(3)) {
+        groups.entry(*color).or_default().extend_from_slice(tri);
+    }
+    let pieces = groups
+        .into_iter()
+        .map(|(color, indices)| {
+            (
+                color,
+                meshes.add(cloth.clone().with_inserted_indices(Indices::U32(indices))),
+            )
+        })
+        .collect();
+    Some(Skin {
+        pieces,
+        cloth,
+        slot,
+        vertices: pattern.vertices,
+        joints,
+        inverse_bind: joints.map(|i| matrix(&rest[i]).inverse()),
+        last: None,
+    })
+}
+
+impl Skin {
+    pub fn refit(&mut self, rig: &Skeleton, body: Body) {
+        let pattern = cut(self.slot, rig, body, self.joints);
+        assert_eq!(pattern.vertices.len(), self.vertices.len());
+        self.vertices = pattern.vertices;
+        self.last = None;
+    }
+    pub fn positions(&self) -> &[[f32; 3]] {
+        let Some(VertexAttributeValues::Float32x3(p)) =
+            self.cloth.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            unreachable!()
+        };
+        p
+    }
+    pub fn pose(&mut self, bones: &[PosedBone], meshes: &mut Assets<Mesh>) -> bool {
+        let transforms: Palette =
+            std::array::from_fn(|i| matrix(&bones[self.joints[i]]) * self.inverse_bind[i]);
+        if self.last == Some(transforms) {
+            return false;
+        }
+        self.last = Some(transforms);
+        let Some(VertexAttributeValues::Float32x3(positions)) =
+            self.cloth.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+        else {
+            unreachable!()
+        };
+        for (p, v) in positions.iter_mut().zip(&self.vertices) {
+            let [a, b] = v.joints.map(|j| transforms[j].transform_point3(v.point));
+            *p = a.lerp(b, v.weight).to_array();
+        }
+        self.cloth.compute_area_weighted_normals();
+        for (_, handle) in &self.pieces {
+            let mut mesh = meshes.get_mut(handle).unwrap();
+            for attr in [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_NORMAL] {
+                let Some(VertexAttributeValues::Float32x3(src)) = self.cloth.attribute(attr) else {
+                    unreachable!()
+                };
+                let Some(VertexAttributeValues::Float32x3(dst)) = mesh.attribute_mut(attr) else {
+                    unreachable!()
+                };
+                dst.copy_from_slice(src);
+            }
+        }
+        true
+    }
+}
+
+fn section(shape: Shape, t: f32) -> Vec4 {
+    let r = shape.rings;
+    let j = r.partition_point(|v| v[0] < t).clamp(1, r.len() - 1);
+    let (a, b) = (Vec4::from(r[j - 1]), Vec4::from(r[j]));
+    a.lerp(b, ((t - a.x) / (b.x - a.x)).clamp(0., 1.))
+}
+
+fn cut(slot: usize, rig: &Skeleton, body: Body, joints: Joints) -> Pattern {
+    const HALF: usize = 12;
+    const BRIDGE: usize = 6;
+    let rest = rig.posed_bones(&Pose::rest(), &Transform::IDENTITY);
+    let bone = |i: usize| rest[joints[i]];
+    let shape = |i: usize| body.shape(slot, rig, &rig.bones()[joints[i]]).unwrap();
+    // In rig space +Z points toward the back. Shape offsets are positive forward.
+    let mut pattern = Pattern::default();
+    let hip = bone(0);
+    let pelvis = shape(0);
+    let strong = slot == 3;
+    let drawers = slot == 1;
+    let mut waist = if drawers {
+        Vec::new()
+    } else {
+        let hem = upper(&mut pattern, slot, rig, body, joints, &rest);
+        if strong {
+            hem
+        } else {
+            pattern.cap(&hem, true);
+            pattern.paint(DENIM);
+            Vec::new()
+        }
+    };
+    let levels: &[f32] = if drawers {
+        &[0.90, 0.58, 0.32, 0.1, 0., -0.1]
+    } else if strong {
+        &[0.81, 0.55, 0.31, 0.16, 0., -0.10]
+    } else {
+        &[0.65, 0.42, 0.24, 0.1, 0., -0.10]
+    };
+    for (index, &t) in levels.iter().enumerate() {
+        let v = section(pelvis, t);
+        let row: Vec<_> = (0..2 * HALF)
+            .map(|k| {
+                let (sin, cos) = (PI * k as f32 / HALF as f32).sin_cos();
+                // Tuck the drawers inside the elliptical waistband.
+                let tuck = if drawers {
+                    ((t - 0.26) / 0.5).clamp(0., 1.)
+                } else {
+                    0.
+                };
+                let curve = |f: f32| f.signum() * f.abs().powf(0.77 + 0.23 * tuck);
+                let ease = 0.022 - 0.044 * tuck;
+                let rear = super::super::bodies::seat(t, cos, v.z);
+                let p = hip.head
+                    + Vec3::new(
+                        (v.y + ease) * 0.5 * curve(sin),
+                        hip.length * t,
+                        -v.w + (v.z + ease) * 0.5 * curve(cos) + rear,
+                    );
+                let weight = ((0.24 - t) * 0.88).max(0.) * sin.abs();
+                if strong && t > 0.55 {
+                    pattern.push(p, [0, 5], 0.16)
+                } else {
+                    pattern.push(p, [0, if sin < 0. { 1 } else { 3 }], weight)
+                }
+            })
+            .collect();
+        if waist.is_empty() {
+            pattern.cap(&row, false)
+        } else {
+            pattern.join(&waist, &row, false)
+        }
+        pattern.paint(if drawers {
+            IVORY
+        } else if strong {
+            match index {
+                0 => RED,
+                1 => IVORY,
+                2 => SOLE,
+                _ => RED,
+            }
+        } else {
+            KHAKI
+        });
+        waist = row;
+    }
+    // The two leg openings share the same crotch edges in opposite order.
+    let front = pattern.vertices[waist[HALF] as usize].point;
+    let back = pattern.vertices[waist[0] as usize].point;
+    let bridge: Vec<_> = (1..BRIDGE)
+        .map(|k| {
+            let t = k as f32 / BRIDGE as f32;
+            pattern.push(
+                front.lerp(back, t) - Vec3::Y * (PI * t).sin() * 0.054,
+                [0, 0],
+                0.,
+            )
+        })
+        .collect();
+    for thigh in [1, 3] {
+        let shin = thigh + 1;
+        let left = thigh == 1;
+        let side = if left { -1. } else { 1. };
+        let mut prev: Vec<_> = (0..=HALF)
+            .map(|i| waist[if left { (2 * HALF - i) % (2 * HALF) } else { i }])
+            .chain(bridge.iter().copied())
+            .collect();
+        // Each row progresses from the back, around the outside, then
+        // back up the inner leg. Blend across the hip and again at the knee.
+        // Full cotton drawers gather into a band below the knee. A short
+        // flounce overlaps dark stockings, which continue into the shoes.
+        let rows: &[(usize, f32, f32, f32)] = if drawers {
+            &[
+                (thigh, 0.15, 0.068, 0.58),
+                (thigh, 0.28, 0.103, 0.86),
+                (thigh, 0.5, 0.16, 1.),
+                (thigh, 0.79, 0.17, 1.),
+                (thigh, 0.92, 0.115, 0.22),
+                (thigh, 1., 0.10, 0.5),
+                (shin, 0.09, 0.086, 0.82),
+                (shin, 0.135, 0.025, 0.96),
+                (shin, 0.19, 0.023, 1.),
+                (shin, 0.25, 0.074, 1.),
+                (shin, 0.26, 0.0, 1.),
+                (shin, 0.48, 0., 1.),
+                (shin, 0.83, 0., 1.),
+                (shin, 1.035, 0., 1.),
+            ]
+        } else {
+            &[
+                (thigh, 0.15, 0.012, 0.58),
+                (thigh, 0.28, 0.013, 0.86),
+                (thigh, 0.43, 0.014, 1.),
+                (thigh, 0.76, 0.021, 1.),
+                (thigh, 0.9, 0.029, 0.16),
+                (thigh, 1., 0.032, 0.5),
+                (shin, 0.1, 0.035, 0.84),
+                (shin, 0.24, 0.022, 1.),
+                (shin, 0.465, 0.016, 1.),
+            ]
+        };
+        for &(joint, t, ease, weight) in rows {
+            let ease = if strong {
+                if joint == thigh && t < 0.3 { 0.014 } else { 0. }
+            } else {
+                ease
+            };
+            let b = bone(joint);
+            let v = section(shape(joint), t);
+            let center = b.head.lerp(b.tail, t);
+            let pair = if joint == thigh && t < 0.9 {
+                [0, thigh]
+            } else {
+                [thigh, shin]
+            };
+            let row: Vec<_> = (0..HALF + BRIDGE)
+                .map(|k| {
+                    let angle = if k <= HALF {
+                        PI * k as f32 / HALF as f32
+                    } else {
+                        PI + PI * (k - HALF) as f32 / BRIDGE as f32
+                    };
+                    let (sin, cos) = angle.sin_cos();
+                    let folds = if drawers {
+                        1. + 0.13 * (angle * 6.).cos()
+                    } else {
+                        1.
+                    };
+                    // Keep fullness on the outside of each leg.
+                    let width = if drawers && sin < 0. {
+                        ease * 0.12
+                    } else {
+                        ease * folds
+                    };
+                    let p = center
+                        + Vec3::new(
+                            side * sin * (v.y + width) * 0.5,
+                            0.,
+                            (v.z + ease * folds) * 0.5 * cos - v.w,
+                        );
+                    pattern.push(p, pair, weight)
+                })
+                .collect();
+            pattern.join(&prev, &row, left);
+            pattern.paint(if drawers {
+                if joint == shin && t > 0.25 {
+                    SOLE
+                } else if joint == shin && t == 0.19 {
+                    costumes::LINEN
+                } else {
+                    IVORY
+                }
+            } else if !strong {
+                KHAKI
+            } else if joint == thigh && t < 0.3 {
+                RED
+            } else {
+                skin(3)
+            });
+            prev = row;
+        }
+        pattern.cap(&prev, !left);
+        pattern.paint(if drawers {
+            SOLE
+        } else if strong {
+            skin(3)
+        } else {
+            KHAKI
+        });
+    }
+    pattern
+}
+
+// Build the chest from the neck down. Leave a window on each side;
+// its perimeter is also the first loop of the sleeve.
+fn upper(
+    pattern: &mut Pattern,
+    slot: usize,
+    rig: &Skeleton,
+    body: Body,
+    joints: Joints,
+    rest: &[PosedBone],
+) -> Vec<u32> {
+    let strong = slot == 3;
+    let bone = |i: usize| rest[joints[i]];
+    let shape = |i: usize| body.shape(slot, rig, &rig.bones()[joints[i]]).unwrap();
+    let chest = bone(5);
+    let mut rows: Vec<Vec<u32>> = Vec::new();
+    let levels = if strong {
+        [1.14, 1., 0.8, 0.58, 0.36, 0.14, 0.]
+    } else {
+        [1.14, 1., 0.84, 0.67, 0.46, 0.26, 0.]
+    };
+    for (j, t) in levels.into_iter().enumerate() {
+        let mut row = vec![];
+        for k in 0..24 {
+            let side = k.min(24usize - k);
+            if (1..3).contains(&j) && (4..9).contains(&side) {
+                row.push(u32::MAX);
+                continue;
+            }
+            let (sin, cos) = (TAU * k as f32 / 24.).sin_cos();
+            let t = if strong && j == 3 && cos < 0. {
+                0.41 + 0.17 * (sin.abs() / 0.5).min(1.).powi(2)
+            } else {
+                t
+            };
+            let v = section(shape(5), t.min(0.91));
+            let ease = if strong { 0.018 } else { 0.036 };
+            let power = if strong { 0.91 } else { 0.62 };
+            let curve = |x: f32| x.signum() * x.abs().powf(power);
+            let mut point = chest.head
+                + Vec3::new(
+                    curve(sin) * (v.y + ease) * 0.5,
+                    t * chest.length,
+                    -v.w + curve(cos) * (v.z + ease) * 0.5,
+                );
+            if j == 0 {
+                point.y -= sin.abs().powi(2) * if strong { 0.043 } else { 0.032 };
+                point.z = cos * if strong { 0.115 } else { 0.088 };
+                point.x = sin * bone(8).head.x * 0.9;
+            }
+            row.push(pattern.push(
+                point,
+                [0, 5],
+                if j == 6 {
+                    0.5
+                } else if j == 5 {
+                    0.88
+                } else {
+                    1.
+                },
+            ));
+        }
+        if j == 0 {
+            pattern.cap(&row, false);
+            pattern.paint(if strong { skin(3) } else { DENIM });
+        } else {
+            let a = &rows[j - 1];
+            for i in 0..24 {
+                if j <= 3 && ((3..9).contains(&i) || (15..21).contains(&i)) {
+                    continue;
+                }
+                let n = (i + 1) % 24;
+                pattern
+                    .indices
+                    .extend([a[i], row[i], row[n], a[i], row[n], a[n]]);
+                let angle = TAU * (i as f32 + 0.5) / 24.;
+                let strap = angle.sin().abs() > 0.37;
+                let color = if !strong {
+                    DENIM
+                } else if j <= 3 && !strap && (angle.cos() < 0. || j < 3) {
+                    skin(3)
+                } else if j % 2 == 1 {
+                    IVORY
+                } else {
+                    RED
+                };
+                pattern.paint(color);
+            }
+        }
+        rows.push(row);
+    }
+    for arm in [6, 8] {
+        let left = arm == 6;
+        let side = if left { -1. } else { 1. };
+        let at = |j: usize, k: usize| rows[j][if left { 24 - k } else { k }];
+        let mut prev: Vec<_> = (0..=3)
+            .rev()
+            .map(|j| at(j, 3))
+            .chain((4..=9).map(|k| at(0, k)))
+            .chain((1..=3).map(|j| at(j, 9)))
+            .chain((4..9).rev().map(|k| at(3, k)))
+            .collect();
+        let axis = (bone(arm).tail - bone(arm).head).normalize();
+        let out = Vec3::new(-axis.y * side, axis.x * side, 0.);
+        for (joint, t, w) in [
+            (arm, 0.12, 0.6),
+            (arm, 0.32, 0.88),
+            (arm, 0.57, 1.),
+            (arm, 0.84, 0.09),
+            (arm, 1., 0.5),
+            (arm + 1, 0.16, 0.91),
+            (arm + 1, 0.38, 1.),
+            (arm + 1, 0.76, 1.),
+            (arm + 1, if strong { 1.02 } else { 0.85 }, 1.),
+        ] {
+            let b = bone(joint);
+            let v = section(shape(joint), t);
+            let ease = if strong { 0. } else { 0.034 };
+            let center = b.head.lerp(b.tail, t);
+            let pair = if joint == arm && t < 0.8 {
+                [5, arm]
+            } else {
+                [arm, arm + 1]
+            };
+            let row: Vec<_> = (0..18)
+                .map(|k| {
+                    let angle = TAU * (k as f32 - 1.5) / 18.;
+                    let p = center
+                        + out * (angle.sin() * (v.y + ease) * 0.5)
+                        + Vec3::Z * (angle.cos() * (v.z + ease) * 0.5 - v.w);
+                    pattern.push(p, pair, w)
+                })
+                .collect();
+            // Round the sleeve cap into the shoulder before the arm
+            // carries the entire section. Keep the elbow rings unchanged.
+            if joint == arm && t < 0.2 {
+                for (&i, &j) in prev.iter().zip(&row) {
+                    let shoulder = pattern.vertices[i as usize].point;
+                    let v = &mut pattern.vertices[j as usize];
+                    v.point = v.point.lerp(shoulder, 0.26);
+                }
+            }
+            pattern.join(&prev, &row, left);
+            prev = row;
+        }
+        pattern.cap(&prev, !left);
+        pattern.paint(if strong { skin(3) } else { DENIM });
+    }
+    let mut hem = rows.pop().unwrap();
+    if !strong {
+        for t in [0.84, 0.65] {
+            let v = section(shape(0), t);
+            let row: Vec<_> = (0..24)
+                .map(|k| {
+                    let (sin, cos) = (TAU * k as f32 / 24.).sin_cos();
+                    let curve = |x: f32| x.signum() * x.abs().powf(0.62);
+                    let p = bone(0).head
+                        + Vec3::new(
+                            curve(sin) * (v.y + 0.036) * 0.5,
+                            bone(0).length * t,
+                            -v.w + curve(cos) * (v.z + 0.036) * 0.5,
+                        );
+                    pattern.push(p, [0, 5], if t > 0.8 { 0.12 } else { 0. })
+                })
+                .collect();
+            pattern.join(&hem, &row, false);
+            pattern.paint(DENIM);
+            hem = row;
+        }
+    }
+    hem
+}
+
+#[test]
+fn skinned_garments_stay_closed_through_refits_and_motion() {
+    for slot in [0, 1, 3] {
+        let rig = lineup_rig(&ClassBuilds::shipped(), STAND_INS[slot]);
+        let mut meshes = Assets::<Mesh>::default();
+        let mut body = Body::PRESETS[slot];
+        let mut skin = fit(slot, &rig, body, &mut meshes).unwrap();
+        assert_eq!(skin.pieces.len(), [2, 3, 0, 4][slot]);
+        for high in [true, false] {
+            for (_, value, range) in body.fields() {
+                *value = if high { *range.end() } else { *range.start() };
+            }
+            skin.refit(&rig, body);
+            let mesh = &skin.cloth;
+            let Some(Indices::U32(indices)) = mesh.indices() else {
+                panic!()
+            };
+            let mut edges = std::collections::HashSet::new();
+            for f in indices.chunks_exact(3) {
+                for i in 0..3 {
+                    assert!(edges.insert((f[i], f[(i + 1) % 3])));
+                }
+            }
+            assert!(edges.iter().all(|&(a, b)| edges.contains(&(b, a))));
+            // Two closed pieces on the cowboy, one on the strongman.
+            assert_eq!(
+                skin.vertices.len() + indices.len() / 3,
+                edges.len() / 2 + if slot == 0 { 4 } else { 2 }
+            );
+            for motion in [
+                AnimationState::Idle,
+                AnimationState::RunForward,
+                AnimationState::Airborne,
+                AnimationState::Crouch,
+            ] {
+                for frame in 0..8 {
+                    let stride = frame as f32 / 8.;
+                    let inputs = PoseInputs {
+                        seconds: stride * AIRBORNE_PERIOD,
+                        stride,
+                        travel: Vec2::Y,
+                        speed: 6.,
+                        ..default()
+                    };
+                    let pose = ducked_pose(&rig, motion, &inputs, &Transform::IDENTITY, None, None);
+                    skin.pose(&rig.posed_bones(&pose, &Transform::IDENTITY), &mut meshes);
+                    let mesh = &skin.cloth;
+                    for attr in [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_NORMAL] {
+                        let Some(VertexAttributeValues::Float32x3(values)) = mesh.attribute(attr)
+                        else {
+                            panic!()
+                        };
+                        assert!(values.iter().flatten().all(|v| v.is_finite()));
+                        for (_, handle) in &skin.pieces {
+                            let Some(VertexAttributeValues::Float32x3(rendered)) =
+                                meshes.get(handle).unwrap().attribute(attr)
+                            else {
+                                panic!()
+                            };
+                            assert_eq!(rendered, values);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
