@@ -307,6 +307,8 @@ impl Plugin for BodyMeshPlugin {
     fn build(&self, app: &mut App) {
         air_lit::ensure(app);
         app.init_resource::<BodyMeshCache>()
+            .init_resource::<cast::Wardrobe>()
+            .add_systems(PostStartup, cast::prepare_cast.run_if(resource_exists::<crate::common::class::ClassBuilds>))
             .init_resource::<BodyMaterials>()
             // Headless skeleton tests can run without an image store.
             .add_systems(Startup, attach_noise.run_if(resource_exists::<Assets<Image>>))
@@ -329,6 +331,7 @@ fn attach_noise(world: &mut World) {
 /// Give every body a part per bone, and rebuild them if it changes shape or
 /// color. Change detection covers insertion, so this also dresses new bodies.
 fn build_body_meshes(
+    mut wardrobe: ResMut<cast::Wardrobe>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut cache: ResMut<BodyMeshCache>,
@@ -364,6 +367,7 @@ fn build_body_meshes(
         let cosmetics = corpse.map(|r| &r.cosmetics).or(cosmetics);
         if let Some(slot) = class.and_then(cast::slot)
             && let Some((actor, parts)) = cast::build(
+                &mut wardrobe, models.cache.as_ref().map_or(0, |cache| cache.generation()),
                 slot, skeleton, look, models.packs.as_deref(), cosmetics, corpse, palette.noise.clone(), layers,
                 &mut commands, &mut meshes, &mut materials,
             )
@@ -663,6 +667,82 @@ mod tests {
         app.init_resource::<ViewMode>();
         app.add_plugins(BodyMeshPlugin);
         app
+    }
+
+    #[test]
+    fn cast_shares_rigid_meshes_and_releases_each_actors_deformations() {
+        let builds = crate::common::class::ClassBuilds::shipped();
+        let mut app = app();
+        app.insert_resource(builds.clone()).init_resource::<Time>().init_resource::<PackAssets>();
+        app.update();
+        let retained = app.world().resource::<Assets<Mesh>>().len();
+        for class in [Class::Cowboy, Class::SocietyLady, Class::Strongman] {
+            let bodies = [Team::Blue, Team::Red].map(|team| {
+                app.world_mut().spawn((class, builds.rig_for(class), team, Pose::rest(), Transform::IDENTITY)).id()
+            });
+            app.update();
+            let [a,b] = bodies.map(|body| {
+                let world = app.world();
+                world.get::<BodyMesh>(body).unwrap().parts.iter()
+                    .map(|e| world.get::<Mesh3d>(*e).unwrap().0.id())
+                    .collect::<std::collections::HashSet<_>>()
+            });
+            assert!(a.intersection(&b).count() >= 7);
+            // At least the face, two hands and clothing deform independently.
+            assert!(a.difference(&b).count() >= 4);
+            for body in bodies { app.world_mut().despawn(body); }
+            for _ in 0..4 { app.update(); }
+            assert_eq!(app.world().resource::<Assets<Mesh>>().len(), retained);
+            assert_eq!(app.world().resource::<Assets<LitMaterial>>().len(), 0);
+        }
+    }
+
+    #[test]
+    #[ignore = "manual body lifecycle timing"]
+    fn cast_lifecycle_cost() {
+        use std::time::Instant;
+        use crate::game::{death::Dying, hat::Cosmetics, ragdoll::{BlownApart, raise_ragdolls}};
+        let builds = crate::common::class::ClassBuilds::shipped();
+        let mut app = app();
+        app.init_resource::<Time>().init_resource::<PackAssets>()
+            .init_resource::<crate::game::collision::CollisionWorld>()
+            .init_resource::<crate::common::weapon::WeaponCatalog>();
+        app.insert_resource(builds.clone());
+        let startup=Instant::now();
+        app.update();
+        eprintln!("wardrobe startup {:?}",startup.elapsed());
+        let retained=app.world().resource::<Assets<Mesh>>().len();
+
+        for count in [1, 24] {
+            for round in 0..6 {
+                let start = Instant::now();
+                let bodies: Vec<_> = (0..count).map(|i| {
+                    let class = [Class::Cowboy,Class::SocietyLady,Class::Strongman][(i+round)%3];
+                    app.world_mut().spawn((class,builds.rig_for(class),Team::Blue,Pose::rest(),
+                        Transform::IDENTITY,GlobalTransform::default(), Cosmetics::wearing(cast::signature_hat(cast::slot(class).unwrap()).map(str::to_owned)))).id()
+                }).collect();
+                app.update();
+                let spawn = start.elapsed();
+                let live = app.world().resource::<Assets<Mesh>>().len();
+                let start = Instant::now();
+                if count == 1 {
+                    app.world_mut().entity_mut(bodies[0]).insert((Dying,BlownApart::Torso));
+                    app.world_mut().run_system_once(raise_ragdolls).unwrap();
+                }
+                for e in bodies { app.world_mut().despawn(e); }
+                app.update();
+                let death = start.elapsed();
+                let peak = app.world().resource::<Assets<Mesh>>().len();
+                let start = Instant::now();
+                let world = app.world_mut();
+                let corpses: Vec<_> = world.query_filtered::<Entity,With<Ragdoll>>().iter(world).collect();
+                for e in corpses { world.despawn(e); }
+                for _ in 0..4 { app.update(); }
+                assert_eq!(app.world().resource::<Assets<Mesh>>().len(),retained);
+                assert_eq!(app.world().resource::<Assets<LitMaterial>>().len(),0);
+                eprintln!("cycle {count} {round} spawn {spawn:?} death {death:?} drain {:?} meshes {live}/{peak}/{} materials {}",start.elapsed(),app.world().resource::<Assets<Mesh>>().len(),app.world().resource::<Assets<LitMaterial>>().len());
+            }
+        }
     }
 
     #[test]

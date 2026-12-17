@@ -612,14 +612,18 @@ impl Plugin for PortraitWarmUpPlugin {
 
 /// Drawn as the portraits are; [`arm_the_warm_up_body`] gives it a weapon.
 fn stand_a_body_for_the_warm_up(mut commands: Commands) {
-    commands.spawn((
-        crate::game::warm_up::WarmUp,
-        Class::Scout,
-        Transform::default(),
-        Visibility::default(),
-        RenderLayers::layer(render_layers::WARM_UP),
-        Name::new("Warm-up body"),
-    ));
+    // The cast's hands use a vertex color attribute, so the legacy
+    // portrait alone cannot warm the pipeline used on the first spawn.
+    for class in [Class::Scout, Class::Cowboy] {
+        commands.spawn((
+            crate::game::warm_up::WarmUp,
+            class,
+            Transform::default(),
+            Visibility::default(),
+            RenderLayers::layer(render_layers::WARM_UP),
+            Name::new("Warm-up body"),
+        ));
+    }
 }
 
 /// The HUD's portrait draws a held weapon, whose meshes are laid out unlike a body part's, so

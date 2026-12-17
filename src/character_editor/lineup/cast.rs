@@ -99,11 +99,11 @@ fn character_material(slot: usize, index: usize, color: Color) -> LitMaterial {
 
 /// First-person arm pieces are rigid in their own bone frames. Reuse the
 /// character's proportions and the actual cuffs and bands from the outfit.
-pub(crate) fn view_arms(
+fn sleeve_meshes(
     slot: usize,
     rig: &Skeleton,
-    team: Color,
-) -> Vec<(usize, Mesh, LitMaterial)> {
+    outfit: &costumes::Outfit,
+) -> Vec<(usize, Mesh, usize)> {
     let body = Body::PRESETS[slot];
     let mut parts = Vec::new();
     if !skinning::supports(rig) {
@@ -127,7 +127,7 @@ pub(crate) fn view_arms(
                     p[1] -= 0.17 * (1. - p[1] / (0.55 * bone.length)).clamp(0., 1.);
                 }
             }
-            parts.push((upper, mesh, character_material(slot, sleeve, team)));
+            parts.push((upper, mesh, sleeve));
         }
     }
     for &(i, side) in &rig.anatomy().viewmodel {
@@ -146,12 +146,12 @@ pub(crate) fn view_arms(
                     point[1] -= crate::game::hands::SLEEVE_EXTENSION * stretch;
                 }
             }
-            parts.push((i, mesh, character_material(slot, sleeve, team)));
+            parts.push((i, mesh, sleeve));
         }
     }
-    for (i, color, mesh) in costumes::Outfit::fit(slot, rig, body).pieces {
+    for &(i, color, ref mesh) in &outfit.pieces {
         if rig.bones()[i].name.starts_with("forearm.") {
-            parts.push((i, mesh, character_material(slot, color, team)));
+            parts.push((i, mesh.clone(), color));
         }
     }
     // Keep the strongman's cuffs clear of the sights in first person.
@@ -180,7 +180,299 @@ pub(crate) fn hand_material(slot: usize, team: Color) -> LitMaterial {
     character_material(slot, hand_paint(slot), team)
 }
 
+// One current rig per cast slot. Static meshes are shared by strong handles.
+// Deforming templates live only in this CPU store, never in the renderer.
+#[derive(Resource, Default)]
+pub(crate) struct Wardrobe([Option<Pattern>; 4]);
+
+struct Pattern {
+    rig: Skeleton,
+    sleeves: Vec<(usize, Handle<Mesh>, usize)>,
+    rigid: Vec<(usize, usize, Handle<Mesh>)>,
+    shoes: skirt::Shoes,
+    skirts: Vec<skirt::Piece>,
+    drape: Option<Box<skirt::Drape>>,
+    base: Assets<Mesh>,
+    skins: Vec<(Vec<bool>, Option<skinning::Skin>)>,
+    face: Mesh,
+    neck: heads::Neck,
+    detached: Handle<Mesh>,
+    brows: [Handle<Mesh>; 2],
+    hair: [Handle<Mesh>; 2],
+    eyes: Vec<(Piece, Handle<Mesh>)>,
+    scale: f32,
+    hat: Vec<(Surface, Handle<Mesh>, Transform)>,
+    hat_generation: Option<u64>,
+}
+
+impl Pattern {
+    fn matches(&self, rig: &Skeleton) -> bool {
+        self.rig.build() == rig.build()
+            && self.rig.anatomy().head == rig.anatomy().head
+            && self.rig.bones().len() == rig.bones().len()
+            && self.rig.bones().iter().zip(rig.bones()).all(|(a, b)| {
+                a.name == b.name
+                    && a.parent == b.parent
+                    && a.head == b.head
+                    && a.rest == b.rest
+                    && a.length == b.length
+                    && a.thickness == b.thickness
+                    && a.profile.chamfer == b.profile.chamfer
+                    && std::ptr::eq(a.profile.rings, b.profile.rings)
+            })
+    }
+
+    fn new(slot: usize, rig: &Skeleton, meshes: &mut Assets<Mesh>) -> Option<Self> {
+        let head = rig.anatomy().head?;
+        let bone = &rig.bones()[head];
+        let body = Body::PRESETS[slot];
+        let mut base = Assets::default();
+        let outfit = costumes::Outfit::fit(slot, rig, body);
+        let sleeves = sleeve_meshes(slot, rig, &outfit)
+            .into_iter()
+            .map(|(i, m, c)| (i, meshes.add(m), c))
+            .collect();
+        let shoes = if slot == 1 {
+            skirt::Shoes::from_outfit(rig, &outfit)
+        } else {
+            default()
+        };
+        let skirts = if slot == 1 {
+            skirt::build(&mut base)
+        } else {
+            vec![]
+        };
+        let mut rigid = Vec::new();
+        for (i, mesh) in body_meshes(rig).into_iter().enumerate() {
+            let b = &rig.bones()[i];
+            if i == head || b.name == "neck" || outfit.covered[i] || b.name.starts_with("hand.") {
+                continue;
+            }
+            let mesh = body.shape(slot, rig, b).map_or(mesh, |s| s.mesh(b.length));
+            rigid.push((i, slot, meshes.add(mesh)));
+        }
+        for (i, c, m) in outfit.pieces {
+            if !rig.bones()[i].name.starts_with("hand.") {
+                rigid.push((i, c, meshes.add(m)));
+            }
+        }
+        let study = STUDIES[slot];
+        let rest = rig.posed_bone(&Pose::rest(), &Transform::IDENTITY, head);
+        let (face, brows, attached) = heads::build(slot, study, bone, Geometry::Subdivision(2));
+        let (neck, chin) = attached?;
+        let crown = face
+            .attribute(Mesh::ATTRIBUTE_POSITION)?
+            .as_float3()?
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        let scale = rest.head.y / (6.3 * (crown - chin) - crown);
+        let (detached, loose_brows, _) = heads::build(slot, study, bone, Geometry::Detached(2));
+        let hair = if slot == 3 {
+            let h = meshes.add(costumes::handlebar(heads::dimensions(slot, bone)));
+            [h.clone(), h]
+        } else {
+            let h = meshes.add(heads::hair(slot, study, bone, false));
+            let tucked = if slot == 0 {
+                meshes.add(heads::hair(slot, study, bone, true))
+            } else {
+                h.clone()
+            };
+            [h, tucked]
+        };
+        let eyes = PIECES
+            .into_iter()
+            .map(|p| (p, meshes.add(p.mesh())))
+            .collect();
+        let mut pattern = Self {
+            rig: rig.clone(),
+            sleeves,
+            rigid,
+            shoes,
+            skirts,
+            base,
+            drape: None,
+            skins: vec![],
+            face,
+            neck,
+            detached: meshes.add(detached),
+            brows: [meshes.add(brows), meshes.add(loose_brows)],
+            hair,
+            eyes,
+            scale,
+            hat: vec![],
+            hat_generation: None,
+        };
+        // A new body often spends its first update in rest. Seed the exact
+        // pose keys along with the meshes. Other poses still invalidate them.
+        let bones = rig.posed_bones(&Pose::rest(), &Transform::IDENTITY);
+        if let Some(i) = rig.index_of("neck") {
+            let face = pattern.base.add(pattern.face);
+            pattern.neck.pose(
+                &mut pattern.base,
+                &face,
+                rest.rotation.inverse() * bones[i].rotation * bone.rest,
+                scale,
+                bones[i].length,
+            );
+            pattern.face = pattern.base.remove(face.id()).unwrap();
+        }
+        pattern.prepare_skin(slot, None);
+        if let Some(skin) = &mut pattern.skins[0].1 {
+            skin.pose(&bones, &mut pattern.base);
+            if !pattern.skirts.is_empty() {
+                skirt::pose(
+                    &pattern.skirts,
+                    rig,
+                    body,
+                    &bones,
+                    skin.leg_positions(),
+                    &pattern.shoes,
+                    false,
+                    &mut pattern.base,
+                );
+                let mut drape = skirt::Drape::default();
+                drape.changed(rig, &bones, false);
+                pattern.drape = Some(Box::new(drape));
+            }
+        }
+        // The common explosion splits into the same sets of bones at every pose.
+        for piece in crate::game::ragdoll::Ragdoll::torn(
+            rig,
+            &Pose::rest(),
+            &Transform::IDENTITY,
+            Vec3::ZERO,
+            crate::game::ragdoll::BlownApart::Torso,
+        ) {
+            pattern.prepare_skin(slot, Some(&piece));
+        }
+        Some(pattern)
+    }
+
+    fn prepare_skin(
+        &mut self,
+        slot: usize,
+        corpse: Option<&crate::game::ragdoll::Ragdoll>,
+    ) -> Option<usize> {
+        let mask: Vec<_> = (0..self.rig.bones().len())
+            .map(|i| corpse.is_none_or(|r| r.keeps(i)))
+            .collect();
+        if let Some(i) = self.skins.iter().position(|(m, _)| *m == mask) {
+            return Some(i);
+        }
+        // Unusual cuts beyond this bound are built for the corpse alone.
+        if self.skins.len() >= 10 {
+            return None;
+        }
+        let skin =
+            skinning::fit_piece(slot, &self.rig, Body::PRESETS[slot], &mut self.base, corpse);
+        self.skins.push((mask, skin));
+        Some(self.skins.len() - 1)
+    }
+
+    fn fit_hat(
+        &mut self,
+        slot: usize,
+        packs: &PackAssets,
+        generation: u64,
+        meshes: &mut Assets<Mesh>,
+    ) {
+        if self.hat_generation == Some(generation) {
+            return;
+        }
+        self.hat.clear();
+        self.hat_generation = Some(generation);
+        let Some(name) = signature_hat(slot) else {
+            return;
+        };
+        let Some((doc, _)) = document::from_the_packs(packs, name, document::load) else {
+            return;
+        };
+        let Some(t) = hat_transform(
+            &self.rig,
+            &Pose::rest(),
+            &Transform::IDENTITY,
+            &doc.hat.for_class(Some(STAND_INS[slot])),
+        ) else {
+            return;
+        };
+        let rest = self.rig.posed_bone(
+            &Pose::rest(),
+            &Transform::IDENTITY,
+            self.rig.anatomy().head.unwrap(),
+        );
+        let inv = rest.rotation.inverse();
+        let offset = Transform {
+            translation: inv * (t.translation - rest.head),
+            rotation: inv * t.rotation,
+            scale: t.scale,
+        };
+        for (surface, mesh) in baked::parts(&feature::evaluate(&doc.features)) {
+            self.hat.push((surface, meshes.add(mesh), offset));
+        }
+    }
+}
+
+impl Wardrobe {
+    pub(crate) fn view_arms(
+        &mut self,
+        slot: usize,
+        rig: &Skeleton,
+        team: Color,
+        meshes: &mut Assets<Mesh>,
+    ) -> Vec<(usize, Handle<Mesh>, LitMaterial)> {
+        let Some(pattern) = self.pattern(slot, rig, meshes) else {
+            return vec![];
+        };
+        pattern
+            .sleeves
+            .iter()
+            .map(|(i, h, c)| (*i, h.clone(), character_material(slot, *c, team)))
+            .collect()
+    }
+
+    fn pattern(
+        &mut self,
+        slot: usize,
+        rig: &Skeleton,
+        meshes: &mut Assets<Mesh>,
+    ) -> Option<&mut Pattern> {
+        if !skinning::supports(rig) {
+            return None;
+        }
+        let entry = &mut self.0[slot];
+        if entry.as_ref().is_none_or(|p| !p.matches(rig)) {
+            *entry = Pattern::new(slot, rig, meshes);
+        }
+        entry.as_mut()
+    }
+}
+
+pub(crate) fn prepare_cast(
+    builds: Res<ClassBuilds>,
+    mut wardrobe: ResMut<Wardrobe>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    packs: Option<Res<PackAssets>>,
+    props: Option<Res<baked::PropCache>>,
+) {
+    for class in [Class::Cowboy, Class::SocietyLady, Class::Strongman] {
+        let slot = slot(class).unwrap();
+        if let Some(pattern) = wardrobe.pattern(slot, &builds.rig_for(class), &mut meshes)
+            && let Some(packs) = packs.as_deref()
+        {
+            pattern.fit_hat(
+                slot,
+                packs,
+                props.as_ref().map_or(0, |p| p.generation()),
+                &mut meshes,
+            );
+        }
+    }
+}
+
 pub(crate) fn build(
+    wardrobe: &mut Wardrobe,
+    generation: u64,
     slot: usize,
     rig: &Skeleton,
     look: BodyLook,
@@ -194,51 +486,41 @@ pub(crate) fn build(
     materials: &mut Assets<LitMaterial>,
 ) -> Option<(Actor, Vec<Entity>)> {
     let head = rig.anatomy().head?;
-    let bone = &rig.bones()[head];
-    let body = Body::PRESETS[slot];
-    if !skinning::supports(rig) {
-        return None;
-    }
+    let pattern = wardrobe.pattern(slot, rig, meshes)?;
     let hat_only = corpse.is_some_and(|r| r.hat_only);
     let keeps = |i| !hat_only && corpse.is_none_or(|r| r.keeps(i));
-    let skin = skinning::fit_piece(slot, rig, body, meshes, corpse);
-    let outfit = costumes::Outfit::fit(slot, rig, body);
-    let shoes = if slot == 1 {
-        skirt::Shoes::from_outfit(rig, &outfit)
+    let skin = if hat_only {
+        None
+    } else if let Some(i) = pattern.prepare_skin(slot, corpse) {
+        pattern.skins[i]
+            .1
+            .as_ref()
+            .map(|s| s.instantiate(&pattern.base, meshes))
     } else {
-        default()
+        skinning::fit_piece(slot, rig, Body::PRESETS[slot], meshes, corpse)
     };
-    let skirts = if slot == 1 && keeps(rig.index_of("pelvis")?) {
-        skirt::build(meshes)
+    let mut skirts = if slot == 1 && keeps(rig.index_of("pelvis")?) {
+        pattern.skirts.clone()
     } else {
         vec![]
     };
-    let study = STUDIES[slot];
-    let rest = rig.posed_bone(&Pose::rest(), &Transform::IDENTITY, head);
-    let (face, brows, neck, scale) = if keeps(head) || hat_only {
-        let detached = keeps(head) && rig.index_of("chest").is_some_and(|i| !keeps(i));
-        let geometry = if detached {
-            Geometry::Detached(2)
-        } else {
-            Geometry::Subdivision(2)
-        };
-        let (face, brows, attached) = heads::build(slot, study, bone, geometry);
-        let (neck, chin) = attached?;
-        let bevy::mesh::VertexAttributeValues::Float32x3(points) =
-            face.attribute(Mesh::ATTRIBUTE_POSITION)?
-        else {
-            return None;
-        };
-        let crown = points
-            .iter()
-            .map(|p| p[1])
-            .fold(f32::NEG_INFINITY, f32::max);
-        let scale = rest.head.y / (6.3 * (crown - chin) - crown);
-        let face = meshes.add(face);
-        (face, Some(brows), (!detached).then_some(neck), scale)
+    for p in &mut skirts {
+        p.mesh = meshes.add(pattern.base.get(&p.mesh).unwrap().clone());
+    }
+    let shoes = if skirts.is_empty() {
+        default()
     } else {
-        (Handle::default(), None, None, 1.)
+        pattern.shoes.clone()
     };
+    let detached = keeps(head) && rig.index_of("chest").is_some_and(|i| !keeps(i));
+    let (face, neck) = if !keeps(head) {
+        (Handle::default(), None)
+    } else if detached {
+        (pattern.detached.clone(), None)
+    } else {
+        (meshes.add(pattern.face.clone()), Some(pattern.neck.clone()))
+    };
+    let scale = pattern.scale;
     let mut parts = vec![];
     let mut paints = vec![];
     let mut add = |part, mesh, material: Handle<LitMaterial>| {
@@ -252,21 +534,9 @@ pub(crate) fn build(
     if let Some(name) = signature_hat(slot)
         && cosmetics.is_none_or(|c| c.hat.as_deref() == Some(name))
         && let Some(packs) = packs
-        && let Some((doc, _)) = document::from_the_packs(packs, name, document::load)
-        && let Some(t) = hat_transform(
-            rig,
-            &Pose::rest(),
-            &Transform::IDENTITY,
-            &doc.hat.for_class(Some(STAND_INS[slot])),
-        )
     {
-        let inv = rest.rotation.inverse();
-        let offset = Transform {
-            translation: inv * (t.translation - rest.head),
-            rotation: inv * t.rotation,
-            scale: t.scale,
-        };
-        for (surface, mesh) in baked::parts(&feature::evaluate(&doc.features)) {
+        pattern.fit_hat(slot, packs, generation, meshes);
+        for &(surface, ref mesh, offset) in &pattern.hat {
             tucked = slot == 0;
             let [r, _, b] = surface.tint.0;
             let mut m = hat_paint(surface, Finish::Shaded);
@@ -275,7 +545,7 @@ pub(crate) fn build(
             }
             let h = materials.add(lit(m));
             paints.push(h.clone());
-            add(Part::Hat(head, offset), meshes.add(mesh), h);
+            add(Part::Hat(head, offset), mesh.clone(), h);
         }
     }
     let mut palette = std::collections::HashMap::new();
@@ -288,61 +558,44 @@ pub(crate) fn build(
         add(part, mesh, h.clone());
     };
     let flesh = super::skin(slot);
-    if let Some(brows) = brows.filter(|_| keeps(head)) {
+    if keeps(head) {
         piece(Part::Bone(head), face.clone(), flesh);
         piece(
             Part::Hair(head),
-            meshes.add(brows),
+            pattern.brows[usize::from(detached)].clone(),
             if slot == 3 { 16 } else { 8 + slot },
         );
         if slot < 2 {
             piece(
                 Part::Hair(head),
-                meshes.add(heads::hair(slot, study, bone, tucked)),
+                pattern.hair[usize::from(tucked)].clone(),
                 8 + slot,
             );
         } else {
             piece(
                 Part::Costume(head, Transform::IDENTITY),
-                meshes.add(costumes::handlebar(heads::dimensions(slot, bone))),
+                pattern.hair[0].clone(),
                 16,
             );
         }
-        for p in PIECES {
-            let mesh = meshes.add(p.mesh());
+        for &(p, ref mesh) in &pattern.eyes {
             for side in [-1., 1.] {
                 piece(Part::Eye(head, side, p), mesh.clone(), p.paint(slot));
             }
         }
     }
     let mut hands = Vec::new();
-    for (i, mesh) in body_meshes(rig).into_iter().enumerate() {
-        let b = &rig.bones()[i];
+    for (i, b) in rig.bones().iter().enumerate() {
         if keeps(i) && matches!(b.name, "hand.r" | "hand.l") {
             let hand = crate::game::hands::Hand::new(slot, usize::from(b.name == "hand.l"), meshes);
             piece(Part::Bone(i), hand.mesh.clone(), hand_paint(slot));
             hands.push((i, hand));
-            continue;
         }
-        if !keeps(i) || i == head || b.name == "neck" || outfit.covered[i] {
-            continue;
-        }
-        let mesh = body.shape(slot, rig, b).map_or(mesh, |s| s.mesh(b.length));
-        piece(
-            Part::Bone(i),
-            meshes.add(mesh),
-            if b.name.starts_with("hand.") {
-                flesh
-            } else {
-                slot
-            },
-        );
     }
-    for (i, c, m) in outfit.pieces {
-        if !keeps(i) || rig.bones()[i].name.starts_with("hand.") {
-            continue;
+    for &(i, c, ref mesh) in &pattern.rigid {
+        if keeps(i) {
+            piece(Part::Bone(i), mesh.clone(), c);
         }
-        piece(Part::Costume(i, Transform::IDENTITY), meshes.add(m), c);
     }
     for (c, m) in skin.iter().flat_map(|s| &s.pieces) {
         piece(Part::Skinned, m.clone(), *c);
@@ -370,7 +623,11 @@ pub(crate) fn build(
         face,
         neck,
         skin,
-        drape: (!skirts.is_empty() && corpse.is_none()).then(Box::default),
+        drape: if corpse.is_none() {
+            pattern.drape.clone()
+        } else {
+            None
+        },
         skirts,
         shoes,
         parts,
@@ -684,7 +941,7 @@ fn only_bare_hands_and_forearms_use_skin_lighting() {
         let hand = hand_material(slot, Color::WHITE);
         assert_eq!(hand.extension.filter.y != 0, slot != 1);
         let rig = builds.rig_for(STAND_INS[slot]);
-        let parts = view_arms(slot, &rig, Color::WHITE);
+        let parts = Wardrobe::default().view_arms(slot, &rig, Color::WHITE, &mut Assets::default());
         assert!(parts.iter().any(|(_, _, m)| m.extension.filter.y == 0));
         assert_eq!(
             parts.iter().any(|(_, _, m)| m.extension.filter.y != 0),

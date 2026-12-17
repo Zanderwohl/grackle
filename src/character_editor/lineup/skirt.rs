@@ -15,7 +15,7 @@ const N: usize = 72;
 
 // Shoes are rigid and independent of the body sliders. Cache the actual
 // leather and heel corners once, then rotate them with each foot.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Shoes(Vec<(usize, Vec3)>);
 impl Shoes {
     pub fn from_outfit(rig: &Skeleton, outfit: &costumes::Outfit) -> Self {
@@ -46,7 +46,7 @@ impl Shoes {
 
 // The live cast has fixed proportions. Only these bones can move the
 // drawers or shoes, so a change of aim alone needs no new skirt meshes.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Drape {
     last: Option<([(Vec3, Quat); 7], bool)>,
 }
@@ -67,6 +67,7 @@ impl Drape {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Piece {
     pub inner: bool,
     pub color: usize,

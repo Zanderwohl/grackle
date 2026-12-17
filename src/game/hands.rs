@@ -31,7 +31,12 @@ pub(crate) struct Hand {
 impl Hand {
     pub fn new(slot: usize, side: usize, meshes: &mut Assets<Mesh>) -> Self {
         let rig = Rig::pose(slot, side, None);
-        let mesh = meshes.add(rig.mesh(false));
+        // Rest geometry depends only on slot and handedness. Keep raw CPU
+        // templates, never asset handles or a cache of animated grips.
+        use std::sync::OnceLock;
+        static REST: [[OnceLock<Mesh>; 2]; HAND_SIZE.len()] =
+            [const { [const { OnceLock::new() }; 2] }; HAND_SIZE.len()];
+        let mesh = meshes.add(REST[slot][side].get_or_init(|| rig.mesh(false)).clone());
         Self {
             mesh,
             slot,

@@ -8,6 +8,7 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
 };
 
+#[derive(Clone)]
 struct Vertex {
     point: Vec3,
     joints: [usize; 2],
@@ -82,6 +83,7 @@ pub(super) fn supports(rig: &Skeleton) -> bool {
 type Joints = [usize; BONES.len()];
 type Palette = [Mat4; BONES.len()];
 
+#[derive(Clone)]
 pub(super) struct Skin {
     pub pieces: Vec<(usize, Handle<Mesh>)>,
     // Runs of adjacent cloth vertices used by each material, in draw order.
@@ -99,6 +101,7 @@ pub(super) struct Skin {
 
 // The intact pattern is closed. Cancel opposing edges across all material
 // groups before splitting draws, so stripes and seams never become wounds.
+#[derive(Clone)]
 struct Caps {
     rings: Vec<Vec<u32>>,
     mesh: Handle<Mesh>,
@@ -323,6 +326,17 @@ pub(super) fn fit_piece(
 }
 
 impl Skin {
+    pub(super) fn instantiate(&self, source: &Assets<Mesh>, meshes: &mut Assets<Mesh>) -> Self {
+        let mut skin = self.clone();
+        for (_, h) in &mut skin.pieces {
+            *h = meshes.add(source.get(&*h).unwrap().clone());
+        }
+        if let Some(cap) = &mut skin.caps {
+            cap.mesh = meshes.add(source.get(&cap.mesh).unwrap().clone());
+        }
+        skin
+    }
+
     pub fn cap_mesh(&self) -> Option<&Handle<Mesh>> {
         self.caps.as_ref().map(|c| &c.mesh)
     }

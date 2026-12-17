@@ -444,6 +444,7 @@ pub fn find_the_apparent_muzzle(
 
 /// Dress the arms and hands to match the selected character.
 fn dress_the_viewmodel_arms(
+    mut wardrobe: ResMut<cast::Wardrobe>,
     mut commands: Commands,
     mut cache: ResMut<BodyMeshCache>,
     mut palette: ResMut<BodyMaterials>,
@@ -481,7 +482,7 @@ fn dress_the_viewmodel_arms(
 
         let look = body_look(team, player, tint, burning);
         let slot = class.as_deref().copied().and_then(cast::slot);
-        let mut custom = slot.map(|s| cast::view_arms(s, skeleton, look.color)).unwrap_or_default();
+        let mut custom = slot.map(|s| wardrobe.view_arms(s, skeleton, look.color, &mut meshes)).unwrap_or_default();
         let mut arms = Vec::new();
         let mut spawn = |bone, hand, mesh: Handle<Mesh>, material: Handle<LitMaterial>, fingers: Option<Hand>| {
             let mut e = commands.spawn((
@@ -506,9 +507,9 @@ fn dress_the_viewmodel_arms(
             }
             for (bone, mesh, base) in custom.drain(..) {
                 if skeleton.bones()[bone].name == "upper_arm.l" {
-                    spawn(bone, 1, meshes.add(mesh), material(base), None);
+                    spawn(bone, 1, mesh, material(base), None);
                 } else if let Some(&(_, hand)) = skeleton.anatomy().viewmodel.iter().find(|&&(i, _)| i == bone) {
-                    spawn(bone, hand, meshes.add(mesh), material(base), None);
+                    spawn(bone, hand, mesh, material(base), None);
                 }
             }
         } else {

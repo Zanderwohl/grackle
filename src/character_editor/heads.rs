@@ -497,6 +497,7 @@ pub(super) enum Geometry {
 
 /// Rest positions in the head's local frame, with the neck bone's share
 /// of each vertex. Only the lower portion of the mesh needs to move.
+#[derive(Clone)]
 pub(super) struct Neck {
     vertices: Vec<(usize, Vec3, f32)>,
     height: f32,
