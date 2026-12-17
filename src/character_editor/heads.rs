@@ -9,6 +9,8 @@ use bevy::prelude::*;
 use std::f32::consts::PI;
 
 use super::studies::Parameters;
+mod cowboy;
+use cowboy::Cage;
 
 #[derive(Clone, Copy, PartialEq, Debug, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -407,7 +409,8 @@ impl Parameters for Study {
 impl Study {
     // Follow the front of the sculpt rather than assuming a flat forehead.
     // Both brow ribbons are sampled again when the head parameters change.
-    fn brow_strip(self, slot: usize) -> (Vec<[f32; 3]>, Vec<u32>) {
+    fn brow_strip(self, slot: usize, cage: Option<&Cage>) -> (Vec<[f32; 3]>, Vec<u32>) {
+        let projection = cage.map(cowboy::Projection::new);
         let mut points = Vec::new();
         let mut indices = Vec::new();
         for side in [-1., 1.] {
@@ -427,19 +430,23 @@ impl Study {
                 let half = self.brow * 0.34 * (1. - t * 0.9) * (0.65 + 0.55 * curve);
                 for offset in [-half, 0., half] {
                     let mut p = Vec3::new(x, y + offset, 0.);
-                    let mut front = -0.65;
-                    let mut back = -0.12;
-                    for _ in 0..11 {
-                        p.z = (front + back) * 0.5;
-                        let d = if slot < 2 {
-                            self.portrait(p, slot == 1)
-                        } else {
-                            self.field(p)
-                        };
-                        if d > 0. {
-                            front = p.z;
-                        } else {
-                            back = p.z;
+                    if let Some(surface) = &projection {
+                        p.z = surface.front(p).unwrap_or(-0.35);
+                    } else {
+                        let mut front = -0.65;
+                        let mut back = -0.12;
+                        for _ in 0..11 {
+                            p.z = (front + back) * 0.5;
+                            let d = if slot < 2 {
+                                self.portrait(p, slot == 1)
+                            } else {
+                                self.field(p)
+                            };
+                            if d > 0. {
+                                front = p.z;
+                            } else {
+                                back = p.z;
+                            }
                         }
                     }
                     p.z -= if offset == 0. { 0.014 } else { 0.004 };
@@ -459,13 +466,35 @@ impl Study {
     }
 }
 
-pub(super) fn brows(slot: usize, study: Study, bone: &Bone) -> Mesh {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Geometry {
+    Volume(usize),
+    Subdivision(usize),
+}
+
+pub(super) fn build(slot: usize, study: Study, bone: &Bone, geometry: Geometry) -> (Mesh, Mesh) {
+    match geometry {
+        Geometry::Volume(cells) => (
+            generate(slot, study, bone, cells),
+            brows(slot, study, bone, None),
+        ),
+        Geometry::Subdivision(levels) => {
+            let cage = Cage::build(study, levels);
+            (
+                cage.mesh(dimensions(slot, bone), levels == 0),
+                brows(slot, study, bone, Some(&cage)),
+            )
+        }
+    }
+}
+
+fn brows(slot: usize, study: Study, bone: &Bone, cage: Option<&Cage>) -> Mesh {
     use bevy::{
         asset::RenderAssetUsages,
         mesh::{Indices, PrimitiveTopology},
     };
     let size = dimensions(slot, bone);
-    let (mut points, indices) = study.brow_strip(slot);
+    let (mut points, indices) = study.brow_strip(slot, cage);
     for p in &mut points {
         *p = (Vec3::from(*p) * size).to_array();
     }

@@ -20,3 +20,11 @@ This offline rendering uses the lineup's field functions and extraction grids, w
 ![Cowboy and society lady with eyes, lids and brows](portrait-eyes.png)
 
 Offline mesh study with directional lighting. Compare the cowboy's side glance and lower upper lids with the lady's lifted gaze and fine arched brows. The earlier empty-socket study above records the previous pass.
+
+## Cowboy subdivision trial
+
+In each offline comparison, the upper row uses the original blended volumes. The lower row uses the authored cage after two Catmull–Clark passes. The hair and eyes are shared. Compare the brow-to-nose profile, the corners of the smile, the underside of the chin and the transition between cheek and ear.
+
+![Clay comparison](cowboy-subdivision-clay.png)
+
+![Color comparison](cowboy-subdivision-color.png)

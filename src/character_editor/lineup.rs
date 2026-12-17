@@ -1,6 +1,6 @@
 //! Cast studies. Reuse the View texture while both editing panes are inactive.
 use super::eyes::{Look, PIECES, Piece};
-use super::heads::{self, STUDIES, Study};
+use super::heads::{self, Geometry, STUDIES, Study};
 use super::*;
 use super::{
     bodies::{Body, Shape},
@@ -33,6 +33,7 @@ enum Finish {
 #[derive(Resource)]
 pub(super) struct Lineup {
     pub open: bool,
+    cowboy_levels: Option<usize>,
     sculpt: bool,
     portrait: bool,
     looks: [Look; 4],
@@ -59,6 +60,7 @@ impl Default for Lineup {
     fn default() -> Self {
         Self {
             open: false,
+            cowboy_levels: Some(2),
             sculpt: false,
             portrait: false,
             looks: [Look::default(); 4],
@@ -192,6 +194,31 @@ impl Lineup {
             }
             ui.weak(get!("character_editor.lineup.note"));
         });
+        if self.sculpt && self.visible[0] {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(get!("character_editor.lineup.cowboy_mesh"));
+                ui.selectable_value(
+                    &mut self.cowboy_levels,
+                    None,
+                    get!("character_editor.lineup.volume"),
+                );
+                ui.selectable_value(
+                    &mut self.cowboy_levels,
+                    Some(0),
+                    get!("character_editor.lineup.cage"),
+                );
+                ui.selectable_value(
+                    &mut self.cowboy_levels,
+                    Some(1),
+                    get!("character_editor.lineup.once"),
+                );
+                ui.selectable_value(
+                    &mut self.cowboy_levels,
+                    Some(2),
+                    get!("character_editor.lineup.twice"),
+                );
+            });
+        }
         self.dragging = None;
         if (self.sculpt || self.body)
             && self.visible.iter().filter(|v| **v).count() == 1
@@ -269,7 +296,7 @@ struct Head {
     original: Handle<Mesh>,
     hair: Option<Entity>,
     brows: Entity,
-    generated: Option<(Study, usize, Handle<Mesh>)>,
+    generated: Option<(Study, Geometry, Handle<Mesh>)>,
 }
 
 struct Section {
@@ -634,16 +661,17 @@ pub(super) fn draw(
     for head in &mut scene.heads {
         if l.sculpt {
             let study = l.drafts[head.slot].shown(head.slot);
-            // Use a coarser grid while dragging. Rebuild once at full detail on release.
-            let cells = if l.dragging == Some(head.slot) {
-                24
-            } else {
-                if head.slot < 2 { 56 } else { 36 }
+            let geometry = match (head.slot, l.cowboy_levels) {
+                (0, Some(2)) if l.dragging == Some(0) => Geometry::Subdivision(1),
+                (0, Some(levels)) => Geometry::Subdivision(levels),
+                _ if l.dragging == Some(head.slot) => Geometry::Volume(24),
+                (0 | 1, _) => Geometry::Volume(56),
+                _ => Geometry::Volume(36),
             };
             let unchanged = head
                 .generated
                 .as_ref()
-                .is_some_and(|(previous, n, _)| *previous == study && *n == cells);
+                .is_some_and(|(previous, n, _)| *previous == study && *n == geometry);
             if !unchanged {
                 let bone = &scene.rigs[head.slot].bones()[head.bone];
                 if let Some(id) = head.hair
@@ -656,14 +684,11 @@ pub(super) fn draw(
                         .entity(id)
                         .insert(Mesh3d(meshes.add(heads::hair(head.slot, study, bone))));
                 }
+                let (face, brows) = heads::build(head.slot, study, bone, geometry);
                 commands
                     .entity(head.brows)
-                    .insert(Mesh3d(meshes.add(heads::brows(head.slot, study, bone))));
-                head.generated = Some((
-                    study,
-                    cells,
-                    meshes.add(heads::generate(head.slot, study, bone, cells)),
-                ));
+                    .insert(Mesh3d(meshes.add(brows)));
+                head.generated = Some((study, geometry, meshes.add(face)));
             }
             if !scene.sculpt || !unchanged {
                 commands
@@ -944,6 +969,7 @@ mod tests {
         {
             let mut lineup = world.resource_mut::<Lineup>();
             lineup.drafts[0].value = STUDIES[1];
+            lineup.cowboy_levels = None;
             lineup.dragging = Some(0);
         }
         world.run_system_once(draw).unwrap();
@@ -954,9 +980,9 @@ mod tests {
             assert_eq!(
                 *cells,
                 match head.slot {
-                    0 => 24,
-                    1 => 56,
-                    _ => 36,
+                    0 => Geometry::Volume(24),
+                    1 => Geometry::Volume(56),
+                    _ => Geometry::Volume(36),
                 }
             );
         }
@@ -966,7 +992,7 @@ mod tests {
             .generated
             .as_ref()
             .unwrap();
-        assert_eq!((updated.0, updated.1), (STUDIES[1], 56));
+        assert_eq!((updated.0, updated.1), (STUDIES[1], Geometry::Volume(56)));
         world.resource_mut::<Lineup>().sculpt = false;
         world.run_system_once(draw).unwrap();
         for (id, mesh) in originals {
