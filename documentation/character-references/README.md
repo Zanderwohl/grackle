@@ -1,0 +1,10 @@
+# Grackle character references
+
+Generated concept paintings for the [character lineup](../characters.md). Use the silhouettes, gestures and color placement to guide the models. The little grackle is a recurring illustration detail.
+
+| Cowboy | Society lady |
+| --- | --- |
+| ![Cowboy](cowboy.png) | ![Society lady](society_lady.png) |
+| Long chin, brown forelock, tipped brim and a crooked smile. Short indigo denim jacket, red ascot bandana, long khaki trousers and worn leather boots. | Copper hair, tilted blue hat and matching bow. Large puffed sleeves above fitted forearms, a narrow waist and a sweeping chestnut skirt. Keep plaid concentrated at the center. |
+
+The society lady draws on the supplied photographs of Dolly Levi in American Players Theatre’s production of *The Matchmaker*. Keep her chin high and her gloves immaculate. The delicate hand gesture and the way she plants her parasol distinguish her from the cowboy’s casual lean.
