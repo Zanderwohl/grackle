@@ -8,10 +8,9 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
 };
 
-const STEPS: usize = 36;
+use character_math::{N, STEPS, Skirt};
 const PETTICOAT: usize = STEPS - 4;
 const TRIM: usize = PETTICOAT - 4;
-const N: usize = 72;
 
 // Shoes are rigid and independent of the body sliders. Cache the actual
 // leather and heel corners once, then rotate them with each foot.
@@ -156,15 +155,6 @@ pub(super) fn build(meshes: &mut Assets<Mesh>) -> Vec<Piece> {
     pieces
 }
 
-#[derive(Clone, Copy, Default)]
-struct Ring {
-    y: f32,
-    width: f32,
-    front: f32,
-    back: f32,
-    bunch: f32,
-}
-
 pub(super) fn pose(
     pieces: &[Piece],
     rig: &Skeleton,
@@ -190,98 +180,7 @@ pub(super) fn pose(
         p[2] -= origin.z;
     }
     let ankle = ["shin.l", "shin.r"].map(|name| bones[rig.index_of(name).unwrap()].tail);
-    let stride = (ankle[0].z - ankle[1].z).abs();
-    let bottom = (ankle[0].y.min(ankle[1].y) - 0.048).max(0.045) + 0.045 * stride;
-    let height = (origin.y - bottom).max(0.25);
-    let sway = ((ankle[0].y - ankle[1].y) * 3.5).clamp(-1., 1.);
-    let mut rings = [Ring::default(); STEPS + 1];
-    for j in 0..=STEPS {
-        let t = j as f32 / STEPS as f32;
-        let bunch = if airborne {
-            ((t - 0.46) / 0.54).clamp(0., 1.)
-        } else {
-            0.
-        };
-        let y = origin.y - t * height + bunch * height * 0.215;
-
-        let hip_mix = (t * 5.).min(1.);
-        let flare = ((t - 0.2) / 0.8).max(0.);
-        let w0 = r[4][1] * 0.5 + 0.02;
-        let d0 = r[4][2] * 0.5 + 0.021;
-        let w = w0 + (r[2][1] * 0.5 + 0.069 - w0) * hip_mix + 0.32 * flare - 0.19 * bunch;
-        let d = d0 + (r[2][2] * 0.5 + 0.072 - d0) * hip_mix + 0.31 * flare - 0.14 * bunch;
-        let mut front = d - 0.035 * hip_mix;
-        let mut back = d + 0.061 * hip_mix;
-        // Spread each leg's displacement over neighboring rows. Leave
-        // the upper edge fitted, and let the lower fabric hang past a knee.
-        let ease = 0.048 + t * 0.076 + bunch * 0.052;
-        for &[lateral, py, z] in &clearance {
-            let gap = py - y;
-            if gap.abs() <= 0.35 {
-                let allowance = ease + lateral / w - gap * gap * 3.8;
-                front = front.max(allowance - z);
-                back = back.max(allowance + z);
-            }
-        }
-        let fit = (t * 10.).min(1.);
-        rings[j] = Ring {
-            y,
-            width: w,
-            bunch,
-            front: d0 + (front - d0) * fit,
-            back: d0 + (back - d0) * fit,
-        };
-        if j >= 2 {
-            rings[j].front = rings[j].front.max(rings[j - 1].front - 0.007);
-            rings[j].back = rings[j].back.max(rings[j - 1].back - 0.007);
-        }
-    }
-    // Round out the cloth between the knees and the free hem.
-    for _ in 0..9 {
-        let previous = rings;
-        for j in 1..STEPS {
-            let [a, b, c] = [previous[j - 1], previous[j], previous[j + 1]];
-            rings[j].front = (a.front + 2. * b.front + c.front) * 0.25;
-            rings[j].back = (a.back + 2. * b.back + c.back) * 0.25;
-        }
-    }
-    // Evaluate the shared folds once per angular sample. The lining,
-    // petticoat and plaid all follow this same grid.
-    let mut grid = [[Vec3::ZERO; N]; STEPS + 1];
-    let mut radial = [Vec3::ZERO; N];
-    let mut trim = [Vec3::ZERO; N];
-    for i in 0..N {
-        let angle = TAU * i as f32 / N as f32;
-        let (s, c) = angle.sin_cos();
-        radial[i] = Vec3::new(s, 0., c);
-        let (sy, cr) = (18. * angle).sin_cos();
-        trim[i] = radial[i] * (0.014 * cr) + Vec3::Y * (0.009 * sy);
-        let gathers = 0.032 * (12. * angle).cos();
-        let wave = (3. * angle + sway).sin();
-        let ripple = (7. * angle).cos();
-        let lift = 0.034 * wave + 0.021 * ripple + 0.036 * s * sway;
-        for (j, r) in rings.iter().enumerate() {
-            let t = j as f32 / STEPS as f32;
-            let mut radius = gathers * t;
-            if r.bunch > 0. {
-                let phase = TAU * 6.5 * t + 1.2 * wave + 0.6 * ripple;
-                radius += r.bunch * (0.035 * phase.sin() + 0.012 * (9. * angle + phase).cos());
-            }
-            grid[j][i] = Vec3::new(
-                s * (r.width + radius),
-                r.y + r.bunch * lift,
-                (r.back - r.front) * 0.5 + c * ((r.back + r.front) * 0.5 + radius),
-            );
-        }
-    }
-    let anchor = |v: Vec3, t: f32| {
-        if t >= 0.25 {
-            return Vec3::new(origin.x + v.x, v.y, origin.z + v.z);
-        }
-        let local = v - Vec3::Y * origin.y;
-        let anchored = tilt * (local - Vec3::Z * r[4][3]);
-        origin + anchored.lerp(local, t * 4.)
-    };
+    let skirt = Skirt::fit(origin, tilt, r, ankle, &clearance, airborne);
     for p in pieces {
         let mut mesh = meshes.get_mut(&p.mesh).unwrap();
         let Some(VertexAttributeValues::Float32x3(out)) =
@@ -289,38 +188,7 @@ pub(super) fn pose(
         else {
             unreachable!()
         };
-        if let Some((start, end)) = p.shell {
-            // Each shell visits each ring twice, first outside then inside.
-            let rows = (start..=end)
-                .map(|j| (j, 0.))
-                .chain((start..=end).rev().map(|j| (j, -0.004)));
-            for (row, (j, offset)) in out.chunks_exact_mut(N).zip(rows) {
-                let t = j as f32 / STEPS as f32;
-                let inset = if p.inner { 0.016 + 0.023 * t } else { 0. };
-                let ruffle = if p.inner {
-                    ((t - 0.77) * 9.).clamp(0., 1.)
-                } else {
-                    0.
-                };
-                for i in 0..N {
-                    let v = grid[j][i] + radial[i] * (offset - inset) + trim[i] * ruffle;
-                    row[i] = anchor(v, t).to_array();
-                }
-            }
-        } else {
-            for (dst, &[a, t, lift]) in out.iter_mut().zip(&p.coords) {
-                let f = t * STEPS as f32;
-                let k = (f as usize).min(STEPS - 1);
-                let u = a * N as f32 / TAU;
-                let i = u.floor() as usize % N;
-                let next = (i + 1) % N;
-                let sample = |j: usize| {
-                    (grid[j][i] + radial[i] * lift)
-                        .lerp(grid[j][next] + radial[next] * lift, u.fract())
-                };
-                *dst = anchor(sample(k).lerp(sample(k + 1), f - k as f32), t).to_array();
-            }
-        }
+        skirt.write(out, p.shell, p.inner, &p.coords);
         mesh.compute_area_weighted_normals();
     }
 }

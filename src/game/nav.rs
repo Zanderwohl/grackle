@@ -808,8 +808,15 @@ impl NavGraph {
                 continue;
             }
             for (index, link) in self.links(at).iter().enumerate() {
-                let next = cost + link.seconds + extra(link.to, link).max(0.0);
-                if grabs.is_some() && link.grabs == grabs {
+                let base = cost + link.seconds;
+                let grabbing = grabs.is_some() && link.grabs == grabs;
+                // Extra costs are nonnegative. A pickup along a link can still
+                // end the route even if we reached its landing more cheaply.
+                if !grabbing && base >= scratch.seconds(link.to) {
+                    continue;
+                }
+                let next = base + extra(link.to, link).max(0.0);
+                if grabbing {
                     if next.is_finite() && best.is_none_or(|(least, ..)| next < least) {
                         best = Some((next, at, Some(index)));
                     }

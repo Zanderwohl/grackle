@@ -66,7 +66,9 @@ impl Plugin for EditorStepsPlugin {
                 assign_sides,
                 crate::editor::volume_order::place_volumes,
                 FeatureTimeline::draw_affected_gizmos.run_if(in_state(AppMode::Editor)),
-                checkpoint_when_idle.run_if(in_state(AppMode::Editor)).run_if(crate::common::net::edits_the_map),
+                checkpoint_when_idle.run_if(in_state(AppMode::Editor))
+                    .run_if(crate::common::net::edits_the_map)
+                    .run_if(resource_exists::<bevy_egui::input::EguiWantsInput>),
             ).chain())
         ;
     }

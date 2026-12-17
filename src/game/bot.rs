@@ -22,7 +22,7 @@ use crate::common::player_color::PlayerColor;
 use crate::common::swatch::Swatch;
 use crate::common::team::Team;
 use crate::game::respawn::{Identity, OurIdentity, Seat};
-use std::cell::RefCell;
+use std::cell::Cell;
 use std::collections::HashMap;
 use crate::game::bot_fight::{Aim, Footwork};
 use crate::game::bot_sense::BotMind;
@@ -392,17 +392,32 @@ fn plan(route: &mut BotRoute, graph: &NavGraph, generation: u64, feet: Vec3, goa
     let careless = route.careless;
     // A cell is entered by up to eight links, and all but each link's seconds and leap is the
     // cell's own, so that part is worked out once per cell.
-    // Keyed rather than one slot per cell: a short route prices a few of a map's thousands.
-    let entered: RefCell<HashMap<CellId, Entered>> = RefCell::new(HashMap::new());
+    // Cell IDs are dense. Reuse one table per worker and stamp entries
+    // per plan, since risk, nearby enemies and equipment differ by bot.
+    thread_local! {
+        static PRICES: Cell<(u32, Vec<Cell<Option<(u32, Entered)>>>)> = const { Cell::new((0, Vec::new())) };
+    }
+    let (last, mut prices) = PRICES.take();
+    let stamp = last.wrapping_add(1);
+    if stamp == 0 {
+        prices.clear();
+    }
+    prices.resize_with(graph.cells().len(), Cell::default);
     let entering = |cell: CellId| {
-        *entered.borrow_mut().entry(cell).or_insert_with(|| {
+        let entry = &prices[cell as usize];
+        if let Some((version, value)) = entry.get() && version == stamp {
+            return value;
+        }
+        let value = {
             let at = graph.cells()[cell as usize].feet;
             Entered {
                 risk: costs.risk_of(graph, cell),
                 crowd: crowd.iter().map(|enemy| (1.0 - enemy.distance(at) / PERSONAL_SPACE).max(0.0)).sum::<f32>(),
                 misfit: gear.standoff.and_then(|standoff| RouteCosts::misfit_of(graph, cell, standoff)),
             }
-        })
+        };
+        entry.set(Some((stamp, value)));
+        value
     };
     let extra = |cell, link: &Link| {
         if !gear.can_take(link, careless) {
@@ -416,6 +431,7 @@ fn plan(route: &mut BotRoute, graph: &NavGraph, generation: u64, feet: Vec3, goa
         Goal::Place(place) => graph.cell_at(place).and_then(|to| graph.path(from, to, extra)),
         Goal::Pickup(pickup) => graph.path_to_pickup(from, pickup, extra),
     };
+    PRICES.set((stamp, prices));
     route.from = Some(from);
     route.found = path.is_some();
     route.links = path.unwrap_or_default();

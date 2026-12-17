@@ -3066,6 +3066,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "character_math"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+]
+
+[[package]]
 name = "chiapos-chacha8"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4842,6 +4849,7 @@ dependencies = [
  "bevy_vector_shapes",
  "birdbrain",
  "blake3",
+ "character_math",
  "chrono",
  "clap",
  "crossbeam-channel",

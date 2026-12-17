@@ -679,7 +679,10 @@ pub(crate) fn animate(
     time: Res<Time>,
     mut meshes: ResMut<Assets<Mesh>>,
     clips: Option<Res<Assets<Clip>>>,
-    cameras: Query<&GlobalTransform, With<crate::game::player::PlayerCamera>>,
+    cameras: Query<
+        (&GlobalTransform, Option<&bevy::camera::primitives::Frustum>),
+        With<crate::game::player::PlayerCamera>,
+    >,
     mut actors: Query<(
         &mut Actor,
         Option<&GlobalTransform>,
@@ -696,16 +699,31 @@ pub(crate) fn animate(
     )>,
     mut transforms: Query<&mut Transform, With<FirstPersonHidden>>,
 ) {
+    let camera = cameras.single().ok();
     for (mut actor, global, rig, pose, offset, player, remote, phase, anim, stack, armed, corpse) in
         &mut actors
     {
-        let distance = cameras
-            .single()
-            .ok()
-            .zip(global)
-            .map_or(0., |(camera, body)| {
-                camera.translation().distance(body.translation())
-            });
+        // Leave the simulation, hitboxes and ragdolls running. Only skip
+        // cosmetic posing of live players well outside the last camera view.
+        // Allow for movement since transform propagation and extended limbs.
+        if player.is_some()
+            && corpse.is_none()
+            && !actor.is_added()
+            && let (Some((_, Some(view))), Some(body)) = (camera, global)
+            && !view.intersects_sphere(
+                &bevy::camera::primitives::Sphere {
+                    center: (body.translation() + Vec3::Y).into(),
+                    radius: 3.5,
+                },
+                false,
+            )
+        {
+            actor.gaze = None;
+            continue;
+        }
+        let distance = camera.zip(global).map_or(0., |((camera, _), body)| {
+            camera.translation().distance(body.translation())
+        });
         if corpse.is_some_and(|r| r.is_asleep()) && !actor.is_added() {
             for (_, hand) in &mut actor.hands {
                 hand.relax(&mut meshes, distance);

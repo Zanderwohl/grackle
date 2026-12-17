@@ -7,7 +7,7 @@ default-run = "grackle"
 # Services and the crates they share with the game. `cargo test` here tests the game only; add
 # `--workspace` or `-p` for the rest.
 [workspace]
-members = ["crates/auth_token", "crates/map_cells", "services/auth"]
+members = ["crates/auth_token", "crates/character_math", "crates/map_cells", "services/auth"]
 
 # Half of a cold build of this crate was writing full debug info: file and line survive for
 # backtraces, local variables in a debugger do not.
@@ -31,6 +31,13 @@ debug = false
 opt-level = 3
 
 [profile.test.package.map_cells]
+opt-level = 3
+
+# Per-vertex character deformation runs every frame, including in the editor.
+[profile.dev.package.character_math]
+opt-level = 3
+
+[profile.test.package.character_math]
 opt-level = 3
 
 # The doc comments hold only `text` and `toml` blocks, and a doctest run needs the lib built a
@@ -121,6 +128,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 image = { version = "0.25", default-features = false, features = ["png"] }
 bevy_hanabi = { version = "0.20", default-features = false, features = ["3d"] }
 auth_token = { version = "0.1.0", path = "crates/auth_token" }
+character_math = { path = "crates/character_math" }
 map_cells = { version = "0.1.0", path = "crates/map_cells" }
 ehttp = "0.8"
 sha2 = "0.10"

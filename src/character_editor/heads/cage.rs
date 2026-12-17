@@ -435,6 +435,7 @@ impl Cage {
                 self.faces().flatten().map(|i| i as u32).collect(),
             )
         };
+        let patch = super::NormalPatch::new(points.len(), &indices, &vertices);
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::default(),
@@ -446,6 +447,8 @@ impl Cage {
         (
             mesh,
             super::Neck {
+                sums: patch.scratch(),
+                patch: std::sync::Arc::new(patch),
                 vertices,
                 height: size.y,
                 last: None,
@@ -460,6 +463,35 @@ mod tests {
     use super::super::STUDIES;
     use super::*;
     use crate::character_editor::studies::Parameters;
+    #[test]
+    fn partial_neck_normals_match_full_mesh() {
+        use bevy::prelude::{Assets, Mesh, Quat};
+        for slot in [0, 1, 3] {
+            for level in [1, 2] {
+                let cage = Cage::build(slot, STUDIES[slot], level, false);
+                let (mesh, mut neck, _) = cage.mesh(Vec3::ONE, false);
+                let mut meshes = Assets::default();
+                let handle = meshes.add(mesh);
+                for angle in [0.4, -0.2, 0.] {
+                    neck.pose(&mut meshes, &handle, Quat::from_rotation_x(angle), 1., 0.42);
+                    let actual = meshes.get(&handle).unwrap();
+                    let mut expected = actual.clone();
+                    expected.compute_area_weighted_normals();
+                    assert_eq!(
+                        actual
+                            .attribute(Mesh::ATTRIBUTE_NORMAL)
+                            .unwrap()
+                            .as_float3(),
+                        expected
+                            .attribute(Mesh::ATTRIBUTE_NORMAL)
+                            .unwrap()
+                            .as_float3()
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn closed_oriented_cage_survives_both_levels() {
         for slot in [0, 1, 3] {

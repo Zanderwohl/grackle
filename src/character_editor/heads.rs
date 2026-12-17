@@ -12,6 +12,7 @@ use super::studies::Parameters;
 mod cage;
 mod contours;
 use cage::Cage;
+use character_math::NormalPatch;
 
 #[derive(Clone, Copy, PartialEq, Debug, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -500,6 +501,8 @@ pub(super) enum Geometry {
 #[derive(Clone)]
 pub(super) struct Neck {
     vertices: Vec<(usize, Vec3, f32)>,
+    patch: std::sync::Arc<NormalPatch>,
+    sums: Vec<Vec3>,
     height: f32,
     last: Option<(Quat, f32)>,
 }
@@ -529,10 +532,14 @@ impl Neck {
         // The shoulder end stays a fixed distance below the joint, even
         // when the portrait slider changes the size of the head.
         let stretch = Vec3::new(1., length / (0.5 * self.height), 1.) / scale;
-        for &(i, rest, weight) in &self.vertices {
-            points[i] = rest.lerp(relative * (rest * stretch), weight).to_array();
-        }
-        mesh.compute_area_weighted_normals();
+        self.patch
+            .deform(&self.vertices, relative, stretch, points, &mut self.sums);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(normals)) =
+            mesh.attribute_mut(Mesh::ATTRIBUTE_NORMAL)
+        else {
+            unreachable!()
+        };
+        self.patch.write_normals(&self.sums, normals);
     }
 }
 
