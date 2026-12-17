@@ -7,6 +7,7 @@
 
 mod bodies;
 mod studies;
+mod eyes;
 mod heads;
 mod lineup;
 pub mod bones;

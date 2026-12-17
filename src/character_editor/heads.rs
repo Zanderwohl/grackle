@@ -6,6 +6,7 @@ use crate::common::skeleton::{
     volume::{self, capsule, join, rounded_box},
 };
 use bevy::prelude::*;
+use std::f32::consts::PI;
 
 use super::studies::Parameters;
 
@@ -67,6 +68,21 @@ pub(super) const STUDIES: [Study; 4] = [
 ];
 
 impl Study {
+    fn socket(self, side: f32) -> Vec3 {
+        let lift = if side > 0. { 0.038 } else { 0. };
+        Vec3::new(self.temple * self.spacing, 0.513 + lift * 0.27, -0.409)
+    }
+
+    pub(super) fn eye(self, slot: usize, side: f32) -> (Vec3, f32) {
+        let (y, width) = if slot < 2 {
+            (self.socket(side).y, self.temple * 0.31)
+        } else {
+            (0.485, 0.121)
+        };
+        let x = self.temple * self.spacing;
+        (Vec3::new(side * x, y, -0.332), width.min(x * 0.9))
+    }
+
     fn field(self, mut p: Vec3) -> f32 {
         p.x = p.x.abs();
         let skull = rounded_box(
@@ -188,8 +204,8 @@ impl Study {
         d = join(d, join(ridge, tail, 0.019), 0.035);
         let socket = oval(
             v,
-            Vec3::new(eye, 0.513 + lift * 0.27, -0.409),
-            Vec3::new(w * 0.345, if lady { 0.086 } else { 0.073 }, 0.106),
+            self.socket(x),
+            Vec3::new(w * 0.295, if lady { 0.067 } else { 0.057 }, 0.086),
         );
         d = -join(-d, socket, 0.024);
 
@@ -318,7 +334,7 @@ impl Study {
     }
 }
 
-fn dimensions(slot: usize, bone: &Bone) -> Vec3 {
+pub(super) fn dimensions(slot: usize, bone: &Bone) -> Vec3 {
     let size = Vec3::new(bone.thickness.x, bone.length, bone.thickness.y);
     match slot {
         0 => size * Vec3::new(0.93, 1., 0.89),
@@ -387,4 +403,79 @@ impl Parameters for Study {
             ("ear", &mut self.ear, 0.04..=0.095),
         ]
     }
+}
+impl Study {
+    // Follow the front of the sculpt rather than assuming a flat forehead.
+    // Both brow ribbons are sampled again when the head parameters change.
+    fn brow_strip(self, slot: usize) -> (Vec<[f32; 3]>, Vec<u32>) {
+        let mut points = Vec::new();
+        let mut indices = Vec::new();
+        for side in [-1., 1.] {
+            let (center, width) = self.eye(slot, side);
+            for i in 0..=24 {
+                let t = i as f32 / 24.;
+                let x = center.x + side * width * (2.24 * t - 0.95);
+                let curve = (PI * t).sin();
+                let y = center.y
+                    + match slot {
+                        0 => 0.077 + 0.046 * t + 0.023 * curve,
+                        1 => 0.103 + 0.016 * t + 0.046 * curve,
+                        2 => 0.089 + 0.05 * t + 0.021 * curve,
+                        _ => 0.123 + 0.029 * curve,
+                    }
+                    + if side > 0. { 0.032 * curve } else { 0. };
+                let half = self.brow * 0.34 * (1. - t * 0.9) * (0.65 + 0.55 * curve);
+                for offset in [-half, 0., half] {
+                    let mut p = Vec3::new(x, y + offset, 0.);
+                    let mut front = -0.65;
+                    let mut back = -0.12;
+                    for _ in 0..11 {
+                        p.z = (front + back) * 0.5;
+                        let d = if slot < 2 {
+                            self.portrait(p, slot == 1)
+                        } else {
+                            self.field(p)
+                        };
+                        if d > 0. {
+                            front = p.z;
+                        } else {
+                            back = p.z;
+                        }
+                    }
+                    p.z -= if offset == 0. { 0.014 } else { 0.004 };
+                    points.push(p.to_array());
+                    if i > 0 && offset != -half {
+                        let j = points.len() as u32 - 1;
+                        let mut quad = [j - 4, j - 3, j, j - 4, j, j - 1];
+                        if side < 0. {
+                            quad.reverse();
+                        }
+                        indices.extend(quad);
+                    }
+                }
+            }
+        }
+        (points, indices)
+    }
+}
+
+pub(super) fn brows(slot: usize, study: Study, bone: &Bone) -> Mesh {
+    use bevy::{
+        asset::RenderAssetUsages,
+        mesh::{Indices, PrimitiveTopology},
+    };
+    let size = dimensions(slot, bone);
+    let (mut points, indices) = study.brow_strip(slot);
+    for p in &mut points {
+        *p = (Vec3::from(*p) * size).to_array();
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0., 0.]; points.len()])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
+    .with_inserted_indices(Indices::U32(indices));
+    mesh.compute_area_weighted_normals();
+    mesh.rotated_by(Quat::from_rotation_y(PI))
 }

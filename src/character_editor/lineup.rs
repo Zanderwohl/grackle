@@ -1,4 +1,5 @@
 //! Cast studies. Reuse the View texture while both editing panes are inactive.
+use super::eyes::{Look, PIECES, Piece};
 use super::heads::{self, STUDIES, Study};
 use super::*;
 use super::{
@@ -34,6 +35,7 @@ pub(super) struct Lineup {
     pub open: bool,
     sculpt: bool,
     portrait: bool,
+    looks: [Look; 4],
     loaded: bool,
     body: bool,
     wardrobe: bool,
@@ -59,6 +61,7 @@ impl Default for Lineup {
             open: false,
             sculpt: false,
             portrait: false,
+            looks: [Look::default(); 4],
             loaded: false,
             body: false,
             wardrobe: true,
@@ -200,6 +203,32 @@ impl Lineup {
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         ui.push_id(slot, |ui| {
+                            if self.sculpt {
+                                let look = &mut self.looks[slot];
+                                ui.heading(get!("character_editor.lineup.eyes"));
+                                ui.checkbox(&mut look.blink, get!("character_editor.lineup.blink"));
+                                ui.add_enabled(
+                                    !look.blink,
+                                    egui::Slider::new(&mut look.closure, 0.0..=1.)
+                                        .text(get!("character_editor.lineup.lids")),
+                                );
+                                ui.add(
+                                    egui::Slider::new(&mut look.horizontal, -0.38..=0.38)
+                                        .text(get!("character_editor.lineup.look_side")),
+                                );
+                                ui.add(
+                                    egui::Slider::new(&mut look.vertical, -0.26..=0.26)
+                                        .text(get!("character_editor.lineup.look_up")),
+                                );
+                                if ui
+                                    .button(get!("character_editor.lineup.look_reset"))
+                                    .clicked()
+                                {
+                                    *look = Look::default();
+                                }
+                                ui.weak(get!("character_editor.lineup.look_preview"));
+                                ui.separator();
+                            }
                             if self.sculpt && self.drafts[slot].controls(ui, slot) {
                                 self.dragging = Some(slot);
                             }
@@ -239,6 +268,7 @@ struct Head {
     bone: usize,
     original: Handle<Mesh>,
     hair: Option<Entity>,
+    brows: Entity,
     generated: Option<(Study, usize, Handle<Mesh>)>,
 }
 
@@ -263,6 +293,7 @@ struct Scene {
 }
 
 enum Part {
+    Eye(usize, f32, Piece),
     Hair(usize),
     Bone(usize),
     Globe,
@@ -284,6 +315,11 @@ fn paint(index: usize, finish: Finish) -> StandardMaterial {
         (236, 192, 140),
         (91, 49, 30),
         (163, 64, 27),
+        (244, 233, 208), // sclera
+        (62, 110, 137),  // blue iris
+        (116, 70, 41),   // hazel iris
+        (40, 25, 23),    // pupils and lash line
+        (255, 253, 243), // catchlight
     ];
     let (r, g, b) = colors[index];
     let glass = index == 6 && matches!(finish, Finish::Shaded | Finish::Flat);
@@ -331,9 +367,10 @@ impl Scene {
             ))
             .id();
         let rigs: Vec<_> = STAND_INS.map(|c| builds.rig_for(c)).into();
-        let paints: Vec<_> = (0..10).map(|i| materials.add(paint(i, finish))).collect();
+        let paints: Vec<_> = (0..15).map(|i| materials.add(paint(i, finish))).collect();
         let mut parts = Vec::new();
         let mut heads = Vec::new();
+        let eyes = PIECES.map(|piece| (piece, meshes.add(piece.mesh())));
         let mut sections = Vec::new();
         let mut add = |slot: usize, part: Part, mesh: Handle<Mesh>, color: usize| {
             let id = commands
@@ -373,7 +410,24 @@ impl Scene {
                 } else if face && name == "head" {
                     let hair =
                         (slot < 2).then(|| add(slot, Part::Hair(i), Handle::default(), 8 + slot));
+                    for side in [-1., 1.] {
+                        for (piece, mesh) in &eyes {
+                            add(
+                                slot,
+                                Part::Eye(i, side, *piece),
+                                mesh.clone(),
+                                piece.paint(slot),
+                            );
+                        }
+                    }
+                    let brows = add(
+                        slot,
+                        Part::Hair(i),
+                        Handle::default(),
+                        if slot == 1 { 9 } else { 8 },
+                    );
                     heads.push(Head {
+                        brows,
                         hair,
                         id,
                         slot,
@@ -602,6 +656,9 @@ pub(super) fn draw(
                         .entity(id)
                         .insert(Mesh3d(meshes.add(heads::hair(head.slot, study, bone))));
                 }
+                commands
+                    .entity(head.brows)
+                    .insert(Mesh3d(meshes.add(heads::brows(head.slot, study, bone))));
                 head.generated = Some((
                     study,
                     cells,
@@ -701,7 +758,7 @@ pub(super) fn draw(
     }
     for &(id, slot, ref part) in &scene.parts {
         if !l.visible[slot]
-            || (!l.sculpt && matches!(part, Part::Hair(..)))
+            || (!l.sculpt && matches!(part, Part::Hair(..) | Part::Eye(..)))
             || (!l.wardrobe && matches!(part, Part::Costume(..)))
             || (!l.hats && matches!(part, Part::Hat(..)))
         {
@@ -713,6 +770,20 @@ pub(super) fn draw(
         let root = Transform::from_translation(STUDIO + Vec3::X * x)
             .with_rotation(Quat::from_rotation_y(l.yaw));
         let local = match *part {
+            Part::Eye(i, side, piece) => {
+                let b = &bones[slot][i];
+                let local = piece.local(
+                    slot,
+                    side,
+                    l.drafts[slot].shown(slot),
+                    &scene.rigs[slot].bones()[i],
+                    l.looks[slot],
+                    l.seconds,
+                );
+                Transform::from_translation(b.head)
+                    .with_rotation(b.rotation)
+                    .mul_transform(local)
+            }
             Part::Bone(i) | Part::Hair(i) => {
                 let b = &bones[slot][i];
                 Transform::from_translation(b.head).with_rotation(b.rotation)

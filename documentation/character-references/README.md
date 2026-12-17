@@ -14,3 +14,9 @@ The society lady draws on the supplied photographs of Dolly Levi in American Pla
 ![Cowboy and society lady head meshes from three angles](portrait-meshes.png)
 
 This offline rendering uses the lineup's field functions and extraction grids, with simple directional lighting. The closed smiles are static. Both sets of sockets await eyes and lids. In the lineup, enable **Sculpted heads** and **Sculpted bodies** and turn off **Hats** and **Costumes** to judge the anatomy. Check the cowboy's narrow hips, long lower face and raised mouth corner against the lady's rounder hips, fuller cheeks and short chin.
+
+## Eyes and lids
+
+![Cowboy and society lady with eyes, lids and brows](portrait-eyes.png)
+
+Offline mesh study with directional lighting. Compare the cowboy's side glance and lower upper lids with the lady's lifted gaze and fine arched brows. The earlier empty-socket study above records the previous pass.
