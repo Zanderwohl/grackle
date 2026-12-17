@@ -1,4 +1,5 @@
 //! Cast studies. Reuse the View texture while both editing panes are inactive.
+mod costumes;
 pub(super) mod illustrated;
 use super::eyes::{Look, PIECES, Piece};
 use super::heads::{self, Geometry, STUDIES, Study};
@@ -8,6 +9,7 @@ use super::{
     studies::{Draft, Parameters},
 };
 use crate::common::assets::Assets as PackAssets;
+use crate::common::skeleton::state::AIRBORNE_PERIOD;
 use crate::common::skeleton::{ik::ducked_pose, mesh::body_meshes, state::ClipLibrary};
 use crate::get;
 use crate::prop::{archetype::hat_transform, baked, document, feature, surface::Surface};
@@ -191,6 +193,7 @@ impl Lineup {
                 AnimationState::Idle,
                 AnimationState::RunForward,
                 AnimationState::Crouch,
+                AnimationState::Airborne,
             ] {
                 ui.selectable_value(&mut self.motion, state, state.name());
             }
@@ -331,6 +334,9 @@ struct Section {
 
 struct Scene {
     sections: Vec<Section>,
+    dressed: [Vec<bool>; 2],
+    outfit_body: [Body; 2],
+    outfit_entities: [Vec<Entity>; 2],
     body: bool,
     heads: Vec<Head>,
     sculpt: bool,
@@ -379,7 +385,11 @@ fn paint(index: usize, finish: Finish) -> StandardMaterial {
         (111, 59, 43),   // performer skin
         (36, 21, 22),    // performer brows
     ];
-    let (r, g, b) = colors[index];
+    let (r, g, b) = if index < colors.len() {
+        colors[index]
+    } else {
+        costumes::COLORS[index - colors.len()]
+    };
     let glass = index == 6 && matches!(finish, Finish::Illustrated | Finish::Shaded | Finish::Flat);
     let base_color = match finish {
         Finish::Ink => Color::BLACK,
@@ -436,7 +446,9 @@ impl Scene {
             ))
             .id();
         let rigs: Vec<_> = STAND_INS.map(|c| builds.rig_for(c)).into();
-        let paints: Vec<_> = (0..17).map(|i| materials.add(paint(i, finish))).collect();
+        let paints: Vec<_> = (0..17 + costumes::COLORS.len())
+            .map(|i| materials.add(paint(i, finish)))
+            .collect();
         let mut parts = Vec::new();
         let mut heads = Vec::new();
         let eyes = PIECES.map(|piece| (piece, meshes.add(piece.mesh())));
@@ -553,6 +565,21 @@ impl Scene {
                 }
             }
         }
+        let outfit_body = [Body::PRESETS[0], Body::PRESETS[1]];
+        let mut outfit_entities = [vec![], vec![]];
+        let dressed = std::array::from_fn(|slot| {
+            let outfit = costumes::Outfit::fit(slot, &rigs[slot], outfit_body[slot]);
+            for (i, color, mesh) in outfit.pieces {
+                let id = add(
+                    slot,
+                    Part::Costume(i, Transform::IDENTITY),
+                    meshes.add(mesh),
+                    color,
+                );
+                outfit_entities[slot].push(id);
+            }
+            outfit.covered
+        });
         // Temporary costume masses follow the posed bones. They never enter a class build.
         {
             let (slot, brim, crown, height) = (2, 0.2, 0.145, 0.26);
@@ -572,19 +599,6 @@ impl Scene {
                     slot,
                 );
             }
-        }
-        if let Some(i) = rigs[1].index_of("pelvis") {
-            let height = rigs[1].anatomy().hip * 0.88;
-            add(
-                1,
-                Part::Costume(i, Transform::from_xyz(0., -height * 0.42, 0.)),
-                meshes.add(ConicalFrustum {
-                    radius_top: 0.19,
-                    radius_bottom: 0.52,
-                    height,
-                }),
-                1,
-            );
         }
         for arm in ["upper_arm.l", "upper_arm.r"] {
             if let Some(i) = rigs[3].index_of(arm) {
@@ -640,6 +654,9 @@ impl Scene {
             camera,
             shadow_light: None,
             sections,
+            dressed,
+            outfit_body,
+            outfit_entities,
             body: false,
             heads,
             sculpt: false,
@@ -659,9 +676,24 @@ impl Scene {
     }
 }
 
-fn leg_points(leg: usize, phase: f32, running: bool) -> [Vec3; 4] {
+fn leg_points(leg: usize, phase: f32, motion: AnimationState) -> [Vec3; 4] {
     let radial = Quat::from_rotation_y((leg as f32 + 0.5) * TAU / 8.) * Vec3::X;
     let step = phase + PI * (leg % 2) as f32;
+    if motion == AnimationState::Airborne {
+        // Rotate each rigid link in the leg's vertical plane. Adjacent legs
+        // fold in opposite phases so every foot clears the ground.
+        let axis = radial.cross(Vec3::Y);
+        let shoulder = Vec3::Y * 1.18 + radial * 0.16;
+        let elbow = Vec3::Y * 1.48 + radial * 0.5;
+        let knee = elbow
+            + Quat::from_axis_angle(axis, 0.25 + 0.32 * step.sin())
+                * (radial * 0.36 - Vec3::Y * 0.58);
+        let toe = knee
+            + Quat::from_axis_angle(axis, -0.84 + 0.38 * step.cos())
+                * (radial * 0.18 - Vec3::Y * 0.9);
+        return [shoulder, elbow, knee, toe];
+    }
+    let running = motion == AnimationState::RunForward;
     let lift = step.sin().max(0.) * if running { 0.18 } else { 0. };
     [
         Vec3::Y * 1.18 + radial * 0.16,
@@ -718,6 +750,24 @@ pub(super) fn draw(
             l.finish,
         )
     });
+    // Costume pieces keep their handles and assignments across body edits.
+    for slot in 0..scene.dressed.len() {
+        let fit = if l.body {
+            l.bodies[slot].shown(slot)
+        } else {
+            Body::PRESETS[slot]
+        };
+        if l.wardrobe && fit != scene.outfit_body[slot] {
+            let outfit = costumes::Outfit::fit(slot, &scene.rigs[slot], fit);
+            let entities = &scene.outfit_entities[slot];
+            assert_eq!(entities.len(), outfit.pieces.len());
+            // A changed Mesh3d also refreshes its separate outline in Illustrated.
+            for (&id, (_, _, mesh)) in entities.iter().zip(outfit.pieces) {
+                commands.entity(id).insert(Mesh3d(meshes.add(mesh)));
+            }
+            scene.outfit_body[slot] = fit;
+        }
+    }
     if l.body || scene.body {
         for section in &mut scene.sections {
             if !l.body {
@@ -834,8 +884,11 @@ pub(super) fn draw(
         }
         scene.finish = l.finish;
     }
+    let airborne = l.motion == AnimationState::Airborne;
     if l.playing {
-        l.seconds = (l.seconds + time.delta_secs()) % 4.;
+        // Wrap on whole pedal cycles even though the scrubber spans four seconds.
+        let period = if airborne { 2. * AIRBORNE_PERIOD } else { 4. };
+        l.seconds = (l.seconds + time.delta_secs()) % period;
     }
     let running = l.motion == AnimationState::RunForward;
     let inputs = PoseInputs {
@@ -845,6 +898,12 @@ pub(super) fn draw(
         speed: if running { 6. } else { 0. },
         ..default()
     };
+    let spider_phase = TAU
+        * if airborne {
+            l.seconds / AIRBORNE_PERIOD
+        } else {
+            inputs.stride
+        };
     let bones: Vec<_> = scene
         .rigs
         .iter()
@@ -938,6 +997,9 @@ pub(super) fn draw(
         if !l.visible[slot]
             || matches!(part,Part::Bone(i) if joined[slot]==Some(*i))
             || (!l.sculpt && matches!(part, Part::Hair(..) | Part::Eye(..)))
+            || (l.wardrobe
+                && slot < scene.dressed.len()
+                && matches!(part, Part::Bone(i) if scene.dressed[slot][*i]))
             || (!l.wardrobe && matches!(part, Part::Costume(..)))
             || (!l.hats && matches!(part, Part::Hat(..)))
         {
@@ -998,7 +1060,7 @@ pub(super) fn draw(
                 .with_rotation(Quat::from_rotation_z(l.seconds * PI))
                 .mul_transform(offset),
             Part::Link(leg, i) => {
-                let p = leg_points(leg, inputs.stride * TAU, running);
+                let p = leg_points(leg, spider_phase, l.motion);
                 let delta = p[i + 1] - p[i];
                 Transform::from_translation(p[i] + 0.5 * delta)
                     .with_rotation(Quat::from_rotation_arc(Vec3::Y, delta.normalize()))
@@ -1105,12 +1167,63 @@ mod tests {
     }
 
     #[test]
+    fn airborne_cycle_moves_each_rig_and_keeps_spider_links_rigid() {
+        use crate::common::clip_file::{load_body_clips_at_startup, load_clips_for_new_rigs};
+        let mut world = World::new();
+        world.insert_resource(PackAssets::default());
+        world.insert_resource(ClassBuilds::shipped());
+        world.run_system_once(load_body_clips_at_startup).unwrap();
+        world.run_system_once(load_clips_for_new_rigs).unwrap();
+        let clips = world.resource::<ClipLibrary>();
+        let builds = world.resource::<ClassBuilds>();
+        for class in STAND_INS {
+            let rig = builds.rig_for(class);
+            let sample = |seconds| {
+                let pose = ducked_pose(
+                    &rig,
+                    AnimationState::Airborne,
+                    &PoseInputs {
+                        seconds,
+                        ..default()
+                    },
+                    &Transform::IDENTITY,
+                    Some(clips),
+                    None,
+                );
+                rig.posed_bones(&pose, &Transform::IDENTITY)
+            };
+            let a = sample(0.);
+            let b = sample(AIRBORNE_PERIOD * 0.25);
+            assert!(
+                rig.bones()
+                    .iter()
+                    .enumerate()
+                    .any(|(i, bone)| bone.name.starts_with("foot")
+                        && a[i].tail.distance(b[i].tail) > 0.01),
+                "{class:?}"
+            );
+        }
+        for leg in 0..8 {
+            let sample = |phase| leg_points(leg, phase, AnimationState::Airborne);
+            let rest = sample(0.);
+            assert!(rest[3].distance(sample(PI)[3]) > 0.2);
+            for tick in 0..64 {
+                let p = sample(TAU * tick as f32 / 64.);
+                assert!(p[3].y > 0.);
+                for i in 0..3 {
+                    assert!((p[i].distance(p[i + 1]) - rest[i].distance(rest[i + 1])).abs() < 1e-5);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn spider_alternates_support_without_crossing_the_floor() {
         for tick in 0..64 {
             let phase = tick as f32 * TAU / 64.;
             let mut planted = 0;
             for leg in 0..8 {
-                let p = leg_points(leg, phase, true);
+                let p = leg_points(leg, phase, AnimationState::RunForward);
                 assert!(p[1].y > p[0].y && p[2].y < p[1].y);
                 assert!(p[3].y >= 0.);
                 if p[3].y < 1e-5 {
@@ -1184,6 +1297,21 @@ mod tests {
             .iter()
             .map(|(id, slot, _)| (*id, *slot))
             .collect();
+        world.resource_mut::<Lineup>().wardrobe = false;
+        world.run_system_once(draw).unwrap();
+        let scene = world.resource::<Lineup>().scene.as_ref().unwrap();
+        for &(id, slot, ref part) in &scene.parts {
+            if slot < scene.dressed.len() {
+                let hidden = *world.get::<Visibility>(id).unwrap() == Visibility::Hidden;
+                match part {
+                    Part::Costume(..) => assert!(hidden),
+                    Part::Bone(i) if scene.dressed[slot][*i] => assert!(!hidden),
+                    Part::Hat(..) => assert!(!hidden),
+                    _ => {}
+                }
+            }
+        }
+        world.resource_mut::<Lineup>().wardrobe = true;
         world.resource_mut::<Lineup>().hats = false;
         world.run_system_once(draw).unwrap();
         for &(id, _) in &hats {
@@ -1214,11 +1342,12 @@ mod tests {
         world.run_system_once(draw).unwrap();
         let scene = world.resource::<Lineup>().scene.as_ref().unwrap();
         for &(id, slot, ref part) in &scene.parts {
+            let covered = slot == 0 && matches!(part,Part::Bone(i) if scene.dressed[slot][*i]);
             let old_neck = slot == 0
                 && matches!(part, Part::Bone(i) if scene.rigs[0].bones()[*i].name=="neck");
             assert_eq!(
                 *world.get::<Visibility>(id).unwrap() == Visibility::Hidden,
-                old_neck || (slot != 0 && slot != 5)
+                covered || old_neck || (slot != 0 && slot != 5)
             );
         }
         let heads = &world.resource::<Lineup>().scene.as_ref().unwrap().heads;

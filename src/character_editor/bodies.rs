@@ -28,7 +28,7 @@ impl Parameters for Body {
             shoulders: 1.04,
             chest: 1.01,
             depth: 0.9,
-            waist: 0.86,
+            waist: 0.92,
             belly: 0.,
             arms: 0.89,
             thighs: 0.84,
@@ -82,7 +82,7 @@ impl Parameters for Body {
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct Shape {
     // Each row is (fraction along bone, full width, full depth, forward offset).
-    rings: [[f32; 4]; 6],
+    pub(super) rings: [[f32; 4]; 6],
     power: f32,
 }
 

@@ -88,9 +88,12 @@ struct Painted {
     outline: Option<Entity>,
 }
 
-// Prop facets split vertices at hard edges. Give coincident corners the same
+// Hard facets split vertices at hard edges. Give coincident corners the same
 // extrusion direction in the ink mesh so the outline stays continuous.
-fn hat_outline(meshes: &mut Assets<Mesh>, original: &Mesh3d) -> Mesh3d {
+fn outline_mesh(meshes: &mut Assets<Mesh>, original: &Mesh3d, part: &Part) -> Mesh3d {
+    if !matches!(part, Part::Hat(..) | Part::Costume(..) | Part::Bone(..)) {
+        return original.clone();
+    }
     use bevy::mesh::VertexAttributeValues::Float32x3;
     let Some(mesh) = meshes.get(&original.0) else {
         return original.clone();
@@ -159,7 +162,9 @@ fn apply(
             } else if mesh.is_changed()
                 && let Some(child) = painted.outline
             {
-                commands.entity(child).insert((*mesh).clone());
+                commands
+                    .entity(child)
+                    .insert(outline_mesh(&mut meshes, &mesh, part));
             }
             continue;
         }
@@ -200,11 +205,7 @@ fn apply(
                 .spawn((
                     ChildOf(id),
                     bevy::light::NotShadowCaster,
-                    if matches!(part, Part::Hat(..)) {
-                        hat_outline(&mut meshes, &mesh)
-                    } else {
-                        (*mesh).clone()
-                    },
+                    outline_mesh(&mut meshes, &mesh, part),
                     MeshMaterial3d(black.clone()),
                     RenderLayers::layer(render_layers::LINEUP),
                 ))
@@ -287,7 +288,7 @@ fn switching_finish_restores_materials_and_removes_ink() {
         assert_eq!(params.w < 0., is_skin);
         assert_eq!(params.y > 0., is_head);
     }
-    assert_eq!(world.get::<Mesh3d>(id), world.get::<Mesh3d>(outline));
+    assert_ne!(world.get::<Mesh3d>(id), world.get::<Mesh3d>(outline));
     world.resource_mut::<Lineup>().finish = Finish::Shaded;
     world.run_system_once(draw).unwrap();
     world.run_system_once(apply).unwrap();
@@ -298,4 +299,27 @@ fn switching_finish_restores_materials_and_removes_ink() {
         world.get::<MeshMaterial3d<StandardMaterial>>(id).unwrap().0,
         original
     );
+}
+
+#[test]
+fn split_costume_corners_expand_together() {
+    use bevy::mesh::VertexAttributeValues::Float32x3;
+    let mut meshes = Assets::<Mesh>::default();
+    let source = Mesh3d(meshes.add(Cuboid::default()));
+    let ink = outline_mesh(&mut meshes, &source, &Part::Costume(0, Transform::IDENTITY));
+    let mesh = meshes.get(&ink.0).unwrap();
+    let Some(Float32x3(points)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else {
+        panic!()
+    };
+    let Some(Float32x3(normals)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL) else {
+        panic!()
+    };
+    assert_ne!(ink, source);
+    for (point, normal) in points.iter().zip(normals) {
+        assert!(
+            Vec3::from(*point)
+                .normalize()
+                .abs_diff_eq(Vec3::from(*normal), 1e-5)
+        );
+    }
 }

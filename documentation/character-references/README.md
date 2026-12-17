@@ -70,3 +70,15 @@ This is an approximation of scattering with the lineup's camera-relative light. 
 The top row shows the earlier lighting. The lower row uses a camera-relative directional shadow map in **Illustrated**. Toggle **Hats** while orbiting to isolate the shadow from each brim. The outlines do not cast. The cheek controls now follow a smoother slope from the smile to the cheekbone, with less of a ridge where the closely spaced nose rows cross the cheek.
 
 ![Earlier portraits above the revised shadows and cheek contours](cast-shadows.png)
+
+## Cowboy outfit
+
+The short jacket leaves the belt visible. The red scarf frames the chin and the cuffs and shirt separate the denim from the hands and trousers. The boot shafts taper toward the ankles. From left to right the Bevy captures show the underlying sculpt, front, three-quarter, back, run and silhouette.
+
+![Cowboy clothing and silhouette study](cowboy-outfit.png)
+
+## Society lady outfit
+
+The two supplied photographs of Dolly Levi in American Players Theatre’s *The Matchmaker* show the [full dress and parasol](matchmaker-full.png) and the [sleeve gathers and bow on stage](matchmaker-stage.png). Keep the blue bow close to the chin and the plaid narrow on the skirt. The fitted forearms and ivory gloves should stand clear of the sleeves.
+
+![Society lady in the lineup](lady-outfit.png)

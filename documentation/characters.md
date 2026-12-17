@@ -37,15 +37,17 @@ Prototype a TF2-style cheated backlight in the character material. Use the view 
 
 Run `cargo run -- --character` and toggle **Lineup**. Click a name to isolate it and Shift-click more names to compare. Drag the preview to rotate or choose a fixed angle. Fit frames the selected group. The meter presets use the player's vertical field of view, so the nearest view can crop a wide group. Scrubbing pauses the four-second loop. Toggle Lineup again to resume editing.
 
-The cowboy, society lady, businessman and performer use the Sniper, Medic, Spy and Heavy builds with temporary costume shapes. The raptor uses its own rig. The spider's animated rods and wheel are a motion study. Its links change length, its feet slide and it has no IK yet. This preview reads loaded builds, excluding unsaved edits and prop models.
+The cowboy, society lady, businessman and performer use the Sniper, Medic, Spy and Heavy builds. The cowboy has a fitted costume study. The others have temporary costume shapes. The raptor uses its own rig. The spider's animated rods and wheel are a motion study. Its links change length, its feet slide and it has no IK yet. This preview reads loaded builds, excluding unsaved edits and prop models.
 
 **Stage 2 prototype.** Toggle **Sculpted heads** to compare the four human studies with their original heads. Isolate one human and choose **Close-up** to follow the head during playback. Inspect jaw width from the front, nose and chin projection in profile, and the brow and sockets in three-quarter clay. Use the same paused frame for comparisons.
 
 With **Sculpted heads** on, select one human to edit the temple width, jaw width and rounding, chin and nose projection, brow thickness, eye spacing and ear size. Turn **Hats** off to check the underlying silhouette. **Compare with preset** temporarily shows the starting shape for that character. Turn it off to see the draft again. **Reset this head** puts the original preset into the draft. Save it explicitly to replace a saved version.
 
+**Cowboy clothing.** Turn on **Costumes** to see the [denim jacket and boots](character-references/README.md#cowboy-outfit). **Hats** works independently. The [outfit](../src/character_editor/lineup/costumes.rs) takes its measurements from the cowboy body preset, or the current draft when **Sculpted bodies** is on. The lineup hides the covered body meshes. Each piece follows one bone, so check the waist, knees and elbows in motion. This study lives in the lineup and keeps the class and rig files unchanged.
+
 **Sculpted bodies** changes the four humans independently of the heads. Select one to edit shoulder mass, chest width and depth, waist width, belly projection, arms, thighs and calves. Turn off **Costumes** to see past the skirt and puffed sleeves. Compare the cowboy with the businessman from the front and side with **Hats** off. Check both standing and crouching.
 
-[Body studies](../src/character_editor/bodies.rs) sweep rounded cross sections along the existing bones. The chest and pelvis share waist dimensions. Only changed sections regenerate. Each section still rotates rigidly, so look for gaps or overlaps during bends. The temporary costumes keep their original sizes. None of these controls change the rig, collision or gameplay class.
+[Body studies](../src/character_editor/bodies.rs) sweep rounded cross sections along the existing bones. The chest and pelvis share waist dimensions. Only changed sections regenerate. Each section still rotates rigidly, so look for gaps or overlaps during bends. The [society lady’s dress](character-references/README.md#society-lady-outfit) also follows body edits. Its full skirt moves rigidly with the pelvis and hides the legs and shoes. None of these controls change the rig, collision or gameplay class.
 
 **Save head** writes to `assets/user/lineup/heads/{key}.toml` and **Save body** to `assets/user/lineup/bodies/{key}.toml`. The keys are `cowboy`, `society_lady`, `businessman` and `circus_performer`. The lineup reads both sets on first opening. A missing file uses the original preset. Unsaved drafts survive switching views until the app closes. **Reload** discards edits to the selected study and reads its file again. An invalid file leaves the draft intact and shows an error. Changes to saved values outside the editor block saving until you reload. The class editor's Save command remains separate because these characters borrow other classes' rigs.
 
@@ -104,3 +106,7 @@ Review the stills before committing to the generator. A successful first pass gi
 - [ ] Keep the old renderer selectable until visual review, parity tests and performance checks pass. Coordinate any format or protocol break with main before merging.
 
 Defer detailed dentistry, tongues, wrinkle maps, nictitating membranes, secondary soft motion, dual-quaternion skinning and a viseme timeline editor until a visible limitation warrants them.
+
+### Airborne lineup
+
+Select **Airborne** to preview the jumping and falling pedal cycle. Pause and scrub to compare poses. Switch **Costumes** off to see the lady’s feet beneath the full skirt. The humans and raptor use their own airborne animations. The lineup spider folds alternating groups of four legs, keeping its feet clear of the ground.
