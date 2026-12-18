@@ -199,6 +199,10 @@ as the sun is, and reports as `BakeKind::Nav`:
   build, too long to redo whenever the map goes still. Turned on, it is
   debounced like the sun's. Entering Play bakes, and waits, only if the graph
   is stale.
+- During round preparation, the host window waits for the server's placed
+  props before looking up the requested graph. Weapon pickups come from
+  the blueprint, but prop pickups arrive through replication. Both contribute
+  to the cache key. A broken prop during play does not block the bake.
 
 The bake **lands in two stages**, and they are two bakes. First the **Nav
 graph**: cells, links, knockback and pickup distances. Then **Sightlines**

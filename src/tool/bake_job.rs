@@ -152,8 +152,11 @@ fn spawn<J: BakeJob>(hash: u64, mut job: J) -> Running<J> {
         while !job.is_done() {
             job.step();
             if reported.elapsed() >= CHUNK {
-                // Nobody listening means the bake was dropped, and so is this task.
-                let _ = send.send(Progress::of(&job));
+                // Dropping a Task cannot interrupt this synchronous loop.
+                // The receiver goes away when a cached or newer bake wins.
+                if send.send(Progress::of(&job)).is_err() {
+                    break;
+                }
                 reported = Instant::now();
             }
         }
@@ -340,10 +343,13 @@ impl<J: BakeJob> BackgroundBake<J> {
     /// Finishes a bake of `hash` now, or returns `None` if it is already baked. A bake of it
     /// already running is waited for rather than begun again.
     pub fn for_the_round(&mut self, hash: u64, job: impl FnOnce() -> J) -> Option<J::Output> {
-        self.current = Some(hash);
         if self.baked == Some(hash) {
+            // A pending edit may have reverted to the graph already in use.
+            // Do not let its old job land over the round's selected result.
+            self.adopt(hash);
             return None;
         }
+        self.current = Some(hash);
         let (output, items) = match self.running.take() {
             // On wasm the pool runs its tasks on this thread, so waiting for one would never end.
             #[cfg(not(target_arch = "wasm32"))]
@@ -527,6 +533,30 @@ mod tests {
         assert_eq!(bake.for_the_round(1, || panic!("started a second bake of the same map")), Some(20));
         assert_eq!(bake.for_the_round(1, || panic!("baked an unchanged map")), None);
         assert_eq!(bake.for_the_round(2, count(4)), Some(4));
+        assert_eq!(bake.status().state, BakeState::UpToDate);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_discarded_worker_stops_at_its_next_progress_report() {
+        pool();
+        let Running { task, progress, .. } = spawn(1, count(500)());
+        drop(progress);
+        // Keep the task handle so we can inspect how much work it did.
+        let job = block_on(task);
+        assert!(!job.is_done());
+    }
+
+    #[test]
+    fn returning_to_the_baked_map_discards_a_different_job() {
+        pool();
+        let mut bake = BackgroundBake::new(true);
+        bake.adopt(1);
+        bake.ask();
+        bake.update(2, true, 0.0, count(200));
+        assert!(bake.is_baking());
+        assert_eq!(bake.for_the_round(1, || panic!("rebaked the original map")), None);
+        assert!(!bake.is_baking());
         assert_eq!(bake.status().state, BakeState::UpToDate);
     }
 

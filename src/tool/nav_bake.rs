@@ -18,6 +18,7 @@ use crate::common::stairs::{Stairs, StairsShape};
 use crate::common::trigger::TriggerVolume;
 use crate::common::world_surface::{Face, Volume};
 use crate::common::weapon::WeaponCatalog;
+use crate::editor::prop::{PropMarker, PropModel};
 use crate::editor::spawn_point::SpawnPointMarker;
 use crate::editor::weapon_pickup::WeaponPickupSpec;
 use crate::game::world_prop::{self, GivesWeapon, WorldProp};
@@ -44,7 +45,7 @@ const STAGE_SHARES: [usize; 6] = [5, 5, 30, 720, 5, 235];
 const LINK_BATCH: usize = 256;
 
 /// Seconds the map must go unchanged before a snapshot is taken, so a drag does not clone and
-/// hash every volume each frame. Skipped when a bake is asked for.
+/// hash every volume each frame. A host also waits for replicated props on request.
 const STILL_SECONDS: f32 = 0.25;
 
 /// What a placed pickup is, compared each frame without building its label.
@@ -328,6 +329,8 @@ struct NavInputs<'w, 's> {
     removed_stairs: RemovedComponents<'w, 's, Stairs>,
     removed_spawns: RemovedComponents<'w, 's, SpawnPointMarker>,
     weapon_pickups: Query<'w, 's, (&'static Transform, &'static WeaponPickupSpec)>,
+    placed_props: Query<'w, 's, &'static PropModel, With<PropMarker>>,
+    instances: Query<'w, 's, (), (With<WorldProp>, Without<GivesWeapon>)>,
     prop_pickups: Query<'w, 's, &'static WorldProp, (With<world_prop::Pickup>, Without<GivesWeapon>)>,
     catalog: Option<Res<'w, WeaponCatalog>>,
 }
@@ -598,12 +601,14 @@ fn auto_bake_nav(
     mut clears: MessageReader<ClearNav>,
     mut state: ResMut<NavBake>,
     mut inputs: NavInputs,
+    role: Option<Res<NetRole>>,
     time: Res<Time<Real>>,
     (mode, settings, phase): (Option<Res<State<AppMode>>>, Option<Res<RoundSettings>>, Option<Res<State<MatchPhase>>>),
 ) {
     let state = &mut *state;
     // Nothing in a round without bots reads the graph; it catches up back in the editor.
-    if mode.is_some_and(|mode| *mode.get() == AppMode::Play) && !RoundSettings::wants_bots(settings.as_deref()) {
+    let playing = mode.is_some_and(|mode| *mode.get() == AppMode::Play);
+    if playing && !RoundSettings::wants_bots(settings.as_deref()) {
         return;
     }
     if clears.read().count() > 0 {
@@ -636,11 +641,18 @@ fn auto_bake_nav(
             changed = true;
         }
     }
-    if changed {
+    // The host gets weapon pickups from the blueprint, but prop pickups
+    // arrive with the server's WorldProps. sync_world_props creates one per
+    // nonempty model. During play a missing prop may simply be broken.
+    let waiting_for_props = !playing
+        && state.bake.would_bake()
+        && role.is_some_and(|role| role.takes_the_servers_world())
+        && inputs.instances.iter().len() < inputs.placed_props.iter().filter(|model| !model.0.is_empty()).count();
+    if changed || waiting_for_props {
         state.dirty_since = Some(now);
     }
     let due = state.dirty_since.is_some_and(|since| now - since >= STILL_SECONDS);
-    if state.snapshot.is_none() || (state.dirty_since.is_some() && (due || state.bake.asked())) {
+    if !waiting_for_props && (state.snapshot.is_none() || (state.dirty_since.is_some() && (due || state.bake.asked()))) {
         state.snapshot = Some(inputs.snapshot());
         state.changed_at = state.dirty_since.take();
     }
@@ -825,6 +837,35 @@ mod tests {
         app.world_mut().spawn(Room::new(Vec3::ZERO, Vec3::new(6.0, 3.0, 6.0)));
         app.update();
         app
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn host_waits_for_replicated_pickups_before_starting_a_requested_bake() {
+        let mut app = headless();
+        app.insert_resource(NetRole::Host { port: 27015 });
+        app.world_mut().spawn((PropMarker, PropModel("late_pickup".into()), Transform::from_translation(Vec3::ONE)));
+        app.world_mut().spawn((PropMarker, PropModel::default(), Transform::default()));
+        app.world_mut().write_message(BakeNav);
+        app.update();
+        let nav = app.world().resource::<NavBake>();
+        assert!(nav.bake.asked() && !nav.bake.is_baking());
+        assert_eq!(app.world().resource::<BakeProgress>().get(BakeKind::Nav).unwrap().state, bake_job::BakeState::Waiting);
+
+        // Even a long gap between the blueprint and replication cannot
+        // turn an incomplete pickup list into a valid cache key.
+        app.world_mut().resource_mut::<NavBake>().dirty_since = Some(-STILL_SECONDS);
+        app.update();
+        assert!(app.world().resource::<NavBake>().bake.asked());
+        app.world_mut().spawn((
+            WorldProp { model: "late_pickup".into(), at: Vec3::ONE, rotation: Quat::IDENTITY, given: default() },
+            world_prop::Pickup::default(),
+        ));
+        app.update();
+        let nav = app.world().resource::<NavBake>();
+        assert_eq!(nav.snapshot.as_ref().unwrap().pickups.len(), 1);
+        assert!(!nav.bake.asked());
+        assert!(nav.bake.is_baking() || nav.built_hash == nav.snapshot.as_ref().map(|s| s.hash));
     }
 
     #[test]
