@@ -24,12 +24,18 @@ pub struct ObjectSourcePlugin;
 
 impl bevy::app::Plugin for ObjectSourcePlugin {
     fn build(&self, app: &mut bevy::app::App) {
-        use bevy::asset::io::{AssetSource, AssetSourceBuilder};
-        use bevy::asset::AssetApp;
-        // Absolute, as `AssetPlugin::file_path` is, since Bevy otherwise reads from the executable's folder.
-        let objects = crate::common::write_dir::objects();
-        let root = std::env::current_dir().map(|dir| dir.join(&objects)).unwrap_or(objects).to_string_lossy().into_owned();
-        app.register_asset_source(store::OBJECT_SOURCE, AssetSourceBuilder::new(AssetSource::get_default_reader(root)));
+        use bevy::asset::{AssetApp, io::AssetSourceBuilder};
+        #[cfg(target_arch = "wasm32")]
+        let source = AssetSourceBuilder::new(|| Box::new(bevy::asset::io::memory::MemoryAssetReader {
+            root: crate::common::browser_assets::OBJECTS.clone(),
+        }));
+        #[cfg(not(target_arch = "wasm32"))]
+        let source = {
+            let objects = crate::common::write_dir::objects();
+            let root = std::env::current_dir().map(|dir| dir.join(&objects)).unwrap_or(objects);
+            AssetSourceBuilder::new(bevy::asset::io::AssetSource::get_default_reader(root.to_string_lossy().into_owned()))
+        };
+        app.register_asset_source(store::OBJECT_SOURCE, source);
     }
 }
 

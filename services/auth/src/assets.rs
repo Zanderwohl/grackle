@@ -35,3 +35,13 @@ pub async fn css() -> impl IntoResponse {
 pub async fn htmx() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, FOREVER)], HTMX)
 }
+
+/// Serve the main site's typefaces under this origin so sign-in also works on a standalone service.
+pub async fn font(axum::extract::Path(file): axum::extract::Path<String>) -> axum::response::Response {
+    let bytes: &[u8] = match file.as_str() {
+        "AlfaSlabOne-Regular.ttf" => include_bytes!("../../../web/static/fonts/AlfaSlabOne-Regular.ttf"),
+        "JetBrainsMono-Regular.ttf" => include_bytes!("../../../web/static/fonts/JetBrainsMono-Regular.ttf"),
+        _ => return axum::http::StatusCode::NOT_FOUND.into_response(),
+    };
+    ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=86400")], bytes).into_response()
+}

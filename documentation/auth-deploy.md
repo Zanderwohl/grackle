@@ -65,8 +65,7 @@ Set `ENABLE_AUTH_STEAM=true`. Nothing is registered with Valve, and no Web API k
 2. In **Google Auth Platform** → **Branding**, set the app name, a support email, and the
    authorized domain `pikaia.space`.
 3. In **Audience**, choose **External**. In **Testing**, only the listed test users can sign in;
-   **Publish app** opens it to everyone. The service asks only for `openid`, which needs no scope
-   review.
+   **Publish app** opens it to everyone. The service requests `openid profile` to show the linked Google account’s name.
 4. In **Clients** → **Create client**, choose **Web application** and add the redirect URI
    `https://accounts.dev.grackle.pikaia.space/callback/google`.
 5. Put the client ID and secret in `AUTH_GOOGLE_CLIENT_ID` and `AUTH_GOOGLE_CLIENT_SECRET`, and set
@@ -94,13 +93,7 @@ reports `network lightcone declared as external, but could not be found`, start 
 
 ## 5. Caddy
 
-In the lightcone repository's Caddyfile, after the `*.{$LC_DOMAIN}` block, add:
-
-```caddyfile
-accounts.dev.grackle.pikaia.space {
-	reverse_proxy grackle-auth:8080
-}
-```
+The accounts and game hosts in `~/infra/rocinante/caddy/Caddyfile` both import `grackle_lan_only`. Deploy proxy changes with `tools/deploy.sh proxy` from `~/rust/rusty-space`.
 
 The global `acme_dns namecheap` option covers the new name if `pikaia.space` is in the same
 Namecheap account as `NAMECHEAP_USER`. If it is in another account, give the block its own

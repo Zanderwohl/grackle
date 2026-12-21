@@ -131,12 +131,22 @@ impl AuthCalls {
 
     /// A join ticket for one server: `audience` is [`auth_token::server_audience`] of its key.
     pub fn ticket(&self, account: &Account, audience: &str) {
+        self.fetch_ticket(account.url.clone(), json_request(account.url.join("/api/tickets"), Some(&account.token), json!({ "aud": audience })));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn website_ticket(&self, url: AuthUrl, audience: &str) {
+        let request = json_request("/ticket".into(), None, json!({ "aud": audience }))
+            .with_credentials(ehttp::Credentials::SameOrigin);
+        self.fetch_ticket(url, request);
+    }
+
+    fn fetch_ticket(&self, url: AuthUrl, request: ehttp::Request) {
         #[derive(Deserialize)]
         struct TicketAnswer {
             ticket: String,
         }
-        let request = json_request(account.url.join("/api/tickets"), Some(&account.token), json!({ "aud": audience }));
-        let (sender, url) = (self.sender.clone(), account.url.clone());
+        let sender = self.sender.clone();
         self.send(request, move |result| {
             let _ = sender.send(Answer::Ticket { url, result: read::<TicketAnswer>(result).map(|answer| answer.ticket) });
         });

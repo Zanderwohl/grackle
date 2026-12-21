@@ -158,6 +158,7 @@ CREATE TABLE identities (
     subject     TEXT NOT NULL,         -- Google `sub`, SteamID64, the Playtest name
     account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     linked_at   INTEGER NOT NULL,
+    label       TEXT,                  -- optional provider label for the signed-in account page
     PRIMARY KEY (provider, subject),
     UNIQUE (account_id, provider)      -- at most one Google and one Steam per account
 );
@@ -341,7 +342,7 @@ If the home service is active and the list has no account there, startup goes to
 
 ### The account page
 
-`/account` is where a player renames, links a second provider, sees their sessions and deletes the
+`/account` is where a player links a second provider, sees their sessions and deletes the
 account. It needs a web session: a `web` row in `sessions`, kept in an encrypted cookie for an hour
 and not extended by use. The cookie also carries the CSRF token every form on the page posts.
 
@@ -358,15 +359,13 @@ and not extended by use. The cookie also carries the CSRF token every form on th
 
 **What it shows:**
 
-- **Name:** the name field with the same live check as onboarding, and **Save**. Within 5 minutes of
-  the last rename, Save is grayed out and the page shows when it opens again.
-- **Sign-in methods:** one row per provider: Google, Steam, then Playtest. A linked provider shows
+- The heading shows the current display name. Players edit it on the main website’s account page.
+- **Sign-in methods:** each linked identity can show a provider label beneath its title: a Google profile name, a SteamID64, or a Playtest login name. A later sign-in refreshes it. Existing Playtest identities use their stored login name. Other identities without a label omit the subtitle. There is one row per provider: Google, Steam, then Playtest. A linked provider shows
   **Remove**, grayed out when it is the only one, since an account with no provider could never be
   signed in to. An unlinked provider that is enabled shows **Add**. Playtest is never added: it is
   only ever an account's first sign-in, so its row appears only when linked.
 - **Games signed in:** each `app` session's label and when it was last used, each with **Sign Out**,
-  and **Sign Out Everywhere**, which leaves the page's own web session.
-- **Sign Out of This Page**, which ends the web session.
+  and **Sign Out Everywhere**, which also revokes pages opened through the website’s linked handoff. A direct or native-game account-page session lasts until its own expiry or sign-out.
 - **Delete Account**, at the bottom, apart from the rest.
 
 A notice after an action is chosen by a key in the URL (`?notice=added&provider=steam`) from a fixed
@@ -591,8 +590,6 @@ under another name (`refresh_listed_names`), reading first so an unchanged name 
 | `GET /onboarding/done` | "Signed in" |
 | `GET /account` | The account page, or its provider buttons with no web session; `?confirm=delete` renders the delete dialog open |
 | `GET /account/enter?code=` | Swaps a one-use `web` code for the account page's cookie |
-| `GET /account/name/check?name=` | htmx fragment, as onboarding's, but the account's own name counts as available |
-| `POST /account/name` | Renames, if 5 minutes have passed since the last rename |
 | `GET /login/{provider}?intent=account` | Signs in to the account page; makes no account |
 | `GET /login/{provider}?intent=link` | Adds a provider to the signed-in account (not Playtest) |
 | `POST /account/identities/{provider}/remove` | Removes a provider, if another remains |
@@ -601,8 +598,9 @@ under another name (`refresh_listed_names`), reading first so an unchanged name 
 | `GET /account/delete/check?name=` | htmx fragment: enables the dialog's Delete button when the name matches |
 | `POST /account/delete` | Deletes the account |
 | `POST /api/token` | Auth code + PKCE verifier → session token |
-| `POST /api/web-code` | Session token → `{ code, url }`, a one-use code and the `/account/enter` URL to open |
+| `POST /api/web-code` | Session token → `{ code, url }`, a one-use code and the `/account/enter` URL to open. The website supplies `?linked=true` to tie the code and resulting web session to its app session. |
 | `GET /api/me` | The session's account |
+| `POST /api/me/name` | Changes the session owner’s display name from JSON `{ "name": "Robin" }`. Returns 204 on success, 409 for a taken name, 422 for an invalid name, or 429 with a Unix `retry_at` during the rename cooldown. |
 | `POST /api/tickets` | `{ aud }` → join ticket; rate limited per session |
 | `POST /api/sessions/revoke` | Revokes the calling session |
 | `GET /api/users?name=`, `GET /api/users/{id}` | Public lookup for game servers' consoles: id and current name only |

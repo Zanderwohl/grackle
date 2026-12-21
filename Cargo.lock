@@ -464,7 +464,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -3432,7 +3432,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "windows 0.62.2",
+ "windows 0.61.1",
 ]
 
 [[package]]
@@ -4196,7 +4196,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cea14ef9355e3beab063703aa9dab15afd25f0667c341310c1e5274bb1d0da18"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4825,7 +4825,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.20",
- "windows 0.62.2",
+ "windows 0.61.1",
 ]
 
 [[package]]
@@ -4842,6 +4842,7 @@ dependencies = [
  "bevy_vector_shapes",
  "birdbrain",
  "blake3",
+ "bytes",
  "chrono",
  "clap",
  "crossbeam-channel",
@@ -4852,6 +4853,7 @@ dependencies = [
  "getrandom 0.3.3",
  "half",
  "image",
+ "js-sys",
  "lazy_static",
  "lightyear",
  "map_cells",
@@ -4880,6 +4882,8 @@ dependencies = [
  "tracing-appender",
  "typetag",
  "url",
+ "wasm-bindgen",
+ "web-sys",
  "webbrowser",
  "wgpu",
 ]
@@ -5300,7 +5304,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.61.1",
 ]
 
 [[package]]
@@ -5893,7 +5897,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a793df0d7afeac54f95b471d3af7f0d4fb975699f972341a4b76988d49cdf0c"
 dependencies = [
  "cfg-if",
- "windows-targets 0.52.6",
+ "windows-targets 0.48.5",
 ]
 
 [[package]]
@@ -8901,7 +8905,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -9995,7 +9999,7 @@ dependencies = [
 [[package]]
 name = "texture-graph-core"
 version = "0.2.1"
-source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#7eee2575675f767c9b81f9fc148542513712aba4"
+source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#54d579d794d5cc77c26c4100bd0c40da3976dec8"
 dependencies = [
  "palette",
  "ron",
@@ -10006,7 +10010,7 @@ dependencies = [
 [[package]]
 name = "texture-graph-editor"
 version = "0.2.1"
-source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#7eee2575675f767c9b81f9fc148542513712aba4"
+source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#54d579d794d5cc77c26c4100bd0c40da3976dec8"
 dependencies = [
  "egui",
  "glam 0.33.12",
@@ -10020,7 +10024,7 @@ dependencies = [
 [[package]]
 name = "texture-graph-gpu"
 version = "0.2.1"
-source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#7eee2575675f767c9b81f9fc148542513712aba4"
+source = "git+https://github.com/Zanderwohl/texture-graph?branch=main#54d579d794d5cc77c26c4100bd0c40da3976dec8"
 dependencies = [
  "bytemuck",
  "glam 0.33.12",
@@ -11523,7 +11527,7 @@ version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf221c93e13a30d793f7645a0e7762c55d169dbb0a49671918a2319d289b10bb"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

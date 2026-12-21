@@ -10,7 +10,8 @@
 //! The elevations share one scale, so a length measures the same in each.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use bevy::platform::time::Instant;
 
 use bevy::app::{PluginsState, TerminalCtrlCHandlerPlugin};
 use bevy::audio::AudioPlugin;

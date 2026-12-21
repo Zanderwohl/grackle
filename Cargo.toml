@@ -46,6 +46,9 @@ codegen-units = 1
 incremental = false
 debug = false
 
+[build-dependencies]
+blake3 = "1.8"
+
 [dependencies]
 # Default features play Ogg Vorbis only; the packs' music is mostly MP3. `jpeg` is for the main
 # menu's backgrounds; PNG is a default.
@@ -133,6 +136,11 @@ url = "2.5"
 # Paired with the `getrandom_backend` rustflag in `.cargo/config.toml`, which
 # is what actually selects the backend — the feature alone compiles nothing.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { version = "0.20.0", features = ["webgpu"] }
+wasm-bindgen = "0.2"
+bytes = "1"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Location", "WebSocket", "MessageEvent", "BinaryType"] }
 getrandom = { version = "0.3.3", features = ["wasm_js"] }
 
 # Also a direct dependency so feature unification
@@ -211,3 +219,10 @@ test = false
 name = "new_map_template"
 path = "src/bin/new_map_template.rs"
 test = false
+
+# WebAssembly is compressed by Caddy. Parallel code generation keeps LAN deployments quick.
+[profile.web]
+inherits = "release"
+opt-level = 1
+lto = false
+codegen-units = 16

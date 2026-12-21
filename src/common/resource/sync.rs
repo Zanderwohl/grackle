@@ -131,7 +131,7 @@ impl DownloadsRoot {
 
     #[cfg(target_arch = "wasm32")]
     pub fn store(&self) -> Option<Box<dyn ObjectStore>> {
-        None
+        Some(Box::new(crate::common::browser_assets::BrowserObjects))
     }
 }
 
@@ -685,6 +685,8 @@ fn forget_the_server_when_not_a_client(
         return;
     }
     *fetch = Fetch::default();
+    #[cfg(target_arch = "wasm32")]
+    crate::common::browser_assets::retain_objects([]);
     if assets.unmount().is_some() {
         info!("The server's files are unmounted");
         if let Some(mut cache) = cache {
@@ -709,11 +711,14 @@ fn local_copy(assets: &PackAssets, entry: &ManifestEntry) -> Option<Vec<u8>> {
 }
 
 fn read_manifests(
+    #[cfg(target_arch = "wasm32")] assets: Res<PackAssets>,
     mut fetch: ResMut<Fetch>,
     mut receivers: Query<&mut MessageReceiver<ManifestMessage>, With<Client>>,
 ) {
     let Some(message) = receivers.iter_mut().flat_map(|mut receiver| receiver.receive().collect::<Vec<_>>()).last() else { return };
     info!("The server's manifest {} lists {} files", message.generation, message.manifest.entries.len());
+    #[cfg(target_arch = "wasm32")]
+    crate::common::browser_assets::retain_objects(assets.session().map(|pack| &pack.manifest).into_iter().chain([&message.manifest]));
     fetch.server = message.server.chars().take(MAX_SERVER_NAME).collect();
     fetch.entries = message.manifest.entries.len();
     fetch.entries_checked = 0;
@@ -739,6 +744,8 @@ fn compare_some(
     while read < COMPARE_BYTES_PER_FRAME {
         let Some(entry) = comparing.pop_front() else { break };
         *entries_checked += 1;
+        #[cfg(target_arch = "wasm32")]
+        if crate::common::browser_assets::shipped_media(&entry) { continue; }
         let extension = entry.key.path.extension().unwrap_or_default();
         if store.has(entry.key.hash, extension) || wanted.contains_key(&entry.key.hash) {
             continue;
@@ -919,6 +926,8 @@ fn mount_when_everything_is_stored(
         paths
     });
     info!("The server's {} files are mounted", manifest.entries.len());
+    #[cfg(target_arch = "wasm32")]
+    crate::common::browser_assets::retain_objects([&manifest]);
     assets.mount(SessionPack::new(label(&role), manifest, store));
     match (&only, cache) {
         (Some(paths), Some(mut cache)) => {
@@ -964,6 +973,14 @@ fn record_rounds(root: &DownloadsRoot, role: &NetRole, fetch: &mut Fetch, manife
         return;
     }
     record.written = true;
+    #[cfg(not(target_arch = "wasm32"))]
+    write_session_record(root, record);
+    #[cfg(target_arch = "wasm32")]
+    let _ = root; // The tab keeps its record alongside the in-memory objects.
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn write_session_record(root: &DownloadsRoot, record: &SessionRecord) {
     let folder: String = record.server.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
     let file = root.0.join("sessions").join(folder).join(format!("{}.toml", record.started));
     let written = toml::to_string(record).map_err(|e| e.to_string()).and_then(|text| {

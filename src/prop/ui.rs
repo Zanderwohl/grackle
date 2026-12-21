@@ -3798,6 +3798,7 @@ fn open_prop(editor: &mut PropEditor, problems: &mut crate::common::file_problem
 pub fn ask_where_to_save(editor: &PropEditor, dialog: &PropFileDialog) {
     let slot = dialog.result.clone();
     let existing = editor.path.clone();
+    #[cfg(not(target_arch = "wasm32"))]
     std::thread::spawn(move || {
         let mut chooser = rfd::AsyncFileDialog::new()
             .add_filter("Grackle Prop", &[PROP_EXTENSION])
@@ -3897,6 +3898,7 @@ pub(crate) fn handle_files(
     if action == Some(FileAction::Open) {
         let slot = dialog.result.clone();
         let from = dialog_directory(editor.path.as_deref(), document::PROPS_DIR);
+        #[cfg(not(target_arch = "wasm32"))]
         std::thread::spawn(move || {
             let mut chooser = rfd::AsyncFileDialog::new().add_filter("Grackle Prop", &[PROP_EXTENSION]);
             if let Some(from) = from {

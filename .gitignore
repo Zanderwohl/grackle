@@ -16,3 +16,4 @@
 *.sqlite3-shm
 *.sqlite3-wal
 /services/auth/deploy/auth.env
+/web/pkg/

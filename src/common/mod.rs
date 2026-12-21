@@ -1,5 +1,9 @@
 pub mod app_mode;
 pub mod assets;
+#[cfg(target_arch = "wasm32")]
+pub mod browser_assets;
+#[cfg(target_arch = "wasm32")]
+pub mod browser_socket;
 pub mod auth;
 pub mod cache_path;
 pub mod write_dir;

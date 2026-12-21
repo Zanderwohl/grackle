@@ -213,3 +213,22 @@ async fn pages_carry_the_security_headers_and_assets_load() {
     let htmx = app.oneshot(Request::get(grackle_auth::assets::htmx_path()).body(Body::empty()).unwrap()).await.unwrap();
     assert_eq!(htmx.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn a_session_changes_its_own_display_name() {
+    let app = service().await;
+    let (session, _) = session_for(&app, &new_account(&app, "first", "Ada").await).await;
+    new_account(&app, "second", "Grace").await;
+    for (bearer, name, expected) in [
+        (None, "Robin", StatusCode::UNAUTHORIZED),
+        (Some(session.as_str()), "admin", StatusCode::UNPROCESSABLE_ENTITY),
+        (Some(session.as_str()), "grace", StatusCode::CONFLICT),
+        (Some(session.as_str()), "Robin", StatusCode::NO_CONTENT),
+        (Some(session.as_str()), "Robin", StatusCode::NO_CONTENT),
+        (Some(session.as_str()), "Jay", StatusCode::TOO_MANY_REQUESTS),
+    ] {
+        let (status, _) = post_json(&app, "/api/me/name", bearer, json!({"name": name})).await;
+        assert_eq!(status, expected);
+    }
+    assert_eq!(get_json(&app, "/api/me", Some(&session)).await.1["name"], "Robin");
+}

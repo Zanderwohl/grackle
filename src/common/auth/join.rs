@@ -400,6 +400,14 @@ fn hear_hello(
         return leave(&mut requests, &mut lost, crate::get!("net.lost.bad_server_key"));
     };
     remember(&mut known, Some(url.clone()));
+    #[cfg(target_arch = "wasm32")]
+    if url.as_str().trim_end_matches('/') == "https://accounts.dev.grackle.pikaia.space"
+        && let Some(calls) = calls.as_deref()
+    {
+        calls.website_ticket(url.clone(), &server_audience(&hello.key));
+        join.phase = JoinPhase::Ticket(url);
+        return;
+    }
     match (accounts.as_deref().and_then(|accounts| accounts.at(&url)), calls) {
         (Some(account), Some(calls)) if !calls.is_offline() => {
             info!("Fetching a join ticket from {url}");

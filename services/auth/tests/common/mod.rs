@@ -168,7 +168,7 @@ pub async fn playtest_login(browser: &mut Browser, login: &str) -> Answer {
 /// callbacks leave behind before redirecting to the name page.
 pub fn back_from_steam(app: &Router, subject: &str) -> Browser {
     let mut flow = Flow::start(Some(PORT), Some(STATE), Some(&challenge())).unwrap();
-    flow.identity = Some(Identity { provider: Provider::Steam, subject: subject.to_string() });
+    flow.identity = Some(Identity { provider: Provider::Steam, subject: subject.to_string(), label: None });
     let response = (flow.write(PrivateCookieJar::new(Key::from(&COOKIE_KEY)), false), ()).into_response();
     let cookie = response.headers()[header::SET_COOKIE].to_str().unwrap().split(';').next().unwrap().to_string();
     let (name, value) = cookie.split_once('=').unwrap();

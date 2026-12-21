@@ -17,16 +17,17 @@ struct Sun {
     // Unit, toward the sun; `w` is its illuminance.
     toward: vec4<f32>,
     fog: MapFog,
+    view_filter: vec4<u32>,
+    triplanar: vec4<f32>,
+    light_sheet: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> sun: Sun;
 // `x` is `common::camera_filter::CameraFilter::code`.
-@group(constants::MATERIAL_BIND_GROUP) @binding(101) var<uniform> view_filter: vec4<u32>;
 
 // `x` is repeats per meter of the mesh's own space, 0 being no triplanar texture; `y` is 1 with a
 // normal map; `z` holds each plane's quarter turns, two bits a plane in `plane`'s axis order.
 // For burning bodies `w` is the upward speed of the noise in meters per second.
-@group(constants::MATERIAL_BIND_GROUP) @binding(102) var<uniform> triplanar: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var triplanar_color: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(104) var triplanar_color_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(105) var triplanar_metallic_roughness: texture_2d<f32>;
@@ -39,7 +40,6 @@ struct Sun {
 @group(constants::MATERIAL_BIND_GROUP) @binding(119) var varied_normal: texture_2d_array<f32>;
 
 // `tool::sun_bake::LightSheet::uniform`: texels each way, and 1 in `z` while there is a sheet.
-@group(constants::MATERIAL_BIND_GROUP) @binding(120) var<uniform> light_sheet: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(121) var light_sheet_image: texture_2d<f32>;
 
 // `common::sun_map::SunMapUniform`.
@@ -251,7 +251,7 @@ fn turned(at: Plane, quarters: u32) -> Plane {
 
 fn lay_on_triplanar(pbr_input: ptr<function, PbrInput>, in: VertexOutput) {
     let world_from_local = get_world_from_local(in.instance_index);
-    let local = (get_local_from_world(in.instance_index) * in.world_position).xyz * triplanar.x;
+    let local = (get_local_from_world(in.instance_index) * in.world_position).xyz * sun.triplanar.x;
     // A normal goes to local space by the transpose of world_from_local, not its inverse.
     let to_local = transpose(mat3x3<f32>(world_from_local[0].xyz, world_from_local[1].xyz, world_from_local[2].xyz));
     let n = normalize(to_local * (*pbr_input).world_normal);
@@ -262,14 +262,14 @@ fn lay_on_triplanar(pbr_input: ptr<function, PbrInput>, in: VertexOutput) {
     var metallic_roughness = vec4<f32>(0.0);
     var bumped = vec3<f32>(0.0);
     for (var axis = 0u; axis < 3u; axis++) {
-        let at = turned(plane(local, axis), (u32(triplanar.z) >> (2u * axis)) & 3u);
+        let at = turned(plane(local, axis), (u32(sun.triplanar.z) >> (2u * axis)) & 3u);
         let w = weights[axis];
         color += w * textureSampleBias(triplanar_color, triplanar_color_sampler, at.uv, view.mip_bias);
         metallic_roughness += w * textureSampleBias(
             triplanar_metallic_roughness, triplanar_metallic_roughness_sampler, at.uv, view.mip_bias);
         // Added to the surface normal (UDN), which keeps each plane's bump on the face it lands on.
         var tangent = textureSampleBias(triplanar_normal, triplanar_normal_sampler, at.uv, view.mip_bias).rgb * 2.0 - 1.0;
-        tangent *= triplanar.y;
+        tangent *= sun.triplanar.y;
         bumped += w * normalize(n + tangent.x * at.along_x + tangent.y * at.along_y);
     }
     (*pbr_input).material.base_color *= color;
@@ -333,7 +333,7 @@ fn sheet_light(tag: u32, in: VertexOutput) -> vec3<f32> {
     @if(VERTEX_UVS_B) {
         let mask = (1u << SHEET_TAG_BITS) - 1u;
         let corner = vec2<f32>(f32(tag & mask), f32((tag >> SHEET_TAG_BITS) & mask));
-        light = textureSampleLevel(light_sheet_image, air_sampler, (corner + in.uv_b) / light_sheet.xy, 0.0).rgb;
+        light = textureSampleLevel(light_sheet_image, air_sampler, (corner + in.uv_b) / sun.light_sheet.xy, 0.0).rgb;
     }
     return light;
 }
@@ -342,7 +342,7 @@ fn sheet_light(tag: u32, in: VertexOutput) -> vec3<f32> {
 // across joints, including on models without UVs. The two slopes give depth
 // to the pattern even when one plane is edge-on.
 fn burning_intensity(p: vec3<f32>) -> f32 {
-    let y = p.y - globals.time * triplanar.w;
+    let y = p.y - globals.time * sun.triplanar.w;
     let across = p.x + p.z;
     let coarse = vec2<f32>(across * 0.93, y);
     let fine = vec2<f32>((p.z - p.x) * 1.2 + y * 0.5, y * 1.5 + across * 0.61 + 0.37);
@@ -354,9 +354,9 @@ fn burning_intensity(p: vec3<f32>) -> f32 {
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
-    if triplanar.x > 0.0 {
+    if sun.triplanar.x > 0.0 {
         lay_on_triplanar(&pbr_input, in);
-    } else if triplanar.w > 0.0 {
+    } else if sun.triplanar.w > 0.0 {
         let glow = pbr_input.material.emissive;
         pbr_input.material.emissive = vec4<f32>(glow.rgb * burning_intensity(in.world_position.xyz), glow.a);
     }
@@ -370,7 +370,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.alpha_cutoff,
         pbr_input.material.base_color,
     );
-    if view_filter.x == FILTER_LIGHT {
+    if sun.view_filter.x == FILTER_LIGHT {
         pbr_input.material.base_color = vec4<f32>(1.0, 1.0, 1.0, pbr_input.material.base_color.a);
     }
     let tag = get_tag(in.instance_index);
@@ -378,7 +378,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.diffuse_occlusion *= ambient_scale(tag, in.world_position.xyz);
     // A lightmap stands in for the ambient, as Bevy's own does with the ambient set not to reach
     // lightmapped meshes.
-    let lightmapped = (tag & LIGHTMAPPED) != 0u && light_sheet.z > 0.0;
+    let lightmapped = (tag & LIGHTMAPPED) != 0u && sun.light_sheet.z > 0.0;
     if lightmapped {
         pbr_input.diffuse_occlusion = vec3<f32>(0.0);
     }

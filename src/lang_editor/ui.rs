@@ -869,6 +869,7 @@ fn handle_files(
         Some(FileAction::Open) => {
             let slot = dialog.result.clone();
             let from = dialog_directory(editor.path.as_deref(), LANG_SUBDIR);
+            #[cfg(not(target_arch = "wasm32"))]
             std::thread::spawn(move || {
                 let mut chooser = rfd::AsyncFileDialog::new().add_filter("TOML", &[FILE_EXTENSION]);
                 if let Some(from) = from {
@@ -902,6 +903,7 @@ fn ask_where_to_save(editor: &LangEditor, dialog: &LangFileDialog) {
     let slot = dialog.result.clone();
     let from = dialog_directory(editor.path.as_deref(), LANG_SUBDIR);
     let name = editor.code().unwrap_or_else(|| "untitled".to_string());
+    #[cfg(not(target_arch = "wasm32"))]
     std::thread::spawn(move || {
         let mut chooser = rfd::AsyncFileDialog::new()
             .add_filter("TOML", &[FILE_EXTENSION])

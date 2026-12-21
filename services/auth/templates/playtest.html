@@ -11,6 +11,6 @@
   pattern="[a-z][a-z0-9_]*" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus
   hx-get="/login/playtest/check" hx-trigger="input changed delay:250ms" hx-target="#name-status">
 <p class="status" id="name-status" aria-live="polite">{% include "name_status.html" %}</p>
-<button class="button primary" type="submit">Continue</button>
+<button class="plate button primary" data-team="yellow" type="submit">Continue</button>
 </form>
 {% endblock %}

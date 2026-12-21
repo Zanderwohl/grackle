@@ -207,7 +207,7 @@ fn normal(name: &str) -> String {
 }
 
 pub fn now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64)
+    chrono::Utc::now().timestamp()
 }
 
 impl OperatorsFile {

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI storybook · Grackle</title>
+  <link rel="stylesheet" href="/static/grackle.css">
+</head>
+<body>
+<header class="site-header"><a class="wordmark" href="/">Grackle</a><nav aria-label="On this page"><a href="#plates">Plates</a><a href="#medallions">Medallions</a><a href="#type">Type</a></nav></header>
+<main class="storybook">
+  <h1>UI storybook</h1>
+  <section id="plates"><h2>Plates</h2>
+    <p>The HUD uses a leaning panel with an upright label. Hover over a link or use Tab to see its interactive states.</p>
+    <div class="actions">
+      <a class="plate" href="#medallions">Neutral</a>
+      <a class="plate" data-team="red" href="#medallions">Red</a>
+      <a class="plate" data-team="blue" href="#medallions">Blue</a>
+      <a class="plate" data-team="yellow" href="#medallions">Yellow</a>
+      <a class="plate" data-team="green" href="#medallions">Green</a>
+    </div>
+    <div class="actions">
+      <a class="plate" data-tone="danger" href="/">Leave storybook</a>
+      <button class="plate" disabled>Unavailable</button>
+    </div>
+  </section>
+  <section id="medallions"><h2>Medallions</h2>
+    <p>The bottom cut sets the height of the flat edge beneath a HUD portrait.</p>
+    <div class="actions">
+      <span class="medallion disk-full" data-team="blue">100%</span>
+      <span class="medallion" data-team="red">80%</span>
+      <span class="medallion disk-short" data-team="green">65%</span>
+    </div>
+  </section>
+  <section id="type"><h2>Typography</h2>
+    <div class="specimen">Alfa Slab One</div>
+    <p>HUD labels, headings, and damage numbers.</p>
+    <div class="mono-specimen">JetBrains Mono</div>
+    <p>Editor controls and scoreboard totals. 0123456789</p>
+  </section>
+</main>
+</body>
+</html>

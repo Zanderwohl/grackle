@@ -100,6 +100,30 @@ pub async fn me(State(app): State<AppState>, headers: HeaderMap) -> Response {
 }
 
 #[derive(Deserialize)]
+pub struct RenameRequest {
+    name: String,
+}
+
+pub async fn rename(State(app): State<AppState>, headers: HeaderMap, Json(request): Json<RenameRequest>) -> Response {
+    let account = match signed_in(&app, &headers).await {
+        Ok(account) => account,
+        Err(refused) => return refused.into_response(),
+    };
+    if let Err(problem) = crate::names::check(&request.name, &app.config.reserved) {
+        return error(StatusCode::UNPROCESSABLE_ENTITY, problem.text());
+    }
+    match store::rename(&app.db, &account.id, &request.name).await {
+        Ok(store::Renamed::Done | store::Renamed::Unchanged) => StatusCode::NO_CONTENT.into_response(),
+        Ok(store::Renamed::NameTaken) => error(StatusCode::CONFLICT, "That name is already taken."),
+        Ok(store::Renamed::TooSoon { until }) => (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({"error": "You can change your name once every five minutes.", "retry_at": until})),
+        ).into_response(),
+        Err(err) => database(err),
+    }
+}
+
+#[derive(Deserialize)]
 pub struct TicketRequest {
     aud: String,
 }
@@ -145,13 +169,19 @@ pub struct WebCodeAnswer {
     url: String,
 }
 
+#[derive(Deserialize)]
+pub struct WebCodeOptions {
+    #[serde(default)]
+    linked: bool,
+}
+
 /// A one-use code that opens the account page signed in, so the game can open it in a browser.
-pub async fn web_code(State(app): State<AppState>, headers: HeaderMap) -> Response {
+pub async fn web_code(State(app): State<AppState>, Query(options): Query<WebCodeOptions>, headers: HeaderMap) -> Response {
     let account = match signed_in(&app, &headers).await {
         Ok(account) => account,
         Err(refused) => return refused.into_response(),
     };
-    match store::issue_web_code(&app.db, &account.id).await {
+    match store::issue_web_code(&app.db, &account.id, bearer(&headers).filter(|_| options.linked)).await {
         Ok(code) => {
             let url = format!("{}?code={code}", app.config.public_url.join("/account/enter"));
             Json(WebCodeAnswer { code, url }).into_response()

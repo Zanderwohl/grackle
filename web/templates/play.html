@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Grackle</title><link rel="stylesheet" href="/static/grackle.css">
+<style>body{height:100dvh;display:flex;flex-direction:column}header{display:flex;justify-content:space-between;align-items:center}.aim-tip{display:none;position:absolute;top:1rem;left:50%;transform:translateX(-50%);padding:.4rem .8rem;background:#211b15;color:white;pointer-events:none}canvas[data-aim]:not([data-locked])+.aim-tip{display:block}.viewport{position:relative;flex:1;min-height:0}canvas{display:block;width:100%;height:100%}#status{position:absolute;z-index:1;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(25rem,90vw);padding:1rem;background:var(--ink)}#status progress{width:100%;accent-color:var(--glint)}#size{font-size:.85rem}</style>
+</head><body><header><a href="/">Grackle</a><a href="/account" target="_blank" rel="noopener" title="Manage your account">{{.Name}}</a></header>
+<div class="viewport"><div id="status">
+  <label for="load-progress" id="stage" role="status">Loading Grackle…</label>
+  <progress id="load-progress"></progress><span id="size"></span>
+  <a id="retry" href="/play" hidden>Reload game</a>
+</div><canvas id="game" tabindex="0" aria-label="Grackle game"></canvas><span class="aim-tip">Click the game to capture the mouse</span></div>
+<script type="module" src="/bundles/{{.Bundle}}/play.js" onerror="document.getElementById('stage').textContent='Could not load the game launcher.';document.getElementById('load-progress').hidden=true;document.getElementById('retry').hidden=false"></script></body></html>

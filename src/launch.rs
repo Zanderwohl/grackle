@@ -62,7 +62,12 @@ pub fn run() {
 
     crate::common::log_file::note_startup_level(settings.log_level);
     let log_level = settings.log_level.level();
-    App::new()
+    let mut app = App::new();
+    #[cfg(not(target_arch = "wasm32"))]
+    app.init_resource::<crate::common::resource::prune::PruneDownloads>().insert_resource(crate::server::HostRecipe(crate::server::app));
+    #[cfg(target_arch = "wasm32")]
+    app.add_systems(StateTransition, crate::common::app_mode::restrict_browser_editor.before(bevy::state::state::StateTransitionSystems::DependentTransitions));
+    app
         // Before `DefaultPlugins`: the log file's layer reads how many days of logs to keep.
         .insert_resource(settings)
         .add_plugins(crate::common::resource::ObjectSourcePlugin)
@@ -75,6 +80,10 @@ pub fn run() {
                        present_mode: PresentMode::AutoVsync,
                        prevent_default_event_handling: true,
                        visible: true,
+                       #[cfg(target_arch = "wasm32")]
+                       canvas: Some("#game".into()),
+                       #[cfg(target_arch = "wasm32")]
+                       fit_canvas_to_parent: true,
                        ..default()
                    };
                    match crate::common::window_fill::screen_fill() {
@@ -113,7 +122,7 @@ pub fn run() {
         .insert_resource(crate::common::game_rules::PlayAs(editor_params.class))
         .init_resource::<crate::game::telemetry::RecordRounds>()
         .init_resource::<crate::common::live_config::KeepLiveLists>()
-        .init_resource::<crate::common::resource::prune::PruneDownloads>()
+
         .insert_resource(StartInPropEditor(editor_params.start_modeling))
         .insert_resource(StartInAnimEditor(editor_params.start_animating))
         .insert_resource(StartInMaterialEditor(editor_params.start_texturing))
@@ -123,7 +132,6 @@ pub fn run() {
         .insert_resource(server.round())
         .insert_resource(server.listing())
         .insert_resource(BotsAtStartup(server.bots))
-        .insert_resource(crate::server::HostRecipe(crate::server::app))
         .add_plugins((
             EguiPlugin::default(),
             Shape2dPlugin::default(),

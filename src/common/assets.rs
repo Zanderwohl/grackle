@@ -116,7 +116,11 @@ pub struct Assets {
 
 impl Default for Assets {
     fn default() -> Self {
-        Self::new(Box::new(NativeFiles))
+        #[cfg(target_arch = "wasm32")]
+        let source = super::browser_assets::BrowserFiles;
+        #[cfg(not(target_arch = "wasm32"))]
+        let source = NativeFiles;
+        Self::new(Box::new(source))
     }
 }
 
@@ -245,6 +249,20 @@ impl Assets {
     }
 }
 
+/// Loads a text document by path before Bevy starts. Native editors also open files outside packs.
+pub fn read_text_file(path: &Path) -> Result<String, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()));
+    #[cfg(target_arch = "wasm32")]
+    {
+        let pack = Path::new("assets/default");
+        let relative = path.strip_prefix(pack).ok().and_then(Path::to_str)
+            .ok_or_else(|| format!("No browser asset at {}", path.display()))?;
+        let bytes = super::browser_assets::BrowserFiles.read(pack, relative).map_err(|e| e.to_string())?;
+        String::from_utf8(bytes).map_err(|e| format!("{}: {e}", path.display()))
+    }
+}
+
 /// Where Bevy's `AssetServer` reads from, which every pack sits under.
 pub const ASSET_ROOT: &str = "assets";
 /// Moves into the executable's folder when the working directory holds no `assets/default` and
@@ -279,6 +297,10 @@ const USER_PACK_FOLDERS: [&str; 4] = [
 /// `relative`, a file in `pack`, as the `AssetServer` names it from [`ASSET_ROOT`]; `None` for a
 /// pack outside it.
 pub fn asset_path(pack: &Path, relative: &str) -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    if pack == Path::new("assets/default") && let Some(path) = super::browser_assets::media_path(relative) {
+        return Some(path);
+    }
     let pack = pack.strip_prefix(ASSET_ROOT).ok()?;
     let pack = pack.to_str()?.replace('\\', "/");
     Some(match pack.is_empty() {

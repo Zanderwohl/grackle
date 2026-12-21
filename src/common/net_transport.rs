@@ -123,6 +123,8 @@ pub struct NetTransportPlugin;
 
 impl Plugin for NetTransportPlugin {
     fn build(&self, app: &mut App) {
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(PreUpdate, super::browser_socket::pump);
         let tick_duration = one_tick();
 
         app
@@ -408,6 +410,7 @@ fn hear_the_server_close(
 }
 
 fn open_link_for_role(
+    #[cfg(target_arch = "wasm32")] warm_up: Query<(), With<crate::game::warm_up::WarmUp>>,
     mut commands: Commands,
     role: Res<NetRole>,
     closing: Query<(), With<Closing>>,
@@ -425,6 +428,12 @@ fn open_link_for_role(
     mut lost: MessageWriter<LinkLost>,
 ) {
     if !closing.is_empty() {
+        return;
+    }
+    // A browser compiles the warm-up pipelines on the same thread that pumps the socket.
+    // Start the handshake after those frames, while the server's join deadline is still free.
+    #[cfg(target_arch = "wasm32")]
+    if !warm_up.is_empty() {
         return;
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -562,7 +571,12 @@ fn open_link_for_role(
                     private_key: DEV_PRIVATE_KEY,
                     protocol_id: NETCODE_PROTOCOL_ID,
                 },
-                ClientNetcodeConfig::default(),
+                ClientNetcodeConfig {
+                    // A browser can spend several seconds compiling its first WebGPU pipelines.
+                    #[cfg(target_arch = "wasm32")]
+                    client_timeout_secs: 40,
+                    ..default()
+                },
             ) {
                 Ok(netcode) => netcode,
                 Err(error) => {
@@ -584,6 +598,7 @@ fn open_link_for_role(
                     crate::common::channels::transport(),
                     ReplicationReceiver,
                     PingManager::default(),
+                    #[cfg(not(target_arch = "wasm32"))]
                     UdpIo::default(),
                     // Port 0: any free local port, in the peer's family, or
                     // nothing an IPv6 server sends can reach it.
@@ -591,6 +606,15 @@ fn open_link_for_role(
                     PeerAddr(address),
                 ))
                 .id();
+            #[cfg(target_arch = "wasm32")]
+            match super::browser_socket::connect(client) {
+                Ok(io) => { commands.entity(client).insert(io); }
+                Err(reason) => {
+                    commands.entity(client).despawn();
+                    fail(&mut status, reason);
+                    return;
+                }
+            }
             commands.trigger(Connect { entity: client });
             *status = NetStatus::Connecting;
             info!("Connecting to {address} as {client_id}");
@@ -800,6 +824,7 @@ fn drop_a_failed_link(status: Res<NetStatus>, role: Res<NetRole>, mut requests: 
 /// `localhost` to `::1` first, which times out against it. A host with only
 /// an IPv6 address still connects to an IPv6 server.
 fn resolve(host: &str, port: u16) -> Result<SocketAddr, String> {
+    if let Ok(ip) = host.parse::<IpAddr>() { return Ok(SocketAddr::new(ip, port)); }
     use std::net::ToSocketAddrs;
 
     let addresses: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|error| error.to_string())?.collect();

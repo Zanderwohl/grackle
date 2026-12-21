@@ -31,9 +31,15 @@ impl PackListing {
     /// [`AssetSource`](crate::common::assets::AssetSource)). A pack without the
     /// folder lists nothing.
     pub fn scan(pack: &Path, folder: &str) -> Self {
-        let mut files = Vec::new();
-        walk(&pack.join(folder), folder, SCAN_DEPTH, &mut files);
-        files.sort();
+        #[cfg(target_arch = "wasm32")]
+        let files = crate::common::browser_assets::files_under(pack, folder);
+        #[cfg(not(target_arch = "wasm32"))]
+        let files = {
+            let mut files = Vec::new();
+            walk(&pack.join(folder), folder, SCAN_DEPTH, &mut files);
+            files.sort();
+            files
+        };
         Self { pack: pack.to_path_buf(), files }
     }
 }

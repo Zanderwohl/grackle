@@ -9,6 +9,14 @@ const ID_PREFIXES: [&str; 2] = ["https://steamcommunity.com/openid/id/", "http:/
 /// The parameters Steam must have signed for the answer to mean anything.
 const MUST_SIGN: [&str; 6] = ["op_endpoint", "claimed_id", "identity", "return_to", "response_nonce", "assoc_handle"];
 
+fn is_steam_id(id: &str) -> bool {
+    id.len() == 17 && id.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+pub(super) fn profile_url(subject: &str) -> Option<String> {
+    is_steam_id(subject).then(|| format!("https://steamcommunity.com/profiles/{subject}"))
+}
+
 pub fn login_url(endpoint: &str, realm: &str, return_to: &str) -> String {
     let mut url = url::Url::parse(endpoint).expect("Steam's endpoint parses");
     url.query_pairs_mut()
@@ -55,7 +63,7 @@ pub fn claimed(params: &BTreeMap<String, String>, endpoint: &str, return_to: &st
         return Err(SteamError::Answer("identity"));
     }
     let id = ID_PREFIXES.iter().find_map(|prefix| claimed.strip_prefix(prefix)).ok_or(SteamError::Answer("claimed id"))?;
-    if id.len() != 17 || !id.bytes().all(|byte| byte.is_ascii_digit()) {
+    if !is_steam_id(id) {
         return Err(SteamError::Answer("claimed id"));
     }
     Ok(id.to_string())

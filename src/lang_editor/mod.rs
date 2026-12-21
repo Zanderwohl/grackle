@@ -179,7 +179,7 @@ pub fn code_of(path: &Path) -> Option<String> {
 }
 
 pub fn load(path: &Path) -> Result<LangDoc, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = crate::common::assets::read_text_file(path)?;
     LangDoc::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 

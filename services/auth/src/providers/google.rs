@@ -15,7 +15,7 @@ pub fn authorize_url(endpoints: &GoogleEndpoints, client: &GoogleClient, redirec
         .append_pair("client_id", &client.id)
         .append_pair("redirect_uri", redirect)
         .append_pair("response_type", "code")
-        .append_pair("scope", "openid")
+        .append_pair("scope", "openid profile")
         .append_pair("state", state)
         .append_pair("nonce", nonce)
         .append_pair("code_challenge", &code_challenge(verifier))
@@ -34,6 +34,7 @@ pub struct IdClaims {
     pub iss: String,
     pub aud: String,
     pub sub: String,
+    pub name: Option<String>,
     pub exp: i64,
     #[serde(default)]
     pub nonce: Option<String>,
@@ -46,8 +47,8 @@ pub enum GoogleError {
     Claims(&'static str),
 }
 
-/// Google's `sub` for the signed-in user.
-pub async fn subject(
+/// The signed-in Google account and its optional profile name.
+pub async fn identity(
     http: &reqwest::Client,
     endpoints: &GoogleEndpoints,
     client: &GoogleClient,
@@ -55,7 +56,7 @@ pub async fn subject(
     code: &str,
     verifier: &str,
     nonce: &str,
-) -> Result<String, GoogleError> {
+) -> Result<crate::flow::Identity, GoogleError> {
     let form = [
         ("code", code),
         ("client_id", &client.id),
@@ -71,7 +72,8 @@ pub async fn subject(
     let answer: TokenAnswer = response.json().await.map_err(|error| GoogleError::Exchange(error.to_string()))?;
     let claims = id_claims(&answer.id_token)?;
     check(&claims, &client.id, nonce, now())?;
-    Ok(claims.sub)
+    let label = claims.name.map(|name| name.trim().chars().take(128).collect::<String>()).filter(|name| !name.is_empty());
+    Ok(crate::flow::Identity { provider: crate::store::Provider::Google, subject: claims.sub, label })
 }
 
 /// The ID token's payload, unverified: OpenID Connect Core 3.1.3.7 lets a client that took the
@@ -106,7 +108,7 @@ mod tests {
     use super::*;
 
     fn claims() -> IdClaims {
-        IdClaims { iss: ISSUERS[0].to_string(), aud: "client".to_string(), sub: "1234".to_string(), exp: 2000, nonce: Some("n".to_string()) }
+        IdClaims { iss: ISSUERS[0].to_string(), aud: "client".to_string(), sub: "1234".to_string(), name: None, exp: 2000, nonce: Some("n".to_string()) }
     }
 
     #[test]

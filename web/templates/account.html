@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account · Grackle</title><link rel="stylesheet" href="/static/grackle.css">
+</head><body>
+<header class="site-header">
+  <a class="wordmark" href="/">Grackle</a>
+  <nav aria-label="Account"><span>{{.Name}}</span>
+    <form method="post" action="/logout"><button class="text-button">Sign out</button></form>
+  </nav>
+</header>
+<main class="account-main">
+  <h1>Account</h1>
+  <form method="post" action="/account">
+    <label for="name">Display name</label>
+    <div class="name-row">
+      <input id="name" name="name" value="{{.Input}}" required minlength="3" maxlength="24" autocomplete="off" spellcheck="false" {{if .Problem}}aria-describedby="name-error" aria-invalid="true"{{end}}>
+      <button class="plate" type="submit">Save name</button>
+    </div>
+    {{if .Problem}}<p id="name-error" role="alert">{{.Problem}}</p>{{end}}
+    {{if .Saved}}<p role="status">Display name saved.</p>{{end}}
+  </form>
+  <form method="post" action="/account/providers">
+    <button class="text-button" type="submit">Manage account</button>
+  </form>
+</main></body></html>

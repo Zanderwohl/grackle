@@ -281,6 +281,7 @@ fn handle_files(
                 return;
             };
             let slot = dialog.result.clone();
+            #[cfg(not(target_arch = "wasm32"))]
             std::thread::spawn(move || {
                 let mut chooser = rfd::AsyncFileDialog::new()
                     .add_filter(filter, &[WEAPON_EXTENSION])
@@ -296,6 +297,7 @@ fn handle_files(
         Some(FileAction::Open) => {
             let slot = dialog.result.clone();
             let from = from().or_else(|| dialog_directory(None, WEAPONS_DIR));
+            #[cfg(not(target_arch = "wasm32"))]
             std::thread::spawn(move || {
                 let mut chooser = rfd::AsyncFileDialog::new().add_filter(filter, &[WEAPON_EXTENSION]);
                 if let Some(from) = from {

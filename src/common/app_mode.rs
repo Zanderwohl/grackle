@@ -110,6 +110,7 @@ impl AppMode {
     /// the map editor and Play are offered, for now; `None` is no network
     /// layer, a closed game.
     pub fn selectable_from(self, current: AppMode, role: Option<&NetRole>) -> bool {
+        if cfg!(target_arch = "wasm32") && self.is_authoring() { return false; }
         if self == current || (role.is_some_and(NetRole::is_online) && !self.offered_networked()) {
             return false;
         }
@@ -208,6 +209,7 @@ pub struct JoinedFrom(pub AppMode);
 impl JoinedFrom {
     /// No longer a client, so nothing is barred for being networked.
     pub fn after_leaving(self) -> AppMode {
+        if cfg!(target_arch = "wasm32") { return AppMode::MainMenu; }
         CameFrom(self.0).after_a_round(None)
     }
 }
@@ -442,4 +444,40 @@ mod tests {
             assert!(authoring.selectable_from(AppMode::Play, None));
         }
     }
+}
+
+/// A browser may enter the map viewer while following a host. Check before Bevy
+/// applies transitions so shortcuts and disconnects obey the same rule as the menu.
+#[cfg(target_arch = "wasm32")]
+pub fn restrict_browser_editor(
+    current: Option<Res<State<AppMode>>>,
+    role: Res<NetRole>,
+    mut next: ResMut<NextState<AppMode>>,
+) {
+    let destination = match *next {
+        NextState::Pending(mode) | NextState::PendingIfDifferent(mode) => Some(mode),
+        NextState::Unchanged => current.as_deref().map(|state| *state.get()),
+    };
+    if destination.is_some_and(|mode| !browser_can_display(mode, &role))
+    {
+        next.set(AppMode::MainMenu);
+    }
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn browser_can_display(mode: AppMode, role: &NetRole) -> bool {
+    !mode.is_authoring() || (mode == AppMode::Editor && role.takes_the_servers_files())
+}
+
+#[cfg(test)]
+#[test]
+fn browser_follows_the_hosts_editor_and_cannot_edit_offline() {
+    let client = NetRole::Client { host: "arena".into(), port: 27100 };
+    assert!(!client.edits_the_map());
+    for mode in AppMode::iter().filter(|mode| mode.is_authoring()) {
+        assert_eq!(browser_can_display(mode, &client), mode == AppMode::Editor);
+        assert!(!browser_can_display(mode, &NetRole::Solo));
+    }
+    assert!(browser_can_display(AppMode::Joining, &client));
+    assert!(browser_can_display(AppMode::Play, &client));
 }

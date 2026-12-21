@@ -427,8 +427,23 @@ pub(crate) fn set_cursor_captured(
     captured: bool,
 ) {
     let Ok(window) = window.single() else { return };
+    #[cfg(target_arch = "wasm32")]
+    if let Some(document) = web_sys::window().and_then(|window| window.document())
+        && let Some(canvas) = document.get_element_by_id("game")
+    {
+        if captured {
+            let _ = canvas.set_attribute("data-aim", "");
+        } else {
+            let _ = canvas.remove_attribute("data-aim");
+            if document.pointer_lock_element().is_some() {
+                document.exit_pointer_lock();
+            }
+        }
+    }
     commands.entity(window).insert(CursorOptions {
         visible: !captured,
+        // The browser requires a player gesture. The page grabs the mouse on the next click.
+        #[cfg(not(target_arch = "wasm32"))]
         grab_mode: if captured { CursorGrabMode::Locked } else { CursorGrabMode::None },
         ..default()
     });

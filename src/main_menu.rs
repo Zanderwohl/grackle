@@ -84,6 +84,7 @@ enum MenuItem {
     Loadouts,
     BrowseServers,
     DirectJoin,
+    #[cfg(not(target_arch = "wasm32"))]
     Tools,
     Settings,
     Quit,
@@ -92,7 +93,7 @@ enum MenuItem {
 impl MenuItem {
     /// Each cluster is a joined row, left to right, with each button's icon.
     const DOCK: [&'static [(MenuItem, &'static str)]; 2] =
-        [&[(MenuItem::Settings, "gear"), (MenuItem::Tools, "hammer")], &[(MenuItem::Quit, "power")]];
+        [&[(MenuItem::Settings, "gear"), #[cfg(not(target_arch = "wasm32"))] (MenuItem::Tools, "hammer")], &[(MenuItem::Quit, "power")]];
 
     fn dock_swatch(self) -> Swatch {
         match self {
@@ -245,6 +246,7 @@ fn choose(
             MenuItem::Loadouts => loadouts.open = true,
             MenuItem::BrowseServers => browser.open = true,
             MenuItem::DirectJoin => dialog.show(ConnectMode::Join),
+            #[cfg(not(target_arch = "wasm32"))]
             MenuItem::Tools => next.set(AppMode::Editor),
             MenuItem::Settings => commands.insert_resource(OpenSettings),
             MenuItem::Quit => question.open = true,
@@ -427,6 +429,7 @@ mod tests {
         let joined = row_of(&mut app, MenuItem::Settings);
         let dock = app.world().get::<ChildOf>(joined).unwrap().parent();
         assert!(app.world().get::<Dock>(dock).is_some() && app.world().get::<Plate>(dock).is_some(), "the dock has no plate behind it");
+        #[cfg(not(target_arch = "wasm32"))]
         assert_eq!(row_of(&mut app, MenuItem::Tools), joined);
         assert_ne!(row_of(&mut app, MenuItem::Quit), joined, "Quit is joined to Settings and Tools");
         for &(item, name) in MenuItem::DOCK.iter().copied().flatten() {
@@ -446,6 +449,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_arch = "wasm32"))]
     fn tools_opens_the_map_editor() {
         let mut app = app(AppMode::MainMenu);
         activate(&mut app, MenuItem::Tools);

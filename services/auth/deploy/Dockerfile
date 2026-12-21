@@ -10,10 +10,12 @@ FROM rust:1-bookworm AS build
 # `--build-arg PROFILE=dev` for a quick unoptimized image to try the Dockerfile with.
 ARG PROFILE=release
 WORKDIR /build
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY .cargo .cargo
 COPY src src
 COPY crates crates
+COPY web/static/grackle.css web/static/grackle.css
+COPY web/static/fonts web/static/fonts
 COPY services/auth services/auth
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
@@ -29,6 +31,7 @@ RUN apt-get update \
     && useradd --system --uid 10001 --home-dir /data auth \
     && mkdir /data && chown auth /data
 COPY --from=build /grackle_auth /usr/local/bin/grackle_auth
+COPY web/static/fonts/*-LICENSE.txt /usr/share/doc/grackle-auth/
 USER auth
 WORKDIR /data
 ENV AUTH_LISTEN=0.0.0.0:8080 \

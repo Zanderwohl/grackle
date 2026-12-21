@@ -56,6 +56,7 @@ enum DialogResult {
 fn ask_where_to_save(current_file: &CurrentFilePath) {
     let slot = current_file.dialog_result.clone();
     let existing = current_file.path.clone();
+    #[cfg(not(target_arch = "wasm32"))]
     std::thread::spawn(move || {
         let mut dialog = rfd::AsyncFileDialog::new()
             .add_filter("Grackle Map Blueprint", &[MAP_BLUEPRINT_EXTENSION]);
@@ -285,7 +286,7 @@ impl Plugin for EditorPanelPlugin {
             .init_resource::<CurrentFilePath>()
             .add_plugins(crate::editor::rounds_panel::RoundArchivePlugin)
             .add_systems(Startup, EditorPanels::set_multicam_size)
-            .add_systems(Startup, (crate::common::assets::create_the_user_pack, crate::common::trash::empty_old_trash))
+            .add_systems(Startup, (crate::common::assets::create_the_user_pack, crate::common::trash::empty_old_trash).run_if(|| !cfg!(target_arch = "wasm32")))
             .add_systems(Update, crate::common::pack_info::credit_the_player)
             .add_systems(EguiPrimaryContextPass, EditorPanels::ui.run_if(in_state(AppMode::Editor)))
             .add_systems(
@@ -682,6 +683,7 @@ impl EditorPanels {
                 FileAction::Open => {
                     let slot = current_file.dialog_result.clone();
                     let from = dialog_directory(current_file.path.as_deref(), BLUEPRINTS_DIR);
+                    #[cfg(not(target_arch = "wasm32"))]
                     std::thread::spawn(move || {
                         let mut dialog = rfd::AsyncFileDialog::new()
                             .add_filter("Grackle Map Blueprint", &[MAP_BLUEPRINT_EXTENSION]);

@@ -11,6 +11,6 @@
   autocomplete="off" spellcheck="false" autofocus
   hx-get="/onboarding/name/check" hx-trigger="input changed delay:250ms" hx-target="#name-status">
 <p class="status" id="name-status" aria-live="polite">{% include "name_status.html" %}</p>
-<button class="button primary" type="submit">Create account</button>
+<button class="plate button primary" data-team="yellow" type="submit">Create account</button>
 </form>
 {% endblock %}

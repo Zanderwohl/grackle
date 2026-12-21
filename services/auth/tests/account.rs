@@ -1,5 +1,5 @@
 //! The account page through the router: opened from the game by a one-use code or signed in to
-//! directly, then renaming, removing a sign-in method, signing games out and deleting the account.
+//! directly, then removing a sign-in method, signing games out and deleting the account.
 
 mod common;
 
@@ -34,7 +34,7 @@ async fn the_game_opens_the_account_page_signed_in_once_per_code() {
     let mut browser = open_from_the_game(&app, &session).await;
     let page = browser.get("/account").await;
     assert!(page.body.contains("<h1>ada</h1>"), "{}", page.body);
-    assert!(page.body.contains("Playtest"));
+    assert!(page.body.contains("Playtest<br><span class=\"quiet\">ada</span>"));
 
     let (_, answer) = post_json(&app, "/api/web-code", Some(&session), json!({})).await;
     let path = answer["url"].as_str().unwrap().trim_start_matches(SERVICE).to_string();
@@ -64,28 +64,14 @@ async fn without_a_session_the_page_offers_sign_in_and_signs_in_only_to_an_accou
 }
 
 #[tokio::test]
-async fn a_rename_shows_its_check_saves_and_waits_five_minutes() {
+async fn display_names_are_edited_on_the_main_site() {
     let app = service().await;
-    playtester(&app, "grace").await;
-    let (session, account) = playtester(&app, "ada").await;
+    let (session, _) = playtester(&app, "ada").await;
     let mut browser = open_from_the_game(&app, &session).await;
-    assert!(browser.get("/account/name/check?name=ada").await.body.contains("Current name"));
-    assert!(browser.get("/account/name/check?name=GRACE").await.body.contains("Taken"));
-    assert!(browser.get("/account/name/check?name=Ada%20L").await.body.contains("Available"));
-
-    let token = csrf(&browser.get("/account").await.body);
-    let saved = browser.post_form("/account/name", &[("csrf", &token), ("name", "Ada L")]).await;
-    assert_eq!(saved.location.as_deref(), Some("/account?notice=renamed"));
-    let page = browser.get("/account?notice=renamed").await;
-    assert!(page.body.contains("Name saved.") && page.body.contains("Next rename at"));
-    assert_eq!(get_json(&app, "/api/me", Some(&session)).await.1["name"], "Ada L");
-    assert_eq!(get_json(&app, "/api/me", Some(&session)).await.1["id"], account["id"]);
-
-    let again = browser.post_form("/account/name", &[("csrf", &token), ("name", "Ada Lovelace")]).await;
-    assert!(again.body.contains("Renamed less than 5 minutes ago"), "{}", again.body);
-    let forged = browser.post_form("/account/name", &[("csrf", "guess"), ("name", "Mallory")]).await;
-    assert_eq!(forged.location.as_deref(), Some("/account"));
-    assert_eq!(get_json(&app, "/api/me", Some(&session)).await.1["name"], "Ada L");
+    let page = browser.get("/account").await;
+    assert!(!page.body.contains("action=\"/account/name\""));
+    assert_eq!(browser.get("/account/name/check?name=ada").await.status, StatusCode::NOT_FOUND);
+    assert_eq!(browser.post_form("/account/name", &[("csrf", &csrf(&page.body)), ("name", "Robin")]).await.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
@@ -96,12 +82,27 @@ async fn the_last_sign_in_method_cannot_be_removed() {
     let mut browser = open_from_the_game(&app, &session).await;
     let token = csrf(&browser.get("/account").await.body);
     browser.post_form("/account/identities/steam/remove", &[("csrf", &token)]).await;
-    assert_eq!(store::identities(&db, id).await.unwrap(), vec![Provider::Steam]);
+    assert_eq!(store::identities(&db, id).await.unwrap().iter().map(|identity| identity.provider.key()).collect::<Vec<_>>(), ["steam"]);
 
-    store::link_identity(&db, id, Provider::Google, "g-1").await.unwrap();
+    store::link_identity(&db, id, Provider::Google, "g-1", Some("Ada Lovelace")).await.unwrap();
+    let page = browser.get("/account").await;
+    assert!(page.body.contains("Google<br><span class=\"quiet\">Ada Lovelace</span>"));
+    assert!(page.body.contains("<span>Steam</span>"), "a link without a label has no subtitle");
     let removed = browser.post_form("/account/identities/steam/remove", &[("csrf", &token)]).await;
     assert_eq!(removed.location.as_deref(), Some("/account?notice=removed&provider=steam"));
-    assert_eq!(store::identities(&db, id).await.unwrap(), vec![Provider::Google]);
+    assert_eq!(store::identities(&db, id).await.unwrap().iter().map(|identity| identity.provider.key()).collect::<Vec<_>>(), ["google"]);
+}
+
+#[tokio::test]
+async fn a_steam_label_links_using_the_subject() {
+    let (app, db) = service_and_db().await;
+    let (session, account) = playtester(&app, "ada").await;
+    let id = account["id"].as_str().unwrap();
+    store::link_identity(&db, id, Provider::Steam, "76561198000000001", Some("Steam label")).await.unwrap();
+    let mut browser = open_from_the_game(&app, &session).await;
+    let html = browser.get("/account").await.body;
+    assert!(html.contains(r#"<a class="quiet profile-link" href="https://steamcommunity.com/profiles/76561198000000001">Steam label</a>"#), "{html}");
+    assert!(html.contains(r#"Playtest<br><span class="quiet">ada</span>"#));
 }
 
 #[tokio::test]
@@ -174,4 +175,26 @@ async fn signing_out_of_the_page_ends_its_session_only() {
     browser.post_form("/account/sign-out", &[("csrf", &token)]).await;
     assert!(browser.get("/account").await.body.contains("Sign in to your account"));
     assert_eq!(get_json(&app, "/api/me", Some(&session)).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn website_logout_revokes_its_account_page_and_outstanding_handoffs() {
+    let app = service().await;
+    let (session, _) = playtester(&app, "ada").await;
+    let mut browser = Browser::new(&app);
+    let mut pending = String::new();
+    for open in [true, false] {
+        let (status, answer) = post_json(&app, "/api/web-code?linked=true", Some(&session), json!({})).await;
+        assert_eq!(status, StatusCode::OK);
+        let path = answer["url"].as_str().unwrap().trim_start_matches(SERVICE);
+        if open {
+            assert_eq!(browser.get(path).await.status, StatusCode::SEE_OTHER);
+        } else {
+            pending = path.to_owned();
+        }
+    }
+    assert!(browser.get("/account").await.body.contains("<h1>ada</h1>"));
+    assert_eq!(post_json(&app, "/api/sessions/revoke", Some(&session), json!({})).await.0, StatusCode::NO_CONTENT);
+    assert!(!browser.get("/account").await.body.contains("<h1>ada</h1>"));
+    assert_eq!(browser.get(&pending).await.status, StatusCode::BAD_REQUEST);
 }

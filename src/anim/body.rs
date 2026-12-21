@@ -369,6 +369,7 @@ impl BodyClipDialog {
     pub fn ask_where_to_save(&self) {
         let slot = self.result.clone();
         let from = Self::default_directory();
+        #[cfg(not(target_arch = "wasm32"))]
         std::thread::spawn(move || {
             let mut chooser = rfd::AsyncFileDialog::new();
             if from.is_dir() {

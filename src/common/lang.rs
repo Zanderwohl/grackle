@@ -304,9 +304,13 @@ fn merge_layer(merged: &mut toml::Table, lang: &str, packs: &[PathBuf]) -> usize
     let mut contributed = 0;
     for pack in packs.iter().rev() {
         let path = pack.join("lang").join(format!("{lang}.toml"));
+        #[cfg(not(target_arch = "wasm32"))]
         if !path.exists() {
             continue;
         }
+        #[cfg(target_arch = "wasm32")]
+        let Some(text) = browser_lang(pack, lang) else { continue };
+        #[cfg(not(target_arch = "wasm32"))]
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
             Err(e) => {
@@ -346,8 +350,17 @@ fn deep_merge(base: &mut toml::Table, over: toml::Table) {
 }
 
 /// The default pack alone; runtime switching goes through [`load_merged`].
+#[cfg(target_arch = "wasm32")]
+fn browser_lang(pack: &Path, lang: &str) -> Option<String> {
+    use super::assets::AssetSource;
+    String::from_utf8(super::browser_assets::BrowserFiles.read(pack, &format!("lang/{lang}.toml")).ok()?).ok()
+}
+
 fn load_lang(lang: &str) -> Result<toml::Value, String> {
     let lang_path = lang_path(lang);
+    #[cfg(target_arch = "wasm32")]
+    let toml_str = browser_lang(Path::new("assets/default"), lang).ok_or_else(|| format!("Missing {lang_path}"))?;
+    #[cfg(not(target_arch = "wasm32"))]
     let toml_str = fs::read_to_string(&lang_path)
         .map_err(|e| format!("Could not read lang file `{}`: {}", lang_path, e))?;
 

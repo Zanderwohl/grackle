@@ -1028,7 +1028,7 @@ mod tests {
         app.world_mut().resource_mut::<SunBake>().set_auto(true);
         app.world_mut().resource_mut::<SunPosition>().azimuth = 300.0;
 
-        let started = std::time::Instant::now();
+        let started = bevy::platform::time::Instant::now();
         while light(&app) == first {
             assert!(started.elapsed().as_secs() < 10, "the bake never landed");
             app.update();
@@ -1048,7 +1048,7 @@ mod tests {
         app.world_mut().write_message(BakeSunlight);
         app.update();
         assert_eq!(status(&app).state, BakeState::Baking);
-        let started = std::time::Instant::now();
+        let started = bevy::platform::time::Instant::now();
         while status(&app).state != BakeState::UpToDate {
             assert!(started.elapsed().as_secs() < 10, "the bake never landed");
             app.update();
@@ -1073,7 +1073,7 @@ mod tests {
         let mut first = with_disk();
         enter(&mut first, AppMode::Play);
         let hash = first.world().resource::<SunBake>().bake.baked().expect("the round was baked");
-        let started = std::time::Instant::now();
+        let started = bevy::platform::time::Instant::now();
         while bake_cache::read::<Vec<CachedRoom>>(CACHE_FOLDER, hash).is_none() {
             assert!(started.elapsed().as_secs() < 10, "the bake was never written");
             std::thread::sleep(std::time::Duration::from_millis(10));

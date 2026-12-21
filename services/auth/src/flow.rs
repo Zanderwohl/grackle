@@ -14,7 +14,7 @@ pub const FLOW_SECONDS: i64 = 15 * 60;
 pub enum Intent {
     /// From the game: ends at its loopback listener with a code.
     Game {
-        port: u16,
+        port: Option<u16>,
         /// Returned to the game untouched.
         state: String,
         /// PKCE, S256.
@@ -50,6 +50,8 @@ pub enum Pending {
 pub struct Identity {
     pub provider: Provider,
     pub subject: String,
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -64,6 +66,14 @@ impl Flow {
     /// and a challenge the shape of a SHA-256 in base64url.
     pub fn start(port: Option<u16>, state: Option<&str>, challenge: Option<&str>) -> Result<Flow, StartProblem> {
         let port = port.filter(|port| *port >= 1024).ok_or(StartProblem::Port)?;
+        Self::game(Some(port), state, challenge)
+    }
+
+    pub fn browser(state: Option<&str>, challenge: Option<&str>) -> Result<Flow, StartProblem> {
+        Self::game(None, state, challenge)
+    }
+
+    fn game(port: Option<u16>, state: Option<&str>, challenge: Option<&str>) -> Result<Flow, StartProblem> {
         let plain = |text: &str| text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
         let state = state.filter(|state| (16..=128).contains(&state.len()) && plain(state)).ok_or(StartProblem::State)?;
         let challenge = challenge.filter(|challenge| challenge.len() == 43 && plain(challenge)).ok_or(StartProblem::Challenge)?;
@@ -97,7 +107,10 @@ impl Flow {
     /// Where the browser goes with the code: the game's own listener. None unless from the game.
     pub fn redirect_to_game(&self, code: &str) -> Option<String> {
         let Intent::Game { port, state, .. } = &self.intent else { return None };
-        let mut url = url::Url::parse(&format!("http://127.0.0.1:{port}/callback")).expect("a loopback URL parses");
+        let mut url = match port {
+            Some(port) => url::Url::parse(&format!("http://127.0.0.1:{port}/callback")),
+            None => url::Url::parse("https://dev.grackle.pikaia.space/callback"),
+        }.expect("the registered game URL parses");
         url.query_pairs_mut().append_pair("code", code).append_pair("state", state);
         Some(url.into())
     }
@@ -122,6 +135,13 @@ mod tests {
         assert_eq!(Flow::start(Some(50_000), Some("short"), Some(CHALLENGE)), Err(StartProblem::State));
         assert_eq!(Flow::start(Some(50_000), Some("abcdefghijklmnop<"), Some(CHALLENGE)), Err(StartProblem::State));
         assert_eq!(Flow::start(Some(50_000), Some(STATE), Some("abc")), Err(StartProblem::Challenge));
+    }
+
+    #[test]
+    fn the_browser_returns_to_the_registered_site() {
+        let flow = Flow::browser(Some(STATE), Some(CHALLENGE)).unwrap();
+        assert_eq!(flow.redirect_to_game("one-use"), Some(format!("https://dev.grackle.pikaia.space/callback?code=one-use&state={STATE}")));
+        assert!(Flow::browser(Some("bad"), Some(CHALLENGE)).is_err());
     }
 
     #[test]

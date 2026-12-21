@@ -220,6 +220,7 @@ fn handle_files(
         Some(FileAction::Open) => {
             let slot = dialog.result.clone();
             let from = dialog_directory(material.path.as_deref(), MATERIALS_DIR);
+            #[cfg(not(target_arch = "wasm32"))]
             std::thread::spawn(move || {
                 let mut chooser =
                     rfd::AsyncFileDialog::new().add_filter("Texture Graph", &[FILE_EXTENSION]);
@@ -259,6 +260,7 @@ fn save_to(material: &mut MaterialEditor, path: PathBuf, recent: &mut RecentFile
 fn ask_where_to_save(material: &MaterialEditor, dialog: &MaterialFileDialog) {
     let slot = dialog.result.clone();
     let from = dialog_directory(material.path.as_deref(), MATERIALS_DIR);
+    #[cfg(not(target_arch = "wasm32"))]
     std::thread::spawn(move || {
         let mut chooser = rfd::AsyncFileDialog::new()
             .add_filter("Texture Graph", &[FILE_EXTENSION])

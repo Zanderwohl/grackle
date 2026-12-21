@@ -120,13 +120,18 @@ pub async fn index(State(app): State<AppState>) -> Response {
 #[derive(Deserialize)]
 pub struct Start {
     port: Option<String>,
+    #[serde(default)]
+    browser: bool,
     state: Option<String>,
     code_challenge: Option<String>,
 }
 
 pub async fn onboarding(State(app): State<AppState>, jar: PrivateCookieJar, Query(start): Query<Start>) -> Response {
     let port = start.port.and_then(|port| port.parse().ok());
-    let flow = match Flow::start(port, start.state.as_deref(), start.code_challenge.as_deref()) {
+    let state = start.state.as_deref();
+    let challenge = start.code_challenge.as_deref();
+    let started = if start.browser { Flow::browser(state, challenge) } else { Flow::start(port, state, challenge) };
+    let flow = match started {
         Ok(flow) => flow,
         Err(problem_found) => {
             let what = match problem_found {
@@ -155,6 +160,11 @@ pub(crate) fn callback_url(app: &AppState, provider: Provider) -> String {
 /// signed-in account.
 async fn finish(app: &AppState, jar: PrivateCookieJar, mut flow: Flow, identity: Identity) -> Response {
     flow.pending = None;
+    if !matches!(flow.intent, Intent::Link { .. })
+        && let Err(error) = store::refresh_identity_label(&app.db, &identity).await
+    {
+        return database_problem(app, error);
+    }
     match flow.intent.clone() {
         Intent::Game { .. } => match store::account_for_identity(&app.db, identity.provider, &identity.subject).await {
             Ok(Some(account)) => back_to_game(app, jar, &flow, &account.id).await,
@@ -165,7 +175,7 @@ async fn finish(app: &AppState, jar: PrivateCookieJar, mut flow: Flow, identity:
             Err(error) => database_problem(app, error),
         },
         Intent::Account => match store::account_for_identity(&app.db, identity.provider, &identity.subject).await {
-            Ok(Some(found)) => account::enter(app, Flow::clear(jar), &found.id).await,
+            Ok(Some(found)) => account::enter(app, Flow::clear(jar), &found.id, None).await,
             Ok(None) => {
                 let message = format!("No Grackle account uses this {} sign-in.", identity.provider.title());
                 (Flow::clear(jar), problem(app, StatusCode::NOT_FOUND, &message)).into_response()
@@ -258,8 +268,8 @@ pub async fn callback_google(State(app): State<AppState>, jar: PrivateCookieJar,
     }
     let Some(code) = answer.code else { return expired(&app) };
     let redirect = callback_url(&app, Provider::Google);
-    match google::subject(&app.http, &app.config.google_endpoints, client, &redirect, &code, verifier, nonce).await {
-        Ok(subject) => finish(&app, jar, flow.clone(), Identity { provider: Provider::Google, subject }).await,
+    match google::identity(&app.http, &app.config.google_endpoints, client, &redirect, &code, verifier, nonce).await {
+        Ok(identity) => finish(&app, jar, flow.clone(), identity).await,
         Err(error) => {
             tracing::warn!("Google sign-in failed: {error:?}");
             problem(&app, StatusCode::BAD_GATEWAY, "Google did not confirm the sign-in. Start the sign-in again.")
@@ -309,7 +319,7 @@ pub async fn callback_steam(State(app): State<AppState>, jar: PrivateCookieJar, 
         tracing::warn!("Steam sign-in not confirmed: {error:?}");
         return problem(&app, StatusCode::BAD_GATEWAY, "Steam did not confirm the sign-in. Start the sign-in again.");
     }
-    finish(&app, jar, flow.clone(), Identity { provider: Provider::Steam, subject }).await
+    finish(&app, jar, flow.clone(), Identity { provider: Provider::Steam, label: Some(format!("SteamID {subject}")), subject }).await
 }
 
 /// A Playtest name is never added to another account, so `link` is not an intent here.
@@ -374,24 +384,24 @@ pub async fn playtest_submit(State(app): State<AppState>, jar: PrivateCookieJar,
     if let Err(problem_found) = names::playtest(name, &app.config.reserved) {
         return again(Status { ok: false, text: problem_found.text().to_string() });
     }
-    let existing = match store::account_for_identity(&app.db, Provider::Playtest, name).await {
-        Ok(existing) => existing,
-        Err(error) => return database_problem(&app, error),
-    };
-    match (&flow.intent, existing) {
-        (Intent::Game { .. }, Some(found)) => back_to_game(&app, jar, &flow, &found.id).await,
-        (Intent::Game { .. }, None) => finish(&app, jar, flow.clone(), Identity { provider: Provider::Playtest, subject: name.to_string() }).await,
-        (Intent::Account, Some(found)) => account::enter(&app, Flow::clear(jar), &found.id).await,
-        (Intent::Account, None) => again(Status { ok: false, text: "No account".to_string() }),
-        (Intent::Link { .. }, _) => expired(&app),
+    if matches!(flow.intent, Intent::Link { .. }) {
+        return expired(&app);
     }
+    if matches!(flow.intent, Intent::Account) {
+        match store::account_for_identity(&app.db, Provider::Playtest, name).await {
+            Ok(None) => return again(Status { ok: false, text: "No account".to_string() }),
+            Err(error) => return database_problem(&app, error),
+            Ok(Some(_)) => {}
+        }
+    }
+    finish(&app, jar, flow, Identity { provider: Provider::Playtest, subject: name.to_string(), label: Some(name.to_string()) }).await
 }
 
 pub async fn name_page(State(app): State<AppState>, jar: PrivateCookieJar) -> Response {
     let Some(flow) = Flow::read(&jar).filter(|flow| flow.is_for_the_game() && flow.identity.is_some()) else { return expired(&app) };
     // A Playtest name is offered as the account's name, and may be changed.
     let name = match &flow.identity {
-        Some(Identity { provider: Provider::Playtest, subject }) => subject.clone(),
+        Some(Identity { provider: Provider::Playtest, subject, .. }) => subject.clone(),
         _ => String::new(),
     };
     let status = match name_status(&app, &name).await {
@@ -449,7 +459,7 @@ pub async fn name_submit(State(app): State<AppState>, jar: PrivateCookieJar, For
     if let Err(problem_found) = names::check(&form.name, &app.config.reserved) {
         return again(Status { ok: false, text: problem_found.text().to_string() });
     }
-    match store::create_account(&app.db, identity.provider, &identity.subject, &form.name).await {
+    match store::create_account(&app.db, identity.provider, &identity.subject, identity.label.as_deref(), &form.name).await {
         Ok(Created::Account(account)) => {
             tracing::info!("Created account {} for a {} sign-in", account.id, identity.provider.key());
             back_to_game(&app, jar, &flow, &account.id).await

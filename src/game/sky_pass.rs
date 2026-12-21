@@ -119,7 +119,7 @@ struct SkyPass {
     batch: Option<Batch>,
     received: Option<Vec<u8>>,
     rig: Option<Rig>,
-    started: Option<std::time::Instant>,
+    started: Option<bevy::platform::time::Instant>,
     /// Draws of the batch starting at `next` that came back short.
     failed: u32,
     /// Batches left out of this request.
@@ -300,7 +300,7 @@ fn start(
     pass.received = None;
     pass.failed = 0;
     pass.left_out = 0;
-    pass.started = Some(std::time::Instant::now());
+    pass.started = Some(bevy::platform::time::Instant::now());
 
     let size = sky_light::gather_size(request.samples.len());
     let mut gather = Image::new_target_texture(size.x, size.y, TextureFormat::Rgba16Float, None);

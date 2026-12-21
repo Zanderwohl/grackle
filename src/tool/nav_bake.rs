@@ -914,16 +914,16 @@ mod tests {
 
         fn timed<J: BakeJob>(mut job: J) -> J::Output {
             let mut stage = job.doing();
-            let (mut started, whole) = (std::time::Instant::now(), std::time::Instant::now());
+            let (mut started, whole) = (bevy::platform::time::Instant::now(), bevy::platform::time::Instant::now());
             while !job.is_done() {
                 job.step();
                 let doing = job.doing();
                 if doing != stage || job.is_done() {
                     println!("{stage:>24}: {:.2} s", started.elapsed().as_secs_f32());
-                    (stage, started) = (doing, std::time::Instant::now());
+                    (stage, started) = (doing, bevy::platform::time::Instant::now());
                 }
             }
-            let finished = std::time::Instant::now();
+            let finished = bevy::platform::time::Instant::now();
             let output = job.finish();
             println!("{:>24}: {:.2} s", "finishing", finished.elapsed().as_secs_f32());
             println!("{:>24}: {:.2} s", "in all", whole.elapsed().as_secs_f32());
@@ -941,7 +941,7 @@ mod tests {
         if let Ok(out) = std::env::var("NAV_OUT") {
             std::fs::write(out, &bytes).unwrap();
         }
-        let reading = std::time::Instant::now();
+        let reading = bevy::platform::time::Instant::now();
         let _: NavGraph = postcard::from_bytes(&bytes).unwrap();
         println!("cached as {:.1} MB, read back in {:.2} s", bytes.len() as f32 / 1.0e6, reading.elapsed().as_secs_f32());
     }

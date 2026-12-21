@@ -1,0 +1,32 @@
+name: grackle-lan
+services:
+  arena:
+    image: grackle-server:browser
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: ["--auth", "https://accounts.dev.grackle.pikaia.space"]
+    restart: unless-stopped
+    ports:
+      - "10.37.1.100:27120:27100/udp"
+    volumes:
+      - arena:/data
+    stop_grace_period: 15s
+  web:
+    image: grackle-web:browser
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    container_name: grackle-web
+    restart: unless-stopped
+    environment:
+      GAME_SERVER: arena:27100
+    volumes:
+      - browser-bundles:/srv/bundles
+    networks: [default, lightcone]
+volumes:
+  browser-bundles:
+  arena:
+networks:
+  lightcone:
+    external: true

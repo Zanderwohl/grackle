@@ -62,7 +62,7 @@ impl NetRole {
     /// which the host's window does by asking its server.
     pub fn edits_the_map(&self) -> bool {
         match self {
-            NetRole::Solo => true,
+            NetRole::Solo => !cfg!(target_arch = "wasm32"),
             #[cfg(not(target_arch = "wasm32"))]
             NetRole::Host { .. } => true,
             _ => false,

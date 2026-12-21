@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grackle</title>
+  <link rel="stylesheet" href="/static/grackle.css">
+</head>
+<body class="landing">
+<header class="site-header">
+  <a class="wordmark" href="/">Grackle</a>
+  <nav aria-label="Account">
+    {{if .SignedIn}}<a href="/account" title="Manage your account">{{.Name}}</a>
+    <form method="post" action="/logout"><button class="text-button">Sign out</button></form>
+    {{else}}<a href="/login">Sign in</a>{{end}}
+  </nav>
+</header>
+<main class="landing-main">
+  <div class="landing-copy">
+    <h1>Grackle</h1>
+    <p>Build maps and battle your friends in a team arena shooter.</p>
+    <div class="actions">
+      <a class="plate" data-team="yellow" href="/play">Play in browser</a>
+      <a class="plate" href="https://github.com/Zanderwohl/grackle/releases/latest">Download the game</a>
+    </div>
+  </div>
+</main>
+<footer class="site-footer"><a href="https://github.com/Zanderwohl/grackle/releases">Release history</a><a href="/storybook">UI storybook</a></footer>
+</body>
+</html>

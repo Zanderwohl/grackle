@@ -1,4 +1,4 @@
-//! The account page: rename, sign-in methods, the game's sessions, and deleting the account. Signed
+//! The account page: sign-in methods, the game's sessions, and deleting the account. Signed
 //! in by a web session in its own cookie, reached from the game by a one-use code or directly by
 //! signing in with a linked provider.
 
@@ -13,9 +13,10 @@ use time::macros::format_description;
 use time::OffsetDateTime;
 
 use crate::flow::Identity;
-use crate::pages::{database_problem, layout, problem, render, service, Layout, NameForm, NameQuery, NameStatus, Status};
-use crate::store::{self, secret, Account, Linked, Provider, Removed, Renamed};
-use crate::{names, AppState};
+use crate::providers::ProviderProfile;
+use crate::pages::{database_problem, layout, problem, render, service, Layout, NameForm, NameQuery};
+use crate::store::{self, secret, Account, Linked, Provider, Removed};
+use crate::AppState;
 
 const COOKIE: &str = "grackle_account";
 
@@ -32,8 +33,8 @@ pub(crate) async fn signed_in(app: &AppState, jar: &PrivateCookieJar) -> Result<
 }
 
 /// Starts a web session for the account and goes to its page.
-pub(crate) async fn enter(app: &AppState, jar: PrivateCookieJar, account_id: &str) -> Response {
-    let token = match store::create_web_session(&app.db, account_id).await {
+pub(crate) async fn enter(app: &AppState, jar: PrivateCookieJar, account_id: &str, parent: Option<&[u8]>) -> Response {
+    let token = match store::create_web_session(&app.db, account_id, parent).await {
         Ok(token) => token,
         Err(error) => return database_problem(app, error),
     };
@@ -58,7 +59,7 @@ pub(crate) async fn link(app: &AppState, jar: PrivateCookieJar, account_id: &str
         Ok(_) => return Redirect::to("/account").into_response(),
         Err(error) => return database_problem(app, error),
     }
-    let notice = match store::link_identity(&app.db, account_id, identity.provider, &identity.subject).await {
+    let notice = match store::link_identity(&app.db, account_id, identity.provider, &identity.subject, identity.label.as_deref()).await {
         Ok(Linked::Added) => "added",
         Ok(Linked::Already) => "already",
         Ok(Linked::Elsewhere) => "elsewhere",
@@ -77,7 +78,6 @@ struct Notice {
 fn notice(key: &str, provider: Option<Provider>) -> Option<Notice> {
     let title = provider.map(Provider::title);
     let (ok, text) = match (key, title) {
-        ("renamed", _) => (true, "Name saved.".to_string()),
         ("signed_out", _) => (true, "That game is signed out.".to_string()),
         ("signed_out_all", _) => (true, "Every game is signed out.".to_string()),
         ("added", Some(title)) => (true, format!("{title} added.")),
@@ -91,6 +91,8 @@ fn notice(key: &str, provider: Option<Provider>) -> Option<Notice> {
 }
 
 struct Method {
+    profile_url: Option<String>,
+    label: Option<String>,
     title: &'static str,
     key: &'static str,
     linked: bool,
@@ -111,9 +113,6 @@ struct AccountPage {
     service: String,
     csrf: String,
     name: String,
-    name_field: String,
-    name_status: Status,
-    next_rename: Option<String>,
     notice: Option<Notice>,
     methods: Vec<Method>,
     sessions: Vec<SessionRow>,
@@ -144,13 +143,9 @@ struct DeleteButton {
     enabled: bool,
 }
 
-fn utc(seconds: i64, with_date: bool) -> String {
+fn utc(seconds: i64) -> String {
     let Ok(at) = OffsetDateTime::from_unix_timestamp(seconds) else { return String::new() };
-    let formatted = match with_date {
-        true => at.format(format_description!("[year]-[month]-[day] [hour]:[minute] UTC")),
-        false => at.format(format_description!("[hour]:[minute] UTC")),
-    };
-    formatted.unwrap_or_default()
+    at.format(format_description!("[year]-[month]-[day] [hour]:[minute] UTC")).unwrap_or_default()
 }
 
 fn enabled(app: &AppState, provider: Provider) -> bool {
@@ -164,8 +159,6 @@ fn enabled(app: &AppState, provider: Provider) -> bool {
 /// What the page shows besides the account itself.
 #[derive(Default)]
 struct Shown {
-    name_field: Option<String>,
-    name_status: Status,
     notice: Option<Notice>,
     confirm_delete: bool,
     delete_problem: String,
@@ -176,11 +169,14 @@ async fn account_page(app: &AppState, account: Account, csrf: String, shown: Sho
     let methods = Provider::ALL
         .into_iter()
         .filter_map(|provider| {
-            let is_linked = linked.contains(&provider);
+            let identity = linked.iter().find(|identity| identity.provider == provider);
+            let is_linked = identity.is_some();
             // A Playtest name is only ever an account's first sign-in.
             let can_add = !is_linked && enabled(app, provider) && provider != Provider::Playtest;
             (is_linked || can_add).then_some(Method {
                 title: provider.title(),
+                label: identity.and_then(|identity| identity.label.clone()),
+                profile_url: identity.and_then(|identity| provider.profile_url(&identity.subject)),
                 key: provider.key(),
                 linked: is_linked,
                 can_add,
@@ -191,17 +187,13 @@ async fn account_page(app: &AppState, account: Account, csrf: String, shown: Sho
     let sessions = store::app_sessions(&app.db, &account.id)
         .await?
         .into_iter()
-        .map(|session| SessionRow { id: session.id, label: session.label, last_used: utc(session.last_used, true) })
+        .map(|session| SessionRow { id: session.id, label: session.label, last_used: utc(session.last_used) })
         .collect();
-    let next_rename = store::next_rename(&app.db, &account.id).await?.map(|at| utc(at, false));
     Ok(render(AccountPage {
         layout: layout(),
         service: service(app),
         csrf,
-        name_field: shown.name_field.unwrap_or_else(|| account.name.clone()),
         name: account.name,
-        name_status: shown.name_status,
-        next_rename,
         notice: shown.notice,
         methods,
         sessions,
@@ -262,55 +254,8 @@ pub struct EnterQuery {
 
 pub async fn enter_with_code(State(app): State<AppState>, jar: PrivateCookieJar, Query(query): Query<EnterQuery>) -> Response {
     match store::redeem_web_code(&app.db, &query.code).await {
-        Ok(Some(account_id)) => enter(&app, jar, &account_id).await,
+        Ok(Some((account_id, parent))) => enter(&app, jar, &account_id, parent.as_deref()).await,
         Ok(None) => problem(&app, StatusCode::BAD_REQUEST, "This link has expired. Open the account page from the game again."),
-        Err(error) => database_problem(&app, error),
-    }
-}
-
-async fn rename_status(app: &AppState, account: &Account, name: &str) -> Result<Status, sqlx::Error> {
-    if name.is_empty() {
-        return Ok(Status::default());
-    }
-    if name == account.name {
-        return Ok(Status { ok: true, text: "Current name".to_string() });
-    }
-    if let Err(problem_found) = names::check(name, &app.config.reserved) {
-        return Ok(Status { ok: false, text: problem_found.text().to_string() });
-    }
-    Ok(match store::name_taken_by_another(&app.db, name, &account.id).await? {
-        true => Status { ok: false, text: "Taken".to_string() },
-        false => Status { ok: true, text: "Available".to_string() },
-    })
-}
-
-pub async fn name_check(State(app): State<AppState>, jar: PrivateCookieJar, Query(query): Query<NameQuery>) -> Response {
-    let Ok(Some((account, _))) = signed_in(&app, &jar).await else {
-        return render(NameStatus { status: Status { ok: false, text: "Signed out".to_string() } });
-    };
-    match rename_status(&app, &account, &query.name).await {
-        Ok(status) => render(NameStatus { status }),
-        Err(error) => database_problem(&app, error),
-    }
-}
-
-pub async fn rename(State(app): State<AppState>, jar: PrivateCookieJar, Form(form): Form<NameForm>) -> Response {
-    let (account, csrf) = signed_in_or_back!(app, jar);
-    if form.csrf != csrf {
-        return Redirect::to("/account").into_response();
-    }
-    let again = |text: &str| Shown { name_field: Some(form.name.clone()), name_status: Status { ok: false, text: text.to_string() }, ..Shown::default() };
-    if let Err(problem_found) = names::check(&form.name, &app.config.reserved) {
-        return answer(&app, account_page(&app, account, csrf, again(problem_found.text())).await);
-    }
-    match store::rename(&app.db, &account.id, &form.name).await {
-        Ok(Renamed::Done) => Redirect::to("/account?notice=renamed").into_response(),
-        Ok(Renamed::Unchanged) => Redirect::to("/account").into_response(),
-        Ok(Renamed::TooSoon { until }) => {
-            let text = format!("Renamed less than 5 minutes ago; next rename at {}", utc(until, false));
-            answer(&app, account_page(&app, account, csrf, again(&text)).await)
-        }
-        Ok(Renamed::NameTaken) => answer(&app, account_page(&app, account, csrf, again("Taken")).await),
         Err(error) => database_problem(&app, error),
     }
 }

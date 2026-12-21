@@ -30,12 +30,12 @@ pub struct AirLit {
     pub fog: crate::game::fog::MapFog,
     /// `x` is the [`CameraFilter::code`](crate::common::camera_filter::CameraFilter::code) in
     /// force for the play view; the rest is padding.
-    #[uniform(101)]
+    #[uniform(100)]
     pub filter: UVec4,
     /// `x` is repeats per meter of the mesh's own space, 0 leaving the textures below unread; `y`
     /// is 1 when there is a normal map. With no triplanar maps, a positive `w` sets the upward
     /// speed in meters per second of the emissive noise tile.
-    #[uniform(102)]
+    #[uniform(100)]
     pub triplanar: Vec4,
     /// Multiplies the base color in sRGB, or supplies linear noise for the glow.
     #[texture(103)]
@@ -70,7 +70,7 @@ pub struct AirLit {
     pub varied: VariedUniform,
     /// [`crate::tool::sun_bake::LightSheet::uniform`]: texels each way, and 1 in `z` while there
     /// is a sheet.
-    #[uniform(120)]
+    #[uniform(100)]
     pub light_sheet: Vec4,
     /// Every room's light, read through [`AirLit::air_light`]'s sampler, which spares the pipeline
     /// one of its sixteen. A mesh tagged [`crate::common::lightmap::LIGHTMAPPED`] reads its

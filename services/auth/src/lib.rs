@@ -52,7 +52,7 @@ impl AppState {
 /// Codes travel in URLs, so no page may leak its address to another site; the one form that
 /// redirects off the service goes to the game's loopback listener.
 const CONTENT_SECURITY_POLICY: &str =
-    "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' http://127.0.0.1:*";
+    "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' http://127.0.0.1:* https://dev.grackle.pikaia.space";
 
 pub fn router(app: AppState) -> Router {
     let header = |name, value: &'static str| SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value));
@@ -70,8 +70,6 @@ pub fn router(app: AppState) -> Router {
         .route("/login/playtest/check", get(pages::playtest_check))
         .route("/account", get(account::page))
         .route("/account/enter", get(account::enter_with_code))
-        .route("/account/name", post(account::rename))
-        .route("/account/name/check", get(account::name_check))
         .route("/account/identities/{provider}/remove", post(account::remove_identity))
         .route("/account/sessions/{id}/revoke", post(account::revoke_session))
         .route("/account/sessions/revoke-all", post(account::revoke_all_sessions))
@@ -81,12 +79,14 @@ pub fn router(app: AppState) -> Router {
         .route("/api/web-code", post(api::web_code))
         .route("/api/token", post(api::token))
         .route("/api/me", get(api::me))
+        .route("/api/me/name", post(api::rename))
         .route("/api/tickets", post(api::tickets))
         .route("/api/sessions/revoke", post(api::revoke))
         .route("/api/users", get(api::user_named))
         .route("/api/users/{id}", get(api::user))
         .route("/.well-known/jwks.json", get(api::jwks))
         .route("/healthz", get(|| async { "ok" }))
+        .route("/static/fonts/{file}", get(assets::font))
         .route(assets::css_path(), get(assets::css))
         .route(&assets::htmx_path(), get(assets::htmx))
         .layer(header(header::CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY))

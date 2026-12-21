@@ -430,7 +430,7 @@ mod tests {
 
     /// With every status seen on the way.
     fn until_landed(bake: &mut BackgroundBake<Count>) -> (usize, Vec<BakeStatus>) {
-        let started = std::time::Instant::now();
+        let started = bevy::platform::time::Instant::now();
         let mut seen = Vec::new();
         loop {
             assert!(started.elapsed().as_secs() < 10, "the bake never landed");

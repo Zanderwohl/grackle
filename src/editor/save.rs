@@ -304,7 +304,7 @@ pub fn save(path: &Path, features: &FeatureTimeline, metadata: &MapMetadata) -> 
 }
 
 pub fn load(path: &Path) -> Result<LoadedBlueprint, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = crate::common::assets::read_text_file(path)?;
     parse(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 

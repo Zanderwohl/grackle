@@ -71,6 +71,10 @@ impl SessionPack {
     pub fn asset_path(&self, relative: &str) -> Option<String> {
         let path = LogicalPath::new(relative).ok()?;
         let entry = self.manifest.get(&path)?;
+        #[cfg(target_arch = "wasm32")]
+        if crate::common::browser_assets::shipped_media(entry) {
+            return crate::common::browser_assets::media_path(relative);
+        }
         Some(object_asset_path(entry.key.hash, path.extension()?))
     }
 
@@ -78,7 +82,11 @@ impl SessionPack {
         self.manifest
             .entries
             .iter()
-            .filter(|entry| !self.store.has(entry.key.hash, entry.key.path.extension().unwrap_or_default()))
+            .filter(|entry| {
+                #[cfg(target_arch = "wasm32")]
+                if crate::common::browser_assets::shipped_media(entry) { return false; }
+                !self.store.has(entry.key.hash, entry.key.path.extension().unwrap_or_default())
+            })
             .map(|entry| &entry.key.path)
             .collect()
     }
