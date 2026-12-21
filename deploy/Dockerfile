@@ -23,7 +23,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libasound2 libudev1 \
+    && apt-get install -y --no-install-recommends ca-certificates libasound2 libudev1 \
     && rm -rf /var/lib/apt/lists/*
 # The packs are read from the working directory. The image carries the default pack, and a
 # volume mounted at /srv/grackle/assets (read-only) replaces it, shared by any number of servers.

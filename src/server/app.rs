@@ -45,6 +45,7 @@ pub fn authority(app: &mut App, setup: ServerSetup) {
         app.insert_resource(crate::common::live_config::LiveConfig { dir })
             .add_systems(Startup, create_the_live_files);
     }
+    app.add_plugins(crate::common::relay_native::HostRelayPlugin);
     simulation(app);
     app.insert_resource(super::commands::OpeningMap(Some(setup.map)));
 }

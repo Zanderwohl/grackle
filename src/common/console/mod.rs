@@ -23,6 +23,8 @@ pub enum CommandId {
     ServerName,
     ServerMotd,
     Discoverable,
+    List,
+    Unlist,
     FragLimit,
     RoundPre,
     RoundPost,
@@ -249,6 +251,8 @@ pub static COMMANDS: &[Command] = &[
         permission: Permission::Host,
         args: &[Arg::positional("motd", ArgType::Text)],
     },
+    Command { id: CommandId::List, name: "list", abbreviations: &[], permission: Permission::Host, args: &[] },
+    Command { id: CommandId::Unlist, name: "unlist", abbreviations: &[], permission: Permission::Host, args: &[] },
     Command {
         id: CommandId::Discoverable,
         name: "discoverable",

@@ -13,14 +13,11 @@ import (
 	"html/template"
 	"io"
 	"log"
-	"net"
 	"net/http"
+	"net/http/httputil"
 	"net/url"
-	"os"
 	"strings"
 	"time"
-
-	"github.com/gorilla/websocket"
 )
 
 //go:embed templates/*.html
@@ -138,18 +135,17 @@ func game(w http.ResponseWriter, r *http.Request, bundle string) {
 			http.Redirect(w, r, "/login?account=1", http.StatusSeeOther)
 			return
 		case "/play":
-			http.Redirect(w, r, "/login?play=1", http.StatusSeeOther)
-			return
-		case "/socket":
-			http.Error(w, "Sign in first", http.StatusUnauthorized)
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, `<!doctype html><title>Sign in to play</title><script>
+if (/^#invite=[a-f0-9]{32}$/.test(location.hash)) sessionStorage.setItem("grackle-invite",location.hash.slice(8));
+location.replace("/login?play=1");
+</script><a href="/login?play=1">Sign in to play</a>`)
 			return
 		}
 	}
 	switch r.URL.Path {
 	case "/account":
 		manageAccount(w, r, p)
-	case "/socket":
-		relay(w, r)
 	case "/play":
 		render(w, "play.html", struct {
 			player
@@ -195,55 +191,13 @@ func sessionAction(w http.ResponseWriter, r *http.Request) {
 	io.CopyN(w, res.Body, 16<<10)
 }
 
-var upgrader = websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return r.Header.Get("Origin") == site }}
-
-func relay(w http.ResponseWriter, r *http.Request) {
-	udp, err := net.Dial("udp", os.Getenv("GAME_SERVER"))
-	if err != nil {
-		http.Error(w, "Game server unavailable", 503)
-		return
-	}
-	defer udp.Close()
-	ws, err := upgrader.Upgrade(w, r, nil)
-	if err != nil {
-		return
-	}
-	defer ws.Close()
-	ws.SetReadLimit(1472)
-	go func() {
-		defer ws.Close()
-		var b [1472]byte
-		for {
-			udp.SetReadDeadline(time.Now().Add(45 * time.Second))
-			n, err := udp.Read(b[:])
-			if err != nil {
-				return
-			}
-			ws.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			if ws.WriteMessage(websocket.BinaryMessage, b[:n]) != nil {
-				return
-			}
-		}
-	}()
-	for {
-		ws.SetReadDeadline(time.Now().Add(45 * time.Second))
-		kind, b, err := ws.ReadMessage()
-		if err != nil || kind != websocket.BinaryMessage {
-			return
-		}
-		if _, err = udp.Write(b); err != nil {
-			return
-		}
-	}
-}
-
 func main() {
 	bundle, err := publishBundle("pkg", "bundles")
 	if err != nil {
 		log.Fatalf("publish game bundle: %v", err)
 	}
 	mux := http.NewServeMux()
-	for _, p := range []string{"GET /{$}", "GET /play", "GET /socket", "GET /account", "POST /account"} {
+	for _, p := range []string{"GET /{$}", "GET /play", "GET /account", "POST /account"} {
 		mux.HandleFunc(p, func(w http.ResponseWriter, r *http.Request) { game(w, r, bundle) })
 	}
 	mux.HandleFunc("GET /login", login)
@@ -253,6 +207,12 @@ func main() {
 	mux.HandleFunc("POST /logout", sessionAction)
 	mux.HandleFunc("GET /storybook", func(w http.ResponseWriter, r *http.Request) { render(w, "storybook.html", nil) })
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") })
+	// All directory traffic uses the existing LAN-only HTTPS origin, including WebSockets.
+	mux.HandleFunc("GET /socket", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "Reload the game to choose a server.", http.StatusGone)
+	})
+	directoryURL, _ := url.Parse("http://directory:8080")
+	mux.Handle("/directory/", httputil.NewSingleHostReverseProxy(directoryURL))
 	registerBundles(mux, "bundles")
 	for _, dir := range []string{"/static/", "/assets/default/"} {
 		mux.Handle("GET "+dir, http.StripPrefix(dir, http.FileServer(http.Dir("."+dir))))

@@ -64,6 +64,8 @@ pub fn run() {
     }
 
     let mut listing = config.server.listing();
+    listing.relayed = config.server.relayed.unwrap_or(true);
+    listing.listed = listing.relayed && config.server.listed.unwrap_or(true);
     if listing.name.trim().is_empty() {
         listing.name = crate::get!("dedicated.default_name");
     }

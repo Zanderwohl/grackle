@@ -326,6 +326,8 @@ unresolved = "Does not resolve"
 title = "Server"
 name = "Name"
 motd = "Message of the day"
+listed = "List Game"
+relayed = "Allow relay joins"
 discoverable = "Discoverable over LAN"
 slots = "Slots"
 bots = "Bots"
@@ -1424,6 +1426,9 @@ default_name = "Loadout { number }"
 stats = "{ health } health, { armor } armor"
 
 [server_browser]
+copy_invite = "Copy invite link"
+join_invite = "Join by invite"
+invite_hint = "Paste an invite link"
 title = "Servers"
 querying = "Querying..."
 no_match = "No servers match the filters"
@@ -3097,6 +3102,8 @@ bot_only_matches_on = "Matches may run with only bots playing."
 bot_only_matches_off = "Matches need a person playing."
 server_name = "Server name is \"{ name }\"."
 server_motd = "Message of the day is \"{ motd }\"."
+listed_on = "Published this game in the directory."
+listed_off = "Removed this game from the directory."
 discoverable_on = "The server answers LAN discovery."
 discoverable_off = "The server does not answer LAN discovery."
 frag_limit = "The frag limit is { frags }."
@@ -3171,6 +3178,14 @@ description = "Sets the message the server browser shows. Host and operators onl
 
 [console.commands.server_motd.args]
 motd = "The message."
+
+[console.commands.list]
+summary = "Lists the current game."
+description = "Publish this session in the game directory and accept relay joins. Host and operators only."
+
+[console.commands.unlist]
+summary = "Unlists the current game."
+description = "Remove this session from the directory. Connected players stay and invites still work. Host and operators only."
 
 [console.commands.discoverable]
 summary = "Turns LAN discovery on or off."

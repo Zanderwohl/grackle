@@ -173,7 +173,7 @@ fn spawn_the_menu(commands: &mut Commands, camera: Option<Entity>, font: &Handle
             menu.spawn((MenuItem::BrowseServers, menu_button(Swatch::neutral())))
                 .with_child(plate_text(font, get!("main_menu.browse_servers"), ITEM_SIZE));
             menu.spawn((MenuItem::DirectJoin, menu_button(Swatch::neutral())))
-                .with_child(plate_text(font, get!("main_menu.direct_join"), ITEM_SIZE));
+                .with_child(plate_text(font, if cfg!(target_arch = "wasm32") { get!("server_browser.join_invite") } else { get!("main_menu.direct_join") }, ITEM_SIZE));
         });
         root.spawn((
             MenuItem::Loadouts,
@@ -245,6 +245,7 @@ fn choose(
         match item {
             MenuItem::Loadouts => loadouts.open = true,
             MenuItem::BrowseServers => browser.open = true,
+            MenuItem::DirectJoin if cfg!(target_arch = "wasm32") => browser.open = true,
             MenuItem::DirectJoin => dialog.show(ConnectMode::Join),
             #[cfg(not(target_arch = "wasm32"))]
             MenuItem::Tools => next.set(AppMode::Editor),

@@ -823,6 +823,13 @@ fn round_panel_ui(ui: &mut egui::Ui, settings: &mut RoundSettings, listing: &mut
         ui.add(egui::TextEdit::singleline(&mut listing.motd).char_limit(crate::common::lan_discovery::MOTD_CHARS).desired_width(f32::INFINITY));
         ui.end_row();
     });
+    if ui.checkbox(&mut listing.relayed, get!("editor.round.relayed")).changed() && !listing.relayed { listing.listed = false; }
+    if ui.checkbox(&mut listing.listed, get!("editor.round.listed")).changed() && listing.listed { listing.relayed = true; }
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(link) = crate::common::relay_native::host_invite()
+        && ui.button(get!("server_browser.copy_invite")).clicked() {
+        ui.ctx().copy_text(link);
+    }
     ui.checkbox(&mut listing.discoverable, get!("editor.round.discoverable"));
 
     section_heading(ui, get!("editor.round.slots"));

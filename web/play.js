@@ -1,4 +1,9 @@
 const status = document.querySelector("#status");
+const savedInvite = sessionStorage.getItem("grackle-invite");
+sessionStorage.removeItem("grackle-invite");
+if (!location.hash && savedInvite && /^[a-f0-9]{32}$/.test(savedInvite)) {
+  history.replaceState(null, "", "#invite=" + savedInvite);
+}
 const canvas = document.querySelector("#game");
 canvas.addEventListener("click", async () => {
   if (canvas.hasAttribute("data-aim") && !document.pointerLockElement) {

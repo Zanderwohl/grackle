@@ -553,7 +553,14 @@ fn open_link_for_role(
             info!("Hosting on port {port} from a thread of our own");
         }
         NetRole::Client { host, port } => {
-            let address = match resolve(host, *port) {
+            let relay = host.strip_prefix(super::directory::PREFIX).filter(|id| super::directory::valid_id(id));
+            #[cfg(target_arch = "wasm32")]
+            if relay.is_none() {
+                fail(&mut status, "Select a listed game or use an invite link.".into());
+                return;
+            }
+            let peer = if relay.is_some() {Ok(SocketAddr::from(([127,0,0,1],*port)))} else {resolve(host, *port)};
+            let address = match peer {
                 Ok(address) => address,
                 Err(message) => {
                     warn!("Cannot connect to {host}:{port}: {message}");
@@ -598,16 +605,19 @@ fn open_link_for_role(
                     crate::common::channels::transport(),
                     ReplicationReceiver,
                     PingManager::default(),
-                    #[cfg(not(target_arch = "wasm32"))]
-                    UdpIo::default(),
+
                     // Port 0: any free local port, in the peer's family, or
                     // nothing an IPv6 server sends can reach it.
                     LocalAddr(SocketAddr::new(unspecified_like(address), 0)),
                     PeerAddr(address),
                 ))
                 .id();
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(id) = relay {
+                commands.entity(client).insert(super::relay_native::join(id));
+            } else { commands.entity(client).insert(UdpIo::default()); }
             #[cfg(target_arch = "wasm32")]
-            match super::browser_socket::connect(client) {
+            match super::browser_socket::connect(client, relay.unwrap()) {
                 Ok(io) => { commands.entity(client).insert(io); }
                 Err(reason) => {
                     commands.entity(client).despawn();
@@ -994,6 +1004,29 @@ mod tests {
         host.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::Play);
         assert!(run_until(&mut [&mut host, &mut client], 5.0, playing(AppMode::Play)), "stayed in the editor when the host started a round");
         assert!(lost(&client).is_empty(), "{:?}", lost(&client));
+    }
+
+    #[test]
+    #[ignore = "requires a running directory and local UDP sockets"]
+    fn a_native_client_follows_a_private_host_through_the_directory() {
+        use crate::common::{app_mode::AppMode, directory, relay_native, round_settings::ServerListing};
+
+        let mut host = networked_app(AppMode::Play);
+        relay_native::HostRelayPlugin.build(&mut host);
+        host.insert_resource(ServerListing { listed: false, relayed: true, ..default() });
+        *host.world_mut().resource_mut::<NetRole>() = NetRole::Listen { port: free_port() };
+        assert!(run_until(&mut [&mut host], 15.0, |_| relay_native::host_invite().is_some()), "host did not receive an invite");
+
+        let link = relay_native::host_invite().unwrap();
+        let mut client = networked_app(AppMode::Editor);
+        client.world_mut().write_message(directory::request(directory::invite_id(&link).unwrap()));
+        let playing = |apps: &[&mut App]| *apps[1].world().resource::<State<AppMode>>().get() == AppMode::Play;
+        assert!(run_until(&mut [&mut host, &mut client], 15.0, playing), "relayed client did not join Play");
+        host.world_mut().resource_mut::<NextState<AppMode>>().set(AppMode::Editor);
+        assert!(run_until(&mut [&mut host, &mut client], 5.0, |apps| {
+            *apps[1].world().resource::<State<AppMode>>().get() == AppMode::Editor
+        }), "relayed client did not follow the host into Edit");
+        assert!(lost(&client).is_empty());
     }
 
     fn connected_pair() -> (App, App) {

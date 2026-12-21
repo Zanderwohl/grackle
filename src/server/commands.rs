@@ -137,7 +137,13 @@ fn take_the_hosts_commands(
             match command {
                 HostCommand::Play | HostCommand::EndRound => {}
                 HostCommand::RoundSettings(round) => commands.insert_resource(round),
-                HostCommand::Listing(listing) => commands.insert_resource(listing),
+                HostCommand::Listing(listing) => commands.queue(move |world: &mut World| {
+                    if world.get_resource::<crate::common::round_settings::ServerListing>()
+                        .is_some_and(|old| old.relayed != listing.relayed || old.listed != listing.listed) {
+                        world.remove_resource::<crate::common::relay_native::LiveListing>();
+                    }
+                    world.insert_resource(listing);
+                }),
                 HostCommand::Lightmap(hash) => bakes.lightmap = hash,
                 HostCommand::Cells(hash) => bakes.cells = hash,
                 HostCommand::PathLines(lines) => paths.0 = lines,

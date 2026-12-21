@@ -33,7 +33,7 @@ impl Plugin for OnboardingPlugin {
         let world = app.world();
         let first = first_screen(world.get_resource(), world.get_resource(), world.get_resource());
         if !self.skip {
-            let after = match first {
+            let after = match first.filter(|_| !cfg!(target_arch = "wasm32")) {
                 Some(_) => AppMode::Onboarding,
                 None => AppMode::MainMenu,
             };

@@ -95,6 +95,8 @@ pub const KEYS: &[Key] = &[
     key("respawn_time", Kind::Float, "Seconds a player waits after dying."),
     key("name", Kind::Text, "The server's name in the server browser."),
     key("motd", Kind::Text, "The message of the day."),
+    key("listed", Kind::Bool, "Publish the game in the directory."),
+    key("relayed", Kind::Bool, "Accept joins through the directory relay."),
     key("discoverable", Kind::Bool, "Answer LAN discovery."),
     key("maps.allow", Kind::List, "Maps the rotation may play, in order, each a name or pack:name."),
     key("maps.deny", Kind::List, "Maps the rotation never plays, each a name or pack:name."),

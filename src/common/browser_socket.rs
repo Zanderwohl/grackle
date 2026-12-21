@@ -21,13 +21,13 @@ impl Drop for BrowserSocket {
 
 thread_local! { static ACTIVE: std::cell::RefCell<Option<BrowserSocket>> = const { std::cell::RefCell::new(None) }; }
 
-pub fn connect(entity: Entity) -> Result<CrossbeamIo, String> {
+pub fn connect(entity: Entity, id: &str) -> Result<CrossbeamIo, String> {
     let host = web_sys::window()
         .ok_or("No browser window")?
         .location()
         .host()
         .map_err(|_| "No site address")?;
-    let socket = WebSocket::new(&format!("wss://{host}/socket"))
+    let socket = WebSocket::new(&format!("wss://{host}/directory/join/{id}"))
         .map_err(|_| "Cannot open the game socket")?;
     socket.set_binary_type(BinaryType::Arraybuffer);
     let (to_link, incoming) = crossbeam_channel::bounded(2048);

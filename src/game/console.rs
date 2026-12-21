@@ -262,6 +262,7 @@ fn setting_words(setting: &Setting) -> String {
         Setting::BotOnlyMatches(on) => on_off(*on, "bot_only_matches"),
         Setting::ServerName(name) => get!("console.replies.set.server_name", "name", name),
         Setting::ServerMotd(motd) => get!("console.replies.set.server_motd", "motd", motd),
+        Setting::Listed(on) => on_off(*on, "listed"),
         Setting::Discoverable(on) => on_off(*on, "discoverable"),
         Setting::FragLimit(Some(frags)) => get!("console.replies.set.frag_limit", "frags", frags),
         Setting::FragLimit(None) => get!("console.replies.set.frag_limit_none"),
@@ -515,6 +516,7 @@ fn decide(invocation: &Invocation, sender: Sender, people: &[Person], lists: Opt
         CommandId::BotOnlyMatches => vec![Ok(Deed::Set(Setting::BotOnlyMatches(invocation.bool("enabled"))))],
         CommandId::ServerName => vec![Ok(Deed::Set(Setting::ServerName(invocation.text("name").trim().to_owned())))],
         CommandId::ServerMotd => vec![Ok(Deed::Set(Setting::ServerMotd(invocation.text("motd").trim().to_owned())))],
+        CommandId::List | CommandId::Unlist => vec![Ok(Deed::Set(Setting::Listed(command.id == CommandId::List)))],
         CommandId::Discoverable => vec![Ok(Deed::Set(Setting::Discoverable(invocation.bool("enabled"))))],
         CommandId::FragLimit => {
             let frags = invocation.int("frags");
@@ -764,6 +766,11 @@ fn run_commands(
                     None if quiet => {}
                     None => said.push(Reply::NotAlive { name }),
                 },
+                #[cfg(not(target_arch = "wasm32"))]
+                Ok(Deed::Set(setting @ Setting::Listed(on))) => {
+                    commands.insert_resource(crate::common::relay_native::LiveListing(on));
+                    said.push(Reply::Set(setting));
+                }
                 Ok(Deed::Set(setting)) => {
                     // Bot minds follow the skill in `bot::reroll_for_the_skill`.
                     let (mut round, mut shown) = (settings.as_deref().copied().unwrap_or_default(), listing.as_deref().cloned().unwrap_or_default());
@@ -1335,6 +1342,16 @@ mod tests {
 
     /// Fails if a limit of zero is not read as no limit, a time is not read into seconds, or a
     /// negative frag limit is taken.
+    #[test]
+    fn listing_commands_require_an_operator() {
+        let people = vec![];
+        let moderator = Sender { person: None, level: Some(1) };
+        for (line, listed) in [("list", true), ("unlist", false)] {
+            assert_eq!(ask(line, moderator, &people), vec![Ok(Deed::Set(Setting::Listed(listed)))]);
+            assert_eq!(ask(line, ADA, &people), vec![Err(Reply::HostOnly { command: line.into() })]);
+        }
+    }
+
     #[test]
     fn limits_and_times_set_the_round_settings() {
         let mut world = World::new();

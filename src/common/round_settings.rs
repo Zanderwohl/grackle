@@ -113,11 +113,13 @@ pub struct ServerListing {
     pub name: String,
     pub motd: String,
     pub discoverable: bool,
+    pub relayed: bool,
+    pub listed: bool,
 }
 
 impl Default for ServerListing {
     fn default() -> Self {
-        ServerListing { name: String::new(), motd: String::new(), discoverable: true }
+        ServerListing { name: String::new(), motd: String::new(), discoverable: true, relayed: false, listed: false }
     }
 }
 
@@ -191,6 +193,7 @@ pub enum Setting {
     PostGameLength(f32),
     BetweenRoundsLength(f32),
     RespawnTime(f32),
+    Listed(bool),
 }
 
 impl Setting {
@@ -203,6 +206,7 @@ impl Setting {
             Setting::ServerName(name) => listing.name = name,
             Setting::ServerMotd(motd) => listing.motd = motd,
             Setting::Discoverable(on) => listing.discoverable = on,
+            Setting::Listed(on) => { listing.listed = on; listing.relayed |= on; }
             Setting::FragLimit(limit) => settings.frag_limit = limit,
             Setting::TimeLimit(limit) => settings.time_limit = limit,
             Setting::PreGameLength(seconds) => settings.pre_game_length = seconds,
@@ -281,6 +285,8 @@ pub struct ServerConfig {
     pub name: String,
     pub motd: String,
     pub discoverable: bool,
+    pub listed: Option<bool>,
+    pub relayed: Option<bool>,
 }
 
 impl Default for ServerConfig {
@@ -302,6 +308,7 @@ impl Default for ServerConfig {
             name: ServerListing::default().name,
             motd: ServerListing::default().motd,
             discoverable: ServerListing::default().discoverable,
+            listed: None, relayed: None,
         }
     }
 }
@@ -386,14 +393,14 @@ impl ServerConfig {
     }
 
     pub fn listing(&self) -> ServerListing {
-        ServerListing { name: self.name.clone(), motd: self.motd.clone(), discoverable: self.discoverable }
+        ServerListing { name: self.name.clone(), motd: self.motd.clone(), discoverable: self.discoverable, listed: self.listed.unwrap_or(false), relayed: self.relayed.unwrap_or(false) || self.listed == Some(true) }
     }
 
     /// Every top-level key a config may hold, from the struct itself so a new field is never
     /// taken for an unknown one.
     fn keys() -> Vec<String> {
         // `Some`, since an absent option is not written.
-        let every = ServerConfig { time_limit: Some(0.0), ..default() };
+        let every = ServerConfig { time_limit: Some(0.0), listed: Some(true), relayed: Some(true), ..default() };
         toml::Table::try_from(every).map(|table| table.keys().cloned().collect()).unwrap_or_default()
     }
 }
@@ -436,6 +443,8 @@ pub fn written_into(text: &str, settings: &RoundSettings, listing: &ServerListin
     doc["respawn_time"] = seconds(settings.respawn_time);
     doc["name"] = toml_edit::value(listing.name.as_str());
     doc["motd"] = toml_edit::value(listing.motd.as_str());
+    doc["listed"] = toml_edit::value(listing.listed);
+    doc["relayed"] = toml_edit::value(listing.relayed);
     doc["discoverable"] = toml_edit::value(listing.discoverable);
     doc.to_string()
 }
@@ -709,7 +718,7 @@ mod tests {
             between_rounds_length: 0.0,
             respawn_time: 2.5,
         };
-        let listing = ServerListing { name: "Upstairs".into(), motd: "No \"rockets\"".into(), discoverable: false };
+        let listing = ServerListing { name: "Upstairs".into(), motd: "No \"rockets\"".into(), discoverable: false, ..default() };
         let text = written_into("# mine\nbots = 2\nslots = 9\n", &settings, &listing);
         assert!(text.contains("# mine") && text.contains("pre_game_length = 0.1\n"), "{text}");
         let read = ServerConfig::parse(&text).unwrap();

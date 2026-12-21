@@ -66,7 +66,7 @@ impl EditorParams {
 
     pub fn new() -> Result<Self, String> {
         #[cfg(target_arch = "wasm32")]
-        return Self::from(["grackle", "--connect", "10.37.1.100:27120"]);
+        return Self::from(["grackle"]);
         #[cfg(not(target_arch = "wasm32"))]
         Self::from(std::env::args_os())
     }

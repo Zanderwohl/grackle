@@ -62,6 +62,8 @@ struct PauseMenuRoot;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 enum PauseItem {
+    #[cfg(not(target_arch = "wasm32"))]
+    CopyInvite,
     /// Back to [`CameFrom::after_a_round`] on the authority, which ends the round for everybody;
     /// a client disconnects and goes back to [`JoinedFrom`].
     Leave,
@@ -167,6 +169,11 @@ fn show_or_hide(
         .with_children(|root| {
             root.spawn((menu_panel(), crate::game::postcards::KeptClear)).with_children(|menu| {
                 menu.spawn(menu_title(font, get!("pause.title")));
+                #[cfg(not(target_arch = "wasm32"))]
+                if matches!(role.as_deref(), Some(NetRole::Host { .. })) && crate::common::relay_native::host_invite().is_some() {
+                    menu.spawn((PauseItem::CopyInvite, menu_button(Swatch::neutral())))
+                        .with_child(plate_text(font, get!("server_browser.copy_invite"), ITEM_SIZE));
+                }
                 for (item, label) in items {
                     menu.spawn((item, menu_button(Swatch::neutral()))).with_child(plate_text(font, label, ITEM_SIZE));
                 }
@@ -176,6 +183,7 @@ fn show_or_hide(
 
 fn choose(
     activated: On<ButtonActivated>,
+    #[cfg(not(target_arch = "wasm32"))] mut clipboard: Option<ResMut<bevy_egui::EguiClipboard>>,
     items: Query<&PauseItem>,
     mut commands: Commands,
     mut menu: ResMut<PauseMenu>,
@@ -187,6 +195,12 @@ fn choose(
 ) {
     let Ok(item) = items.get(activated.entity) else { return };
     match item {
+        #[cfg(not(target_arch = "wasm32"))]
+        PauseItem::CopyInvite => {
+            if let (Some(clipboard), Some(link)) = (clipboard.as_mut(), crate::common::relay_native::host_invite()) {
+                clipboard.set_text(&link);
+            }
+        }
         PauseItem::Resume => menu.open = false,
         PauseItem::Settings => {
             menu.open = false;

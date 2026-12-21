@@ -99,7 +99,7 @@ impl Reply {
             && self.auth.as_deref().is_none_or(|auth| auth.is_ascii() && fits(auth, AUTH_CHARS))
     }
 
-    fn capped(mut self) -> Self {
+    pub(crate) fn capped(mut self) -> Self {
         for (text, most) in [
             (&mut self.build, BUILD_CHARS),
             (&mut self.name, NAME_CHARS),
@@ -152,10 +152,14 @@ pub fn decode_reply(bytes: &[u8]) -> Option<Reply> {
     decode::<Reply>(REPLY_MAGIC, bytes).filter(Reply::within_caps)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Destination { Lan(SocketAddr), Relay(String) }
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct FoundServer {
-    /// The reply's source address with the game port it named: what joining connects to.
-    pub address: SocketAddr,
+    /// LAN replies use a socket address. Directory rows use the public session ID.
+    pub address: Destination,
+    pub playing: Option<bool>,
     pub reply: Reply,
     /// The lowest of the last [`PING_SAMPLES`] round trips, in milliseconds. Each side reads only
     /// twice a frame, so the lowest is the closest to the network's own.
@@ -213,13 +217,14 @@ impl ServerList {
         let Some(&(_, sent)) = self.sent.iter().find(|(nonce, _)| *nonce == reply.nonce) else { return };
         let address = SocketAddr::new(from.ip(), reply.port);
         let ping = ((now - sent) * 1000.0) as f32;
+        let address = Destination::Lan(address);
         let mut pings = self.servers.iter().find(|server| server.address == address).map(|server| server.pings.clone()).unwrap_or_default();
         pings.push_back(ping);
         while pings.len() > PING_SAMPLES {
             pings.pop_front();
         }
         let ping_ms = pings.iter().copied().fold(f32::INFINITY, f32::min);
-        let found = FoundServer { address, ping_ms, pings, last_seen: now, reply };
+        let found = FoundServer { address: address.clone(), playing: None, ping_ms, pings, last_seen: now, reply };
         match self.servers.iter_mut().find(|server| server.address == address) {
             Some(server) => *server = found,
             None => self.servers.push(found),
@@ -333,7 +338,7 @@ fn open_or_close_the_responder(role: Option<Res<NetRole>>, listing: Option<Res<S
 }
 
 #[derive(bevy::ecs::system::SystemParam)]
-struct Describe<'w, 's> {
+pub(crate) struct Describe<'w, 's> {
     role: Option<Res<'w, NetRole>>,
     listing: Option<Res<'w, ServerListing>>,
     player: Option<Res<'w, PlayerSettings>>,
@@ -349,7 +354,7 @@ struct Describe<'w, 's> {
 }
 
 impl Describe<'_, '_> {
-    fn reply(&self, nonce: u64) -> Option<Reply> {
+    pub(crate) fn reply(&self, nonce: u64) -> Option<Reply> {
         let port = self.role.as_deref().and_then(NetRole::hosting_port)?;
         let takes_a_slot = |identity: Option<&Identity>| identity.is_none_or(|who| who.seat != Seat::Spectating);
         // A server app has nobody at it: a host is one of its links, and a dedicated server has none.
@@ -608,7 +613,7 @@ mod tests {
 
         list.file(from, reply(first.nonce), 10.05);
         assert_eq!(list.servers.len(), 1);
-        assert_eq!(list.servers[0].address, "192.168.1.20:27100".parse().unwrap(), "joined by the reply's source port");
+        assert_eq!(list.servers[0].address, Destination::Lan("192.168.1.20:27100".parse().unwrap()), "joined by the reply's source port");
         assert!((list.servers[0].ping_ms - 50.0).abs() < 0.5);
 
         let second = list.next_question(12.0).unwrap();
@@ -664,7 +669,7 @@ mod tests {
     fn a_listen_server_answers_a_query() {
         let mut app = App::new();
         app.insert_resource(NetRole::Listen { port: 27999 });
-        app.insert_resource(ServerListing { name: "Test".into(), motd: "hi".into(), discoverable: true });
+        app.insert_resource(ServerListing { name: "Test".into(), motd: "hi".into(), discoverable: true, ..default() });
         app.insert_resource(RoundSettings { slots: 5, ..default() });
         app.init_resource::<Responder>();
         app.add_systems(Update, answer_questions);

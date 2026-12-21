@@ -1,9 +1,10 @@
 //! The main menu's server browser: an egui window listing the servers LAN discovery has found
 //! ([`crate::common::lan_discovery`]), sortable by any column and filtered by the controls under it.
-//! Only LAN servers exist so far, so it has no tabs.
+//! The same table includes relay sessions announced to the directory. Invites can join an unlisted session.
 
 use std::cmp::Ordering;
-use std::net::SocketAddr;
+use crate::common::directory::{self, Directory};
+use crate::common::lan_discovery::Destination;
 
 use bevy::prelude::*;
 use bevy_egui::{egui, EguiContexts, EguiPrimaryContextPass};
@@ -173,12 +174,14 @@ pub struct ServerBrowser {
     pub sort: SortBy,
     pub ascending: bool,
     pub filters: Filters,
-    pub selected: Option<SocketAddr>,
+    pub selected: Option<Destination>,
+    invite: String,
+    directory_error: Option<String>,
 }
 
 impl Default for ServerBrowser {
     fn default() -> Self {
-        ServerBrowser { open: false, sort: SortBy::Name, ascending: true, filters: Filters::default(), selected: None }
+        ServerBrowser { open: false, sort: SortBy::Name, ascending: true, filters: Filters::default(), selected: None, invite: String::new(), directory_error: None }
     }
 }
 
@@ -198,7 +201,9 @@ pub struct ServerBrowserPlugin;
 impl Plugin for ServerBrowserPlugin {
     fn build(&self, app: &mut App) {
         keybind::ensure(app);
-        app.init_resource::<ServerBrowser>()
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(OnEnter(AppMode::MainMenu), directory::follow_invite);
+        app.init_resource::<Directory>().init_resource::<ServerBrowser>()
             .add_systems(Update, (close_on_escape.run_if(in_state(AppMode::MainMenu)), search_while_open).chain())
             .add_systems(OnExit(AppMode::MainMenu), |mut browser: ResMut<ServerBrowser>| browser.open = false)
             .add_systems(EguiPrimaryContextPass, browser_window.run_if(in_state(AppMode::MainMenu)));
@@ -223,22 +228,33 @@ fn browser_window(
     mut contexts: EguiContexts,
     mut browser: ResMut<ServerBrowser>,
     list: Option<Res<ServerList>>,
+    mut directory: ResMut<Directory>,
+    time: Res<Time>,
     mut known: Option<ResMut<crate::common::auth::join::KnownAuth>>,
     mut requests: MessageWriter<NetRequest>,
 ) {
+    directory.refresh(time.elapsed_secs_f64(), browser.open);
     if !browser.open {
         return;
     }
     let Ok(ctx) = contexts.ctx_mut() else { return };
-    let servers = list.as_deref().map_or(&[][..], |list| &list.servers);
-    if let Some(address) = show_the_window(ctx, &mut browser, servers).join {
-        let host = address.ip().to_string();
+    let mut servers = list.as_deref().map(|list| list.servers.clone()).unwrap_or_default();
+    servers.extend(directory.entries.iter().map(|entry| FoundServer {
+        address: Destination::Relay(entry.id.clone()), reply: entry.reply.clone(), playing: Some(entry.playing),
+        ping_ms: f32::NAN, pings: Default::default(), last_seen: time.elapsed_secs_f64(),
+    }));
+    browser.directory_error = directory.error.clone();
+    if let Some(address) = show_the_window(ctx, &mut browser, &servers).join {
+        let (host, port) = match &address {
+            Destination::Lan(addr) => (addr.ip().to_string(), addr.port()),
+            Destination::Relay(id) => (format!("{}{id}",directory::PREFIX),crate::constants::DEFAULT_PORT),
+        };
         // So the netcode id carries the account's hash, for a ban to refuse it before it connects.
         if let (Some(known), Some(server)) = (known.as_deref_mut(), servers.iter().find(|server| server.address == address)) {
             let auth = server.reply.auth.as_deref().and_then(|auth| auth_token::AuthUrl::parse(auth).ok());
-            known.remember(&host, address.port(), auth);
+            known.remember(&host, port, auth);
         }
-        requests.write(NetRequest::Join { host, port: address.port() });
+        requests.write(NetRequest::Join { host, port });
         browser.open = false;
     }
 }
@@ -246,7 +262,7 @@ fn browser_window(
 /// What one frame of the window came to.
 struct Drawn {
     /// A server chosen to join.
-    join: Option<SocketAddr>,
+    join: Option<Destination>,
     /// Each filter section's rect, margin included.
     #[cfg_attr(not(test), expect(dead_code, reason = "read by the window's test"))]
     sections: Vec<egui::Rect>,
@@ -273,10 +289,18 @@ fn show_the_window(ctx: &egui::Context, browser: &mut ServerBrowser, servers: &[
                 ui.add_space(4.0);
                 sections = filter_controls(ui, &mut browser.filters);
                 ui.add_space(4.0);
-                let selected = browser.selected.and_then(|address| servers.iter().find(|server| server.address == address));
+                if let Some(error) = &browser.directory_error { ui.label(format!("Directory unavailable ({error})")); }
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut browser.invite).hint_text(get!("server_browser.invite_hint")));
+                    let id = directory::invite_id(&browser.invite);
+                    if ui.add_enabled(id.is_some(), egui::Button::new(get!("server_browser.join_invite"))).clicked() {
+                        join = id.map(|id| Destination::Relay(id.to_owned()));
+                    }
+                });
+                let selected = browser.selected.as_ref().and_then(|address| servers.iter().find(|server| &server.address == address));
                 let joinable = selected.is_some_and(FoundServer::joinable);
                 if ui.add_enabled(joinable, egui::Button::new(get!("server_browser.join"))).clicked() {
-                    join = selected.map(|server| server.address);
+                    join = selected.map(|server| server.address.clone());
                 }
                 ui.add_space(4.0);
             });
@@ -328,7 +352,7 @@ const SORTED_UP: &str = " ⏶";
 const SORTED_DOWN: &str = " ⏷";
 
 /// Returns a server double-clicked to join.
-fn server_table(ui: &mut egui::Ui, browser: &mut ServerBrowser, servers: &[FoundServer]) -> Option<SocketAddr> {
+fn server_table(ui: &mut egui::Ui, browser: &mut ServerBrowser, servers: &[FoundServer]) -> Option<Destination> {
     // On a window's first frame egui measures its contents, and a table would store its clipped
     // columns at their contents' widths then, keeping them over the widths given here.
     if ui.is_sizing_pass() {
@@ -384,15 +408,18 @@ fn server_table(ui: &mut egui::Ui, browser: &mut ServerBrowser, servers: &[Found
                 let server = row.server;
                 let reply = &server.reply;
                 body.row(ROW_HEIGHT, |mut table_row| {
-                    table_row.set_selected(browser.selected == Some(server.address));
+                    table_row.set_selected(browser.selected.as_ref() == Some(&server.address));
                     let cells = [
                         row.name,
                         row.motd,
                         row.map,
-                        row.mode,
+                        match server.playing {
+                            Some(playing) => format!("{} · {} · {}", row.mode, if playing {"Playing"} else {"Editing"}, if reply.bots_enabled {"Bots"} else {"No bots"}),
+                            None => row.mode,
+                        },
                         row.accounts,
                         format!("{}/{}", reply.people, reply.slots),
-                        get!("server_browser.ping_ms", "ms", server.ping_ms.round() as u32),
+                        if server.ping_ms.is_finite() {get!("server_browser.ping_ms", "ms", server.ping_ms.round() as u32)} else {"—".into()},
                     ];
                     for cell in cells {
                         table_row.col(|ui| {
@@ -406,10 +433,10 @@ fn server_table(ui: &mut egui::Ui, browser: &mut ServerBrowser, servers: &[Found
                         false => response.on_hover_text(get!("server_browser.incompatible", "build", &reply.build)),
                     };
                     if response.clicked() {
-                        browser.selected = Some(server.address);
+                        browser.selected = Some(server.address.clone());
                     }
                     if response.double_clicked() && server.joinable() {
-                        join = Some(server.address);
+                        join = Some(server.address.clone());
                     }
                 });
             }
@@ -509,7 +536,8 @@ mod tests {
 
     fn server(name: &str, map: &str, mode: &str, people: u16, slots: u16, ping_ms: f32) -> FoundServer {
         FoundServer {
-            address: format!("192.168.1.{}:27100", 10 + name.len()).parse().unwrap(),
+            address: Destination::Lan(format!("192.168.1.{}:27100", 10 + name.len()).parse().unwrap()),
+            playing: None,
             reply: Reply {
                 nonce: 0,
                 netcode_protocol: NETCODE_PROTOCOL_ID,

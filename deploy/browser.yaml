@@ -6,12 +6,38 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
     command: ["--auth", "https://accounts.dev.grackle.pikaia.space"]
+    environment:
+      GRACKLE_NAME: "Canyon Arena · Bots"
+      GRACKLE_MAP: canyon
+      GRACKLE_MAPS_ALLOW: canyon
+      GRACKLE_BOTS_ENABLED: "true"
+      GRACKLE_BOT_FILL: "true"
+      GRACKLE_RELAY_URL: ws://directory:8080
     restart: unless-stopped
     ports:
       - "10.37.1.100:27120:27100/udp"
     volumes:
       - arena:/data
     stop_grace_period: 15s
+  arena-no-bots:
+    image: grackle-server:browser
+    command: ["--auth", "https://accounts.dev.grackle.pikaia.space"]
+    restart: unless-stopped
+    environment:
+      GRACKLE_NAME: "Canyon Arena · No Bots"
+      GRACKLE_MAP: canyon
+      GRACKLE_MAPS_ALLOW: canyon
+      GRACKLE_BOTS_ENABLED: "false"
+      GRACKLE_BOT_FILL: "false"
+      GRACKLE_RELAY_URL: ws://directory:8080
+    volumes:
+      - arena-no-bots:/data
+    stop_grace_period: 15s
+  directory:
+    build:
+      context: ..
+      dockerfile: web/directory.Dockerfile
+    restart: unless-stopped
   web:
     image: grackle-web:browser
     build:
@@ -19,12 +45,11 @@ services:
       dockerfile: web/Dockerfile
     container_name: grackle-web
     restart: unless-stopped
-    environment:
-      GAME_SERVER: arena:27100
     volumes:
       - browser-bundles:/srv/bundles
     networks: [default, lightcone]
 volumes:
+  arena-no-bots:
   browser-bundles:
   arena:
 networks:

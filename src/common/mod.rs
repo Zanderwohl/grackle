@@ -4,6 +4,9 @@ pub mod assets;
 pub mod browser_assets;
 #[cfg(target_arch = "wasm32")]
 pub mod browser_socket;
+pub mod directory;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod relay_native;
 pub mod auth;
 pub mod cache_path;
 pub mod write_dir;
