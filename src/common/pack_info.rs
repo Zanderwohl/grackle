@@ -40,6 +40,7 @@ pub const KEPT: &str = "kept";
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct FileOrigin {
     /// Its BLAKE3 hash in hex, as it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub hash: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub authors: Vec<String>,

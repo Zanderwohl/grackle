@@ -1,0 +1,379 @@
+name_key = "prop.untitled"
+archetype = "obstacle"
+next_id = 12
+
+[[features]]
+id = 10
+name = "Post"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [
+    1.0,
+    1.0,
+    1.0,
+]
+
+[features.op.surface.texture]
+name = "pine_brown"
+tile = 0.5
+
+[[features]]
+id = 11
+name = "Board"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [
+    1.0,
+    1.0,
+    1.0,
+]
+
+[features.op.surface.texture]
+name = "pine_gray"
+tile = 0.5
+
+[features.op.surface.texture.turns]
+xy = 90
+xz = 90
+
+[[features]]
+id = 1
+name = "Box"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = [
+    0.1,
+    2.2,
+    0.1,
+]
+
+[features.op.placement]
+origin = [
+    0.0,
+    1.1,
+    -0.013894916,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "wood"
+material = 10
+tint = [
+    0.2258075,
+    0.14548941,
+    0.04763769,
+]
+
+[[features]]
+id = 2
+name = "Pattern"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 3
+targets = [1]
+
+[features.op.along]
+kind = "linear"
+spacing = -1.17
+
+[features.op.along.direction]
+kind = "along"
+
+[features.op.along.direction.curve]
+kind = "axis"
+axis = "x"
+
+[[features]]
+id = 6
+name = "Box Collider"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = [
+    "shots",
+    "solid",
+]
+
+[features.op.shape]
+kind = "box"
+size = [
+    2.627565,
+    2.1416793,
+    0.07108897,
+]
+
+[features.op.placement]
+origin = [
+    -1.1735837,
+    1.0708396,
+    0.025734633,
+]
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[[features]]
+id = 7
+name = "Sketch"
+enabled = true
+
+[features.op]
+feature = "sketch"
+
+[features.op.on]
+origin = "xy"
+
+[features.op.sketch]
+next_id = 14
+
+[[features.op.sketch.points]]
+id = 0
+at = [
+    0.099999994,
+    0.049999997,
+]
+
+[[features.op.sketch.points]]
+id = 1
+at = [
+    0.099999994,
+    0.14999999,
+]
+
+[[features.op.sketch.points]]
+id = 3
+at = [
+    -1.255,
+    0.14999999,
+]
+
+[[features.op.sketch.points]]
+id = 5
+at = [
+    -1.255,
+    0.049999997,
+]
+
+[[features.op.sketch.points]]
+id = 8
+at = [
+    -2.45,
+    0.14999999,
+]
+
+[[features.op.sketch.points]]
+id = 10
+at = [
+    -2.45,
+    0.049999997,
+]
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 2
+a = 0
+b = 1
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 4
+a = 1
+b = 3
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 7
+a = 5
+b = 0
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 9
+a = 3
+b = 8
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 11
+a = 8
+b = 10
+construction = false
+
+[[features.op.sketch.entities]]
+kind = "line"
+id = 12
+a = 10
+b = 5
+construction = false
+
+[[features.op.sketch.regions]]
+id = 13
+hint = [
+    -1.1750001,
+    0.099999994,
+]
+
+[[features.op.sketch.regions.bounds]]
+entity = 2
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 4
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 7
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 9
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 11
+side = "left"
+
+[[features.op.sketch.regions.bounds]]
+entity = 12
+side = "left"
+
+[[features]]
+id = 8
+name = "Extrude"
+enabled = true
+
+[features.op]
+feature = "extrude"
+taper = 0.0
+op = "new_body"
+
+[features.op.end]
+kind = "distance"
+distance = 0.07
+
+[features.op.profile]
+from = "regions"
+sketch = 7
+regions = [13]
+
+[features.op.surface]
+style = "wood"
+material = 11
+tint = [
+    0.18810828,
+    0.055342343,
+    0.0,
+]
+
+[[features]]
+id = 9
+name = "Pattern"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 16
+targets = [8]
+
+[features.op.along]
+kind = "linear"
+spacing = -0.127
+
+[features.op.along.direction]
+kind = "along"
+
+[features.op.along.direction.curve]
+kind = "edge"
+
+[features.op.along.direction.curve.edge.element]
+edge = 7
+
+[features.op.along.direction.curve.edge.source]
+feature = 1
+
+[[features.op.along.direction.curve.edge.source.copies]]
+by = 2
+index = 1
+
+[hold]
+grip = [
+    0.0,
+    0.0,
+    0.0,
+]
+grip_rotation = [
+    -0.8054,
+    0.9568,
+    -1.279,
+]
+support = [
+    0.0,
+    0.0,
+    -0.07,
+]
+support_rotation = [
+    -1.374,
+    0.3441,
+    -1.2572,
+]
+two_handed = true
+carry = [
+    0.05,
+    -0.14,
+    -0.22,
+]
+carry_rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[viewmodel]
+across = [
+    0.35,
+    -0.71,
+]
+depth = 0.3
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[stand_in]
+shown = true
+class = "mercenary"
+at = [
+    1.0,
+    0.0,
+    0.0,
+]
+yaw = 0.0

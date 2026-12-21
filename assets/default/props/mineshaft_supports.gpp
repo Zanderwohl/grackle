@@ -1,0 +1,173 @@
+name_key = "prop.untitled"
+next_id = 5
+
+[[features]]
+id = 0
+name = "Parameters"
+enabled = true
+
+[features.op]
+feature = "variables"
+next_row = 3
+
+[[features.op.rows]]
+id = 0
+name = "beam"
+expression = "0.25"
+parameter = true
+
+[[features.op.rows]]
+id = 1
+name = "width"
+expression = "3"
+parameter = true
+
+[[features.op.rows]]
+id = 2
+name = "height"
+expression = "2.5"
+parameter = true
+
+[[features]]
+id = 3
+name = "Material"
+enabled = true
+
+[features.op]
+feature = "material"
+
+[features.op.surface]
+style = "wood"
+tint = [
+    0.7647059,
+    0.4509804,
+    0.0,
+]
+
+[features.op.surface.texture]
+name = "pine_brown"
+tile = 1.0
+
+[[features]]
+id = 1
+name = "Box"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = "=(beam, height - beam, beam)"
+
+[features.op.placement]
+origin = "=(0, (height - beam) / 2, 0)"
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+material = 3
+tint = [
+    0.42,
+    0.44,
+    0.47,
+]
+
+[[features]]
+id = 2
+name = "Pattern"
+enabled = true
+
+[features.op]
+feature = "pattern"
+count = 2
+targets = [1]
+
+[features.op.along]
+kind = "linear"
+spacing = "= width - beam"
+
+[features.op.along.direction]
+kind = "along"
+
+[features.op.along.direction.curve]
+kind = "axis"
+axis = "x"
+
+[[features]]
+id = 4
+name = "Box"
+enabled = true
+
+[features.op]
+feature = "primitive"
+
+[features.op.shape]
+kind = "box"
+size = "=(width, beam, beam)"
+
+[features.op.placement]
+origin = "=(width / 2 - beam / 2, height - (beam / 2), 0)"
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[features.op.surface]
+style = "metal"
+material = 3
+tint = [
+    0.42,
+    0.44,
+    0.47,
+]
+
+[hold]
+grip = [
+    0.0,
+    0.0,
+    0.0,
+]
+grip_rotation = [
+    -0.8054,
+    0.9568,
+    -1.279,
+]
+support = [
+    0.0,
+    0.0,
+    -0.07,
+]
+support_rotation = [
+    -1.374,
+    0.3441,
+    -1.2572,
+]
+two_handed = true
+carry = [
+    0.05,
+    -0.14,
+    -0.22,
+]
+carry_rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
+
+[viewmodel]
+across = [
+    0.35,
+    -0.71,
+]
+depth = 0.3
+rotation = [
+    0.0,
+    0.0,
+    0.0,
+]
