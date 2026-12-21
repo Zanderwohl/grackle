@@ -27,7 +27,10 @@ use crate::prop::surface::{Style, Surface};
 /// Materials cached per surface while something draws with them, since a drag
 /// rebuilds the prop every frame.
 #[derive(Resource, Default)]
-pub struct SurfaceMaterials(Vec<(Surface, Handle<LitMaterial>)>);
+pub struct SurfaceMaterials {
+    plain: Vec<(Surface, Handle<LitMaterial>)>,
+    pub(super) ink: super::detail::InkMaterials,
+}
 
 impl SurfaceMaterials {
     pub fn get(
@@ -35,14 +38,14 @@ impl SurfaceMaterials {
         surface: Surface,
         materials: &mut Assets<LitMaterial>,
     ) -> Handle<LitMaterial> {
-        match self.0.iter().find(|(known, _)| *known == surface) {
+        match self.plain.iter().find(|(known, _)| *known == surface) {
             Some((_, handle)) => handle.clone(),
             None => {
                 // Dragging a tint asks for a new surface every frame; a material
                 // only this cache holds would otherwise live as long as the app.
-                self.0.retain(|(_, handle)| in_use(handle));
+                self.plain.retain(|(_, handle)| in_use(handle));
                 let handle = materials.add(lit(surface.material()));
-                self.0.push((surface, handle.clone()));
+                self.plain.push((surface, handle.clone()));
                 handle
             }
         }
@@ -50,16 +53,16 @@ impl SurfaceMaterials {
 
     /// Every material made for a surface with a texture, which [`crate::material`] lays on.
     pub fn textured(&self) -> impl Iterator<Item = (crate::prop::surface::PropTexture, &Handle<LitMaterial>)> {
-        self.0.iter().filter_map(|(surface, handle)| Some((surface.texture?, handle)))
+        self.plain.iter().filter_map(|(surface, handle)| Some((surface.texture?, handle)))
     }
 
     pub fn surface_of(&self, material: AssetId<LitMaterial>) -> Option<Surface> {
-        self.0.iter().find(|(_, handle)| handle.id() == material).map(|(surface, _)| *surface)
+        self.plain.iter().find(|(_, handle)| handle.id() == material).map(|(surface, _)| *surface)
     }
 }
 
 /// Whether anything besides the one handle asked about keeps its asset alive.
-fn in_use<A: Asset>(handle: &Handle<A>) -> bool {
+pub(super) fn in_use<A: Asset>(handle: &Handle<A>) -> bool {
     match handle {
         Handle::Strong(strong) => std::sync::Arc::strong_count(strong) > 1,
         Handle::Uuid(..) => true,
@@ -483,7 +486,7 @@ fn bake_doc(
 
     let facing = doc.viewmodel.rotation();
     let bones = crate::prop::rig::bone_of_each_body(&doc.features, &doc.bones, &built);
-    let parts = parts_of_bodies(&built)
+    let mut parts = parts_of_bodies(&built)
         .into_iter()
         .map(|(body, surface, mut mesh)| {
             if surface.style == Style::ForwardCamera {
@@ -497,6 +500,10 @@ fn bake_doc(
             }
         })
         .collect::<Vec<_>>();
+    for (body, ink, mesh) in super::detail::parts(&built) {
+        parts.push(BakedPart { mesh: meshes.add(mesh), material: surfaces.ink.get(ink, materials),
+            body: built.bodies[body].0, bone: bones[body] });
+    }
     if parts.is_empty() && built.colliders.is_empty() {
         warn!("Baked prop {name}, but it has no bodies to draw");
     } else {
@@ -534,7 +541,7 @@ mod tests {
         for shade in 1..50 {
             drop(surfaces.get(gray(0.1 + shade as f32 * 0.01), &mut materials));
         }
-        assert_eq!(surfaces.0.len(), 2, "the one held and the latest");
+        assert_eq!(surfaces.plain.len(), 2, "the one held and the latest");
         assert_eq!(surfaces.get(gray(0.1), &mut materials), kept);
         assert_eq!(surfaces.surface_of(kept.id()), Some(gray(0.1)));
     }

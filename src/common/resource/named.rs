@@ -112,7 +112,14 @@ pub fn describe(path: &LogicalPath, bytes: &[u8]) -> Result<Described, String> {
                 .collect();
             textures.sort();
             textures.dedup();
-            Ok(Described { named: textures.into_iter().map(|name| Named::Material(name.to_owned())).collect(), authors: Vec::new() })
+            let mut named: Vec<_> = textures.into_iter().map(|name| Named::Material(name.to_owned())).collect();
+            for feature in &doc.features {
+                if let crate::prop::feature::FeatureOp::Decal { picture, .. } = &feature.op {
+                    let decal = Named::Decal(picture.clone());
+                    if !picture.is_empty() && !named.contains(&decal) { named.push(decal); }
+                }
+            }
+            Ok(Described { named, authors: Vec::new() })
         }
     }
 }

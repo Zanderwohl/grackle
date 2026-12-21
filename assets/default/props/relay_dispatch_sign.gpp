@@ -1,0 +1,75 @@
+name_key = "prop.names.relay_dispatch_sign"
+archetype = "obstacle"
+next_id = 5
+
+[[features]]
+id = 0
+name = "Sign lettering"
+enabled = true
+
+[features.op]
+feature = "variables"
+next_row = 2
+
+[[features.op.rows]]
+id = 0
+name = "heading"
+expression = "\"LAST RELAY\""
+parameter = true
+
+[[features.op.rows]]
+id = 1
+name = "subtitle"
+expression = "\"STAGE & EXPRESS\""
+parameter = true
+
+[[features]]
+id = 1
+name = "Painted board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [6.6, 1.16, 0.048] }
+placement = { origin = [0, 0, 0.024], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.4619, 0.1799, 0.1265] }
+
+[[features]]
+id = 2
+name = "Printed trim"
+enabled = true
+
+[features.op]
+feature = "decal"
+picture = "relay_trade_border.png"
+size = [6.6, 1.16]
+depth = 0.006
+placement = { origin = [0, 0, 0.048], rotation = [0, 0, 0] }
+
+[[features]]
+id = 3
+name = "Heading"
+enabled = true
+
+[features.op]
+feature = "text"
+text = "=heading"
+font = "slab"
+ink = [255, 236, 195]
+size = [5.2510, 0.9939]
+depth = 0.006
+placement = { origin = [0, 0.116, 0.048], rotation = [0, 0, 0] }
+
+[[features]]
+id = 4
+name = "Subtitle"
+enabled = true
+
+[features.op]
+feature = "text"
+text = "=subtitle"
+font = "typewriter"
+ink = [255, 236, 195]
+size = [4.6860, 0.2610]
+depth = 0.006
+placement = { origin = [0, -0.29348, 0.048], rotation = [0, 0, 0] }

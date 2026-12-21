@@ -320,6 +320,7 @@ fn drag_the_selected(
     };
 
     let (shape, placement) = match &feature.op {
+        FeatureOp::Text { placement, .. } | FeatureOp::Decal { placement, .. } => (None, placement.clone()),
         FeatureOp::Primitive { shape, placement, .. } => (Some(SelectedShape::Solid(shape.clone())), placement.clone()),
         FeatureOp::Collider { shape, placement, .. } => (Some(SelectedShape::Collider(shape.clone())), placement.clone()),
         _ => {
@@ -327,6 +328,9 @@ fn drag_the_selected(
             return;
         }
     };
+    if let FeatureOp::Text { size, depth, .. } | FeatureOp::Decal { size, depth, .. } = &feature.op {
+        gizmos.cube(placement.transform().with_scale(Vec3::new(size[0], size[1], *depth)), Color::WHITE);
+    }
     // A drag writes a number, so a feature placed or sized by an expression has no handles.
     let sized_by_expression = match &shape {
         Some(SelectedShape::Solid(shape)) => shape.reads_expressions(),

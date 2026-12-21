@@ -1,0 +1,433 @@
+name_key = "prop.names.relay_parcel_skid"
+archetype = "obstacle"
+next_id = 37
+
+[[features]]
+id = 34
+name = "Lot number"
+enabled = true
+
+[features.op]
+feature = "variables"
+next_row = 3
+
+[[features.op.rows]]
+id = 0
+name = "lot_number"
+expression = "47"
+parameter = true
+
+[[features.op.rows]]
+id = 1
+name = "printed_lot"
+expression = "text(clamp(trunc(lot_number), 0, 99))"
+
+[[features.op.rows]]
+id = 2
+name = "heading"
+expression = '"EXPRESS"'
+parameter = true
+
+[[features]]
+id = 0
+name = "Skid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.72, 0.18, 0.15] }
+placement = { origin = [0, 0.09, -0.38], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 1
+name = "Skid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.72, 0.18, 0.15] }
+placement = { origin = [0, 0.09, 0.38], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 2
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.29, 0.07, 1.18] }
+placement = { origin = [-0.64, 0.215, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 3
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.29, 0.07, 1.18] }
+placement = { origin = [-0.32, 0.215, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 4
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.29, 0.07, 1.18] }
+placement = { origin = [0, 0.215, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 5
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.29, 0.07, 1.18] }
+placement = { origin = [0.32, 0.215, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 6
+name = "Deck board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.29, 0.07, 1.18] }
+placement = { origin = [0.64, 0.215, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 7
+name = "Consignment"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.8, 0.62, 0.95] }
+placement = { origin = [-0.38, 0.56, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_gray", tile = 1.2 } }
+
+[[features]]
+id = 8
+name = "Packing strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.018, 0.968] }
+placement = { origin = [-0.628, 0.8790000000000001, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 9
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.62, 0.012] }
+placement = { origin = [-0.628, 0.56, -0.481], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 10
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.62, 0.012] }
+placement = { origin = [-0.628, 0.56, 0.481], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 11
+name = "Packing strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.018, 0.968] }
+placement = { origin = [-0.132, 0.8790000000000001, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 12
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.62, 0.012] }
+placement = { origin = [-0.132, 0.56, -0.481], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 13
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.62, 0.012] }
+placement = { origin = [-0.132, 0.56, 0.481], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 14
+name = "Paper waybill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.22400000000000003, 0.1984, 0.018] }
+placement = { origin = [-0.38, 0.6096, 0.484], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 15
+name = "Consignment"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.69, 0.48, 0.74] }
+placement = { origin = [0.41, 0.49, 0.09], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.22, 0.43, 0.43] }
+
+[[features]]
+id = 16
+name = "Packing strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.018, 0.758] }
+placement = { origin = [0.1961, 0.739, 0.09], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 17
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.48, 0.012] }
+placement = { origin = [0.1961, 0.49, -0.28600000000000003], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 18
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.48, 0.012] }
+placement = { origin = [0.1961, 0.49, 0.46599999999999997], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 19
+name = "Packing strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.018, 0.758] }
+placement = { origin = [0.6238999999999999, 0.739, 0.09], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 20
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.48, 0.012] }
+placement = { origin = [0.6238999999999999, 0.49, -0.28600000000000003], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 21
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.48, 0.012] }
+placement = { origin = [0.6238999999999999, 0.49, 0.46599999999999997], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 22
+name = "Paper waybill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.1932, 0.1536, 0.018] }
+placement = { origin = [0.41, 0.5284, 0.469], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 23
+name = "Consignment"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.65, 0.34, 0.64] }
+placement = { origin = [-0.42, 1.04, -0.09], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 24
+name = "Packing strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.018, 0.658] }
+placement = { origin = [-0.6214999999999999, 1.2189999999999999, -0.09], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 25
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.34, 0.012] }
+placement = { origin = [-0.6214999999999999, 1.04, -0.41600000000000004], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 26
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.34, 0.012] }
+placement = { origin = [-0.6214999999999999, 1.04, 0.23600000000000002], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 27
+name = "Packing strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.018, 0.658] }
+placement = { origin = [-0.21849999999999997, 1.2189999999999999, -0.09], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 28
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.34, 0.012] }
+placement = { origin = [-0.21849999999999997, 1.04, -0.41600000000000004], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 29
+name = "Strap return"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.34, 0.012] }
+placement = { origin = [-0.21849999999999997, 1.04, 0.23600000000000002], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 30
+name = "Paper waybill"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.18200000000000002, 0.10880000000000001, 0.018] }
+placement = { origin = [-0.42, 1.0672000000000001, 0.23900000000000002], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 31
+name = "Freight collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.65, 1.1, 1.12] }
+placement = { origin = [0, 0.56, 0], rotation = [0, 0, 0] }
+
+[[features]]
+id = 32
+name = "Waybill number"
+enabled = true
+
+[features.op]
+feature = "text"
+text = '="LR " + printed_lot'
+ink = [48, 37, 27]
+size = [0.205, 0.082]
+depth = 0.008
+placement = { origin = [-0.38, 0.61, 0.493], rotation = [0, 0, 0] }
+
+[[features]]
+id = 33
+name = "Express carrier stamp"
+enabled = true
+
+[features.op]
+feature = "decal"
+picture = "relay_freight_border.png"
+size = [0.69, 0.345]
+depth = 0.012
+placement = { origin = [-0.78, 0.56, 0], rotation = [0, -1.570796, 0] }
+
+[[features]]
+id = 35
+name = "Carrier lot number"
+enabled = true
+
+[features.op]
+feature = "text"
+text = '="L.R. • LOT " + printed_lot'
+ink = [60, 39, 26]
+size = [0.46, 0.074]
+depth = 0.012
+placement = { origin = [-0.78, 0.484, 0], rotation = [0, -1.570796, 0] }
+
+[[features]]
+id = 36
+name = "Carrier heading"
+enabled = true
+
+[features.op]
+feature = "text"
+text = "=heading"
+font = "slab"
+ink = [60, 39, 26]
+size = [0.46, 0.112]
+depth = 0.012
+placement = { origin = [-0.78, 0.624, 0], rotation = [0, -1.570796, 0] }

@@ -1,0 +1,322 @@
+name_key = "prop.names.relay_weigh_gate"
+archetype = "obstacle"
+next_id = 29
+
+[[features]]
+id = 0
+name = "Oak stile"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.26, 3.4, 0.32] }
+placement = { origin = [-2.3, 1.7, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_brown", tile = 0.8 } }
+
+[[features]]
+id = 1
+name = "Oak stile"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.26, 3.4, 0.32] }
+placement = { origin = [-2.3, 1.7, 0], rotation = [0, 0, 0] }
+
+[[features]]
+id = 2
+name = "Iron shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.31, 0.38, 0.37] }
+placement = { origin = [-2.3, 0.19, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 3
+name = "Knee brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.16, 1.05, 0.21] }
+placement = { origin = [-1.9799999999999998, 2.97, 0], rotation = [0, 0, 0.73] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_honey", tile = 0.8 } }
+
+[[features]]
+id = 4
+name = "Oak stile"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.26, 3.4, 0.32] }
+placement = { origin = [2.3, 1.7, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_brown", tile = 0.8 } }
+
+[[features]]
+id = 5
+name = "Oak stile"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [0.26, 3.4, 0.32] }
+placement = { origin = [2.3, 1.7, 0], rotation = [0, 0, 0] }
+
+[[features]]
+id = 6
+name = "Iron shoe"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.31, 0.38, 0.37] }
+placement = { origin = [2.3, 0.19, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 7
+name = "Knee brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.16, 1.05, 0.21] }
+placement = { origin = [1.9799999999999998, 2.97, 0], rotation = [0, 0, -0.73] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_honey", tile = 0.8 } }
+
+[[features]]
+id = 8
+name = "Scale beam"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [5.15, 0.36, 0.4] }
+placement = { origin = [0, 3.48, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "relay_oxblood", tile = 0.8 } }
+
+[[features]]
+id = 9
+name = "Scale beam"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["solid", "shots"]
+shape = { kind = "box", size = [5.15, 0.36, 0.4] }
+placement = { origin = [0, 3.48, 0], rotation = [0, 0, 0] }
+
+[[features]]
+id = 10
+name = "Gauge case"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 0.76, height = 0.28 }
+placement = { origin = [0, 3.83, 0], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 11
+name = "Enamel dial"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 0.68, height = 0.035 }
+placement = { origin = [0, 3.83, -0.155], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "painted_metal", tint = [0.91, 0.79, 0.53] }
+
+[[features]]
+id = 12
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [-0.5171333796481293, 3.946073544159312, -0.181], rotation = [0, 0, 1.35] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 13
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [-0.4151632621025662, 4.159453283183452, -0.181], rotation = [0, 0, 0.9] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 14
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [-0.23053173307895203, 4.307236964246918, -0.181], rotation = [0, 0, 0.45] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 15
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [0.0, 4.36, -0.181], rotation = [0, 0, -0.0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 16
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [0.23053173307895203, 4.307236964246918, -0.181], rotation = [0, 0, -0.45] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 17
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [0.4151632621025662, 4.159453283183452, -0.181], rotation = [0, 0, -0.9] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 18
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [0.5171333796481293, 3.946073544159312, -0.181], rotation = [0, 0, -1.35] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 19
+name = "Scale needle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.56, 0.036] }
+placement = { origin = [0.1, 4.02, -0.198], rotation = [0, 0, -0.48] }
+surface = { style = "painted_metal", tint = [0.61, 0.17, 0.07] }
+
+[[features]]
+id = 20
+name = "Enamel dial"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 0.68, height = 0.035 }
+placement = { origin = [0, 3.83, 0.155], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "painted_metal", tint = [0.91, 0.79, 0.53] }
+
+[[features]]
+id = 21
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [-0.5171333796481293, 3.946073544159312, 0.181], rotation = [0, 0, 1.35] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 22
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [-0.4151632621025662, 4.159453283183452, 0.181], rotation = [0, 0, 0.9] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 23
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [-0.23053173307895203, 4.307236964246918, 0.181], rotation = [0, 0, 0.45] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 24
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [0.0, 4.36, 0.181], rotation = [0, 0, -0.0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 25
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [0.23053173307895203, 4.307236964246918, 0.181], rotation = [0, 0, -0.45] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 26
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [0.4151632621025662, 4.159453283183452, 0.181], rotation = [0, 0, -0.9] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 27
+name = "Graduation"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.045, 0.13, 0.018] }
+placement = { origin = [0.5171333796481293, 3.946073544159312, 0.181], rotation = [0, 0, -1.35] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 28
+name = "Scale needle"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.055, 0.56, 0.036] }
+placement = { origin = [0.1, 4.02, 0.198], rotation = [0, 0, -0.48] }
+surface = { style = "painted_metal", tint = [0.61, 0.17, 0.07] }

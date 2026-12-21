@@ -4,6 +4,31 @@ Bullet holes, scorch marks, blood, sprays, and the grime and signs a mapper
 puts down to break up a plain wall. This is the plan; the checklist is at the
 bottom.
 
+## Lettering and decals on props
+
+In the prop editor, select a flat face and open the **Text** toolbar dropdown.
+Choose **Text** to type a label and set its typeface and ink color. Choose **Decal** to
+pick a PNG from a pack’s `decals/` folder. Each creates a Feature in the
+prop’s `.gpp`. The [parcel skid](../assets/default/props/relay_parcel_skid.gpp)
+uses both for its waybill and carrier stamp.
+
+Text accepts a literal label or a Birdbrain expression starting with `=`.
+The parcel skid exposes a numeric Variables row named `lot_number` with a
+default of 47. In the map editor, select the placed skid and edit
+**Parameters → lot_number**. Its waybill and carrier stamp use the same
+formatted value. For instance, 82.75 prints as 82 and 120 prints as 99.
+
+Last Relay’s building signs expose `heading` and `subtitle`. Enter a quoted
+Birdbrain string such as `"NIGHT POST"` to change the words on one placement.
+Clearing the override restores that sign’s original wording.
+
+The selected face sets the initial position and orientation. Adjust width,
+height, depth and placement in the inspector. The projection box is centered
+on its origin, with local +Z pointing out of the marked face. It clips the
+mark to the finished prop geometry inside the box. Use a shallow depth on
+thin parts to limit which faces receive ink. Each printed piece follows the
+body it touches, including that body’s bone during animation.
+
 ## Where it starts (November 2026)
 
 - The map's surface is `world_surface` faces, baked per room into

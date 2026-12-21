@@ -1,0 +1,75 @@
+name_key = "prop.names.relay_parcel_sign"
+archetype = "obstacle"
+next_id = 5
+
+[[features]]
+id = 0
+name = "Sign lettering"
+enabled = true
+
+[features.op]
+feature = "variables"
+next_row = 2
+
+[[features.op.rows]]
+id = 0
+name = "heading"
+expression = "\"PARCEL HOUSE\""
+parameter = true
+
+[[features.op.rows]]
+id = 1
+name = "subtitle"
+expression = "\"LAST RELAY  •  RAILWAY EXPRESS\""
+parameter = true
+
+[[features]]
+id = 1
+name = "Painted board"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [4, 0.84, 0.048] }
+placement = { origin = [0, 0, 0.024], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.2334, 0.3502, 0.3598] }
+
+[[features]]
+id = 2
+name = "Printed trim"
+enabled = true
+
+[features.op]
+feature = "decal"
+picture = "relay_notice_border.png"
+size = [4, 0.84]
+depth = 0.006
+placement = { origin = [0, 0, 0.048], rotation = [0, 0, 0] }
+
+[[features]]
+id = 3
+name = "Heading"
+enabled = true
+
+[features.op]
+feature = "text"
+text = "=heading"
+font = "slab"
+ink = [255, 234, 193]
+size = [3.1824, 0.7197]
+depth = 0.006
+placement = { origin = [0, 0.084, 0.048], rotation = [0, 0, 0] }
+
+[[features]]
+id = 4
+name = "Subtitle"
+enabled = true
+
+[features.op]
+feature = "text"
+text = "=subtitle"
+font = "typewriter"
+ink = [255, 234, 193]
+size = [2.8400, 0.1890]
+depth = 0.006
+placement = { origin = [0, -0.21252, 0.048], rotation = [0, 0, 0] }

@@ -409,8 +409,11 @@ fn rebuild_the_prop(
         Name::new("Prop"),
     ));
     root.with_children(|parent| {
-        for (body, surface, mesh) in parts_of_bodies(&build.evaluated) {
-            let material = surfaces.get(surface, &mut materials);
+        let mut parts: Vec<_> = parts_of_bodies(&build.evaluated).into_iter()
+            .map(|(body, surface, mesh)| (body, surfaces.get(surface, &mut materials), mesh)).collect();
+        parts.extend(super::detail::parts(&build.evaluated).into_iter()
+            .map(|(body, ink, mesh)| (body, surfaces.ink.get(ink, &mut materials), mesh)));
+        for (body, material, mesh) in parts {
             parent.spawn((
                 Mesh3d(meshes.add(mesh)),
                 MeshMaterial3d(material),

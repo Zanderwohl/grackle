@@ -1155,6 +1155,31 @@ enum RowClick {
     Toggle,
 }
 
+fn marking_placement(editor: &PropEditor, built: &crate::prop::feature::Evaluated) -> (Placement, [f32; 2]) {
+    let mut turn = Quat::IDENTITY;
+    let mut bounds = None;
+    if let Some(Pick::Geom(reference)) = editor.primary()
+        && let Some(Located::Face { facets, normal }) = crate::prop::refs::flat_face(reference, &built.scope())
+    {
+        let up = if normal.y.abs() > 0.99 { Vec3::Z } else { Vec3::Y };
+        let right = up.cross(normal).normalize();
+        turn = Quat::from_mat3(&Mat3::from_cols(right, normal.cross(right), normal));
+        for vertex in facets.into_iter().flatten() {
+            let p = turn.inverse() * vertex;
+            let (lo, hi) = bounds.get_or_insert((p, p));
+            *lo = lo.min(p);
+            *hi = hi.max(p);
+        }
+    }
+    let fallback = || built.bounds_of_bodies(&editor.picked_bodies(built)).or_else(|| built.bounds());
+    let (lo, hi) = bounds.or_else(fallback).unwrap_or((Vec3::splat(-0.1), Vec3::splat(0.1)));
+    let center = (lo + hi) * 0.5;
+    let origin = turn * Vec3::new(center.x, center.y, hi.z);
+    let angles = crate::common::rotation::euler_from_quat(turn);
+    let size = [((hi.x - lo.x) * 0.8).max(0.01), ((hi.y - lo.y) * 0.6).max(0.01)];
+    (Placement::new(origin.to_array(), angles.to_array()), size)
+}
+
 /// The verbs under the menu bar, each a [`Task`], so none is grayed out.
 /// Framing is here rather than in a menu so it is one click away after losing
 /// the prop.
@@ -1181,6 +1206,18 @@ fn toolbar(
             shape: shapes[index].clone(),
             placement: Placement::default(),
             surface: Surface::default(),
+        });
+    }
+    let marking = |index| match index {
+        0 => ("lettering", get!("prop.features.text")),
+        _ => ("decal_picture", get!("editor.features.decal.title")),
+    };
+    if let Some(kind) = toolbar::split_button(ui, "prop_marking", 2, marking, None, Joins::NONE) {
+        let (placement, size) = marking_placement(editor, &build.evaluated);
+        let depth = 0.02;
+        added = Some(match kind {
+            0 => FeatureOp::Text { text: crate::common::field::Field::of(&get!("prop.features.text")), font: Default::default(), ink: [255; 3], size, depth, placement },
+            _ => FeatureOp::Decal { picture: "relay_north_freight.png".into(), size, depth, placement },
         });
     }
     tool_family(ui, "prop_sweep", &[Tool::Extrude, Tool::Revolve, Tool::Sweep, Tool::Loft], active, requests);
@@ -2071,7 +2108,42 @@ fn feature_inspector(
         }
 
         let main = feature.op.main_axis();
+        if let FeatureOp::Text { size, depth, placement, .. } | FeatureOp::Decal { size, depth, placement, .. } = &mut feature.op {
+            section(ui, "placement", get!("prop.inspector.sections.placement"), |ui| {
+                changed |= placement_ui(ui, placement, main);
+                let [width, height] = size;
+                for (label, value) in [(get!("editor.features.decal.width"), width), (get!("editor.features.decal.height"), height),
+                                       (get!("editor.features.decal.depth"), depth)] {
+                    ui.horizontal(|ui| {
+                        ui.label(label);
+                        changed |= ui.add(egui::DragValue::new(value).speed(0.005).range(0.001..=1000.0).suffix(" m")).changed();
+                    });
+                }
+            });
+        }
         match &mut feature.op {
+            FeatureOp::Text { text, font, ink, .. } => {
+                use crate::prop::feature::Lettering;
+                egui::ComboBox::from_label(get!("prop.features.typeface")).selected_text(font.name()).show_ui(ui, |ui| {
+                    for face in [Lettering::Typewriter, Lettering::Slab] {
+                        changed |= ui.selectable_value(font, face, face.name()).changed();
+                    }
+                });
+                let mut source = text.source().to_owned();
+                if ui.text_edit_multiline(&mut source).changed() {
+                    text.set_source(source);
+                    changed = true;
+                }
+                changed |= ui.color_edit_button_srgb(ink).changed();
+            }
+            FeatureOp::Decal { picture, .. } => {
+                egui::ComboBox::from_label(get!("editor.features.decal.picture")).selected_text(&*picture).show_ui(ui, |ui| {
+                    for name in crate::editor::decal::pictures_on_disk() {
+                        changed |= ui.selectable_value(picture, name.clone(), name).changed();
+                    }
+                });
+                changed |= ui.text_edit_singleline(picture).changed();
+            }
             FeatureOp::Collider { roles, hurt_per_second, shape, placement } => {
                 section(ui, "shape", get!("prop.inspector.sections.shape"), |ui| {
                     changed |= collider_shape_ui(ui, shape);

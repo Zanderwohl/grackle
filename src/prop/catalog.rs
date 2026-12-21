@@ -229,7 +229,8 @@ fn studio() -> App {
         .init_resource::<assets::Assets>()
         .init_resource::<PropCache>()
         .init_resource::<SurfaceMaterials>()
-        .init_resource::<Developed>();
+        .init_resource::<Developed>()
+        .add_systems(PostUpdate, super::detail::prepare_images);
     // The render device is made off the main thread.
     while app.plugins_state() == PluginsState::Adding {
         bevy::tasks::tick_global_task_pools_on_main_thread();

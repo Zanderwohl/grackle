@@ -1,0 +1,465 @@
+name_key = "prop.names.relay_ore_tub"
+archetype = "obstacle"
+next_id = 42
+
+[[features]]
+id = 0
+name = "Cast wheel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 14, radius = 0.29, height = 0.12 }
+placement = { origin = [-0.64, 0.29, -0.46], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 1
+name = "Axle cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.095, height = 0.065 }
+placement = { origin = [-0.64, 0.29, -0.5474], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.43, 0.27, 0.16] }
+
+[[features]]
+id = 2
+name = "Cast wheel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 14, radius = 0.29, height = 0.12 }
+placement = { origin = [-0.64, 0.29, 0.46], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 3
+name = "Axle cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.095, height = 0.065 }
+placement = { origin = [-0.64, 0.29, 0.5474], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.43, 0.27, 0.16] }
+
+[[features]]
+id = 4
+name = "Cast wheel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 14, radius = 0.29, height = 0.12 }
+placement = { origin = [0.64, 0.29, -0.46], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 5
+name = "Axle cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.095, height = 0.065 }
+placement = { origin = [0.64, 0.29, -0.5474], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.43, 0.27, 0.16] }
+
+[[features]]
+id = 6
+name = "Cast wheel"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 14, radius = 0.29, height = 0.12 }
+placement = { origin = [0.64, 0.29, 0.46], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 7
+name = "Axle cap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 8, radius = 0.095, height = 0.065 }
+placement = { origin = [0.64, 0.29, 0.5474], rotation = [1.5707963267948966, 0, 0] }
+surface = { style = "metal", tint = [0.43, 0.27, 0.16] }
+
+[[features]]
+id = 8
+name = "Oak chassis"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.03, 0.21, 0.88] }
+placement = { origin = [0, 0.53, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 9
+name = "Tub floor"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.76, 0.12, 0.85] }
+placement = { origin = [0, 0.65, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 10
+name = "Flared tub side"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.94, 0.85, 0.075] }
+placement = { origin = [0, 1.04, -0.488], rotation = [-0.16, 0, 0] }
+surface = { style = "metal", tint = [0.43, 0.27, 0.16] }
+
+[[features]]
+id = 11
+name = "Rolled lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.03, 0.085, 0.1] }
+placement = { origin = [0, 1.457, -0.56], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 12
+name = "End plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.085, 0.85, 1.03] }
+placement = { origin = [-0.93, 1.04, 0], rotation = [0, 0, 0.12] }
+surface = { style = "metal", tint = [0.43, 0.27, 0.16] }
+
+[[features]]
+id = 13
+name = "End lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.09, 0.085, 1.17] }
+placement = { origin = [-0.984, 1.457, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 14
+name = "Iron reinforcing rib"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.088, 0.83, 0.044] }
+placement = { origin = [-0.7, 1.04, -0.539], rotation = [-0.16, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 15
+name = "Iron reinforcing rib"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.088, 0.83, 0.044] }
+placement = { origin = [0, 1.04, -0.539], rotation = [-0.16, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 16
+name = "Iron reinforcing rib"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.088, 0.83, 0.044] }
+placement = { origin = [0.7, 1.04, -0.539], rotation = [-0.16, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 17
+name = "Flared tub side"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [1.94, 0.85, 0.075] }
+placement = { origin = [0, 1.04, 0.488], rotation = [0.16, 0, 0] }
+surface = { style = "metal", tint = [0.43, 0.27, 0.16] }
+
+[[features]]
+id = 18
+name = "Rolled lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [2.03, 0.085, 0.1] }
+placement = { origin = [0, 1.457, 0.56], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 19
+name = "End plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.085, 0.85, 1.03] }
+placement = { origin = [0.93, 1.04, 0], rotation = [0, 0, -0.12] }
+surface = { style = "metal", tint = [0.43, 0.27, 0.16] }
+
+[[features]]
+id = 20
+name = "End lip"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.09, 0.085, 1.17] }
+placement = { origin = [0.984, 1.457, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 21
+name = "Iron reinforcing rib"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.088, 0.83, 0.044] }
+placement = { origin = [-0.7, 1.04, 0.539], rotation = [0.16, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 22
+name = "Iron reinforcing rib"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.088, 0.83, 0.044] }
+placement = { origin = [0, 1.04, 0.539], rotation = [0.16, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 23
+name = "Iron reinforcing rib"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.088, 0.83, 0.044] }
+placement = { origin = [0.7, 1.04, 0.539], rotation = [0.16, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 24
+name = "Fractured ore"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.35, height = 0.36 }
+placement = { origin = [-0.53, 1.11, -0.1], rotation = [-0.53, 0.30999999999999994, 0.36] }
+surface = { style = "custom", tint = [0.69, 0.61, 0.46], finish = { metallic = 0.12, roughness = 0.92, reflectance = 0.44 } }
+
+[[features]]
+id = 25
+name = "Fractured ore"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.3, height = 0.36 }
+placement = { origin = [-0.47, 1.14, 0.18], rotation = [-0.47, 0.59, 0.36] }
+surface = { style = "custom", tint = [0.69, 0.61, 0.46], finish = { metallic = 0.12, roughness = 0.92, reflectance = 0.44 } }
+
+[[features]]
+id = 26
+name = "Fractured ore"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.37, height = 0.36 }
+placement = { origin = [0, 1.21, -0.03], rotation = [0, 0.38, 0.36] }
+surface = { style = "custom", tint = [0.69, 0.61, 0.46], finish = { metallic = 0.12, roughness = 0.92, reflectance = 0.44 } }
+
+[[features]]
+id = 27
+name = "Fractured ore"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.31, height = 0.36 }
+placement = { origin = [0.54, 1.17, 0.11], rotation = [0.54, 0.52, 0.36] }
+surface = { style = "custom", tint = [0.69, 0.61, 0.46], finish = { metallic = 0.12, roughness = 0.92, reflectance = 0.44 } }
+
+[[features]]
+id = 28
+name = "Fractured ore"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 5, radius = 0.26, height = 0.36 }
+placement = { origin = [0.42, 1.18, -0.21], rotation = [0.42, 0.19999999999999998, 0.36] }
+surface = { style = "custom", tint = [0.69, 0.61, 0.46], finish = { metallic = 0.12, roughness = 0.92, reflectance = 0.44 } }
+
+[[features]]
+id = 29
+name = "Tub collision"
+enabled = true
+
+[features.op]
+feature = "collider"
+roles = ["shots", "solid"]
+shape = { kind = "box", size = [1.94, 1.08, 1.05] }
+placement = { origin = [0, 0.93, 0], rotation = [0, 0, 0] }
+
+[[features]]
+id = 30
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [-0.7, 0.78, -0.5274], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 31
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [-0.7, 1.33, -0.6154], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 32
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [0, 0.78, -0.5274], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 33
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [0, 1.33, -0.6154], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 34
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [0.7, 0.78, -0.5274], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 35
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [0.7, 1.33, -0.6154], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 36
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [-0.7, 0.78, 0.5274], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 37
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [-0.7, 1.33, 0.6154], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 38
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [0, 0.78, 0.5274], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 39
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [0, 1.33, 0.6154], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 40
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [0.7, 0.78, 0.5274], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }
+
+[[features]]
+id = 41
+name = "Rib bolt"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 6, radius = 0.041, height = 0.026 }
+placement = { origin = [0.7, 1.33, 0.6154], rotation = [1.5708, 0, 0] }
+surface = { style = "metal", tint = [0.62, 0.56, 0.40] }

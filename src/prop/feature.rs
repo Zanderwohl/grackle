@@ -164,9 +164,28 @@ impl Axis {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lettering {
+    #[default]
+    Typewriter,
+    Slab,
+}
+
+impl Lettering {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Typewriter => "Special Elite",
+            Self::Slab => "Alfa Slab One",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "feature", rename_all = "snake_case")]
 pub enum FeatureOp {
+    Text { text: field::Field<String>, #[serde(default)] font: Lettering, ink: [u8; 3], size: [f32; 2], depth: f32, placement: Placement },
+    Decal { picture: String, size: [f32; 2], depth: f32, placement: Placement },
     Primitive { shape: Shape, placement: Placement, surface: Surface },
     /// A profile pushed along a direction, its plane's normal unless one is
     /// named, joined into one body. Scalars first: TOML needs every scalar
@@ -542,6 +561,12 @@ impl FeatureOp {
             FeatureOp::Rotate { degrees, .. } => vec![degrees],
             FeatureOp::Mirror { offset, .. } => vec![offset],
             FeatureOp::Pattern { count, along, .. } => vec![count, along.field()],
+            FeatureOp::Text { text, placement, .. } => {
+                let mut fields = placement.fields().to_vec();
+                fields.push(text);
+                fields
+            }
+            FeatureOp::Decal { placement, .. } => placement.fields().into_iter().collect(),
             FeatureOp::Primitive { shape, placement, .. } => shape.fields().into_iter().chain(placement.fields()).collect(),
             FeatureOp::Collider { shape, placement, .. } => shape.fields().into_iter().chain(placement.fields()).collect(),
             FeatureOp::Transform { by, .. } => by.fields().to_vec(),
@@ -585,6 +610,12 @@ impl FeatureOp {
             FeatureOp::Rotate { degrees, .. } => vec![degrees],
             FeatureOp::Mirror { offset, .. } => vec![offset],
             FeatureOp::Pattern { count, along, .. } => vec![count, along.field_mut()],
+            FeatureOp::Text { text, placement, .. } => {
+                let mut fields: Vec<_> = placement.fields_mut().into_iter().collect();
+                fields.push(text);
+                fields
+            }
+            FeatureOp::Decal { placement, .. } => placement.fields_mut().into_iter().collect(),
             FeatureOp::Primitive { shape, placement, .. } => shape.fields_mut().into_iter().chain(placement.fields_mut()).collect(),
             FeatureOp::Collider { shape, placement, .. } => shape.fields_mut().into_iter().chain(placement.fields_mut()).collect(),
             FeatureOp::Transform { by, .. } => by.fields_mut().into_iter().collect(),
@@ -681,6 +712,8 @@ impl FeatureOp {
 
     pub fn type_name(&self) -> String {
         match self {
+            FeatureOp::Text { .. } => get!("prop.features.text"),
+            FeatureOp::Decal { .. } => get!("editor.features.decal.title"),
             FeatureOp::Primitive { shape, .. } => shape.name(),
             FeatureOp::Extrude { .. } => get!("prop.features.extrude"),
             FeatureOp::Sweep { .. } => get!("prop.features.sweep"),
@@ -745,7 +778,7 @@ impl FeatureOp {
         };
         let bound = |end: Option<&End>| end.and_then(End::bound).into_iter().cloned().collect();
         match self {
-            FeatureOp::Primitive { .. } | FeatureOp::Collider { .. } | FeatureOp::Material { .. } | FeatureOp::Variables { .. } => vec![],
+            FeatureOp::Text { .. } | FeatureOp::Decal { .. } | FeatureOp::Primitive { .. } | FeatureOp::Collider { .. } | FeatureOp::Material { .. } | FeatureOp::Variables { .. } => vec![],
             FeatureOp::Extrude { profile, direction, end, other, op, targets, .. } => vec![
                 profiled(profile),
                 unpicked("prop.inspector.direction", slot::DIRECTION, direction.iter().cloned().map(AnyRef::Direction).collect()),
@@ -941,7 +974,7 @@ impl FeatureOp {
 
     pub fn placement_mut(&mut self) -> Option<&mut Placement> {
         match self {
-            FeatureOp::Primitive { placement, .. } | FeatureOp::Collider { placement, .. } => Some(placement),
+            FeatureOp::Text { placement, .. } | FeatureOp::Decal { placement, .. } | FeatureOp::Primitive { placement, .. } | FeatureOp::Collider { placement, .. } => Some(placement),
             FeatureOp::Extrude { .. }
             | FeatureOp::Revolve { .. }
             | FeatureOp::Sweep { .. }
@@ -986,6 +1019,7 @@ impl FeatureOp {
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
             | FeatureOp::Delete { .. }
+            | FeatureOp::Text { .. } | FeatureOp::Decal { .. }
             | FeatureOp::Collider { .. }
             | FeatureOp::Variables { .. } => None,
         }
@@ -1013,6 +1047,7 @@ impl FeatureOp {
             | FeatureOp::Axis { .. }
             | FeatureOp::Point { .. }
             | FeatureOp::Sketch { .. }
+            | FeatureOp::Text { .. } | FeatureOp::Decal { .. }
             | FeatureOp::Collider { .. }
             | FeatureOp::Delete { .. }
             | FeatureOp::Material { .. }
@@ -1084,6 +1119,7 @@ impl FeatureOp {
                 | FeatureOp::Axis { .. }
                 | FeatureOp::Point { .. }
                 | FeatureOp::Sketch { .. }
+                | FeatureOp::Text { .. } | FeatureOp::Decal { .. }
                 | FeatureOp::Collider { .. }
                 | FeatureOp::Delete { .. }
                 | FeatureOp::Material { .. }
@@ -2070,7 +2106,7 @@ fn build(features: &[PropFeature]) -> Evaluated {
         let resolved_axis = |axis: &CurveRef| axis.resolve(&scope).and_then(|curve| curve.line());
 
         match &feature.op {
-            FeatureOp::Variables { .. } => {}
+            FeatureOp::Variables { .. } | FeatureOp::Text { .. } | FeatureOp::Decal { .. } => {}
             FeatureOp::Primitive { shape, placement, .. } => {
                 let solid = shape.solid(painted).transformed(placement.transform());
                 live.push(made(solid, shape.outline().transformed(placement.transform()), &mut faces));

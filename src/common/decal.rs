@@ -95,17 +95,27 @@ pub fn takes_decals(material: Option<&str>) -> bool {
 /// be `Atlas::of(faces)`, the layout the room's lightmap is in; every cut vertex lies on its face,
 /// so its chart gives `UV_1` exactly.
 pub fn cut(projection: &Projection, faces: &[Face], atlas: &Atlas, takes: impl Fn(RoomSlot) -> bool) -> Piece {
+    cut_faces(projection, faces.iter().enumerate().filter(|(_, face)| takes(RoomSlot::of(face.plane.normal)))
+        .map(|(index, face)| (index, face.plane.normal, face.vertices.as_slice())), |index, p| atlas.uv(index, p))
+}
+
+/// Clip convex faces in the projector's coordinate frame. Props have no lightmap atlas.
+pub(crate) fn cut_faces<'a>(
+    projection: &Projection,
+    faces: impl Iterator<Item = (usize, Vec3, &'a [Vec3])>,
+    lightmap_uv: impl Fn(usize, Vec3) -> Vec2,
+) -> Piece {
     let (right, up, out) = projection.frame();
     let half = Vec3::new(projection.size.x, projection.size.y, projection.depth) * 0.5;
     let planes = [(right, half.x), (-right, half.x), (up, half.y), (-up, half.y), (out, half.z), (-out, half.z)];
     let mut piece = Piece::default();
 
-    for (index, face) in faces.iter().enumerate() {
-        let facing = face.plane.normal.dot(out);
-        if facing < MIN_FACING || !takes(RoomSlot::of(face.plane.normal)) {
+    for (index, normal, vertices) in faces {
+        let facing = normal.dot(out);
+        if facing < MIN_FACING {
             continue;
         }
-        let mut polygon = face.vertices.clone();
+        let mut polygon = vertices.to_vec();
         for (axis, limit) in planes {
             polygon = clip(&polygon, |p| limit - (p - projection.center).dot(axis));
             if polygon.len() < 3 {
@@ -119,10 +129,10 @@ pub fn cut(projection: &Projection, faces: &[Face], atlas: &Atlas, takes: impl F
         let base = piece.positions.len() as u32;
         for p in &polygon {
             let local = *p - projection.center;
-            piece.positions.push((*p + face.plane.normal * LIFT).to_array());
-            piece.normals.push(face.plane.normal.to_array());
+            piece.positions.push((*p + normal * LIFT).to_array());
+            piece.normals.push(normal.to_array());
             piece.uvs.push([local.dot(right) / projection.size.x + 0.5, 0.5 - local.dot(up) / projection.size.y]);
-            piece.lightmap_uvs.push(atlas.uv(index, *p).to_array());
+            piece.lightmap_uvs.push(lightmap_uv(index, *p).to_array());
             piece.colors.push([1.0, 1.0, 1.0, strength]);
         }
         for i in 1..polygon.len() as u32 - 1 {

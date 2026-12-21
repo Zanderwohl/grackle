@@ -57,6 +57,7 @@ pub mod edge_loop;
 pub mod datum;
 pub mod box_grid;
 pub mod document;
+mod detail;
 pub mod face_profile;
 pub mod feature;
 pub mod figure;
@@ -116,6 +117,7 @@ impl Plugin for PropEditorPlugin {
             ))
             // Ungated: the save happens here but what must notice it is a
             // body in a round.
+            .add_systems(PostUpdate, detail::prepare_images)
             .add_systems(Update, (start_in_the_prop_editor, publish_the_saved_prop.run_if(a_prop_was_saved)))
             .add_systems(Update, picker::publish_prop_choices.run_if(|mode: Res<State<AppMode>>| matches!(mode.get(), AppMode::Editor | AppMode::Weapon)))
             .add_systems(Update, picker::publish_prop_parameters.run_if(in_state(AppMode::Editor)));

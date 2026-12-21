@@ -258,19 +258,12 @@ impl EditorDecal {
 
 /// Every PNG under every pack's `decals/`, for the picker. Authoring only: nothing that plays reads
 /// a directory.
-fn pictures_on_disk() -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
-    #[cfg(not(target_arch = "wasm32"))]
-    for pack in crate::common::lang::default_packs() {
-        let Ok(entries) = std::fs::read_dir(pack.join("decals")) else { continue };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.ends_with(".png") && !names.contains(&name) {
-                names.push(name);
-            }
-        }
-    }
+pub(crate) fn pictures_on_disk() -> Vec<String> {
+    let assets = crate::common::assets::Assets::default();
+    let mut names: Vec<_> = assets.packs().iter().flat_map(|pack| assets.list(pack, "decals"))
+        .filter(|name| name.ends_with(".png")).collect();
     names.sort();
+    names.dedup();
     names
 }
 

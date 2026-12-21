@@ -1,0 +1,355 @@
+name_key = "prop.names.relay_case_battens"
+archetype = "obstacle"
+next_id = 32
+
+[[features]]
+id = 0
+name = "Long edge batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [4.08, 0.23, 0.068] }
+placement = { origin = [0, 0.18, -0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 1
+name = "End batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.068, 0.23, 1.7] }
+placement = { origin = [-2.034, 0.18, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 2
+name = "Long edge batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [4.08, 0.23, 0.068] }
+placement = { origin = [0, 2.27, -0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 3
+name = "End batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.068, 0.23, 1.7] }
+placement = { origin = [-2.034, 2.27, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 4
+name = "Face stile"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.17, 1.86, 0.068] }
+placement = { origin = [-1.84, 1.225, -0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 5
+name = "Face stile"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.17, 1.86, 0.068] }
+placement = { origin = [0, 1.225, -0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 6
+name = "Face stile"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.17, 1.86, 0.068] }
+placement = { origin = [1.84, 1.225, -0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 7
+name = "Diagonal brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.15, 2.35, 0.07] }
+placement = { origin = [-0.92, 1.225, -0.885], rotation = [0, 0, -0.75] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 8
+name = "Diagonal brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.15, 2.35, 0.07] }
+placement = { origin = [0.92, 1.225, -0.885], rotation = [0, 0, 0.75] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 9
+name = "End strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.08, 1.86, 0.105] }
+placement = { origin = [-2.04, 1.225, -0.64], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 10
+name = "End strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.08, 1.86, 0.105] }
+placement = { origin = [-2.04, 1.225, 0.64], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 11
+name = "Carrier plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.1, 0.58, 0.8] }
+placement = { origin = [-2.05, 1.45, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.22, 0.43, 0.43] }
+
+[[features]]
+id = 12
+name = "Plate rule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.015, 0.035, 0.65] }
+placement = { origin = [-2.106, 1.25, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 13
+name = "Plate rule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.015, 0.035, 0.65] }
+placement = { origin = [-2.106, 1.65, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 14
+name = "Express chevron"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.015, 0.071, 0.22] }
+placement = { origin = [-2.106, 1.45, -0.13], rotation = [0.55, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 15
+name = "Express chevron"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.015, 0.071, 0.22] }
+placement = { origin = [-2.106, 1.45, 0.13], rotation = [0.55, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 16
+name = "Long edge batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [4.08, 0.23, 0.068] }
+placement = { origin = [0, 0.18, 0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 17
+name = "End batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.068, 0.23, 1.7] }
+placement = { origin = [2.034, 0.18, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 18
+name = "Long edge batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [4.08, 0.23, 0.068] }
+placement = { origin = [0, 2.27, 0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 19
+name = "End batten"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.068, 0.23, 1.7] }
+placement = { origin = [2.034, 2.27, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 20
+name = "Face stile"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.17, 1.86, 0.068] }
+placement = { origin = [-1.84, 1.225, 0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 21
+name = "Face stile"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.17, 1.86, 0.068] }
+placement = { origin = [0, 1.225, 0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 22
+name = "Face stile"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.17, 1.86, 0.068] }
+placement = { origin = [1.84, 1.225, 0.884], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_honey", tile = 1.2 } }
+
+[[features]]
+id = 23
+name = "Diagonal brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.15, 2.35, 0.07] }
+placement = { origin = [-0.92, 1.225, 0.885], rotation = [0, 0, -0.75] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 24
+name = "Diagonal brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.15, 2.35, 0.07] }
+placement = { origin = [0.92, 1.225, 0.885], rotation = [0, 0, 0.75] }
+surface = { style = "wood", tint = [1, 1, 1], texture = { name = "pine_brown", tile = 1.2 } }
+
+[[features]]
+id = 25
+name = "End strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.08, 1.86, 0.105] }
+placement = { origin = [2.04, 1.225, -0.64], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 26
+name = "End strap"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.08, 1.86, 0.105] }
+placement = { origin = [2.04, 1.225, 0.64], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.22, 0.24, 0.23] }
+
+[[features]]
+id = 27
+name = "Carrier plate"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.1, 0.58, 0.8] }
+placement = { origin = [2.05, 1.45, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.22, 0.43, 0.43] }
+
+[[features]]
+id = 28
+name = "Plate rule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.015, 0.035, 0.65] }
+placement = { origin = [2.106, 1.25, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 29
+name = "Plate rule"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.015, 0.035, 0.65] }
+placement = { origin = [2.106, 1.65, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 30
+name = "Express chevron"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.015, 0.071, 0.22] }
+placement = { origin = [2.106, 1.45, -0.13], rotation = [0.55, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }
+
+[[features]]
+id = 31
+name = "Express chevron"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.015, 0.071, 0.22] }
+placement = { origin = [2.106, 1.45, 0.13], rotation = [0.55, 0, 0] }
+surface = { style = "wood", tint = [0.91, 0.78, 0.53] }

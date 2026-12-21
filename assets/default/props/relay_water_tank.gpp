@@ -1,0 +1,157 @@
+name_key = "prop.names.relay_water_tank"
+archetype = "obstacle"
+next_id = 14
+
+[[features]]
+id = 0
+name = "Trestle foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.27, 2, 0.27] }
+placement = { origin = [-0.94, 1, -0.94], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_gray", tile = 0.8 } }
+
+[[features]]
+id = 1
+name = "Trestle foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.27, 2, 0.27] }
+placement = { origin = [-0.94, 1, 0.94], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_gray", tile = 0.8 } }
+
+[[features]]
+id = 2
+name = "Trestle foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.27, 2, 0.27] }
+placement = { origin = [0.94, 1, -0.94], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_gray", tile = 0.8 } }
+
+[[features]]
+id = 3
+name = "Trestle foot"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.27, 2, 0.27] }
+placement = { origin = [0.94, 1, 0.94], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_gray", tile = 0.8 } }
+
+[[features]]
+id = 4
+name = "Trestle cross-brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.14, 2.62, 0.12] }
+placement = { origin = [0, 1, -0.94], rotation = [0, 0, -0.82] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_brown", tile = 0.8 } }
+
+[[features]]
+id = 5
+name = "Trestle cross-brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.14, 2.62, 0.12] }
+placement = { origin = [0, 1, -0.94], rotation = [0, 0, 0.82] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_brown", tile = 0.8 } }
+
+[[features]]
+id = 6
+name = "Trestle cross-brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.14, 2.62, 0.12] }
+placement = { origin = [0, 1, 0.94], rotation = [0, 0, -0.82] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_brown", tile = 0.8 } }
+
+[[features]]
+id = 7
+name = "Trestle cross-brace"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "box", size = [0.14, 2.62, 0.12] }
+placement = { origin = [0, 1, 0.94], rotation = [0, 0, 0.82] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_brown", tile = 0.8 } }
+
+[[features]]
+id = 8
+name = "Stave tank"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 1.64, height = 2.46 }
+placement = { origin = [0, 3.12, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_honey", tile = 0.8 } }
+
+[[features]]
+id = 9
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 1.67, height = 0.09 }
+placement = { origin = [0, 1.95, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 10
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 1.67, height = 0.09 }
+placement = { origin = [0, 2.45, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 11
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 1.67, height = 0.09 }
+placement = { origin = [0, 3.73, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 12
+name = "Iron hoop"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 1.67, height = 0.09 }
+placement = { origin = [0, 4.31, 0], rotation = [0, 0, 0] }
+surface = { style = "metal", tint = [0.2, 0.23, 0.23] }
+
+[[features]]
+id = 13
+name = "Lid"
+enabled = true
+
+[features.op]
+feature = "primitive"
+shape = { kind = "prism", sides = 24, radius = 1.74, height = 0.14 }
+placement = { origin = [0, 4.43, 0], rotation = [0, 0, 0] }
+surface = { style = "wood", tint = [1.0, 1.0, 1.0], texture = { name = "pine_gray", tile = 0.8 } }

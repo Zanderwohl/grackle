@@ -202,3 +202,22 @@ accessibility = "Barrierefreiheit"
 crouch_toggle = "Ducken umschalten"
 sighting_toggle = "Zielen umschalten"
 reduce_particles = "Weniger Partikel"
+
+[prop.names]
+relay_case_battens = "Frachtkistenbeschläge"
+relay_ore_tub = "Beladene Lore"
+relay_parcel_skid = "Expressfrachtpalette"
+relay_dispatch_sign = "Schild der Poststation"
+relay_livery_sign = "Schild des Mietstalls"
+relay_north_freight_sign = "Expressfrachtschild"
+relay_south_freight_sign = "Stückgutschild"
+relay_parcel_sign = "Schild der Paketstelle"
+relay_assay_sign = "Schild der Erzprüfung"
+relay_north_freight_tag = "Expressfrachtetikett"
+relay_south_freight_tag = "Stückgutetikett"
+relay_weigh_gate = "Frachtwaage"
+relay_water_tank = "Wassertank des Mietstalls"
+
+[prop.features]
+typeface = "Schriftart"
+text = "Text"
