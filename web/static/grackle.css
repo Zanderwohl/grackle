@@ -153,7 +153,7 @@ a.plate:hover, button.plate:hover { text-decoration: underline; }
   display: flex;
   flex-direction: column;
   background: linear-gradient(90deg, #16130feb 0%, #16130f99 55%, #16130f51),
-    linear-gradient(0deg, #16130f 1%, transparent 75%), url("canyon.webp") center / cover, var(--ink);
+    linear-gradient(0deg, #16130f 1%, transparent 75%), url("last_relay_04.webp") center / cover, var(--ink);
 }
 .landing-main { flex: 1; display: grid; align-items: center; }
 .landing-copy { padding: clamp(1rem, 6vw, 5rem) 0; }
