@@ -279,12 +279,49 @@ enum HudText {
     Reserve,
 }
 
+/// Local to the play session. The world camera keeps drawing while the overlay cameras are off.
+#[derive(Resource, Default)]
+pub(crate) struct HudHidden(pub bool);
+
+type OverlayCamera = Or<(With<HudCamera>, With<bevy_egui::PrimaryEguiContext>)>;
+
+fn toggle_hud(actions: Res<crate::common::keybind::Actions>, mut hidden: ResMut<HudHidden>) {
+    if actions.just_pressed(crate::common::keybind::Action::HideHud) {
+        hidden.0 = !hidden.0;
+    }
+}
+
+fn show_overlay_cameras(
+    hidden: Res<HudHidden>,
+    menus: Option<Res<crate::game::pause_menu::MouseHeld>>,
+    mut cameras: Query<&mut Camera, OverlayCamera>,
+) {
+    // A menu that takes the mouse must still be visible and usable.
+    let visible = !hidden.0 || menus.is_some_and(|menus| menus.any());
+    for mut camera in &mut cameras {
+        if camera.is_active != visible {
+            camera.is_active = visible;
+        }
+    }
+}
+
+fn restore_hud(mut hidden: ResMut<HudHidden>, mut cameras: Query<&mut Camera, OverlayCamera>) {
+    hidden.0 = false;
+    for mut camera in &mut cameras {
+        camera.is_active = true;
+    }
+}
+
 pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         crate::common::keybind::ensure(app);
-        app.init_resource::<SafeZoneOutline>()
+        app.init_resource::<HudHidden>()
+            .add_systems(PreUpdate, toggle_hud.after(crate::common::keybind::ResolveActions).run_if(in_state(AppMode::Play)))
+            .add_systems(PostUpdate, show_overlay_cameras.before(bevy::camera::CameraUpdateSystems).run_if(in_state(AppMode::Play)))
+            .add_systems(OnExit(AppMode::Play), restore_hud)
+            .init_resource::<SafeZoneOutline>()
             .init_resource::<DisplayFont>()
             .add_systems(
                 Update,
@@ -803,6 +840,37 @@ mod tests {
     use super::*;
     use crate::common::weapon_file::default_catalog;
     use crate::game::player::{LocalPlayer, Watched};
+
+    #[test]
+    fn hide_hud_switches_overlays_and_keeps_menus_accessible() {
+        use bevy::ecs::system::RunSystemOnce;
+        use crate::common::keybind::{Action, Actions, Keymap};
+        use crate::game::pause_menu::MouseHeld;
+
+        assert!(Keymap::shipped().chords(Action::HideHud).is_empty());
+        let mut world = World::new();
+        world.init_resource::<Actions>();
+        world.init_resource::<HudHidden>();
+        world.init_resource::<MouseHeld>();
+        let hud = world.spawn((HudCamera, Camera::default())).id();
+        let egui = world.spawn((bevy_egui::PrimaryEguiContext, Camera::default())).id();
+        let scene = world.spawn(Camera::default()).id();
+        let visible = |world: &World| [hud, egui, scene].map(|id| world.get::<Camera>(id).unwrap().is_active);
+
+        world.resource_mut::<Actions>().press(Action::HideHud);
+        world.run_system_once(toggle_hud).unwrap();
+        world.run_system_once(show_overlay_cameras).unwrap();
+        assert_eq!(visible(&world), [false, false, true]);
+        world.resource_mut::<MouseHeld>().pause = true;
+        world.run_system_once(show_overlay_cameras).unwrap();
+        assert_eq!(visible(&world), [true; 3]);
+        world.resource_mut::<MouseHeld>().pause = false;
+        world.run_system_once(show_overlay_cameras).unwrap();
+        assert_eq!(visible(&world), [false, false, true]);
+        world.run_system_once(restore_hud).unwrap();
+        assert_eq!(visible(&world), [true; 3]);
+        assert!(!world.resource::<HudHidden>().0);
+    }
 
     fn carried_where(
         catalog: &WeaponCatalog,

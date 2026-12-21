@@ -95,6 +95,7 @@ fn defaults(action: Action) -> Vec<Chord> {
         Action::Bucket9 => vec![key(K::Digit9)],
         Action::ToggleView => vec![key(K::KeyF)],
         Action::Scoreboard => vec![key(K::Tab)],
+        Action::HideHud => vec![],
         Action::TeamPicker => vec![key(K::Period)],
         Action::ClassPicker => vec![key(K::Comma)],
         Action::Taunt => vec![key(K::KeyG)],

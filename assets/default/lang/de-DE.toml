@@ -221,3 +221,6 @@ relay_water_tank = "Wassertank des Mietstalls"
 [prop.features]
 typeface = "Schriftart"
 text = "Text"
+
+[keybind.action]
+hide_hud = "HUD ausblenden"

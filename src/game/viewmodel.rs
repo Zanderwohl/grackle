@@ -140,6 +140,7 @@ impl Plugin for ViewmodelPlugin {
     fn build(&self, app: &mut App) {
         crate::game::phases::ensure(app);
         app.init_resource::<ApparentMuzzle>()
+            .init_resource::<crate::game::hud::HudHidden>()
             // Straight after the view is aimed and widened, so a shot dressed this frame starts
             // from where the barrel is drawn this frame, carried across to this frame's field
             // of view.
@@ -740,10 +741,11 @@ fn eye_space(skeleton: &Skeleton) -> Transform {
 /// And only out of a body: a spectator camera is first person too.
 fn show_it_only_in_first_person(
     view: Res<ViewMode>,
+    hidden: Res<crate::game::hud::HudHidden>,
     viewed: Query<(), Viewed>,
     mut cameras: Query<&mut Camera, With<ViewmodelCamera>>,
 ) {
-    let wanted = !view.shows_own_body() && !viewed.is_empty();
+    let wanted = !hidden.0 && !view.shows_own_body() && !viewed.is_empty();
     for mut camera in &mut cameras {
         // Assigned only on change, so the camera is not dirtied every frame.
         if camera.is_active != wanted {
@@ -772,6 +774,7 @@ mod tests {
     fn the_viewmodel_is_drawn_only_out_of_a_body() {
         let mut world = World::new();
         world.insert_resource(ViewMode::FirstPerson);
+        world.init_resource::<crate::game::hud::HudHidden>();
         let camera = world.spawn((ViewmodelCamera, Camera::default())).id();
         world.run_system_once(show_it_only_in_first_person).unwrap();
         assert!(!world.get::<Camera>(camera).unwrap().is_active, "drawn with no body to look out of");
@@ -779,6 +782,13 @@ mod tests {
         world.spawn(crate::game::player::Watched);
         world.run_system_once(show_it_only_in_first_person).unwrap();
         assert!(world.get::<Camera>(camera).unwrap().is_active, "not drawn out of a watched body");
+
+        world.resource_mut::<crate::game::hud::HudHidden>().0 = true;
+        world.run_system_once(show_it_only_in_first_person).unwrap();
+        assert!(!world.get::<Camera>(camera).unwrap().is_active);
+        world.resource_mut::<crate::game::hud::HudHidden>().0 = false;
+        world.run_system_once(show_it_only_in_first_person).unwrap();
+        assert!(world.get::<Camera>(camera).unwrap().is_active);
     }
 
     /// An arm that comes up short is left where it was, so a weapon floats in

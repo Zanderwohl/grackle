@@ -176,6 +176,7 @@ actions! {
     Bucket9 => "bucket_9", Play, false, false;
     ToggleView => "toggle_view", Play, false, false;
     Scoreboard => "scoreboard", Play, false, false;
+    HideHud => "hide_hud", Play, false, false;
     TeamPicker => "team_picker", Play, false, false;
     ClassPicker => "class_picker", Play, false, false;
     Taunt => "taunt", Play, false, false;
